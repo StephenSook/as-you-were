@@ -1,0 +1,163 @@
+"""Replay real control records and change one fact at a time."""
+import json
+from pathlib import Path
+import shutil
+
+import pytest
+
+from judge import judge
+from faults import catalog, schedule, verify_barriers
+
+RAW = Path(__file__).resolve().parents[2] / "results/witness-identity"
+
+
+def change(path, name, mutate):
+    file = path / name
+    rows = [json.loads(line) for line in file.read_text().splitlines()]
+    mutate(rows)
+    file.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+@pytest.fixture
+def good(tmp_path):
+    return shutil.copytree(RAW / "1-live", tmp_path / "good")
+
+
+def test_verdict(good, tmp_path):
+    assert judge(good) == "PASS"
+    assert judge(RAW / "2-live") == "PASS"
+    assert judge(RAW / "1-restart") == "FAIL"
+    assert judge(tmp_path / "empty") == "INCOMPLETE"
+    (good / "guest.jsonl").unlink()
+    assert judge(good) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "last", "clock", "shell_hash", "ram_hash",
+                                   "boot", "start_ticks", "count", "proof", "proof_ok"])
+def test_changed_reply(good, fault):
+    def alter(rows):
+        if fault == "duplicate":
+            rows.append(rows[-1])
+        elif fault == "last":
+            rows[-1]["chain"] = "0" * 64
+        elif fault == "clock":
+            rows[-1]["clock"] = rows[0]["clock"]
+        elif fault == "proof_ok":
+            rows[-1][fault] = False
+        else:
+            rows[-1][fault] = 1 if type(rows[-1][fault]) is int else "0" * 64
+    change(good, "guest.jsonl", alter)
+    assert judge(good) == "FAIL"
+    (good / "meta.json").unlink()
+    assert judge(good) == "FAIL"
+
+
+@pytest.mark.parametrize("file", ["events.jsonl", "guest.jsonl", "caller.jsonl",
+                                  "meta.json", "verdict.json"])
+def test_truncated(good, file):
+    change(good, file, lambda rows: rows.pop())
+    assert judge(good) == "INCOMPLETE"
+
+
+def test_lost_commit(good):
+    def lose(rows):
+        rows.insert(1, dict(rows[0], step="confirmed", data={"txid": "a"}))
+        rows.insert(3, dict(rows[0], step="read_back", data={"txids": []}))
+    change(good, "events.jsonl", lose)
+    assert judge(good) == "FAIL"
+
+
+def test_missed_fault(good):
+    change(good, "meta.json", lambda rows: rows[0].update(case="panic"))
+    assert judge(good) == "INCOMPLETE"
+
+
+def test_missing_caller_and_duplicate(good):
+    (good / "caller.jsonl").unlink()
+    change(good, "guest.jsonl", lambda rows: rows.append(rows[-1]))
+    assert judge(good) == "FAIL"
+
+
+def test_barriers_and_order():
+    cases, seeds = catalog()
+    a = list(schedule(cases, seeds, 2))
+    assert len(a) == 6 and a == list(schedule(cases, seeds, 2))
+    assert {r["case"] for r in a} == {"live", "restart", "panic"}
+    assert {r["first"] for r in a} == {"guest", "caller"}
+    verify_barriers(cases)
+    with pytest.raises(ValueError, match="planned"):
+        verify_barriers(cases, {"A6"})
+    cases["barriers"][0]["state"] = "built"
+    with pytest.raises(ValueError, match="missing"):
+        verify_barriers(cases)
+
+
+@pytest.fixture
+def seeded(tmp_path):
+    return shutil.copytree(RAW.with_name("witness-seeded"), tmp_path / "seeded")
+
+
+def test_stale_console(seeded):
+    from run import observed
+    path = seeded / "1-panic"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    assert observed(path, trial)
+    change(path, "events.jsonl", lambda rows: rows[3]["data"].update(console_from=0))
+    assert not observed(path, trial)
+    assert judge(path) == "FAIL"
+
+
+@pytest.mark.parametrize("field", ["start_ticks", "server_boot_after", "event_id"])
+def test_missing_server_evidence(seeded, field):
+    path = seeded / "1-live"
+    assert judge(path) == "PASS"
+    change(path, "meta.json", lambda rows: rows[0].pop(field))
+    assert judge(path) == "INCOMPLETE"
+
+
+def test_mismatched_challenge(seeded):
+    path = seeded / "1-live"
+    change(path, "guest.jsonl", lambda rows: rows[-1].update(proof="a" * 64))
+    assert judge(path) == "FAIL"
+
+
+def test_continuity_without_fault_evidence(seeded):
+    path = seeded / "1-live"
+    change(path, "events.jsonl", lambda rows: rows[1]["data"].update(case="panic"))
+    change(path, "meta.json", lambda rows: rows[0].update(case="panic"))
+    assert judge(path) == "INCOMPLETE"
+
+
+def test_no_final_proof(good):
+    change(good, "events.jsonl", lambda rows: rows[1].pop("count"))
+    assert judge(good) == "INCOMPLETE"
+
+
+def test_new_build(good):
+    change(good, "meta.json", lambda rows: rows[0].update(virtax="old build"))
+    assert judge(good) != "PASS"
+
+
+def test_panic_hit_is_independent_of_stream_timeout(tmp_path):
+    from run import observed
+    path = shutil.copytree(RAW.with_name("witness-traffic") / "2-panic", tmp_path / "timeout")
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    assert judge(path) == "FAIL"
+    assert observed(path, trial)
+    change(path, "events.jsonl", lambda rows: rows[2]["data"].update(event_id="different"))
+    assert not observed(path, trial)
+
+
+def test_unsupported_dispatch(tmp_path, monkeypatch):
+    import run
+    import sys
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "--run", "invalid", "--rounds", "1", "--rig", "metal", "--suite", "A"])
+    assert run.main() != 0
+    assert not (tmp_path / "results").exists()
+
+
+def test_failure_needs_evidence(tmp_path):
+    (tmp_path / "verdict.json").write_text('{"verdict":"FAIL"}\n')
+    assert judge(tmp_path) == "INCOMPLETE"

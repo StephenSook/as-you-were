@@ -67,6 +67,7 @@ def test_no_boundary(service, tmp_path):
     w = Witness.open(service(), tmp_path / "absent")
     assert w.check()["verdict"] == "INCOMPLETE"
 
+
 def test_missing_caller(service, tmp_path):
     w = Witness.open(service(), tmp_path / "partial")
     w.mark("boundary", {})
@@ -79,3 +80,29 @@ def test_wrong_challenge(service, tmp_path):
     w.mark("boundary", {})
     w.verifier = "0" * 64
     assert w.check()["reason"] == "chain_or_challenge"
+
+
+def test_lost_work_is_not_sent_again(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "broken")
+    w.mark("boundary", {})
+    w.sock.shutdown(2)
+    with pytest.raises(ConnectionError):
+        w.exchange("work")
+    requests = (w.path / "caller.jsonl").read_bytes()
+    assert w.check()["verdict"] == "FAIL"
+    assert (w.path / "caller.jsonl").read_bytes() == requests
+
+
+def test_panic_cannot_use_the_live_control(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "no_fault")
+    w.mark("boundary", {"case": "panic"})
+    assert w.check()["verdict"] == "INCOMPLETE"
+
+
+def test_imports_from_repository_root():
+    subprocess.run([sys.executable, "-c",
+                    "from tests.rounds.witness import Witness; "
+                    "from tests.rounds.judge import judge; "
+                    "from tests.qemu.owned import Owned; "
+                    "from tests.metal.targets import require_target"],
+                   cwd=Path(__file__).resolve().parents[2], check=True, timeout=5)

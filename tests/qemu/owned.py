@@ -12,7 +12,10 @@ import subprocess
 import sys
 import time
 
-from session import bounded, SHUTDOWN
+if __package__:
+    from .session import bounded, SHUTDOWN
+else:
+    from session import bounded, SHUTDOWN
 
 NETNS = Path("/run/netns")
 BOOT = Path("/proc/sys/kernel/random/boot_id")

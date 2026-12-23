@@ -1,0 +1,197 @@
+"""Decide from the caller's files. Missing evidence cannot erase a violation."""
+import json
+import re
+from pathlib import Path
+from typing import Literal
+
+if __package__:
+    from .witness import BOOT, DIGEST, IDENTITY, replay, validate
+    from .work import sha
+    from .faults import catalog, schedule
+else:
+    from witness import BOOT, DIGEST, IDENTITY, replay, validate
+    from work import sha
+    from faults import catalog, schedule
+
+Verdict = Literal["PASS", "FAIL", "INCOMPLETE"]
+
+
+def read(path):
+    rows = []
+    try:
+        if path.is_symlink():
+            return [], False
+        with path.open("rb") as f:
+            for line in f:
+                if not line.endswith(b"\n"):
+                    return rows, False
+                obj = json.loads(line)
+                if not isinstance(obj, dict):
+                    return rows, False
+                rows.append(obj)
+    except (OSError, ValueError, RecursionError):
+        return rows, False
+    return rows, bool(rows)
+
+
+def check_trial(meta, boundary, messages):
+    required = {"start_ticks", "end_ticks", "qemu_pid", "trial", "server_boot_before",
+                "server_boot_after", "event_id"}
+    if not (required & meta.keys() or "event_id" in boundary):
+        return "PASS"  # Standalone controls have no server trial.
+    if not required <= meta.keys() or not isinstance(meta["trial"], dict):
+        return "INCOMPLETE"
+    if not all(type(meta[k]) is int and meta[k] > 0 for k in ("start_ticks", "end_ticks", "qemu_pid")):
+        return "INCOMPLETE"
+    if not all(isinstance(meta[k], str) and BOOT.fullmatch(meta[k])
+               for k in ("server_boot_before", "server_boot_after")):
+        return "INCOMPLETE"
+    if (not all(m.get("expected_proof") for m in messages) or not meta["event_id"]
+            or boundary.get("event_id") != meta["event_id"]):
+        return "INCOMPLETE"
+    if (meta["start_ticks"] != meta["end_ticks"] or
+            meta["server_boot_before"] != meta["server_boot_after"]):
+        return "FAIL"
+    cases, seeds = catalog()
+    trial = meta["trial"]
+    if (trial not in schedule(cases, seeds, len(seeds)) or trial["case"] != meta["case"]
+            or trial["first"] != meta["first"] or trial["seed"] != boundary.get("seed")):
+        return "INCOMPLETE"
+    return "PASS"
+
+
+def judge(path: Path) -> Verdict:
+    try:
+        return evaluate(path)
+    except (KeyError, TypeError, ValueError, OverflowError, IndexError, OSError):
+        return "INCOMPLETE"
+
+
+def evaluate(path):
+    path = Path(path)
+    inputs = [read(path / name) for name in ("events.jsonl", "caller.jsonl", "guest.jsonl",
+                                            "meta.json", "verdict.json")]
+    events, messages, answers, metas, results = [rows for rows, ok in inputs]
+    missing = not all(ok for rows, ok in inputs) or len(metas) != 1 or len(results) != 1
+    steps = {}
+    confirmed = set()
+    last = -1
+    for i, event in enumerate(events, 1):
+        step, data = event.get("step"), event.get("data")
+        if not isinstance(data, dict) or not isinstance(step, str):
+            missing = True
+            continue
+        if step == "confirmed":
+            txid = data.get("txid")
+            if not isinstance(txid, str) or not txid:
+                missing = True
+            elif txid in confirmed:
+                return "FAIL"
+            else:
+                confirmed.add(txid)
+            continue
+        if step == "read_back":
+            ids = data.get("txids")
+            if not isinstance(ids, list) or not all(type(t) is str for t in ids):
+                missing = True
+            elif not confirmed.issubset(ids) or len(set(ids)) != len(ids):
+                return "FAIL"
+            continue
+        if step in steps or step in {"guest_error", "reconnect"}:
+            return "FAIL"
+        if step == "stream" and data.get("result") not in (
+                None, "continuous", "missing_reply", "missing_boundary", "missing_transcript"):
+            return "FAIL"
+        if not {"count", "server", "step", "line", "file", "kind", "text"} <= event.keys():
+            missing = True
+        if type(event.get("t_ms")) is not int or event.get("line") != i:
+            missing = True
+        elif event["t_ms"] < last:
+            return "FAIL"
+        else:
+            last = event["t_ms"]
+        steps[step] = data
+    initial = steps.get("open", {})
+    first = initial.get("first")
+    session = initial.get("session")
+    missing |= first not in ("caller", "guest") or not IDENTITY <= initial.keys()
+    for row in answers + [steps.get("inspection", {})]:
+        if any(row[k] != initial[k] for k in IDENTITY & row.keys() & initial.keys()):
+            return "FAIL"
+    for rows in (messages, answers):
+        last = 0
+        for row in rows:
+            n = row.get("count")
+            if type(n) is not int:
+                missing = True
+                continue
+            if n <= last:
+                return "FAIL"
+            if n != last + 1:
+                missing = True
+            last = n
+    previous = sent = -1
+    for row in answers:
+        if row.get("proof_ok") is False or row.get("proof") == "0" * 64:
+            return "FAIL"
+        if not IDENTITY | {"clock", "count", "op", "chain", "proof", "proof_ok", "t_ms"} <= row.keys():
+            missing = True
+            continue
+        try:
+            validate({k: v for k, v in row.items() if k not in ("t_ms", "proof_ok")},
+                     {"clock", "count", "op", "chain"})
+        except ValueError:
+            return "FAIL"
+        missing |= row["proof_ok"] is not True
+        if row["clock"] <= previous:
+            return "FAIL"
+        previous = row["clock"]
+    if not isinstance(session, str) or not DIGEST.fullmatch(session):
+        missing = True
+    for i, (msg, ans) in enumerate(zip(messages, answers), 1):
+        try:
+            if msg["count"] != i or ans["count"] != i:
+                missing = True
+                continue
+            if (msg["op"] != ans["op"] or replay(messages[:i]) != ans["chain"]
+                    or msg["sender"] != ("guest" if msg["op"] == "pulse" else "caller")
+                    or not sent <= msg["t_ms"] <= ans["t_ms"]
+                    or (session and msg["session"] != session)):
+                return "FAIL"
+            if msg["op"] == "pulse" and msg["nonce"] != sha(bytes.fromhex(messages[i-2]["nonce"])):
+                return "FAIL"
+            if "expected_proof" in msg and msg["expected_proof"] != ans["proof"]:
+                return "FAIL"
+            sent = ans["t_ms"]
+        except (KeyError, TypeError, ValueError, IndexError):
+            missing = True
+    if missing or not results or not metas:
+        return "INCOMPLETE"
+    result, meta = results[0], metas[0]
+    case = meta.get("case")
+    if case == "panic" or "panic" in steps or confirmed:
+        # Kernel recovery and the database workload have separate acceptance gates.
+        return "INCOMPLETE"
+    if case != "live" or steps.get("boundary", {}).get("case") != case:
+        return "INCOMPLETE"
+    ops = ["work", "arm", "pulse"] if first == "guest" else ["work", "work"]
+    ops += ["challenge", "finish"]
+    if (len(answers) != len(ops) or len(messages) != len(ops)
+            or result.get("verdict") != "PASS" or steps.get("close") != result
+            or steps.get("stream") != {"count": len(ops), "result": "continuous"}
+            or list(steps) != ["open", "boundary", "stream", "close"]
+            or not isinstance(meta.get("before"), dict) or not isinstance(meta.get("after"), dict)
+            or not all(meta["before"].get(k) for k in ("id", "on", "made", "phase"))
+            or not meta.get("virtax") or meta.get("first") != first
+            or not {"first_count", "last_count", "chain", "reason"} | IDENTITY <= result.keys()):
+        return "INCOMPLETE"
+    if not re.fullmatch(r"vx 0\.1\.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d\.", meta["virtax"]):
+        return "INCOMPLETE"
+    if (result["chain"] != answers[-1]["chain"] or result["last_count"] != len(ops)
+            or result["first_count"] != 3 or result["reason"] != "continuous"
+            or any(result[k] != initial[k] for k in IDENTITY)
+            or [m["op"] for m in messages] != ops or len({m["nonce"] for m in messages}) != len(ops)
+            or meta["before"] != meta["after"] or meta["before"]["phase"] != "running"
+            or meta.get("disk_survived") is not True or events[1]["count"] != 2):
+        return "FAIL"
+    return check_trial(meta, steps["boundary"], messages)

@@ -22,7 +22,10 @@ def interrupted(signum, frame):
 
 @contextmanager
 def session(run):
-    from owned import Owned
+    if __package__:
+        from .owned import Owned
+    else:
+        from owned import Owned
 
     owner = Owned.create(run)
     main = threading.current_thread() is threading.main_thread()

@@ -9,12 +9,15 @@ import subprocess
 import sys
 import time
 
-from witness import Witness, inspect, save
-
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
-sys.path.insert(0, str(SERVER.parent))
-from session import session, startup
+if __package__:
+    from .witness import Witness, inspect, save
+    from ..qemu.session import session, startup
+else:
+    sys.path.insert(0, str(SERVER.parent))
+    from session import session, startup
+    from witness import Witness, inspect, save
 
 
 class Rig:
@@ -66,7 +69,11 @@ class Rig:
                                           "--json", *command))
             return owner.provision(kind, send)
 
-        disk = make("disk", "from-image", "docker.io/library/python:3.12-alpine")["id"]
+        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi')
+        if base:
+            disk = make("disk", "copy", base.strip())["id"]
+        else:
+            disk = make("disk", "from-image", "docker.io/library/python:3.12-alpine")["id"]
         self.vx("disk", "wait", disk, timeout=300)
         net = make("network", "create")["id"]
         machine = make(

@@ -7,7 +7,10 @@ import secrets
 import socket
 import time
 
-from work import advance, sha
+if __package__:
+    from .work import advance, sha
+else:
+    from work import advance, sha
 
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
@@ -112,6 +115,7 @@ class Witness:
         self.session = self.chain = secrets.token_hex(32)
         self.count = self.last_clock = self.events = 0
         self.boundary = False
+        self.interrupted = None
         self.sock = connect(target, min(timeout, 5))
         self.original = self.sock
         self.start = clock()
@@ -153,14 +157,19 @@ class Witness:
         msg = dict(op=op, count=count, nonce=nonce)
         caller = dict(**msg, session=self.session, t_ms=self.elapsed(),
                       sender="guest" if op == "pulse" else "caller")
-        save(self.path / "caller.jsonl", caller)
-        if op != "pulse":
-            self.sock.settimeout(self.timeout)
-            self.sock.sendall(json.dumps(msg).encode() + b"\n")
-        answer = packet(self.sock, end)
-        validate(answer, {"clock", "count", "op", "chain"})
         chain = advance(self.chain, count, nonce)
-        proof_ok = answer["proof"] == sha((self.verifier + chain).encode())
+        caller["expected_proof"] = sha((self.verifier + chain).encode())
+        save(self.path / "caller.jsonl", caller)
+        try:
+            if op != "pulse":
+                self.sock.settimeout(self.timeout)
+                self.sock.sendall(json.dumps(msg).encode() + b"\n")
+            answer = packet(self.sock, end)
+        except (TimeoutError, ConnectionError) as exc:
+            self.interrupted = type(exc)
+            raise
+        validate(answer, {"clock", "count", "op", "chain"})
+        proof_ok = answer["proof"] == caller["expected_proof"]
         observed = dict(**answer, t_ms=self.elapsed(), proof_ok=proof_ok)
         save(self.path / "guest.jsonl", observed)
         self.records.append((caller, observed))
@@ -193,9 +202,11 @@ class Witness:
         self.original.close()
         self.verifier = None
 
-    def check(self, *, diagnostic=None) -> dict:
+    def check(self, *, diagnostic=None, recovery=False) -> dict:
         result = dict(verdict="INCOMPLETE", reason="missing_boundary")
         try:
+            if self.interrupted is not None:
+                raise self.interrupted()
             if self.boundary:
                 if self.first == "guest":
                     self.exchange("pulse")
@@ -226,6 +237,10 @@ class Witness:
                 result.update(verdict="FAIL", reason="guest_restarted")
             elif any(diagnostic[k] != self.identity[k] for k in IDENTITY):
                 result.update(verdict="FAIL", reason="identity_changed")
+        recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
+                        or e["data"].get("case") == "panic" for e in self.steps)
+        if recovery and result["verdict"] == "PASS":
+            result = dict(verdict="INCOMPLETE", reason="recovery_checks_pending")
         self.mark("close", result)
         save(self.path / "verdict.json", result, "x")
         return result
