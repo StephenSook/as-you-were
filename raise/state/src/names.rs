@@ -3,6 +3,7 @@
 
 use crate::btf::{Btf, Place};
 use crate::hex;
+use std::cell::Cell;
 use std::fmt::Write;
 
 /// A struct, a member of one, or a constant of an enumeration.
@@ -334,6 +335,8 @@ pub struct Places {
     pub build: Build,
     pub msrs: Vec<u32>,
     places: Vec<Place>,
+    /// The last one that did not lie in what was copied.
+    missed: Cell<Option<Name>>,
 }
 
 impl Places {
@@ -353,13 +356,23 @@ impl Places {
                 return Err(format!("{function} is handed {}, and not {}", handed.join(", "), wanted.join(", ")));
             }
         }
-        let places = Self { build, msrs, places };
+        let places = Self { build, msrs, places, missed: Cell::new(None) };
         places.check()?;
         Ok(places)
     }
 
     pub fn at(&self, name: Name) -> Place {
         self.places[name.0]
+    }
+
+    /// Of a member that is looked for past the end of a copy. What was read in its place means nothing.
+    pub fn miss(&self, name: Name) {
+        self.missed.set(Some(name));
+    }
+
+    /// Nothing that was read so far lay outside of its copy.
+    pub fn all_found(&self) -> Result<(), String> {
+        self.missed.get().map_or(Ok(()), |name| Err(format!("{} does not lie in what was copied", ALL[name.0].0)))
     }
 
     /// The value of a constant.
@@ -372,7 +385,7 @@ impl Places {
         for ((name, wanted), place) in ALL.iter().zip(&self.places) {
             let Some((root, _)) = name.split_once('.') else { continue };
             let around = ALL.iter().position(|(other, _)| *other == root).map(|at| self.places[at].size);
-            if around.is_some_and(|size| place.at + place.size > size) {
+            if around.is_some_and(|size| u64::from(place.at) + u64::from(place.size) > size.into()) {
                 return Err(format!("{name} does not lie in its struct"));
             }
             if *wanted != 0 && place.size != *wanted || place.size == 0 {
@@ -433,7 +446,7 @@ impl Places {
                 _ => return Err(format!("the place of {name} makes no sense")),
             });
         }
-        let places = Self { build, msrs, places };
+        let places = Self { build, msrs, places, missed: Cell::new(None) };
         places.check()?;
         Ok(places)
     }
@@ -517,15 +530,16 @@ pub mod tests {
             kvm_source: "DD".into(),
             kvm_amd_source: "EE".into(),
         };
-        Places { build, msrs: vec![0x10, 0xc000_0081], places }
+        Places { build, msrs: vec![0x10, 0xc000_0081], places, missed: Cell::new(None) }
     }
 
     impl Places {
         /// Puts a member somewhere else, and lets its struct end behind it.
         pub fn put(&mut self, name: Name, at: u32, size: u32) {
             self.places[name.0] = Place { at, size, bit: 0, bits: 0 };
-            if let Some((root, _)) = ALL[name.0].0.split_once('.') {
-                let whole = ALL.iter().position(|(other, _)| *other == root).expect("its struct");
+            if let Some((root, _)) = ALL[name.0].0.split_once('.')
+                && let Some(whole) = ALL.iter().position(|(other, _)| *other == root)
+            {
                 self.places[whole].size = self.places[whole].size.max(at + size);
             }
         }

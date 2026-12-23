@@ -142,11 +142,14 @@ impl<'a> Object<'a> {
         if place.bits == 0 { value } else { value >> place.bit & ((1 << place.bits) - 1) }
     }
 
-    /// All bytes of a member.
+    /// All bytes of a member; none, and that is remembered, when it does not lie in the copy.
     pub fn part(&self, name: Name) -> &'a [u8] {
         let place = self.names.at(name);
         let at = place.at as usize;
-        &self.bytes[at..at + place.size as usize]
+        self.bytes.get(at..at.saturating_add(place.size as usize)).unwrap_or_else(|| {
+            self.names.miss(name);
+            &[]
+        })
     }
 
     /// A member that is a struct of its own.
@@ -157,7 +160,7 @@ impl<'a> Object<'a> {
     /// The struct at a place of an array of them, or none past its end.
     pub fn element(&self, array: Name, element: Name, at: usize) -> Option<Object<'a>> {
         let size = self.names.at(element).size as usize;
-        let bytes = self.part(array).get(size * at..size * (at + 1))?;
+        let bytes = self.part(array).get(size.checked_mul(at)?..size.checked_mul(at + 1)?)?;
         Some(Object { names: self.names, bytes })
     }
 
@@ -314,7 +317,7 @@ impl<'a> Record<'a> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::mem::offset_of;
 
@@ -411,11 +414,14 @@ mod tests {
         assert!(still.contains(&format!("VIRTAX_STILL_ROOM ({}UL << 10)", START >> 10)));
     }
 
-    #[test]
-    fn a_record_that_is_not_whole_is_refused() {
+    fn put(raw: &mut [u8], at: usize, value: u32) {
+        raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
+    /// A whole record without a machine.
+    pub(crate) fn empty() -> Vec<u8> {
         let names = names::tests::made_up().text();
         let mut raw = vec![0u8; 4096 + names.len()];
-        let put = |raw: &mut [u8], at: usize, value: u32| raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
         raw[..8].copy_from_slice(b"VXCRASH1");
         put(&mut raw, offset_of!(Head, version), 1);
         put(&mut raw, offset_of!(Head, state), LOOK);
@@ -433,6 +439,12 @@ mod tests {
         put(&mut raw, offset_of!(Head, machine_size), 4096);
         put(&mut raw, offset_of!(Head, processor_size), 4096);
         raw[4096..].copy_from_slice(names.as_bytes());
+        raw
+    }
+
+    #[test]
+    fn a_record_that_is_not_whole_is_refused() {
+        let mut raw = empty();
         assert!(Record::any(&raw).is_ok());
         put(&mut raw, offset_of!(Head, number), 7);
         assert!(Record::read(&raw, 7).is_ok());

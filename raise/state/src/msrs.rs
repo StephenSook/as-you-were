@@ -1,7 +1,7 @@
 //! The model specific registers: every one that KVM lists as part of a machine's state, from where KVM keeps it.
 
 use crate::names::*;
-use crate::record::{Object, SPEC_CTRL};
+use crate::record::SPEC_CTRL;
 use crate::saved;
 use crate::state::Processor;
 use crate::xsave::Supervisor;
@@ -132,11 +132,6 @@ pub fn known(index: u32) -> bool {
 }
 
 fn one(processor: &Processor<'_>, supervisor: &Supervisor, deadline: u64, index: u32) -> Option<u64> {
-    let of_hv = |name: Name| {
-        let at = processor.record.names.at(name).at as usize;
-        let hv = Object { bytes: &processor.machine.kvm.part(KVM_HYPERV)[at..], names: &processor.record.names };
-        hv.bytes.get(..8).map(|_| crate::record::long(hv.bytes, 0))
-    };
     let hv = processor.hyperv;
     Some(match place(index)? {
         Kept::Vmcb(name) => processor.vmcb.get(name),
@@ -144,7 +139,7 @@ fn one(processor: &Processor<'_>, supervisor: &Supervisor, deadline: u64, index:
         Kept::Vcpu(name) => processor.vcpu.get(name),
         Kept::Fpstate(name) => processor.fpstate.get(name),
         Kept::Kvm(name) => processor.machine.kvm.get(name),
-        Kept::Hv(name) => of_hv(name)?,
+        Kept::Hv(name) => processor.machine.kvm.inner(KVM_HYPERV).get(name),
         Kept::HvVcpu(name) => hv.map_or(0, |hv| hv.get(name)),
         Kept::Always(value) => value,
         Kept::Made => made(processor, supervisor, deadline, index)?,
@@ -152,7 +147,6 @@ fn one(processor: &Processor<'_>, supervisor: &Supervisor, deadline: u64, index:
 }
 
 fn made(processor: &Processor<'_>, supervisor: &Supervisor, deadline: u64, index: u32) -> Option<u64> {
-    let names = &processor.record.names;
     let bus = processor.machine.kvm.get(KVM_BUS_NS);
     let hv = processor.hyperv;
     // An AMD guest has 32 bits of these two in use, and KVM keeps the upper half for others beside them.
@@ -186,11 +180,7 @@ fn made(processor: &Processor<'_>, supervisor: &Supervisor, deadline: u64, index
                 timer.get(if index & 1 == 0 { HV_TIMER_CONFIG } else { HV_TIMER_COUNT })
             }
         },
-        0x4000_0100..=0x4000_0104 => {
-            let at = names.at(HV_CRASH).at as usize + 8 * (index & 7) as usize;
-            let bytes = processor.machine.kvm.part(KVM_HYPERV).get(at..at + 8)?;
-            crate::record::long(bytes, 0)
-        }
+        0x4000_0100..=0x4000_0104 => processor.machine.kvm.inner(KVM_HYPERV).long(HV_CRASH, (index & 7) as usize),
         0xc001_0000..=0xc001_0003 => selects(index & 3).unwrap_or(0),
         0xc001_0004..=0xc001_0007 => counts(index & 3).unwrap_or(0),
         0xc001_0200..=0xc001_020b if index & 1 == 0 => selects((index - 0xc001_0200) / 2).unwrap_or(0),

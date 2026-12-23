@@ -70,6 +70,9 @@ pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
     if found.next().is_some() {
         return Err(format!("two machines are written down as {number:#x}").into());
     }
+    if record.head.khz == 0 {
+        return Err(String::from("the record does not say how fast the server's time counter runs").into());
+    }
     let machine = Shared {
         kvm: record.of_machine(at, &entry, record::KVM, KVM)?,
         ioapic: record.of_machine(at, &entry, record::IOAPIC, IOAPIC)?,
@@ -103,6 +106,7 @@ pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
         irqchips: vec![machine.old_chip(0)?, machine.old_chip(1)?, machine.io_chip()],
         ..Default::default()
     });
+    record.names.all_found()?;
     Ok(whole)
 }
 
@@ -236,6 +240,8 @@ const EXIT_SHUTDOWN: u32 = 0x7f;
 const IN_SMM: u64 = 1 << 1;
 const IN_SMM_IN_NMI: u64 = 1 << 2;
 const OFFERED: u64 = 1 << 1;
+/// EFER.SVME.
+const MACHINES: u64 = 1 << 12;
 const INIT_WAITS: u64 = 1;
 const START_WAITS: u64 = 1 << 1;
 /// The bits of DR6 that are 1 when nothing happened, and those that a trap may clear (asm/kvm_host.h, asm/debugreg.h).
@@ -277,12 +283,13 @@ impl<'a> Processor<'a> {
         let vmcb = piece(record::VMCB, VMCB)?;
         let exit = vmcb.get(VMCB_EXIT) as u32;
         let not_run = exit == record::NOT_RUN;
-        let in_guest = vcpu.get(VCPU_MODE) == u64::from(record.names.value(IN_GUEST_MODE));
+        // KVM's own word for it says "leaving" as soon as something waits for the processor. What it writes down last of
+        // an exit is the time of it.
         let phase = match (entry.inside != 0, not_run) {
-            (true, true) => Phase::Entering,
+            (_, true) => Phase::Entering,
             (true, false) => Phase::Inside,
-            (false, _) if in_guest && vcpu.get(VCPU_LEFT) == entry.left => Phase::Leaving,
-            (false, _) => Phase::Away,
+            (false, false) if vcpu.get(VCPU_LEFT) == entry.left => Phase::Leaving,
+            (false, false) => Phase::Away,
         };
         let count = vcpu.get(VCPU_CPUID_COUNT) as usize;
         let cpuid = record.bytes(at, &entry, record::CPUID)?;
@@ -350,6 +357,7 @@ impl<'a> Processor<'a> {
         let starting = self.lapic.get(LAPIC_EVENTS) & (INIT_WAITS | START_WAITS) == INIT_WAITS | START_WAITS;
         for (is, why) in [
             (!own, "it was running a machine of its own"),
+            (self.vcpu.get(VCPU_EFER) & MACHINES != 0, "it can run machines of its own, which are not in the record"),
             (self.vcpu.get(VCPU_ENCRYPTED) != 0, "its state is encrypted"),
             (exit == EXIT_SHUTDOWN, "it was shutting down"),
             (old, "an interrupt of the old controller was on its way to it"),
@@ -708,6 +716,10 @@ impl<'a> Processor<'a> {
         self.apic[at..at + 4].copy_from_slice(&value.to_le_bytes());
     }
 
+    fn vector(&self, noted: u32) -> Result<u32, String> {
+        if noted < 256 { Ok(noted) } else { Err(format!("there is no interrupt {noted}")) }
+    }
+
     fn highest(&self, row: usize) -> Option<u32> {
         (0..8).rev().find_map(|at| {
             let bits = self.register(row + 16 * at);
@@ -729,7 +741,7 @@ impl<'a> Processor<'a> {
             }
         }
         sregs.cr8 = u64::from(self.register(apic::PRIORITY) >> 4 & 15);
-        self.taken(events);
+        self.taken(events)?;
         self.ended()?;
         self.timer();
         if sregs.apic_base & 1 << 10 != 0 && self.machine.kvm.get(KVM_X2APIC_FORMAT) == 0 {
@@ -741,16 +753,16 @@ impl<'a> Processor<'a> {
     }
 
     /// KVM takes an interrupt from waiting to in service, and only then writes down that it goes to the guest.
-    fn taken(&mut self, events: &mut kvm::kvm_vcpu_events) {
+    fn taken(&mut self, events: &mut kvm::kvm_vcpu_events) -> Result<(), String> {
         if self.phase != Phase::Away || !self.at_work() || self.entry.taken_in != self.entry.entries {
-            return;
+            return Ok(());
         }
-        let vector = self.entry.taken;
+        let vector = self.vector(self.entry.taken)?;
         let (service, bit) = apic::bit(apic::SERVICE, vector);
         let (waiting, _) = apic::bit(apic::WAITING, vector);
         let in_service = self.register(service) & bit != 0;
         if !in_service && self.register(waiting) & bit != 0 {
-            return;
+            return Ok(());
         }
         if !in_service || events.interrupt.injected == 0 || u32::from(events.interrupt.nr) != vector {
             self.notes.push(format!("interrupt {vector} was between waiting and on its way"));
@@ -758,6 +770,7 @@ impl<'a> Processor<'a> {
         self.set_register(service, self.register(service) | bit);
         events.interrupt.injected = 1;
         events.interrupt.nr = vector as u8;
+        Ok(())
     }
 
     /// The guest may end an interrupt in its own memory: it clears a byte in which KVM had offered it that. KVM looks
@@ -783,6 +796,7 @@ impl<'a> Processor<'a> {
             None
         };
         let Some(vector) = vector else { return Ok(()) };
+        let vector = self.vector(vector)?;
         let (service, bit) = apic::bit(apic::SERVICE, vector);
         let had = self.register(service);
         if had & bit != 0 {
@@ -796,7 +810,7 @@ impl<'a> Processor<'a> {
         let table = self.register(apic::TIMER);
         let by_deadline = table >> 17 & 3 == 2;
         let (period, target) = (self.lapic.get(LAPIC_PERIOD), self.lapic.get(LAPIC_TARGET));
-        let tick = self.machine.kvm.get(KVM_BUS_NS) * self.lapic.get(LAPIC_DIVIDE);
+        let tick = self.machine.kvm.get(KVM_BUS_NS).saturating_mul(self.lapic.get(LAPIC_DIVIDE));
         let now = self.record.head.monotonic;
         let runs = !by_deadline && self.register(apic::COUNT) != 0 && period != 0 && tick != 0 && target > now;
         let left = if runs { (target - now) % period / tick } else { 0 };
@@ -907,7 +921,7 @@ impl Exception {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::names::{ALL, Name, tests::made_up};
+    use crate::names::{ALL, Name, Places, tests::made_up};
     use record::{Head, NOBODY, NOT_RUN, OFFER_TAKEN};
 
     const STANDS: u32 = 1;
@@ -917,12 +931,18 @@ mod tests {
     /// A record with one machine of one processor, whose thread is in KVM_RUN. Everything else in it is 0.
     struct Made {
         raw: Vec<u8>,
-        names: crate::names::Places,
+        names: Places,
+        machine: [usize; 3],
         processor: [usize; 9],
     }
 
     impl Made {
         fn new() -> Self {
+            Self::with(|_| {})
+        }
+
+        /// With some of the places changed.
+        fn with(change: impl FnOnce(&mut Places)) -> Self {
             let mut names = made_up();
             // Two structs of the kernel lie in others, or end in what is copied behind them.
             let (inner, outer) = (names.at(VCPU).size, names.at(SVM).size);
@@ -930,6 +950,12 @@ mod tests {
             let end = names.at(FPSTATE).size;
             names.put(FPSTATE_REGS, end, 1024);
             names.put(FPSTATE_LOADED, end + xsave::PACKED_AS as u32, 8);
+            for (name, at, size) in
+                [(SEGMENT_SELECTOR, 0, 2), (SEGMENT_ATTRIBUTES, 2, 2), (SEGMENT_LIMIT, 4, 4), (SEGMENT_BASE, 8, 8)]
+            {
+                names.put(name, at, size);
+            }
+            change(&mut names);
             let text = names.text();
             let machine = [KVM, IOAPIC, PIC].map(|name| names.at(name).size as usize);
             let [svm, vmcb, lapic, fpstate] = [SVM, VMCB, LAPIC, FPSTATE].map(|name| names.at(name).size as usize);
@@ -952,6 +978,7 @@ mod tests {
             let mut made = Self {
                 raw: vec![0; first + machine_end + processor_end],
                 names,
+                machine: std::array::from_fn(|piece| first + machine_at[piece]),
                 processor: std::array::from_fn(|piece| first + machine_end + processor_at[piece]),
             };
             made.raw[..8].copy_from_slice(b"VXCRASH1");
@@ -985,6 +1012,7 @@ mod tests {
                 (offset_of!(record::Processor, whole), 1),
                 (offset_of!(record::Processor, entries), 5),
                 (offset_of!(record::Processor, ended), NOBODY),
+                (offset_of!(record::Processor, left), u32::MAX),
             ] {
                 made.entry(at, value);
             }
@@ -992,7 +1020,22 @@ mod tests {
                 made.entry(offset_of!(record::Processor, size) + 4 * piece, *size as u32);
             }
             made.set(record::FPSTATE, FPSTATE_IN_USE, 1);
+            made.shared(KVM_PROCESSORS, 1);
+            // What virtax's guests may use: x87, SSE, AVX.
+            made.set(record::SVM, VCPU_XCR0_ALLOWED, 7);
+            made.set(record::FPSTATE, FPSTATE_USER_PARTS, 7);
+            made.word(offset_of!(Head, parts), 0x207);
+            made.word(offset_of!(Head, khz), 2_000_000);
             made
+        }
+
+        /// A member of what the machine's processors share.
+        fn shared(&mut self, name: Name, value: u32) {
+            self.word(self.machine[record::KVM] + self.names.at(name).at as usize, value);
+        }
+
+        fn whole(&self) -> Result<Machine, String> {
+            machine(&Record::any(&self.raw)?, 0).map_err(|why| why.to_string())
         }
 
         fn word(&mut self, at: usize, value: u32) {
@@ -1014,6 +1057,21 @@ mod tests {
         fn in_service(&mut self, vector: u32) {
             let (at, bit) = apic::bit(apic::SERVICE, vector);
             self.word(self.processor[record::APIC] + at, bit);
+        }
+
+        /// How far KVM and the guest had come.
+        fn phase(&self) -> Phase {
+            let record = Record::any(&self.raw).expect("a whole record");
+            let (at, entry) = record.machines().next().expect("its machine");
+            let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
+            let machine = Shared {
+                kvm: piece(record::KVM, KVM),
+                ioapic: piece(record::IOAPIC, IOAPIC),
+                pic: piece(record::PIC, PIC),
+                clock: 0,
+            };
+            let (at, entry) = record.processors(at).next().expect("its processor");
+            Processor::find(&record, &machine, at, entry).expect("a whole processor").phase
         }
 
         /// Which interrupts are in service after the comeback, and what is on its way.
@@ -1095,5 +1153,89 @@ mod tests {
         // Another one took its place.
         made.entry(offset_of!(record::Processor, taken), 51);
         assert_eq!(made.service(), [51]);
+    }
+    #[test]
+    fn how_far_it_had_come_is_told_by_its_notes() {
+        const KICKED: u32 = 2;
+        let mut made = Made::new();
+        let left = offset_of!(record::Processor, left);
+        made.set(record::SVM, VCPU_LEFT, 700);
+        made.entry(left, 700);
+        for mode in [made.names.value(IN_GUEST_MODE), KICKED] {
+            // KVM takes the mode of a processor away as soon as something waits for it, long before it has left.
+            made.set(record::SVM, VCPU_MODE, mode);
+            assert_eq!(made.phase(), Phase::Leaving, "{mode}");
+        }
+        made.set(record::SVM, VCPU_LEFT, 701);
+        assert_eq!(made.phase(), Phase::Away);
+        // It never left, so it is not leaving.
+        made.set(record::SVM, VCPU_LEFT, 0);
+        made.entry(left, u32::MAX);
+        assert_eq!(made.phase(), Phase::Away);
+        // The mark in the control block is the first thing on the way in, and what says so in the notes is the last.
+        made.set(record::VMCB, VMCB_EXIT, NOT_RUN);
+        assert_eq!(made.phase(), Phase::Entering);
+        made.entry(offset_of!(record::Processor, inside), 1);
+        assert_eq!(made.phase(), Phase::Entering);
+        made.set(record::VMCB, VMCB_EXIT, 0x61);
+        assert_eq!(made.phase(), Phase::Inside);
+    }
+
+    #[test]
+    fn one_that_can_run_machines_of_its_own_is_refused() {
+        let mut made = Made::new();
+        assert_eq!(made.whole().map(|machine| machine.state.cpus), Ok(1));
+        made.set(record::SVM, VCPU_EFER, 1 << 12);
+        assert!(made.whole().is_err_and(|why| why.contains("machines of its own")));
+    }
+
+    #[test]
+    fn a_damaged_record_is_refused_and_never_stops_the_reader() {
+        let refused = |made: Made| made.whole().map(drop).expect_err("it must be refused");
+        let far = |names: &mut Places| names.put(SEGMENT_LIMIT, 4000, 4);
+        assert!(refused(Made::with(far)).contains("vmcb_seg.limit"));
+        let far = |names: &mut Places| {
+            names.msrs.push(0x4000_0000);
+            names.put(HV_GUEST_OS, 4000, 8);
+        };
+        assert!(refused(Made::with(far)).contains("kvm_hv.hv_guest_os_id"));
+        let mut made = Made::new();
+        made.word(offset_of!(Head, khz), 0);
+        made.shared(KVM_MASTER_CLOCK, 1);
+        assert!(refused(made).contains("how fast"));
+        for member in [offset_of!(record::Processor, taken), offset_of!(record::Processor, ended)] {
+            let mut made = Made::new();
+            made.entry(member, 5000);
+            made.entry(offset_of!(record::Processor, taken_in), 5);
+            made.entry(offset_of!(record::Processor, ended_in), 5);
+            assert!(refused(made).contains("interrupt 5000"));
+        }
+
+        // Any number in it may be any other. The seed is fixed, so what fails here fails again.
+        let whole = Made::new();
+        let mut random = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = |below: usize| {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            random as usize % below
+        };
+        let first = whole.machine[0] - 64;
+        for _ in 0..2_000 {
+            let mut raw = whole.raw.clone();
+            for _ in 0..1 + next(3) {
+                // Mostly in the tables' heads and the notes, where a number is a place or a count.
+                let at = match next(3) {
+                    0 => next(size_of::<Head>()),
+                    1 => first + next(64),
+                    _ => first + next(raw.len() - first),
+                } / 4
+                    * 4;
+                let value = [0, 1, 0x7fff_ffff, u32::MAX, next(5000) as u32][next(5)];
+                raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            // Whatever it says, it says it.
+            let _ = Record::any(&raw).map(|record| machine(&record, 0));
+        }
     }
 }

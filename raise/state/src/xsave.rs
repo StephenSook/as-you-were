@@ -1,7 +1,7 @@
 //! The guest's vector and other extended registers, in the form KVM_GET_XSAVE has them in.
 
 use crate::names::*;
-use crate::record::{LOADED, long, word};
+use crate::record::{LOADED, Object, long, word};
 use crate::state::Processor;
 
 const AREA: usize = 4096;
@@ -113,8 +113,9 @@ pub fn area(processor: &mut Processor<'_>) -> Result<Vectors, String> {
             .ok_or_else(|| format!("part {part} of its registers was not written whole"))?;
         match part {
             CET_USER_PART => {
-                supervisor.user_cet = long(bytes, processor.record.names.at(CET_USER).at as usize);
-                supervisor.stacks[3] = long(bytes, processor.record.names.at(CET_USER_SSP).at as usize);
+                let user = Object { names: &processor.record.names, bytes };
+                supervisor.user_cet = user.get(CET_USER);
+                supervisor.stacks[3] = user.get(CET_USER_SSP);
             }
             CET_KERNEL_PART => {
                 supervisor.stacks[..3].copy_from_slice(&[long(bytes, 0), long(bytes, 8), long(bytes, 16)])
@@ -132,7 +133,8 @@ pub fn area(processor: &mut Processor<'_>) -> Result<Vectors, String> {
         // The kernel keeps it apart from the others, and shows it always.
         let place = head.part_at[PKRU] as usize;
         parts |= 1 << PKRU;
-        area[place..place + 4].copy_from_slice(&processor.pkru()?.to_le_bytes());
+        let to = area.get_mut(place..place + 4).ok_or("PKRU does not fit into virtax's state")?;
+        to.copy_from_slice(&processor.pkru()?.to_le_bytes());
     }
     area[HEADER..HEADER + 8].copy_from_slice(&parts.to_le_bytes());
     debug_assert_eq!(word(&area, HEADER + 8), 0);
