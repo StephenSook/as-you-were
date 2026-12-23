@@ -290,6 +290,62 @@ class Doctor(unittest.TestCase):
         self.assertIn("boxd machine new", run.stderr)
 
 
+class State(unittest.TestCase):
+    """Which state of the repository a round ran with is written down, however it came here."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.checkout = self.folder / "checkout"
+        shutil.copytree(HERE.parent / "rounds", self.checkout / "tests/rounds", ignore=shutil.ignore_patterns("__pycache__"))
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "x")
+        self.tree, self.commit = self.git("rev-parse", "HEAD^{tree}"), self.git("rev-parse", "HEAD")
+
+    def git(self, *words):
+        return subprocess.run(["git", "-C", self.checkout, "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "core.hooksPath=/dev/null", *words],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def said(self, root, *words):
+        run = subprocess.run(["bash", root / "tests/rounds/state.sh", *words], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        return run.stdout.strip()
+
+    def packed(self, to):
+        to.mkdir(parents=True)
+        pack = subprocess.run(["git", "-C", self.checkout, "archive", "HEAD"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-xf", "-", "-C", to], input=pack, check=True)
+        return to
+
+    def test_a_checkout(self):
+        self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
+        (self.checkout / "tests/rounds/plain.py").write_text("")
+        self.assertEqual(self.said(self.checkout), f"{self.tree} with changes")
+
+    def test_a_checkout_of_somebody_else(self):
+        for path in (self.checkout, *self.checkout.rglob("*")):
+            shutil.chown(path, 65534, 65534)
+        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        self.assertIn("dubious ownership", refused.stderr)
+        self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
+
+    def test_an_archive(self):
+        self.assertRegex(self.said(self.packed(self.folder / "away")), f"^{self.tree} as packed, without git")
+        self.assertEqual(self.said(self.folder / "away", "--commit"), "")
+
+    def test_an_archive_that_lies_in_another_repository(self):
+        inside = self.packed(self.checkout / "downloads/as-you-were")
+        self.assertRegex(self.said(inside), f"^{self.tree} as packed, without git")
+        self.assertEqual(self.said(inside, "--commit"), "")
+
+    def test_neither(self):
+        shutil.copytree(self.checkout, self.folder / "copy", ignore=shutil.ignore_patterns(".git"))
+        self.assertEqual(self.said(self.folder / "copy"), "unknown: this is no git checkout")
+        (self.folder / "copy/.git").write_text("gitdir: /nowhere\n")
+        self.assertRegex(self.said(self.folder / "copy"), "^unknown: fatal: ")
+
+
 class Elsewhere(unittest.TestCase):
     """A computer that cannot run a server: a laptop on which somebody reads the recorded rounds."""
 

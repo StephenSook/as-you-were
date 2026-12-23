@@ -453,7 +453,7 @@ def report(folder, said, disk):
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(not here)"]
 
     meta, theirs = json.loads((folder / "meta.json").read_text()), CACHE / "virtax-0.1.18/releases/0.1.18"
-    commit = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    commit = subprocess.run(["bash", str(HERE.parent / "rounds/state.sh"), "--commit"], capture_output=True, text=True).stdout.strip()
     chain = subprocess.run(["qemu-img", "info", "--backing-chain", "--output=json", str(disk)],
                            capture_output=True, text=True).stdout
     base = next((pathlib.Path(x["filename"]) for x in json.loads(chain or "[]") if "/base-" in x["filename"]), CACHE / "base-unknown")
