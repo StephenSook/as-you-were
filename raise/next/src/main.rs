@@ -113,6 +113,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let setting = Setting::read(Path::new(SETTING))?;
     setting.mount()?;
     for from in ALONG {
+        // What the network's program mounts there from now on is at both places.
+        drive::attach(Path::new("none"), Path::new(from), "", libc::MS_SHARED | libc::MS_REC)?;
         let to = drive::under(Path::new(REAL), Path::new(from));
         drive::attach(Path::new(from), &to, "", libc::MS_BIND | libc::MS_REC)?;
     }
