@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
 # Installs a pinned tool on the build machine and refuses a file with another checksum.
+# zig and bpf-linker take their version and checksum from virtax/setup, where virtax pins them.
 set -euo pipefail
+setup=$(dirname "${BASH_SOURCE[0]}")/../../virtax/setup
+
+pinned() { # pinned <name in virtax/setup>: its first value, which is the one for x86-64
+  local value
+  value=$(sed -n "s/^ *$1=//p" "$setup" | head -n 1)
+  [ -n "$value" ] || { echo "virtax/setup names no $1" >&2; return 1; }
+  echo "$value"
+}
+
+# One version on every machine, so that a script passes or fails everywhere alike.
+shellcheck_version=0.12.0
+shellcheck_sha256=11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
+
+fetch() { # fetch <address> <sha256> <file to write>
+  curl -fsSL --retry 3 -o "$3" "$1"
+  echo "$2  $3" | sha256sum -c -
+}
 
 get() { # get <address> <sha256> <program in the archive>
   local dir
   dir=$(mktemp -d)
-  curl -fsSL --retry 3 -o "$dir/tool.tar.gz" "$1"
-  echo "$2  $dir/tool.tar.gz" | sha256sum -c -
+  fetch "$1" "$2" "$dir/tool.tar.gz"
   tar -xzf "$dir/tool.tar.gz" -C "$dir" "$3"
   sudo install -m 0755 "$dir/$3" "/usr/local/bin/$3"
 }
@@ -18,11 +35,45 @@ for tool in "$@"; do
         551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks
       gitleaks version
       ;;
+    shellcheck)
+      dir=$(mktemp -d)
+      fetch "https://github.com/koalaman/shellcheck/releases/download/v$shellcheck_version/shellcheck-v$shellcheck_version.linux.x86_64.tar.gz" \
+        "$shellcheck_sha256" "$dir/shellcheck.tar.gz"
+      tar -xzf "$dir/shellcheck.tar.gz" -C "$dir"
+      sudo install -m 0755 "$dir/shellcheck-v$shellcheck_version/shellcheck" /usr/local/bin/shellcheck
+      shellcheck --version | sed -n 2p
+      ;;
     actionlint)
       get https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
         8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 actionlint
       actionlint -version
-      shellcheck --version | sed -n 2p
+      ;;
+    reuse)
+      # Every package of it is pinned with its checksum in reuse-requirements.txt.
+      python3 -m venv "$HOME/.local/reuse"
+      "$HOME/.local/reuse/bin/pip" install --quiet --require-hashes --only-binary :all: --no-deps \
+        -r "$(dirname "${BASH_SOURCE[0]}")/reuse-requirements.txt"
+      sudo ln -sfn "$HOME/.local/reuse/bin/reuse" /usr/local/bin/reuse
+      reuse --version | head -1
+      ;;
+    zig)
+      version=$(pinned zig_version)
+      sum=$(pinned zig_sha256)
+      dir=$(mktemp -d)
+      fetch "https://ziglang.org/download/$version/zig-x86_64-linux-$version.tar.xz" "$sum" "$dir/zig.tar.xz"
+      sudo tar -xJf "$dir/zig.tar.xz" -C /usr/local/lib
+      sudo ln -sfn "/usr/local/lib/zig-x86_64-linux-$version/zig" /usr/local/bin/zig
+      echo "zig $(zig version), archive sha256 $sum"
+      ;;
+    bpf-linker)
+      version=$(pinned bpf_linker_version)
+      sum=$(pinned bpf_linker_sha256)
+      dir=$(mktemp -d)
+      fetch "https://github.com/aya-rs/bpf-linker/releases/download/v$version/bpf-linker-x86_64-unknown-linux-musl.tar.zst" \
+        "$sum" "$dir/bpf-linker.tar.zst"
+      tar --zstd -xf "$dir/bpf-linker.tar.zst" -C "$dir"
+      sudo install -m 0755 "$dir/bpf-linker" /usr/local/bin/bpf-linker
+      bpf-linker --version
       ;;
     *) echo "no tool called $tool"; exit 1 ;;
   esac
