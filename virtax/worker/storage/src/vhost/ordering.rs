@@ -117,72 +117,13 @@ fn flush_waits_for_the_used_index() {
 /// done again.
 #[test]
 fn nothing_new_is_taken_before_every_ring_has_taken_again_what_was_open() {
-    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
-    const APART: u64 = 0x40000;
-    let file = memfd();
-    let region =
-        MmapRegion::from_file(FileOffset::new(file.try_clone().unwrap(), 0), MEMORY).unwrap();
-    let memory: GuestMemoryMmap =
-        GuestMemoryMmap::from_regions(vec![GuestRegionMmap::new(region, GuestAddress(0)).unwrap()])
-            .unwrap();
-    // Each ring's request: B is one sector into A.
-    for (ring, sector) in [(0u64, 9u64), (1, 8)] {
-        let at = |offset: u64| GuestAddress(ring * APART + offset);
-        let header = at(BUFFERS).0;
-        memory.write_obj(OUT, at(BUFFERS)).unwrap();
-        memory.write_obj(sector, at(BUFFERS + 8)).unwrap();
-        for (index, (addr, len, flags, next)) in [
-            (header, 16u32, NEXT, 1u16),
-            (header + 0x1000, 4096, NEXT, 2),
-            (header + 0x1fff, 1, WRITE, 0),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let base = index as u64 * 16;
-            memory.write_obj(addr, at(base)).unwrap();
-            memory.write_obj(len, at(base + 8)).unwrap();
-            memory.write_obj(flags, at(base + 12)).unwrap();
-            memory.write_obj(next, at(base + 14)).unwrap();
-        }
-        memory.write_obj(1u16, at(AVAILABLE + 2)).unwrap();
-    }
     let disk = Arc::new(Recorded::default());
-    let mut device = crate::vhost::Device::new(
-        disk.clone(),
-        [0; 20],
-        2,
-        watcher().gate("round".into(), || 0),
-        Arc::default(),
-        "round".into(),
-        None,
-    )
-    .unwrap();
-    let (given, table) = crate::vhost::inflight::make(2, SIZE, 2).unwrap();
-    let left = crate::vhost::inflight::Region::take(&given, table.try_clone().unwrap(), 2).unwrap();
-    Arc::new(left).queue(1, SIZE).unwrap().taken(0, 1);
-    device.set_inflight_fd(&given, table).unwrap();
-    let whole = vhost::vhost_user::message::VhostUserMemoryRegion::new(0, MEMORY as u64, 0, 0);
-    device.set_mem_table(&[whole], vec![file], None).unwrap();
-    let mut start = |ring: u32| {
-        let at = u64::from(ring) * APART;
-        let flags = vhost::vhost_user::message::VhostUserVringAddrFlags::empty();
-        device.set_vring_num(ring, u32::from(SIZE)).unwrap();
-        device
-            .set_vring_addr(ring, flags, at + TABLE, at + USED, at + AVAILABLE, 0)
-            .unwrap();
-        let kick = EventFd::new(0).unwrap();
-        kick.write(1).unwrap();
-        // SAFETY: the descriptor is a duplicate nothing else owns.
-        let given = unsafe { File::from_raw_fd(libc::dup(kick.as_raw_fd())) };
-        device.set_vring_kick(ring as u8, Some(given)).unwrap();
-        device.set_vring_enable(ring, true).unwrap();
-        kick
-    };
-    let _first = start(0);
+    // B is one sector into A.
+    let mut crashed = Crashed::with(disk.clone(), [9, 8], &[1]);
+    crashed.start(0);
     std::thread::sleep(Duration::from_millis(100));
     assert!(disk.done().is_empty(), "B went before A: {:?}", disk.done());
-    let _second = start(1);
+    crashed.start(1);
     let began = std::time::Instant::now();
     while disk.done().len() < 2 {
         assert!(
@@ -193,6 +134,208 @@ fn nothing_new_is_taken_before_every_ring_has_taken_again_what_was_open() {
         std::thread::sleep(Duration::from_millis(1));
     }
     assert_eq!(disk.done(), ["write 4096", "write 4608"]);
+}
+
+/// A machine of two rings that a crash left with one write handed over in
+/// each, and the disk's server that goes on with it.
+struct Crashed<B: Block> {
+    memory: GuestMemoryMmap,
+    device: crate::vhost::Device<B>,
+    kicks: Vec<EventFd>,
+    _kept: tempfile::TempDir,
+}
+
+const APART: u64 = 0x40000;
+
+impl<B: Block> Crashed<B> {
+    /// The rings' writes are at `sectors`; those of the rings `open` were
+    /// taken before the crash.
+    fn with(disk: Arc<B>, sectors: [u64; 2], open: &[u16]) -> Self {
+        use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+        let file = memfd();
+        let region =
+            MmapRegion::from_file(FileOffset::new(file.try_clone().unwrap(), 0), MEMORY).unwrap();
+        let memory: GuestMemoryMmap = GuestMemoryMmap::from_regions(vec![
+            GuestRegionMmap::new(region, GuestAddress(0)).unwrap(),
+        ])
+        .unwrap();
+        let kept = tempfile::tempdir().unwrap();
+        let table = crate::vhost::Table {
+            dir: kept.path().join("round"),
+            may_make: Arc::default(),
+        };
+        let mut device = crate::vhost::Device::new(
+            disk,
+            [0; 20],
+            2,
+            watcher().gate("round".into(), || 0),
+            Arc::default(),
+            "round".into(),
+            Some(table.clone()),
+        )
+        .unwrap();
+        let (given, open_before) =
+            crate::vhost::inflight::create(&table.dir, 2, SIZE, 2).unwrap();
+        for ring in open {
+            // Its row is marked in flight, taken as the first of its ring.
+            let row = u64::from(*ring) * given.mmap_size / 2 + 16;
+            std::os::unix::fs::FileExt::write_all_at(&open_before, &[1], row).unwrap();
+        }
+        device.set_inflight_fd(&given, open_before).unwrap();
+        let whole = vhost::vhost_user::message::VhostUserMemoryRegion::new(0, MEMORY as u64, 0, 0);
+        device.set_mem_table(&[whole], vec![file], None).unwrap();
+        let crashed = Self {
+            memory,
+            device,
+            kicks: vec![EventFd::new(0).unwrap(), EventFd::new(0).unwrap()],
+            _kept: kept,
+        };
+        for (ring, sector) in (0..).zip(sectors) {
+            crashed.hand(ring, 0, OUT, sector);
+        }
+        crashed
+    }
+
+    fn at(ring: u64, offset: u64) -> GuestAddress {
+        GuestAddress(ring * APART + offset)
+    }
+
+    /// Request `index` of `ring`: 4095 bytes from `sector`.
+    fn hand(&self, ring: u64, index: u16, kind: u32, sector: u64) {
+        let memory = &self.memory;
+        let header = Self::at(ring, BUFFERS + u64::from(index) * 0x2000);
+        memory.write_obj(kind, header).unwrap();
+        memory
+            .write_obj(sector, GuestAddress(header.0 + 8))
+            .unwrap();
+        let first = index * 3;
+        let data = if kind == OUT { NEXT } else { NEXT | WRITE };
+        for (descriptor, (addr, len, flags, next)) in (first..).zip([
+            (header.0, 16u32, NEXT, first + 1),
+            (header.0 + 0x1000, 4096, data, first + 2),
+            (header.0 + 0x1fff, 1, WRITE, 0),
+        ]) {
+            let base = u64::from(descriptor) * 16;
+            memory.write_obj(addr, Self::at(ring, base)).unwrap();
+            memory.write_obj(len, Self::at(ring, base + 8)).unwrap();
+            memory.write_obj(flags, Self::at(ring, base + 12)).unwrap();
+            memory.write_obj(next, Self::at(ring, base + 14)).unwrap();
+        }
+        let place = AVAILABLE + 4 + 2 * u64::from(index);
+        memory.write_obj(first, Self::at(ring, place)).unwrap();
+        memory
+            .write_obj(index + 1, Self::at(ring, AVAILABLE + 2))
+            .unwrap();
+        self.kicks[ring as usize].write(1).unwrap();
+    }
+
+    fn start(&mut self, ring: u32) {
+        use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+        let at = u64::from(ring) * APART;
+        let flags = vhost::vhost_user::message::VhostUserVringAddrFlags::empty();
+        let device = &mut self.device;
+        device.set_vring_num(ring, u32::from(SIZE)).unwrap();
+        device
+            .set_vring_addr(ring, flags, at + TABLE, at + USED, at + AVAILABLE, 0)
+            .unwrap();
+        let kick = &self.kicks[ring as usize];
+        // SAFETY: the descriptor is a duplicate nothing else owns.
+        let given = unsafe { File::from_raw_fd(libc::dup(kick.as_raw_fd())) };
+        device.set_vring_kick(ring as u8, Some(given)).unwrap();
+        device.set_vring_enable(ring, true).unwrap();
+    }
+
+    fn answered(&self, ring: u64) -> u16 {
+        self.memory.read_obj(Self::at(ring, USED + 2)).unwrap()
+    }
+
+    fn until_answered(&self, ring: u64, count: u16) {
+        let began = std::time::Instant::now();
+        while self.answered(ring) < count {
+            assert!(began.elapsed() < Duration::from_secs(3), "ring {ring}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+/// A disk whose requests take their time over each sector, so that two at
+/// once in one place would mix.
+struct Slow(Mutex<Vec<u8>>);
+
+impl Block for Slow {
+    type Error = std::io::Error;
+    fn size(&self) -> u64 {
+        1 << 20
+    }
+    fn read(&self, at: u64, data: &mut [u8]) -> std::io::Result<()> {
+        for (sector, into) in (0..).zip(data.chunks_mut(512)) {
+            let from = at as usize + sector * 512;
+            into.copy_from_slice(&self.0.lock().unwrap()[from..from + into.len()]);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
+    }
+    fn write(&self, at: u64, data: &[u8]) -> std::io::Result<()> {
+        for (sector, from) in (0..).zip(data.chunks(512)) {
+            let to = at as usize + sector * 512;
+            self.0.lock().unwrap()[to..to + from.len()].copy_from_slice(from);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
+    }
+    fn write_zeroes(&self, _: u64, _: u64) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn discard(&self, _: u64, _: u64) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn flush(&self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Neither A nor B was answered, so the machine is owed no order between
+/// them, and none of its reads was answered with either.
+#[test]
+fn two_writes_of_one_block_left_open_on_two_rings_end_as_one_of_them() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    for order in [[0, 1], [1, 0]] {
+        let disk = Arc::new(Slow(Mutex::new(vec![b'-'; 1 << 20])));
+        let mut crashed = Crashed::with(disk.clone(), [8, 8], &[0, 1]);
+        for (ring, byte) in [(0, b'A'), (1, b'B')] {
+            let data = Crashed::<Slow>::at(ring, BUFFERS + 0x1000);
+            crashed.memory.write_slice(&[byte; 4096], data).unwrap();
+        }
+        // Reads handed over from here on, one of them before the second ring
+        // is there.
+        crashed.start(order[0]);
+        crashed.hand(order[0].into(), 1, 0, 8);
+        std::thread::sleep(Duration::from_millis(5));
+        crashed.start(order[1]);
+        crashed.hand(order[1].into(), 1, 0, 8);
+        for ring in [0, 1] {
+            crashed.until_answered(ring, 2);
+        }
+        let asked = vhost::vhost_user::message::VhostUserInflight::new(0, 0, 2, SIZE);
+        assert!(crashed.device.get_inflight_fd(&asked).is_err(), "rings run");
+        for ring in [0, 1] {
+            crashed.device.set_vring_enable(ring, false).unwrap();
+        }
+        crashed.device.get_inflight_fd(&asked).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!([0, 1].map(|ring| crashed.answered(ring)), [2, 2]);
+        let end = disk.0.lock().unwrap()[4096..8191].to_vec();
+        assert!(
+            end == [b'A'; 4095] || end == [b'B'; 4095],
+            "both are in the block"
+        );
+        for ring in [0, 1] {
+            let mut read = [0; 4095];
+            let data = Crashed::<Slow>::at(ring, BUFFERS + 0x2000 + 0x1000);
+            crashed.memory.read_slice(&mut read, data).unwrap();
+            assert!(read[..] == end[..], "ring {ring} read what is gone since");
+        }
+    }
 }
 
 /// A flush is under way: it harms nothing when a crash has it done again, so

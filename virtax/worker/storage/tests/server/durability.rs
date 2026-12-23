@@ -399,7 +399,7 @@ fn crashed(root: &Path) -> Option<String> {
 
 /// The storage server on `root`, with leave to use what the crash of the
 /// Linux before this one left if there was one.
-async fn serve(root: &Path, crashed: Option<&str>) -> Server {
+async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_storage::Error> {
     let local = root.join("local");
     if !local.exists() {
         fs::create_dir(&local).unwrap();
@@ -441,15 +441,13 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Server {
     let start = Instant::now();
     while !server.blocks().exists() || !server.link().exists() {
         if server.served.is_finished() {
-            panic!(
-                "the server ended: {:?}",
-                (&mut server.served).await.unwrap()
-            );
+            let ended = (&mut server.served).await.unwrap();
+            return Err(ended.expect_err("it ended by itself"));
         }
         assert!(start.elapsed() < PATIENCE);
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    server
+    Ok(server)
 }
 
 /// The cluster the worker stands for: the disk's size, its layers from the
@@ -720,7 +718,23 @@ async fn disk_round() {
         let name = words.next().unwrap();
         let mut number = || -> u64 { words.next().unwrap().parse().unwrap() };
         match name {
-            "server" => server = Some(serve(&root, crashed.as_deref()).await),
+            "server" => match serve(&root, crashed.as_deref()).await {
+                Ok(started) => server = Some(started),
+                Err(why) => {
+                    println!("NOT STARTED {why}");
+                    break;
+                }
+            },
+            "short-pool" => {
+                let pool = File::options().write(true).open(root.join("pool")).unwrap();
+                pool.set_len(POOL / 2).unwrap();
+            }
+            "no-pool" => fs::rename(root.join("pool"), root.join("gone")).unwrap(),
+            "other-pool" => {
+                fs::rename(root.join("pool"), root.join("gone")).unwrap();
+                let pool = File::create(root.join("pool")).unwrap();
+                pool.set_len(POOL).unwrap();
+            }
             "worker" => worker = Some(AtWork::at(server.as_ref().unwrap(), &root).await),
             // With new memory, as of a machine started again, or with the
             // memory the crash left.

@@ -103,3 +103,5 @@ Network after a crash:
 - A merged layer names the layers that its pages came from, at most 228. A merge over more is refused (ENOSPC), and the machine runs on over the layers it has.
 - The tables have room for 1023 regions of machines' memory and 4095 layers.
 - Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.
+
+- After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.

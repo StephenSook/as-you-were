@@ -349,7 +349,32 @@ impl Orders {
         let Some(keep) = self.engine.kept() else {
             return;
         };
-        for volume in keep.worker_is_back() {
+        let error = match keep.worker_is_back() {
+            Ok(volumes) => return self.ask_whose(volumes),
+            Err(error) => error,
+        };
+        tracing::error!(%error, "what allows the kept answers cannot be removed: disks are still served from them, and it is tried again");
+        let (keep, orders) = (Arc::clone(keep), Arc::downgrade(self));
+        let again = std::thread::Builder::new()
+            .name("virtax-back".into())
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(crate::keep::AGAIN);
+                    let Some(orders) = orders.upgrade() else {
+                        return;
+                    };
+                    if let Ok(volumes) = keep.worker_is_back() {
+                        return orders.ask_whose(volumes);
+                    }
+                }
+            });
+        if let Err(error) = again {
+            tracing::error!(%error, "it is tried again only when a worker opens the link again");
+        }
+    }
+
+    fn ask_whose(&self, volumes: Vec<VolumeName>) {
+        for volume in volumes {
             let (engine, blocks) = (Arc::clone(&self.engine), Arc::clone(&self.blocks));
             let asked = volume.clone();
             let asking = std::thread::Builder::new()

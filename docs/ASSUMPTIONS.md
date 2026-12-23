@@ -83,3 +83,5 @@ Network after a crash:
   not that of its key is taken for damaged, so a kernel with another hash gives no connections back and never wrong ones.
 - The clock of the dead kernel is taken from its last tick (`timekeeper_data`). The packet programs read it in between, so
   a time up to a minute after that is believed.
+
+- A pool file keeps its inode number and its time of creation from one mount to the next. If not, the storage server refuses its own pool after a crash: every round of `tests/rounds/disk.sh` would end as NOT STARTED.

@@ -231,6 +231,7 @@ const SIZES: std::time::Duration = std::time::Duration::from_secs(60);
 /// made larger is larger here without a restart.
 async fn sizes(
     pools: std::collections::HashMap<engine::PoolName, Arc<dyn engine::PoolIo>>,
+    known: Option<pools::Known>,
     link: Arc<link::Link>,
     stop: CancellationToken,
 ) {
@@ -246,8 +247,15 @@ async fn sizes(
             })
             .collect();
         if told.as_ref() != Some(&now) {
-            link.sizes(now.clone());
-            told = Some(now);
+            match known.as_ref().map_or(Ok(()), |known| known.grew(&now)) {
+                Ok(()) => {
+                    link.sizes(now.clone());
+                    told = Some(now);
+                }
+                Err(error) => {
+                    tracing::error!(%error, "the pool volumes' new sizes cannot be kept: they are not used yet")
+                }
+            }
         }
         tokio::select! {
             () = stop.cancelled() => return,
@@ -355,8 +363,13 @@ pub async fn serve(
     if let Some(keep) = &keep {
         keep.with_store(identity.id());
     }
-    let pools = pools::open(&config.pools)?;
-    tokio::spawn(sizes(pools.clone(), link.clone(), stop.clone()));
+    let known = keep.as_ref().map(|keep| keep.pools()).transpose();
+    let known = known.map_err(Error::Keep)?;
+    let pools = match (&keep, &known) {
+        (Some(keep), Some(known)) => pools::open_kept(&config.pools, known, keep.raised())?,
+        _ => pools::open(&config.pools)?,
+    };
+    tokio::spawn(sizes(pools.clone(), known, link.clone(), stop.clone()));
     let counted_pools = pools.clone();
     let engine = engine::Engine::new(engine::EngineConfig {
         node: engine::NodeName::from(config.node.as_str()),
