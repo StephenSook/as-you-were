@@ -36,7 +36,7 @@ jobs:
 
   try:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,20 +50,22 @@ jobs:
       - name: ./try --yes
         run: |
           code=0
-          received() { cat /sys/class/net/e*/statistics/rx_bytes | paste -sd+ | bc; }
+          received() { cat "/sys/class/net/$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p;q')/statistics/rx_bytes"; }
           before=$(received)
           ./try --yes || code=$?
           echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
           case $code in
             0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.' ;;
             1) said='error title=1, the control failed::The machine on plain virtax did not lose what it has to lose.' ;;
-            2) said='warning title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
-            3) said='warning title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
+            2) said='error title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
+            3) said='error title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
             *) said="error title=$code::./try ended in a way that it does not know itself." ;;
           esac
           echo "::$said"
           echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
-          case $code in 0 | 2 | 3) ;; *) exit 1 ;; esac
+          exit "$code"
+      - name: ./try check
+        run: ./try check ~/.local/state/as-you-were/try-*Z
       # What it left: the raw files of the round and the log. It is the only thing that says why a round broke off.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

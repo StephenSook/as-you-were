@@ -259,6 +259,33 @@ class Elsewhere(unittest.TestCase):
         self.assertEqual(self.run_there("check", str(HERE.parent.parent / "results/plain-1")).returncode, 0)
 
 
+class Workflow(unittest.TestCase):
+    """try.yml says to everybody how the last run ended. Green has to mean that a round was whole and went as it has to."""
+
+    def step(self, name):
+        """The shell lines of that step, as the runner gets them."""
+        lines = (HERE.parent.parent / ".github/workflows/try.yml").read_text().splitlines()
+        begin = lines.index(f"      - name: {name}") + 1
+        self.assertEqual(lines[begin], "        run: |")
+        body = []
+        for line in lines[begin + 1:]:
+            if line and not line.startswith(" " * 10):
+                break
+            body.append(line[10:])
+        return "\n".join(body) + "\n"
+
+    def test_only_a_whole_round_is_green(self):
+        folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        for code in (0, 1, 2, 3, 130):
+            (folder / "try").write_text(f"#!/bin/sh\nexit {code}\n")
+            (folder / "try").chmod(0o755)
+            run = subprocess.run(["bash", "-e", "-c", self.step("./try --yes")], cwd=folder, capture_output=True, text=True,
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary")})
+            self.assertEqual(run.returncode, code, run.stdout + run.stderr)
+            self.assertIn(f"title={code}", run.stdout)
+
+
 class Network(unittest.TestCase):
     """This computer has the addresses that ./try would take, as with a router or a VPN that has them."""
     card = "ayw-other"
