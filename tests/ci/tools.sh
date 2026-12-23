@@ -11,6 +11,10 @@ pinned() { # pinned <name in virtax/setup>: its first value, which is the one fo
   echo "$value"
 }
 
+# One version on every machine, so that a script passes or fails everywhere alike.
+shellcheck_version=0.12.0
+shellcheck_sha256=11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
+
 fetch() { # fetch <address> <sha256> <file to write>
   curl -fsSL --retry 3 -o "$3" "$1"
   echo "$2  $3" | sha256sum -c -
@@ -31,11 +35,18 @@ for tool in "$@"; do
         551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks
       gitleaks version
       ;;
+    shellcheck)
+      dir=$(mktemp -d)
+      fetch "https://github.com/koalaman/shellcheck/releases/download/v$shellcheck_version/shellcheck-v$shellcheck_version.linux.x86_64.tar.gz" \
+        "$shellcheck_sha256" "$dir/shellcheck.tar.gz"
+      tar -xzf "$dir/shellcheck.tar.gz" -C "$dir"
+      sudo install -m 0755 "$dir/shellcheck-v$shellcheck_version/shellcheck" /usr/local/bin/shellcheck
+      shellcheck --version | sed -n 2p
+      ;;
     actionlint)
       get https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
         8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 actionlint
       actionlint -version
-      shellcheck --version | sed -n 2p
       ;;
     reuse)
       # Every package of it is pinned with its checksum in reuse-requirements.txt.

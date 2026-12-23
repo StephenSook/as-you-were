@@ -17,7 +17,10 @@ while read -r _ file sum; do
   echo "$sum  $cache/$file" | sha256sum --check >&2
   dpkg-deb -x "$cache/$file" "$root"
 done < <(grep '^package ' "$list")
-[ "$seen" -ge 1 ] && [ -n "$release" ] || { echo 'kernel.txt names no kernel' >&2; exit 1; }
+if [ "$seen" -lt 1 ] || [ -z "$release" ]; then
+  echo 'kernel.txt names no kernel' >&2
+  exit 1
+fi
 
 headers=$root/usr/src/linux-headers-$release
 [ -d "$headers" ] || { echo "the packages hold no $headers" >&2; exit 1; }

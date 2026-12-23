@@ -8,7 +8,7 @@ stop() { echo "$1"; exit 1; }
 pinned=$(sed -n 's/^zig_version=//p' virtax/setup)
 module=$(sed -n 's/^const ZIG_VERSION: &str = "\(.*\)";$/\1/p' virtax/worker/kernel/build.rs)
 sum=$(sed -n 's/^ *zig_sha256=//p' virtax/setup | head -n 1)
-[ -n "$pinned" ] && [ -n "$sum" ] || stop 'virtax/setup pins no Zig'
+if [ -z "$pinned" ] || [ -z "$sum" ]; then stop 'virtax/setup pins no Zig'; fi
 [ "$pinned" = "$module" ] || stop "virtax/setup pins Zig $pinned, the module's build wants $module"
 have=$(zig version)
 [ "$have" = "$pinned" ] || stop "the Zig here is $have, pinned is $pinned"

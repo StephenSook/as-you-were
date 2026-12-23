@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: bash tests/ci/tools.sh actionlint
+      - run: bash tests/ci/tools.sh shellcheck actionlint
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
 
