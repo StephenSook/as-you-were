@@ -540,6 +540,15 @@ impl Round {
 
     /// Has a new vmm go on with the machine.
     async fn go_on(&mut self, left: crash::Left) -> Result<(), String> {
+        self.go_on_with(left, |_| {}).await
+    }
+
+    /// The same, with `change` made to what was kept.
+    async fn go_on_with(
+        &mut self,
+        left: crash::Left,
+        change: impl FnOnce(&mut virtax_vmm::keep::Kept),
+    ) -> Result<(), String> {
         let mut read = load(&self.keep, After::Vmm).map_err(|why| format!("refused: {why}"))?;
         let present = read.state.present.clone();
         read.state.processors = left
@@ -550,6 +559,7 @@ impl Round {
             .map(|(processor, _)| processor)
             .collect();
         read.state.chips = Some(left.chips);
+        change(&mut read);
         let mut vmm = Vmm::of(
             &vmm::program(),
             &self.directory.path().join("keep"),
@@ -794,6 +804,51 @@ async fn a_disk_that_its_driver_let_go_is_taken_again() {
     }
     assert!(2 * let_go > ends, "{let_go} of {ends} ends say something");
     round.check().await.unwrap();
+}
+
+/// An interrupt can be lost between an answer in a queue and its delivery, so
+/// each queue's is raised at a comeback. Its vectors are masked here: then a
+/// raised one stays to be seen.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn each_queue_is_called_when_its_machine_comes_back() {
+    let mut round = Round::start(2).await;
+    round.work(Duration::from_millis(500)).await;
+    let Ended { left, .. } = round.stop(Control::None).await;
+    let mask = |kept: &mut virtax_vmm::keep::Kept| {
+        kept.paused = true;
+        for msix in kept
+            .state
+            .devices
+            .iter_mut()
+            .filter_map(|device| device.msix.as_mut())
+        {
+            msix.masked = true;
+            for vector in &mut msix.vectors {
+                vector.pending = false;
+            }
+        }
+    };
+    round.go_on_with(left, mask).await.unwrap();
+    let (_, body) = newest(&round.keep.join("devices")).unwrap().unwrap();
+    let devices = kept::Devices::decode(&body[..]).unwrap().devices;
+    let (mut raised, mut silent) = (0, Vec::new());
+    for device in &devices {
+        let transport = device.transport.as_ref().unwrap();
+        let vectors = &device.msix.as_ref().unwrap().vectors;
+        for (number, queue) in transport.queues.iter().enumerate() {
+            match vectors.get(queue.vector as usize) {
+                Some(vector) if queue.enabled && vector.pending => raised += 1,
+                Some(_) if queue.enabled => silent.push(format!("{} {number}", device.name)),
+                _ => {}
+            }
+        }
+    }
+    result(&format!(
+        "called: {raised} queues of {} devices, not called: {silent:?}",
+        devices.len()
+    ));
+    assert!(silent.is_empty() && raised > devices.len());
 }
 
 /// Where two states of a machine differ, by device.
