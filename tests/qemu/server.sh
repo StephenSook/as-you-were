@@ -5,7 +5,7 @@
 #
 #   server.sh up <n> [options]        make it if it is new, start it, wait until virtax answers. One that runs already with
 #                                     the same options is left alone; with others, or with --fresh, this stops with an error.
-#       --mem <MiB>                   memory (6144)
+#       --mem <MiB>                   memory (AYW_MEM, or 6144)
 #       --cpus <n>                    processors (4)
 #       --virtax release|none|<dir>   the makers' own v0.1.18 (as is), no virtax, or our build: see image.sh for what <dir> holds
 #       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
@@ -46,6 +46,7 @@
 # AYW_CACHE   what they are made from, see image.sh
 # AYW_NET     third part of their addresses (88): server n is 192.168.<net>.<10+n> on the bridge ayw<net>. Whoever
 #             works beside others on one computer takes a number of their own; then nothing is shared.
+# AYW_MEM     memory of a server in MiB, where --mem does not say it
 # QEMU        another qemu-system-x86_64
 set -euo pipefail
 
@@ -372,8 +373,8 @@ renew() { # renew release|<folder with our build>
 }
 
 up() {
-  local virtax=release append='' add='' fresh='' base from=none id=none below made kind=added folders=() options="$*"
-  mem=6144 cpus=4 cpu=host,+invtsc more_qemu='' shadow=nousershstk
+  local virtax=release append='' add='' fresh='' base from=none id=none below made kind=added folders=() options="$*${AYW_MEM:+ (AYW_MEM=$AYW_MEM)}"
+  mem=${AYW_MEM:-6144} cpus=4 cpu=host,+invtsc more_qemu='' shadow=nousershstk
   while [ $# -gt 0 ]; do
     [[ $1 = --fresh || $1 = --shadow-stacks ]] || [ $# -ge 2 ] || usage
     case $1 in
@@ -450,8 +451,10 @@ up() {
   fi
   settings "$shadow $append" "${folders[@]}"
   echo "$shadow" > "$dir/shadow"
+  say 'starting'
   start "$dir/disk.qcow2"
   ready
+  [ "$virtax" = none ] || login 5 'python3 -I -' < "$here/kvm.py" || die 'no KVM inside of this server, so virtax cannot run a machine on it'
   printf '%s\n' "$options" > "$dir/options"
   unfinished=''
   say "it is up at $address, virtax: $(cat "$dir/virtax")"
