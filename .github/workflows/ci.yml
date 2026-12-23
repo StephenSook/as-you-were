@@ -47,6 +47,7 @@ jobs:
       - run: python3 tests/ci/green.py
       - run: bash tests/ci/selftest.sh green
       - run: bash tests/ci/selftest.sh upstream
+      - run: bash tests/ci/selftest.sh rounds
 
   history:
     runs-on: ubuntu-24.04

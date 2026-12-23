@@ -85,7 +85,7 @@ for path in files:
         for number, line in body:
             if line.lstrip().startswith('#'):
                 continue
-            bare = STRINGS.sub('""', line)
+            bare = re.sub(r'=~\s*\S+', '=~', STRINGS.sub('""', line))
             for pattern, why in IN_RUN:
                 if pattern.search(bare):
                     report(path, number, line, why)
