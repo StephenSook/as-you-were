@@ -238,6 +238,13 @@ async fn disk_round() {
         }
     }
     if mode == "latency" {
+        let worst_at = times
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, value)| **value)
+            .unwrap()
+            .0;
+        println!("slowest block {worst_at}, opening write {} ns", times[0]);
         times.sort_unstable();
         let n = times.len();
         println!(

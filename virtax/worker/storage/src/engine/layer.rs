@@ -609,6 +609,9 @@ pub struct Replayed {
 
 impl Layer {
     pub fn new(name: LayerName, store: Arc<LayerStore>, mut map: ExtentMap, log: Log) -> Arc<Self> {
+        if log.phase == Phase::Live {
+            store.prime();
+        }
         map.count_in(store.segment_size());
         Arc::new(Self {
             tag: tag(name.as_str()),
@@ -2132,6 +2135,7 @@ impl Layer {
         let mut log = self.log();
         if log.phase == Phase::Live {
             log.phase = Phase::Sealing;
+            self.store.retire_spare();
         }
         log.end
     }

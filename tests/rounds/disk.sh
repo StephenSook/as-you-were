@@ -44,10 +44,10 @@ test "$$" = 1
 mount -t ext4 /dev/vda /data
 export ROUND_ROOT=/data
 if [ "$ROUND_MODE" = write ]; then
+    echo "planting guest panic after $ROUND_COUNT flushes"
     /round --ignored --exact durability::disk_round --nocapture --quiet --test-threads=2 | while IFS= read -r line; do
         echo "$line"
         if [ "$line" = "FLUSHED $ROUND_COUNT" ]; then
-            echo "planting guest panic"
             echo c > /proc/sysrq-trigger
         fi
     done
