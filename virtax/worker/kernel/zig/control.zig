@@ -6,6 +6,7 @@ const freeze = @import("freeze.zig");
 const merge = @import("merge.zig");
 const kernel = @import("kernel.zig");
 const names = @import("names.zig");
+const tables = @import("tables.zig");
 const runs = @import("runs.zig");
 const written = @import("written.zig");
 const read = @import("read.zig");
@@ -37,13 +38,15 @@ fn importLayer(argument: *abi.Import) c_int {
         return -E.NOMEM;
     };
     layer.file = file;
+    tables.writeLayer(layer, .listed);
     return done(argument);
 }
 
 fn receiveLayer(argument: *abi.Receive) c_int {
     if (!names.isValid(&argument.layer) or argument.size == 0 or argument.size % page_size != 0) return -E.INVAL;
     if (Layer.find(&argument.layer) != null) return failed(argument, .layer_exists);
-    _ = Layer.create(argument.layer, .provided, .received, argument.size / page_size) orelse return -E.NOMEM;
+    const layer = Layer.create(argument.layer, .provided, .received, argument.size / page_size) orelse return -E.NOMEM;
+    tables.writeLayer(layer, .listed);
     return done(argument);
 }
 
@@ -95,6 +98,7 @@ fn mapRegion(argument: *abi.Map) c_int {
     }
     const memory = existing orelse Memory.create(argument.into) orelse return -E.NOMEM;
     memory.add(region, argument.at);
+    tables.writeRegion(region, region.chain);
     return done(argument);
 }
 

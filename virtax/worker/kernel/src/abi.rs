@@ -220,7 +220,7 @@ pub struct KeepStatus {
     pub regions: u64,
     pub pages: u64,
     pub armed: u32,
-    pub reserved: u32,
+    pub found: u32,
 }
 
 #[repr(C)]

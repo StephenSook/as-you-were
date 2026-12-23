@@ -31,3 +31,7 @@ In work. What this does not do, and what it costs.
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
 - Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
+- A Linux that starts after a crash finds machines again only when it is the same build of the kernel with the same version of the module, and the region has the same layout. Otherwise it does not use the region and says why. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
+- A machine that has a layer with a lost page, a damaged table entry, a file behind it or a merge in it is not brought back; the module says how many regions it refused.
+- The tables have room for 1023 regions of machines' memory and 4095 layers.
+- Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.

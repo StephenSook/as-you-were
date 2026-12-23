@@ -483,6 +483,7 @@ fn a_module_that_keeps_nothing_says_so() {
             .expect("the module says what it keeps"),
         KeepStatus {
             armed: false,
+            found: false,
             size: Bytes(0),
             free: Bytes(0),
             layers: 0,

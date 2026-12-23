@@ -2,9 +2,10 @@ use std::any::Any;
 use std::io::Read;
 use std::os::fd::AsRawFd;
 
-use virtax_host_module::{Control, PAGE};
+use virtax_host_module::{Control, CreateFailure, KeepStatus, PAGE, RegionName, Storage};
+use virtax_machine::Bytes;
 
-use crate::machine::{Machine, bytes};
+use crate::machine::{Machine, bytes, handed_in, layer, memory};
 
 /// One case: `made` makes what is there at the crash and gives back what must
 /// stay open until then; `found` looks at it afterwards and says what it saw.
@@ -15,11 +16,29 @@ pub(crate) struct Case {
 }
 
 pub(crate) fn all() -> Vec<Case> {
-    vec![Case {
-        name: "held-past-the-module",
-        made: held_past_the_module,
-        found: held_past_the_module_found,
-    }]
+    vec![
+        Case {
+            name: "held-past-the-module",
+            made: held_past_the_module,
+            found: held_past_the_module_found,
+        },
+        Case {
+            name: "one-machine",
+            made: one_machine,
+            found: one_machine_found,
+        },
+        Case {
+            name: "names",
+            made: names,
+            found: names_found,
+        },
+    ]
+}
+
+fn status(control: &Control) -> KeepStatus {
+    control
+        .keep_status()
+        .expect("the module says what it keeps")
 }
 
 fn control() -> Control {
@@ -94,10 +113,185 @@ fn held_past_the_module() -> Box<dyn Any> {
 }
 
 fn held_past_the_module_found() -> String {
-    let state = state();
+    let status = status(&control());
     assert!(
-        state.ends_with("had machines' pages in it"),
-        "a region that something held pages of was not in use for the next kernel: {state}"
+        status.found,
+        "a region that something held pages of was not in use for the next kernel"
     );
+    assert_eq!((status.layers, status.regions), (0, 0));
+    assert_eq!(status.free, status.pages);
     format!("the region still in use after its module went with {HELD} of its pages in a pipe")
+}
+
+/// 64 MiB and three pages more, so that the last word of bits is not full.
+const PAGES: u64 = (64 << 20) / PAGE + 3;
+
+fn is_written(index: u64) -> bool {
+    index % 3 != 1
+}
+
+fn one_machine() -> Box<dyn Any> {
+    let machine = Machine::made(&control(), "alone", PAGES, &[]);
+    for index in (0..PAGES).filter(|index| is_written(*index)) {
+        machine.write(index, "alone", 1);
+    }
+    Box::new(machine)
+}
+
+fn one_machine_found() -> String {
+    let control = &control();
+    let empty = status(control).pages;
+    let written = (0..PAGES).filter(|index| is_written(*index)).count() as u64;
+    assert_eq!(
+        empty.0 - status(control).free.0,
+        written * PAGE,
+        "every page that nothing wrote is free"
+    );
+    let machine = Machine::found(control, "alone", "alone-own", PAGES);
+    let changed = control
+        .written(&machine.region, Bytes(PAGES * PAGE))
+        .expect("the module answers")
+        .expect("the region is there");
+    assert_eq!(
+        changed.iter().map(|run| run.size.0).sum::<u64>(),
+        PAGES * PAGE,
+        "which pages were written since is not known: all count as written"
+    );
+    for index in 0..PAGES {
+        if is_written(index) {
+            machine.holds(index, "alone", 1);
+        } else {
+            machine.holds_zeros(index);
+        }
+    }
+    // It runs on: old pages and new ones take writes.
+    for index in 0..PAGES {
+        machine.write(index, "alone", 2);
+    }
+    for index in 0..PAGES {
+        machine.holds(index, "alone", 2);
+    }
+    machine.gone(control);
+    assert_eq!(status(control).free, empty, "every page went back");
+    format!("{PAGES} pages as they were, {written} of them written")
+}
+
+const NAMED: u64 = 32;
+
+/// Every region that `names` leaves, as the module lists it: its name, its
+/// own layer, its memory, its size and the bytes its own layer has.
+const LISTED: [&str; 4] = [
+    "region-1 first-own first 32 2",
+    "region-3 unmapped-own none 32 0",
+    "region-4 low-own both 8 0",
+    "region-5 high-own both 16 0",
+];
+/// The name that was given last; its machine was gone before the crash.
+const LAST_NAME: u64 = 6;
+
+fn listed(control: &Control) -> Vec<String> {
+    let regions = control.regions().expect("the module answers");
+    let mut listed: Vec<String> = regions
+        .expect("the module lists its regions")
+        .iter()
+        .map(|region| {
+            format!(
+                "{} {} {} {} {}",
+                region.region,
+                region.own,
+                region.memory.as_ref().map_or("none", |name| name.as_str()),
+                region.size.0 / PAGE,
+                region.held.0 / PAGE
+            )
+        })
+        .collect();
+    listed.sort();
+    listed
+}
+
+fn over_base(control: &Control, own: &str, pages: u64) -> RegionName {
+    control
+        .create(Bytes(pages * PAGE), &[layer("base")], &layer(own))
+        .expect("the module answers")
+        .expect("the region is made")
+        .name
+}
+
+fn mapped(control: &Control, region: &RegionName, into: &str, at: u64) {
+    control
+        .map(region, &memory(into), Bytes(at * PAGE))
+        .expect("the module answers")
+        .expect("the region is mapped");
+}
+
+/// Regions with a memory of their own, with none and two in one, over a layer
+/// that was handed in, and one layer that was handed in by half.
+fn names() -> Box<dyn Any> {
+    let control = control();
+    handed_in(&control, "base", NAMED, NAMED / 2)
+        .finish()
+        .expect("the layer is whole");
+    let first = Machine::made(&control, "first", NAMED, &[layer("base")]);
+    first.write(1, "first", 1);
+    first.write(NAMED - 1, "first", 1);
+    Machine::made(&control, "second", NAMED, &[]).gone(&control);
+    over_base(&control, "unmapped-own", NAMED);
+    let low = over_base(&control, "low-own", 8);
+    mapped(&control, &low, "both", 0);
+    let high = over_base(&control, "high-own", 16);
+    mapped(&control, &high, "both", 8);
+    Machine::made(&control, "last", NAMED, &[]).gone(&control);
+    let half = handed_in(&control, "half", NAMED, 3);
+    assert_eq!(listed(&control), LISTED);
+    Box::new((first, half))
+}
+
+fn names_found() -> String {
+    let control = control();
+    assert_eq!(listed(&control), LISTED);
+    let first = Machine::found(&control, "first", "first-own", NAMED);
+    for index in 0..NAMED {
+        match index {
+            1 | 31 => first.holds(index, "first", 1),
+            _ if index < NAMED / 2 => first.holds(index, "base", 1),
+            _ => first.holds_zeros(index),
+        }
+    }
+    let both = Machine::of(
+        "both",
+        RegionName::try_from("region-5").expect("a name"),
+        24,
+    );
+    for index in 0..8 {
+        both.holds(index, "base", 1);
+        both.holds_as(8 + index, "base", index, 1);
+    }
+    drop(both);
+    // What was not handed in whole is not taken for whole, and can still be.
+    let over_half = || {
+        control
+            .create(Bytes(NAMED * PAGE), &[layer("half")], &layer("over-half"))
+            .expect("the module answers")
+    };
+    assert!(matches!(
+        over_half(),
+        Err(CreateFailure::LayerIncomplete(_))
+    ));
+    Storage::open()
+        .expect("the host module is loaded")
+        .incoming(&layer("half"))
+        .expect("the layer takes the rest")
+        .expect("the layer is there")
+        .finish()
+        .expect("the layer is whole");
+    let fresh = over_half().expect("the region is made").name;
+    assert_eq!(
+        fresh.as_str(),
+        format!("region-{}", LAST_NAME + 1),
+        "a name that was given before the crash is not given again"
+    );
+    format!(
+        "the {} regions by their names, sizes, own layers and memories, and gave a new one the name {fresh}",
+        LISTED.len()
+    )
 }

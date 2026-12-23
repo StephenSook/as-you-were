@@ -1,7 +1,12 @@
 const abi = @import("abi.zig");
 const kernel = @import("kernel.zig");
+const names = @import("names.zig");
+const tables = @import("tables.zig");
 const Layer = @import("Layer.zig");
+const Memory = @import("Memory.zig");
 const Region = @import("Region.zig");
+
+const table = kernel.keep.table;
 
 /// Whether machines' pages come from a kept region (c/keep.h): memory that a
 /// second kernel finds as it was when the first one crashed.
@@ -19,11 +24,145 @@ pub fn tooSmallFor(size: u64) ?u64 {
 
 /// Under the module's lock.
 pub fn status(argument: *abi.KeepStatus) c_int {
-    argument.* = .{ .size = kernel.keep.size(), .free = kernel.keep.free(), .layers = 0, .regions = 0, .pages = kernel.keep.pages(), .armed = @intFromBool(armed()), .reserved = 0 };
+    argument.* = .{ .size = kernel.keep.size(), .free = kernel.keep.free(), .layers = 0, .regions = 0, .pages = kernel.keep.pages(), .armed = @intFromBool(armed()), .found = @intFromBool(kernel.keep.found()) };
     if (!armed()) return 0;
     var layer = Layer.all;
     while (layer) |found| : (layer = found.next) argument.layers += 1;
     var region = Region.all;
     while (region) |found| : (region = found.next) argument.regions += 1;
     return 0;
+}
+
+/// The layers and regions of the kernel that crashed, made again from the
+/// kept region's tables and its pages' notes. A region whose layers are not
+/// all there with every page they had is not made: a machine never gets
+/// memory that is not what it was.
+const Finding = struct {
+    /// By number, null where there is none that can be used.
+    layers: [*]?*Layer,
+    regions: u32 = 0,
+    pages: u64 = 0,
+    refused: u32 = 0,
+
+    /// The entries, but for the numbers of merged layers' parts.
+    fn makeLayers(finding: *Finding) error{OutOfMemory}!void {
+        for (1..tables.most_layers) |at| {
+            const number: u32 = @intCast(at);
+            var damaged = false;
+            const entry = tables.readLayer(number, &damaged);
+            if (damaged) table.wipe(table.layers, number);
+            const found = entry orelse continue;
+            if (kernel.keep.lost(number)) continue;
+            if (!table.again(table.layers, number)) return error.OutOfMemory;
+            const is: abi.Is = if (found.provided != 0) .provided else if (found.slot.state == .tied) .own else .shared;
+            const layer = Layer.make(found.name, is, @fromBackingInt(@intCast(found.origin)), found.pages, number) orelse {
+                table.put(table.layers, number);
+                return error.OutOfMemory;
+            };
+            if (found.whole != 0) layer.markWhole();
+            finding.layers[number] = layer;
+        }
+    }
+
+    /// Every page to the layer that its note names.
+    fn takePages(finding: *Finding) error{OutOfMemory}!void {
+        var at: u64 = 0;
+        var number: u32 = 0;
+        var index: u64 = 0;
+        while (kernel.keep.had(&at, &number, &index)) |page| {
+            const layer = finding.layers[number] orelse {
+                kernel.page.put(page);
+                continue;
+            };
+            _ = layer.keep(index, page) catch return error.OutOfMemory;
+            finding.pages += 1;
+            if (finding.pages % 4096 == 0) kernel.page.resched();
+        }
+    }
+
+    fn makeRegions(finding: *Finding) error{OutOfMemory}!void {
+        for (1..tables.most_regions) |at| {
+            const number: u32 = @intCast(at);
+            var damaged = false;
+            const entry = tables.readRegion(number, &damaged);
+            if (damaged) {
+                table.wipe(table.regions, number);
+                finding.refused += 1;
+            }
+            const found = entry orelse continue;
+            if (!table.again(table.regions, number)) return error.OutOfMemory;
+            const made = finding.makeRegion(found, number) catch |failure| {
+                table.put(table.regions, number);
+                if (failure == error.OutOfMemory) return error.OutOfMemory;
+                finding.refused += 1;
+                continue;
+            };
+            finding.regions += 1;
+            // What a crash cut off after the write that counted: these are
+            // no longer a machine's own, or one that was being made.
+            for (made.chain.layers[0 .. made.chain.depth - 1]) |layer| {
+                if (layer.is != .own) continue;
+                layer.is = .shared;
+                tables.writeLayer(layer, .listed);
+            }
+        }
+    }
+
+    fn makeRegion(finding: *Finding, entry: *const tables.RegionEntry, number: u32) error{ OutOfMemory, Lost }!*Region {
+        var chain: [abi.most_layers]*Layer = undefined;
+        for (entry.chain[0..entry.depth], chain[0..entry.depth]) |of, *layer| {
+            layer.* = if (of < tables.most_layers) finding.layers[of] orelse return error.Lost else return error.Lost;
+        }
+        const own = chain[entry.depth - 1];
+        if (own.pages != entry.pages) return error.Lost;
+        const existing = if (entry.memory[0] == 0) null else Memory.find(&entry.memory);
+        const region = try Region.make(chain[0 .. entry.depth - 1], own, entry.name, number);
+        // Which pages were written since is not known: all of them count.
+        region.markAllWritten();
+        if (entry.memory[0] != 0) {
+            const memory = existing orelse Memory.create(entry.memory) orelse {
+                region.unlist();
+                region.destroy();
+                return error.OutOfMemory;
+            };
+            memory.add(region, entry.at);
+        }
+        return region;
+    }
+
+    /// A machine's own layer whose region is not there, or a merged one that
+    /// was being made: neither is anyone's.
+    fn dropLoose(finding: *Finding) void {
+        for (finding.layers[0..tables.most_layers]) |found| {
+            const layer = found orelse continue;
+            if (layer.is == .own and layer.under == 0) layer.unlistLater();
+        }
+    }
+};
+
+/// Before the module's devices are there: nothing else runs. False when there
+/// is too little memory; what was made until then stays for `virtax_host_forget`.
+export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refused: *u32) callconv(.c) bool {
+    var finding: Finding = .{ .layers = kernel.heap.many(?*Layer, tables.most_layers) orelse return false };
+    defer kernel.heap.free(@ptrCast(finding.layers));
+    kernel.lock.hold();
+    names.made = table.named();
+    const found = found: {
+        finding.makeLayers() catch break :found false;
+        finding.takePages() catch break :found false;
+        finding.makeRegions() catch break :found false;
+        finding.dropLoose();
+        break :found true;
+    };
+    const gone = Layer.takeGone();
+    var count: u32 = 0;
+    var listed = Layer.all;
+    while (listed) |layer| : (listed = layer.next) count += 1;
+    kernel.lock.release();
+    Layer.freeGone(gone);
+    layers.* = count;
+    regions.* = finding.regions;
+    pages.* = finding.pages;
+    refused.* = finding.refused;
+    return found;
 }
