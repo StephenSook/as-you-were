@@ -7,3 +7,4 @@ In work. One line per belief about virtax, the Linux kernel or the hardware, wit
 - The kernel makes the struct pages of a region all alike, and nothing but it writes there. Shown false by: `kept::every_struct_page_of_the_region_is_as_the_kernel_made_it`, which compares all bytes of each.
 - A page of such a region keeps one reference that is the region's own, and `zone_device_data` and `private` of its struct page are ours to use. Shown false by: `kept::` tests of virtax's module (`virtax/worker/kernel/tests/memory/kept.rs`) and a module that does not unload.
 - KVM gives a guest normal, cached memory from the region, in this Linux and in one started after a crash. Shown false by: `virtax/worker/kernel/try/costs`, figures `guest-fill` and `guest-copy`.
+- Our module goes through no release of virtax yet: `virtax/release/module-passed` has no line for it, and `virtax/release/build` refuses a module without one. Shown false by: a line there whose source is ours.
