@@ -362,6 +362,14 @@ html:not(.js) .crash,
   font: var(--type-lead) var(--type-text);
 }
 
+/* The first server still lies there, with the cracks around it. The result then stands on the slab of the button. */
+.stage:has([data-hit]:not([data-full])) .after {
+  padding: 10px var(--s-24) 12px;
+  border-radius: var(--shape-button);
+  background: var(--ink);
+  color: var(--frost);
+}
+
 .js .stage:not([data-played]) .after {
   visibility: hidden;
 }

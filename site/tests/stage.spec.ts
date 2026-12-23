@@ -217,6 +217,27 @@ test('the cracks and the words of the panic are in the picture, at their own pla
     }
 })
 
+// Not every run goes on until the server is whole again. Then the fallen one still lies there at the end, with the cracks around it.
+test('the result can be read when the first server still lies on the ground', async ({ page, run }) => {
+  const data = run('sample-one')
+  await page.route('**/data/sample-one.json', (route) => route.fulfill({ json: { ...data, events: data.events.filter((e) => !['full_server', 'protected'].includes(e.step)) } }))
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/?run=sample-one')
+    await page.locator('.crash').click()
+    await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('.server')).toHaveAttribute('data-state', 'second')
+    const { ground, ink, over } = await page.locator('.after').evaluate((el) => ({
+      ground: getComputedStyle(el).backgroundColor,
+      ink: getComputedStyle(el).color,
+      over: document.querySelector('.first .top')!.getBoundingClientRect().bottom - el.getBoundingClientRect().top,
+    }))
+    expect(ground).toMatch(/^rgb\(/)
+    expect(contrast(hex(ink), hex(ground))).toBeGreaterThanOrEqual(4.5)
+    expect(over).toBeLessThanOrEqual(6)
+  }
+})
+
 test('the beam and the number keep clear of the edges of every screen', async ({ page }) => {
   test.slow()
   for (const path of ['/', '/?run=sample-one'])
