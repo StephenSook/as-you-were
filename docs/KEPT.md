@@ -79,6 +79,8 @@ A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length
 
 A record that does not fit makes both slots count for nothing, with the one store at 88: the one before is not what the machine is any more. The machine runs on and is not protected, `Protection` names the file and the bytes, and the next record that fits gives the protection back.
 
+No cache line is flushed before the number is stored, and none has to be. Linux ends in a panic or a stopped monitor, and in neither case does the memory lose its power or a processor its caches. The stores of one processor are seen in their order by every other one and by a card, now and by the next kernel. A flush would cost time on every access and would protect only against a loss of power, which nothing here promises to survive. Two things would make this wrong: a processor that drops its caches without writing them back (`INVD`, which Linux never does after its start, or a reset by the firmware), and a second Linux that maps this memory as uncached. It has to be ordinary write-back memory there too, as the pmem driver maps it.
+
 ## The accesses
 
 File `access`: the numbers of each processor's accesses to devices.
