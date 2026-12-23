@@ -1,25 +1,33 @@
 # What a caller outside sees when nobody answers for a machine's public port any more: silence, or a reset that
 # ends its connection for good. One line of JSON per try.
 #
-#   silence.py <address> <tcp port> <machine> <file> <case> -- <command that runs its last word as a shell line on the server>
+#   silence.py <address> <tcp port> <machine> <file> <case> -- <on the machine's server> [-- <where vx is>]
 #
+# Each of the two is a command that runs its last word as a shell line there; one server may be both.
 # Cases: "stopped" (the monitor is frozen, then let go on), "killed" (the monitor is killed), "ended" (virtax stops
-# the machine). In each: a connection made before, then one line on it, then a new connection.
+# the machine), "off" (the machine's server loses its power: the shell line in SILENCE_OFF is run here).
+# In each: a connection made before, then one line on it and a new connection, at once and again later.
 import json
+import os
 import socket
 import subprocess
 import sys
 import time
 
 
-def main(address, port, machine, out, case, remote):
+def main(address, port, machine, out, case, remote, control):
     rows = []
+    began = time.monotonic()
 
     def on_server(line):
         return subprocess.run(remote + [line], capture_output=True, text=True, timeout=120).stdout.strip()
 
+    def with_vx(line):
+        return subprocess.run(control + [line], capture_output=True, text=True, timeout=120).stdout.strip()
+
     def note(what, **more):
-        phase = on_server(f"vx machine get {machine} --json | jq -r .phase")
+        phase = with_vx(f"vx machine get {machine} --json | jq -r .phase")
+        more["s_since_start"] = round(time.monotonic() - began, 1)
         rows.append({"case": case, "what": what, **more, "virtax_says_then": phase})
         print(json.dumps(rows[-1]), flush=True)
 
@@ -67,7 +75,9 @@ def main(address, port, machine, out, case, remote):
     elif case == "killed":
         on_server(f"kill -KILL {pid}")
     elif case == "ended":
-        on_server(f"vx machine stop {machine} --force > /dev/null 2>&1 || true")
+        with_vx(f"vx machine stop {machine} --force > /dev/null 2>&1 || true")
+    elif case == "off":
+        subprocess.run(os.environ["SILENCE_OFF"], shell=True, check=False, timeout=120)
     else:
         raise SystemExit("what is " + case)
     time.sleep(0.5)
@@ -77,10 +87,20 @@ def main(address, port, machine, out, case, remote):
     if case == "stopped":
         on_server(f"kill -CONT {pid}")
         note("a line on the old connection after the monitor goes on", **said(old, 8))
+    else:
+        # What virtax's own state says changes with time: try again when it had time to notice.
+        for wait in (20, 40) if case == "off" else (20,):
+            time.sleep(wait)
+            note(f"a new connection, {wait} s later", **fresh(8))
+            note("and a line on the old connection", **said(old, 8))
     with open(out, "a") as raw:
         raw.write("".join(json.dumps(row) + "\n" for row in rows))
 
 
 if __name__ == "__main__":
     cut = sys.argv.index("--")
-    main(*sys.argv[1:cut], sys.argv[cut + 1:])
+    rest = sys.argv[cut + 1:]
+    if "--" in rest:
+        main(*sys.argv[1:cut], rest[:rest.index("--")], rest[rest.index("--") + 1:])
+    else:
+        main(*sys.argv[1:cut], rest, rest)
