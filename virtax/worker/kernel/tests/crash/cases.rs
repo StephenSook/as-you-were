@@ -5,7 +5,7 @@ use std::os::fd::AsRawFd;
 use virtax_host_module::{Control, CreateFailure, KeepStatus, PAGE, RegionName, Storage};
 use virtax_machine::Bytes;
 
-use crate::harm::{Kept, room_is_left};
+use crate::harm::{Kept, memory_fails_at_each_request, room_is_left};
 use crate::machine::{Machine, bytes, handed_in, layer, memory};
 
 /// One case: `made` makes what is there at the crash and gives back what must
@@ -54,6 +54,12 @@ pub(crate) fn all() -> Vec<Case> {
             name: "steps",
             made: crate::steps::made,
             before: || {},
+            found: crate::steps::found,
+        },
+        Case {
+            name: "steps-without-memory",
+            made: crate::steps::made,
+            before: memory_fails_at_each_request,
             found: crate::steps::found,
         },
     ];
@@ -105,6 +111,15 @@ pub(crate) fn state() -> String {
         .expect("the host module is loaded")
         .trim()
         .to_owned()
+}
+
+/// How often memory was asked for while the machines were found again.
+pub(crate) fn asked_for_memory() -> u32 {
+    std::fs::read_to_string(parameter("keep_asked"))
+        .expect("the module has its test hooks")
+        .trim()
+        .parse()
+        .expect("a number")
 }
 
 pub(crate) fn unload() {

@@ -46,20 +46,13 @@ static struct {
 
 /* Where the tables lie; NULL while no region is used. */
 static void *virtax_keep_tables;
-/* From now on nothing is written there any more. */
-static bool virtax_keep_tables_left;
+bool virtax_keep_leave __read_mostly;
+/* Where what is written goes meanwhile. */
 static u64 virtax_keep_nowhere[VIRTAX_KEEP_LAYER_SIZE / sizeof(u64)];
 
 void virtax_keep_tables_begin(void *at)
 {
 	virtax_keep_tables = at;
-	virtax_keep_tables_left = false;
-}
-
-/* What goes from now on leaves its entry as it is: for the next kernel to find it. */
-void virtax_keep_tables_leave(void)
-{
-	virtax_keep_tables_left = true;
 }
 
 void virtax_keep_tables_end(void)
@@ -171,7 +164,7 @@ void *virtax_keep_open(u32 table, u32 number)
 {
 	struct virtax_keep_slot *slot = virtax_keep_slot(table, number, (virtax_keep_last(table, number) + 1) & 1);
 
-	if (virtax_keep_tables_left)
+	if (virtax_keep_leave)
 		return virtax_keep_nowhere;
 	WRITE_ONCE(slot->sequence, VIRTAX_KEEP_WRITING);
 	smp_wmb();
@@ -185,7 +178,7 @@ void virtax_keep_close(u32 table, u32 number)
 	u64 sequence = virtax_keep_last(table, number) + 1;
 	struct virtax_keep_slot *slot = virtax_keep_slot(table, number, sequence & 1);
 
-	if (virtax_keep_tables_left)
+	if (virtax_keep_leave)
 		return;
 	slot->check = virtax_keep_slot_check(slot, sequence, tables[table].size);
 	VIRTAX_STEP("entry-filled");
@@ -214,6 +207,8 @@ void virtax_keep_lose(u32 layer)
 /* The entry as if it was never written: a damaged one, once whoever needed it is refused. */
 void virtax_keep_wipe(u32 table, u32 number)
 {
+	if (virtax_keep_leave)
+		return;
 	memset(virtax_keep_slot(table, number, 0), 0, 2 * tables[table].size);
 }
 
@@ -233,7 +228,8 @@ int virtax_keep_number(u32 table)
 /* Takes the number that a layer or a region had before the crash. */
 bool virtax_keep_number_again(u32 table, u32 number)
 {
-	if (ida_alloc_range(&tables[table].numbers, number, number, GFP_KERNEL) != number)
+	if (virtax_refuse_memory() ||
+	    ida_alloc_range(&tables[table].numbers, number, number, GFP_KERNEL) != number)
 		return false;
 	atomic_set(&tables[table].users[number], 1);
 	return true;
@@ -260,7 +256,8 @@ u32 virtax_keep_users(u32 table, u32 number)
 
 /*
  * One user of the number less. After the last one no page has a note with it
- * any more: its entry says so, and it may be another's.
+ * any more: its entry says so, and it may be another's. While the entries are
+ * only read this one stays, and only this kernel forgets who has the number.
  */
 void virtax_keep_number_put(u32 table, u32 number)
 {

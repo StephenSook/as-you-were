@@ -200,6 +200,14 @@ static inline bool virtax_keeps(void)
 	return static_branch_unlikely(&virtax_keep_on);
 }
 
+/*
+ * Notes and tables are only read: no write to them goes through. So it is from
+ * the begin of finding what a kernel that crashed had until all of that is
+ * found, and to the end when it is not: this kernel can stop, or lack memory,
+ * wherever it likes, and the next one finds what this one found.
+ */
+extern bool virtax_keep_leave;
+
 void virtax_keep_init(void);
 void virtax_keep_exit(void);
 struct page *virtax_keep_new(void);
@@ -209,7 +217,6 @@ void virtax_keep_let_go(struct page *page);
 void *virtax_keep_room(u64 *size);
 void virtax_keep_tables_begin(void *at);
 void virtax_keep_tables_end(void);
-void virtax_keep_tables_leave(void);
 void virtax_keep_lose(u32 layer);
 
 /* Between two writes that a second kernel tells apart: where the module's tests stop this one. */
