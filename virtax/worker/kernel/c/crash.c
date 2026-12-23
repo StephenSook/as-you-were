@@ -104,7 +104,6 @@ static struct {
 struct virtax_crash_kept_machine {
 	void *kvm;
 	u32 at;
-	u32 count;
 	struct virtax_crash_machine *entry;
 };
 
@@ -1195,6 +1194,30 @@ static int virtax_crash_module(struct notifier_block *block, unsigned long event
 
 static struct notifier_block virtax_crash_modules = { .notifier_call = virtax_crash_module };
 static bool started;
+
+/* For whoever has to know before a crash what a crash would write down: a machine per line, and how many processors. */
+static int virtax_crash_say(char *buffer, const struct kernel_param *param)
+{
+	struct virtax_crash_kept *kept;
+	int bucket, bytes = 0;
+	u32 at, count;
+
+	mutex_lock(&virtax_crash_lock);
+	for (at = 0; armed && at < head->machines_count; at++) {
+		if (!virtax_crash_machine_of(at)->used)
+			continue;
+		count = 0;
+		hash_for_each(virtax_crash_processors, bucket, kept, node)
+			count += kept->machine->at == at;
+		bytes += sysfs_emit_at(buffer, bytes, "%#llx %u\n", virtax_crash_machine_of(at)->machine, count);
+	}
+	mutex_unlock(&virtax_crash_lock);
+	return bytes;
+}
+
+static const struct kernel_param_ops kept_ops = { .get = virtax_crash_say };
+module_param_cb(crash_kept, &kept_ops, NULL, 0400);
+MODULE_PARM_DESC(crash_kept, "the machines whose processors a crash would write down, and how many of each (read only)");
 
 /* A module that cannot do this still works as virtax's own: then the device is not there, and no machine is kept. */
 void virtax_crash_start(void)
