@@ -661,6 +661,12 @@ suite_group() {
   want 0 '0 tests of virtax-cluster in this part' 'suite: and no other part runs it' \
     bash "$suite" part cluster-rest-1 "$repo"
 
+  suite_base samename
+  printf '#[test]\nfn a() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\ta\n' >> "$repo/tests/ci/alone.txt"
+  sed -i 's/fn a() {}/fn a() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
+  want 1 'planted' 'suite: a test of another crate with the same name is still run' bash "$suite" part storage-1 "$repo"
+
   suite_base slowpart
   mkdir -p "$repo/virtax/worker/bin/src"
   printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
@@ -674,6 +680,12 @@ suite_group() {
   printf 'virtax-worker\t--bin virtax-worker\tsecond\n' >> "$repo/tests/ci/alone.txt"
   want 0 'run alone: virtax-worker second: ok' 'suite: the second part of them runs the second test' \
     bash "$suite" part worker-alone-2 "$repo"
+  # shellcheck disable=SC2016 # the backticks belong to the planted documentation
+  printf '/// ```\n/// panic!("planted in the documentation");\n/// ```\npub fn shown() {}\n' > "$repo/virtax/worker/bin/src/lib.rs"
+  want 1 'planted in the documentation' "suite: an example in the documentation of the worker is run" \
+    bash "$suite" part worker-1 "$repo"
+  printf '#[test]\nfn in_the_library() { panic!("planted in the library"); }\n' > "$repo/virtax/worker/bin/src/lib.rs"
+  want 1 'planted in the library' "suite: a test of the worker's library is run" bash "$suite" part worker-1 "$repo"
 
   suite_base early
   printf 'fn is_root() -> bool { std::env::var_os("PLANT").is_some() }\n#[test]\nfn quiet() {\n    if !is_root() {\n        return;\n    }\n    panic!("planted");\n}\n' \
@@ -926,7 +938,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=49
+    planned=52
     suite_group
     ;;
   workflow)

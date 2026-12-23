@@ -39,12 +39,15 @@ as_root_file=$PWD/tests/ci/as-root.txt
 [ -f "$as_root_file" ] || stop 'a list beside virtax-ignored.txt is missing'
 rooted_rows() { grep -v -e '^#' -e '^$' "$as_root_file" || true; }
 alone_rows() { grep -v -e '^#' -e '^$' "$alone" || true; }
-# Neither of the two lists' tests runs beside the others of its crate.
-apart() { { left_rows; alone_rows; } | cut -f3; }
+# Neither of the two lists' tests runs beside the others of its crate. A name counts only for its own
+# crate and test program: another test program's test of the same name still runs.
+apart() { # apart <package> <cargo test words>
+  { left_rows; alone_rows; } | awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $2 == w { print $3 }'
+}
 
 # Each name in left-out.txt and alone.txt is still one test of its crate, and begins no other: --skip
 # would drop both.
-if [ -n "$(apart)" ]; then
+if [ -n "$(left_rows; alone_rows)" ]; then
   folders=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
 import json, os, sys
 for p in json.load(sys.stdin)["packages"]:
@@ -225,6 +228,13 @@ print(" ".join(k for t in package["targets"] for k in t["crate_types"]))' "$1" |
   [[ " $kinds " == *" cdylib "* ]]
 }
 
+has_library() { # has_library <package>
+  cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, sys
+package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1])
+sys.exit(not any("lib" in t["kind"] or "rlib" in t["kind"] for t in package["targets"]))' "$1"
+}
+
 every() { # every <n> <of how many> <lines>: the n-th of each so many lines
   awk -v n="$1" -v k="$2" 'NR % k == n % k' <<< "$3"
 }
@@ -234,7 +244,7 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
   local name=$1 n=$2 all names
   shift 2
   all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort |
-    { grep -vxF -f <(apart) || true; })
+    { grep -vxF -f <(apart "$name" "$*") || true; })
   if [ -z "$all" ]; then
     [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
     stop "suite $part: $name $* lists no test"
@@ -424,6 +434,12 @@ for line in "${selected[@]}"; do
       fi
       ;;
     bins*)
+      # The thirds are of the programs. A library of the worker, and the examples in its documentation,
+      # run whole in the first third.
+      if [ "$what" = bins1 ] && has_library "$name"; then
+        ran cargo test --locked --no-fail-fast --package "$name" --lib -- "${skip[@]}"
+        ran cargo test --locked --no-fail-fast --package "$name" --doc
+      fi
       found=$(programs_of "$name")
       while read -r -a words; do
         MAY_BE_EMPTY=1 CUT=3 run_half "$name" "${what#bins}" "${words[@]}"
