@@ -20,6 +20,13 @@ echo "$before"
 # shellcheck disable=SC2016 # the count comes from the helper
 "$server" ssh 63 'test "$(grep -c "already up to date" cluster/install.txt)" -eq 6'
 echo 'PASS same four processes, proof and nodes, six roles up to date'
+"$cluster" check
+"$server" ssh 60 'systemctl stop virtax-ingress'
+if report=$("$cluster" check); then echo 'missed stopped service'; exit 1; fi
+echo "$report"
+grep -q '^RED .*virtax-ingress.service' <<< "$report"
+"$server" ssh 60 'systemctl start virtax-ingress'
+"$cluster" check
 "$cluster" down
 trap - EXIT
 for n in 60 61 62 63; do

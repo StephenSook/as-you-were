@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Three servers on a private bridge. The storage box stays up during a crash.
 #   cluster.sh up 3       install the release and read the same change on all controls
+#   cluster.sh check      show local services, pool, leader and each member
 #   cluster.sh down       stop all four computers, keeping their disks for the next run
 # Use a private AYW_STATE and an unused AYW_NET. Numbers 60 to 63 belong to this cluster.
 set -euo pipefail
@@ -253,8 +254,74 @@ up() {
   starting=''
 }
 
+# Keep the service observation separate from the last heartbeat stored by control.
+report() {
+  if "$@" >/dev/null 2>&1; then echo "OK   $item"; else echo "RED  $item"; bad=1; fi
+}
+
+inspect_server() {
+  local i=$1 n=$((59+$1)) role=worker unit data='' bad=0 item
+  if [ "$i" = 1 ]; then role=ingress; fi
+  if [ -f "$work/owner" ] && srv show "$n" | grep -E '^pid=[0-9]+$' >/dev/null; then
+    data=$(srv ssh "$n" 'cat /proc/sys/kernel/random/boot_id; systemctl list-units --state=running --type=service --no-legend --plain "virtax-*.service"' 2>/dev/null) || data=''
+  fi
+  item="server $i ssh"
+  report test -n "$data"
+  item="server $i virtax-control.service ctl-$i"
+  report grep -q "^virtax-control.service " <<< "$data"
+  item="server $i ctl-$i applied proof and sees the leader"
+  report grep -qx "control $i $leader" "$work/status"
+  local units=("$role" console)
+  if [ "$role" = worker ]; then units+=(storage); fi
+  for unit in "${units[@]}"; do
+    item="server $i virtax-$unit.service"
+    report grep -q "^virtax-$unit.service " <<< "$data"
+  done
+  item="server $i $role-$i alive"
+  report grep -qx "$role-$i" "$work/status"
+  return "$bad"
+}
+
+check() {
+  local leader bad=0 item
+  : > "$work/status"
+  if [ -f "$work/owner" ] && srv show 63 | grep -E '^pid=[0-9]+$' >/dev/null; then
+    helper "bash -s -- $subnet $pool" > "$work/status" <<'SHELL' || bad=1
+set -euo pipefail
+echo ssh
+cd cluster
+if [ "$(cat "/sys/kernel/config/nvmet/subsystems/$2/namespaces/1/enable")" = 1 ] &&
+    ss -Hltn | grep -F "$1.73:4420 " >/dev/null; then echo pool; fi
+id=$(cat proof)
+for i in 1 2 3; do
+  export VIRTAX_API=$1.$((119+i))
+  if nodes=$(timeout 4 vx node list --json 2>/dev/null) &&
+     lead=$(jq -er '.leader | select(test("^ctl-[123]$"))' <<< "$nodes") &&
+     timeout 4 vx network get "$id" --json | jq -e --arg id "$id" '.id == $id' >/dev/null; then
+    echo "control $i $lead"
+    if [ "$lead" = "ctl-$i" ]; then
+      echo "leader $lead"
+      jq -r '.members[] | select(.health=="alive" and .membership=="serving") | .name' <<< "$nodes"
+    fi
+  fi
+done
+SHELL
+  fi
+  item='helper ssh'
+  report grep -qx ssh "$work/status"
+  item='helper NVMe/TCP pool'
+  report grep -qx pool "$work/status"
+  leader=$(awk '$1=="leader" {print $2}' "$work/status")
+  if [[ ! $leader =~ ^ctl-[123]$ ]]; then leader=''; fi
+  item="leader ${leader:-unknown}"
+  report test -n "$leader"
+  parallel inspect_server 1 2 3 || bad=1
+  return "$bad"
+}
+
 case "$*" in
   'up 3') up ;;
+  check) check ;;
   down) down ;;
-  *) die 'use up 3 or down' ;;
+  *) die 'use up 3, check or down' ;;
 esac
