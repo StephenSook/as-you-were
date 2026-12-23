@@ -60,10 +60,14 @@ pub fn forgetRefused() void {
 /// kept region's tables and its pages' notes. A region whose layers are not
 /// all there with every page they had is not made: a machine never gets
 /// memory that is not what it was.
+///
+/// Until all are made the notes and the tables go on saying what they said:
+/// where this kernel stops, or finds too little memory, another one begins
+/// again. Only `finish` takes out what has no use any more.
 const Finding = struct {
-    /// By number, null where there is none that can be used.
+    /// By number, null where there is none.
     layers: [*]?*Layer,
-    /// By number too, why there is none.
+    /// By number too: why nothing may lie over it.
     why: [*]abi.Why,
     regions: u32 = 0,
     pages: u64 = 0,
@@ -73,12 +77,12 @@ const Finding = struct {
         for (1..tables.most_layers) |at| {
             const number: u32 = @intCast(at);
             var damaged = false;
-            const entry = tables.readLayer(number, &damaged);
-            finding.why[number] = if (damaged) .damaged else .no_layer;
-            if (damaged) table.wipe(table.layers, number);
-            const found = entry orelse continue;
+            const found = tables.readLayer(number, &damaged) orelse {
+                finding.why[number] = if (damaged) .damaged else .no_layer;
+                continue;
+            };
             if (!table.again(table.layers, number)) return error.OutOfMemory;
-            if (kernel.keep.lost(number)) {
+            if (found.slot.state == .lost) {
                 finding.why[number] = .lost_page;
                 continue;
             }
@@ -93,24 +97,27 @@ const Finding = struct {
         }
     }
 
-    /// Every page to the layer that its note names.
+    /// Every page to the layer that its note names. Of two with one note,
+    /// one was to take the other's place: whoever wrote it was not told yet.
     fn takePages(finding: *Finding) error{OutOfMemory}!void {
         var at: u64 = 0;
         var number: u32 = 0;
         var index: u64 = 0;
         while (kernel.keep.had(&at, &number, &index)) |page| {
             const layer = finding.layers[number] orelse {
+                kernel.keep.unnote(page);
                 kernel.page.put(page);
                 continue;
             };
-            _ = layer.keep(index, page) catch return error.OutOfMemory;
+            const has = layer.keep(index, page) catch return error.OutOfMemory;
+            if (has != page) kernel.keep.unnote(page);
             finding.pages += 1;
             if (finding.pages % 4096 == 0) kernel.page.resched();
         }
     }
 
     /// A merged layer has the pages of its own number and then those of its
-    /// parts, the highest first. One that has a part no more is not made.
+    /// parts, the highest first.
     fn makeUnions(finding: *Finding) error{OutOfMemory}!void {
         for (1..tables.most_layers) |at| {
             const number: u32 = @intCast(at);
@@ -122,14 +129,10 @@ const Finding = struct {
             layer.noted = kernel.store.next(layer.store, &index);
             layer.parts = kernel.heap.many(u32, tables.most_parts) orelse return error.OutOfMemory;
             for (entry.part[0..entry.parts]) |of| {
-                const part = (if (of < tables.most_layers) finding.layers[of] else null) orelse {
-                    finding.why[number] = if (of < tables.most_layers) finding.why[of] else .damaged;
-                    finding.layers[number] = null;
-                    layer.unlistLater();
-                    break;
-                };
+                finding.why[number] = if (of < tables.most_layers) finding.why[of] else .damaged;
+                if (finding.why[number] != .none) break;
                 layer.addPart(of) catch break;
-                merge.gather(layer, part) catch return error.OutOfMemory;
+                merge.gather(layer, finding.layers[of].?) catch return error.OutOfMemory;
             }
         }
     }
@@ -138,18 +141,19 @@ const Finding = struct {
         for (1..tables.most_regions) |at| {
             const number: u32 = @intCast(at);
             var damaged = false;
-            const entry = tables.readRegion(number, &damaged);
-            if (damaged) {
-                table.wipe(table.regions, number);
-                try refuse(null, .damaged);
-            }
-            const found = entry orelse continue;
-            if (!table.again(table.regions, number)) return error.OutOfMemory;
-            const made = finding.makeRegion(found, number) catch |failure| {
-                if (failure == error.Lost) try refuse(found, finding.whyLost(found));
-                table.put(table.regions, number);
-                if (failure == error.OutOfMemory) return error.OutOfMemory;
+            const found = tables.readRegion(number, &damaged) orelse {
+                if (damaged) try refuse(null, .damaged);
                 continue;
+            };
+            if (!table.again(table.regions, number)) return error.OutOfMemory;
+            const why = finding.whyNot(found);
+            if (why != .none) {
+                try refuse(found, why);
+                continue;
+            }
+            const made = finding.makeRegion(found, number) catch {
+                table.put(table.regions, number);
+                return error.OutOfMemory;
             };
             finding.regions += 1;
             // What a crash cut off after the write that counted: these are
@@ -160,6 +164,15 @@ const Finding = struct {
                 tables.writeLayer(layer, .listed);
             }
         }
+    }
+
+    /// Why the region is not to be made again, or none.
+    fn whyNot(finding: *const Finding, entry: *const tables.RegionEntry) abi.Why {
+        for (entry.chain[0..entry.depth]) |of| {
+            if (of >= tables.most_layers) return .damaged;
+            if (finding.why[of] != .none) return finding.why[of];
+        }
+        return if (finding.layers[entry.chain[entry.depth - 1]].?.pages == entry.pages) .none else .damaged;
     }
 
     fn refuse(entry: ?*const tables.RegionEntry, why: abi.Why) error{OutOfMemory}!void {
@@ -181,33 +194,11 @@ const Finding = struct {
         kernel.keep.sayRefused(&told.region, &told.own, @backingInt(why));
     }
 
-    /// The numbers of the layers that lost a page are free again: their
-    /// entries go, so that no later kernel takes them for whole.
-    fn dropLost(finding: *Finding) void {
-        for (1..tables.most_layers) |at| {
-            const number: u32 = @intCast(at);
-            var damaged = false;
-            if (finding.layers[number] == null and kernel.keep.lost(number) and tables.readLayer(number, &damaged) != null) table.put(table.layers, number);
-        }
-    }
-
-    fn whyLost(finding: *const Finding, entry: *const tables.RegionEntry) abi.Why {
-        for (entry.chain[0..entry.depth]) |of| {
-            if (of >= tables.most_layers) return .damaged;
-            if (finding.layers[of] == null) return finding.why[of];
-        }
-        return .damaged;
-    }
-
-    fn makeRegion(finding: *Finding, entry: *const tables.RegionEntry, number: u32) error{ OutOfMemory, Lost }!*Region {
+    fn makeRegion(finding: *Finding, entry: *const tables.RegionEntry, number: u32) error{OutOfMemory}!*Region {
         var chain: [abi.most_layers]*Layer = undefined;
-        for (entry.chain[0..entry.depth], chain[0..entry.depth]) |of, *layer| {
-            layer.* = if (of < tables.most_layers) finding.layers[of] orelse return error.Lost else return error.Lost;
-        }
-        const own = chain[entry.depth - 1];
-        if (own.pages != entry.pages) return error.Lost;
+        for (entry.chain[0..entry.depth], chain[0..entry.depth]) |of, *layer| layer.* = finding.layers[of].?;
         const existing = if (entry.memory[0] == 0) null else Memory.find(&entry.memory);
-        const region = try Region.make(chain[0 .. entry.depth - 1], own, entry.name, number);
+        const region = try Region.make(chain[0 .. entry.depth - 1], chain[entry.depth - 1], entry.name, number);
         // Which pages were written since is not known: all of them count.
         region.markAllWritten();
         if (entry.memory[0] != 0) {
@@ -221,16 +212,34 @@ const Finding = struct {
         return region;
     }
 
-    /// A machine's own layer whose region is not there, a merged one that was
-    /// being made, and those that only merged layers had pages of.
-    fn dropLoose(finding: *Finding) void {
-        for (finding.layers[0..tables.most_layers]) |found| {
-            const layer = found orelse continue;
-            if (!layer.isListed()) {
-                // Its pages are the merged layers' now.
-                layer.putLater();
-            } else if (layer.is == .own and layer.under == 0) {
-                layer.unlistLater();
+    /// Once this kernel's own struct pages say which page has a layer: takes
+    /// out what was refused, a machine's own layer whose region is not there,
+    /// a merged one that was being made or that has a part no more, and those
+    /// that only merged layers had pages of.
+    fn finish(finding: *Finding) void {
+        for (1..tables.most_regions) |at| {
+            const number: u32 = @intCast(at);
+            var damaged = false;
+            const entry = tables.readRegion(number, &damaged);
+            if (damaged) table.wipe(table.regions, number);
+            const found = entry orelse continue;
+            if (finding.whyNot(found) != .none) table.put(table.regions, number);
+        }
+        for (1..tables.most_layers) |at| {
+            const number: u32 = @intCast(at);
+            if (finding.layers[number]) |layer| {
+                if (!layer.isListed()) {
+                    // Its pages are the merged layers' now.
+                    layer.putLater();
+                } else if (finding.why[number] != .none or (layer.is == .own and layer.under == 0)) {
+                    layer.unlistLater();
+                }
+                continue;
+            }
+            switch (finding.why[number]) {
+                .damaged => table.wipe(table.layers, number),
+                .lost_page => table.put(table.layers, number),
+                else => {},
             }
         }
     }
@@ -251,8 +260,8 @@ export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refusals: *
         finding.takePages() catch break :found false;
         finding.makeUnions() catch break :found false;
         finding.makeRegions() catch break :found false;
-        finding.dropLost();
-        finding.dropLoose();
+        if (!kernel.keep.allFound()) break :found false;
+        finding.finish();
         break :found true;
     };
     const gone = Layer.takeGone();

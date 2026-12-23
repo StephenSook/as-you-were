@@ -199,6 +199,7 @@ pub const Regions = extern struct {
 
 /// Why a region of a kernel that crashed was not made again.
 pub const Why = enum(u32) {
+    none = 0,
     /// A page of one of its layers is there, and which one it is, is not known.
     lost_page = 1,
     /// What the tables say of it, or of one of its layers, is damaged.

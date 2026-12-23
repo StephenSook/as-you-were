@@ -46,10 +46,20 @@ static struct {
 
 /* Where the tables lie; NULL while no region is used. */
 static void *virtax_keep_tables;
+/* From now on nothing is written there any more. */
+static bool virtax_keep_tables_left;
+static u64 virtax_keep_nowhere[VIRTAX_KEEP_LAYER_SIZE / sizeof(u64)];
 
 void virtax_keep_tables_begin(void *at)
 {
 	virtax_keep_tables = at;
+	virtax_keep_tables_left = false;
+}
+
+/* What goes from now on leaves its entry as it is: for the next kernel to find it. */
+void virtax_keep_tables_leave(void)
+{
+	virtax_keep_tables_left = true;
 }
 
 void virtax_keep_tables_end(void)
@@ -161,6 +171,8 @@ void *virtax_keep_open(u32 table, u32 number)
 {
 	struct virtax_keep_slot *slot = virtax_keep_slot(table, number, (virtax_keep_last(table, number) + 1) & 1);
 
+	if (virtax_keep_tables_left)
+		return virtax_keep_nowhere;
 	WRITE_ONCE(slot->sequence, VIRTAX_KEEP_WRITING);
 	smp_wmb();
 	VIRTAX_STEP("entry-begun");
@@ -173,11 +185,30 @@ void virtax_keep_close(u32 table, u32 number)
 	u64 sequence = virtax_keep_last(table, number) + 1;
 	struct virtax_keep_slot *slot = virtax_keep_slot(table, number, sequence & 1);
 
+	if (virtax_keep_tables_left)
+		return;
 	slot->check = virtax_keep_slot_check(slot, sequence, tables[table].size);
 	VIRTAX_STEP("entry-filled");
 	/* The last write: from here on the entry says the new. */
 	smp_store_release(&slot->sequence, sequence);
 	VIRTAX_STEP("entry-written");
+}
+
+/* The layer has not all its pages any more: its entry says so until whatever lies over it is refused. */
+void virtax_keep_lose(u32 layer)
+{
+	const struct virtax_keep_layer *was;
+	struct virtax_keep_layer *is;
+	bool damaged;
+
+	was = virtax_keep_entry(VIRTAX_KEEP_TABLE_LAYERS, layer, &damaged);
+	if (!was || was->slot.state == VIRTAX_KEEP_NONE)
+		return;
+	/* The other slot, so `was` stays as it is. */
+	is = virtax_keep_open(VIRTAX_KEEP_TABLE_LAYERS, layer);
+	memcpy((void *)is + sizeof(is->slot), (const void *)was + sizeof(was->slot), sizeof(*is) - sizeof(is->slot));
+	is->slot.state = VIRTAX_KEEP_LOST;
+	virtax_keep_close(VIRTAX_KEEP_TABLE_LAYERS, layer);
 }
 
 /* The entry as if it was never written: a damaged one, once whoever needed it is refused. */
