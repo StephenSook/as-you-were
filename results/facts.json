@@ -1,4 +1,105 @@
 {
+  "control-plain": {
+    "cases": {
+      "live": {
+        "ci95": [
+          0.292401774,
+          1.0
+        ],
+        "confirmed": [
+          6,
+          5,
+          6
+        ],
+        "disk_lost_writes": 0,
+        "lines": [
+          1,
+          5,
+          7
+        ],
+        "n": 3,
+        "on_disk": [
+          null,
+          null,
+          null
+        ],
+        "totals": {
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0,
+          "PASS": 3
+        }
+      },
+      "panic": {
+        "ci95": [
+          0.0,
+          0.707598226
+        ],
+        "confirmed": [
+          62,
+          16,
+          62
+        ],
+        "disk_lost_writes": 3,
+        "lines": [
+          3,
+          4,
+          8
+        ],
+        "n": 3,
+        "on_disk": [
+          0,
+          0,
+          0
+        ],
+        "totals": {
+          "FAIL": 3,
+          "INCOMPLETE": 0,
+          "INVALID": 0,
+          "PASS": 0
+        }
+      },
+      "restart": {
+        "ci95": [
+          0.0,
+          0.707598226
+        ],
+        "confirmed": [
+          2,
+          3,
+          2
+        ],
+        "disk_lost_writes": 0,
+        "lines": [
+          2,
+          6,
+          9
+        ],
+        "n": 3,
+        "on_disk": [
+          2,
+          3,
+          2
+        ],
+        "totals": {
+          "FAIL": 3,
+          "INCOMPLETE": 0,
+          "INVALID": 0,
+          "PASS": 0
+        }
+      }
+    },
+    "commit": "4398be57e26839e6d411ddb831f3e6ded5bad7de",
+    "console_scan": "checked",
+    "must_fail": true,
+    "n": 3,
+    "rig": "qemu",
+    "run": "run-plain",
+    "source_line": "results/witness-checks/rounds.jsonl:3",
+    "unit": "rounds continued",
+    "value": 0,
+    "worst": null
+  },
   "import-files": {
     "commit": "8ea22b4aefb8b37d4a8b23d7d2342426e95d7624",
     "n": 2395,
