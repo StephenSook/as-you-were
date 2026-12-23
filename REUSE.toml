@@ -1,0 +1,10 @@
+version = 1
+SPDX-PackageName = "As You Were"
+SPDX-PackageSupplier = "Stephen Sookra"
+
+# Everything in this repository that is not named below. The folder virtax/ has a
+# REUSE.toml of its own, which holds for the files in it.
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2026 Stephen Sookra"
+SPDX-License-Identifier = "Apache-2.0"

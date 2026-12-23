@@ -1,0 +1,4 @@
+# Every job that must have run on a commit before it is merged.
+text
+secrets
+history

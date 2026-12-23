@@ -1,0 +1,37 @@
+# secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+id_*
+.npmrc
+.pypirc
+
+# state of test servers and lanes
+.lab/
+.virtax-state/
+.worktrees/
+.superpowers/
+.claude/
+.playwright-mcp/
+
+# build output
+target/
+node_modules/
+dist/
+.zig-cache/
+zig-out/
+*.ko
+*.o
+*.mod
+*.mod.c
+*.cmd
+Module.symvers
+modules.order
+__pycache__/
+.pytest_cache/
+*.qcow2
+*.img
+*.log
