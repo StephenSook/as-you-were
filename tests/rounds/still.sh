@@ -5,6 +5,8 @@
 #
 #   still.sh run <n> <folder> [<rounds> [<kind>...]]   rounds of each kind (default 4) on server n of tests/qemu/server.sh,
 #                                                      raw output into the new folder. The server's disk is thrown away.
+#   still.sh loads <n> <folder>                        when the loader says that server n is protected, and when not;
+#                                                      without a crash (still/loads.sh)
 #   still.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds, and what has to come out:
@@ -13,18 +15,26 @@
 #   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
 #   stranger        a card that is not on the loader's list may write: nothing goes on, the card is named
+#   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
+#                   what KVM offers to machines: the second Linux offers the very same
+#   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
+#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
+#   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
+#                   a dump tool is installed on this server
 #   CONTROL-deaf    as deaf, with the check taken out of the first program: it goes on beside a processor that writes
 #   CONTROL-cards   as whole, but the cards are left alone: it goes on beside a network card that writes
+#   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
+#   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
 # A control has to go wrong. If it does not, the test cannot see what it is there for.
 #
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
-# Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete.
+# Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already; without it zig has to be on the PATH.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole less deaf late stranger CONTROL-deaf CONTROL-cards)
+kinds=(whole less deaf late stranger switches other watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
@@ -80,11 +90,17 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
   more="-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
+  # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
+  more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem 5120 --cpus "$cpus" --qemu "$more"
-  cp "$here/still/server.sh" "$work/server.sh"
-  tar -C "$work" -c install server.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
+  # nousershstk: on some computers every program of a virtual one now and then gets a fault of a shadow stack that it
+  # does not use, and dies. It happens without any code of ours.
+  server up "$n" --fresh --virtax release --mem 5120 --cpus "$cpus" --append nousershstk --qemu "$more"
+  cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
+  tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
     first-leave-cards.img | on 'mkdir -p /root/still && tar -x -C /root/still'
+  on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
+    { tail -5 "$work/apt.txt" >&2; exit 2; }
   on 'bash /root/still/install/install.sh --region 1 --keep 1 --second 512' > "$out/install.txt"
   # What this test loads has to be the only thing that uses the module and the kept memory.
   on 'bash /root/still/server.sh alone'
@@ -96,6 +112,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
+  local over=''
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -104,10 +121,24 @@ round() { # round <kind> <number>
     late) late=1500 ;;
     CONTROL-deaf) first='first-go-on-anyway' ;;
     CONTROL-cards) first='first-leave-cards' ;;
+    switches)
+      on '/root/still/raise processor' > "$work/usual.txt"
+      again 'mitigations=off clearcpuid=avx2'
+      on '/root/still/raise processor' | diff "$work/usual.txt" - > "$to/switched.txt" || true
+      ;;
+    # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
+    other) over="raise/kvm \"\$(/root/still/raise processor | sed -E 's/^(kvm_(amd|intel)\.nested)=.*/\1=0/')\"" ;;
+    watchdog) over="look.how 'stay 300'" ;;
+    CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
+    system | CONTROL-system) over="look.how 'real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
-  on "bash /root/still/server.sh module && bash /root/still/server.sh image $first"
+  on "bash /root/still/server.sh module && bash /root/still/server.sh image $first $over"
   on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
+  case $kind in
+    *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;;
+    CONTROL-system) on 'bash /root/still/server.sh dumps' ;;
+  esac
   # Another card may write from now on, and the loader has not seen it.
   [ "$kind" != stranger ] || on 'bash /root/still/server.sh stranger'
   # Full load on the drives and on the main network card, and a few packets a second to the other one.
@@ -123,22 +154,56 @@ round() { # round <kind> <number>
     > /dev/null 2>&1 < /dev/null || true
   back "$boot"
   kill "$flood" 2> /dev/null || true
+  case $kind in *system) stays "$to" 600 ;; esac
   # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  # What the dead Linux could still write to its disk about programs that died before the crash.
+  on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
   printf '{"kind":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","utc":"%s"}\n' \
     "$kind" "$running" "$crash" "$deaf" "$boot" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/still/count.py" "$to" || true
+  case $kind in
+    switches) again '' ;;
+    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
+  esac
 }
 
-run() {
-  local rounds number kind tree sender
-  [ $# -ge 2 ] || usage
-  n=$1 out=$2 rounds=${3:-4} cpus=4 port=$((20000 + RANDOM % 10000))
-  shift 2
-  [ $# -eq 0 ] || shift
-  [ $# -eq 0 ] || kinds=("$@")
+again() { # again <words>: restart the server with these words on its kernel line, or without them
+  local boot
+  if [ -n "$1" ]; then
+    on "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $1\"' > /etc/default/grub.d/zzz-still.cfg"
+  else
+    on 'rm /etc/default/grub.d/zzz-still.cfg'
+  fi
+  on 'update-grub' > /dev/null 2>&1
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot' || true
+  back "$boot"
+  [ -z "$1" ] || on "grep -qw '$1' /proc/cmdline"
+}
+
+stays() { # stays <folder> <seconds>: whether the system that started in the second Linux is the same one after that time
+  local boot now end=$((SECONDS + $2))
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'cat /proc/cmdline; ls -l /proc/vmcore; systemctl is-system-running; systemctl is-enabled kdump-tools.service; findmnt -n /keep; systemctl --failed --no-legend --plain' \
+    > "$1/system.txt" 2>&1 || true
+  while [ "$SECONDS" -lt "$end" ]; do
+    sleep 5
+    now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null) || continue
+    [ "$now" = "$boot" ] || break
+  done
+  echo "up for $(on cut -d. -f1 /proc/uptime) s, $([ "$now" = "$boot" ] && echo 'the same Linux' || echo 'another Linux')" >> "$1/system.txt"
+  # Back to a server that started in the usual way.
+  if [ "$now" = "$boot" ]; then
+    on 'systemctl reboot' || true
+    back "$boot"
+  fi
+}
+
+fresh() { # fresh <n> <folder>: a new server and a new folder for what it says
+  n=$1 out=$2 cpus=4 port=$((20000 + RANDOM % 10000))
   mkdir "$out"
   out=$(cd "$out" && pwd)
   work=$(mktemp -d)
@@ -148,6 +213,33 @@ run() {
   build "$work"
   say 'a new server'
   setup
+}
+
+finish() { # what ran, and the hashes of everything that is kept
+  local tree
+  tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
+  [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree"; } > "$out/where.txt"
+  server down "$n"
+  (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
+  mv "$work/sums" "$out/SHA256SUMS"
+}
+
+loads() {
+  local code=0
+  [ $# = 2 ] || usage
+  fresh "$@"
+  on 'bash /root/still/loads.sh' > "$out/loads.txt" 2>&1 || code=1
+  finish
+  cat "$out/loads.txt"
+  return "$code"
+}
+
+run() {
+  local rounds=${3:-4} number kind sender
+  [ $# -ge 2 ] || usage
+  [ $# -le 3 ] || kinds=("${@:4}")
+  fresh "$1" "$2"
   python3 -I "$here/still/send.py" "$port" &
   sender=$!
   # shellcheck disable=SC2064 # this very folder and this very process
@@ -155,12 +247,7 @@ run() {
   for number in $(seq "$rounds"); do
     for kind in "${kinds[@]}"; do round "$kind" "$number"; done
   done
-  tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
-  [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree"; } > "$out/where.txt"
-  server down "$n"
-  (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
-  mv "$work/sums" "$out/SHA256SUMS"
+  finish
   check "$out"
 }
 
@@ -171,6 +258,7 @@ check() {
 
 case ${1:-} in
   run) shift; run "$@" ;;
+  loads) shift; loads "$@" ;;
   check) [ $# = 2 ] || usage; check "$2" ;;
   *) usage ;;
 esac

@@ -8,6 +8,9 @@
  * The dead Linux writes no more and this one leaves its memory alone, so
  * whatever changes there was written by somebody else.
  *
+ * /look.how can have it stay for some time after that, or have the server's own
+ * system start.
+ *
  * Its lines on the console are read by tests/rounds/still.sh.
  */
 #include <errno.h>
@@ -16,6 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "plant.h"
@@ -60,6 +65,41 @@ static word sum(const volatile word *page)
 	return sum;
 }
 
+static void put(const char *path, const char *text)
+{
+	int file = open(path, O_WRONLY | O_CLOEXEC);
+
+	if (file < 0 || write(file, text, strlen(text)) < 0)
+		printf("look: FAILED %s: %s\n", path, strerror(errno));
+	if (file >= 0)
+		close(file);
+}
+
+/*
+ * Has the server's own system start: every card is found anew, because its
+ * leave to use the bus is gone, and the root file system is mounted at /real.
+ */
+static int real(const char *device)
+{
+	char at[32], path[96], line[128];
+	FILE *cards = fopen("/raise/cards", "r");
+
+	while (cards && fgets(line, sizeof(line), cards))
+		if (sscanf(line, "%31s", at) == 1) {
+			snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/remove", at);
+			put(path, "1");
+		}
+	put("/sys/bus/pci/rescan", "1");
+	for (int wait = 0; access(device, F_OK) && wait < 100; wait++)
+		usleep(100000);
+	mkdir("/real", 0755);
+	if (mount(device, "/real", "ext4", 0, NULL)) {
+		printf("look: FAILED %s: %s\n", device, strerror(errno));
+		return 1;
+	}
+	return 0;
+}
+
 int main(void)
 {
 	unsigned long at, size, pages = 0, changed = 0, first = 0, kept = 0, old = 0, own = 0;
@@ -68,9 +108,15 @@ int main(void)
 	FILE *places = fopen("/look.places", "r");
 	char kind[8];
 	word *mine, beats;
+	char device[64] = "";
+	int stay = 0;
+	FILE *how = fopen("/look.how", "r");
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	printf("look: the machines would go on now\n");
+	while (how && fscanf(how, "%7s", kind) == 1)
+		if (!strcmp(kind, "stay") ? fscanf(how, "%d", &stay) != 1 : fscanf(how, "%63s", device) != 1)
+			return 1;
 	memory = open("/dev/mem", O_RDONLY | O_CLOEXEC);
 	while (places && parts < MOST && fscanf(places, "%7s %lx %lx", kind, &at, &size) == 3) {
 		if (!strcmp(kind, "plant")) {
@@ -118,5 +164,9 @@ int main(void)
 		own += whole(mine + WORDS * number, head->seed, 2 * PLANT_PAGES + number);
 	printf("look: %lu of %lu pages changed, first %#lx; own marked pages whole %lu; a deaf processor counted %llu\n",
 	       changed, pages, first, own, head->beats - beats);
-	return 0;
+	for (int now = 10; now <= stay; now += 10) {
+		sleep(10);
+		printf("look: still here after %d s\n", now);
+	}
+	return *device ? real(device) : 0;
 }

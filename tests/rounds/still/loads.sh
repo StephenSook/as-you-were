@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# When does the loader say that this server is protected? Runs inside the test server, in /root/still, without a crash.
+# Every case is a real change to the running server, and the kernel's own word (kexec_crash_loaded) stands beside ours.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+[ "$(systemd-detect-virt)" != none ] || { echo 'only inside a virtual computer' >&2; exit 2; }
+release=$(uname -r)
+passed=0 failed=0
+
+check() { # check <what> <wanted> <got>: two empty answers are no agreement
+  if [ -n "$2" ] && [ "$2" = "$3" ]; then passed=$((passed + 1)); echo "ok    $1"; else
+    failed=$((failed + 1)); printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; fi
+}
+kernel() { cat /sys/kernel/kexec_crash_loaded; }
+arm=(./raise arm --image second.img)
+good() { "${arm[@]}" > /dev/null || { echo 'the usual load failed'; exit 1; }; }
+refused() { # refused <what> <the kernel's own word> <text of the reason> <command...>
+  local what=$1 word=$2 reason=$3 out rc
+  shift 3
+  out=$("$@"); rc=$?
+  check "$what" "1 1 $word" "$rc $(grep -c "^NOT PROTECTED: .*$reason" <<< "$out") $(kernel)"
+  [ "$rc" = 1 ] && grep -q "$reason" <<< "$out" || printf '  said:   %s\n' "$out"
+}
+
+bash server.sh module
+bash server.sh image raise-first
+
+echo '== a load that is as it has to be'
+good
+./raise loaded > /dev/null
+check 'it says so, and so does the kernel' '0 1' "$? $(kernel)"
+record=/run/raise/load.json
+field() { python3 -I -c 'import json, sys; print(eval(sys.argv[1], {"r": json.load(open("/run/raise/load.json"))}))' "$1"; }
+check 'the record has the hash of the kernel' "$(sha256sum < "/boot/vmlinuz-$release" | cut -c1-64)" "$(field 'r["kernel"]["sha256"]')"
+check 'and this start of Linux' "$(cat /proc/sys/kernel/random/boot_id)" "$(field 'r["boot"]')"
+settings=$(cd /sys/module && grep -H . kvm/parameters/* kvm_*/parameters/* 2> /dev/null | sed 's#/parameters/#.#; s/:/=/' | grep -v '[ (]' | LC_ALL=C sort)
+check 'and every setting of KVM' "$settings" "$(field '"\n".join(r["kvm"])' | LC_ALL=C sort)"
+one=$(cat /sys/devices/system/cpu/online)
+echo 0 > /sys/devices/system/cpu/cpu1/online
+check 'the processor is off' 1 "$([ "$(cat /sys/devices/system/cpu/online)" != "$one" ] && echo 1)"
+./raise loaded > /dev/null
+check 'it stays so when a processor goes' 0 $?
+echo 1 > /sys/devices/system/cpu/cpu1/online
+./raise loaded > /dev/null
+check 'and when it comes back' 0 $?
+lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
+check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
+
+echo '== a load that is no longer ours, although the kernel says that one is there'
+kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
+refused 'somebody loaded another one' 1 'another second Linux' ./raise loaded
+good
+kexec -p -s -u
+refused 'somebody took it out' 0 'holds no second Linux' ./raise loaded
+good
+bash server.sh module
+refused 'our kernel module was loaded again' 1 'was loaded again' ./raise loaded
+good
+sed -i "s/$(cat /proc/sys/kernel/random/boot_id)/00000000-0000-0000-0000-000000000000/" "$record"
+refused 'the record is of another start of Linux' 1 'before this server started' ./raise loaded
+good
+old=$(cat /sys/module/kvm/parameters/halt_poll_ns)
+echo $((old + 1)) > /sys/module/kvm/parameters/halt_poll_ns
+refused 'a setting of KVM was changed' 1 "only now: kvm.halt_poll_ns=\|only when the second Linux was loaded: kvm.halt_poll_ns=" ./raise loaded
+echo "$old" > /sys/module/kvm/parameters/halt_poll_ns
+./raise loaded > /dev/null
+check 'and is as before' 0 $?
+
+echo '== a server that is no longer as the installer left it'
+systemctl unmask --quiet kdump-tools.service
+refused 'a dump tool is on again' 1 'kdump-tools.service' ./raise loaded
+refused 'and nothing is loaded beside it' 0 'kdump-tools.service' "${arm[@]}"
+bash /usr/lib/raise/dumps.sh off
+good
+echo Y > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+refused 'other parts of the kernel run first after a crash' 1 'crash_kexec_post_notifiers' ./raise loaded
+refused 'and nothing is loaded then' 0 'crash_kexec_post_notifiers' "${arm[@]}"
+echo N > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+good
+mv /usr/lib/raise/apic.sh /root/apic.sh
+refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
+mv /root/apic.sh /usr/lib/raise/apic.sh
+
+echo '== what is not loaded at all'
+good
+sed "s/$release/${release/-*/-1-generic}/g" "/boot/vmlinuz-$release" > /root/other-kernel
+refused 'the kernel file of another build' 0 'and this server runs' "${arm[@]}" --kernel /root/other-kernel
+bash server.sh stranger
+refused 'a card that nothing knows may write' 0 '1234:11e8' "${arm[@]}"
+refused 'and the load from before is gone' 0 'no second Linux was loaded' ./raise loaded
+for card in /sys/bus/pci/devices/*; do
+  [ "$(cat "$card/vendor" "$card/device" | xargs)" != '0x1234 0x11e8' ] ||
+    printf '\002' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
+done
+good
+./raise disarm
+check 'disarm takes it out' '0 0' "$? $(kernel)"
+rmmod virtax_host
+refused 'without our kernel module' 0 'does not say whether it watches the stop' "${arm[@]}"
+sysctl -q kernel.ftrace_enabled=0
+bash server.sh module
+refused 'with a module that cannot watch the stop' 0 'does not watch the stop' "${arm[@]}"
+rmmod virtax_host
+sysctl -q kernel.ftrace_enabled=1
+bash server.sh module
+good
+./raise loaded > /dev/null
+check 'and all is well again' '0 1' "$? $(kernel)"
+
+echo "loads: $passed ok, $failed failed"
+[ "$failed" = 0 ]

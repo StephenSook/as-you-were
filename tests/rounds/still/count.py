@@ -9,6 +9,9 @@ from pathlib import Path
 LOOK = re.compile(
     r"look: (\d+) of (\d+) pages changed, first (\S+); own marked pages whole (\d+); a deaf processor counted (\d+)"
 )
+# A fault of the virtual computer itself, which kills all programs on one processor.
+FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
+STAYED = re.compile(r"look: still here after (\d+) s")
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
 
 
@@ -20,6 +23,8 @@ def judge(folder):
     kind, deaf = meta["kind"], meta["deaf"]
     panics = console.count("Kernel panic - not syncing")
     planted = console.count("Kernel panic - not syncing: planted by a test")
+    if FOREIGN.search(console) or FOREIGN.search((folder / "segfaults.txt").read_text(errors="replace")):
+        return False, False, "INVALID, programs died of a shadow stack fault before the crash or after it"
     if planted != 1:
         return False, False, f"{planted} planted panics on the console"
     if len(wakes) != 1:
@@ -38,6 +43,23 @@ def judge(folder):
         seen += f", checked {wake['after_ms']} ms after the stop"
     if wake["went_on"] and (len(looks) != 1 or len(marks) != 1):
         return False, False, seen + ", and the look did not end"
+    stayed = [int(seconds) for seconds in STAYED.findall(console)]
+    if kind.endswith("watchdog"):
+        armed = (folder / "watchdogs.txt").read_text()
+        if armed.count("/state:active") != 2 or armed.count("/timeout:60") != 2:
+            return False, False, "there were no two running watchdogs of 60 s before the crash"
+        seen += f", still there {max(stayed, default=0)} s later"
+    switched = 0
+    if kind == "switches":
+        switched = len(re.findall(r"^> cpuid", (folder / "switched.txt").read_text(), re.M))
+        seen += f", {switched} CPUID lines changed by the switches, {len(wake['differences'])} by the second Linux"
+    system, uptime = "", 0
+    if kind.endswith("system"):
+        system = (folder / "system.txt").read_text()
+        if "raise.still=" not in system or "/proc/vmcore" not in system:
+            return False, False, seen + ", and the server's own system did not start in the second Linux"
+        uptime = int(re.search(r"^up for (\d+) s", system, re.M).group(1))
+        seen += f", its own system: {system.splitlines()[-1]}"
 
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
     refused = not wake["went_on"] and machines == 0
@@ -51,12 +73,21 @@ def judge(folder):
         "less": lambda: whole and wake["processors"] == 3,
         "deaf": lambda: refused and wake["reasons"] == silent,
         "late": lambda: whole or (refused and wake["reasons"] == silent),
+        "switches": lambda: whole and wake["differences"] == [] and switched > 0,
+        "other": lambda: refused
+        and len(wake["reasons"]) == 1
+        and wake["reasons"][0].startswith("the processor is not the same for machines as before the crash")
+        and any(line.startswith("only before the crash: cpuid") for line in wake["differences"]),
+        "watchdog": lambda: whole and max(stayed, default=0) == 300,
+        "system": lambda: whole and "the same Linux" in system and uptime >= 600,
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
         # The two that have to go wrong.
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
+        "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
+        "CONTROL-system": lambda: whole and "another Linux" in system,
     }[kind]()
     return True, right and panics == 1, seen
 
