@@ -1,0 +1,17 @@
+name: timed
+on:
+  push:
+    branches: ['timed/**']
+permissions:
+  contents: read
+jobs:
+  timed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [late, late-repaired, repaired]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tests/ci/timed.sh ${{ matrix.crate }}
