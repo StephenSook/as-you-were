@@ -692,7 +692,39 @@ struct Writing {
 struct Serves {
     name: String,
     blocks: PathBuf,
-    runs: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    processes: Arc<FakeProcesses>,
+}
+
+impl Serves {
+    /// Whether a vmm here runs `machine`. Its disk then counts as open here
+    /// until [`Serves::stopped`], from before the vmm can be told to pause.
+    fn runs(&self, machine: &str) -> bool {
+        self.processes
+            .running
+            .lock()
+            .unwrap()
+            .values()
+            .any(|(_, vmm)| {
+                let held = vmm.0.lock().unwrap();
+                let runs = held.holding.as_ref().is_some_and(|(held, phase)| {
+                    held.id == machine && *phase == i32::from(machine::Phase::Running)
+                });
+                if runs {
+                    self.open().insert(machine.to_owned());
+                }
+                runs
+            })
+    }
+
+    /// The queues of `machine`'s disk are stopped here: its vmm may answer
+    /// with its state.
+    fn stopped(&self, machine: &str) {
+        self.open().remove(machine);
+    }
+
+    fn open(&self) -> std::sync::MutexGuard<'_, BTreeSet<String>> {
+        self.processes.starts.disks_open.lock().unwrap()
+    }
 }
 
 impl Writing {
@@ -714,11 +746,12 @@ impl Writing {
                     if asked.lock().unwrap().end {
                         if let Some((side, number, session)) = open.take() {
                             guest.disconnect(session);
+                            sides[side].stopped(&machine);
                             detach(&runtime, &sides[side], &volume, number);
                         }
                         return;
                     }
-                    let running = sides.iter().position(|side| (side.runs)(&machine));
+                    let running = sides.iter().position(|side| side.runs(&machine));
                     match (&open, running) {
                         (Some((side, _, _)), Some(now)) if *side == now => {}
                         (Some(_), _) => {
@@ -727,6 +760,7 @@ impl Writing {
                             // does, every request answered.
                             let (side, number, session) = open.take().expect("open");
                             guest.disconnect(session);
+                            sides[side].stopped(&machine);
                             detach(&runtime, &sides[side], &volume, number);
                             said.lock()
                                 .unwrap()
@@ -743,6 +777,7 @@ impl Writing {
                             open = Some((now, number, guest.connect(&socket)));
                         }
                         (None, None) => {
+                            sides.iter().for_each(|side| side.stopped(&machine));
                             std::thread::sleep(Duration::from_millis(1));
                             continue;
                         }
@@ -905,25 +940,10 @@ impl Bench {
     fn serves(&self) -> Vec<Serves> {
         self.sides
             .iter()
-            .map(|side| {
-                let processes = Arc::clone(&side.processes);
-                Serves {
-                    name: side.name.clone(),
-                    blocks: side.directory.join("blocks.sock"),
-                    runs: Arc::new(move |machine: &str| {
-                        processes.running.lock().unwrap().values().any(|(_, vmm)| {
-                            vmm.0
-                                .lock()
-                                .unwrap()
-                                .holding
-                                .as_ref()
-                                .is_some_and(|(held, phase)| {
-                                    held.id == machine
-                                        && *phase == i32::from(machine::Phase::Running)
-                                })
-                        })
-                    }),
-                }
+            .map(|side| Serves {
+                name: side.name.clone(),
+                blocks: side.directory.join("blocks.sock"),
+                processes: Arc::clone(&side.processes),
             })
             .collect()
     }

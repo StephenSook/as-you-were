@@ -188,8 +188,16 @@ impl Guest {
     /// Ends `session` as a vmm stops its device for a save: every request in
     /// flight answered first.
     pub(super) fn disconnect(&mut self, session: Session) {
+        self.reap();
+        let (open, began) = (self.in_flight.len(), std::time::Instant::now());
         self.drain(&session);
+        let drained = began.elapsed();
         session.frontend.get_vring_base(0).expect("the base");
+        eprintln!(
+            "STOPS in_flight={open} drain_us={} base_us={}",
+            drained.as_micros(),
+            (began.elapsed() - drained).as_micros()
+        );
     }
 
     fn descriptor(&self, index: u16, at: u64, len: u32, flags: u16, next: u16) {
