@@ -13,6 +13,9 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+OWN = "raise-first: the server's own system starts beside the machines"
+# The dump tool of the server's own system, in the second Linux.
+DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
 
 
@@ -59,10 +62,14 @@ def judge(folder):
     system, uptime = "", 0
     if kind.endswith("system"):
         system = (folder / "system.txt").read_text()
-        if "raise.still=" not in system or "/proc/vmcore" not in system:
+        if OWN not in console:
             return False, False, seen + ", and the server's own system did not start in the second Linux"
         uptime = int(re.search(r"^up for (\d+) s", system, re.M).group(1))
-        seen += f", its own system: {system.splitlines()[-1]}"
+        # The dump tool may have restarted the server before anybody could log in to the second Linux.
+        second = "raise.still=" in system and re.search(r"^-r.* /proc/vmcore$", system, re.M)
+        gone, dumped = not second or "another Linux" in system, bool(DUMPED.search(console))
+        seen += f", its own system: {'a restart took it away' if gone else system.splitlines()[-1]}"
+        seen += ", after the dump tool had saved the dead Linux' memory" if dumped else ", no dump tool ran"
 
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
     refused = not wake["went_on"] and machines == 0
@@ -83,7 +90,7 @@ def judge(folder):
         and wake["reasons"][0].startswith("the processor is not the same for machines as before the crash")
         and any(line.startswith("only before the crash: cpuid") for line in wake["differences"]),
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
-        "system": lambda: whole and "the same Linux" in system and uptime >= 600,
+        "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
@@ -91,7 +98,7 @@ def judge(folder):
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
-        "CONTROL-system": lambda: whole and "another Linux" in system,
+        "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
     return True, right and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
 

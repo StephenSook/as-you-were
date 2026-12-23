@@ -19,10 +19,15 @@ LOOK = (
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
+OWN = "raise-first: the server's own system starts beside the machines\n"
+DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1\n[   14.1] reboot: Restarting system\n"
+SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
+USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
+STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": []}
 
 
-def judged(kind, console, wake=WAKE, segfaults=""):
+def judged(kind, console, wake=WAKE, segfaults="", system=""):
     """The word that count.py has for this round."""
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
@@ -31,6 +36,7 @@ def judged(kind, console, wake=WAKE, segfaults=""):
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
+        (to / "system.txt").write_text(system)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -49,6 +55,14 @@ CASES = [
     ("own marked pages are gone", "WRONG", ("whole", PANIC + LOOK.replace("whole 1000;", "whole 999;"))),
     ("somebody wrote", "WRONG", ("whole", PANIC + LOOK.replace(" 0 of 917210", " 1 of 917210"))),
     ("it did not go on", "WRONG", ("whole", PANIC, {**WAKE, "went_on": False, "reasons": ["a"]})),
+    ("the server's own system stays", "as it has to be", ("system", PANIC + LOOK + OWN, WAKE, "", SECOND + STAYED)),
+    ("it never started", "INCOMPLETE", ("system", PANIC + LOOK, WAKE, "", SECOND + STAYED)),
+    ("it is gone after a while", "WRONG", ("system", PANIC + LOOK + OWN, WAKE, "", SECOND + AWAY)),
+    ("it was gone before the first login", "WRONG", ("system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
+    ("it stays, but the dump tool is on", "WRONG", ("system", PANIC + LOOK + OWN, WAKE, "", SECOND.replace("masked", "enabled") + STAYED)),
+    ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
+    ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
+    ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]
 
