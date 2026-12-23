@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::super::EngineError;
-use super::super::cluster::{AnyLayer, LayerName, NodeName, PoolName, Segment, Use, VolumeName};
+use super::super::cluster::{
+    AnyLayer, LayerName, NodeName, PoolName, Segment, Use, Volume, VolumeName,
+};
 use super::super::disk::{Chain, Disk};
 use super::super::extents::ExtentMap;
 use super::super::format::{BLOCK_U64, tag};
@@ -319,7 +321,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), _, opening) = self.volume_then_opening(volume)?;
         if record.open.as_ref() == Some(&self.shared.pools.node) {
             return Err(EngineError::Invalid(format!(
                 "volume {volume} is open here already, and is not followed"
@@ -500,7 +502,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), _opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), by, _opening) = self.volume_then_opening(volume)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {
@@ -609,7 +611,14 @@ impl Engine {
             Chain::new(Some(live), frozen),
         ));
         if let Some(keep) = self.kept() {
-            keep.opened(volume, &record.chain, following.size, until_resumed)?;
+            let found = Volume {
+                size: following.size,
+                ..record
+            };
+            if let Err(refused) = keep.opened(&found, by, until_resumed) {
+                self.put_down(&disk);
+                return Err(refused);
+            }
         }
         drop(guard);
         self.followers().remove(volume);
@@ -660,6 +669,9 @@ impl Engine {
             live.resume();
             return Err(error);
         }
+        // Strays the worker's word is giving back this moment are told of
+        // before the next writer has the layer.
+        drop(self.held_strays.lock());
         tracing::info!(%volume, live = %live.name, end, seq, unpushed, ?newest, took = ?started.elapsed(), "a volume's live layer is let go for a switch, still live and all of it in the pool");
         // Another worker writes it from here: what this worker keeps of its
         // places is let go of, so that if the layer comes back it reads them
@@ -725,6 +737,7 @@ impl Engine {
         {
             return Err(EngineError::TakesWrites(volume.clone()));
         }
+        self.closing(volume);
         let slot = self
             .volumes
             .lock()

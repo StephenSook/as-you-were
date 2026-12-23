@@ -352,32 +352,54 @@ impl Record {
     }
 }
 
+/// By whose answer a disk is opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum By {
+    Worker,
+    /// The one kept of it, while no worker is there.
+    Kept,
+}
+
+/// A disk of which an answer is in the folder.
+struct Held {
+    /// What its file says, or has to say once it can be written.
+    record: Record,
+    /// Whether the engine has it open. This alone decides what a word of the
+    /// worker does to it, never whether somebody asked for it.
+    open: bool,
+    /// Whether it was kept by a server before this one, or opened from that,
+    /// and the worker has not said since whose it is.
+    unsure: bool,
+    /// Whether its file is older than the record.
+    stale: bool,
+    /// Why it is not this server's, by the worker's last word.
+    word: Option<Refusal>,
+    /// Whether that word ended its serving here, until it is dropped.
+    lost: bool,
+}
+
 #[derive(Default)]
 struct Records {
     /// The last answer about each volume asked for.
     asked: HashMap<VolumeName, Record>,
-    /// What the file of each disk open here says.
-    open: HashMap<VolumeName, Record>,
+    held: HashMap<VolumeName, Held>,
     /// What changed since each question under way was asked: its answer can
     /// be older than that.
     asking: BTreeMap<u64, Vec<Change>>,
     questions: u64,
-    /// The disks open here that the worker said are not this server's any
-    /// more, until they are dropped.
-    lost: HashMap<VolumeName, Refusal>,
-    /// The disks whose file is older than their record here, and could be
-    /// neither written nor removed.
-    stale: HashSet<VolumeName>,
+    /// Whether a worker opened the link since this server started.
+    back: bool,
 }
 
 impl Records {
     fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
-        match self.lost.get(volume) {
-            None => Ok(()),
-            Some(why) => Err(EngineError::Refused {
-                volume: volume.clone(),
-                why: why.clone(),
-            }),
+        match self.held.get(volume) {
+            Some(Held {
+                lost: true,
+                word: Some(why),
+                ..
+            }) => Err(Keep::refused(volume, why.clone())),
+            _ => Ok(()),
         }
     }
 }
@@ -403,6 +425,9 @@ pub struct Keep {
     unagreed: Mutex<HashSet<LayerName>>,
     /// Whether each disk's vmm may ask for a new request table.
     may_make: Mutex<HashMap<VolumeName, Arc<AtomicBool>>>,
+    /// Runs before a drop is tried again, for a test.
+    #[cfg(test)]
+    before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
 }
 
 fn sync_dir(dir: &Path) -> io::Result<()> {
@@ -484,12 +509,27 @@ impl Keep {
             records: Mutex::default(),
             unagreed: Mutex::default(),
             may_make: Mutex::default(),
+            #[cfg(test)]
+            before_again: Mutex::default(),
         })
     }
 
-    /// Takes the local store's id: an answer is used with that store alone.
+    /// Takes the local store's id, as an answer is used with that store alone,
+    /// and reads what is kept of each disk.
     pub fn with_store(&self, id: String) {
         let _ = self.store.set(id);
+        let mut records = self.records();
+        match self.kept() {
+            Ok(volumes) => {
+                for volume in volumes {
+                    // One that cannot be used is refused when it is opened.
+                    let _ = self.held(&mut records, &volume);
+                }
+            }
+            Err(error) => {
+                tracing::error!(%error, "the folder of the kept answers cannot be read: the worker is asked about the disks opened here alone")
+            }
+        }
     }
 
     fn store(&self) -> &str {
@@ -535,21 +575,47 @@ impl Keep {
     ) -> Option<Result<(Volume, Vec<Segment>), EngineError>> {
         let mut records = self.records();
         self.raised().then(|| {
-            if !records.open.contains_key(volume) {
-                let record = self.read(volume)?;
-                self.unagreed().extend(record.layers().cloned());
-                records.open.insert(volume.clone(), record);
+            let held = self.held(&mut records, volume)?;
+            match &held.word {
+                Some(why) => Err(Self::refused(volume, why.clone())),
+                None => Ok((held.record.volume.clone(), held.record.segments())),
             }
-            let record = &records.open[volume];
-            Ok((record.volume.clone(), record.segments()))
         })
     }
 
-    fn read(&self, volume: &VolumeName) -> Result<Record, EngineError> {
-        let refused = |why| EngineError::Refused {
+    fn refused(volume: &VolumeName, why: Refusal) -> EngineError {
+        EngineError::Refused {
             volume: volume.clone(),
             why,
-        };
+        }
+    }
+
+    /// What is held of `volume`, read from its file where it is not yet.
+    fn held<'a>(
+        &self,
+        records: &'a mut Records,
+        volume: &VolumeName,
+    ) -> Result<&'a mut Held, EngineError> {
+        if !records.held.contains_key(volume) {
+            let record = self.read(volume)?;
+            if self.raised() {
+                self.unagreed().extend(record.layers().cloned());
+            }
+            let held = Held {
+                record,
+                open: false,
+                unsure: true,
+                stale: false,
+                word: None,
+                lost: false,
+            };
+            records.held.insert(volume.clone(), held);
+        }
+        Ok(records.held.get_mut(volume).expect("just put there"))
+    }
+
+    fn read(&self, volume: &VolumeName) -> Result<Record, EngineError> {
+        let refused = |why| Self::refused(volume, why);
         if let Some(why) = &self.other_life {
             return Err(refused(why.clone()));
         }
@@ -586,12 +652,12 @@ impl Keep {
         self.unagreed().contains(layer)
     }
 
-    /// The live layer of a disk opened from what was kept, when its freeze is
-    /// one the cluster may not have heard of.
+    /// The live layer of a disk just opened from what was kept, when its
+    /// freeze is one the cluster may not have heard of.
     pub fn unheard_freeze(&self, volume: &VolumeName) -> Option<LayerName> {
         let records = self.records();
-        let record = records.open.get(volume).filter(|record| record.froze)?;
-        record.volume.chain.live.clone().filter(|_| self.raised())
+        let held = records.held.get(volume).filter(|held| held.record.froze)?;
+        held.record.volume.chain.live.clone()
     }
 
     fn write(&self, volume: &VolumeName, record: &Record) -> io::Result<()> {
@@ -610,72 +676,99 @@ impl Keep {
         }
     }
 
-    /// The disk is about to be served as `chain` and `size` say, `moving`
-    /// while it is taken over and not resumed: kept before the first request.
-    pub fn opened(
-        &self,
-        volume: &VolumeName,
-        chain: &Chain,
-        size: u64,
-        moving: bool,
-    ) -> Result<(), EngineError> {
+    /// The engine is about to have the disk open as `disk` says, by whose
+    /// answer, `moving` while it is taken over and not resumed: kept before
+    /// the first request. Refused when the worker said in the meantime that
+    /// it is another server's or nobody's.
+    pub fn opened(&self, disk: &Volume, by: By, moving: bool) -> Result<(), EngineError> {
+        let volume = &disk.name;
         let mut records = self.records();
-        if let Err(lost) = records.still_ours(volume) {
-            // The word came while it was being opened, so it is not open now.
-            records.lost.remove(volume);
-            records.open.remove(volume);
-            return Err(lost);
-        }
-        let (asked, open) = (records.asked.get(volume), records.open.get(volume));
-        let answer = match self.raised() {
-            true => open.or(asked),
-            false => asked.or(open),
+        let refused = |why| Err(Self::refused(volume, why));
+        let (mut record, unsure) = match by {
+            By::Kept => {
+                let held = self.held(&mut records, volume)?;
+                if let Some(why) = &held.word {
+                    return refused(why.clone());
+                }
+                (held.record.clone(), held.unsure)
+            }
+            By::Worker => {
+                let Some(asked) = records.asked.get(volume) else {
+                    return refused(Refusal::Missing);
+                };
+                if let Some(on) = &asked.volume.open
+                    && !moving
+                    && on.as_str() != self.node
+                    && asked.volume.open != disk.open
+                {
+                    return refused(Refusal::Elsewhere(on.as_str().to_owned()));
+                }
+                (asked.clone(), false)
+            }
         };
-        let mut record = answer.cloned().ok_or_else(|| EngineError::Refused {
-            volume: volume.clone(),
-            why: Refusal::Missing,
-        })?;
-        if !self.raised() && !self.disk(volume).exists() {
+        if by == By::Worker && !self.disk(volume).exists() {
             let left = free(&self.root).map_err(|error| Self::cannot_keep(volume, error))?;
             if left < self.reserve {
-                return Err(EngineError::Refused {
-                    volume: volume.clone(),
-                    why: Refusal::NoRoom {
-                        left,
-                        needed: self.reserve,
-                    },
+                return refused(Refusal::NoRoom {
+                    left,
+                    needed: self.reserve,
                 });
             }
         }
-        record.froze |= record.volume.chain != *chain;
-        record.volume.chain = chain.clone();
-        record.volume.size = size;
+        record.froze |= record.volume.chain != disk.chain;
+        record.volume.chain = disk.chain.clone();
+        record.volume.size = disk.size;
         record.moving = moving;
         if !moving {
             record.goes_on_at(&self.node);
         }
         self.write(volume, &record)
             .map_err(|error| Self::cannot_keep(volume, error))?;
-        records.open.insert(volume.clone(), record);
+        if !unsure {
+            self.no_longer_wait(record.layers());
+        }
+        let held = Held {
+            record,
+            open: true,
+            unsure,
+            stale: false,
+            word: None,
+            lost: false,
+        };
+        records.held.insert(volume.clone(), held);
         Ok(())
     }
 
+    /// The engine is about to take the disk out of what it has open: from here
+    /// on it can be told as dropped, until it is opened again.
+    pub fn closed(&self, volume: &VolumeName) {
+        if let Some(held) = self.records().held.get_mut(volume) {
+            held.open = false;
+        }
+    }
+
     /// Changes what is kept of an open disk and writes it before answering;
-    /// nothing is changed when it cannot be written.
+    /// nothing is changed when it cannot be written, or when the disk is not
+    /// this server's any more.
     fn change(
         &self,
         volume: &VolumeName,
         change: impl FnOnce(&mut Record),
     ) -> Result<(), EngineError> {
         let mut records = self.records();
-        let Some(record) = records.open.get(volume) else {
+        records.still_ours(volume)?;
+        let Some(held) = records.held.get_mut(volume) else {
             return Ok(());
         };
-        let mut next = record.clone();
+        let mut next = held.record.clone();
         change(&mut next);
-        self.write(volume, &next)
-            .map_err(|error| Self::cannot_keep(volume, error))?;
-        records.open.insert(volume.clone(), next);
+        // Of a disk that is gone no file is written.
+        if held.word != Some(Refusal::Gone) {
+            self.write(volume, &next)
+                .map_err(|error| Self::cannot_keep(volume, error))?;
+            held.stale = false;
+        }
+        held.record = next;
         Ok(())
     }
 
@@ -699,34 +792,50 @@ impl Keep {
         self.change(volume, |record| record.moving = true)
     }
 
-    /// The disk goes on here.
+    /// The worker ordered the disk to go on here, which is its word as well.
     pub fn resumed(&self, volume: &VolumeName) -> Result<(), EngineError> {
-        self.change(volume, |record| {
-            record.moving = false;
-            record.goes_on_at(&self.node);
-        })
+        let mut records = self.records();
+        records.still_ours(volume)?;
+        let Some(held) = records.held.get_mut(volume) else {
+            return Ok(());
+        };
+        let mut next = held.record.clone();
+        next.moving = false;
+        next.goes_on_at(&self.node);
+        self.write(volume, &next)
+            .map_err(|error| Self::cannot_keep(volume, error))?;
+        self.no_longer_wait(next.layers());
+        (held.record, held.stale) = (next, false);
+        (held.word, held.unsure) = (None, false);
+        Ok(())
     }
 
-    /// Nothing of the disk is kept any more.
-    fn dropped(&self, volume: &VolumeName) -> io::Result<()> {
+    /// Nothing of the disk is kept any more, and then `tell` says so: in one,
+    /// so that no opening comes in between. One opened again since it was let
+    /// go stays, and is not told of.
+    fn dropped(&self, volume: &VolumeName, tell: impl FnOnce()) -> io::Result<()> {
         let mut records = self.records();
+        if records.held.get(volume).is_some_and(|held| held.open) {
+            tracing::warn!(%volume, "the volume is open here again: the worker is not told that it was dropped");
+            return Ok(());
+        }
+        // First: a crash in between must not find it without the rest.
+        self.forget(volume)?;
+        match fs::remove_dir_all(self.disk(volume)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+            Ok(()) => sync_dir(&self.root)?,
+        }
         records.asked.remove(volume);
-        records.lost.remove(volume);
-        records.stale.remove(volume);
-        if let Some(record) = records.open.remove(volume) {
-            self.no_longer_wait(record.layers());
+        if let Some(held) = records.held.remove(volume) {
+            self.no_longer_wait(held.record.layers());
         }
         self.may_make
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(volume);
-        // First: a crash in between must not find it without the rest.
-        self.forget(volume)?;
-        match fs::remove_dir_all(self.disk(volume)) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error),
-            Ok(()) => sync_dir(&self.root),
-        }
+        tell();
+        Ok(())
     }
 
     /// No answer about `volume` is there for a crash to find.
@@ -750,78 +859,147 @@ impl Keep {
         self.forget(volume)
     }
 
-    /// Keeps `change` for each open disk it is of.
-    fn note(&self, change: &Change) -> io::Result<()> {
+    /// Brings the file of `volume` to what is known of it. An error when a
+    /// stale one is left there.
+    fn settle(&self, volume: &VolumeName, held: &mut Held) -> io::Result<()> {
+        held.stale = true;
+        match &held.word {
+            Some(Refusal::Gone) => self.forget(volume),
+            _ => self.write_or_forget(volume, &held.record),
+        }?;
+        held.stale = false;
+        Ok(())
+    }
+
+    /// Keeps `change` for each disk it is of, and then lets `tell` say it.
+    /// `again`, one that could not be kept before: the disks it is of can be
+    /// dropped since, and the cluster let go of all their places with them.
+    fn note(&self, change: &Change, again: bool, tell: impl FnOnce()) -> io::Result<()> {
         if !matches!(change.layer(), AnyLayer::Disk(_)) {
+            tell();
             return Ok(());
         }
         let mut records = self.records();
         let records = &mut *records;
+        if again
+            && !records
+                .held
+                .values()
+                .any(|held| held.record.has(change.layer()))
+        {
+            return Ok(());
+        }
         for since in records.asking.values_mut() {
             since.push(change.clone());
         }
         for record in records.asked.values_mut() {
             record.apply(change);
         }
-        for (volume, record) in &mut records.open {
-            if record.apply(change) || records.stale.contains(volume) {
-                records.stale.insert(volume.clone());
-                self.write_or_forget(volume, record)?;
-                records.stale.remove(volume);
+        for held in records.held.values_mut() {
+            held.stale |= held.record.apply(change);
+        }
+        for (volume, held) in &mut records.held {
+            if held.stale && held.record.has(change.layer()) {
+                self.settle(volume, held)?;
             }
         }
+        tell();
         Ok(())
+    }
+
+    /// The answer to `question`: kept as the worker's word on whose the
+    /// volume is, and as what an opening goes by.
+    fn heard(
+        &self,
+        question: u64,
+        volume: &VolumeName,
+        answer: &Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>>,
+    ) -> io::Result<()> {
+        let mut records = self.records();
+        let since = records.asking.remove(&question).unwrap_or_default();
+        match answer {
+            Ok((found, segments)) => {
+                self.word(&mut records, volume, Some(found))?;
+                let mut record = Record::of(found.clone(), segments.clone());
+                for change in &since {
+                    record.apply(change);
+                }
+                records.asked.insert(volume.clone(), record);
+                Ok(())
+            }
+            Err(Asking::No(_)) => self.word(&mut records, volume, None),
+            Err(Asking::Unanswered(_)) => Ok(()),
+        }
     }
 
     /// The worker's word on whose `volume` is, or that there is `None`. One
     /// that is not this server's any more is kept as that before anything
     /// else is done about it: else the next crash has it served here beside
-    /// its new owner.
-    fn word(&self, volume: &VolumeName, answer: Option<&Volume>) -> io::Result<()> {
-        let mut records = self.records();
-        let here = records.open.contains_key(volume);
+    /// its new owner. As long as the file says something else than the word,
+    /// the disk stays unsure.
+    fn word(
+        &self,
+        records: &mut Records,
+        volume: &VolumeName,
+        answer: Option<&Volume>,
+    ) -> io::Result<()> {
+        let held = match self.held(records, volume) {
+            Ok(held) => held,
+            Err(EngineError::Io { source, .. }) => return Err(source),
+            // Nothing usable is kept of it: it is refused already.
+            Err(_) => return Ok(()),
+        };
         let on = answer.and_then(|answer| answer.open.as_ref());
-        match (answer, on) {
-            (Some(answer), Some(on)) if on.as_str() == self.node => {
-                if records.lost.contains_key(volume) {
-                    return Ok(());
+        let ours = on.is_some_and(|on| on.as_str() == self.node);
+        // A move keeps by its own steps whose it is, and what it kept is
+        // refused after a crash. One lost stays so, whatever comes later, and
+        // of one that was another's in between what was kept is old.
+        if held.record.moving || held.lost || (ours && !held.open && held.word.is_some()) {
+            if held.stale {
+                self.settle(volume, held)?;
+            }
+            held.unsure = false;
+            return Ok(());
+        }
+        let why = match (answer, on) {
+            (Some(answer), Some(on)) if ours => {
+                if held.word.take().is_some() || held.stale {
+                    held.record.volume.open = Some(on.clone());
+                    self.settle(volume, held)?;
                 }
-                if let Some(record) = records.open.get(volume) {
-                    self.no_longer_wait(record.layers());
-                }
+                held.unsure = false;
+                self.no_longer_wait(held.record.layers());
                 self.no_longer_wait(answer.chain.frozen.iter().chain(&answer.chain.live));
                 return Ok(());
             }
             // Its machine can have started here a moment before the crash,
             // and the cluster not heard of it yet.
-            (Some(_), None) if here => return Ok(()),
-            _ => {}
-        }
-        let mut record = match records.open.get(volume) {
-            Some(record) => record.clone(),
-            None => match self.read(volume) {
-                Ok(record) => record,
-                Err(EngineError::Io { source, .. }) => return Err(source),
-                // Refused already, whatever for.
-                Err(_) => return Ok(()),
-            },
+            (Some(_), None) if held.open => return Ok(()),
+            (_, Some(on)) => Refusal::Elsewhere(on.as_str().to_owned()),
+            (_, None) => Refusal::Gone,
         };
-        // A move keeps by its own steps whose it is.
-        if record.moving {
-            return Ok(());
-        }
-        record.volume.open = on.cloned();
-        if here {
-            let why = on.map_or(Refusal::Gone, |on| {
-                Refusal::Elsewhere(on.as_str().to_owned())
-            });
-            records.lost.insert(volume.clone(), why);
-            records.open.insert(volume.clone(), record.clone());
-        }
-        match on {
-            Some(_) => self.write_or_forget(volume, &record),
-            None => self.forget(volume),
-        }
+        held.record.volume.open = on.cloned();
+        held.word = Some(why);
+        // One the worker had agreed to is let go of by its orders.
+        held.lost = held.open && held.unsure;
+        self.settle(volume, held)?;
+        held.unsure = false;
+        Ok(())
+    }
+
+    /// Whether the worker has still to say whose `volume` is, or what it said
+    /// is not kept yet.
+    pub fn unsure(&self, volume: &VolumeName) -> bool {
+        let records = self.records();
+        records.held.get(volume).is_some_and(|held| held.unsure)
+    }
+
+    /// Whether `volume` is open here, agreed to by the worker and not held for
+    /// a move.
+    pub fn goes_on_here(&self, volume: &VolumeName) -> bool {
+        self.records().held.get(volume).is_some_and(|held| {
+            held.open && !held.unsure && !held.record.moving && held.word.is_none()
+        })
     }
 
     /// An error once the worker said that `volume`, open here, is not this
@@ -831,25 +1009,22 @@ impl Keep {
     }
 
     /// A worker opened the link: the disks opened next are asked of it.
-    /// Answers each disk of which an answer is kept, open here or not, for
-    /// the worker to be asked whose it is by now; none when a worker had
-    /// opened the link before.
+    /// Answers each disk that is unsure, open here or not, for the worker to
+    /// be asked whose it is by now; none when a worker had opened the link
+    /// before.
     pub fn worker_is_back(&self) -> Vec<VolumeName> {
         // With the records held, so that a disk is opened wholly before or after.
-        let records = self.records();
-        if !self.raised.swap(false, Ordering::AcqRel) {
-            return Vec::new();
-        }
-        if let Err(error) = fs::remove_file(&self.permission) {
+        let mut records = self.records();
+        if self.raised.swap(false, Ordering::AcqRel)
+            && let Err(error) = fs::remove_file(&self.permission)
+        {
             tracing::error!(path = %self.permission.display(), %error, "what allows the kept answers cannot be removed");
         }
-        let mut volumes: BTreeSet<VolumeName> = records.open.keys().cloned().collect();
-        match self.kept() {
-            Ok(kept) => volumes.extend(kept),
-            Err(error) => {
-                tracing::error!(%error, "the folder of the kept answers cannot be read: the worker is asked about the disks open here alone")
-            }
+        if std::mem::replace(&mut records.back, true) {
+            return Vec::new();
         }
+        let unsure = records.held.iter().filter(|(_, held)| held.unsure);
+        let volumes: BTreeSet<VolumeName> = unsure.map(|(volume, _)| volume.clone()).collect();
         volumes.into_iter().collect()
     }
 
@@ -920,26 +1095,50 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// Keeps what the worker is about to be told.
-    fn keeps(&self, told: &Told) -> io::Result<()> {
+    /// Keeps what the worker is about to be told and tells it; `again`, as it
+    /// could not be kept before.
+    fn keeps(&self, told: &Told, again: bool) -> io::Result<()> {
+        let tell = || self.link.tell(told.clone());
         match told {
-            Told::GivenBack { layer, segments } => self
-                .keep
-                .note(&Change::GivenBack(layer.clone(), segments.clone())),
+            Told::GivenBack { layer, segments } => {
+                let change = Change::GivenBack(layer.clone(), segments.clone());
+                self.keep.note(&change, again, tell)
+            }
             Told::Whole {
                 layer,
                 of: Some(of),
-            } => self.keep.note(&Change::Whole(layer.clone(), of.clone())),
-            Told::Dropped(volume) | Told::LetGo(volume) => self.keep.dropped(volume),
-            _ => Ok(()),
+            } => {
+                let change = Change::Whole(layer.clone(), of.clone());
+                self.keep.note(&change, again, tell)
+            }
+            Told::Dropped(volume) | Told::LetGo(volume) => self.keep.dropped(volume, tell),
+            _ => {
+                tell();
+                Ok(())
+            }
+        }
+    }
+
+    /// Tells the worker `told`, which could not be kept, once it can.
+    fn tells_later(&self, told: &Told) {
+        loop {
+            std::thread::sleep(AGAIN);
+            #[cfg(test)]
+            if let Some(before) = &*self.keep.before_again.lock().unwrap() {
+                before();
+            }
+            if self.keeps(told, true).is_ok() {
+                return;
+            }
         }
     }
 
     fn granted(&self, layer: &AnyLayer, segments: &[Segment]) -> bool {
-        match self
-            .keep
-            .note(&Change::Granted(layer.clone(), segments.to_vec()))
-        {
+        match self.keep.note(
+            &Change::Granted(layer.clone(), segments.to_vec()),
+            false,
+            || {},
+        ) {
             Ok(()) => true,
             Err(error) => {
                 tracing::error!(%layer, %error, "places granted cannot be kept, and are not used");
@@ -959,26 +1158,12 @@ impl Cluster for Kept {
             question
         };
         let answer = self.link.volume(volume);
-        let kept = match &answer {
-            Ok((record, _)) => self.keep.word(volume, Some(record)),
-            Err(Asking::No(_)) => self.keep.word(volume, None),
-            Err(Asking::Unanswered(_)) => Ok(()),
-        };
-        let mut records = self.keep.records();
-        let since = records.asking.remove(&question).unwrap_or_default();
-        if let Err(error) = kept {
-            return Err(Asking::Unanswered(format!(
+        match self.keep.heard(question, volume, &answer) {
+            Ok(()) => answer,
+            Err(error) => Err(Asking::Unanswered(format!(
                 "what it says cannot be kept: {error}"
-            )));
+            ))),
         }
-        if let Ok((record, segments)) = &answer {
-            let mut record = Record::of(record.clone(), segments.clone());
-            for change in &since {
-                record.apply(change);
-            }
-            records.asked.insert(volume.clone(), record);
-        }
-        answer
     }
 
     fn segment(&self, layer: AnyLayer) -> Result<Segment, Asking<PoolFull>> {
@@ -1028,25 +1213,19 @@ impl Cluster for Kept {
     }
 
     fn tell(&self, told: Told) {
-        let Err(error) = self.keeps(&told) else {
-            return self.link.tell(told);
+        let Err(error) = self.keeps(&told, false) else {
+            return;
         };
         tracing::error!(?told, %error, "a stale answer stays kept: the worker is told once it is gone");
         let this = self.clone();
-        std::thread::spawn(move || {
-            loop {
-                std::thread::sleep(AGAIN);
-                // Opened again since: it is not dropped any more.
-                if let Told::Dropped(volume) | Told::LetGo(volume) = &told
-                    && this.keep.records().open.contains_key(volume)
-                {
-                    return;
-                }
-                if this.keeps(&told).is_ok() {
-                    return this.link.tell(told);
-                }
+        match told {
+            // Told by an order of the volume: those behind it wait, else the
+            // worker hears of the drop after what came next.
+            Told::Dropped(_) | Told::LetGo(_) => this.tells_later(&told),
+            _ => {
+                std::thread::spawn(move || this.tells_later(&told));
             }
-        });
+        }
     }
 }
 

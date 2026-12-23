@@ -3,7 +3,9 @@ pub use virtax_bucket as bucket;
 pub mod config;
 pub mod engine;
 pub mod identity;
-mod keep;
+/// What outlives a crash of the server, for the engine's tests.
+#[doc(hidden)]
+pub mod keep;
 mod link;
 pub mod memory;
 mod metered;

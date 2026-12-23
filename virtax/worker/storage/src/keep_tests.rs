@@ -179,10 +179,7 @@ fn a_crash_finds_the_disk_as_it_was_last_open_and_so_does_the_next_crash() {
 
     let second = server.boots("b", Some("a"));
     assert_eq!(second.saved(&name()).expect("raised").unwrap(), wanted);
-    let (volume, _) = &wanted;
-    second
-        .opened(&name(), &volume.chain, volume.size, false)
-        .unwrap();
+    second.opened(&wanted.0, By::Kept, false).unwrap();
     assert_eq!(second.unheard_freeze(&name()), Some("l2".into()));
     drop(second);
     let third = server.boots("c", Some("b"));
@@ -233,8 +230,7 @@ fn a_place_granted_while_the_answer_is_on_its_way_is_kept() {
     go.send(()).unwrap();
     let (volume, segments) = asking.join().unwrap();
     assert_eq!(segments, [held(1, "l1")]);
-    keep.opened(&name(), &volume.chain, volume.size, false)
-        .unwrap();
+    keep.opened(&volume, By::Worker, false).unwrap();
     let after = server.boots("b", Some("a"));
     assert_eq!(
         after.saved(&name()).expect("raised").unwrap().1,
@@ -330,7 +326,7 @@ fn a_disk_on_its_way_to_another_server_is_refused_until_it_goes_on_here() {
         .saved(&name())
         .expect("raised")
         .unwrap();
-    kept.tell(Told::Dropped(name()));
+    drops(&kept);
     // Taken over from another server: it is this one's once it is resumed.
     let mut theirs = volume(&[], "l1");
     theirs.open = Some("there".into());
@@ -344,8 +340,7 @@ fn a_disk_on_its_way_to_another_server_is_refused_until_it_goes_on_here() {
         link: Arc::new(Worker::with(theirs.clone(), vec![place])),
     };
     kept.volume(&name()).unwrap();
-    keep.opened(&name(), &theirs.chain, theirs.size, true)
-        .unwrap();
+    keep.opened(&theirs, By::Worker, true).unwrap();
     assert_eq!(
         why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
         Refusal::Moving
@@ -366,7 +361,7 @@ fn a_dropped_disk_leaves_nothing() {
     let server = Server::new();
     let keep = server.boots("a", None);
     let kept = opens(&keep, Worker::with(volume(&[], "l1"), Vec::new()));
-    kept.tell(Told::Dropped(name()));
+    drops(&kept);
     assert!(!server.answer().parent().unwrap().exists());
     assert_eq!(
         why(server.boots("b", Some("a")).saved(&name()).expect("raised")),
@@ -424,7 +419,7 @@ fn a_disk_is_refused_when_the_folder_has_no_room_for_it() {
         link: Arc::new(Worker::with(volume(&[], "l1"), Vec::new())),
     };
     let (volume, _) = kept.volume(&name()).unwrap();
-    let opened = kept.keep.opened(&name(), &volume.chain, volume.size, false);
+    let opened = kept.keep.opened(&volume, By::Worker, false);
     assert!(matches!(
         opened,
         Err(EngineError::Refused {
@@ -448,9 +443,7 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     let second = server.boots("b", Some("a"));
     let (volume, _) = second.saved(&name()).unwrap().unwrap();
     assert_eq!(waits(&second), [true, true]);
-    second
-        .opened(&name(), &volume.chain, volume.size, false)
-        .unwrap();
+    second.opened(&volume, By::Kept, false).unwrap();
     assert_eq!(second.worker_is_back(), [name()]);
     assert!(second.saved(&name()).is_none());
     assert!(!server.dir.path().join("raised").exists());
@@ -467,6 +460,18 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     // The next crash has it all again.
     let third = server.boots("c", Some("b"));
     assert_eq!(third.saved(&name()).unwrap().unwrap().1, [held(1, "l1")]);
+}
+
+/// Opens the disk as it was kept, as a vmm that goes on after a crash does.
+fn opens_as_kept(keep: &Keep) {
+    let (volume, _) = keep.saved(&name()).unwrap().unwrap();
+    keep.opened(&volume, By::Kept, false).unwrap();
+}
+
+/// The engine takes the disk out of what it has open, and tells of it.
+fn drops(kept: &Kept) {
+    kept.keep.closed(&name());
+    kept.tell(Told::Dropped(name()));
 }
 
 /// The worker's answer that server `on` has the disk open.
@@ -487,10 +492,7 @@ fn a_disk_that_went_to_another_server_is_refused_after_the_next_crash() {
         );
         let second = server.boots("b", Some("a"));
         if opened {
-            let (volume, _) = second.saved(&name()).unwrap().unwrap();
-            second
-                .opened(&name(), &volume.chain, volume.size, false)
-                .unwrap();
+            opens_as_kept(&second);
         }
         assert_eq!(second.worker_is_back(), [name()], "each is asked about");
         let kept = asking(&second, elsewhere("w2"));
@@ -500,7 +502,11 @@ fn a_disk_that_went_to_another_server_is_refused_after_the_next_crash() {
         );
         // Nothing that comes later makes it this server's again.
         second
-            .note(&Change::Granted(disk("l1"), vec![held(7, "l1")]))
+            .note(
+                &Change::Granted(disk("l1"), vec![held(7, "l1")]),
+                false,
+                || {},
+            )
             .unwrap();
         let third = server.boots("c", Some("b"));
         assert_eq!(
@@ -554,20 +560,17 @@ fn the_worker_is_told_of_a_drop_once_the_answer_is_gone() {
     keep_open(&kept);
     let told = || worker.told.lock().unwrap().len();
     sticks(&server);
-    kept.tell(Told::Dropped(name()));
-    assert_eq!(told(), 0, "a stale answer is still there");
-    comes_loose(&server);
-    until(|| told() == 1);
-    assert!(!server.answer().exists());
-    // Opened again before it could be told: it is not dropped then.
-    keep_open(&kept);
-    sticks(&server);
-    kept.tell(Told::Dropped(name()));
-    comes_loose(&server);
-    keep_open(&kept);
-    std::thread::sleep(super::AGAIN * 3 / 2);
+    std::thread::scope(|threads| {
+        // The volume's next order waits until this one is told.
+        let dropping = threads.spawn(|| drops(&kept));
+        std::thread::sleep(super::AGAIN / 2);
+        assert!(!dropping.is_finished());
+        assert_eq!(told(), 0, "a stale answer is still there");
+        comes_loose(&server);
+        dropping.join().unwrap();
+    });
     assert_eq!(told(), 1);
-    assert!(server.answer().exists());
+    assert!(!server.answer().exists());
 }
 
 /// Told of it, the cluster grants the place to any other disk.
@@ -612,9 +615,7 @@ fn until(done: impl Fn() -> bool) {
 
 fn keep_open(kept: &Kept) {
     let (volume, _) = kept.volume(&name()).unwrap();
-    kept.keep
-        .opened(&name(), &volume.chain, volume.size, false)
-        .unwrap();
+    kept.keep.opened(&volume, By::Worker, false).unwrap();
 }
 
 #[test]
@@ -630,7 +631,7 @@ fn a_disk_dropped_before_the_worker_s_word_waits_for_none_when_it_comes_back() {
     let kept = asking(&second, Worker::with(volume(&["l0"], "l1"), Vec::new()));
     let waits = || ["l0", "l1"].map(|layer| second.waits_for_word(&layer.into()));
     assert_eq!(waits(), [true, true]);
-    kept.tell(Told::Dropped(name()));
+    drops(&kept);
     assert_eq!(waits(), [false, false]);
 }
 
@@ -643,7 +644,7 @@ fn a_disk_that_is_lost_while_it_is_opened_stays_closed_until_it_is_ours_again() 
         Worker::with(answer.clone(), Vec::new()),
     );
     let second = server.boots("b", Some("a"));
-    let opens_as_saved = || second.opened(&name(), &answer.chain, answer.size, false);
+    let opens_as_saved = || second.opened(&answer, By::Kept, false);
     let saved = second.saved(&name()).unwrap().unwrap();
     assert_eq!(saved.0, answer);
     second.worker_is_back();
@@ -659,8 +660,123 @@ fn a_disk_that_is_lost_while_it_is_opened_stays_closed_until_it_is_ours_again() 
     // It came back by the cluster's own ways.
     let kept = asking(&second, Worker::with(answer.clone(), Vec::new()));
     kept.volume(&name()).unwrap();
-    opens_as_saved().unwrap();
+    assert!(opens_as_saved().is_err(), "what was kept is old by now");
+    second.opened(&answer, By::Worker, false).unwrap();
     assert_eq!(waits(), [false, false]);
     let third = server.boots("c", Some("b"));
     assert_eq!(third.saved(&name()).unwrap().unwrap().0, answer);
+}
+
+/// The storage server alone starts again: what is kept is of the one before,
+/// and the cluster can have given the disk away in between.
+#[test]
+fn a_server_that_starts_again_asks_about_the_disks_kept_before_it() {
+    let server = Server::new();
+    opens(
+        &server.boots("a", None),
+        Worker::with(volume(&[], "l1"), Vec::new()),
+    );
+    let again = server.boots("a", None);
+    assert_eq!(again.worker_is_back(), [name()]);
+    asking(&again, elsewhere("w2")).volume(&name()).unwrap();
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).unwrap()).to_string(),
+        "server w2 has it open"
+    );
+}
+
+/// The storage server that starts again finds a place to give back before the
+/// disk is open.
+#[test]
+fn a_place_given_back_before_the_disk_is_open_again_leaves_the_file_too() {
+    let server = Server::new();
+    let ours = || Worker::with(volume(&[], "l1"), vec![held(1, "l1"), held(2, "l1")]);
+    opens(&server.boots("a", None), ours());
+    let kept = asking(&server.boots("a", None), ours());
+    kept.volume(&name()).unwrap();
+    kept.tell(Told::GivenBack {
+        layer: disk("l1"),
+        segments: vec![(PoolName::from("pool"), 1)],
+    });
+    let after = server.boots("a", Some("a")).saved(&name()).unwrap();
+    assert_eq!(after.unwrap().1, [held(2, "l1")]);
+}
+
+#[test]
+fn a_disk_deleted_while_it_is_served_is_not_kept_again_by_what_comes_later() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    opens(&keep, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+    keep.word(&mut keep.records(), &name(), None).unwrap();
+    keep.note(
+        &Change::Granted(disk("l0"), vec![held(7, "l0")]),
+        false,
+        || {},
+    )
+    .unwrap();
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).unwrap()),
+        Refusal::Missing
+    );
+}
+
+/// The worker says that the disk is another server's, which cannot be kept,
+/// and then that it is ours: the machine was ended on the word before.
+#[test]
+fn a_disk_once_lost_is_kept_as_lost_whatever_the_worker_says_next() {
+    let server = Server::new();
+    let ours = || Worker::with(volume(&["l0"], "l1"), Vec::new());
+    opens(&server.boots("a", None), ours());
+    let second = server.boots("b", Some("a"));
+    opens_as_kept(&second);
+    second.worker_is_back();
+    let stale = fs::read(server.answer()).unwrap();
+    sticks(&server);
+    assert!(asking(&second, elsewhere("w2")).volume(&name()).is_err());
+    assert!(second.still_ours(&name()).is_err());
+    comes_loose(&server);
+    fs::write(server.answer(), stale).unwrap();
+    asking(&second, ours()).volume(&name()).unwrap();
+    assert!(second.still_ours(&name()).is_err());
+    assert_eq!(
+        why(server.boots("c", Some("b")).saved(&name()).unwrap()).to_string(),
+        "server w2 has it open"
+    );
+}
+
+/// The disk is opened again between the decision to tell of its drop once more
+/// and the telling.
+#[test]
+fn a_drop_told_late_leaves_a_disk_opened_again_alone() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let worker = Arc::new(Worker::with(volume(&[], "l1"), vec![held(1, "l1")]));
+    let kept = Kept {
+        keep: keep.clone(),
+        link: worker.clone(),
+    };
+    keep_open(&kept);
+    sticks(&server);
+    let (again, tells_again) = channel();
+    let (go, may_go) = channel();
+    *keep.before_again.lock().unwrap() = Some(Box::new(move || {
+        again.send(()).unwrap();
+        may_go.recv().unwrap();
+    }));
+    let telling = {
+        let kept = kept.clone();
+        std::thread::spawn(move || drops(&kept))
+    };
+    tells_again.recv().unwrap();
+    comes_loose(&server);
+    keep_open(&kept);
+    go.send(()).unwrap();
+    telling.join().unwrap();
+    assert!(worker.told.lock().unwrap().is_empty());
+    assert!(server.answer().exists());
+    // Let go again it is told of, once.
+    *keep.before_again.lock().unwrap() = None;
+    drops(&kept);
+    assert_eq!(worker.told.lock().unwrap().len(), 1);
+    assert!(!server.answer().exists());
 }
