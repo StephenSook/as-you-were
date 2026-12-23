@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { contrast } from '../scripts/tokens.ts'
 import { aroundPause, expect, shown, test } from './serve.ts'
 
 type Seen = { click: number; counts: [number, string][]; falls: Record<string, number> }
@@ -125,6 +126,33 @@ test('a run with one server draws one server and never says "all"', async ({ pag
   // The words of the page. The log lines of the run below may say what they like.
   expect(await page.locator('.stage').innerText()).not.toMatch(/\ball\b/i)
   expect(await page.locator('.road h2, .rail').allInnerTexts()).not.toContainEqual(expect.stringMatching(/\ball\b/i))
+})
+
+const hex = (rgb: string) => `#${rgb.match(/\d+/g)!.slice(0, 3).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`
+
+// The light goes out and comes back over the page as an edge. The headline stands far from the memory, so the edge gets there late.
+test('while the light goes and comes the headline can be read, but for the moment in which its edge is there', async ({ page, run }) => {
+  const data = run('sample')
+  await page.clock.install({ time: 0 })
+  await page.goto('/')
+  await page.clock.runFor(8000)
+  await expect(page.locator('.crash')).toBeEnabled()
+  const box = (await page.locator('h1').boundingBox())!
+  const places = [0.3, 0.5, 0.7].map((share): [number, number] => [Math.round(box.x + box.width * share), Math.round(box.y + box.height / 2)])
+  await page.locator('.crash').click()
+  const poor: string[] = []
+  const inks = new Set<string>()
+  for (let ms = 0; ms < data.pause_ms + 2500; ms += 30) {
+    await page.clock.runFor(30)
+    const grounds = await floor(page, places)
+    const ink = await page.locator('h1').evaluate((el) => getComputedStyle(el).color)
+    inks.add(ink)
+    const worst = Math.min(...grounds.map((ground) => contrast(hex(ink), hex(ground))))
+    if (worst < 3) poor.push(`${ms} ms: ${ink} on ${grounds.join(' / ')} = ${worst.toFixed(1)}`)
+  }
+  expect(inks.size).toBe(2)
+  // Two edges go by, and each of them is there for one of these moments.
+  expect(poor.length, poor.join('\n')).toBeLessThanOrEqual(2)
 })
 
 // The headline for one server of virtax is the longest one.
