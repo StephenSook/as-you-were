@@ -39,7 +39,7 @@ case $1 in
     ;;
   worker)
     cargo test --locked -p virtax-worker --bin virtax-worker --no-run
-    for t in work::tests::two_workers::a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held; do
+    for t in work::tests::two_workers::a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes; do
       ten virtax-worker '--bin virtax-worker' "$t"
     done
     ;;
