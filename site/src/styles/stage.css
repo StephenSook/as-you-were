@@ -134,6 +134,8 @@
 }
 
 .world {
+  /* Shadows and cracks reach over the edge of a narrow phone. The page does not get wider for them. */
+  overflow-x: clip;
   position: relative;
   perspective: var(--lens);
   perspective-origin: 50% var(--ground-y);

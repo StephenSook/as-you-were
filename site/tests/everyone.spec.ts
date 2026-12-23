@@ -87,3 +87,25 @@ test('a press on a link of the road does not drive the page away under the point
   await page.mouse.up()
   expect(await page.evaluate(() => [(window as { clicked?: string }).clicked, scrollY])).toEqual([pressed!.href, pressed!.place])
 })
+
+for (const [how, options] of [
+  ['with motion', {}],
+  ['with reduced motion', { reducedMotion: 'reduce' }],
+  ['without scripts', { javaScriptEnabled: false }],
+] as const)
+  test(`${how} no page can be pushed sideways, at any width`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, ...options })
+    const page = await context.newPage()
+    for (const path of ['/', '/?run=sample-one', '/evidence/']) {
+      await page.goto(path)
+      for (const width of [1920, 1280, 768, 390, 360]) {
+        await page.setViewportSize({ width, height: 800 })
+        const pushed = await page.evaluate(() => {
+          window.scrollTo(500, window.scrollY)
+          return window.scrollX
+        })
+        expect.soft(pushed, `${path} at ${width} px`).toBe(0)
+      }
+    }
+    await context.close()
+  })
