@@ -53,7 +53,12 @@ fn prepare() -> proto::PrepareRequest {
 
 /// A machine that runs, kept in `directory` as its devices write it.
 fn running(directory: &Path) -> Keep {
-    let keep = Keep::begin(directory, prepare(), None).unwrap();
+    running_on(directory, None, Ok("armed\n".into()))
+}
+
+/// The same on the memory `memory`, where the host module says `region`.
+fn running_on(directory: &Path, memory: Option<u64>, region: std::io::Result<String>) -> Keep {
+    let keep = Keep::begin_told(directory, prepare(), memory, region).unwrap();
     let mut devices = keep.answers(Part::Devices).unwrap();
     devices.changed(
         &kept::Devices {
@@ -197,6 +202,41 @@ fn a_machine_that_cannot_go_on_is_refused_by_name() {
         why(refused(&|_| {}, After::Panic)),
         format!("{NOT_KEPT};{NOT_WRITTEN}")
     );
+}
+
+/// A machine whose memory the host module has is not protected when that
+/// module does not say that the memory outlives the kernel, whatever the
+/// reason. One whose memory is a file of its own asks no module.
+#[test]
+fn memory_that_ends_with_the_kernel_is_no_protection() {
+    use std::io::{Error, ErrorKind};
+    let lacks = |memory: Option<u64>, region: std::io::Result<String>| {
+        let directory = tempfile::tempdir().unwrap();
+        let _keep = running_on(directory.path(), memory, region);
+        let mut lacks = protection(directory.path()).unwrap().lacks;
+        lacks.retain(|why| why != NOT_KEPT && !why.starts_with(NOT_WRITTEN));
+        lacks
+    };
+    let off = "4096 bytes at 0x100000000 are not used: there is too little memory";
+    for said in ["off", off, "", "armed no more"] {
+        assert_eq!(
+            lacks(None, Ok(format!("{said}\n"))),
+            [format!("{ENDS}: the host module's kept region: {said}")]
+        );
+    }
+    let none = lacks(None, Err(ErrorKind::NotFound.into()));
+    assert_eq!(none.len(), 1, "{none:?}");
+    assert!(none[0].starts_with(ENDS), "{none:?}");
+    let unknown = lacks(None, Err(Error::other("no answer")));
+    assert_eq!(unknown.len(), 1, "{unknown:?}");
+    assert!(unknown[0].contains("no answer"), "{unknown:?}");
+    assert_eq!(lacks(None, Ok("armed\n".into())), Vec::<String>::new());
+    assert_eq!(lacks(Some(4096), Ok("off\n".into())), Vec::<String>::new());
+    // A new vmm on the same kernel finds the memory all the same.
+    let directory = tempfile::tempdir().unwrap();
+    let keep = Keep::begin_told(directory.path(), prepare(), None, Ok("off\n".into())).unwrap();
+    let order = &keep.order.lock().unwrap().order;
+    assert!(order.unprotected.iter().all(|lack| lack.by_panic));
 }
 
 /// Whether a crash would find the machine's processors is asked of what is
