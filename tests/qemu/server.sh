@@ -45,6 +45,8 @@
 # AYW_STATE   disks, consoles and keys of the servers (default: ~/.local/state/as-you-were). Keep it out of any repository;
 #             it has to be ours alone.
 # AYW_CACHE   what they are made from, see image.sh
+# AYW_RANGE   the first two parts of their addresses: 192.168, or 198.18, which is kept for tests of networks (RFC 2544) and
+#             is therefore in no home: ./try takes that one
 # AYW_NET     third part of their addresses (88): server n is 192.168.<net>.<10+n> on the bridge ayw<net>. Whoever
 #             works beside others on one computer takes a number of their own; then nothing is shared.
 # AYW_MEM     memory of a server in MiB, where --mem does not say it
@@ -53,7 +55,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state=${AYW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/as-you-were}
-net=${AYW_NET:-88}
+net=${AYW_NET:-88} range=${AYW_RANGE:-192.168}
 qemu=${QEMU:-qemu-system-x86_64}
 
 say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2; }
@@ -69,8 +71,13 @@ what=$1 n=$2
 shift 2
 [[ $n =~ ^[1-9][0-9]?$ ]] || { n=''; die 'the number of a server is 1 to 99'; }
 [[ $net =~ ^[0-9]{1,3}$ ]] && [ "$net" -le 255 ] || die 'AYW_NET is a number up to 255'
-bridge=ayw$net name=ayw$net-$n
-address=192.168.$net.$((10 + n))
+case $range in
+  192.168) bridge=ayw$net ;;
+  198.18) bridge=aywt$net ;;
+  *) die 'AYW_RANGE is 192.168 or 198.18' ;;
+esac
+name=$bridge-$n
+address=$range.$net.$((10 + n))
 dir=$state/$name
 if [ -e "$state" ] || [ -L "$state" ]; then own_folder "$state"; fi
 [ ! -L "$dir" ] || die "$dir is a link"
@@ -157,17 +164,22 @@ cables() { # One at a time on this computer: or one server takes the bridge away
   flock -w 30 8 || die 'somebody holds the network of this computer for more than 30 s'
 }
 
+room() { # Nobody else here has these addresses. Or a bridge of ours cuts this computer off from its router, or from a VPN.
+  local ours='' who
+  [ "$(made_by "$bridge")" != "$mark" ] || ours=$bridge
+  [ -n "$ours" ] || [ ! -e "/sys/class/net/$bridge" ] || die "the bridge $bridge is there, and it is not one of ours: take another AYW_NET"
+  who=$(python3 -I "$here/free.py" "$range.$net.0/24" ${ours:+"$ours"}) ||
+    die "the addresses $range.$net.0/24 are not free on this computer (${who:-it cannot say why}): take another AYW_NET"
+}
+
 network() { # the bridge and this server's cable, in the network that we stand in
   cables
+  room
   if [ ! -e "/sys/class/net/$bridge" ]; then
     admin ip link add "$bridge" type bridge
     admin ip link set "$bridge" alias "$mark"
   fi
-  if [ "$(made_by "$bridge")" = "$mark" ]; then
-    admin ip address replace "192.168.$net.1/24" dev "$bridge"
-  elif [[ $(ip -4 -o address show dev "$bridge") != *" 192.168.$net.1/24 "* ]]; then
-    die "the bridge $bridge is there, and it is not one of ours: take another AYW_NET"
-  fi
+  admin ip address replace "$range.$net.1/24" dev "$bridge"
   admin ip link set "$bridge" up
   if [ ! -e "/sys/class/net/$name" ]; then
     admin ip tuntap add dev "$name" mode tap user "$(id -un)"
@@ -407,6 +419,7 @@ up() {
   grep -qE '^(1|Y)' /sys/module/kvm_{amd,intel}/parameters/nested 2> /dev/null || die 'KVM inside KVM is switched off here'
   [ "${#dir}" -le 95 ] || die "the path $dir is too long for a socket"
 
+  room
   own_folder "$state"
   own_folder "$dir"
   exec 9> "$dir/lock"

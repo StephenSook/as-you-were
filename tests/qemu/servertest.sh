@@ -64,6 +64,9 @@ admin ip link add ayw251 type bridge
 AYW_NET=251 stops 'a bridge that somebody else made is not taken' 'not one of ours' server up "$other" --virtax none
 AYW_NET=251 server down "$other" || true
 says 'and not taken away' yes there ayw251
+admin ip address add 192.168.251.1/24 dev ayw251
+AYW_NET=251 stops 'also when it has the address that ours would have' 'not one of ours' server up "$other" --virtax none
+AYW_NET=251 server down "$other" || true
 admin ip link delete ayw251 2> /dev/null || true
 
 # Ctrl+C at a keyboard goes to all programs of the command, in the middle of the start.
