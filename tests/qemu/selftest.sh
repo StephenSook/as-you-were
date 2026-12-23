@@ -157,12 +157,14 @@ again() { (cd "$dir/$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS); }
 says 'a round that lost everything ends with 0' 0 ends "$results/plain-1"
 says 'and says what happened' 'CONTROL plain virtax: connection reset, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' | head -1"
-says 'a round without a crash ends with 1' 1 ends "$results/plain-calm"
+says 'a round without a crash that kept everything ends with 0' 0 ends "$results/plain-calm"
+says 'and is no control' 'CALM plain virtax: connection kept, boot id same, value kept' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-calm' | head -1"
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
 # What would let the control pass for a wrong reason: x are the caller's lines, c is the console, m the notes of the round.
-spoil() { # spoil <new name> <what> <change in Python>
+spoil() { # spoil <new name> <what> <change in Python> [<code that has to come out>]
   copy_of plain-1 "$1"
   python3 -I - "$dir/$1" "$3" << 'PY'
 import json, pathlib, sys
@@ -172,9 +174,10 @@ c, m = (at / "console-1.txt").read_text("latin-1"), json.loads((at / "meta.json"
 exec(sys.argv[2])
 (at / "caller.jsonl").write_text("".join(json.dumps(line) + "\n" for line in x))
 (at / "console-1.txt").write_text(c, "latin-1")
+(at / "meta.json").write_text(json.dumps(m))
 PY
   again "$1"
-  says "$2" 2 ends "$dir/$1"
+  says "$2" "${4:-2}" ends "$dir/$1"
 }
 spoil quiet 'no answers in the last second before the crash' 'x = [y for y in x if not m["crash_ns"] - 1e9 < y["ns"] < m["crash_ns"]]'
 spoil open 'nothing says how the connection ended' 'x = [y for y in x if "end" not in y]'
@@ -182,11 +185,47 @@ spoil slow 'the connection ended, but not with a reset' 'x[-1]["end"] = "Timeout
 spoil itself 'a panic that is not the planted one' 'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
 spoil early 'a new connection that the old server still answered' 'n = at / "after.jsonl"; l = [json.loads(y) for y in n.read_text().splitlines()]; l[-2]["ns"] = m["crash_ns"] + 300_000_000; n.write_text("".join(json.dumps(y) + "\n" for y in l[-2:]))'
 spoil twice 'one more panic' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
+# The first answer of the new machine: what it says of itself decides whether the value is gone.
+first() { # first <change of the answer>
+  cat << PY
+n = at / 'after.jsonl'; l = [json.loads(y) for y in n.read_text().splitlines()]
+for y in l:
+    if 'answer' in y: y['answer'].update($1)
+n.write_text(''.join(json.dumps(y) + chr(10) for y in l))
+PY
+}
+spoil wrong 'a wrong proof is not a lost value' "$(first 'proof="0" * 64')"
+spoil counted 'a machine that counts on is not a new one' "$(first 'count=80')"
+spoil unplanted 'a loss for which nothing was planted' 'm["planted"] = 0; c = "nothing\n"' 1
+copy_of plain-1 short
+grep caller.jsonl "$results/plain-1/SHA256SUMS" > "$dir/short/SHA256SUMS"
+says 'a round of which only one file is listed ends with 2' 2 ends "$dir/short"
+copy_of plain-1 torn
+head -c 3000 "$results/plain-1/caller.jsonl" > "$dir/torn/caller.jsonl"
+again torn
+says 'a round with half a file ends with 2' 2 ends "$dir/torn"
+says 'one round three times is one round' '3 rounds: 1 lost everything, 0 did not, 2 incomplete, 0 invalid' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -1"
+
+# The caller: no answer is no end that is well.
+says 'a caller whom nobody answers ends with an error' 1 bash -c "python3 -I '$rounds/plain.py' ask 127.0.0.1 9 1 '$dir/nobody.jsonl' x --again; echo \$?"
+says 'and there is no first answer to wait for' 1 bash -c "python3 -I '$rounds/plain.py' wait '$dir/nobody.jsonl' x 1; echo \$?"
+
+# A console that cannot be read is not one without faults.
+mkdir -p "$dir/state/ayw252-1" "$dir/shim"
+chmod 700 "$dir/state" "$dir/state/ayw252-1"
+echo 'a quiet console' > "$dir/state/ayw252-1/console.txt"
+printf '#!/bin/sh\nexit 1\n' > "$dir/shim/tail"
+chmod 755 "$dir/shim/tail"
+faults() { AYW_STATE=$dir/state AYW_NET=252 PATH=$1 bash "$here/server.sh" faults 1; }
+takes 'a console without faults' faults "$PATH"
+stops 'a console that cannot be read' 'could not be read' faults "$dir/shim:$PATH"
+
 copy_of plain-1 sick
 echo '[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.so.6 (planted)' > "$dir/sick/faults.txt"
 again sick
 says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/sick"
-says 'and all of them are counted' '4 rounds: 1 lost everything, 1 did not, 1 incomplete, 1 invalid' \
+says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 33
+finish selftest 53

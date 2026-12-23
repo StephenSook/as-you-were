@@ -5,11 +5,12 @@
 #   plain.sh run <n> <folder> [--no-crash]   one round on server n of tests/qemu/server.sh, raw output into the new folder.
 #                                            The server's disk is thrown away and starts from the installed state.
 #                                            With --no-crash nothing is planted: then the check has to say "kept".
+#                                            Until it ends nobody else can touch this server.
 #   plain.sh check <folder>...               what the raw output of these rounds shows, counted again from the files
 #
-# Exit code: 0 the control lost everything as it has to, 1 it did not, 2 a round is not complete, 3 a round is invalid: the
-# server died of the computer under it (server.sh faults), which says nothing about virtax. The highest one of all rounds
-# is given, and the last line counts them all.
+# Exit code: 0 as it has to be (after a crash everything was lost, without one nothing was), 1 not, 2 a round is not
+# complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
+# virtax. The highest one of all rounds is given, and the last line counts them all.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,6 +41,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 }
 
 run() {
+  [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
   local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=150 tree
   # A question that is not answered is sent again after 25, 51 and 102 s: only then the new Linux can say no to it.
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
@@ -67,6 +69,7 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
   if [ -n "$calm" ]; then
@@ -103,20 +106,7 @@ run() {
 }
 
 check() {
-  local folder worst=0 code count=(0 0 0 0)
-  for folder in "$@"; do
-    code=0
-    if (cd "$folder" && sha256sum --check --quiet SHA256SUMS); then
-      python3 -I "$here/plain.py" check "$folder" || code=$?
-    else
-      echo "INCOMPLETE ${folder##*/}: a file was changed"
-      code=2
-    fi
-    count[code]=$((count[code] + 1))
-    [ "$code" -le "$worst" ] || worst=$code
-  done
-  echo "$# rounds: ${count[0]} lost everything, ${count[1]} did not, ${count[2]} incomplete, ${count[3]} invalid"
-  return "$worst"
+  python3 -I "$here/plain.py" check "$@"
 }
 
 case ${1:-}:$# in

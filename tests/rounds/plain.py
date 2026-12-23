@@ -3,9 +3,11 @@
 
 plain.py ask <host> <port> <seconds> <file> <value> [--again]
     one TCP connection, one question every 50 ms, every line kept with this computer's own clock. With --again it does not
-    hand the value over, and tries until a connection is answered.
-plain.py check <folder>
-    says what the raw files of one round show. It reads nothing else and believes no summary.
+    hand the value over, and tries until a connection is answered. Exit code 1 if there was no answer at all.
+plain.py wait <file> <value> <seconds>
+    until the first right answer is in that file. Exit code 1 if none comes.
+plain.py check <folder>...
+    says what the raw files of each round show, and counts them. It reads nothing else and believes no summary.
 """
 import hashlib
 import json
@@ -19,8 +21,13 @@ def now():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
 
 
+def right(answer, value):
+    return answer["proof"] == hashlib.sha256(f"{value} {answer['q']}".encode()).hexdigest()
+
+
 def ask(host, port, seconds, path, value, again):
-    end = now() + int(seconds * 1e9)
+    """True if there was an answer."""
+    end, answered = now() + int(seconds * 1e9), False
     with open(path, "w", buffering=1) as out:
 
         def put(**what):
@@ -43,17 +50,31 @@ def ask(host, port, seconds, path, value, again):
                         if not answer:
                             raise ConnectionError("closed by the other side")
                         put(answer=json.loads(answer))
+                        answered = True
                         if again:
                             put(end="answered")
-                            return
+                            return True
                         time.sleep(0.05)
                 put(end="time is over")
-                return
+                return answered
             except OSError as error:
                 put(end=f"{type(error).__name__}: {error.strerror or error}")
                 if not again or now() > end:
-                    return
+                    return answered
                 time.sleep(0.2)
+
+
+def wait(path, value, seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        said = []
+        if pathlib.Path(path).exists():
+            with open(path) as file:
+                said = [json.loads(line) for line in file if line.endswith("\n")]
+        if any("answer" in x and right(x["answer"], value) for x in said):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 # The panic is on the console before the other processors stop: for a moment the server still answers, also a new connection.
@@ -61,38 +82,48 @@ def ask(host, port, seconds, path, value, again):
 SETTLED = 2e9
 
 
+# What a round consists of. One that broke off has only the last three.
+FILES = ("start.jsonl", "caller.jsonl", "after.jsonl", "console-1.txt", "faults.txt", "meta.json")
+
+
 def lines(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-def check(folder):
-    folder = pathlib.Path(folder)
+def judge(folder, seen):
+    """One round: its exit code, the word that it is counted by, and what there is to say about it."""
+    def incomplete(why):
+        return 2, "incomplete", f"INCOMPLETE {folder.name}: {why}"
+
+    sums = dict(reversed(line.split("  ", 1)) for line in (folder / "SHA256SUMS").read_text().splitlines())
+    changed = [name for name, sum in sums.items() if hashlib.sha256((folder / name).read_bytes()).hexdigest() != sum]
+    if changed:
+        return incomplete(f"changed since the round: {', '.join(changed)}")
     meta = json.loads((folder / "meta.json").read_text())
+    absent = [name for name in (FILES[3:] if "broke_off" in meta else FILES) if name not in sums]
+    if absent:
+        return incomplete(f"SHA256SUMS does not have {', '.join(absent)}")
     faults = (folder / "faults.txt").read_text(errors="replace").splitlines()
     if faults:
-        print(f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: {faults[0][:120]}")
-        return 3
+        return 3, "invalid", (f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: "
+                              f"{faults[0][:120]}")
     if "broke_off" in meta:
-        print(f"INCOMPLETE {folder.name}: the round broke off")
-        return 2
+        return incomplete("the round broke off")
+    # Drawn anew for each round, so it is the round's name, whatever its folder is called.
+    kept = meta["value"]
+    if kept in seen:
+        return incomplete(f"this is the same round as {seen[kept]}")
+    seen[kept] = folder.name
+
     old, new = lines(folder / "caller.jsonl"), lines(folder / "after.jsonl")
-    missing = []
-
-    def right(answer):
-        return answer["proof"] == hashlib.sha256(f"{meta['value']} {answer['q']}".encode()).hexdigest()
-
-    crash = meta["crash_ns"]
+    missing, crash, planted = [], meta["crash_ns"], meta["planted"]
     before = [x["answer"] for x in old if "answer" in x and x["ns"] < crash]
     late = [x["answer"] for x in old if "answer" in x and x["ns"] >= crash]
-    after = [x for x in new if "answer" in x]
+    first = next((i for i, x in enumerate(new) if "answer" in x), None)
     if len(before) < 20:
         missing.append(f"only {len(before)} answers before the crash")
-    if not all(right(answer) for answer in before):
+    if not all(right(answer, kept) for answer in before):
         missing.append("a wrong answer before the crash")
-    if not after:
-        missing.append("no new connection was answered")
-    elif after[0]["ns"] < crash + SETTLED:
-        missing.append("the new connection was answered before the server was down")
     if not any(crash - 5e8 < x["ns"] < crash for x in old if "answer" in x):
         missing.append("no answer in the last half second before the crash")
     ended = [x["end"] for x in old if "end" in x and x["ns"] >= crash]
@@ -103,29 +134,64 @@ def check(folder):
         missing.append(f"the connection ended with {ended[-1]}, and not with a reset")
     console = (folder / "console-1.txt").read_text(errors="replace")
     panics, ours = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
-    if not panics == ours == meta["planted"]:
-        missing.append(f"{panics} panics on the console, {ours} of them by sysrq, {meta['planted']} planted")
-    if missing:
-        print(f"INCOMPLETE {folder.name}: {'; '.join(missing)}")
-        return 2
+    if planted not in (0, 1) or not panics == ours == planted:
+        missing.append(f"{panics} panics on the console, {ours} of them by sysrq, {planted} planted")
 
-    connection = "kept" if alive else "reset"
-    boot = "same" if after[0]["answer"]["boot"] == before[0]["boot"] else "different"
-    value = "kept" if right(after[0]["answer"]) else "gone"
+    connection, boot, value = "kept" if alive else "reset", "", ""
+    if first is None:
+        missing.append("no new connection was answered")
+    else:
+        if new[first]["ns"] < crash + SETTLED:
+            missing.append("the new connection was answered before the server was down")
+        answer, asked = new[first]["answer"], sum("asked" in x for x in new[:first])
+        boot = "same" if before and answer["boot"] == before[0]["boot"] else "different"
+        # Gone is what the machine says itself: it has no value, and it counts from the start, so not more than was asked.
+        if right(answer, kept):
+            value = "kept"
+        elif answer["proof"] is None and 1 <= answer["count"] <= asked and boot == "different":
+            value = "gone"
+        else:
+            missing.append(f"what the machine says afterwards does not fit together: proof {str(answer['proof'])[:12]}, count "
+                           f"{answer['count']} after {asked} questions, boot id {boot}")
+    if missing:
+        return incomplete("; ".join(missing))
+
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
-    print(f"CONTROL plain virtax: connection {connection}, boot id {boot}, value {value}")
-    moment = "the crash was asked for" if meta["planted"] else "the moment at which nothing was planted"
-    print(f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
-          f"a new connection answered {(after[0]['ns'] - crash) / 1e9:.1f} s after it; the machine counts from "
-          f"{after[0]['answer']['count']} (it was at {(before + late)[-1]['count']})")
-    lost = not alive and boot == "different" and value == "gone" and server == "different"
-    return 0 if lost else 1
+    moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
+    said = (f"{'CONTROL' if planted else 'CALM'} plain virtax: connection {connection}, boot id {boot}, value {value}\n"
+            f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
+            f"a new connection answered {(new[first]['ns'] - crash) / 1e9:.1f} s after it; the machine counts from "
+            f"{new[first]['answer']['count']} (it was at {(before + late)[-1]['count']})")
+    if planted:
+        lost = (connection, boot, value, server) == ("reset", "different", "gone", "different")
+        return (0, "lost everything", said) if lost else (1, "did not", said)
+    kept_all = (connection, boot, value, server) == ("kept", "same", "kept", "same")
+    return (0, "calm and kept everything", said) if kept_all else (1, "calm and did not", said)
+
+
+def check(folders):
+    counted = dict.fromkeys(("lost everything", "did not", "calm and kept everything", "calm and did not", "incomplete", "invalid"), 0)
+    seen, worst = {}, 0
+    for folder in folders:
+        folder = pathlib.Path(folder).resolve()
+        try:
+            code, word, said = judge(folder, seen)
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+            code, word, said = 2, "incomplete", f"INCOMPLETE {folder.name}: it cannot be read: {type(error).__name__}: {error}"
+        print(said)
+        counted[word] += 1
+        worst = max(worst, code)
+    # Rounds without a crash are named only when there are any.
+    print(f"{len(folders)} rounds: " + ", ".join(f"{n} {word}" for word, n in counted.items() if n or "calm" not in word))
+    return worst
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 7 and sys.argv[1] == "ask":
-        ask(sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6], "--again" in sys.argv[7:])
-    elif len(sys.argv) == 3 and sys.argv[1] == "check":
-        sys.exit(check(sys.argv[2]))
+        sys.exit(not ask(sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6], "--again" in sys.argv[7:]))
+    elif len(sys.argv) == 5 and sys.argv[1] == "wait":
+        sys.exit(not wait(sys.argv[2], sys.argv[3], float(sys.argv[4])))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "check":
+        sys.exit(check(sys.argv[2:]))
     else:
         sys.exit(__doc__)
