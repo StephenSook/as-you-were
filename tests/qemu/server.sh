@@ -652,7 +652,11 @@ case $what in
   forget)
     [ ! -d "$dir" ] || hold 5
     stop --hard
-    [ ! -d "$dir" ] || rm -r -- "$dir"
+    if [ -d "$dir" ]; then
+      # The word on who made it goes last. When this breaks off, ./try forget still knows what is left.
+      find "$dir" -mindepth 1 -maxdepth 1 ! -name made-by-try -exec rm -r -- {} +
+      rm -r -- "$dir"
+    fi
     ;;
   *) usage ;;
 esac

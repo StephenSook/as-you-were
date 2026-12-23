@@ -330,7 +330,7 @@ class Network(unittest.TestCase):
         for number in ("89", "91"):
             (self.state / "new" / f"aywt{number}-1").mkdir(parents=True)
         self.assertEqual(self.picked(), "90")
-        (self.state / "new" / "aywt91-1.try").touch()
+        (self.state / "new" / "aywt91-1" / "made-by-try").touch()
         self.assertEqual(self.picked(), "91")
 
     def test_a_program_that_uses_the_whole_range_stops_it(self):
@@ -519,8 +519,8 @@ class Forget(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state)
         self.folders = [self.state / f"aywt{number}-1" for number in (251, 252)]
         for folder in self.folders:
-            folder.mkdir()
-            folder.with_name(folder.name + ".try").touch()
+            folder.mkdir(mode=0o700)
+            (folder / "made-by-try").touch()
 
     def forget(self, *words, **more):
         environment = {**os.environ, "AYW_STATE": str(self.state), **more}
@@ -539,7 +539,7 @@ class Forget(unittest.TestCase):
         self.assertEqual(list(self.state.glob("aywt*-1")), [])
 
     def test_one_made_by_hand_stays_also_when_it_is_named(self):
-        (self.state / "aywt251-1.try").unlink()
+        (self.folders[0] / "made-by-try").unlink()
         run = self.forget(AYW_NET="251")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertTrue(self.folders[0].exists(), run.stdout)
@@ -556,7 +556,36 @@ class Forget(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn(f"Still there: its folder {self.folders[0]}", run.stdout)
         self.assertNotIn("are gone", run.stdout)
-        self.assertTrue((self.state / "aywt251-1.try").exists(), "the next forget would not find it")
+        self.assertTrue((self.folders[0] / "made-by-try").exists(), "the next forget would not find it")
+
+    def test_a_start_that_was_refused_makes_no_later_server_ours(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        for tool in {*doctor.TOOLS, "sh", "bash", "python3", "dirname", "uname", "cat", "sudo"} - {"jq"}:
+            if shutil.which(tool):
+                (shim / tool).symlink_to(shutil.which(tool))
+        run = self.forget("--mem", "512", AYW_NET="253", PATH=str(shim))
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("jq is not installed", run.stdout)
+        # Now somebody makes a server by hand that has the same number.
+        by_hand = self.state / "aywt253-1"
+        by_hand.mkdir(mode=0o700)
+        (by_hand / "disk.qcow2").write_text("theirs")
+        self.forget(AYW_NET="253")
+        self.assertTrue((by_hand / "disk.qcow2").exists(), "the disk of a server that ./try did not make is gone")
+
+    def test_a_server_that_was_only_half_taken_away_is_still_known(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        # It breaks off after the first thing that it takes away, and of a whole folder that is the word on who made it.
+        (shim / "rm").write_text("#!/bin/sh\nfor last; do :; done\n[ ! -d \"$last\" ] || last=$last/made-by-try\nunlink \"$last\"\nexit 1\n")
+        (shim / "rm").chmod(0o755)
+        (self.folders[0] / "disk.qcow2").touch()
+        (self.folders[0] / "key").touch()
+        run = self.forget(AYW_NET="251", PATH=f"{shim}:{os.environ['PATH']}")
+        self.assertEqual(run.returncode, 2, run.stdout)
+        run = self.forget(AYW_NET="251")
+        self.assertEqual((run.returncode, self.folders[0].exists()), (0, False), run.stdout + run.stderr)
 
 
 class Round(unittest.TestCase):

@@ -31,6 +31,7 @@ import socket
 import stat
 import subprocess
 import sys
+import tempfile
 import termios
 import threading
 import time
@@ -151,15 +152,16 @@ class Server:
         self.network = str(network)
         self.name = f"{BRIDGE}{network}-1"
         self.folder = STATE / self.name
-        self.sign = STATE / f"{self.name}.try"  # it was made by ./try, and not by hand with server.sh
+        # It was made by ./try, and not by hand with server.sh. The word lies in the folder, so it goes for no later one.
+        self.sign = self.folder / "made-by-try"
         self.environment = {**os.environ, "AYW_RANGE": RANGE, "AYW_NET": self.network}
         self.lock = None
 
     @staticmethod
     def made():
         """Those that ./try has made and that are here still."""
-        found = STATE.glob(f"{BRIDGE}[0-9]*-1.try") if STATE.is_dir() else []
-        made = [Server(x.name[len(BRIDGE):-len("-1.try")]) for x in sorted(found)]
+        found = STATE.glob(f"{BRIDGE}[0-9]*-1/made-by-try") if STATE.is_dir() else []
+        made = [Server(x.parent.name[len(BRIDGE):-len("-1")]) for x in sorted(found)]
         return [x for x in made if x.network == os.environ.get("AYW_NET", x.network)]
 
     @staticmethod
@@ -201,8 +203,14 @@ class Server:
         self.lock.truncate(0)
         self.lock.write(f"./try, process {os.getpid()}, since {datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} UTC")
         self.lock.flush()
-        self.sign.touch()
         self.environment["AYW_SESSION"] = str(self.folder)
+
+    def make(self):
+        """Its folder, which says from its first moment on who made it. Only a server that is taken is made."""
+        if not self.folder.exists():
+            new = pathlib.Path(tempfile.mkdtemp(prefix="new-", dir=STATE))
+            (new / self.sign.name).touch()
+            new.rename(self.folder)
 
     def held(self, *command):
         """The command as one that has the lock too, as number 6, where server.sh looks for it. So the lock is held as long as
@@ -564,6 +572,7 @@ def control(memory, server, step=False):
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
+    server.make()
     server.environment["AYW_MEM"] = str(memory)
     held = steps.give(server.held("bash", ROUND, "run", "1", out))
     code, stopped = follow(held.pop("args"), log, screen, react, detail, **held)
@@ -612,7 +621,6 @@ def forget():
             worst = 2
             print(f"{server.name}: taking it away ended with {code}. Still there: {', '.join(left) or 'nothing'}")
         if not left:
-            server.sign.unlink(missing_ok=True)
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
     return worst
 
