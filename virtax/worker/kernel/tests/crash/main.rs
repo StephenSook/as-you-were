@@ -3,11 +3,14 @@
 //! kernel that starts then, says whether they are there as they were. `before`
 //! is run there before the module is loaded. try/crash runs one case in one VM; VIRTAX_CRASH_CASE names it.
 
+mod busy;
 mod cases;
+mod full;
 mod harm;
 mod machine;
 mod merges;
 mod steps;
+mod ten;
 
 fn case() -> cases::Case {
     let name = std::env::var("VIRTAX_CRASH_CASE").expect("try/crash names the case");

@@ -60,6 +60,11 @@ pub(crate) fn memory(name: &str) -> MemoryName {
     MemoryName::try_from(name).expect("a memory's name")
 }
 
+// SAFETY: it owns its mapping, and what threads share of it they reach through atomics or by pages that one of them writes.
+unsafe impl Send for Machine {}
+// SAFETY: as above.
+unsafe impl Sync for Machine {}
+
 impl Machine {
     /// A machine of `pages` pages over the layers `over`, its own layer named
     /// `NAME-own` and its memory `NAME`.
@@ -174,6 +179,30 @@ impl Machine {
         // SAFETY: the whole page is inside the live mapping.
         let bytes = unsafe { std::slice::from_raw_parts(page.cast::<u64>(), PAGE as usize / 8) };
         was == 0 && bytes.iter().all(|word| *word == 0)
+    }
+
+    /// A word of the page, for threads that write and read it at the same time.
+    pub(crate) fn word(&self, index: u64, word: u64) -> &AtomicU64 {
+        assert!(word < PAGE / 8);
+        // SAFETY: an aligned word of the live, writable mapping, which lives as long as this.
+        unsafe { AtomicU64::from_ptr(self.page(index).cast::<u64>().add(word as usize)) }
+    }
+
+    /// Writes the text into the machine's first pages, its length before it.
+    pub(crate) fn write_text(&self, text: &str) {
+        assert!(text.len() as u64 + 8 <= self.pages * PAGE, "the text fits");
+        self.write_number(text.len() as u64);
+        // SAFETY: inside the live, writable mapping, as just said.
+        unsafe { std::ptr::copy_nonoverlapping(text.as_ptr(), self.at.add(8), text.len()) };
+    }
+
+    pub(crate) fn text(&self) -> String {
+        let length = usize::try_from(self.number()).expect("a length");
+        assert!(length as u64 + 8 <= self.pages * PAGE, "the text fits");
+        let mut bytes = vec![0; length];
+        // SAFETY: inside the live mapping, as just said.
+        unsafe { std::ptr::copy_nonoverlapping(self.at.add(8), bytes.as_mut_ptr(), length) };
+        String::from_utf8(bytes).expect("the text is text")
     }
 
     /// Whether the page is as `of` had it the `time`th time.

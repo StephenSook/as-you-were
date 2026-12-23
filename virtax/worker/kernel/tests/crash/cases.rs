@@ -39,6 +39,27 @@ pub(crate) fn all() -> Vec<Case> {
             found: names_found,
         },
         Case {
+            name: "ten",
+            made: crate::ten::made,
+            before: || {},
+            found: crate::ten::found,
+        },
+        Case {
+            name: "full",
+            made: crate::full::made,
+            before: || {},
+            found: crate::full::found,
+        },
+        Case {
+            name: "busy",
+            made: crate::busy::made,
+            before: || {
+                let doubled = Kept::open().doubled();
+                assert_eq!(doubled, [], "notes that two pages have");
+            },
+            found: crate::busy::found,
+        },
+        Case {
             name: "merges",
             made: crate::merges::made,
             before: || {},

@@ -450,6 +450,8 @@ const ROOM: usize = 64;
 const ROOM_SIZE: usize = 72;
 const STRUCTS: usize = 80;
 const STRUCTS_SIZE: usize = 88;
+const PAGES_AT: usize = 96;
+const LAYERS_AT: usize = 120;
 const PAGE_STRUCT: usize = 108;
 const USED: usize = 124;
 /// What the head says there while a page's note alone says whose it is.
@@ -538,6 +540,25 @@ impl Kept {
         (0..self.size / PAGE as usize)
             .filter(|at| self.read(notes + at * 8) >> INDEX_BITS != 0)
             .count()
+    }
+
+    /// The notes that two pages have which layers have, both of them.
+    pub(crate) fn doubled(&self) -> Vec<u64> {
+        let notes = self.part(NOTES);
+        let structs = self.part(STRUCTS);
+        let size = usize::try_from(self.read(PAGE_STRUCT - 4) >> 32).expect("a size");
+        let layers_at =
+            usize::try_from(self.read(LAYERS_AT) & u64::from(u32::MAX)).expect("a place");
+        let mut had: Vec<u64> = (self.part(PAGES_AT) / PAGE as usize..self.size / PAGE as usize)
+            .filter(|page| self.read(structs + page * size + layers_at) != 0)
+            .map(|page| self.read(notes + page * 8))
+            .collect();
+        assert!(!had.is_empty(), "layers had pages");
+        had.sort_unstable();
+        had.windows(2)
+            .filter(|two| two[0] == two[1])
+            .map(|two| two[0])
+            .collect()
     }
 
     fn said_at(&self) -> [std::ops::Range<usize>; 2] {
