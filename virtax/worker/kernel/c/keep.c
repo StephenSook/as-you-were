@@ -617,7 +617,12 @@ static void virtax_keep_unmap(void)
 	memset(&keep, 0, sizeof(keep));
 }
 
-/* The region with nothing in it. The head goes in last: without it, a second kernel finds nothing here. */
+/*
+ * The region with nothing in it. The head goes in last: without it, a second
+ * kernel finds nothing here. The room is left as it is in a kernel that
+ * started after a crash: what the crash path of the one before wrote down
+ * there may not have been read yet.
+ */
 static void virtax_keep_clear(const struct virtax_keep_head *head)
 {
 	struct virtax_keep_head unfinished = *head;
@@ -625,7 +630,9 @@ static void virtax_keep_clear(const struct virtax_keep_head *head)
 	unfinished.magic = 0;
 	WRITE_ONCE(keep.head->magic, 0);
 	smp_wmb();
-	memset((void *)keep.head + sizeof(*head), 0, head->structs - sizeof(*head));
+	memset((void *)keep.head + sizeof(*head), 0, head->room - sizeof(*head));
+	if (!is_kdump_kernel())
+		memset((void *)keep.head + head->room, 0, head->structs - head->room);
 	*keep.head = unfinished;
 	smp_store_release(&keep.head->magic, head->magic);
 }
@@ -659,7 +666,8 @@ static const char *virtax_keep_begin(void)
 		virtax_keep_clear(&head);
 		bitmap_set(keep.idle, keep.first, keep.count - keep.first);
 #ifdef VIRTAX_TEST_HOOKS
-		virtax_keep_fill();
+		if (!is_kdump_kernel())
+			virtax_keep_fill();
 		virtax_keep_made = virtax_keep_look(false);
 #endif
 		VIRTAX_STEP("before-use");
