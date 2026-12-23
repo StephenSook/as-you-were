@@ -1,0 +1,58 @@
+{
+  "arms": {
+    "stock": "plain virtax",
+    "sync": "synchronous storage only",
+    "keep": "kept memory",
+    "strict": "strict",
+    "no_hold": "unsafe ceiling without the hold"
+  },
+  "control": [
+    "stock",
+    "stock_repeat"
+  ],
+  "order": "One warmup per arm and row, then alternate the leading arm each repeat. Rotate row order. Same running guests for both stock arms.",
+  "seed": 350397805,
+  "repeats": 12,
+  "rows": {
+    "redis_serial": {
+      "count": 2000,
+      "clients": 1,
+      "depth": 1
+    },
+    "redis_pipeline": {
+      "count": 1000,
+      "clients": 1,
+      "depth": 1000
+    },
+    "redis_clients": {
+      "count": 100,
+      "clients": 100,
+      "depth": 1
+    },
+    "pgbench": {
+      "count": 200,
+      "clients": 1,
+      "scale": 1
+    },
+    "fsync": {
+      "count": 200,
+      "bytes": 4096
+    }
+  },
+  "clock": {
+    "redis": "Caller CLOCK_MONOTONIC_RAW from sending SET to reading +OK. A pipeline starts with its single send. Connections open before timing.",
+    "pgbench": "pgbench per-transaction log in microseconds, default transaction, no connection setup. Use its reported TPS.",
+    "fsync": "Guest CLOCK_MONOTONIC_RAW around each write and fsync, with the file already open."
+  },
+  "summary": "Pool warm samples only. Arithmetic mean, median, nearest-rank p99, maximum and median run rate. Report every failure. Do not trim outliers.",
+  "control_metric": "Percent change in pooled median latency from stock to stock_repeat. Within five percent is the target for each row. Show both signs.",
+  "control_tolerance_percent": 5,
+  "chart_us": [
+    0,
+    10000
+  ],
+  "chart_percent": [
+    -50,
+    50
+  ]
+}
