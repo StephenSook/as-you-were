@@ -23,6 +23,12 @@ fn made() {
     // What a case gives back stays open: its memory is taken and mapped, as a vmm has it.
     let _open = (case.made)();
     println!("virtax-try: {} is made", case.name);
+    let step = std::env::var("VIRTAX_CRASH_AT").unwrap_or_default();
+    if !step.is_empty() {
+        println!("virtax-try: {} steps of the case", cases::passed());
+        let counts = step.rsplit(':').next() == Some("0");
+        assert!(counts, "the case is over and passed no step {step}");
+    }
     // SAFETY: waits until the console has all of it; the crash would cut it off.
     unsafe { libc::tcdrain(libc::STDOUT_FILENO) };
     std::fs::write("/proc/sysrq-trigger", "c").expect("the kernel can be crashed");

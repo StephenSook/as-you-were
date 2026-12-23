@@ -125,7 +125,7 @@ pub(crate) fn cases() -> Vec<Case> {
             || found(&["region-1 first-own first LostPage"]),
         ),
         case(
-            // With a second crash after the machines were found (^loaded).
+            // With a second crash after the machines were found.
             "lost-and-crashed-again",
             || Kept::open().note(3, |_| 0),
             lost_and_crashed_again,
@@ -245,7 +245,7 @@ fn lost_and_crashed_again() -> String {
     let control = &control();
     assert!(status(control).found);
     let told = told_of_refused(control);
-    if std::env::var("VIRTAX_CRASH_AGAIN").as_deref() == Ok("loaded") {
+    if std::env::var("VIRTAX_CRASH_AGAIN").as_deref() == Ok("0") {
         assert_eq!(told, [""; 0]);
     }
     // One that crashed on its way had told of them, or this one does.
