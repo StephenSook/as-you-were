@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
-# selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
+# selftest.sh <group> runs one group; without a word those that need only git, python and shellcheck
 # run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
 # are run by their jobs.
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
-  for g in text history secrets papers; do
+  for g in text history secrets papers claims merge; do
     bash "$0" "$g" & pids+=("$!")
   done
   rc=0
@@ -22,7 +22,7 @@ bad=0
 fresh() { # a small clean repository with this project's checks in it
   repo="$work/$1"
   mkdir -p "$repo/tests/ci" "$repo/docs"
-  cp "$here"/*.sh "$here"/*.txt "$repo/tests/ci/"
+  cp "$here"/*.sh "$here"/*.py "$here"/*.txt "$repo/tests/ci/"
   cp "$here/../../README.md" "$repo/README.md"
   cp "$here/../../.gitattributes" "$repo/.gitattributes"
   printf 'A limit.\n' > "$repo/docs/LIMITS.md"
@@ -269,7 +269,7 @@ plant_dep() { # plant_dep <member>: that member gets a library from a git reposi
   printf 'planted-dep = { git = "file://%s" }\n' "$dep" >> "$repo/virtax/$1/Cargo.toml"
 }
 
-rust_base() { # rust_base <name> [plant...]: virtax with two crates, one of which has a test that fails, and ours
+rust_base() { # rust_base <name> [plant...]: virtax with two crates, one of which has a lint fault, and ours
   fresh "$1"
   export CARGO_TARGET_DIR="$work/target-$1"
   local v="$repo/virtax" c
@@ -280,7 +280,7 @@ rust_base() { # rust_base <name> [plant...]: virtax with two crates, one of whic
     printf '[package]\nname = "planted-%s"\nedition = "2024"\n\n[dependencies]\n' "$c" > "$v/$c/Cargo.toml"
   done
   printf '#[test]\nfn works() {}\n' > "$v/a/src/lib.rs"
-  printf '#[test]\nfn broken() {\n    panic!("planted");\n}\n' > "$v/b/src/lib.rs"
+  printf 'pub fn x() {\n    let unused = 1;\n}\n\n#[test]\nfn broken() {\n    panic!("planted");\n}\n' > "$v/b/src/lib.rs"
   printf '[package]\nname = "planted-ours"\nedition = "2024"\n\n[dependencies]\n\n[workspace]\n' > "$repo/raise/Cargo.toml"
   printf '#[test]\nfn works() {}\n' > "$repo/raise/src/lib.rs"
   shift
@@ -297,7 +297,7 @@ rust_group() {
   local rust="$here/rust.sh"
 
   rust_base clean
-  want 0 - 'rust: clean tree, the unchanged crate with the failing test is left alone' bash "$rust" "$repo"
+  want 0 - 'rust: clean tree, the unchanged crate with the lint fault is left alone' bash "$rust" "$repo"
 
   rust_base format
   printf 'pub fn  a() {}\n' >> "$repo/raise/src/lib.rs"
@@ -317,7 +317,7 @@ rust_group() {
 
   rust_base changed
   printf '// changed\n' >> "$repo/virtax/b/src/lib.rs"
-  want 1 'planted' 'rust: a changed crate of virtax is found and tested' bash "$rust" "$repo"
+  want 1 'unused variable' 'rust: a changed crate of virtax is found and linted' bash "$rust" "$repo"
 
   rust_base ebpf plant_ebpf
   rm -r "$repo/raise" # no test of ours, so that none can stand in for the program
@@ -326,7 +326,7 @@ rust_group() {
 
   rust_base shared
   printf '\n[profile.dev]\ndebug = 0\n' >> "$repo/virtax/Cargo.toml"
-  want 1 'planted' 'rust: a changed build file of the whole workspace selects every crate' bash "$rust" "$repo"
+  want 1 'unused variable' 'rust: a changed build file of the whole workspace selects every crate' bash "$rust" "$repo"
 
   local which
   for which in b a; do
@@ -334,7 +334,7 @@ rust_group() {
     dep_commit two
     (cd "$repo/virtax" && cargo update -q -p planted-dep)
     if [ "$which" = b ]; then
-      want 1 'planted' 'rust: a new version of a library selects the crate that uses it' bash "$rust" "$repo"
+      want 1 'unused variable' 'rust: a new version of a library selects the crate that uses it' bash "$rust" "$repo"
     else
       want 0 - 'rust: a new version of a library leaves a crate alone that does not use it' bash "$rust" "$repo"
     fi
@@ -344,6 +344,326 @@ rust_group() {
   mkdir -p "$repo/door2"
   printf 'fn main() {}\n' > "$repo/door2/main.rs"
   want 1 'door2/main.rs' 'rust: a Rust file that no build knows' bash "$rust" "$repo"
+}
+
+claims_base() { # a repository with one proven claim, its code, its test, its result and its number
+  fresh "$1"
+  mkdir -p "$repo/results" "$repo/raise"
+  cp "$here/../claims.py" "$here/../facts.py" "$repo/tests/"
+  printf 'fn keeps_the_count() {}\n' > "$repo/raise/count.rs"
+  printf 'check the count\n' > "$repo/tests/count.sh"
+  printf 'FACT {"id": "pause", "value": 1.5, "unit": "s", "n": 7, "worst": 2.5, "commit": "c", "run": "r"}\n' \
+    > "$repo/results/pause.txt"
+  (cd "$repo" && "$python" tests/facts.py)
+  {
+    echo '| id | sentence | file | marker | test | result file | state |'
+    echo '|----|----------|------|--------|------|-------------|-------|'
+    echo '| A | The count is kept. | raise/count.rs | keeps_the_count | tests/count.sh::count | results/pause.txt | PROVEN |'
+    echo '| B | The disk comes back too. | - | - | - | raw files not published | SPIKE |'
+  } > "$repo/CLAIMS.md"
+}
+
+claims_group() {
+  python=$(command -v python3 || command -v python)
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local claims=(bash -c 'cd "$1" && "$2" tests/claims.py' -)
+
+  claims_base clean
+  want 0 '1 PROVEN' 'claims: clean tree' "${claims[@]}" "$repo" "$python"
+
+  claims_base marker
+  printf 'fn other() {}\n' > "$repo/raise/count.rs"
+  want 1 'is not in raise/count.rs' 'claims: a claim whose marker is gone' "${claims[@]}" "$repo" "$python"
+
+  claims_base number
+  printf 'The pause is 1.25 s.\n' >> "$repo/README.md"
+  want 1 'the number 1.25' 'claims: a number that no result holds' "${claims[@]}" "$repo" "$python"
+
+  claims_base known
+  printf 'The pause is 1.5 s, at worst 2.5 s, over 7 rounds.\n' >> "$repo/README.md"
+  want 0 '1 PROVEN' 'claims: numbers that the results hold' "${claims[@]}" "$repo" "$python"
+
+  claims_base result
+  sed -i 's#| results/pause.txt | PROVEN#| raw files not published | PROVEN#' "$repo/CLAIMS.md"
+  want 1 'PROVEN needs a result file' 'claims: proven without a result file' "${claims[@]}" "$repo" "$python"
+
+  claims_base said
+  printf 'The disk comes\nback too.\n' >> "$repo/README.md"
+  want 1 'not PROVEN' 'claims: a public text says what is not proven' "${claims[@]}" "$repo" "$python"
+
+  claims_base stand
+  printf 'fn mock_disk() {}\n' >> "$repo/raise/count.rs"
+  want 1 'a stand-in' 'claims: a stand-in in our code' "${claims[@]}" "$repo" "$python"
+
+  claims_base tested
+  printf 'mock_disk\n' >> "$repo/tests/count.sh"
+  want 0 '1 PROVEN' 'claims: the same word in a test is fine' "${claims[@]}" "$repo" "$python"
+
+  claims_base thrown
+  printf 'fn f() {\n    let _ = keeps_the_count();\n}\n' >> "$repo/raise/count.rs"
+  want 1 'thrown away' 'claims: a result thrown away' "${claims[@]}" "$repo" "$python"
+
+  claims_base why
+  printf 'fn f() {\n    // ignored: the count was read before\n    let _ = keeps_the_count();\n}\n' >> "$repo/raise/count.rs"
+  want 0 '1 PROVEN' 'claims: thrown away with its reason' "${claims[@]}" "$repo" "$python"
+
+  claims_base allowed
+  printf '// the mock in the name of the old disk\n' >> "$repo/raise/count.rs"
+  printf 'raise/count.rs\tthe mock in the name\tplanted reason\n' > "$repo/tests/claims-allowed.txt"
+  want 0 '1 PROVEN' 'claims: a line that the list allows' "${claims[@]}" "$repo" "$python"
+  printf 'raise/count.rs\tno such line\tplanted reason\n' >> "$repo/tests/claims-allowed.txt"
+  want 1 'allows nothing' 'claims: an allowance that fits no line' "${claims[@]}" "$repo" "$python"
+
+  claims_base stale
+  sed -i 's/"value": 1.5/"value": 1.4/' "$repo/results/pause.txt"
+  want 1 'differs from the result files' 'claims: a result file changed, the facts did not' \
+    bash -c 'cd "$1" && "$2" tests/facts.py check' - "$repo" "$python"
+
+  claims_base none
+  sed -i '3,$d' "$repo/CLAIMS.md"
+  want 1 'holds no claim' 'claims: an empty table' "${claims[@]}" "$repo" "$python"
+}
+
+merge_group() {
+  local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 job
+  local all="$work/all.tsv" some="$work/some.tsv"
+  while IFS= read -r job; do
+    case $job in '' | '#'*) continue ;; esac
+    printf '%s\tcompleted\tsuccess\tgithub-actions\n' "$job"
+  done < "$here/jobs.txt" > "$all"
+
+  want 0 'none failed' 'merge: every job green' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  grep -v '^virtax-suite' "$all" > "$some"
+  want 1 'missing: virtax-suite' 'merge: a job that did not run' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  sed 's/^zig\tcompleted\tsuccess/zig\tcompleted\tfailure/' "$all" > "$some"
+  want 1 'not green: zig' 'merge: a red job' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  sed 's/^zig\tcompleted\tsuccess/zig\tin_progress\tnone/' "$all" > "$some"
+  want 1 'not green: zig' 'merge: a job still running' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  sed 's/^zig\tcompleted\tsuccess/zig\tcompleted\tskipped/' "$all" > "$some"
+  want 1 'not green: zig' 'merge: a skipped job' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  { cat "$all"; printf 'scan\tcompleted\tfailure\tother\n'; } > "$some"
+  want 1 'not green: scan' 'merge: a failed check of another service' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  { cat "$all"; printf 'scan\tin_progress\tnone\tother\n'; } > "$some"
+  want 0 'has not finished' 'merge: an unfinished check of another service is named' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  : > "$some"
+  want 1 'missing: text' 'merge: no checks at all' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  want 1 '40 hex digits' 'merge: a short commit id' env "AYW_CHECK_RUNS=$all" bash "$ok" 0123456
+}
+
+site_base() { # a copy of the repository with the page as it is
+  at="$work/site-$1"
+  cp -a "$here/../.." "$at"
+}
+
+site_group() {
+  local at run="$here/site.sh"
+
+  site_base number
+  sed -i 's|</main>|<p>It took 987654 ms.</p></main>|' "$at/site/index.html"
+  want 1 'no run file holds' 'site: a number that no run holds' bash "$run" "$at"
+
+  site_base types
+  echo 'const planted: number = "x"' >> "$at/site/src/main.ts"
+  want 1 'error TS' 'site: a type error' bash "$run" "$at"
+
+  site_base skipped
+  printf "import { test } from '@playwright/test'\ntest.skip('planted', () => {})\n" > "$at/site/tests/planted.test.ts"
+  want 1 'was skipped' 'site: a test that is skipped' bash "$run" "$at"
+
+  site_base none
+  find "$at/site/tests" -name '*.test.ts' -delete
+  find "$at/site/tests" -name '*.spec.ts' -delete
+  want 1 'there is no test' 'site: an empty list of tests' bash "$run" "$at"
+}
+
+suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
+  local c="$repo/virtax/$1"
+  mkdir -p "$c/src"
+  printf '[package]\nname = "%s"\nedition = "2024"\n\n[dependencies]\n' "$2" > "$c/Cargo.toml"
+  printf '%s' "$3" > "$c/src/lib.rs"
+}
+
+suite_base() { # virtax with three crates: one that runs in halves, one with a test for root, one in no known place
+  fresh "$1"
+  export CARGO_TARGET_DIR="$work/target-suite"
+  local v="$repo/virtax" four='' n
+  mkdir -p "$v"
+  cp "$here/../../virtax/rust-toolchain.toml" "$v/"
+  printf '[workspace]\nresolver = "3"\nmembers = ["worker/storage", "worker/network", "newplace"]\n' > "$v/Cargo.toml"
+  for n in a b c d; do four+="#[test]"$'\n'"fn $n() {}"$'\n'; done
+  suite_crate worker/storage virtax-storage "$four"
+  suite_crate worker/network virtax-network $'#[test]\nfn plain() {}\n#[test]\n#[ignore = "needs CAP_BPF: ./check runs it with sudo"]\nfn rooted() {}\n'
+  suite_crate newplace planted-new $'#[test]\nfn works() {}\n'
+  (cd "$v" && cargo generate-lockfile --offline -q)
+  git -C "$repo" add virtax
+  git -C "$repo" commit -qm 'Import'
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+  (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
+  : > "$repo/tests/ci/virtax-no-tests.txt"
+  : > "$repo/tests/ci/virtax-skips.txt"
+  : > "$repo/tests/ci/left-out.txt"
+  : > "$repo/tests/ci/alone.txt"
+}
+
+suite_group() {
+  python=$(command -v python3 || command -v python)
+  local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
+  export AYW_PREPARE='' AYW_SUITE_ALL=''
+
+  suite_base clean
+  want 0 '0 changed crates' 'suite: nothing changed' bash "$suite" part storage-1 "$repo"
+  want 0 - 'suite: the list of ignored tests holds' bash -c 'cd "$1" && "$2" tests/ci/ignored.py check' - "$repo" "$python"
+
+  suite_base half
+  sed -i 's/^fn b() {}/fn b() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
+  want 1 'planted' 'suite: a failing test is in one half' bash "$suite" part storage-2 "$repo"
+  want 0 '2 of 4 tests' 'suite: and the other half runs its own two' bash "$suite" part storage-1 "$repo"
+
+  suite_base largest
+  mkdir -p "$repo/virtax/worker/storage/tests"
+  printf '#[test]\nfn a() {}\n#[test]\nfn b() { panic!("planted"); }\n' > "$repo/virtax/worker/storage/tests/engine.rs"
+  want 1 'planted' 'suite: a failing test in the large program is in one half of it' \
+    bash "$suite" part storage-engine-2 "$repo"
+  want 0 ' 0 tests in this part' 'suite: and storage-rest does not run that program' bash "$suite" part storage-rest "$repo"
+
+  suite_base library
+  printf '\n[lib]\ncrate-type = ["cdylib", "rlib"]\n' >> "$repo/virtax/newplace/Cargo.toml"
+  mkdir -p "$repo/virtax/newplace/tests"
+  printf '#[test]\nfn finds() {\n    let at = std::path::PathBuf::from(std::env::var("CARGO_TARGET_DIR").unwrap());\n    assert!(at.join("debug/libplanted_new.so").is_file(), "no library was built");\n}\n' \
+    > "$repo/virtax/newplace/tests/loads.rs"
+  want 0 'tests of planted-new in this part' 'suite: a library that a test loads is built before' bash "$suite" part rest-3 "$repo"
+
+  suite_base two
+  suite_crate second planted-two $'#[test]\nfn broken() { panic!("planted"); }\n'
+  sed -i 's/"newplace"]/"newplace", "second"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  printf '#[test]\nfn broken_too() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 1 'tests failed in planted-new planted-two' 'suite: a failure does not hide the crates after it' \
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base halves
+  mkdir -p "$repo/virtax/worker/bin/src"
+  printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
+  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn as_b() { panic!("planted"); }\n#[test]\n#[ignore = "needs root: ./check runs it with sudo"]\nfn as_root_c() {}\n' \
+    > "$repo/virtax/worker/bin/src/main.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
+  want 1 'planted' 'suite: a failing test of the worker is in one third' bash "$suite" part worker-2 "$repo"
+  want 0 '1 tests in this part' 'suite: and another third runs its own' bash "$suite" part worker-1 "$repo"
+  want 0 '0 listed ignored tests not run' 'suite: the worker tests for root have a part of their own' \
+    "${root[@]}" bash "$suite" part worker-root "$repo"
+  sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
+  want 1 'planted' 'suite: a failing test of the worker for root' "${root[@]}" bash "$suite" part worker-root "$repo"
+
+  suite_base tmp
+  mkdir -p "$repo/virtax/worker/vmm/src"
+  printf '[package]\nname = "virtax-vmm"\nedition = "2024"\n' > "$repo/virtax/worker/vmm/Cargo.toml"
+  printf '#[test]\nfn temporary_files_are_in_memory() {\n    assert!(std::env::temp_dir().starts_with("/dev/shm"), "planted: {:?}", std::env::temp_dir());\n}\n' \
+    > "$repo/virtax/worker/vmm/src/lib.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/vmm"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  want 0 '1 tests in this part' 'suite: virtax-vmm is tested with temporary files in memory' \
+    bash "$suite" part vm "$repo"
+
+  suite_base leftout
+  out() { printf '%s\t%s\t%s\t1/1\t2026-01-01\there\tplanted\n' "$@" >> "$repo/tests/ci/left-out.txt"; }
+  printf '#[test]\nfn unsteady() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
+  sed -i 's/fn d() {}/fn d() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
+  out planted-new --lib unsteady
+  out virtax-storage --lib d
+  want 0 '1 tests left out by name' 'suite: a test left out by name is not run, and is counted' \
+    bash "$suite" part rest-3 "$repo"
+  want 0 '1 tests left out by name' 'suite: nor in a half' bash "$suite" part storage-2 "$repo"
+  want 1 'planted' 'suite: the command for them runs them' bash "$suite" left-out planted-new "$repo"
+  out planted-new --lib gone
+  want 1 'is not the name of one test' 'suite: a name in the list that is no test' bash "$suite" part net "$repo"
+  sed -i '/\tgone\t/d' "$repo/tests/ci/left-out.txt"
+  printf '#[test]\nfn unsteady_too() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 1 'is not the name of one test' 'suite: a name that would leave out two tests' bash "$suite" part net "$repo"
+
+  suite_base alone
+  printf '#[test]\nfn slow() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\tslow\n' >> "$repo/tests/ci/alone.txt"
+  want 0 'run alone: planted-new slow: ok' 'suite: a test that runs alone says so' \
+    bash "$suite" part rest-3 "$repo"
+  want 0 '2 tests in this part' 'suite: and it is counted with its crate' bash "$suite" part rest-3 "$repo"
+  sed -i 's/fn slow() {}/fn slow() { panic!("planted"); }/' "$repo/virtax/newplace/src/lib.rs"
+  want 1 'run alone: planted-new slow: FAILED' 'suite: a test that runs alone and fails' \
+    bash "$suite" part rest-3 "$repo"
+  printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/alone.txt"
+  want 1 'is not the name of one test' 'suite: a name in the list of tests that run alone' bash "$suite" part net "$repo"
+
+  suite_base order
+  mkdir -p "$repo/virtax/cluster/src" "$repo/virtax/cluster/examples"
+  printf '[package]\nname = "virtax-cluster"\nedition = "2024"\n\n[[example]]\nname = "order"\ntest = true\n' > "$repo/virtax/cluster/Cargo.toml"
+  printf '#[test]\nfn a() {}\n' > "$repo/virtax/cluster/src/lib.rs"
+  printf 'fn main() {}\n#[test]\nfn long() { panic!("planted"); }\n' > "$repo/virtax/cluster/examples/order.rs"
+  sed -i 's/"newplace"]/"newplace", "cluster"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  want 1 'planted' 'suite: the long example of the cluster has a part of its own' \
+    bash "$suite" part cluster-order "$repo"
+  want 0 '0 tests of virtax-cluster in this part' 'suite: and no other part runs it' \
+    bash "$suite" part cluster-rest-1 "$repo"
+
+  suite_base slowpart
+  mkdir -p "$repo/virtax/worker/bin/src"
+  printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
+  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn heavy() { panic!("planted"); }\n' > "$repo/virtax/worker/bin/src/main.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  printf 'virtax-worker\t--bin virtax-worker\theavy\n' >> "$repo/tests/ci/alone.txt"
+  want 1 'run alone: virtax-worker heavy: FAILED' 'suite: the worker tests that run alone have a part of their own' \
+    bash "$suite" part worker-alone "$repo"
+  want 0 '1 tests in this part' 'suite: and the thirds do not run them' bash "$suite" part worker-1 "$repo"
+
+  suite_base elsewhere
+  printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
+  want 0 '0 changed crates' 'suite: and only in one part' bash "$suite" part net "$repo"
+
+  suite_base rooted
+  printf '// changed\n' >> "$repo/virtax/worker/network/src/lib.rs"
+  want 0 '0 listed ignored tests not run' 'suite: the tests for root run' "${root[@]}" bash "$suite" part net "$repo"
+  want 0 '1 listed ignored tests not run' 'suite: without root they are counted as not run' bash "$suite" part net "$repo"
+  sed -i 's/fn rooted() {}/fn rooted() { panic!("planted"); }/' "$repo/virtax/worker/network/src/lib.rs"
+  want 1 'planted' 'suite: a failing test for root' "${root[@]}" bash "$suite" part net "$repo"
+
+  suite_base absent
+  printf '// changed\n' >> "$repo/virtax/worker/network/src/lib.rs"
+  printf 'virtax-network\tvirtax/worker/network/src/lib.rs\tgone\troot\tplanted\n' >> "$repo/tests/ci/virtax-ignored.txt"
+  want 1 'did not run: gone' 'suite: a listed test that did not run' "${root[@]}" bash "$suite" part net "$repo"
+
+  suite_base silent
+  printf '#[test]\n#[ignore = "later"]\nfn quiet() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 1 'out of date' 'suite: a new ignored test that the list does not name' \
+    bash -c 'cd "$1" && "$2" tests/ci/ignored.py check' - "$repo" "$python"
+
+  suite_base empty
+  : > "$repo/virtax/newplace/src/lib.rs"
+  want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest-3 "$repo"
+  echo planted-new >> "$repo/tests/ci/virtax-no-tests.txt"
+  want 0 ' 0 tests in this part' 'suite: and one that it names' bash "$suite" part rest-3 "$repo"
+  printf '#[test]\nfn appeared() {}\n' > "$repo/virtax/newplace/src/lib.rs"
+  want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest-3 "$repo"
+
+  suite_base skip
+  sed -i 's|fn rooted() {}|fn rooted() { let f = std::env::var("VIRTAX_CHECK_SKIPPED").unwrap(); std::fs::write(f, "SKIPPED rooted: planted\\n").unwrap(); }|' \
+    "$repo/virtax/worker/network/src/lib.rs"
+  want 1 'SKIPPED rooted: planted' 'suite: a test that skips itself' "${root[@]}" bash "$suite" part net "$repo"
+  printf 'rooted\tplanted\n' >> "$repo/tests/ci/virtax-skips.txt"
+  want 0 '1 skipped themselves' 'suite: a skip that the list allows is counted' "${root[@]}" bash "$suite" part net "$repo"
+
+  suite_base document
+  # shellcheck disable=SC2016 # the backticks are part of the file
+  printf '//! ```\n//! panic!("planted");\n//! ```\n' | cat - "$repo/virtax/worker/storage/src/lib.rs" > "$work/doc.rs"
+  cp "$work/doc.rs" "$repo/virtax/worker/storage/src/lib.rs"
+  want 1 'planted' 'suite: a failing example in the documentation of storage' bash "$suite" part storage-rest "$repo"
+
+  want 0 - 'suite: the workflow runs every part' test \
+    "$(sed -n 's/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
+    = "$(bash "$suite" parts | tr '\n' ' ' | sed 's/ $//')"
 }
 
 zig_base() {
@@ -385,9 +705,11 @@ module_group() {
   echo '6.17.0-1-planted' > "$other/include/config/kernel.release"
   want 1 'not the pinned kernel' 'module: headers of another kernel' env "AYW_HEADERS=$other" bash "$module" "$here/../.."
 
-  # One headers tree for the two builds that follow.
+  # One headers tree for the builds that follow.
   local headers
   headers=${AYW_HEADERS:-$(bash "$here/headers.sh")}
+  want 1 'parameters for tests' 'module: a module built with test hooks, which the installer refuses' \
+    env "AYW_HEADERS=$headers" VIRTAX_MODULE_TEST_HOOKS=1 bash "$module" "$here/../.."
   repo="$work/broken"
   mkdir -p "$repo"
   cp -R "$here/../../virtax" "$repo/virtax"
@@ -410,9 +732,8 @@ headers_base() { # a copy of headers.sh with a planted package in a folder of th
   printf 'Package: planted\nVersion: 1\nArchitecture: all\nMaintainer: T\nDescription: planted\n' > "$h/package/DEBIAN/control"
   : > "$h/package/usr/src/linux-headers-planted-1/Makefile"
   dpkg-deb --root-owner-group --build "$h/package" "$h/from/planted.deb" > /dev/null
-  printf 'release planted-1\npackage planted.deb %s\n' "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
-  cp "$here/fetch.sh" "$h/"
-  sed "s|https://launchpad.net/ubuntu/+archive/primary/+files|file://$h/from|" "$here/headers.sh" > "$h/headers.sh"
+  printf 'release planted-1\nfrom file://%s\npackage planted.deb %s\n' "$h/from" "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
+  cp "$here/headers.sh" "$here/fetch.sh" "$h/"
   get=(env "AYW_KERNEL_CACHE=$h/cache" bash "$h/headers.sh")
   at=$h
 }
@@ -491,6 +812,26 @@ PY
 }
 
 case $group in
+  site)
+    if [ ! -d "$here/../../site" ]; then
+      echo 'site: no site/ folder here yet, so there is nothing to plant'
+      exit 0
+    fi
+    planned=4
+    site_group
+    ;;
+  merge)
+    planned=9
+    merge_group
+    ;;
+  claims)
+    planned=14
+    claims_group
+    ;;
+  suite)
+    planned=40
+    suite_group
+    ;;
   tools)
     planned=6
     tools_group
@@ -508,7 +849,7 @@ case $group in
     zig_group
     ;;
   module)
-    planned=3
+    planned=4
     module_group
     ;;
   papers)

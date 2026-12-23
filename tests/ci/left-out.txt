@@ -1,0 +1,7 @@
+# Tests of virtax that a runner of GitHub does not run, by name. Tab separated:
+#   package, cargo's words for the test program, full test name, measured rate, date measured,
+#   where it runs instead, reason.
+# suite.sh skips them, says how many, and fails when a name here is no longer one test. To run them,
+# on a machine of our own, before a change of their crate is merged, and put the output in the pull
+# request:    bash tests/ci/suite.sh left-out <package>
+virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_moved_while_its_destination_decides_from_before_each_switch_keeps_the_record_whole	1 of 10 alone; 4 of 4 runs beside the other tests	2026-12-23	a machine of our own: bash tests/ci/suite.sh left-out virtax-worker	the machine it moves is not running after the 60 s that the test waits; cause open
