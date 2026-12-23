@@ -136,6 +136,28 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }])
     }
   })
 
+// After the last event only the count runs on. That road is short, and it ends with the length of the pause.
+for (const id of ['sample', 'sample-one'])
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 390, height: 844 }])
+    test(`${id} at ${size.width} x ${size.height}: from the last event to the end of the road is one screen at most`, async ({ page, run }) => {
+      const data = run(id)
+      await page.setViewportSize(size)
+      await page.goto(`/?run=${id}`)
+      await page.waitForFunction(() => document.documentElement.classList.contains('space') && !document.documentElement.dataset.loader?.includes('play'))
+      await page.evaluate(() => document.querySelector<HTMLAnchorElement>('.rail li:last-child a')!.click())
+      await page.waitForTimeout(1000)
+      await still(page)
+      const left = await page.evaluate(() => (document.documentElement.scrollHeight - innerHeight - scrollY) / innerHeight)
+      expect(left).toBeGreaterThan(0)
+      expect(left).toBeLessThanOrEqual(1)
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await still(page)
+      await expect(page.locator('.close p')).toHaveText(`Pause: ${shown(data.pause_ms)} ms.`)
+      await expect(page.locator('.close p')).toBeInViewport({ ratio: 0.9 })
+      // The scene has then come to the last count of the run.
+      await expect(page.locator('.count')).toHaveText(shown(data.samples.at(-1)![1]))
+    })
+
 test('the rail leads to each step of the run, and nothing hidden can take the focus', async ({ page, run }) => {
   const steps = [...new Set(run('sample').events.map((e) => e.step))]
   await page.goto('/')

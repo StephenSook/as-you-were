@@ -33,6 +33,8 @@ export const PX_PER_MS = 1.5
 const HEAD = 720
 const GAP = 90
 const LONGEST = 1700
+// After the last step only the count runs on. So much of a screen of ground shows that, and then comes the end.
+const AFTER = 1
 // In the pause the count stands. That is what this page is about, so between its steps lies so much of a screen of free road.
 const QUIET = 0.5
 // Items of one step lie apart by their times, but not farther than this.
@@ -101,10 +103,11 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const done = Math.max(run.samples.at(-1)![0], run.events.at(-1)!.t_ms)
   const last = knots.at(-1)!
   const closing = close.offsetHeight * long(close)
-  const end = Math.max(free + closing, Math.min(last.y + LONGEST, last.y + (done - last.t) * PX_PER_MS))
+  const end = Math.max(free + closing, Math.min(last.y + AFTER * innerHeight, last.y + (done - last.t) * PX_PER_MS))
   close.style.top = px(end - closing)
   parts.push({ el: close, top: end - closing })
-  if (done > last.t) knots.push({ t: done, y: end })
+  // The count has come to its end when the closing line is read, not at the last pixel under it.
+  if (done > last.t) knots.push({ t: done, y: end - closing })
 
   const between = (from: 't' | 'y', to: 't' | 'y') => (n: number): number => {
     const i = Math.max(1, knots.findIndex((knot) => knot[from] >= n))
@@ -127,8 +130,10 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   run.samples.forEach(([t], i) => {
     const y = placeOf(t)
     if (y < line) return
-    const next = Math.min(run.samples[i + 1]?.[0] ?? t + usual, t + usual)
-    const dash = Math.max(2, (placeOf(next) - y) * 0.5 || usual * PX_PER_MS * 0.5)
+    const next = run.samples[i + 1]?.[0]
+    // The last one is as long as the one before it.
+    const room = next === undefined ? y - placeOf(t - usual) : placeOf(Math.min(next, t + usual)) - y
+    const dash = Math.max(2, room * 0.5)
     // On a phone the words need the whole width of the road.
     const covered = y + dash > end - closing - 12 || steps.some((step) => y + dash > step.top - 12 && y < (phone ? step.end : step.rule) + 4)
     for (let lane = 0; lane <= lanes; lane++)

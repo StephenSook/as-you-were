@@ -12,11 +12,15 @@ const look = (page: Page): Promise<Look> =>
     states: [...document.querySelectorAll<HTMLElement>('.server')].map((el) => el.dataset.state).join(' '),
   }))
 
-// Scrolls and waits until the page has followed.
+// Scrolls and waits until the page has followed: the ground has not moved for ten frames.
 async function to(page: Page, y: number): Promise<void> {
   await page.evaluate(async (place) => {
+    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
     window.scrollTo(0, place)
-    for (let i = 0; i < 24; i++) await new Promise(requestAnimationFrame)
+    for (let still = 0, was = ''; still < 10; was = sheet.style.transform) {
+      await new Promise(requestAnimationFrame)
+      still = sheet.style.transform === was ? still + 1 : 0
+    }
   }, y)
   await page.waitForTimeout(120)
 }
