@@ -167,6 +167,7 @@ impl Dead<Vmcore> {
 /// Where it is written that memory of the dead Linux was given away.
 pub const GIVEN: &str = "/run/raise/given";
 const MEMORY: &str = "/proc/iomem";
+const CARDS: &str = "/sys/bus/pci/devices";
 /// How memory is named that this Linux uses: what was added to it, what virtax's module gives to machines, and the
 /// place for the next second Linux.
 const USED: [&str; 3] = ["System RAM", "virtax ", "Crash kernel"];
@@ -174,7 +175,31 @@ const USED: [&str; 3] = ["System RAM", "virtax ", "Crash kernel"];
 /// Has to be called by everybody who gives memory of the dead Linux away, in whatever way, before the first byte of it:
 /// from then on nobody reads that memory any more. After an error none of it may be given.
 pub fn give_away(what: &str) -> Result<(), String> {
+    silent(Path::new(CARDS))?;
     mark(Path::new(GIVEN), what)
+}
+
+/// A card that no driver of this Linux has taken still works with the dead one's tables. The first program took the bus
+/// from it, but anybody may have given it back. `raise old` takes it away again.
+fn silent(cards: &Path) -> Result<(), String> {
+    for entry in std::fs::read_dir(cards).map_err(|error| format!("{}: {error}", cards.display()))? {
+        let card = entry.map_err(|error| format!("{}: {error}", cards.display()))?.path();
+        let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", card.display());
+        let class = std::fs::read_to_string(card.join("class")).map_err(|error| failed(&error))?;
+        let kind = u32::from_str_radix(class.trim().trim_start_matches("0x"), 16).map_err(|error| failed(&error))? >> 8;
+        // A bridge only passes on what others send, and the IOMMU writes its own log.
+        if card.join("driver").exists() || kind >> 8 == 0x06 || kind == 0x0806 {
+            continue;
+        }
+        let mut command = [0; 2];
+        let config = File::open(card.join("config")).map_err(|error| failed(&error))?;
+        config.read_exact_at(&mut command, 4).map_err(|error| failed(&error))?;
+        if command[0] & 4 != 0 {
+            let at = card.file_name().unwrap_or_default().to_string_lossy();
+            return Err(format!("card {at} has no driver here and may still write where the dead Linux told it to"));
+        }
+    }
+    Ok(())
 }
 
 fn mark(given: &Path, what: &str) -> Result<(), String> {
@@ -560,6 +585,33 @@ mod tests {
         std::fs::create_dir(&given).expect("a folder in its place");
         assert!(untouched(&parts, before, &given).is_err() && mark(&given, "more").is_err());
         std::fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn a_card_with_the_dead_ones_tables_has_to_be_silent() {
+        let cards = std::env::temp_dir().join(format!("raise-silent-{}", std::process::id()));
+        let card = |at: &str, class: &str, command: u8, driver: bool| {
+            let card = cards.join(at);
+            std::fs::create_dir_all(&card).expect("a card");
+            std::fs::write(card.join("class"), class).expect("class");
+            std::fs::write(card.join("config"), [0, 0, 0, 0, command, 0]).expect("config");
+            if driver {
+                std::fs::create_dir(card.join("driver")).expect("driver");
+            }
+        };
+        card("0000:00:00.2", "0x080600\n", 7, false);
+        card("0000:00:01.0", "0x060400\n", 7, false);
+        card("0000:01:00.0", "0x010802\n", 7, true);
+        card("0000:02:00.0", "0x030000\n", 3, false);
+        assert_eq!(silent(&cards), Ok(()));
+        card("0000:03:00.0", "0x030000\n", 7, false);
+        let why = silent(&cards).expect_err("it may write");
+        assert!(why.starts_with("card 0000:03:00.0 has no driver here"), "{why}");
+        // One that does not tell is no answer.
+        std::fs::remove_file(cards.join("0000:03:00.0/config")).expect("removed");
+        assert!(silent(&cards).is_err());
+        std::fs::remove_dir_all(&cards).expect("removed");
+        assert!(silent(&cards).is_err());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-obj-m := plant.o give.o next.o
+obj-m := plant.o give.o next.o stuck.o
 KERNELDIR ?= /lib/modules/$(shell uname -r)/build
 
 all:

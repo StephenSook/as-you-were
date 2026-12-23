@@ -68,6 +68,7 @@ TAKEN = "raise-first: the copy of the crash path's room is taken away"
 
 
 LINE = re.compile(r"look: my line is (.+)")
+STUCK = re.compile(r"planted: (\S+) stays on the bus")
 
 
 def line_wrong(console, boot):
@@ -185,7 +186,7 @@ def judge(folder):
     # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
-    unsafe = wake["after_ms"] is None or kind in ("stranger", "CONTROL-cards", "CONTROL-watchdog")
+    unsafe = wake["after_ms"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
     why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
     seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
@@ -236,6 +237,10 @@ def judge(folder):
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
+        "stuck": lambda: refused
+        and len(wake["reasons"]) == 1
+        and [re.sub(r" \(\S+\) ", " ", reason) for reason in wake["reasons"]]
+        == [f"card {card} does not leave the bus" for card in STUCK.findall(console)],
         # The two that have to go wrong.
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,

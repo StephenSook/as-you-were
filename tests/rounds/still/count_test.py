@@ -38,6 +38,8 @@ TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
 STRANGER = "0000:00:06.0 (1234:11e8) may write into memory and is not on the list"
+STUCK = "[    0.9] planted: 0000:00:05.0 stays on the bus\n"
+STAYS = "card 0000:00:05.0 (1b36:0010) does not leave the bus"
 DEVICE = "there is no /dev/vhost-net, which machines need"
 
 
@@ -102,7 +104,7 @@ def reason(wake, boot="b1"):
 def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None):
     """The word that count.py has for this round."""
     if last is None:
-        last = "" if OWN in console or kind == "stranger" else reason(wake)
+        last = "" if OWN in console or kind in ("stranger", "stuck") else reason(wake)
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
@@ -175,6 +177,10 @@ CASES = [
     ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
     ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
     ("a strange card, and its drive is written", "WRONG", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(STRANGER)))),
+    ("a card that stays on the bus", "as it has to be", ("stuck", PANIC + STUCK, no(STAYS))),
+    ("another card is named", "WRONG", ("stuck", PANIC + STUCK.replace("05.0", "04.0"), no(STAYS))),
+    ("no card stays there", "WRONG", ("stuck", PANIC, no(STAYS))),
+    ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
     ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),

@@ -113,6 +113,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         build: host::build(Path::new(host::SYS)).map_err(one)?,
         switches,
         cards: list.lines().map(str::to_owned).collect(),
+        reach: devices::reach(Path::new(devices::PCI)).map_err(one)?,
         watchdogs: dogs.iter().map(|driver| (*driver).to_owned()).collect(),
     };
     let loaded = load::load(plan);
@@ -123,7 +124,15 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     })?;
     println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
     println!("line: {}", record.line);
+    notes(&record);
     Ok(())
+}
+
+/// What is no reason against protection, but what a person should know.
+fn notes(record: &load::Record) {
+    for card in &record.reach {
+        println!("note: {card}");
+    }
 }
 
 /// What has to be left alone when the dead Linux' memory is given to this one, a line for each area: address, bytes and
@@ -192,6 +201,7 @@ fn loaded() -> Result<(), Vec<String>> {
     reasons.extend(server::reasons());
     if reasons.is_empty() {
         println!("loaded: {} and {}, as written down", record.kernel.path.display(), record.initramfs.path.display());
+        notes(&record);
         Ok(())
     } else {
         Err(reasons)

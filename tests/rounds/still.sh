@@ -18,6 +18,8 @@
 #   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
 #   stranger        a card that is not on the loader's list may write: nothing goes on, the card is named
+#   stuck           a card stays on the bus whatever the second Linux does: nothing goes on, the card is named,
+#                   and virtax's module was not loaded
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
 #                   what KVM offers to machines: the second Linux offers the very same
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
@@ -56,7 +58,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -69,6 +71,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   cp "$here"/still/* "$to/plant/"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
   ln -s next "$to/image/mount"
+  "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/plant/stuck-first" "$to/plant/stuck-first.c"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
   (cd "$repo" && cp -R --parents raise/install virtax/worker/storage/systemd "$to/tree/")
 
@@ -142,6 +145,7 @@ round() { # round <kind> <number>
     late) late=1500 ;;
     CONTROL-deaf) first='first-go-on-anyway' ;;
     CONTROL-cards) first='first-leave-cards' ;;
+    stuck) first='stuck' ;;
     switches)
       on '/root/still/raise processor' > "$work/usual.txt"
       again 'mitigations=off clearcpuid=avx2'

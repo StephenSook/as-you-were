@@ -12,6 +12,11 @@ case $1 in
     for first in raise-first first-*; do
       bash build.sh --first "$first" --out "$first.img" --module virtax_host.ko --add image
     done
+    # One where a card cannot be taken off the bus: another first program sees to that and then starts the usual one.
+    mkdir stuck
+    cp raise-first plant/stuck.ko stuck/
+    cp plant/stuck-first stuck/init
+    { cat raise-first.img; (cd stuck && find . -mindepth 1 | cpio -o -H newc --quiet); } > stuck.img
     modinfo -F vermagic virtax_host.ko
     ;;
   alone) # virtax's own services stay off from the next start on
