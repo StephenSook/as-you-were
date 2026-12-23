@@ -9,7 +9,8 @@
 set -euo pipefail
 lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
-parts=(cluster-lib cluster-rest storage-1 storage-2 storage-rest vm net rest)
+parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 storage-1 storage-2
+  storage-engine-1 storage-engine-2 storage-rest vm net node rest-1 rest-2)
 
 case ${1:-} in
   parts)
@@ -27,28 +28,35 @@ no_tests=$PWD/tests/ci/virtax-no-tests.txt
 skips=$PWD/tests/ci/virtax-skips.txt
 [ -f "$no_tests" ] && [ -f "$skips" ] || stop 'a list beside virtax-ignored.txt is missing'
 
-# Which part runs what of a changed crate: lines "<package> <what>", what being all, lib, not-lib or
-# shard1/shard2 (half of the library's tests). The folder decides, so that a new crate is not lost.
+# Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
+# crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
+# engine1/engine2 halves of the tests of storage's largest test program, half1/half2 every other one of
+# the cluster's programs, others is storage's programs without the largest.
+large=engine
 takes() { # takes <package> <crate folder>
   local name=$1 folder=${2#virtax/} home
   case $folder in
     cluster | cluster/*) home=cluster ;;
     worker/storage | worker/storage/*) home=storage ;;
     worker/vmm | worker/vmm/* | worker/kernel | machine | guest/*) home=vm ;;
-    worker/network | worker/network/* | fabric | fabric/* | installer | worker/bin | worker/images) home=net ;;
-    *) home=rest ;;
+    worker/network | worker/network/* | fabric | fabric/*) home=net ;;
+    installer | worker/bin | worker/images) home=node ;;
+    *) case $name in virtax | virtax-cli | virtax-client) home=rest-1 ;; *) home=rest-2 ;; esac ;;
   esac
   case $part in
-    cluster-lib) if [ "$home" = cluster ] && [ "$name" = virtax-cluster ]; then echo "$name lib"; fi ;;
-    cluster-rest)
-      if [ "$home" = cluster ]; then
-        if [ "$name" = virtax-cluster ]; then echo "$name not-lib"; else echo "$name all"; fi
+    cluster-lib-[12]) if [ "$name" = virtax-cluster ]; then echo "$name lib${part##*-}"; fi ;;
+    cluster-rest-[12])
+      if [ "$name" = virtax-cluster ]; then
+        echo "$name half${part##*-}"
+      elif [ "$home" = cluster ] && [ "$part" = cluster-rest-1 ]; then
+        echo "$name all"
       fi
       ;;
-    storage-1 | storage-2) if [ "$name" = virtax-storage ]; then echo "$name shard${part#storage-}"; fi ;;
+    storage-[12]) if [ "$name" = virtax-storage ]; then echo "$name lib${part##*-}"; fi ;;
+    storage-engine-[12]) if [ "$name" = virtax-storage ]; then echo "$name engine${part##*-}"; fi ;;
     storage-rest)
       if [ "$home" = storage ]; then
-        if [ "$name" = virtax-storage ]; then echo "$name not-lib"; else echo "$name all"; fi
+        if [ "$name" = virtax-storage ]; then echo "$name others"; else echo "$name all"; fi
       fi
       ;;
     *) if [ "$home" = "$part" ]; then echo "$name all"; fi ;;
@@ -79,11 +87,14 @@ fi
 printf 'suite %s: %s\n' "$part" "${selected[*]}"
 
 if [ "${AYW_PREPARE:-}" = 1 ]; then
-  bash "$lib/tools.sh" zig bpf-linker
+  bash "$lib/tools.sh" zig bpf-linker pebble
   sudo apt-get update -qq
   sudo apt-get install -y -qq --no-install-recommends erofs-utils > /dev/null
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
+  # The installer's tests compare a network before and after. A new address is "tentative" for a second,
+  # which fails the comparison by chance, so new namespaces here make no such check of an address.
+  sudo sysctl -qw net.core.devconf_inherit_init_net=1 net.ipv6.conf.default.accept_dad=0
   # Its machine's tests make namespaces as a plain user, which Ubuntu 24.04 refuses as it comes.
   if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
     sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
@@ -106,14 +117,39 @@ ran() { # ran <command...>: runs it, keeps what it said
   "$@" 2>&1 | tee -a "$log" || stop "suite $part: tests failed"
 }
 
-flags_but_lib() { # flags_but_lib <package>: the cargo test words for all of its targets but the library
+programs_of() { # programs_of <package>: "--bin|--test|--example name" for each of its test programs
   cargo metadata --no-deps --format-version 1 | "$python" -c '
 import json, sys
 package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1])
+found = []
 for t in package["targets"]:
     for kind in ("bin", "test", "example"):
         if t["test"] and kind in t["kind"]:
-            print("--" + kind, t["name"])' "$1"
+            found.append("--%s %s" % (kind, t["name"]))
+print("\n".join(sorted(found)))' "$1" | tr -d '\r'
+}
+
+halved() { # halved <1|2> <lines>: every other line
+  awk -v n="$1" 'NR % 2 == n % 2' <<< "$2"
+}
+
+run_half() { # run_half <package> <1|2> <cargo test words for one target>: half of its tests, by name
+  local name=$1 n=$2 all names
+  shift 2
+  all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort)
+  [ -n "$all" ] || stop "suite $part: $name $* lists no test"
+  names=$(halved "$n" "$all")
+  echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
+  # shellcheck disable=SC2086 # one word a test
+  if [ -n "$names" ]; then ran cargo test --locked --package "$name" "$@" -- --exact $names; fi
+}
+
+run_programs() { # run_programs <package> <lines of programs_of>
+  local words=()
+  [ -n "$2" ] || return 0
+  # shellcheck disable=SC2086 # two words a program
+  read -r -d '' -a words <<< "$2" || true
+  ran cargo test --locked --package "$1" "${words[@]}"
 }
 
 programs() { # programs <cargo test words...>: the test programs that these words build
@@ -191,7 +227,7 @@ has_its_tests() { # has_its_tests <package> <what ran> <count before>
   local found=$(($(counted) - $3))
   if grep -qxF "$1" "$no_tests"; then
     [ "$found" = 0 ] || stop "suite $part: $1 is in virtax-no-tests.txt but has tests"
-  elif [ "$found" = 0 ] && [ "$2" != not-lib ]; then
+  elif [ "$found" = 0 ] && [[ $2 == all || $2 == lib* ]]; then
     stop "suite $part: $1 has no test, and virtax-no-tests.txt does not name it"
   fi
 }
@@ -202,23 +238,27 @@ for line in "${selected[@]}"; do
   before=$(counted)
   case $what in
     all) ran cargo test --locked --package "$name" ;;
-    lib)
-      ran cargo test --locked --package "$name" --lib
+    lib*)
+      run_half "$name" "${what#lib}" --lib
+      # The examples in the cluster's documentation run here, storage's with its other programs.
+      if [ "$what" = lib1 ] && [ "$name" = virtax-cluster ]; then ran cargo test --locked --package "$name" --doc; fi
+      ;;
+    half*)
+      found=$(programs_of "$name")
+      run_programs "$name" "$(halved "${what#half}" "$found")"
+      ;;
+    engine*)
+      found=$(programs_of "$name")
+      if grep -qxF -- "--test $large" <<< "$found"; then
+        run_half "$name" "${what#engine}" --test "$large"
+      else
+        echo "suite $part: $name has no test program called $large"
+      fi
+      ;;
+    others)
+      found=$(programs_of "$name")
+      run_programs "$name" "$(grep -vxF -- "--test $large" <<< "$found" || true)"
       ran cargo test --locked --package "$name" --doc
-      ;;
-    not-lib)
-      mapfile -t flags < <(flags_but_lib "$name" | tr ' ' '\n')
-      if [ ${#flags[@]} -gt 0 ]; then ran cargo test --locked --package "$name" "${flags[@]}"; fi
-      # The cluster's examples in its documentation run with its library, storage's here.
-      if [ "$name" = virtax-storage ]; then ran cargo test --locked --package "$name" --doc; fi
-      ;;
-    shard*)
-      all=$(cargo test --locked --package "$name" --lib -- --list | sed -n 's/: test$//p' | LC_ALL=C sort)
-      [ -n "$all" ] || stop "suite $part: the library of $name lists no test"
-      names=$(awk -v n="${what#shard}" 'NR % 2 == n % 2' <<< "$all")
-      echo "suite $part: $(wc -l <<< "$names") of $(wc -l <<< "$all") tests of the library of $name"
-      # shellcheck disable=SC2086 # one word a test
-      if [ -n "$names" ]; then ran cargo test --locked --package "$name" --lib -- --exact $names; fi
       ;;
   esac
   has_its_tests "$name" "$what" "$before"
@@ -227,7 +267,7 @@ for line in "${selected[@]}"; do
   # A crate that runs in halves has no place for rows with root or /dev/kvm: say so, do not drop them.
   if [ "$what" != all ]; then
     [ "$root$kvm" = 00 ] || stop "suite $part: $name has tests for root or /dev/kvm and runs in parts"
-    case $what in lib | shard1) not_run=$((not_run + $(listed "$name" 'not run'))) ;; esac
+    case $what in lib1) not_run=$((not_run + $(listed "$name" 'not run'))) ;; esac
     continue
   fi
   not_run=$((not_run + $(listed "$name" 'not run')))

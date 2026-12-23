@@ -496,9 +496,16 @@ suite_group() {
   want 1 'planted' 'suite: a failing test is in one half' bash "$suite" part storage-2 "$repo"
   want 0 '2 of 4 tests' 'suite: and the other half runs its own two' bash "$suite" part storage-1 "$repo"
 
+  suite_base largest
+  mkdir -p "$repo/virtax/worker/storage/tests"
+  printf '#[test]\nfn a() {}\n#[test]\nfn b() { panic!("planted"); }\n' > "$repo/virtax/worker/storage/tests/engine.rs"
+  want 1 'planted' 'suite: a failing test in the large program is in one half of it' \
+    bash "$suite" part storage-engine-2 "$repo"
+  want 0 '0 tests passed' 'suite: and storage-rest does not run that program' bash "$suite" part storage-rest "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
-  want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest "$repo"
+  want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-2 "$repo"
   want 0 '0 changed crates' 'suite: and only in one part' bash "$suite" part net "$repo"
 
   suite_base rooted
@@ -520,11 +527,11 @@ suite_group() {
 
   suite_base empty
   : > "$repo/virtax/newplace/src/lib.rs"
-  want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest "$repo"
+  want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest-2 "$repo"
   echo planted-new >> "$repo/tests/ci/virtax-no-tests.txt"
-  want 0 '0 tests passed' 'suite: and one that it names' bash "$suite" part rest "$repo"
+  want 0 '0 tests passed' 'suite: and one that it names' bash "$suite" part rest-2 "$repo"
   printf '#[test]\nfn appeared() {}\n' > "$repo/virtax/newplace/src/lib.rs"
-  want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest "$repo"
+  want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest-2 "$repo"
 
   suite_base skip
   sed -i 's|fn rooted() {}|fn rooted() { let f = std::env::var("VIRTAX_CHECK_SKIPPED").unwrap(); std::fs::write(f, "SKIPPED rooted: planted\\n").unwrap(); }|' \
@@ -707,7 +714,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=18
+    planned=20
     suite_group
     ;;
   tools)

@@ -83,6 +83,17 @@ for tool in "$@"; do
       sudo install -m 0755 "$dir/bpf-linker" /usr/local/bin/bpf-linker
       bpf-linker --version
       ;;
+    pebble)
+      # The certificate server that virtax's own tests of certificates talk to, as virtax/setup pins it.
+      version=$(pinned pebble_version)
+      sum=$(pinned pebble_sha256)
+      dir=$(mktemp -d)
+      fetch "https://github.com/letsencrypt/pebble/releases/download/v$version/pebble-linux-amd64.tar.gz" \
+        "$sum" "$dir/pebble.tar.gz"
+      tar -xzf "$dir/pebble.tar.gz" -C "$dir"
+      sudo install -m 0755 "$dir/pebble-linux-amd64/linux/amd64/pebble" /usr/local/bin/pebble
+      pebble -version
+      ;;
     *) echo "no tool called $tool"; exit 1 ;;
   esac
 done
