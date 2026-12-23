@@ -87,7 +87,7 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
 | `callers-3` | nothing | 2,766 / 2,766 | 2 of 2 | 2 of 2 | 400 of 400 | 200 of 200 |
 | `callers-twice-1` | a second crash, 6 s after the network was back | 1,557 / 1,557, then 6,619 / 6,619 | 2 of 2 | 2 of 2 | 1,429 of 1,429 | 508 of 508 |
 | `callers-twice-2` | the same | 4,243 / 4,243, then 8,596 / 8,596 | 2 of 2 | 2 of 2 | 1,160 of 1,160 | 668 of 668 |
-| `callers-wrong-entries` | four entries that cannot be right (`first.txt`) | 1,225 / 1,225; 3 and 1 left out | 2 of 2 | 2 of 2 | 400 of 400 | 152 of 152 |
+| `callers-wrong-entries` | four entries that cannot be right (`first.txt`) | 1,119 / 1,119; 3 and 1 left out | 2 of 2 | 2 of 2 | 400 of 400 | 128 of 128 |
 | `callers-full` | 300,000 packets, each of a caller of its own, for maps with room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
 | `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
 | `callers-no-entered` | the ingress node's map `VIRTAX_ENTERED` is not read | 1,426 / none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 153 |
@@ -101,7 +101,8 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
   which the machine spoke first had been silent, and virtax itself had already dropped them before the crash, because its
   map was full: they were looked for in the list from before the crash and were not in it. That list is not kept here.
 - `callers-smaller-map`: a map that gets full drops some more by itself. 1,000 were put in and 977 were in it afterwards.
-- `callers-wrong-entries`: `compared.txt` shows that exactly the four planted entries are gone.
+- `callers-wrong-entries`: `compared.txt` shows that exactly the four planted entries are gone. This case ran
+  twice with the same outcome, and only the second run is kept.
 - Resets and ICMP errors of the server: none, but three in `callers-full`. One came before the program that carries the
   packets was started again. Two came at the end of the test, to the two connections that virtax had dropped.
 - The tap had another number in the second Linux than before the crash in each round (`index of`), but in `callers-1`.
@@ -122,5 +123,5 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
 | 20:24:05 | callers, `VIRTAX_ENTERED` missing | Sockets of the run before still held a port, so the program with both ends did not start. |
 | 20:29:23 | callers, two crashes | The rig gave the third Linux the kernel line of the second one, with the address of the first dead kernel in it. `raise-net` found that what it knew was of another start, and read nothing. |
 | 20:35:53 | callers, 200,000 entries | The program with both ends did not write down the last TCP connections. |
-| 20:39:30 | callers, full maps | New connections were opened until the crash, so nobody can say which ones virtax itself had dropped. Repeated as `callers-full`. |
+| 20:39:30 | callers, full maps | New connections were opened until the crash, so it cannot be told which ones virtax itself had dropped. Repeated as `callers-full`. |
 | 20:57:37 | callers, smaller map | Only 947 connections were there, and all of them had a place. |

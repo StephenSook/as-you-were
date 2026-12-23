@@ -1,11 +1,11 @@
 ended the monitor of virtax-xac7e4fa
 cable virtax-xac7e4fa
-index of virtax-xac7e4fa: 7
-{"taken":"/root/known.json","taps":2,"us":507348}
-[[{"name":"VIRTAX_FLOWS","id":44,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":48,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":65,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":63,"key":16,"value":16,"most":65536}],[{"name":"VIRTAX_ENTERED","id":75,"key":16,"value":8,"most":262144},{"name":"VIRTAX_FLOWS","id":10,"key":16,"value":4,"most":262144}]]
+index of virtax-xac7e4fa: 8
+{"taken":"/root/known.json","taps":2,"us":490649}
+[[{"name":"VIRTAX_FLOWS","id":41,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":68,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":70,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":64,"key":16,"value":16,"most":65536}],[{"name":"VIRTAX_ENTERED","id":72,"key":16,"value":8,"most":262144},{"name":"VIRTAX_FLOWS","id":33,"key":16,"value":4,"most":262144}]]
 PLANTED of a machine that is not here: VIRTAX_FLOWS 0a400909c0a85d0c1f90000706000000 0afffffa
-PLANTED by a port that nobody can reach: VIRTAX_FLOWS 0a400002c0a85d0c0016000706000000 0afffffa
+PLANTED by a port that is not public: VIRTAX_FLOWS 0a400002c0a85d0c0016000706000000 0afffffa
 PLANTED back through no node: VIRTAX_FLOWS 0a400002c0a85d0c1f90000706000000 c0000263
 PLANTED in by another port: VIRTAX_ENTERED 0a400002c0a85d0c1f90000706000000 c0a85d0b78a90000
-entries virtax-net VIRTAX_FLOWS 1228
-entries virtax-ingress VIRTAX_ENTERED 1226
+entries virtax-net VIRTAX_FLOWS 1122
+entries virtax-ingress VIRTAX_ENTERED 1120
