@@ -68,7 +68,7 @@ What can go wrong is always the status of one of these calls, never an exit code
 
 `Keep` and `Prepare` change nothing in the machine's directory. So when `Prepare` was refused for something that was not there yet, the calls can be made again with a new monitor and the same `exits`. A refused `Restore` is final: what it had done until then is not taken back, and a second try after it is not tested. Once `Restore` has answered `Busy`, the same `exits` must never be used again: the machine is further by then.
 
-The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT, within 6 seconds; 1 when it could not listen or its server failed; 2 for a wrong command line. A machine that switches itself off does not end its monitor. The other way round it does: SIGTERM for a monitor whose machine runs ends the machine and takes its kept directory away, as a stop by the worker does.
+The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT, within 6 seconds; 1 when it could not listen or its server failed; 2 for a wrong command line. A machine that switches itself off does not end its monitor. The other way round it does: SIGTERM for a monitor whose machine runs ends the machine and takes its kept directory away, as a stop by the worker does. <!-- not a result: a time limit in the monitor -->
 
 ## Whether a running machine is protected
 
@@ -79,7 +79,7 @@ message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 wr
 
 `Keeping.Protection{}` answers the same from the monitor. The machine is protected when `lacks` is empty, and only then. Otherwise each entry is one reason, the ones `load` with `After::Panic` would give at this moment. `processors` counts the machine's processors, also those that are not switched on, and `written` how many of them the host module writes down. It is 0 or all of them: a machine with one processor missing cannot go on. `order` holds both numbers. `started` is when this monitor had the machine ready to run, and `since` when the last reason went away, in milliseconds since 1970 by the server's clock. `since` is 0 while `lacks` is not empty, so `since - started` is how long the machine ran without protection after its start, and `since` moves when it lost its protection later and got it back. A machine that comes back starts anew in both. Both answers read what is written, not what the monitor remembers. `Refused::Nothing` means that no machine is kept in the directory.
 
-A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing.
+A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing. <!-- not a result: how often the monitor asks -->
 
 ## Machines of a worker
 
