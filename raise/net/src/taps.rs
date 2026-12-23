@@ -223,7 +223,7 @@ fn node(
     mut flows: Flows,
 ) -> Result<(Steps, Result<NoRoom, String>), String> {
     let mut watch = Watch::new(name);
-    let mut network = Network::open(settings(node, pins)?).map_err(|error| error.to_string())?;
+    let mut network = Network::open_in_haste(settings(node, pins)?).map_err(|error| error.to_string())?;
     watch.done("opened");
     let mut numbers = Vec::new();
     for tap in taps {
