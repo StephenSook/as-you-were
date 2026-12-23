@@ -12,6 +12,7 @@ parts=(
   'check doors-back' 'check doors-all3' 'check doors-keep' 'check log-turns' 'check log-story'
   'check log-al'
   'twins doors-two' 'twins doors-three-image' 'twins doors-three-resend' 'twins doors-three-no'
+  'twins doors-three-one'
   'twins doors-ident' 'twins doors-late' 'twins doors-back'
   'twins log-turns' 'twins log-story' 'twins log-allback'
 )

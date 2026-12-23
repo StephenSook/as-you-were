@@ -32,7 +32,7 @@ free_gb() { df -BG --output=avail "$STATES" | tail -1 | tr -dc '0-9'; }
 
 rules() {
   case $1 in
-    doors-*) echo 'INVARIANTS OneOwner SafeAnswer Once AtMostTwice NoLateEffect Whole Kept' ;;
+    doors-*) echo 'INVARIANTS OneOwner SafeAnswer Once AtMostTwice NoLateEffect Whole Kept NoReset' ;;
     log-*)   echo 'INVARIANTS Safe CutKeeps' ;;
   esac
 }
