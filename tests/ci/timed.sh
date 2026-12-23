@@ -12,7 +12,7 @@ sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0 net.core.devconf_inherit_i
 (cd virtax/worker/ebpf && rustup toolchain install)
 (cd virtax/worker/images && GOTOOLCHAIN=local go mod download)
 VIRTAX_KERNEL_HEADERS=$(bash "$lib/headers.sh")
-export VIRTAX_KERNEL_HEADERS CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=$PWD/target-ab
+export VIRTAX_KERNEL_HEADERS CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 case $1 in
   six) name=a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes ;;
   undone) name=a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held ;;
@@ -23,9 +23,12 @@ esac
 here=$PWD
 mkdir -p out
 declare -A at=([base]=$here/base/virtax [ours]=$here/virtax) passed=([base]=0 [ours]=0)
+# A target folder for each: cargo names what it builds by the path below the workspace, so two trees in one folder take
+# each other's crates for their own.
 for which in base ours; do
-  (cd "${at[$which]}" && cargo test --locked -p virtax-worker --bin virtax-worker --no-run) || exit 1
+  (cd "${at[$which]}" && CARGO_TARGET_DIR=$here/target-$which cargo test --locked -p virtax-worker --bin virtax-worker --no-run) || exit 1
 done
+df -h . | tail -1
 times=15
 for i in $(seq 1 "$times"); do
   order="base ours"
@@ -33,7 +36,7 @@ for i in $(seq 1 "$times"); do
   for which in $order; do
     log=$here/out/$which-$i.txt
     s=$(date +%s)
-    if (cd "${at[$which]}" && cargo test --locked -p virtax-worker --bin virtax-worker -- --nocapture "$name") > "$log" 2>&1 &&
+    if (cd "${at[$which]}" && CARGO_TARGET_DIR=$here/target-$which cargo test --locked -p virtax-worker --bin virtax-worker -- --nocapture "$name") > "$log" 2>&1 &&
       grep -q "test result: ok. 1 passed" "$log"; then passed[$which]=$((passed[$which] + 1)); r=ok; else r=FAILED; fi
     echo "  $1 $2 $which run $i: $r, $(($(date +%s) - s)) s, $(grep -c 'the move is called off' "$log") called off, load $(cut -d' ' -f1 /proc/loadavg)"
   done
