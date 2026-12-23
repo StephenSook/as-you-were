@@ -47,14 +47,14 @@ export const word: Record<Step | 'start', string> = {
 const LEAD_MS = 2000
 
 // The part of the run that the stage plays: by itself from `lead` up to the crash, and after the press from `from` to `to`.
-export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number } {
+export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number } {
   const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
   const panic = run.events.find((e) => e.step === 'panic')!.t_ms
   const from = Math.min(run.samples[at - 1]![0], panic)
   const lead = Math.max(run.samples[0]![0], from - LEAD_MS)
   const to = Math.max(run.events.at(-1)!.t_ms, Math.min(run.samples.at(-1)![0], run.samples[at]![0] + 5000))
   const countAt = (time: number) => run.samples.findLast(([t]) => t <= time)![1]
-  return { lead, from, to, first: countAt(lead), standing: countAt(from) }
+  return { lead, from, to, first: countAt(lead), standing: countAt(from), before: run.samples[at - 1]![1], after: run.samples[at]![1] }
 }
 
 const faces = (names: string[], inner = ''): string => names.map((n) => `<i class="face ${n}">${n === 'front' ? inner : ''}</i>`).join('')
@@ -77,6 +77,7 @@ ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">As You Were</p>
 <h1>${headline(run.servers)}</h1>
 <p class="count" aria-hidden="true">${shown(span(run).first)}</p>
+<p class="heard">Count before the crash: ${shown(span(run).before)}. First count after: ${shown(span(run).after)}.</p>
 <ol class="servers" data-servers="${run.servers}">
 ${Array.from({ length: run.servers }, (_, i) => server(i + 1)).join('\n')}
 </ol>

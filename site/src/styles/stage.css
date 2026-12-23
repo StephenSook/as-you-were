@@ -392,6 +392,8 @@ html:not(.js) .crash,
   font: var(--type-label) var(--type-text);
 }
 
+/* For someone who does not see the number count: the two numbers that matter, said once. */
+.heard,
 .said {
   position: absolute;
   width: 1px;
