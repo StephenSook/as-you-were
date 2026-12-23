@@ -62,12 +62,12 @@ say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
 
 build() { # build <folder>: what the server gets, made from this tree. What is made for a kernel is made in the server.
   local to=$1 cargo=${CARGO:-cargo} release control
-  mkdir -p "$to/plant" "$to/image" "$to/install" "$to/kernel"
+  mkdir -p "$to/plant" "$to/image" "$to/tree" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
   ln -s next "$to/image/mount"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
-  cp "$repo"/raise/install/* "$to/install/"
+  (cd "$repo" && cp -R --parents raise/install virtax/worker/storage/systemd "$to/tree/")
 
   if [ -n "${HOST_MODULE:-}" ]; then
     cp "$HOST_MODULE" "$to/kernel/virtax_host.ko"
@@ -113,12 +113,12 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
-  tar -C "$work" -c install server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
+  tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
     first-leave-cards first-move-root | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
-  on "bash /root/still/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
+  on "bash /root/still/tree/raise/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
   # What this test loads has to be the only thing that uses the module and the kept memory.
   on 'bash /root/still/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The installer in a virtual server: the boot settings, the kept disk after a restart, a second
-# call that changes nothing, and every case in which it must keep its hands off.
+# The installer in a virtual server: the boot settings, the kept disk after a restart, virtax's services with their
+# folders on it, a second call that changes nothing, every case in which it must keep its hands off, and the way back.
 # Usage: install.sh [number of the virtual server]
 # HOST_MODULE names the kernel module of this tree (virtax_host.ko, made in virtax/worker/kernel).
 set -uo pipefail
@@ -35,9 +35,24 @@ state() {
   # shellcheck disable=SC2016 # it runs over there
   on 'sudo find /etc/default/grub /etc/default/grub.d /etc/udev/rules.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
 }
-put() { tar c -C raise/install . | bash "$server" ssh "$n" 'rm -rf raise-install && mkdir raise-install && tar x -C raise-install'; }
-install() { on "sudo bash raise-install/install.sh $1 2>&1"; }
+put() { tar c raise/install virtax/worker/storage/systemd | bash "$server" ssh "$n" 'rm -rf tree && mkdir tree && tar x -C tree'; }
+install() { on "sudo bash tree/raise/install/install.sh $1 2>&1"; }
 areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
+# The words with which a service of virtax runs that have to do with what is kept.
+words() { on "echo \$(tr '\\0' '\\n' < /proc/\$(systemctl show --property MainPID --value virtax-$1)/environ | grep -E '^VIRTAX_(KEEP|RAISED|STORAGE)_' | sort) ."; }
+# The cluster counts a server as alive for a while after its services have gone, so these are asked too.
+alive() {
+  # shellcheck disable=SC2016 # it runs over there
+  on 'for _ in $(seq 120); do [ "$(systemctl is-active virtax-storage virtax-worker | xargs)" != "active active" ] || exit 0; sleep 0.5; done; exit 1' &&
+    bash "$server" wait "$n" > /dev/null 2>&1 && echo yes || echo no
+}
+# What a server is after a start, for the comparison of before and after us.
+whole() {
+  # shellcheck disable=SC2016 # it runs over there
+  on 'cat /proc/cmdline; findmnt -rno TARGET,SOURCE,FSTYPE | sed "s/net:.[0-9]*.//" | sort; systemctl list-unit-files --no-legend --no-pager | grep -vw transient | sort
+    cut -d" " -f1 /proc/modules | sort; cd /etc; find default modprobe.d udev/rules.d systemd/system ! -type d -printf "%p %l\n" | sort
+    find default modprobe.d udev/rules.d systemd/system /boot/grub/grub.cfg -type f -print0 | sort -z | xargs -0 sha256sum'
+}
 
 reach
 put
@@ -46,8 +61,9 @@ on 'sudo sh -c "apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get instal
 restart
 check 'the dump tool has its own second Linux loaded' '1 1' \
   "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
+usual=$(whole)
 echo '== needs'
-out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+out=$(on 'sudo bash tree/raise/install/preflight.sh --region 1 --keep 1 --second 512')
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
 check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
@@ -57,7 +73,7 @@ echo '== refusals before anything is written'
 before=$(state)
 check 'the comparison sees the files' yes "$([ "${before%% *}" -ge 10 ] && echo yes || echo "$before")"
 for script in preflight install; do
-  out=$(on "sudo timeout 10 bash raise-install/$script.sh --region 1 --keep 1 --second 2>&1"); rc=$?
+  out=$(on "sudo timeout 10 bash tree/raise/install/$script.sh --region 1 --keep 1 --second 2>&1"); rc=$?
   check "$script: a size without its number is refused" "$([ $script = preflight ] && echo 2 || echo 1) 1" \
     "$rc $(grep -c '^usage: preflight.sh' <<< "$out")"
 done
@@ -85,6 +101,14 @@ check 'a second call before the restart' 0 $rc
 check 'it still asks for the restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
 check 'and changes nothing' "$one" "$(state)"
 
+# One that runs already goes on, and the next start of it needs the kept disk.
+check 'virtax runs on until the restart' yes "$(alive)"
+out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
+check 'as services without the folders, which are named' '1 2' "$rc $(grep -cE '^NOT PROTECTED: virtax-(storage|worker).service was started without /keep' <<< "$out")"
+out=$(on 'mv tree/virtax virtax-away; sudo bash tree/raise/install/install.sh --region 1 --keep 1 --second 512 2>&1; echo "ended with $?"; mv virtax-away tree/virtax')
+check 'half a copy of the repository is refused' '1 1' "$(grep -c 'keep.conf is missing' <<< "$out") $(grep -cx 'ended with 1' <<< "$out")"
+check 'and nothing is changed' "$one" "$(state)"
+
 echo '== after the restart'
 restart
 region=$(areas REGION_AT) keep=$(areas KEEP_AT) id=$(areas KEEP_ID)
@@ -101,6 +125,11 @@ check 'no service failed' 0 "$(on 'systemctl --failed --no-legend' | wc -l)"
 # systemd leaves out one part of a circle, and not always the same one. So the circle counts, not what was left out.
 check 'no unit waits for itself in a circle' '0 1' \
   "$(on 'sudo journalctl -b -o cat | grep -c "ordering cycle"; sudo journalctl -b -o cat | grep -c "Finished raise-keep"' | xargs)"
+check "virtax's storage server has its folder there" 'VIRTAX_KEEP_STORAGE=/keep/storage VIRTAX_STORAGE_TAKES_OVER=1 .' "$(words storage)"
+check 'and so has its worker, which hands them on to each monitor' \
+  'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"
+check 'nobody but root gets into them' '700 700 700' "$(on 'stat -c %a /keep/storage /keep/machines /keep/worker' | xargs)"
+check 'virtax runs' yes "$(alive)"
 on 'echo here | sudo tee /keep/mark > /dev/null'
 two=$(state)
 out=$(install '--region 1 --keep 1 --second 512'); rc=$?
@@ -112,11 +141,24 @@ out=$(install '--region 1 --keep 2 --second 512'); rc=$?
 check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
 check 'and nothing is changed' "$two" "$(state)"
 
+echo '== services that lost our files'
+on 'rm /etc/systemd/system/virtax-storage.service.d/keep.conf; systemctl daemon-reload; systemctl restart virtax-storage'
+check 'virtax runs without them, as if we were not there' '. yes' "$(words storage) $(alive)"
+out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
+check 'and the one without its folder is named' '1 1' "$rc $(grep -c '^NOT PROTECTED: virtax-storage.service was started without /keep' <<< "$out")"
+check 'nothing else is' 1 "$(wc -l <<< "$out")"
+out=$(install '--region 1 --keep 1 --second 512'); rc=$?
+check 'a further installation says so too' '1 1' "$rc $(grep -c '^NOT PROTECTED: virtax-storage.service' <<< "$out")"
+check 'and puts the file back' "$(sha256sum < virtax/worker/storage/systemd/keep.conf)" \
+  "$(on 'sha256sum < /etc/systemd/system/virtax-storage.service.d/keep.conf')"
+on 'systemctl restart virtax-storage'
+check 'after a restart of it all is as it was' '0 yes' "$(on 'bash /usr/lib/raise/kept.sh check' > /dev/null; echo $?) $(alive)"
+
 echo '== a place that is smaller than asked'
 on "sudo sh -c 'echo $((256 << 20)) > /sys/kernel/kexec_crash_size'"
 out=$(install '--region 1 --keep 1 --second 512'); rc=$?
 check 'the installer names both sizes' '1 1' "$rc $(grep -c '^FAIL  its place .*512 MiB .* 256 MiB (crashkernel=512M)' <<< "$out")"
-out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+out=$(on 'sudo bash tree/raise/install/preflight.sh --region 1 --keep 1 --second 512')
 check 'and so does the list of needs' '1 failures: 1' "$(grep -c '^FAIL  its place .*512 MiB .* 256 MiB' <<< "$out") $(tail -1 <<< "$out")"
 restart
 check 'the next start has the whole place again' $((512 << 20)) "$(on 'cat /sys/kernel/kexec_crash_size')"
@@ -130,16 +172,16 @@ check 'and the check agrees' '0 0' "$rc ${#out}"
 on 'sudo systemctl unmask --quiet kdump-tools.service'
 out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
 check 'one that is switched on again is named' '1 NOT PROTECTED: kdump-tools.service' "$rc $(cut -d' ' -f1-3 <<< "$out")"
-out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+out=$(on 'sudo bash tree/raise/install/preflight.sh --region 1 --keep 1 --second 512')
 check 'the list of needs has it too' '1 failures: 1' "$(grep -c '^FAIL  crash dumps' <<< "$out") $(tail -1 <<< "$out")"
 install '--region 1 --keep 1 --second 512' > /dev/null
 check 'a further installation switches it off again' masked "$(on 'systemctl is-enabled kdump-tools.service')"
 
 echo '== the kernel module that starts with the server'
-# In the place of the one that virtax has installed. Nothing here loads it or gives it a word: that is up to the
-# start of the server and to the file that the installer wrote.
+# In the place of the one that virtax has installed, until the end of this part: the published virtax does not run on it.
+# Nothing here loads it or gives it a word: that is up to the start of the server and to the file that the installer wrote.
 file=$(on 'modinfo -n virtax_host')
-bash "$server" ssh "$n" "cat > /root/ours.ko; case $file in *.zst) zstd -qf /root/ours.ko -o $file ;; *.ko) cp /root/ours.ko $file ;; esac; depmod" < "$module"
+bash "$server" ssh "$n" "cp -p $file /root/theirs; cat > /root/ours.ko; case $file in *.zst) zstd -qf /root/ours.ko -o $file ;; *.ko) cp /root/ours.ko $file ;; esac; depmod" < "$module"
 ours=$(modinfo -F srcversion "$module")
 running() { on "cd /sys/module/virtax_host && cat srcversion parameters/keep_state parameters/still_watched && grep -q . parameters/still && printf '%#x %#x\n' \$(cat parameters/keep_at parameters/keep_size)" 2>&1 | xargs; }
 restart
@@ -150,6 +192,7 @@ restart
 check 'with a wrong word in the file it has none, and says so' 1 "$(running | grep -c "^$ours .*are not used: .* 0")"
 install '--region 1 --keep 1 --second 512' > /dev/null
 check 'a further installation puts the word right' 1 "$(on "grep -c ' keep_at=$region ' /etc/modprobe.d/raise.conf")"
+on "cp -p /root/theirs $file; depmod"
 
 echo '== a warm restart keeps the file system'
 restart
@@ -157,7 +200,9 @@ check 'the same file system' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,U
 check 'the mark is still there' here "$(on 'cat /keep/mark')"
 
 echo '== devices that are not ours'
-on 'sudo umount /keep; sudo mke2fs -q -F -t ext4 -b 4096 -U 11111111-2222-3333-4444-555555555555 /dev/pmem0; sync'
+unused='systemctl stop virtax-worker virtax-storage; umount /keep'
+on "$unused"
+on 'sudo mke2fs -q -F -t ext4 -b 4096 -U 11111111-2222-3333-4444-555555555555 /dev/pmem0; sync'
 other=$(on 'sudo sha256sum /dev/pmem0')
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'a file system with another id is refused' 1 $rc
@@ -180,11 +225,12 @@ on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
 echo '== lost memory'
 restart
 check 'an empty kept disk is made again with the same id' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
-check 'and it is empty' 'lost+found' "$(on 'sudo ls -A /keep')"
+check 'nothing is in it but the empty folders for virtax' '0 yes' "$(on 'find /keep -type f | wc -l') $(alive)"
 
 echo '== a kept disk of ours that is damaged'
 sums() { on 'sudo sha256sum /dev/pmem0'; }
-on 'echo here | sudo tee /keep/mark > /dev/null; sudo umount /keep; sudo dd if=/dev/urandom of=/dev/pmem0 bs=4096 seek=1 count=20000 conv=notrunc status=none'
+on "echo here > /keep/mark; $unused"
+on 'sudo dd if=/dev/urandom of=/dev/pmem0 bs=4096 seek=1 count=20000 conv=notrunc status=none'
 on 'sudo cp --sparse=always /dev/pmem0 /var/tmp/before'
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'it is refused, with the reason and the way out' '1 1 1' \
@@ -204,10 +250,37 @@ check 'and it is untouched' "$bad" "$(sums)"
 restart
 check 'the server starts all the same, without /keep' '0 1' "$(on 'mountpoint -q /keep && echo 1 || echo 0; systemctl is-failed --quiet raise-keep && echo 1' | xargs)"
 check 'and it is still untouched' "$bad" "$(sums)"
-on 'sudo bash /usr/lib/raise/keep.sh new && sudo systemctl restart raise-keep.service keep.mount' > /dev/null
+# It may say which machines must not be started again.
+check 'no part of virtax runs that could start a machine, and it says why' 'inactive inactive yes' \
+  "$(on 'systemctl is-active virtax-storage virtax-worker; journalctl -b -o cat -u raise-keep | grep -qx "No machine starts on this server while /keep is not there." && echo yes' | xargs)"
+on 'sudo bash /usr/lib/raise/keep.sh new && sudo systemctl start virtax-storage virtax-worker' > /dev/null
 check 'a person may throw it away' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
+check 'then virtax runs' yes "$(alive)"
 out=$(on 'sudo bash /usr/lib/raise/keep.sh new 2>&1'); rc=$?
 check 'but not while it is in use' '1 1' "$rc $(grep -c 'umount /keep first' <<< "$out")"
+
+echo '== the way back'
+remove() { on 'sudo bash tree/raise/install/remove.sh 2>&1'; }
+one=$(state)
+on 'touch /keep/worker/m-1.json'
+out=$(remove); rc=$?
+check 'not while a machine waits for a person' '1 1' "$rc $(grep -c 'wait for a person: m-1 ' <<< "$out")"
+check 'and nothing is changed' "$one" "$(state)"
+on 'rm /keep/worker/m-1.json'
+on "echo '# of somebody else' > /etc/systemd/system/virtax-worker.service.d/other.conf"
+out=$(remove); rc=$?
+echo "$out"
+check 'removal' '0 1' "$rc $(grep -c 'Restart this server now' <<< "$out")"
+check 'a file of somebody else stays' 1 "$(on 'ls /etc/systemd/system/virtax-worker.service.d' | grep -cx other.conf)"
+on 'rm /etc/systemd/system/virtax-worker.service.d/other.conf'
+restart
+check 'the server is alive' yes "$(alive)"
+on 'timeout 120 systemctl is-system-running --wait' > /dev/null
+check 'settings, mounts, units and drivers are those from before' none "$(diff <(cat <<< "$usual") <(whole) || true; echo none)"
+check 'the dump tool has its own second Linux again' '1 1' \
+  "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
+out=$(remove); rc=$?
+check 'a further call finds nothing' '0 1' "$rc $(grep -c 'Nothing of ours is installed' <<< "$out")"
 
 echo "install: $passed ok, $failed failed"
 [ "$failed" = 0 ]
