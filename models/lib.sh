@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Shared by check.sh and twins.sh: the bounds of every search, and how a run of
+# the model checker is read. Sourced, not run.
+#
+# TLA_JAR   the TLC jar (tla2tools.jar). Its hash is pinned below.
+# STATES    where TLC keeps its states and its output (default: a new temp folder)
+# WORKERS   threads of one search (default 4)
+# HEAP      Java heap of one search (default 8g)
+# LIMIT     seconds one search may take (default 900). A search that is cut off
+#           is INCOMPLETE. It is never a pass.
+
+set -uo pipefail
+
+JAR_SHA256=b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+WORKERS=${WORKERS:-4}
+HEAP=${HEAP:-8g}
+LIMIT=${LIMIT:-900}
+
+setup() {
+  [ -n "${TLA_JAR:-}" ] || { echo "set TLA_JAR to tla2tools.jar"; exit 2; }
+  [ -s "$TLA_JAR" ] || { echo "TLA_JAR is not a file"; exit 2; }
+  local sum
+  sum=$(sha256sum "$TLA_JAR" | cut -d' ' -f1)
+  [ "$sum" = "$JAR_SHA256" ] || { echo "the TLC jar is not the pinned one: $sum"; exit 2; }
+  STATES=${STATES:-$(mktemp -d)}
+  mkdir -p "$STATES"
+}
+
+# The bounds. One name, one set of numbers, used by both scripts, so that a
+# broken version is always tried inside bounds that the right version passed.
+#   Doors:   MaxEpoch MaxAns Raw MaxFail MaxLate Mode
+#   OneWay2: MaxTerm MaxLog MaxFail Late Constraint
+bounds() {
+  case $1 in
+    doors-two)     echo '2 2 {2} 1 0 strict' ;;
+    doors-three)   echo '3 1 {1} 1 0 strict' ;;
+    doors-late)    echo '2 0 {} 0 1 strict' ;;
+    doors-loss)    echo '2 1 {1} 2 0 strict' ;;
+    doors-keep)    echo '2 2 {} 0 0 keep' ;;
+    log-turns)     echo '3 2 0 TRUE Turns' ;;
+    log-story)     echo '3 3 2 TRUE Story' ;;
+    log-allback)   echo '2 2 4 TRUE AllBack' ;;
+    log-alone)     echo '2 2 2 FALSE Alone' ;;
+    *) echo "no bounds named $1" >&2; exit 2 ;;
+  esac
+}
+
+covers() {
+  case $1 in
+    doors-two)   echo 'one machine, the first Linux, both doors racing for ONE new owner number; 2 answers (the second without identity); one memory may be lost at any time; every order of every step, a crash or hang at every point' ;;
+    doors-three) echo 'the same with TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; one memory may be lost at any time' ;;
+    doors-late)  echo 'the votes alone (no answer, no save) with one write that lands late after its writer went on over a new connection; no memory lost' ;;
+    doors-loss)  echo 'both doors racing for one new owner number while up to TWO memories are lost at any time; 1 answer, without identity' ;;
+    doors-keep)  echo 'a keep machine: its own second Linux takes it without a vote, the neighbour never does; 2 answers' ;;
+    log-turns)   echo 'control log, 3 terms, 2 entries, NO failure, servers a and c lead in turn, b only lends its memory; here a lane must be cut' ;;
+    log-story)   echo 'control log, 3 terms, 3 entries, 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads' ;;
+    log-allback) echo 'control log, 2 terms, 2 entries, 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power' ;;
+    log-alone)   echo 'control log, 2 terms, 2 entries, 2 failures, ONE story: a leads, a and b crash, c goes on alone' ;;
+  esac
+}
+
+# cfg <name> <bounds name> <V> <lines to check...>: writes $STATES/<name>/run.cfg
+cfg() {
+  local name=$1 b=$2 v=$3
+  shift 3
+  mkdir -p "$STATES/$name"
+  # shellcheck disable=SC2046 # the bounds are words
+  set -- $(bounds "$b") -- "$@"
+  {
+    echo 'SPECIFICATION Spec'
+    echo 'CONSTANTS'
+    case $b in
+      doors-*)
+        printf ' m1 = m1\n m2 = m2\n m3 = m3\n Mem = {m1, m2, m3}\n'
+        printf ' MaxEpoch = %s\n MaxAns = %s\n Raw = %s\n MaxFail = %s\n MaxLate = %s\n Mode = "%s"\n' "$1" "$2" "$3" "$4" "$5" "$6"
+        printf ' V = "%s"\nSYMMETRY Symm\nVIEW View\n' "$v"
+        shift 7 ;;
+      log-*)
+        printf ' None = None\n Server = {"a", "b", "c"}\n'
+        printf ' MaxTerm = %s\n MaxLog = %s\n MaxFail = %s\n Late = %s\n V = "%s"\nCONSTRAINT %s\n' "$1" "$2" "$3" "$4" "$v" "$5"
+        shift 6 ;;
+    esac
+    echo 'CHECK_DEADLOCK FALSE'
+    printf '%s\n' "$@"
+  } > "$STATES/$name/run.cfg"
+}
+
+# run <name> <module>: one search. Sets rc, secs, made, distinct, left, depth.
+# shellcheck disable=SC2034 # read by the scripts that source this file
+run() {
+  local name=$1 module=$2 t0 line
+  t0=$(date +%s)
+  rc=0
+  (cd "$here" && timeout "$LIMIT" java -XX:+UseParallelGC "-Xmx$HEAP" -cp "$TLA_JAR" tlc2.TLC \
+    -noGenerateSpecTE -workers "$WORKERS" -metadir "$STATES/$name/meta" \
+    -config "$STATES/$name/run.cfg" "$module.tla" > "$STATES/$name/out.txt" 2>&1) || rc=$?
+  secs=$(( $(date +%s) - t0 ))
+  rm -rf "$STATES/$name/meta"
+  # TLC prints this line once, at the end of a search that it was not cut off in.
+  line=$(grep -E '^[0-9]+ states generated, [0-9]+ distinct states found, [0-9]+ states left on queue\.$' "$STATES/$name/out.txt" | tail -1)
+  made=$(cut -d' ' -f1 <<< "$line")
+  distinct=$(cut -d' ' -f4 <<< "$line")
+  left=$(cut -d' ' -f8 <<< "$line")
+  depth=$(grep -oE 'depth of the complete state graph search is [0-9]+' "$STATES/$name/out.txt" | grep -oE '[0-9]+$' || true)
+}
+
+# The right version: no error, a positive number of states, an empty queue.
+verdict_clean() {
+  local name=$1
+  if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then echo INCOMPLETE; return; fi
+  if [ "$rc" = 0 ] && grep -q '^Model checking completed. No error has been found.$' "$STATES/$name/out.txt" \
+     && [ "${distinct:-0}" -gt 0 ] && [ "${left:-1}" = 0 ]; then echo PASS; return; fi
+  echo FAIL
+}
+
+# A broken version, or a state that must be reachable: TLC names the rule and
+# gives the steps that break it.
+verdict_broken() {
+  local name=$1 rule=$2 steps
+  if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then echo INCOMPLETE; return; fi
+  steps=$(grep -c '^State [0-9]*: ' "$STATES/$name/out.txt" || true)
+  if { [ "$rc" = 12 ] || [ "$rc" = 13 ]; } && grep -qE "^Error: (Invariant|Action property) $rule is violated\.$" "$STATES/$name/out.txt" && [ "$steps" -ge 2 ]; then
+    echo "CAUGHT $steps"; return
+  fi
+  echo 'NOT-CAUGHT 0'
+}
