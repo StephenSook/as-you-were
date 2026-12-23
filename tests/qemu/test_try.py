@@ -42,7 +42,7 @@ class Doctor(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
         self.assertIn("qemu-system-x86_64 is not installed", run.stdout)
         self.assertIn("jq is not installed", run.stdout)
-        lines = [x for x in run.stdout.splitlines() if x.startswith("  sudo ")]
+        lines = [x for x in run.stdout.splitlines() if "apt-get install" in x]
         self.assertEqual(len(lines), 1)
         self.assertIn("apt-get install -y qemu-system-x86 jq", lines[0])
 
@@ -69,28 +69,75 @@ class Doctor(unittest.TestCase):
         self.assertIn("KVM runs no virtual processor", report.missing[0])
         self.assertIsNone(report.repair())
 
-    def test_a_user_who_may_not_open_it(self):
-        run = subprocess.run(["setpriv", "--reuid", "65534", "--regid", "65534", "--clear-groups", "python3", "-I", "-c",
-                              f"import sys; sys.dont_write_bytecode = True; sys.path.insert(0, {str(self.copy())!r}); import doctor\n"
-                              "r = doctor.Report(); doctor.virtual_processor(r); print(r.missing, r.repair())"],
-                             capture_output=True, text=True)
-        self.assertRegex(run.stdout, r"may not open /dev/kvm.*usermod -aG kvm ", run.stderr)
-
-    def copy(self):
-        """The two files where another user can read them."""
+    def seen_by_a_stranger(self, group, mode, name="stranger"):
+        """What doctor says to a user without any right here about a device of this group and mode."""
+        device = self.folder / "device"
+        device.touch()
+        shutil.chown(device, "root", group)
+        device.chmod(mode)
         self.folder.chmod(0o755)
-        for name in ("doctor.py", "kvm.py"):
-            shutil.copy(HERE / name, self.folder)
-        return self.folder
+        for file in ("doctor.py", "kvm.py", "elsewhere.txt"):
+            shutil.copy(HERE / file, self.folder)
+        program = ("import sys, types; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import doctor\n"
+                   "doctor.pwd.getpwuid = lambda uid: types.SimpleNamespace(pw_name=sys.argv[3])\n"
+                   "report = doctor.Report(); doctor.virtual_processor(report, sys.argv[2]); doctor.show(report)")
+        run = subprocess.run(["setpriv", "--reuid", "65534", "--regid", "65534", "--clear-groups", "python3", "-I", "-c", program,
+                              str(self.folder), str(device), name], capture_output=True, text=True)
+        self.assertIn("stranger may not open" if name == "stranger" else "may not open", run.stdout, run.stderr)
+        return run.stdout
+
+    def test_the_group_kvm_is_offered(self):
+        self.assertRegex(self.seen_by_a_stranger("kvm", 0o660), r"(?m)^  sudo .*usermod -aG kvm ")
+
+    def test_no_other_group_is_offered(self):
+        for group, mode in (("root", 0o660), ("disk", 0o660), ("kvm", 0o600), ("kvm", 0o640)):
+            said = self.seen_by_a_stranger(group, mode)
+            self.assertNotIn("sudo", said, f"{group} {mode:o}")
+            self.assertNotIn("usermod", said, f"{group} {mode:o}")
+
+    def test_a_name_with_a_quote_stays_a_name(self):
+        name = f"o'; touch {self.folder}/broken; '"
+        line = next(x for x in self.seen_by_a_stranger("kvm", 0o660, name).splitlines() if x.startswith("  sudo "))
+        (self.folder / "sudo").write_text(f"#!/bin/sh\nfor word; do printf '%s\\n' \"$word\" >> {self.folder}/words; done\n")
+        (self.folder / "sudo").chmod(0o755)
+        subprocess.run(["sh", "-c", line], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}"}, check=False)
+        self.assertFalse((self.folder / "broken").exists(), line)
+        self.assertEqual((self.folder / "words").read_text().splitlines()[-1], name)
+
+    def test_the_log_of_the_repair_is_in_our_own_folder(self):
+        environment = {**self.path_without("jq", "apt-get", "sudo"), "AYW_STATE": str(self.folder / "state")}
+        for name in ("apt-get", "sudo"):  # these two only fail: nothing is installed by a test
+            (self.folder / name).write_text("#!/bin/sh\necho it fails\nexit 7\n")
+            (self.folder / name).chmod(0o755)
+        run = subprocess.run([TRY, "--yes"], env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertRegex(run.stderr, rf"see {self.folder}/state/", run.stdout)
+        self.assertEqual((self.folder / "state").stat().st_mode & 0o777, 0o700)
+
+    def test_a_state_folder_that_is_not_ours(self):
+        target = self.folder / "target"
+        target.mkdir(mode=0o700)
+        (self.folder / "link").symlink_to(target)
+        strange = self.folder / "strange"
+        strange.mkdir(mode=0o700)
+        shutil.chown(strange, 65534)
+        open_one = self.folder / "open"
+        open_one.mkdir()
+        open_one.chmod(0o777)
+        for state, word in ((self.folder / "link", "is a link"), (strange, "belongs to"), (open_one, "open to others")):
+            run = subprocess.run([TRY], env={**os.environ, "AYW_STATE": str(state), "AYW_NET": NET}, stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 2, run.stdout)
+            self.assertIn(word, run.stderr)
+            self.assertEqual(list(state.iterdir()), [], "something was written into it")
 
     def test_kvm_inside_kvm_is_off(self):
-        place = self.folder / "kvm_amd/parameters/nested"
-        place.parent.mkdir(parents=True)
+        place = self.folder / "nested"
         for word, lost in (("0\n", 1), ("N\n", 1), ("1\n", 0), ("Y\n", 0)):
             place.write_text(word)
             report = doctor.Report()
-            doctor.nested(report, [str(place)])
+            doctor.nested(report, {"kvm_amd": str(place)})
             self.assertEqual(len(report.missing), lost, word)
+            self.assertIsNone(report.repair())
 
     def test_too_little_room(self):
         report = doctor.Report()

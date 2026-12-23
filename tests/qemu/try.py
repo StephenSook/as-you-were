@@ -20,6 +20,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -36,26 +37,41 @@ MEMORY = 4096
 
 
 def place(name, standard, below):
-    return pathlib.Path(os.environ.get(name) or pathlib.Path(os.environ.get(standard) or pathlib.Path.home() / below) / "as-you-were")
+    return pathlib.Path(os.environ.get(name) or pathlib.Path(os.environ.get(standard) or pathlib.Path.home() / below) / "as-you-were").absolute()
 
 
 STATE = place("AYW_STATE", "XDG_STATE_HOME", ".local/state")
 CACHE = place("AYW_CACHE", "XDG_CACHE_HOME", ".cache")
 OURS = STATE / f"ayw{os.environ.get('AYW_NET', '88')}-1"
 
-# What happens, the line that says it has begun, and whether only a new computer goes through it.
+# What happens, the line that says it has begun, whether only a new computer goes through it, and what it is for.
 STEPS = [
-    ("look", "looking over what is here already", None, False),
-    ("ubuntu", "loading Ubuntu 24.04 from its makers", r"image: downloading ubuntu", True),
-    ("disk", "making the server's disk, with Linux 7.0", r"image: making the disk", True),
-    ("virtax", "loading virtax v0.1.18 from its makers", r"image: downloading SHA256SUMS", True),
-    ("install", "installing virtax on the server", r"server \d+: installing", True),
-    ("start", "starting the server and waiting for virtax", r"server \d+: starting", False),
-    ("machine", "starting a virtax machine on it", r"server \d+: it is up", False),
-    ("talk", "a caller outside talks to the machine", r"round: the caller is connected", False),
-    ("crash", "the server's Linux has crashed, the caller waits", r"round: planted crash", False),
-    ("old", "waiting for word on the old connection", r"round: a new connection", False),
-    ("end", "reading the server's side of it", r"round: the old connection", False),
+    ("look", "looking over what is here already", None, False,
+     ["what was loaded before is checked against its hash again"]),
+    ("ubuntu", "loading Ubuntu 24.04 from its makers", r"image: downloading ubuntu", True,
+     ["the server is a virtual computer, so that its Linux can really crash while yours stays up"]),
+    ("disk", "making the server's disk, with Linux 7.0", r"image: making the disk", True,
+     ["virtax wants Linux 7.0, so that goes onto Ubuntu's disk now",
+      "every package comes from Ubuntu as it was on one fixed day: you get the disk that we tested",
+      "this is the longest step, and it is done once"]),
+    ("virtax", "loading virtax v0.1.18 from its makers", r"image: downloading SHA256SUMS", True,
+     ["unchanged, and each file is checked against the hash that we wrote down"]),
+    ("install", "installing virtax on the server", r"server \d+: installing", True,
+     ["virtax's own installer does it, as on any real server",
+      "it builds virtax's memory module for this Linux, then starts the control part and the worker",
+      "a small Python image is fetched for the machine, so that the round needs no internet"]),
+    ("start", "starting the server and waiting for virtax", r"server \d+: starting", False,
+     ["both of its nodes have to say that they are alive, and KVM has to run a processor in it"]),
+    ("machine", "starting a virtax machine on it", r"server \d+: it is up", False,
+     ["a small program that counts, and answers whoever asks over TCP"]),
+    ("talk", "a caller outside talks to the machine", r"round: the caller is connected", False,
+     ["one connection, a question every 50 ms, and a value that is only in the machine's memory"]),
+    ("crash", "the server's Linux has crashed, the caller waits", r"round: planted crash", False,
+     ["we asked its kernel to panic, and nothing helps it up but its own restart"]),
+    ("old", "waiting for word on the old connection", r"round: a new connection", False,
+     ["a new caller got an answer. What does the first one hear?"]),
+    ("end", "reading the server's side of it", r"round: the old connection", False,
+     ["its console, its boot id, and whether anything else went wrong"]),
 ]
 # How long each took on a boxd machine with 8 processors, written there by this program. It is what is said until this
 # computer has times of its own.
@@ -64,6 +80,29 @@ ELSEWHERE = HERE / "times.json"
 
 def minutes(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02}"
+
+
+def stop(why):
+    print(why, file=sys.stderr)
+    sys.exit(2)
+
+
+def own_folder(folder):
+    """The folder is there, and it is ours alone: whoever else could write into it could put a link where a file will be."""
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    what = folder.lstat()
+    if stat.S_ISLNK(what.st_mode):
+        stop(f"{folder} is a link: name the folder itself")
+    if not stat.S_ISDIR(what.st_mode):
+        stop(f"{folder} is not a folder")
+    if what.st_uid != os.getuid():
+        stop(f"{folder} belongs to user {what.st_uid}, not to you: name another folder with AYW_STATE")
+    if stat.S_IMODE(what.st_mode) != 0o700:
+        stop(f"{folder} is open to others: look at what lies in it, then chmod 700 it")
 
 
 def files(folder, pattern):
@@ -99,17 +138,17 @@ class Screen:
         self.out, self.moves = out, out.isatty()
         self.clear = "\r\x1b[K" if self.moves else ""
 
-    def begin(self, label, said, then=""):
-        self.label, self.said, self.then = label, said, then
+    def begin(self, label, said, purpose=()):
+        self.label, self.said, self.purpose = label, said, purpose
         self.began = self.told = time.monotonic()
         if not self.moves:
-            self.say(f"  now          {label} ({said})")
+            self.say(f"  now          {label} ({said}){''.join(f'{chr(10)}               {x}' for x in purpose)}")
 
     def move(self, detail=""):
         took = time.monotonic() - self.began
         if self.moves:
-            more = detail or (f"then: {self.then}" if self.then else "")
-            line = f"  {'|/-+'[int(took * 8) % 4]}    {minutes(took):>5}   {self.label} ({self.said})  {more}"
+            more = detail or (self.purpose[int(took / 9) % len(self.purpose)] if self.purpose else "")
+            line = f"  {'|/-+'[int(took * 8) % 4]}    {minutes(took):>5}   {self.label} ({self.said}): {more}"
             print(self.clear + line[:shutil.get_terminal_size().columns - 1], end="", file=self.out, flush=True)
         elif time.monotonic() - self.told >= 20:
             self.told = time.monotonic()
@@ -142,7 +181,7 @@ def caller(folder):
 def follow(command, log, screen, react, detail, environment=None):
     """Runs it, keeps all it says in the log, hands each line to react. Ctrl+C reaches all of it, and it may clean up."""
     said = queue.Queue()
-    with open(log, "a", buffering=1) as keep:
+    with open(log, "x", buffering=1) as keep:
         # A group of its own in the same terminal session: there sudo still knows that the password was given.
         run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                errors="replace", process_group=0, env={**os.environ, **(environment or {})})
@@ -179,42 +218,44 @@ def look(memory):
 def prepare(yes, memory):
     """The computer is fit when this returns. All questions are asked here, before anything is made."""
     asks = sys.stdin.isatty()
+    own_folder(STATE)
     report = look(memory)
     doctor.show(report)
-    line = report.repair()
+    commands = report.repair()
     if report.missing:
-        if not line or not (yes or asks):
+        if not commands or not (yes or asks):
             sys.exit(2)
         if not yes and input("Shall I run it now? [Y/n] ").strip().lower() not in ("", "y", "yes"):
             sys.exit(2)
     if doctor.password():
         if not asks:
-            sys.exit("sudo wants a password here: start this in a terminal")
+            stop("sudo wants a password here: start this in a terminal")
         print("\nroot is needed for the server's network cable, and for the line above if there is one. It is asked for once.")
         if subprocess.run(["sudo", "-v"]).returncode:
             sys.exit(2)
     if report.missing:
         screen, last = Screen(), [""]
-        log = pathlib.Path(f"/tmp/as-you-were-repair-{os.getpid()}.txt")
         screen.begin("running that line", Times(STATE / "times.json").said("repair"))
 
         def react(said):
             last[0] = said
 
-        code, stopped = follow(["sh", "-c", line], log, screen, react, lambda: last[0][:60])
-        screen.end("done" if code == 0 else "failed")
-        if code or stopped:
-            sys.exit(f"it ended with {code}, see {log}")
-        log.unlink()
+        for number, command in enumerate(commands, 1):
+            log = STATE / f"repair-{os.getpid()}-{number}.log"
+            code, stopped = follow(command, log, screen, react, lambda: last[0][:60])
+            if code or stopped:
+                screen.end("off")
+                stop(f"{shlex.join(command)} ended with {code}, see {log}")
+        screen.end()
         report = look(memory)
         if report.missing:
             doctor.show(report)
-            sys.exit("the line ran, and this is still missing")
-    if report.group:
+            stop("the line ran, and this is still missing")
+    if report.join:
         # The group was given after this login began. sg starts this once more as a member, so no new login is needed.
         words = [sys.executable, "-I", str(HERE / "try.py"), *sys.argv[1:]]
         sys.stdout.flush()
-        os.execvp("sg", ["sg", report.group, "-c", shlex.join(words)])
+        os.execvp("sg", ["sg", doctor.GROUP, "-c", shlex.join(words)])
 
 
 def awake():
@@ -224,7 +265,6 @@ def awake():
 
 
 def control(memory):
-    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     times, screen = Times(STATE / "times.json"), Screen()
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
@@ -233,14 +273,13 @@ def control(memory):
     about = max(1, round(sum(times.of(step[0]) for step in steps) / 60))
     print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min"
           f"{', most of it to make the server. The next time that is there already.' if new else '.'}\n")
-    at, last, result = 0, "", []
+    at, result = 0, []
 
     def begin():
-        screen.begin(steps[at][1], times.said(steps[at][0]), steps[at + 1][1] if at + 1 < len(steps) else "")
+        screen.begin(steps[at][1], times.said(steps[at][0]), steps[at][4])
 
     def react(line):
-        nonlocal at, last
-        last = line.strip("\u2502 \t")
+        nonlocal at
         for i in range(at + 1, len(steps)):
             if re.match(steps[i][2], line):
                 times.keep(steps[at][0], screen.end())
@@ -253,9 +292,7 @@ def control(memory):
             result.append(line)
 
     def detail():
-        if steps[at][0] in ("talk", "crash", "old"):
-            return caller(out)
-        return last[:70] if steps[at][0] == "install" else ""
+        return caller(out) if steps[at][0] in ("talk", "crash", "old") else ""
 
     begin()
     code, stopped = follow(["bash", str(ROUND), "run", "1", str(out)], log, screen, react, detail, {"AYW_MEM": str(memory)})

@@ -9,6 +9,7 @@ import pathlib
 import platform
 import pwd
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,7 @@ TOOLS = {
     "ssh-keygen": "openssh-client", "curl": "curl", "jq": "jq", "git": "git", "mke2fs": "e2fsprogs", "flock": "util-linux",
     "setsid": "util-linux", "tar": "tar",
 }
+GROUP = "kvm"
 ELSEWHERE = pathlib.Path(__file__).with_name("elsewhere.txt")
 
 
@@ -30,23 +32,30 @@ def size(count):
 
 
 class Report:
-    def __init__(self):
-        self.fine, self.missing, self.packages, self.commands, self.group, self.hopeless = [], [], [], [], None, False
+    """What is there and what is not. Only two things are ever offered to be done as root: to install packages of the list
+    above, and to put this user into the group kvm. Whatever else is wrong is said, and is for a person to look at."""
 
-    def lacks(self, what, package=None, command=None, hopeless=False):
+    def __init__(self):
+        self.fine, self.missing, self.packages, self.member = [], [], [], None
+        self.join = self.by_hand = self.elsewhere = False
+
+    def lacks(self, what, package=None, by_hand=False, elsewhere=False):
         self.missing.append(what)
         if package and package not in self.packages:
             self.packages.append(package)
-        if command:
-            self.commands.append(command)
-        self.hopeless |= hopeless
+        self.by_hand |= by_hand
+        self.elsewhere |= elsewhere
 
     def repair(self):
-        """One line for all of it, or None if a line cannot do it."""
-        if self.hopeless or not (self.packages or self.commands) or (self.packages and not shutil.which("apt-get")):
+        """The commands that repair all of it, each a list of words that no shell reads; None if that is not possible."""
+        if self.by_hand or self.elsewhere or not (self.packages or self.member) or (self.packages and not shutil.which("apt-get")):
             return None
-        install = [f"apt-get update -q && apt-get install -y {' '.join(self.packages)}"] if self.packages else []
-        return f"sudo sh -c '{' && '.join(install + self.commands)}'"
+        commands = []
+        if self.packages:
+            commands += [["apt-get", "update", "-q"], ["apt-get", "install", "-y", *self.packages]]
+        if self.member:
+            commands.append(["usermod", "-aG", GROUP, "--", self.member])
+        return [["sudo", *command] for command in commands] if os.getuid() else commands
 
 
 def tools(report, wanted=None):
@@ -59,46 +68,51 @@ def tools(report, wanted=None):
 
 def virtual_processor(report, device="/dev/kvm"):
     if not os.path.exists(device):
-        report.lacks(f"there is no {device}: no KVM on this computer, or it is a virtual one that was given none", hopeless=True)
+        report.lacks(f"there is no {device}: no KVM on this computer, or it is a virtual one that was given none", elsewhere=True)
         return
     if not os.access(device, os.R_OK | os.W_OK):
-        me, group = pwd.getpwuid(os.getuid()).pw_name, grp.getgrgid(os.stat(device).st_gid).gr_name
-        if me in grp.getgrnam(group).gr_mem:
-            report.group = group  # the group is ours already, only this login does not know it yet
+        me, what = pwd.getpwuid(os.getuid()).pw_name, os.stat(device)
+        kvm_group = next((group for group in grp.getgrall() if group.gr_name == GROUP), None)
+        if not kvm_group or what.st_gid != kvm_group.gr_gid or what.st_mode & 0o060 != 0o060 or what.st_gid in os.getgroups():
+            report.lacks(f"{me} may not open {device}: its owner is {what.st_uid}, its group {what.st_gid}, its mode {what.st_mode & 0o777:o}."
+                         f" On Ubuntu the group is {GROUP} and may read and write (660). Look at why it is not so here", by_hand=True)
+        elif me in kvm_group.gr_mem:
+            report.join = True  # we are in the group already, only this login does not know it yet
         else:
-            report.lacks(f"{me} may not open {device}", command=f"usermod -aG {group} {me}")
+            report.member = me
+            report.lacks(f"{me} may not open {device}")
         return
     try:
         kvm.run(device)
     except (OSError, RuntimeError) as error:
-        report.lacks(f"KVM runs no virtual processor here: {error}", hopeless=True)
+        report.lacks(f"KVM runs no virtual processor here: {error}", elsewhere=True)
         return
     report.fine.append("KVM runs a virtual processor")
 
 
-def nested(report, places=("/sys/module/kvm_amd/parameters/nested", "/sys/module/kvm_intel/parameters/nested")):
-    for place in filter(os.path.exists, places):
-        module = pathlib.Path(place).parts[-3]
-        if pathlib.Path(place).read_text()[:1] in "1Y":
-            report.fine.append("a virtual computer can run virtual ones itself")
-        else:
-            # Taking the module out stops at a virtual computer that runs, so this cannot hurt one.
-            report.lacks("KVM inside of KVM is switched off", command=f"modprobe -r {module} && modprobe {module} nested=1")
-        return
+def nested(report, places=None):
+    places = places or {module: f"/sys/module/{module}/parameters/nested" for module in ("kvm_amd", "kvm_intel")}
+    for module, place in places.items():
+        if os.path.exists(place):
+            if pathlib.Path(place).read_text()[:1] in "1Y":
+                report.fine.append("a virtual computer can run virtual ones itself")
+            else:
+                report.lacks(f"KVM inside of KVM is switched off: {module} has to be loaded with nested=1", by_hand=True)
+            return
     if os.path.exists("/dev/kvm"):
-        report.lacks("neither kvm_amd nor kvm_intel is loaded", hopeless=True)
+        report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
 
 
 def network(report, device="/dev/net/tun"):
     if not os.path.exists(device):
-        report.lacks(f"there is no {device}, which carries the server's network cable", command="modprobe tun")
+        report.lacks(f"there is no {device}, which carries the server's network cable: the kernel module tun is not loaded", by_hand=True)
 
 
 def room(report, folders, disk, memory):
     """disk: {folder: bytes that are still to come}, memory: bytes that the server gets."""
     free = int(re.search(r"MemAvailable: +(\d+)", pathlib.Path("/proc/meminfo").read_text())[1]) * 1024
     line = f"{size(memory)} of memory are needed, {size(free)} are free"
-    report.fine.append(line) if free >= memory else report.lacks(line, hopeless=True)
+    report.fine.append(line) if free >= memory else report.lacks(line, elsewhere=True)
     wanted = {}
     for folder, count in zip(folders, disk):
         at = pathlib.Path(folder)
@@ -108,12 +122,12 @@ def room(report, folders, disk, memory):
     for at, count in wanted.values():
         free = shutil.disk_usage(at).free
         line = f"{size(count)} of disk are needed, {size(free)} are free at {at}"
-        report.fine.append(line) if free >= count else report.lacks(line, hopeless=True)
+        report.fine.append(line) if free >= count else report.lacks(line, by_hand=True)
 
 
 def root(report):
     if os.getuid() and not shutil.which("sudo"):
-        report.lacks("sudo is missing, and the server's network cable needs root", hopeless=True)
+        report.lacks("sudo is missing, and the server's network cable needs root", by_hand=True)
 
 
 def password():
@@ -124,7 +138,7 @@ def password():
 def look(folders, disk, memory):
     report = Report()
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        report.lacks(f"{platform.system()} on {platform.machine()}", hopeless=True)
+        report.lacks(f"{platform.system()} on {platform.machine()}", elsewhere=True)
         return report
     tools(report)
     virtual_processor(report)
@@ -141,10 +155,10 @@ def show(report, out=sys.stdout):
     for line in report.missing:
         print(f"  missing  {line}", file=out)
     if report.missing:
-        line = report.repair()
-        if line:
-            print(f"\nThis one line repairs all of it:\n\n  {line}\n", file=out)
+        commands = report.repair()
+        if commands:
+            print(f"\nThis one line repairs all of it:\n\n  {' && '.join(map(shlex.join, commands))}\n", file=out)
         elif report.packages:
             print(f"\nUbuntu calls the packages: {' '.join(report.packages)}\n", file=out)
-        if report.hopeless:
+        if report.elsewhere:
             print(f"\n{ELSEWHERE.read_text()}", file=out)
