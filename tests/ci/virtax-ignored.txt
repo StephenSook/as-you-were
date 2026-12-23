@@ -484,6 +484,8 @@ virtax-storage	virtax/worker/storage/tests/server.rs	helper_attach_then_exec	not
 virtax-storage	virtax/worker/storage/tests/server.rs	helper_connect	not run	run by another test as a process of its own
 virtax-storage	virtax/worker/storage/tests/server.rs	how_long_a_held_volume_takes_to_resume	not run	a measurement
 virtax-storage	virtax/worker/storage/tests/server/carry.rs	helper_server_to_kill	not run	run by a_server_killed_under_writes_loses_none_of_them, as a process of its own
+virtax-storage	virtax/worker/storage/tests/server/durability.rs	disk_round	not run	run by disk.sh on a fresh scratch drive
+virtax-storage	virtax/worker/storage/tests/server/handover.rs	a_storage_server_of_its_own	not run	started by the tests of this file
 virtax-storage	virtax/worker/storage/tests/server/known_store.rs	a_store_the_build_before_wrote_is_adopted_and_its_volume_served	not run	runs the storage server of the build before: needs VIRTAX_TRY_BEFORE_WORKER (its worker program)
 virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/state.rs	this_host_shows_its_processor_and_lacks_nothing_of_it	not run	reads this host's processor: needs KVM on arm64
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	every_msr_a_machine_carries_here_is_one_this_host_s_kvm_takes	kvm	reads this host's processor: needs KVM
