@@ -111,6 +111,20 @@ pub(crate) fn agrees() {
     assert_eq!(differences.trim(), "0", "places in the kept region differ");
 }
 
+/// Takes every page that no layer has, also one that was on its way into a
+/// layer at the crash, and fails unless each comes as zeros.
+pub(crate) fn free_pages_come_as_zeros() {
+    let control = control();
+    let before = status(&control);
+    let pages = before.free.0 / PAGE;
+    let machine = Machine::made(&control, "all-that-is-free", pages, &[]);
+    let old = (0..pages).filter(|index| !machine.is_new(*index)).count();
+    assert_eq!(status(&control).free.0, 0, "all of them were taken");
+    machine.gone(&control);
+    assert_eq!(status(&control).free, before.free);
+    assert_eq!(old, 0, "of {pages} free pages came with old bytes");
+}
+
 /// What became of the region the module was given.
 pub(crate) fn state() -> String {
     std::fs::read_to_string(parameter("keep_state"))

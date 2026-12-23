@@ -209,10 +209,14 @@ module_param_cb(keep_look, &virtax_keep_look_ops, NULL, 0400);
 MODULE_PARM_DESC(keep_look, "for tests: how many struct pages the kernel made for the region, how many of them were not as it makes them and how many notes were set when the region was made, the same two now, which is to be asked while no layer has a page, and how many parts of the region another part reaches into (read only)");
 #endif
 
+/*
+ * In one step: a count that is 0 in between, as page_ref_freeze leaves it, is
+ * that of a page whose struct page is lost to a kernel that starts then.
+ */
 static bool virtax_keep_take(struct page *page)
 {
-	if (page_ref_freeze(page, 1)) {
-		page_ref_unfreeze(page, 2);
+	if (atomic_cmpxchg(&page->_refcount, 1, 2) == 1) {
+		VIRTAX_STEP("page-taken");
 		return true;
 	}
 	if (unlikely(give_held) && !atomic_long_read(virtax_keep_count(page))) {
@@ -272,6 +276,7 @@ void virtax_keep_note(struct page *page, u32 layer, u64 index)
 {
 	u64 note = VIRTAX_KEEP_NOTE(layer, index);
 
+	VIRTAX_STEP("page-filled");
 	/* The bytes before the note: no note ever names a page whose bytes are not there yet. */
 	smp_wmb();
 	set_page_private(page, note);
