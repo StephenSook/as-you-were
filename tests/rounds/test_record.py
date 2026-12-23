@@ -1,0 +1,166 @@
+"""Check a real transcript, then damage it and sign the changed bytes again."""
+import json
+from pathlib import Path
+import shutil
+
+import pytest
+
+from judge import judge, report
+import record
+
+ROOT = Path(__file__).resolve().parents[2]
+RAW = ROOT / "results/witness-checks"
+
+
+def test_tamper(played, tmp_path, checker):
+    run = tmp_path / "run-live"
+    record.pack(played / "1-live", run, checker)
+    assert record.check(run, checker) == ("PASS", "PASS")
+    log = run / "guest.jsonl"
+    lines = log.read_bytes().splitlines(keepends=True)
+    row = json.loads(lines[-1])
+    row["chain"] = "0" * 64
+    log.write_bytes(b"".join(lines[:-1]) + json.dumps(row).encode() + b"\n")
+    with pytest.raises(ValueError, match="checksum"):
+        record.check(run, checker)
+    record.seal(run)
+    assert record.check(run, checker) == ("FAIL", "FAIL")
+    log.write_bytes(b"".join(lines[:-1]))
+    record.seal(run)
+    assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
+
+
+def test_stale_pulse(played, tmp_path, checker):
+    run = tmp_path / "run-live"
+    record.pack(played / "2-live", run, checker)
+    for name in ("caller.jsonl", "guest.jsonl", "witness.jsonl"):
+        rows = [json.loads(s) for s in (run / name).read_text().splitlines()]
+        for row in rows[2:]:
+            row["t_ms"] += 3000
+        (run / name).write_bytes(b"".join(map(record.line, rows)))
+    record.seal(run)
+    assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
+
+
+@pytest.mark.parametrize("fault,answer", [
+    ("no timer", "INCOMPLETE"), ("early", "FAIL"), ("old", "FAIL"), ("exact", "PASS")])
+def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
+    """Processor 0 is well each time. Both replays have to look at the other one."""
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    lines = [json.loads(s) for s in (raw / "guest.jsonl").read_text().splitlines()]
+    before, timers = lines[0]["devices"]["timers"], lines[-2]["devices"]["timers"]
+    start, fired = timers["1"]
+    if fault == "no timer":
+        del timers["1"]
+    else:
+        timers["1"] = {"early": [start, start + 9_999_999], "exact": [start, start + 10_000_000],
+                       "old": [before["1"][1], fired]}[fault]
+    (raw / "guest.jsonl").write_bytes(b"".join(map(record.line, lines)))
+    assert record.pack(raw, tmp_path / "run-timer", checker) == answer
+
+
+def test_negative(played, tmp_path, checker):
+    run = tmp_path / "run-plain"
+    record.pack(played / "2-panic", run, checker)
+    assert record.check(run, checker) == ("FAIL", "FAIL")
+    rows = (run / "count.csv").read_text().splitlines()
+    assert rows[0] == "t_ms,count" and rows[-1].endswith(",")
+    events = [json.loads(row) for row in (run / "events.jsonl").read_text().splitlines()]
+    assert events[0]["step"] == "panic"
+    for e in events:
+        assert e["text"] in (run / e["file"]).read_text().splitlines()[e["line"] - 1]
+
+
+def test_old_facts_survive_missing_input(tmp_path, checker):
+    root = tmp_path / "results"
+    shutil.copytree(RAW, root / RAW.name)
+    record.facts(root, checker)
+    output = root / "facts.json"
+    old = output.read_bytes()
+    plain = json.loads(old)["control-plain"]
+    assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 3
+    record.facts(root, checker, verify=True)
+    # The run that the fact names is there, and it is made from the same files.
+    named = root / plain["run"]
+    assert record.check(named, checker) == ("FAIL", "FAIL")
+    shutil.move(named, tmp_path / "away")
+    with pytest.raises(ValueError, match="run-plain"):
+        record.facts(root, checker, verify=True)
+    shutil.move(tmp_path / "away", named)
+    (root / RAW.name / "1-panic/guest.jsonl").unlink()
+    with pytest.raises((ValueError, OSError)):
+        record.facts(root, checker)
+    assert old == output.read_bytes()
+
+
+def test_saved_control(tmp_path, checker):
+    run = tmp_path / "run-plain"
+    record.pack(RAW / "1-panic", run, checker)
+    sample = ROOT / "results/run-plain"
+    assert record.check(sample, checker) == ("FAIL", "FAIL")
+    assert record.sums(run) == record.sums(sample)
+
+
+def test_counts():
+    rows = [{"t_ms": n, "count": i+1} for i, n in enumerate([0, 99, 100, 300, 311])]
+    assert record.samples(rows, 311) == [(0, 2), (100, 3), (200, None), (300, 4)]
+
+
+@pytest.mark.parametrize("waited,back,answer", [
+    (119_999, True, "INCOMPLETE"), (120_000, True, "FAIL"), (120_000, False, "INCOMPLETE")])
+def test_silence_after_the_comeback(tmp_path, silence, checker, waited, back, answer):
+    """Both replays work the failure out from the times. The recorded verdict does not count."""
+    raw = shutil.copytree(silence, tmp_path / "raw")
+    asked = json.loads((raw / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
+    events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
+    boots = next(e["data"] for e in events if e["step"] == "kernel_changed")
+    if not back:
+        boots["after"] = boots["before"]
+    for e in events[[e["step"] for e in events].index("stream"):]:
+        e["t_ms"] = asked + waited
+        if e["step"] == "stream":
+            e["data"]["waited_ms"] = waited
+    (raw / "events.jsonl").write_bytes(b"".join(map(record.line, events)))
+    assert record.pack(raw, tmp_path / "run-silent", checker) == answer
+    assert record.check(tmp_path / "run-silent", checker) == (answer, answer)
+
+
+def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
+    """Late in the record is not the same as waited for."""
+    raw = shutil.copytree(silence, tmp_path / "raw")
+    events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
+    for e in events[[e["step"] for e in events].index("stream"):]:
+        e["t_ms"] += 200_000
+    (raw / "events.jsonl").write_bytes(b"".join(map(record.line, events)))
+    assert record.pack(raw, tmp_path / "run-idle", checker) == "INCOMPLETE"
+
+
+def test_every_counted_verdict_is_ours(checker):
+    """A folder of results says only what the present judge says too, or it is set aside."""
+    results = ROOT / "results"
+    counted = [p.parent for p in sorted(results.rglob("verdict.json"))
+               if "superseded" not in p.relative_to(results).parts]
+    packed = [p for p in counted if p.name.startswith("run-")]
+    counted = [p for p in counted if p not in packed]
+    assert counted and packed
+    for p in packed:
+        said, = record.rows(p / "verdict.json")
+        assert record.check(p, checker) == (said["python"], said["go"])
+    for p in {p.parent for p in counted if (p.parent / "rounds.jsonl").exists()}:
+        for row in record.rows(p / "rounds.jsonl"):
+            found = report(p / f"{row['round']}-{row['case']}")
+            assert {k: row[k] for k in found} == found and row["hits"] == 1
+    wrong = [p.relative_to(results).as_posix() for p in counted
+             if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
+    assert not wrong
+
+
+def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "tests")
+    monkeypatch.chdir(tmp_path)
+    from facts import read
+    fact = 'FACT {"id":"%s","value":1,"unit":"s","n":1,"worst":1,"commit":"c","run":"r"}\n'
+    for name in ("counted", "superseded/old", "early"):
+        (tmp_path / "results" / name).mkdir(parents=True)
+        (tmp_path / "results" / name / "log.txt").write_text(fact % name)
+    assert list(read()) == ["counted"]

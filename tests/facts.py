@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 # results/facts.json holds every measured number that a public text may name. It is made from the
-# result files and never typed: a line "FACT {json}" in a file under results/ (but not results/early/,
-# which holds what throwaway programs gave).
-#   facts.py          writes results/facts.json again
-#   facts.py check    fails when the file differs from what the result files say
-import json, sys
+# result files and never typed. A fact comes from one of two places:
+#   a line "FACT {json}" in a file under results/, but not in results/early/ (what throwaway programs
+#   gave) and not in results/superseded/ (what was set aside);
+#   the recorded rounds in results/witness-checks/, which both judges in tests/rounds/ read again.
+#   facts.py          writes results/facts.json again, and the run that it names beside it
+#   facts.py check    fails when one of them differs from what the result files say
+import json, subprocess, sys, tempfile
 from pathlib import Path
 
 WANTED = ('id', 'value', 'unit', 'n', 'worst', 'commit', 'run')
+ROOT, TARGET = Path('results'), Path('results/facts.json')
+ROUNDS = Path(__file__).with_name('rounds')
 
 
 def read():
     found = {}
-    for path in sorted(Path('results').rglob('*')):
-        if not path.is_file() or path.name == 'facts.json' or 'early' in path.parts:
+    for path in sorted(ROOT.rglob('*')):
+        if not path.is_file() or path.name == 'facts.json' or {'early', 'superseded'} & set(path.parts):
             continue
         for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
             if not line.startswith('FACT '):
@@ -32,11 +36,32 @@ def read():
     return found
 
 
-text = json.dumps(read(), indent=2, sort_keys=True) + '\n'
-target = Path('results/facts.json')
-if sys.argv[1:] == ['check']:
-    if not target.is_file() or target.read_text(encoding='utf-8') != text:
-        sys.exit('results/facts.json differs from the result files: python3 tests/facts.py')
-    print(f'facts: {len(json.loads(text))} facts, as the result files say')
-else:
-    target.write_text(text, encoding='utf-8', newline='\n')
+def main(check):
+    lines = read()
+    if ROUNDS.is_dir():
+        from rounds import record
+        for made in sorted(ROOT.glob('bench-*/meta.json')):
+            subprocess.run([sys.executable, ROUNDS / 'bench.py', '--check', '--run', made.parent.name],
+                           check=True, timeout=30)
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                record.facts(ROOT, record.build(Path(d) / 'recheck'), lines, check)
+            except (ValueError, OSError) as error:
+                sys.exit(f'{error}: python3 tests/facts.py')
+        return
+    # selftest.sh tries this script in a repository without any rounds.
+    if TARGET.is_file() and 'control-plain' in json.loads(TARGET.read_text(encoding='utf-8')):
+        sys.exit('results/facts.json has facts of rounds, and tests/rounds is not there')
+    text = json.dumps(lines, indent=2, sort_keys=True) + '\n'
+    if check:
+        if not TARGET.is_file() or TARGET.read_text(encoding='utf-8') != text:
+            sys.exit('results/facts.json differs from the result files: python3 tests/facts.py')
+        print(f'facts: {len(lines)} facts, as the result files say')
+    else:
+        TARGET.write_text(text, encoding='utf-8', newline='\n')
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] not in ([], ['check']):
+        sys.exit('facts.py [check]')
+    main(bool(sys.argv[1:]))
