@@ -1,9 +1,10 @@
-"""Observe the three guest resets on the same clock as server.sh."""
+"""Crash the three servers at once and see how each one comes back, on the same clock as server.sh."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import time
@@ -39,33 +40,62 @@ def monitor(n, stack):
     sock = stack.enter_context(socket.socket(socket.AF_UNIX))
     sock.settimeout(30)
     sock.connect(str(folder / "qmp"))
-    stream = stack.enter_context(sock.makefile("rw"))
+    stream, buffer = stack.enter_context(sock.makefile("rb", buffering=0)), bytearray()
     if "QMP" not in json.loads(stream.readline()):
         raise ValueError("QMP greeting")
-    stream.write('{"execute":"qmp_capabilities"}\n')
-    stream.flush()
+    sock.sendall(b'{"execute":"qmp_capabilities"}\n')
     if "return" not in json.loads(stream.readline()):
         raise ValueError("QMP negotiation")
-    return stream
+    return sock, buffer, Path(state["console"])
 
 
-def observe(n, stream):
+# A crash leaves its record to the Linux that it starts, and names it on that one's command line.
+SECOND_LINUX = re.compile(rb"^(?:\[[ \d.]+\] )?Kernel command line: .*\belfcorehdr=", re.M)
+RESET, SECOND = "reset", "second_linux"
+
+
+def events(sock, buffer):
+    """What the test server's own computer said since the last call, and never waits for more."""
+    try:
+        while part := sock.recv(1 << 16, socket.MSG_DONTWAIT):
+            buffer += part
+        raise ValueError("the server ended")
+    except BlockingIOError:
+        pass
+    *lines, rest = buffer.split(b"\n")
+    buffer[:] = rest
+    return [json.loads(line) for line in lines]
+
+
+def comeback(sock, buffer, console, start, seconds=40):
+    """How the server comes back, and when that was seen: it starts again as a computer does, or the crash starts a second
+    Linux. That one needs no reset, so the console has to show it."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        with console.open("rb") as f:
+            f.seek(start)
+            if SECOND_LINUX.search(f.read()):
+                return dict(back=SECOND, back_ns=clock(), reason=None)
+        for event in events(sock, buffer):
+            if event.get("event") == "RESET":
+                if not event["data"]["guest"]:
+                    raise ValueError("it was reset from outside")
+                return dict(back=RESET, back_ns=clock(), reason=event["data"]["reason"])
+        time.sleep(.02)
+    raise ValueError("it did not come back")
+
+
+def observe(n, watched):
+    sock, buffer, console = watched
+    events(sock, buffer)
     report = fields(server(n, "crash", "--restart", "1"))
     seen = clock()
     if report["planted"] != "sysrq" or "Kernel panic - not syncing: sysrq" not in report["panic"]:
         raise ValueError(f"wrong panic {n}")
-    for _ in range(128):
-        event = json.loads(stream.readline())
-        if event.get("event") == "RESET":
-            reset = clock()
-            if not event["data"]["guest"] or reset <= seen:
-                raise ValueError("unexpected reset")
-            return dict(server=n-59, panic_seen_ns=seen, reset_ns=reset, **report,
-                        reason=event["data"]["reason"])
-    raise ValueError("missing reset")
+    return dict(server=n-59, panic_seen_ns=seen, **comeback(sock, buffer, console, int(report["console_from"])), **report)
 
 
-SECOND = 1_000_000_000  # nanoseconds
+SEC = 1_000_000_000  # nanoseconds
 
 
 def bound(rows):
@@ -73,13 +103,18 @@ def bound(rows):
     until the panic was seen on the last console."""
     if [r["server"] for r in rows] != [1, 2, 3]:
         raise ValueError("missing server")
-    asked, seen, reset = ([int(r[k]) for r in rows] for k in ("asked_ns", "panic_seen_ns", "reset_ns"))
+    asked, seen, back = ([int(r[k]) for r in rows] for k in ("asked_ns", "panic_seen_ns", "back_ns"))
     width = max(seen) - min(asked)
-    if width > SECOND or any(a > b for a, b in zip(asked, seen)):
+    if width > SEC or any(a > b for a, b in zip(asked, seen)):
         raise ValueError(f"invalid panic window {width} ns")
+    # There has to be a moment at which all three were away.
+    if min(back) <= max(seen):
+        raise ValueError("one was back before the last one was gone")
     # A server that stood still for longer than the others was away at another time than they were.
-    if max(reset) - min(reset) > SECOND or any(a >= b for a, b in zip(seen, reset)):
-        raise ValueError(f"the resets are {max(reset) - min(reset)} ns apart, or one came before its panic")
+    for kind in (RESET, SECOND):
+        times = [int(r["back_ns"]) for r in rows if r["back"] == kind]
+        if times and max(times) - min(times) > SEC:
+            raise ValueError(f"those with {kind} came back {max(times) - min(times)} ns apart")
     return width
 
 
@@ -87,9 +122,9 @@ def main():
     with ExitStack() as stack:
         if not (Path(os.environ["AYW_STATE"]) / ("cluster-" + os.environ["AYW_NET"]) / "owner").is_file():
             raise ValueError("not this cluster")
-        streams = [monitor(n, stack) for n in SERVERS]
+        watched = [monitor(n, stack) for n in SERVERS]
         with ThreadPoolExecutor(max_workers=3) as workers:
-            rows = list(workers.map(observe, SERVERS, streams))
+            rows = list(workers.map(observe, SERVERS, watched))
     for row in rows:
         print(json.dumps(row), flush=True)
     width = bound(rows)

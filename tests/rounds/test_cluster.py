@@ -1,7 +1,9 @@
 """The parts of the three-server test that need no server: whose network it is, and when three crashes count as one."""
+import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 
@@ -9,7 +11,7 @@ import pytest
 
 QEMU = Path(__file__).resolve().parents[1] / "qemu"
 sys.path.insert(0, str(QEMU))
-from cluster_crash import bound
+from cluster_crash import SEC, bound, comeback
 
 NET = "199"
 # It notes what it is asked for. A server that was told to start is a server on somebody's bridge.
@@ -113,24 +115,82 @@ def test_down_leaves_what_is_not_ours(lane):
 
 def three(**last):
     """Three servers that crashed in the same moment, the last one with other times."""
-    rows = [dict(server=i, asked_ns=str(i), panic_seen_ns=i+1, reset_ns=10**9 + i) for i in (1, 2, 3)]
+    rows = [dict(server=i, asked_ns=str(i), panic_seen_ns=i+1, back="reset", back_ns=2 * SEC + i) for i in (1, 2, 3)]
     rows[-1].update(last)
     return rows
 
 
 def test_panic_window():
-    assert bound(three(panic_seen_ns=1_000_000_000)) == 999_999_999
-    assert bound(three(panic_seen_ns=1_000_000_001)) == 1_000_000_000
+    assert bound(three(panic_seen_ns=SEC)) == SEC - 1
+    assert bound(three(panic_seen_ns=SEC + 1)) == SEC
     with pytest.raises(ValueError, match="panic"):
-        bound(three(panic_seen_ns=1_000_000_002))
+        bound(three(panic_seen_ns=SEC + 2))
     with pytest.raises(ValueError, match="missing server"):
         bound(three()[:-1])
 
 
-def test_a_reset_long_after_the_others():
+@pytest.mark.parametrize("back", ["reset", "second_linux"])
+def test_a_comeback_long_after_the_others(back):
     """All three panicked together, and one of them went on standing there before it started again."""
-    assert bound(three(reset_ns=2 * 10**9 + 1)) == 3
-    with pytest.raises(ValueError, match="reset"):
-        bound(three(reset_ns=2 * 10**9 + 2))
-    with pytest.raises(ValueError, match="reset"):
-        bound(three(reset_ns=3))
+    rows = three(back_ns=3 * SEC + 1)
+    assert bound([dict(r, back=back) for r in rows]) == 3
+    rows[-1]["back_ns"] += 1
+    with pytest.raises(ValueError, match=back):
+        bound([dict(r, back=back) for r in rows])
+
+
+def test_two_ways_to_come_back():
+    """A start of the whole computer takes longer than one of a second Linux. All three were away together all the same."""
+    assert bound(three(back="second_linux", back_ns=5)) == 3
+    with pytest.raises(ValueError, match="one was back before"):
+        bound(three(back="second_linux", back_ns=4))
+
+
+class Dying:
+    """The console of a server that just crashed, and the line on which its own computer tells of a reset."""
+
+    def __init__(self, folder):
+        self.console = folder / "console.txt"
+        self.console.write_text("[    0.000000] Kernel command line: of an earlier crash elfcorehdr=0x1000\n")
+        self.start = self.console.stat().st_size
+        self.near, self.far = socket.socketpair()
+
+    def prints(self, line):
+        with self.console.open("a") as f:
+            f.write("[    0.000000] " + line + "\n")
+
+    def event(self, name, guest=True):
+        self.far.sendall(json.dumps(dict(event=name, data=dict(guest=guest, reason="guest-reset"))).encode() + b"\n")
+
+    def comes(self):
+        return comeback(self.near, bytearray(), self.console, self.start, seconds=.2)["back"]
+
+
+@pytest.fixture
+def dying(tmp_path):
+    server = Dying(tmp_path)
+    with server.near, server.far:
+        yield server
+
+
+def test_how_a_server_came_back(dying):
+    dying.event("RTC_CHANGE")
+    dying.prints("Kernel command line: root=/dev/vda1 elf")
+    with pytest.raises(ValueError, match="did not come back"):
+        dying.comes()
+    dying.event("RESET")
+    assert dying.comes() == "reset"
+    dying.prints("Kernel command line: root=/dev/vda1 elfcorehdr=0x34000000")
+    assert dying.comes() == "second_linux"
+
+
+def test_a_reset_from_outside_is_no_crash(dying):
+    dying.event("RESET", guest=False)
+    with pytest.raises(ValueError, match="from outside"):
+        dying.comes()
+
+
+def test_a_server_that_ended_did_not_come_back(dying):
+    dying.far.close()
+    with pytest.raises(ValueError, match="ended"):
+        dying.comes()
