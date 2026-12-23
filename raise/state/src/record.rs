@@ -209,7 +209,18 @@ pub fn size(raw: &[u8]) -> Result<usize, String> {
 }
 
 impl<'a> Record<'a> {
-    pub fn read(raw: &'a [u8]) -> Result<Self, String> {
+    /// The record of the crash that ended the watch with this number (virtax/worker/kernel/c/still.h). The same place
+    /// may still hold that of an earlier crash, whose machines were others.
+    pub fn read(raw: &'a [u8], number: u64) -> Result<Self, String> {
+        let record = Self::any(raw)?;
+        if record.head.number != number {
+            return Err(format!("the record is of another crash: {:#x}, and not {number:#x}", record.head.number));
+        }
+        Ok(record)
+    }
+
+    /// Whatever record is there, for a look at it. No machine may go on from it.
+    pub fn any(raw: &'a [u8]) -> Result<Self, String> {
         let head = head(raw)?;
         match head.state {
             WHOLE | LOOK => {}
@@ -420,7 +431,10 @@ mod tests {
         put(&mut raw, offset_of!(Head, machine_size), 4096);
         put(&mut raw, offset_of!(Head, processor_size), 4096);
         raw[4096..].copy_from_slice(names.as_bytes());
-        assert!(Record::read(&raw).is_ok());
+        assert!(Record::any(&raw).is_ok());
+        put(&mut raw, offset_of!(Head, number), 7);
+        assert!(Record::read(&raw, 7).is_ok());
+        assert!(Record::read(&raw, 8).is_err_and(|why| why.contains("another crash")));
         assert_eq!(size(&raw[..size_of::<Head>()]), Ok(raw.len()));
         let mut longer = raw.clone();
         put(&mut longer, offset_of!(Head, processors_count), 3);
@@ -431,7 +445,7 @@ mod tests {
         let refused = |at: usize, value: u32| {
             let mut raw = raw.clone();
             put(&mut raw, at, value);
-            Record::read(&raw).err().expect("it must be refused")
+            Record::any(&raw).err().expect("it must be refused")
         };
         assert!(refused(0, 0).contains("nothing in kept memory"));
         assert!(refused(offset_of!(Head, version), 2).contains("version 2"));
@@ -451,6 +465,6 @@ mod tests {
         ] {
             assert!(refused(at, value).contains("points out of itself"), "{at}");
         }
-        assert!(Record::read(&raw[..100]).err().expect("too short").contains("too short"));
+        assert!(Record::any(&raw[..100]).err().expect("too short").contains("too short"));
     }
 }

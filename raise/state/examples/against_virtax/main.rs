@@ -189,7 +189,7 @@ impl Seen {
         let after = machine.save(host)?;
         if spoil {
             // Somewhere in the first processor's page of its interrupt controller, in a register that is compared.
-            let record = Record::read(&second).map_err(anyhow::Error::msg)?;
+            let record = Record::any(&second).map_err(anyhow::Error::msg)?;
             let (at, entry) = record.processors(0).next().context("a processor")?;
             let page = record.bytes(at, &entry, raise_state::record::APIC).map_err(anyhow::Error::msg)?;
             let place = page.as_ptr().addr() - second.as_ptr().addr() + 0x120;
@@ -282,7 +282,7 @@ impl Seen {
 }
 
 fn read(raw: &[u8]) -> anyhow::Result<state::Machine> {
-    let record = Record::read(raw).map_err(anyhow::Error::msg)?;
+    let record = Record::any(raw).map_err(anyhow::Error::msg)?;
     state::machine(&record, MACHINE).map_err(|why| anyhow::anyhow!("{why}"))
 }
 

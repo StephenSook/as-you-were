@@ -41,8 +41,8 @@ fn arm() -> Result<(), String> {
 fn read(path: &str) -> Result<(), String> {
     let raw = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
     // It is the crash path's whole room, or the record alone.
-    let record = Record::read(&raw).or_else(|why| match raw.get(record::START..) {
-        Some(rest) => Record::read(rest),
+    let record = Record::any(&raw).or_else(|why| match raw.get(record::START..) {
+        Some(rest) => Record::any(rest),
         None => Err(why),
     })?;
     let mut bad = 0;
