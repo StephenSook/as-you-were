@@ -508,7 +508,7 @@ suite_group() {
   mkdir -p "$repo/virtax/newplace/tests"
   printf '#[test]\nfn finds() {\n    let at = std::path::PathBuf::from(std::env::var("CARGO_TARGET_DIR").unwrap());\n    assert!(at.join("debug/libplanted_new.so").is_file(), "no library was built");\n}\n' \
     > "$repo/virtax/newplace/tests/loads.rs"
-  want 0 'tests of planted-new in this part' 'suite: a library that a test loads is built before' bash "$suite" part rest-2 "$repo"
+  want 0 'tests of planted-new in this part' 'suite: a library that a test loads is built before' bash "$suite" part rest-3 "$repo"
 
   suite_base two
   suite_crate second planted-two $'#[test]\nfn broken() { panic!("planted"); }\n'
@@ -516,11 +516,26 @@ suite_group() {
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   printf '#[test]\nfn broken_too() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'tests failed in planted-new planted-two' 'suite: a failure does not hide the crates after it' \
-    bash "$suite" part rest-2 "$repo"
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base halves
+  mkdir -p "$repo/virtax/worker/bin/src"
+  printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
+  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn as_b() { panic!("planted"); }\n#[test]\n#[ignore = "needs root: ./check runs it with sudo"]\nfn as_root_c() {}\n' \
+    > "$repo/virtax/worker/bin/src/main.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
+  want 1 'planted' 'suite: a failing test of the worker is in one half' bash "$suite" part worker-2 "$repo"
+  want 0 '2 tests in this part' 'suite: and the other half runs its own' bash "$suite" part worker-1 "$repo"
+  want 0 '0 listed ignored tests not run' 'suite: the worker tests for root have a part of their own' \
+    "${root[@]}" bash "$suite" part worker-root "$repo"
+  sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
+  want 1 'planted' 'suite: a failing test of the worker for root' "${root[@]}" bash "$suite" part worker-root "$repo"
 
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
-  want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-2 "$repo"
+  want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
   want 0 '0 changed crates' 'suite: and only in one part' bash "$suite" part net "$repo"
 
   suite_base rooted
@@ -542,11 +557,11 @@ suite_group() {
 
   suite_base empty
   : > "$repo/virtax/newplace/src/lib.rs"
-  want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest-2 "$repo"
+  want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest-3 "$repo"
   echo planted-new >> "$repo/tests/ci/virtax-no-tests.txt"
-  want 0 ' 0 tests in this part' 'suite: and one that it names' bash "$suite" part rest-2 "$repo"
+  want 0 ' 0 tests in this part' 'suite: and one that it names' bash "$suite" part rest-3 "$repo"
   printf '#[test]\nfn appeared() {}\n' > "$repo/virtax/newplace/src/lib.rs"
-  want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest-2 "$repo"
+  want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest-3 "$repo"
 
   suite_base skip
   sed -i 's|fn rooted() {}|fn rooted() { let f = std::env::var("VIRTAX_CHECK_SKIPPED").unwrap(); std::fs::write(f, "SKIPPED rooted: planted\\n").unwrap(); }|' \
@@ -729,7 +744,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=22
+    planned=26
     suite_group
     ;;
   tools)

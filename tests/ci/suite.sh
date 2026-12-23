@@ -9,8 +9,9 @@
 set -euo pipefail
 lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
-parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 storage-1 storage-2
-  storage-engine-1 storage-engine-2 storage-rest vm net node worker rest-1 rest-2)
+parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4
+  storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
+  worker-1 worker-2 worker-root rest-1 rest-2 rest-3)
 
 case ${1:-} in
   parts)
@@ -30,8 +31,9 @@ skips=$PWD/tests/ci/virtax-skips.txt
 
 # Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
 # crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
-# engine1/engine2 halves of the tests of storage's largest test program, third1 to third3 every third
-# one of the cluster's programs, others is storage's programs without the largest.
+# engine1/engine2 halves of the tests of storage's largest test program, quarter1 to quarter4 every
+# fourth one of the cluster's programs, bins1/bins2 halves of the worker's tests, root its tests for
+# root alone, others is storage's programs without the largest.
 large=engine
 takes() { # takes <package> <crate folder>
   local name=$1 folder=${2#virtax/} home
@@ -42,13 +44,19 @@ takes() { # takes <package> <crate folder>
     worker/network | worker/network/* | fabric | fabric/*) home=net ;;
     installer | worker/images) home=node ;;
     worker/bin) home=worker ;;
-    *) case $name in virtax | virtax-cli | virtax-client) home=rest-1 ;; *) home=rest-2 ;; esac ;;
+    *)
+      case $name in
+        virtax | virtax-cli | virtax-client) home=rest-1 ;;
+        virtax-control | virtax-control-api) home=rest-2 ;;
+        *) home=rest-3 ;;
+      esac
+      ;;
   esac
   case $part in
     cluster-lib-[12]) if [ "$name" = virtax-cluster ]; then echo "$name lib${part##*-}"; fi ;;
-    cluster-rest-[123])
+    cluster-rest-[1234])
       if [ "$name" = virtax-cluster ]; then
-        echo "$name third${part##*-}"
+        echo "$name quarter${part##*-}"
       elif [ "$home" = cluster ] && [ "$part" = cluster-rest-1 ]; then
         echo "$name all"
       fi
@@ -60,6 +68,10 @@ takes() { # takes <package> <crate folder>
         if [ "$name" = virtax-storage ]; then echo "$name others"; else echo "$name all"; fi
       fi
       ;;
+    worker-[12])
+      if [ "$home" = worker ]; then echo "$name bins${part##*-}"; fi
+      ;;
+    worker-root) if [ "$home" = worker ]; then echo "$name root"; fi ;;
     *) if [ "$home" = "$part" ]; then echo "$name all"; fi ;;
   esac
 }
@@ -146,10 +158,14 @@ every() { # every <n> <of how many> <lines>: the n-th of each so many lines
 }
 
 run_half() { # run_half <package> <1|2> <cargo test words for one target>: half of its tests, by name
+  # With MAY_BE_EMPTY=1 a program without tests is passed over: the crate is judged as a whole.
   local name=$1 n=$2 all names
   shift 2
   all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort)
-  [ -n "$all" ] || stop "suite $part: $name $* lists no test"
+  if [ -z "$all" ]; then
+    [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
+    stop "suite $part: $name $* lists no test"
+  fi
   names=$(every "$n" 2 "$all")
   echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
   # shellcheck disable=SC2086 # one word a test
@@ -239,7 +255,7 @@ has_its_tests() { # has_its_tests <package> <what ran> <count before>
   local found=$(($(counted) - $3))
   if grep -qxF "$1" "$no_tests"; then
     [ "$found" = 0 ] || stop "suite $part: $1 is in virtax-no-tests.txt but has tests"
-  elif [ "$found" = 0 ] && [[ $2 == all || $2 == lib* ]]; then
+  elif [ "$found" = 0 ] && [[ $2 == all || $2 == lib* || $2 == bins1 ]]; then
     stop "suite $part: $1 has no test, and virtax-no-tests.txt does not name it"
   fi
 }
@@ -260,9 +276,9 @@ for line in "${selected[@]}"; do
       # The examples in the cluster's documentation run here, storage's with its other programs.
       if [ "$what" = lib1 ] && [ "$name" = virtax-cluster ]; then ran cargo test --locked --no-fail-fast --package "$name" --doc; fi
       ;;
-    third*)
+    quarter*)
       found=$(programs_of "$name")
-      run_programs "$name" "$(every "${what#third}" 3 "$found")"
+      run_programs "$name" "$(every "${what#quarter}" 4 "$found")"
       ;;
     engine*)
       found=$(programs_of "$name")
@@ -272,6 +288,13 @@ for line in "${selected[@]}"; do
         echo "suite $part: $name has no test program called $large"
       fi
       ;;
+    bins*)
+      found=$(programs_of "$name")
+      while read -r -a words; do
+        MAY_BE_EMPTY=1 run_half "$name" "${what#bins}" "${words[@]}"
+      done <<< "$found"
+      ;;
+    root) ;;
     others)
       found=$(programs_of "$name")
       run_programs "$name" "$(grep -vxF -- "--test $large" <<< "$found" || true)"
@@ -289,12 +312,14 @@ for line in "${selected[@]}"; do
   root=$(listed "$name" root)
   kvm=$(listed "$name" kvm)
   # A crate that runs in halves has no place for rows with root or /dev/kvm: say so, do not drop them.
-  if [ "$what" != all ]; then
-    [ "$root$kvm" = 00 ] || stop "suite $part: $name has tests for root or /dev/kvm and runs in parts"
-    case $what in lib1) not_run=$((not_run + $(listed "$name" 'not run'))) ;; esac
+  if [ "$what" != all ] && [ "$what" != root ]; then
+    # Only the worker has a part for its tests with root; another cut crate with such a test would lose it.
+    [ "$root$kvm" = 00 ] || [ "$name" = virtax-worker ] ||
+      stop "suite $part: $name has tests for root or /dev/kvm and runs in parts"
+    case $what in lib1 | bins1) not_run=$((not_run + $(listed "$name" 'not run'))) ;; esac
     continue
   fi
-  not_run=$((not_run + $(listed "$name" 'not run')))
+  if [ "$what" = all ]; then not_run=$((not_run + $(listed "$name" 'not run'))); fi
   if [ "${AYW_ROOT_TESTS:-}" != 1 ]; then
     not_run=$((not_run + root + kvm))
     continue
