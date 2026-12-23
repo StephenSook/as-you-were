@@ -73,7 +73,8 @@ struct virtax_keep_head {
 	 * is memory and how it is laid out, this that what it has in it counts. It
 	 * becomes 1 with the last write of the layout, before the module has the
 	 * devices through which anyone gets a page, and 0 again as the module goes,
-	 * after its devices are gone, every layer is forgotten and no note is left.
+	 * after its devices are gone, every layer is forgotten, no note is left and
+	 * nothing else holds a page of it.
 	 * So a crash between any two of these finds 1 with nothing in it at worst,
 	 * never 0 with a machine's page in it; and as `check` leaves it out, the
 	 * head is right on both sides of the write.

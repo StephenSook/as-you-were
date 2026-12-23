@@ -44,8 +44,12 @@ MODULE_PARM_DESC(keep_state, "off, armed, or why the region asked for is not use
 #if defined(CONFIG_X86_64) && defined(CONFIG_ZONE_DEVICE) && VIRTAX_CAN_INSERT
 
 static struct {
-	/* Of its own, not the module's: it stays when a page is still held as the module goes. */
+	/*
+	 * What the kernel keeps pointing at while the region is mapped. Of their own,
+	 * not the module's: they stay when a page is still held as the module goes.
+	 */
 	struct dev_pagemap *map;
+	char *name;
 	struct virtax_keep_head *head;
 	u64 *notes;
 	struct page *structs;
@@ -490,9 +494,10 @@ static const char *virtax_keep_map(const struct virtax_keep_head *head)
 
 	keep.map = kzalloc(sizeof(*keep.map), GFP_KERNEL);
 	keep.idle = kvcalloc(BITS_TO_LONGS(keep_size >> PAGE_SHIFT), sizeof(long), GFP_KERNEL);
-	if (!keep.map || !keep.idle)
+	keep.name = kstrdup("virtax kept region", GFP_KERNEL);
+	if (!keep.map || !keep.idle || !keep.name)
 		return "there is no memory for its map";
-	if (!request_mem_region(keep_at, keep_size, "virtax kept region"))
+	if (!request_mem_region(keep_at, keep_size, keep.name))
 		return "something else has it";
 	keep.map->type = MEMORY_DEVICE_GENERIC;
 	keep.map->range = (struct range){ .start = keep_at, .end = keep_at + keep_size - 1 };
@@ -516,6 +521,7 @@ static void virtax_keep_unmap(void)
 	}
 	kvfree(keep.idle);
 	kfree(keep.map);
+	kfree(keep.name);
 	memset(&keep, 0, sizeof(keep));
 }
 
@@ -600,7 +606,8 @@ static bool virtax_keep_unheld(void)
  * The last layer is gone. What still holds a page (a pipe a machine's memory
  * was sent through) is waited for a second; after that the region stays
  * mapped, and is not used again before the machine starts anew, rather than
- * taking a page away from under its holder.
+ * taking a page away from under its holder. Then, and when a note is left all
+ * the same, it stays in use for a second kernel too.
  */
 void virtax_keep_exit(void)
 {
@@ -609,11 +616,6 @@ void virtax_keep_exit(void)
 	if (!virtax_keeps())
 		return;
 	static_branch_disable(&virtax_keep_on);
-	/* Its devices are gone and its layers forgotten. A note that is left all the same keeps the region in use. */
-	if (memchr_inv(keep.notes, 0, keep.count * sizeof(*keep.notes)))
-		pr_err("virtax_host: the kept region stays in use: a note still names a layer\n");
-	else
-		smp_store_release(&keep.head->used, 0);
 	ida_destroy(&virtax_keep_layers);
 	for (tries = 0; !virtax_keep_unheld(); tries++) {
 		if (tries == 100) {
@@ -623,6 +625,10 @@ void virtax_keep_exit(void)
 		}
 		msleep(10);
 	}
+	if (memchr_inv(keep.notes, 0, keep.count * sizeof(*keep.notes)))
+		pr_err("virtax_host: the kept region stays in use: a note still names a layer\n");
+	else
+		smp_store_release(&keep.head->used, 0);
 	virtax_keep_unmap();
 }
 
