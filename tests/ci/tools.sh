@@ -24,6 +24,14 @@ for tool in "$@"; do
       actionlint -version
       shellcheck --version | sed -n 2p
       ;;
+    reuse)
+      # Every package of it is pinned with its checksum in reuse-requirements.txt.
+      python3 -m venv "$HOME/.local/reuse"
+      "$HOME/.local/reuse/bin/pip" install --quiet --require-hashes --only-binary :all: --no-deps \
+        -r "$(dirname "${BASH_SOURCE[0]}")/reuse-requirements.txt"
+      sudo ln -sfn "$HOME/.local/reuse/bin/reuse" /usr/local/bin/reuse
+      reuse --version | head -1
+      ;;
     *) echo "no tool called $tool"; exit 1 ;;
   esac
 done

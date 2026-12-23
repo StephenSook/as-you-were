@@ -53,3 +53,20 @@ jobs:
       - run: bash tests/ci/secrets.sh
       - run: bash tests/ci/selftest.sh secrets
       - run: bash tests/ci/hooks.sh
+
+  papers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.COMMIT }}
+      - run: python3 --version && git --version
+      - run: bash tests/ci/tools.sh reuse
+      - run: reuse lint
+      - run: bash tests/import.sh
+      - run: bash tests/licences.sh
+      - run: bash tests/ci/papers.sh
+      - run: bash tests/ci/selftest.sh papers

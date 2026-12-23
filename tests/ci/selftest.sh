@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
-# selftest.sh text | history | secrets runs one group; without a word all three run side by side.
+# selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
+# run side by side. The groups rust, zig and module need those tools and are run by their jobs.
 set -euo pipefail
 if [ $# = 0 ]; then
-  bash "$0" text & a=$!
-  bash "$0" history & b=$!
-  bash "$0" secrets & c=$!
+  pids=()
+  for g in text history secrets papers; do
+    bash "$0" "$g" & pids+=("$!")
+  done
   rc=0
-  wait "$a" || rc=1
-  wait "$b" || rc=1
-  wait "$c" || rc=1
+  for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
   exit "$rc"
 fi
 group=$1
@@ -130,7 +130,89 @@ secrets_group() {
   want 1 'secret' 'secrets: a key that came in with a merge commit' bash "$repo/tests/ci/secrets.sh" "$repo"
 }
 
+base() { # a repository that stands for ours right after virtax came in
+  fresh "$1"
+  local v="$repo/virtax"
+  mkdir -p "$v/worker/storage/src" "$v/worker/kernel/c" "$v/sdk"
+  cp "$here/../../virtax/REUSE.toml" "$here/../../virtax/LICENSE" "$here/../../virtax/NOTICE" "$v/"
+  cp "$here/../../LICENSE" "$here/../../NOTICE" "$here/../../REUSE.toml" "$repo/"
+  printf '[workspace]\n' > "$v/Cargo.toml"
+  printf 'version = 4\n' > "$v/Cargo.lock"
+  printf 'pub fn a() {}\n' > "$v/worker/storage/src/a.rs"
+  printf '// SPDX-License-Identifier: GPL-2.0-only\nint a;\n' > "$v/worker/kernel/c/main.c"
+  printf 'pub fn b() {}\n' > "$v/sdk/b.rs"
+  git -C "$repo" add virtax LICENSE NOTICE REUSE.toml
+  git -C "$repo" commit -qm 'Import'
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+  git -C "$repo" add docs/VIRTAX-IMPORT.md
+  git -C "$repo" commit -qm 'Note'
+}
+
+papers_group() {
+  local lic="$here/../licences.sh"
+
+  base clean
+  want 0 - 'licences: clean tree' bash "$lic" "$repo"
+  want 0 - 'papers: clean tree' bash "$repo/tests/ci/papers.sh" "$repo"
+
+  base changed
+  printf 'pub fn c() {}\n' >> "$repo/virtax/worker/storage/src/a.rs"
+  want 0 - 'licences: a plain change to the core' bash "$lic" "$repo"
+
+  base relicensed
+  # The words are built from two parts so that this script claims no licence of its own.
+  printf '// SPDX-License-%s: Apache-2.0\n' Identifier >> "$repo/virtax/worker/storage/src/a.rs"
+  want 1 'worker/storage/src/a.rs' 'licences: a core file that says another licence' bash "$lic" "$repo"
+
+  base newfile
+  printf '// SPDX-License-%s: Apache-2.0\npub fn d() {}\n' Identifier > "$repo/virtax/worker/storage/src/d.rs"
+  want 1 'worker/storage/src/d.rs' 'licences: a new core file under our licence' bash "$lic" "$repo"
+
+  base table
+  printf '\n[[annotations]]\npath = "**"\n' >> "$repo/virtax/REUSE.toml"
+  want 1 'virtax/REUSE.toml' 'licences: a changed table of virtax' bash "$lic" "$repo"
+
+  base notice
+  grep -v 'Required Notice' "$repo/LICENSE" > "$repo/LICENSE.new"
+  mv "$repo/LICENSE.new" "$repo/LICENSE"
+  want 1 'Required Notice' 'licences: the notice line is gone' bash "$lic" "$repo"
+
+  base words
+  printf 'The core of virtax is open source.\n' >> "$repo/docs/LIMITS.md"
+  want 1 'docs/LIMITS.md' 'licences: the wrong word for the core' bash "$lic" "$repo"
+
+  base module
+  mkdir -p "$repo/raise/kernel"
+  printf '#include <linux/module.h>\nMODULE_LICENSE("GPL");\n' > "$repo/raise/kernel/m.c"
+  want 1 'raise/kernel/m.c' 'licences: our kernel code without its licence line' bash "$lic" "$repo"
+
+  base lock
+  git -C "$repo" rm -q virtax/Cargo.lock
+  want 1 'Cargo.toml has no lock file' 'papers: a lock file is missing' bash "$repo/tests/ci/papers.sh" "$repo"
+
+  base limits
+  sed -i 's/^## Limits/## Other/' "$repo/README.md"
+  want 1 'Limits' 'papers: the front page names no limits' bash "$repo/tests/ci/papers.sh" "$repo"
+
+  # The import test must see one changed byte of virtax.
+  repo="$work/import"
+  git -c advice.detachedHead=false clone -q --no-local "$here/../.." "$repo"
+  git -C "$repo" config user.name T
+  git -C "$repo" config user.email 1+t@users.noreply.github.com
+  git -C "$repo" config core.autocrlf false
+  printf 'x\n' >> "$repo/virtax/NOTICE"
+  git -C "$repo" commit -qam 'Planted change'
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+  want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
+}
+
 case $group in
+  papers)
+    planned=12
+    papers_group
+    ;;
   text)
     planned=7
     text_group

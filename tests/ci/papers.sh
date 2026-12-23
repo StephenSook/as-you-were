@@ -7,7 +7,8 @@ bad=0
 fault() { echo "$1"; bad=1; }
 
 mapfile -t known < <(git ls-files --cached --others --exclude-standard)
-tracked() { printf '%s\n' "${known[@]}" | grep -qxF -- "$1"; }
+declare -A tracked=()
+for f in "${known[@]}"; do tracked[$f]=1; done
 
 locked() { # locked <manifest> <lock file names...>: one of them in its folder or above
   local manifest=$1 dir lock
@@ -15,7 +16,8 @@ locked() { # locked <manifest> <lock file names...>: one of them in its folder o
   dir=$(dirname "$manifest")
   while :; do
     for lock in "$@"; do
-      if tracked "${dir#./}/$lock" || { [ "$dir" = . ] && tracked "$lock"; }; then return 0; fi
+      [ "$dir" = . ] || lock=$dir/$lock
+      [ -z "${tracked[$lock]:-}" ] || return 0
     done
     [ "$dir" != . ] || return 1
     dir=$(dirname "$dir")
