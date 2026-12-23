@@ -7,7 +7,7 @@
 use std::fs;
 use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 use std::{io, thread};
 
@@ -74,16 +74,18 @@ pub fn put(known: &Known) -> Result<Done, String> {
     watch.step("cards named", || name(&known.cards))?;
     let refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
     watch.step("host and namespace", || {
-        let words: Vec<&str> =
-            ["single-node", "up"].into_iter().chain(known.single_node.iter().map(String::as_str)).collect();
-        run("virtax-ingress", &words, "")?;
+        if let Some(alone) = &known.alone {
+            let words: Vec<&str> =
+                ["single-node", "up"].into_iter().chain(alone.up.iter().map(String::as_str)).collect();
+            run("virtax-ingress", &words, "")?;
+        }
         if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
             return Err("forwarding is off".to_owned());
         }
         nat::make_room(known)
     })?;
     let opened = watch.step("connections of machines to the outside", || {
-        nat::carry(dead()?, known, |from| known.taps.iter().any(|tap| tap.address == from))
+        nat::carry(dead()?, known, |from| known.is_a_machines(from))
     });
     let found = watch.step("connections of callers read", || {
         let found = flows::find(dead()?, known)?;
@@ -95,26 +97,36 @@ pub fn put(known: &Known) -> Result<Done, String> {
     };
     let (parts, led) = watch.step("taps, programs and tables", || {
         let made = thread::scope(|both| {
-            let ingress = both.spawn(|| {
-                enter(&known.namespace)?;
-                node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[], of_ingress)
+            let pins = Path::new(PIN_DIRECTORY);
+            let ingress = known.ingress.as_ref().map(|of| {
+                both.spawn(move || match &known.alone {
+                    Some(alone) => {
+                        enter(&alone.namespace)?;
+                        node("ingress: ", of, (Path::new(INGRESS_PINS), None), &[], of_ingress)
+                    }
+                    None => node("ingress: ", of, (pins, None), &[], of_ingress),
+                })
             });
-            let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps, of_worker);
-            let ingress = ingress.join().unwrap_or_else(|_| Err("ingress: it stopped by itself".to_owned()));
-            let ((mut parts, carried), (more, entered)) = (worker?, ingress?);
-            parts.extend(more);
-            let led = led.and_then(|mut led| {
-                for (whose, no_room) in [("worker: ", carried?), ("ingress: ", entered?)] {
-                    for (map, entries) in no_room {
+            let single = known.alone.as_ref().map(|_| Path::new(SINGLE_NODE_PIN_DIRECTORY));
+            let worker = known.worker.as_ref().map(|of| node("worker: ", of, (pins, single), &known.taps, of_worker));
+            let stopped = |_| Err("ingress: it stopped by itself".to_owned());
+            let ingress = ingress.map(|thread| thread.join().unwrap_or_else(stopped));
+            let (mut parts, mut led) = (Steps::new(), led);
+            for (whose, done) in [("worker: ", worker), ("ingress: ", ingress)] {
+                let Some((steps, carried)) = done.transpose()? else { continue };
+                parts.extend(steps);
+                led = led.and_then(|mut led| {
+                    for (map, entries) in carried? {
                         let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
                         of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(entries);
                     }
-                }
-                Ok(led)
-            });
+                    Ok(led)
+                });
+            }
             Ok::<_, String>((parts, led))
         })?;
-        known.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY)).map(|()| made)
+        known.alone.iter().try_for_each(|alone| alone.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY)))?;
+        Ok(made)
     })?;
     watch.step("cards up", || known.cards.iter().try_for_each(raise))?;
     watch.step("silence ended", || run("nft", &["delete", "table", "ip", SILENCE], ""))?;
@@ -128,7 +140,7 @@ pub fn put(known: &Known) -> Result<Done, String> {
 fn silence(known: &Known) -> Result<String, String> {
     let span = |ports: &RangeInclusive<u16>| format!("{}-{}", ports.start(), ports.end());
     let mut ports = known.public_ports()?;
-    if let Some(way) = &known.worker.outside {
+    if let Some(way) = known.worker.as_ref().and_then(|worker| worker.outside.as_ref()) {
         // Without a span of its own a connection to the outside keeps the port that the machine took.
         ports.push(way.ports.clone().unwrap_or(1024..=65535));
     }
@@ -228,17 +240,17 @@ fn enter(namespace: &str) -> Result<(), String> {
 type NoRoom = Vec<(&'static str, usize)>;
 
 /// Opens one of the two networks as virtax does it, and fills its maps. Connections that it does not take are no reason
-/// to give up the network.
+/// to give up the network. A worker on a server by itself also has a folder (`single`) with what the host does there.
 fn node(
     name: &'static str,
     node: &Node,
-    pins: &Path,
+    (pins, single): (&Path, Option<&Path>),
     taps: &[Tap],
     mut flows: Flows,
 ) -> Result<(Steps, Result<NoRoom, String>), String> {
     let mut watch = Watch::new(name);
-    let mut network =
-        watch.step("opened", || Network::open_in_haste(settings(node, pins)?).map_err(|error| error.to_string()))?;
+    let mut network = watch
+        .step("opened", || Network::open_in_haste(settings(node, pins, single)?).map_err(|error| error.to_string()))?;
     let numbers = watch.step("taps", || {
         let mut numbers = Vec::new();
         for tap in taps {
@@ -289,12 +301,13 @@ fn node(
     Ok((watch.steps, carried))
 }
 
-fn settings(node: &Node, pins: &Path) -> Result<Settings, String> {
+fn settings(node: &Node, pins: &Path, single: Option<&Path>) -> Result<Settings, String> {
     let failed = |error: virtax_network::Error| error.to_string();
     let outside = match &node.outside {
         Some(way) => Some(Outside { card: way.card.parse().map_err(failed)?, source_ports: way.ports.clone() }),
         None => None,
     };
+    let answered_from = node.answered_from.iter().map(|block| block.parse()).collect::<Result<_, _>>();
     let edges = node.edges.iter().map(|card| Ok(Edge { card: card.parse()? })).collect::<Result<_, _>>();
     Ok(Settings {
         addresses: node.addresses.parse().map_err(failed)?,
@@ -304,11 +317,10 @@ fn settings(node: &Node, pins: &Path) -> Result<Settings, String> {
         name_servers: node.name_servers.clone(),
         underlay: node.underlay,
         pins: pins.to_owned(),
-        // Only the worker reads the host's side, and only the worker has a way out.
-        single_node: outside.is_some().then(|| PathBuf::from(SINGLE_NODE_PIN_DIRECTORY)),
+        single_node: single.map(Path::to_owned),
         outside,
         edges: edges.map_err(failed)?,
-        answered_from: Vec::new(),
+        answered_from: answered_from.map_err(failed)?,
         largest_segments: Vec::new(),
         endpoint: None,
     })

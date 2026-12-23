@@ -288,6 +288,9 @@ virtax-network	virtax/worker/network/src/tests/geneve.rs	a_net_unplugged_and_plu
 virtax-network	virtax/worker/network/src/tests/geneve.rs	a_public_port_named_over_the_real_tunnel_is_kept_for_the_flow_when_it_is_the_workers	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/geneve.rs	an_option_from_a_host_that_is_no_worker_or_naming_no_ingress_enters_nothing	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/geneve.rs	no_segment_sent_on_with_or_without_the_ingress_option_is_fragmented_at_any_size	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/haste.rs	a_network_has_every_program_checked_as_it_opens	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/haste.rs	a_network_opened_in_haste_and_then_again_as_a_whole_drops_none_of_a_machines_packets	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/haste.rs	a_network_opened_in_haste_has_a_program_checked_as_it_is_attached	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/naming.rs	a_connected_machine_is_answered_its_names_where_new_devices_are_checked_strictly_and_the_way_out_is_another_card	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/naming.rs	a_connected_nets_moved_mark_clears_once_the_state_caught_up_though_nothing_else_changed	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/naming.rs	a_device_for_names_comes_with_the_first_tap_or_net_of_its_routed_network_and_goes_after_the_last	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
