@@ -43,6 +43,8 @@ pub enum Ending {
     PowerOff,
     Reset,
     Crash(String),
+    /// One of its disks was refused for good, so it must not run here.
+    NotServed(String),
 }
 
 pub struct Setup<'a> {
@@ -162,7 +164,23 @@ const AWAY_MOST: std::time::Duration = std::time::Duration::from_millis(100);
 /// whatever holds came and went while it was out: its attach landed on this
 /// worker's own storage server, which a move's receiving vmm never uses.
 #[derive(Default)]
-pub struct Joins(Mutex<bool>);
+pub struct Joins(Mutex<bool>, Last);
+
+/// The end of a machine whose disk is not this server's any more. It is one
+/// only for a machine that came back after a crash: that one ran before the
+/// worker could be asked where it belongs. Any other one was placed here by
+/// the worker, which is asked again, and runs on without the disk meanwhile.
+#[derive(Default)]
+struct Last {
+    came_back: std::sync::atomic::AtomicBool,
+    end: std::sync::OnceLock<End>,
+}
+
+struct End {
+    gate: Arc<Gate>,
+    endings: UnboundedSender<Ending>,
+    keep: Option<Arc<Keep>>,
+}
 
 impl Joins {
     fn hold(&self) {
@@ -175,6 +193,36 @@ impl Joins {
 
     fn held(&self) -> bool {
         *lock(&self.0)
+    }
+
+    /// The machine ends once a disk of it is refused for good.
+    fn end_when_refused(&self) {
+        self.1
+            .came_back
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    fn came_back(&self) -> bool {
+        self.1.came_back.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Ends the machine when a disk of it was refused for good, and answers
+    /// whether it does. Nothing more leaves it once this returns.
+    fn ends(&self, root: &mut pci::Root) -> bool {
+        if !self.came_back() {
+            return false;
+        }
+        let (Some(why), Some(end)) = (root.refused(), self.1.end.get()) else {
+            return false;
+        };
+        end.gate.set(Wanted::Pause);
+        root.cut_off();
+        let ending = Ending::NotServed(why);
+        if let Some(keep) = &end.keep {
+            keep.ending(&ending);
+        }
+        let _ = end.endings.send(ending);
+        true
     }
 
     /// Runs `keep` and answers true, unless the machine is held: then nothing
@@ -276,6 +324,9 @@ fn mend(
                 root.lost_at(slot)
             }
         };
+        if lost && joins.ends(&mut root) {
+            return;
+        }
         let most = match root.away_at(slot) {
             true => AWAY_MOST,
             false => MEND_MOST,
@@ -879,6 +930,11 @@ impl Built {
                 .slots_on(arch::SLOTS_INTERRUPT, arch::TAKES_AWAY),
         );
         let gate = Arc::new(Gate::new(Wanted::Pause, present.clone()));
+        let _ = maker.joins.1.end.set(End {
+            gate: gate.clone(),
+            endings: endings.clone(),
+            keep: keep.clone(),
+        });
         let presence = Arc::new(Presence::new(gate.clone(), hotplug.clone(), telling));
         let clock = Arc::new(Mutex::new(arch::Clock::default()));
         let mut ports = Bus::default();
@@ -1241,6 +1297,11 @@ impl Prepared {
         &self.0.shape
     }
 
+    /// Has the machine end as soon as one of its disks is refused for good.
+    pub fn end_when_refused(&self) {
+        self.0.maker.joins.end_when_refused();
+    }
+
     /// Sets the prepared machine from `state` and lets it run, or holds it
     /// paused; the machine is told as a resume tells it, and nothing is
     /// fetched, opened or allocated for it.
@@ -1542,6 +1603,14 @@ impl Vm {
         self.maker.joins.let_go();
         let lost = {
             let mut root = lock(&self.root);
+            // Its disks come first: no net goes on for a machine that must
+            // not run here.
+            if self.maker.joins.came_back() {
+                root.repair_lost();
+                if self.maker.joins.ends(&mut root) {
+                    return Err(root.lost());
+                }
+            }
             root.thaw();
             root.repair_lost();
             root.lost()
@@ -1557,6 +1626,16 @@ impl Vm {
         }
         self.processors.resume();
         Ok(())
+    }
+
+    /// Has the machine end as soon as one of its disks is refused for good.
+    pub fn end_when_refused(&self) {
+        self.maker.joins.end_when_refused();
+    }
+
+    /// Why one of its disks is not this server's any more, if one is so.
+    pub fn refused(&self) -> Option<String> {
+        lock(&self.root).refused()
     }
 
     /// The blocks whose link went down and that could not be had back.
@@ -1693,3 +1772,6 @@ mod untouched_tests;
 
 #[cfg(test)]
 mod mend_tests;
+
+#[cfg(test)]
+mod refused_tests;
