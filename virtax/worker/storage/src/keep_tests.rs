@@ -551,6 +551,69 @@ fn a_word_that_cannot_be_kept_is_no_answer() {
     );
 }
 
+/// The word that a disk is gone comes between the answer that has it open here
+/// and its opening; it can be one that cannot be kept.
+#[test]
+fn an_answer_opens_nothing_once_the_worker_said_that_the_disk_is_gone() {
+    let gone = Err(Asking::No(NoSuchVolume { volume: name() }));
+    for kept in [true, false] {
+        let server = Server::new();
+        let keep = server.boots("a", None);
+        let ours = volume(&["l0"], "l1");
+        opens(&keep, Worker::with(ours.clone(), Vec::new()));
+        keep.closed(&name());
+        if !kept {
+            sticks(&server);
+        }
+        let question = keep.asks(&name());
+        assert_eq!(keep.heard(question, &name(), &gone).is_ok(), kept);
+        if !kept {
+            comes_loose(&server);
+        }
+        match keep.opened(&ours, By::Worker, false) {
+            Err(EngineError::Refused { why, .. }) => assert_eq!(why, Refusal::Missing),
+            other => panic!("opened by an answer taken back: {other:?}"),
+        }
+    }
+}
+
+/// Two questions about one disk are under way, and the answers come in the
+/// other order.
+#[test]
+fn an_answer_older_than_the_word_against_it_is_none() {
+    let server = Server::new();
+    let ours = volume(&["l0"], "l1");
+    opens(
+        &server.boots("a", None),
+        Worker::with(ours.clone(), Vec::new()),
+    );
+    let second = server.boots("b", Some("a"));
+    second.worker_is_back().unwrap();
+    let (first, next) = (second.asks(&name()), second.asks(&name()));
+    let other = second.asks(&"other".into());
+    let mut theirs = ours.clone();
+    theirs.open = Some(NodeName::from("w2"));
+    second
+        .heard(next, &name(), &Ok((theirs, Vec::new())))
+        .unwrap();
+    let late = Ok((ours.clone(), Vec::new()));
+    assert!(second.heard(first, &name(), &late).is_err(), "ask again");
+    match second.opened(&ours, By::Worker, false) {
+        Err(EngineError::Refused { why, .. }) => {
+            assert_eq!(why, Refusal::Elsewhere("w2".into()));
+        }
+        opened => panic!("opened by an old answer: {opened:?}"),
+    }
+    let mut unrelated = ours.clone();
+    unrelated.name = "other".into();
+    second
+        .heard(other, &"other".into(), &Ok((unrelated, Vec::new())))
+        .unwrap();
+    let again = second.asks(&name());
+    second.heard(again, &name(), &late).unwrap();
+    second.opened(&ours, By::Worker, false).unwrap();
+}
+
 /// Told dropped, the cluster gives the disk to any other server.
 #[test]
 fn the_worker_is_told_of_a_drop_once_the_answer_is_gone() {
