@@ -1,4 +1,6 @@
 """The parts of the three-server test that need no server: whose network it is, and when three crashes count as one."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import pytest
 
 QEMU = Path(__file__).resolve().parents[1] / "qemu"
 sys.path.insert(0, str(QEMU))
+import cluster
 from cluster_crash import SEC, bound, comeback
 
 NET = "199"
@@ -195,3 +198,31 @@ def test_a_server_that_ended_did_not_come_back(dying):
     dying.far.close()
     with pytest.raises(ValueError, match="ended"):
         dying.comes()
+
+
+class Told:
+    """Eight machines, of which one was never made and one does not hear us."""
+
+    def __init__(self, i, said):
+        self.i, self.said, self.machine = i, said, None if i == 2 else f"m-{i}"
+
+    def stop(self):
+        if self.i == 5:
+            raise RuntimeError("vx machine stop")
+        self.said.append(self.i)
+
+    def remove(self):
+        self.said.append("removed")
+
+
+def test_all_are_told_to_stop_before_one_is_waited_for():
+    """Also when the round broke off in the middle of it."""
+    said = []
+    rigs = [Told(i, said) for i in range(8)]
+    with pytest.raises(TimeoutError), ExitStack() as stack:
+        for rig in rigs:
+            stack.callback(rig.remove)
+        pool = stack.enter_context(ThreadPoolExecutor(8))
+        stack.callback(cluster.stop_all, rigs, pool)
+        raise TimeoutError("a machine that never answered")
+    assert sorted(said[:6]) == [0, 1, 3, 4, 6, 7] and said[6:] == ["removed"] * 8

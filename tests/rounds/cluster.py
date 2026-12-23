@@ -102,8 +102,6 @@ class Machine(Rig):
         return super().console(line)
 
     def stop(self):
-        """What one machine held can still be in use by another one after a crash, so all are told to
-        stop before anybody waits for the end of one."""
         self.vx("machine", "stop", self.machine, "--force", timeout=10)
         self.stopping = True
 
@@ -223,6 +221,19 @@ def ready(root, args):
              dirty_expire_cs=int(expire), dirty_writeback_cs=int(writeback)))
 
 
+def stop_all(rigs, pool):
+    """What one machine held can still be in use by another one after a crash, so all are told to stop before anybody
+    waits for the end of one. Also when the round broke off: then some may not have been made yet."""
+    def stop(rig):
+        try:
+            if rig.machine:
+                rig.stop()
+        except (RuntimeError, subprocess.SubprocessError) as exc:
+            print("the stop is asked for once more later:", exc, flush=True)
+
+    list(pool.map(stop, rigs))
+
+
 def crash_all(root, args, stack):
     plan = list(schedule(*catalog(), MACHINES, args.takeover))
     live, panics = ([t for t in plan if t["case"] == case] for case in ("live", "panic"))
@@ -235,6 +246,7 @@ def crash_all(root, args, stack):
     rigs = [Machine(i, crash) for i in range(MACHINES)]
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
+    stack.callback(stop_all, rigs, pool)
     up_for(args.create_at)
 
     def create(rig, owner):
@@ -276,7 +288,6 @@ def crash_all(root, args, stack):
     save(root / "faults.json", {n - 59: subprocess.run(
         [CLUSTER.with_name("server.sh"), "faults", str(n)], stdout=subprocess.DEVNULL).returncode
         for n in (*SERVERS, DESK)}, "x")
-    list(pool.map(Machine.stop, rigs))
 
 
 def move(root, stack):
