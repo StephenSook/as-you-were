@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The tip of the branch. For a pull request GitHub checks out a merge it made up.
+  # The tip of the branch, for the jobs that read its commits. The jobs that build and test take what
+  # GitHub checks out by itself: for a pull request, the merge of it into its base.
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
@@ -28,6 +29,8 @@ jobs:
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
       - run: bash tests/ci/selftest.sh tools
+      - run: python3 tests/ci/workflow.py
+      - run: bash tests/ci/selftest.sh workflow
 
   history:
     runs-on: ubuntu-24.04
@@ -81,7 +84,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ env.COMMIT }}
       # What a crate of ours or a changed one of virtax may need to build: its Zig, its BPF linker,
       # the headers of the pinned kernel.
       - run: bash tests/ci/tools.sh zig bpf-linker
@@ -112,7 +114,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ env.COMMIT }}
       - run: bash tests/ci/suite.sh part ${{ matrix.part }}
 
   virtax-suite:
@@ -170,7 +171,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ env.COMMIT }}
       - run: bash tests/ci/tools.sh zig
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"

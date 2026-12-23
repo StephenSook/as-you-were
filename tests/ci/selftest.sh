@@ -506,6 +506,35 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/alone.txt"
 }
 
+workflow_group() {
+  python=$(command -v python3 || command -v python)
+  wf() { # wf <name>: the real workflow and list in a place of their own
+    repo="$work/$1"
+    mkdir -p "$repo/.github/workflows" "$repo/tests/ci"
+    cp "$here/../../.github/workflows/ci.yml" "$repo/.github/workflows/"
+    cp "$here/jobs.txt" "$here/workflow.py" "$repo/tests/ci/"
+  }
+  check() { (cd "$repo" && "$python" tests/ci/workflow.py); }
+
+  wf clean
+  want 0 'all in tests/ci/jobs.txt' 'workflow: as it is' check
+  printf '\n  integration:\n    runs-on: ubuntu-24.04\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 'does not name the job integration' 'workflow: a new job that the list does not have' check
+  wf part
+  sed -i 's/part: \[/part: [newpart, /' "$repo/.github/workflows/ci.yml"
+  want 1 'does not name the job suite (newpart)' 'workflow: a new part that the list does not have' check
+  wf gone
+  printf 'suite (no-such)\n' >> "$repo/tests/ci/jobs.txt"
+  want 1 'which is no job' 'workflow: a name in the list that is no job' check
+  wf head
+  # shellcheck disable=SC2016 # the dollar sign belongs to the planted workflow
+  sed -i '/^  rust:/,/^  suite:/ s/persist-credentials: false/&\n          ref: ${{ env.COMMIT }}/' "$repo/.github/workflows/ci.yml"
+  want 1 'job rust takes the tip' 'workflow: a build job that leaves main out' check
+  wf other
+  printf 'on: push\n' > "$repo/.github/workflows/more.yml"
+  want 1 'only ci.yml is read' 'workflow: a second workflow that the list cannot cover' check
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -831,6 +860,10 @@ case $group in
   suite)
     planned=40
     suite_group
+    ;;
+  workflow)
+    planned=6
+    workflow_group
     ;;
   tools)
     planned=6
