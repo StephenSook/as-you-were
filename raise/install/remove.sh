@@ -16,7 +16,7 @@ refuse() { echo "$1 Nothing was changed."; exit 1; }
 # Without us virtax would start these from their disks.
 # ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
-[ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop them first."
+[ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop each of them (vx machine stop), then the worker takes its file away."
 # From here on virtax's services would know nothing of what a second Linux has kept for them.
 if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
   # ignored: the next line asks the kernel itself.

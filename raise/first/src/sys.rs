@@ -4,7 +4,7 @@ use std::ffi::CString;
 use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 
@@ -49,14 +49,20 @@ pub fn own_root() -> Result<(), String> {
     std::env::set_current_dir("/").map_err(|error| format!("/: {error}"))
 }
 
-/// Goes over into the system that is mounted at `root` and takes the mounts at `along` with it. Every program that
-/// runs goes over too, so a monitor finds its files by the same names before and after. This program becomes that
-/// system's first one, so it only comes back from here with an error.
+/// Whether the same is mounted at both places.
+fn same(one: &str, other: &str) -> bool {
+    let at = |path| std::fs::metadata(path).map(|found| (found.dev(), found.ino()));
+    matches!((at(one), at(other)), (Ok(one), Ok(other)) if one == other)
+}
+
+/// Goes over into the system that is mounted at `root` and takes the mounts at `along` with it, those too that a
+/// program has put there already. Every program that runs goes over as well, so a monitor finds its files by the same
+/// names before and after. This program becomes that system's first one, so it only comes back from here with an error.
 pub fn switch(root: &str, along: &[&str], first: &str) -> String {
     /// Set only in a control of tests/rounds/still.sh.
     const ALONE: bool = cfg!(feature = "control-move-root");
     let go = || {
-        for from in along {
+        for from in along.iter().filter(|from| ALONE || !same(from, &format!("{root}{from}"))) {
             // Both roots have them until the old one is gone, so there is no moment without.
             let how = if ALONE { libc::MS_MOVE } else { libc::MS_BIND | libc::MS_REC };
             mount(from, &format!("{root}{from}"), "", how, "")?;
@@ -72,6 +78,8 @@ pub fn switch(root: &str, along: &[&str], first: &str) -> String {
         if unsafe { libc::syscall(libc::SYS_pivot_root, c".".as_ptr(), c".".as_ptr()) } != 0 {
             return Err(format!("{root} cannot be the root: {}", io::Error::last_os_error()));
         }
+        // What two places share is taken off at both, and with the last mount of a network's namespace that is gone.
+        mount("none", ".", "", libc::MS_PRIVATE | libc::MS_REC, "")?;
         // SAFETY: a string that ends with a zero.
         if unsafe { libc::umount2(c".".as_ptr(), libc::MNT_DETACH) } != 0 {
             return Err(format!("the image's root does not go away: {}", io::Error::last_os_error()));

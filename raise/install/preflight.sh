@@ -73,7 +73,8 @@ encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
 need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
 
 version=$(head -n 1 /var/lib/virtax/installed-server-version-worker 2> /dev/null)
-need virtax "${version:-not installed} (wanted: 0.1.18)" test "$version" = 0.1.18
+need virtax "${version:-not installed} (wanted: 0.1.18, or our build of it)" \
+  grep -qxE '0\.1\.18(\+ayw\.[0-9a-f]{12})?' <<< "$version"
 
 later 'crash dumps' bash "$here/dumps.sh" check
 later 'interrupts' bash "$here/apic.sh" check
