@@ -354,7 +354,7 @@
   box-shadow: inset 1.5px 0 var(--edge);
 }
 
-.post:last-child {
+.post + .post {
   left: auto;
   right: 0;
   box-shadow: inset -1.5px 0 var(--edge);
@@ -474,14 +474,32 @@
   --fh: calc(var(--plate) + var(--h));
 }
 
+/* Long slots, the same on both sides of a narrower door. */
+.vents {
+  flex: 0 0 62%;
+  margin-top: 6%;
+  background: repeating-linear-gradient(var(--cut) 0 calc(var(--led) * 0.62), transparent 0 calc(var(--led) * 2.1));
+}
+
+.lamp {
+  position: absolute;
+  right: 9%;
+  bottom: 9%;
+  width: calc(var(--led) * 1.3);
+  height: calc(var(--led) * 1.3);
+  border-radius: 50%;
+  background: var(--lamp);
+}
+
 .second {
+  --post: calc((100% - var(--bar-w) * 1.1) / 2);
   --plate-face: linear-gradient(90deg, var(--frost), color-mix(in oklab, var(--frost), var(--fog) 35%));
   --cut: color-mix(in oklab, var(--fog), var(--line) 70%);
   --edge: white;
   --lamp: var(--cut);
 }
 
-/* Its lamps light up when it is the whole server. */
+/* Its lamp lights up when it is the whole server. */
 .server[data-full] .second {
   --lamp: var(--teal);
 }
@@ -521,21 +539,20 @@
   transform: translateY(calc(var(--fh) * (1 - var(--up)))) rotateX(90deg);
 }
 
-/* The next second Linux, asleep under the server again. It is there from the moment the run says "protected". */
+/* The next second Linux, asleep under the server again, and dark, because the server is the light one now.
+   It is there from the moment the run says "protected". */
 .next {
   --fh: var(--plate);
-  --fw: calc(var(--w) + var(--rim) * var(--wider));
-  --fd: calc(var(--d) + var(--rim) * var(--wider));
   opacity: min(1, var(--next) * 5);
   transform: translateY(calc(100% * (1 - var(--next))));
 }
 
 .next .face {
-  background: var(--fog);
+  background: var(--ink);
 }
 
 .next .front {
-  background: var(--frost);
+  background: var(--server);
 }
 
 /* What each server says, written on its part of the beam. */

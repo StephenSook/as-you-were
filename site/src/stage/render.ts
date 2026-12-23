@@ -69,6 +69,8 @@ const cracks =
 // It is made of parts. A hole cut into one plate costs the browser a quarter of a second when the plate is seen from its edge.
 const post = '<i class="post"><i class="bay"></i><i class="bay"></i><i class="bay"></i><i class="grille"></i></i>'
 const front = `<i class="lintel"></i>${post}${post}`
+// The second Linux is the same machine with a plainer face: long slots, and one lamp.
+const plain = '<i class="lintel"></i><i class="post"><i class="vents"></i></i><i class="post"><i class="vents"></i></i><i class="lamp"></i>'
 
 // The comma of the count hangs down before the beam. The words of a server stand beside it: on the left of their part of the
 // beam, or on the right when the comma is on the left.
@@ -86,7 +88,7 @@ function server(n: number, servers: number, digits: number): string {
   return `<li class="server" data-server="${n}" data-state="running" data-side="${side(n, servers, digits)}">
 <div class="floor"><i class="shade"></i><i class="under"></i>${cracks}</div>
 <div class="bar"></div>
-<div class="block second">${box({ left: '', right: '', front: `<i class="rise">${front}</i>`, top: '<i class="slits"></i>' })}</div>
+<div class="block second">${box({ left: '', right: '', front: `<i class="rise">${plain}</i>`, top: '<i class="slits"></i>' })}</div>
 <div class="next">${box({ top: '', left: '', right: '', front: '' })}</div>
 <div class="block first">${box({ front, left: '', right: '', top: '<i class="slits"></i>', back: '<span class="panic"></span>' })}</div>
 <p class="word"><span class="which">Server ${n}</span> <span class="does">${word.start}</span></p>
