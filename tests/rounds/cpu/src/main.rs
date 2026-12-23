@@ -33,7 +33,9 @@ pub const BLOCKS: &str = "blocks.sock";
 
 /// All of this outlives the server's Linux.
 const MACHINE: &str = "/keep/machines/one";
-const STORAGE: &str = "/keep/storage";
+/// Not where virtax's own storage server keeps its disks: there raise/first asks which boot kept them, and this tree's
+/// server does not write that down yet.
+const STORAGE: &str = "/keep/disks";
 const ORDER: &str = "/keep/cpu.json";
 /// Where the monitor and the storage server listen.
 const SOCKETS: &str = "/run/cpu";

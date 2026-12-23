@@ -124,7 +124,7 @@ round() { # round <kind> <number>
   esac
   [ "$kind" = "${kind%-kvmclock}" ] || clock=clocksource=kvm-clock
   # A machine and a disk of its own for each round.
-  on "rm -rf /keep/machines /keep/storage /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
+  on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
   on '/root/cpu/raise arm --image /root/cpu/second.img' >> "$to/arm.txt"
   on "systemd-run --quiet --unit cpu-round --property StandardOutput=append:/root/cpu/start.txt \
