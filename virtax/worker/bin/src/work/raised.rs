@@ -22,13 +22,17 @@ use crate::waiting;
 
 /// The environment variable that names the folder of the files.
 pub const FOLDER: &str = "VIRTAX_RAISED_MACHINES";
+/// The environment variable that names the folder in which whoever could not
+/// go on with the machines of a Linux says why, in a file named by that
+/// Linux' boot id. It outlives a reset, unlike [`FOLDER`].
+pub const ENDED: &str = "VIRTAX_RAISED_ENDED";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 /// Which loader started this Linux; only x86 tells.
 const LOADER: &str = "/proc/sys/kernel/bootloader_type";
 /// What `LOADER` says, shifted, of a Linux that another Linux started.
 const BY_KEXEC: u32 = 0xd;
-/// The one way of keeping a machine this worker knows.
-const KEEP: &str = "keep";
+/// The ways of keeping a machine this worker knows.
+const MODES: [&str; 2] = ["keep", "strict"];
 
 /// What gives a machine that did not come back free for a start again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,7 +67,7 @@ pub struct Record {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Entry {
+pub(super) enum Entry {
     Read(Record),
     Unreadable(String),
 }
@@ -76,7 +80,7 @@ impl Entry {
         }
     }
 
-    fn why(&self) -> String {
+    pub(super) fn why(&self) -> String {
         match self {
             Self::Read(record) => record
                 .why
@@ -95,6 +99,7 @@ pub struct Records {
     /// Whether this Linux was started by the host's firmware, so that no
     /// processor runs anything from before.
     reset: bool,
+    pub(super) ended: Option<PathBuf>,
 }
 
 impl Records {
@@ -103,7 +108,19 @@ impl Records {
             folder,
             boot,
             reset,
+            ended: None,
         }
+    }
+
+    /// Has why the machines of a Linux are gone read in this folder.
+    #[must_use]
+    pub fn with_ended(mut self, folder: Option<PathBuf>) -> Self {
+        self.ended = folder;
+        self
+    }
+
+    pub(super) fn boot(&self) -> &str {
+        &self.boot
     }
 
     pub fn from_environment() -> anyhow::Result<Option<Self>> {
@@ -114,11 +131,14 @@ impl Records {
         let boot =
             std::fs::read_to_string(BOOT).with_context(|| format!("{BOOT} does not read"))?;
         let loader = std::fs::read_to_string(LOADER).ok();
-        Ok(Some(Self::new(
+        let records = Self::new(
             folder.into(),
             boot.trim().to_owned(),
             loader.is_some_and(|loader| by_firmware(&loader)),
-        )))
+        );
+        Ok(Some(
+            records.with_ended(std::env::var_os(ENDED).map(PathBuf::from)),
+        ))
     }
 
     fn file(&self, id: &MachineId) -> PathBuf {
@@ -193,9 +213,18 @@ pub(super) struct Raised {
     /// Those of them that may run here all the same: whoever asks this worker
     /// whether they do is told that it cannot tell.
     untold: BTreeSet<MachineId>,
+    /// Those a person stopped: a start asked for before the stop was seen to
+    /// be over does not take that back.
+    given_up: BTreeSet<MachineId>,
 }
 
 impl Raised {
+    /// The machines that had memory here when this worker started.
+    pub(super) fn had_memory(&self) -> Vec<MachineId> {
+        let had = self.had.iter().filter(|(_, regions)| !regions.is_empty());
+        had.map(|(id, _)| id.clone()).collect()
+    }
+
     pub(super) fn of(held: &Held) -> Self {
         Self {
             had: held
@@ -277,6 +306,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(records) = self.shared.raised.clone() else {
             return Vec::new();
         };
+        self.look_back(&records);
         let awaited = std::mem::take(&mut self.raised.awaited);
         if !awaited.is_empty() {
             self.found_running.get_or_insert_with(Vec::new);
@@ -319,7 +349,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     continue;
                 }
                 match self.is_the_one(&records, entry, id) {
-                    Ok(()) => match self.take_away(&records, id) {
+                    Ok(()) => match self
+                        .not_ended(id)
+                        .and_then(|()| self.take_away(&records, id))
+                    {
                         Ok(()) => {
                             tracing::info!(%id, "a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started");
                             back.push(id.clone());
@@ -350,20 +383,34 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     Entry::Unreadable(_) => true,
                 };
             let free = entry.until() == Until::Stop || was_reset;
-            if !free || !stopping {
+            if free && stopping {
+                self.raised.given_up.insert(id.clone());
+            }
+            let over = here.is_none_or(|machine| machine.phase == Phase::Stopped);
+            if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
                 alone.insert(id.clone(), refusal(entry, free));
                 if !free {
                     untold.insert(id.clone());
                 }
                 continue;
             }
-            if here.is_none_or(|machine| machine.phase == Phase::Stopped) {
+            if over {
                 tracing::warn!(%id, why = entry.why(), "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
-                if let Err(why) = self.take_away(&records, id) {
-                    alone.insert(id.clone(), why);
+                match self
+                    .not_ended(id)
+                    .and_then(|()| self.take_away(&records, id))
+                {
+                    Ok(()) => {
+                        self.raised.given_up.remove(id);
+                    }
+                    Err(why) => {
+                        alone.insert(id.clone(), why);
+                    }
                 }
             }
         }
+        let standing = self.ended_before(&state, &all, &alone);
+        alone.extend(standing);
         for id in self.raised.alone.keys() {
             if !alone.contains_key(id) {
                 waiting::over(id, waiting::Source::Raised);
@@ -396,7 +443,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     /// Whether the vmm known here for `id` is still there; one that ended is
     /// forgotten.
-    fn runs_still(&mut self, id: &MachineId) -> bool {
+    pub(super) fn runs_still(&mut self, id: &MachineId) -> bool {
         let Some(slot) = self.slots.get_mut(id) else {
             return false;
         };
@@ -418,7 +465,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             Entry::Read(record) => record,
             Entry::Unreadable(why) => return Err(why.clone()),
         };
-        if record.mode != KEEP {
+        if !MODES.contains(&record.mode.as_str()) {
             return Err(format!(
                 "it was kept in the mode {}, which this worker does not know",
                 record.mode

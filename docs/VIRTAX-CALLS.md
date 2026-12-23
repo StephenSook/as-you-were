@@ -6,3 +6,5 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/bin/src/work.rs`, `start_now`: reads the machine's file once more. Without it any other way to a start would pass it by.
 - `worker/bin/src/work.rs`, `take_in`: a monitor that waits for its machine's state is not ended, and one that was started for a machine is not taken as a spare one, while the machine has its file. Without it a worker that starts too early ends the machine that is about to come back.
 - `worker/bin/src/work.rs`, `in_use`: the disks of a machine that is left alone stay held here. Without it they are let go as idle.
+- `worker/bin/src/cluster.rs`, `Cluster::kept_strictly`, and `worker/bin/src/real.rs`: the worker reads a machine's label `recovery` from the cluster's record. Without it a machine that is to stand still is started from its disks after a reset.
+- `worker/bin/src/waiting.rs`, `Source::Again`: the text a machine shows while it runs again without what it had. Without it a comeback and a start look the same.

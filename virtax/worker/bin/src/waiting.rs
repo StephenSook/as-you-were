@@ -10,6 +10,9 @@ pub enum Source {
     /// The machine ran when this host's Linux ended, and it did not come back
     /// or is not taken back: this worker does nothing for it but a stop.
     Raised,
+    /// Nothing: the machine runs, and was started again from its disks after
+    /// this host's Linux ended.
+    Again,
     /// The worker cannot make the machine as the state wants it.
     Worker,
     /// A capture of the machine asked for has not gone through on this

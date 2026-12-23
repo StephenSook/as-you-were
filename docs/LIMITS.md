@@ -6,3 +6,5 @@ In work. What this does not do, and what it costs.
 - While the folder of the files in `docs/RAISED.md` does not read, no machine is started on that server, also none that never ran there.
 - A machine whose monitor runs on without its socket's file cannot be reached or stopped through virtax. It is named with its process, and a person has to end that.
 - Only on x86 does Linux say which loader started it. On arm64 a stop alone never frees a machine whose file says `reset`: a person has to take the file away.
+- After a reset, a loss of power or a restart of the server through its firmware, what the machines had in their memory is gone. An ordinary machine starts from its disks again and says so. A machine with the label `recovery=strict` stands still until a person stops and starts it. That is so after a planned restart of the server too: stop such a machine or move it away first.
+- A machine that moves to another server no longer says there that it was once started again from its disks.

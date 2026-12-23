@@ -320,6 +320,10 @@ async fn without_a_file_a_machine_whose_vmm_is_gone_is_started_from_its_disks() 
             host.starts() == 2
         })
         .await;
+        if !knows {
+            working.passes(3, &host).await;
+            assert_eq!(again(&host), "", "it says nothing");
+        }
         working.end().await;
         host.end();
     }
@@ -362,6 +366,227 @@ async fn a_machine_that_did_not_come_back_is_never_started_from_its_disks() {
         working.end().await;
     }
     assert!(host.file().exists());
+    host.end();
+}
+
+/// What the machine says of itself while it runs again without what it had.
+fn again(host: &Host) -> String {
+    crate::waiting::reason(&host.machine, Source::Again).unwrap_or_default()
+}
+
+/// The host started anew and no Linux took over: an ordinary machine is
+/// started from its disks as ever, and says so, why and when for as long as
+/// it runs: also after its worker started again, and until it is started once
+/// more by a person.
+#[tokio::test]
+async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
+    let host = Host::new("again").await;
+    host.lose_the_vmms();
+    let ended = host.directory.path().join("why");
+    std::fs::create_dir(&ended).unwrap();
+    std::fs::write(ended.join(BEFORE), "processor 3 did not stop\nmore\n").unwrap();
+    let records = || host.records(NOW, true).with_ended(Some(ended.clone()));
+    let working = host.work_with(Some(records()), &host.local);
+    soon("it is started from its disks", || host.starts() == 2).await;
+    soon("it says so", || !again(&host).is_empty()).await;
+    let says = again(&host);
+    let day = prost_types::Timestamp::from(std::time::SystemTime::now()).to_string();
+    for word in [
+        "started again from its disks: ",
+        "was not brought back: processor 3 did not stop, ",
+        &day[..11],
+    ] {
+        assert!(says.contains(word), "{word:?} in {says:?}");
+    }
+    assert!(!says.contains("more"));
+    working.end().await;
+
+    crate::waiting::forget(&host.machine);
+    let working = host.work_with(Some(records()), &host.local);
+    soon("it says so still", || again(&host) == says).await;
+    working.passes(5, &host).await;
+    assert_eq!(host.starts(), 2, "it runs on");
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("again", Phase::Stopped)).await;
+    soon("a stopped machine says nothing", || again(&host).is_empty()).await;
+    host.wants(Phase::Running).await;
+    soon("it is started", || host.starts() == 3).await;
+    working.passes(5, &host).await;
+    assert_eq!(again(&host), "", "a person's start is an ordinary one");
+    working.end().await;
+    host.end();
+}
+
+/// The cluster forgets what a machine waits for as its phase changes, so the
+/// machine is told again after each change.
+#[tokio::test]
+async fn what_a_machine_started_again_says_outlives_a_pause() {
+    let host = Host::new("again-paused").await;
+    host.lose_the_vmms();
+    let working = host.work(NOW);
+    soon("it says so", || !again(&host).is_empty()).await;
+    let says = Some(again(&host));
+    for phase in [Phase::Paused, Phase::Running] {
+        let before = crate::waiting::told(&host.machine).len();
+        host.wants(phase).await;
+        want(&host.local, phase_of("again-paused", phase)).await;
+        soon("it is told again", || {
+            crate::waiting::told(&host.machine)[before..].contains(&says)
+        })
+        .await;
+    }
+    working.end().await;
+    host.end();
+}
+
+/// A machine kept strictly is not started from its disks after the host
+/// started anew, though no file speaks of it: it stands still, says why, and
+/// so it stays when its worker starts again, when the host starts anew once
+/// more and when its label is taken away. A person's stop gives it free.
+#[tokio::test]
+async fn after_a_reset_a_strict_machine_stands_still_until_a_person_stops_it() {
+    let host = Host::new("strict").await;
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    for (life, boot) in [NOW, NOW, LATER, LATER].into_iter().enumerate() {
+        if life == 3 {
+            host.local.label_strict(&host.machine, false);
+        }
+        let working = host.work_with(Some(host.records(boot, true)), &host.local);
+        host.is_told(&[
+            "was not brought back",
+            "recovery=strict",
+            "not started from its disks",
+            "stop it",
+        ])
+        .await;
+        working.passes(10, &host).await;
+        assert_eq!(host.starts(), 1, "no start in life {life}");
+        assert_eq!(host.phase(), Phase::Running);
+        assert!(
+            host.here.lock().unwrap().dropped.is_empty(),
+            "its disks stay"
+        );
+        working.end().await;
+    }
+    host.local.label_strict(&host.machine, true);
+    let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("strict", Phase::Stopped)).await;
+    // At once, before the worker has looked at it once more.
+    host.wants(Phase::Running).await;
+    soon("a person's start is an ordinary one", || host.starts() == 2).await;
+    working.passes(5, &host).await;
+    assert_eq!((host.told(), again(&host)), Default::default());
+    working.end().await;
+    host.end();
+}
+
+/// The next Linux came up and did not bring the machine back. With a file,
+/// neither an ordinary machine nor a strict one is started; without one, as
+/// when it ran unprotected, the ordinary one is and the strict one is not.
+#[tokio::test]
+async fn what_the_next_linux_did_not_bring_back_starts_only_when_nothing_keeps_it() {
+    for (strict, file) in [(false, true), (true, true), (false, false), (true, false)] {
+        let name = format!("next-{strict}-{file}");
+        let host = Host::new(&name).await;
+        host.local.label_strict(&host.machine, strict);
+        host.lose_the_vmms();
+        if file {
+            host.write(&Record {
+                mode: if strict { "strict" } else { "keep" }.into(),
+                ..host.refused("a page is missing")
+            });
+        }
+        let working = host.work(NOW);
+        if strict || file {
+            host.is_told(&["did not come back", "a page is missing"][..if file { 2 } else { 0 }])
+                .await;
+            host.is_told(&["not started from its disks"]).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1, "{name}");
+        } else {
+            soon("it is started from its disks", || host.starts() == 2).await;
+            soon("it says so", || {
+                again(&host).contains("started again from its disks")
+            })
+            .await;
+        }
+        working.end().await;
+        // A real reset after that: the memory with the files in it is gone.
+        if file {
+            std::fs::remove_file(host.file()).unwrap();
+            let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+            if strict {
+                host.is_told(&["recovery=strict", "a page is missing"])
+                    .await;
+                working.passes(10, &host).await;
+                assert_eq!(host.starts(), 1, "{name}");
+            } else {
+                soon("it is started from its disks", || host.starts() == 2).await;
+                soon("it says so", || again(&host).contains("a page is missing")).await;
+            }
+            working.end().await;
+        }
+        host.end();
+    }
+}
+
+/// While the host's Linux goes on, a strict machine is started, stopped,
+/// started and found again by its worker as any other; and one that came back
+/// says nothing of a start, nor does one after a worker's restart.
+#[tokio::test]
+async fn a_strict_machine_is_an_ordinary_one_while_its_linux_goes_on() {
+    let host = Host::new("strict-daily").await;
+    host.local.label_strict(&host.machine, true);
+    let working = host.work(BEFORE);
+    working.passes(3, &host).await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("strict-daily", Phase::Stopped)).await;
+    host.wants(Phase::Running).await;
+    soon("it is started", || host.starts() == 2).await;
+    want(&host.local, phase_of("strict-daily", Phase::Running)).await;
+    working.end().await;
+
+    host.write(&host.record());
+    let working = host.work(NOW);
+    soon("the file is gone", || !host.file().exists()).await;
+    working.passes(5, &host).await;
+    working.end().await;
+    let working = host.work(NOW);
+    working.passes(5, &host).await;
+    assert_eq!((host.told(), again(&host)), Default::default());
+    assert_eq!(host.starts(), 2);
+    working.end().await;
+    // A machine that a person stopped before the host started anew.
+    let working = host.work(NOW);
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("strict-daily", Phase::Stopped)).await;
+    working.end().await;
+    host.wants(Phase::Running).await;
+    let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+    soon("it is started", || host.starts() == 3).await;
+    working.passes(5, &host).await;
+    assert_eq!((host.told(), again(&host)), Default::default());
+    working.end().await;
+    host.end();
+}
+
+/// What this worker kept of the Linux before cannot be read: a strict machine
+/// that does not run stands still.
+#[tokio::test]
+async fn a_record_of_the_linux_before_that_does_not_read_lets_no_strict_machine_start() {
+    let host = Host::new("strict-torn").await;
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    let kept = host.directory.path().join("ended.json");
+    assert!(kept.exists(), "the worker says which Linux it ran in");
+    std::fs::write(&kept, b"{\"boot\":").unwrap();
+    let working = host.work(BEFORE);
+    host.is_told(&["recovery=strict"]).await;
+    working.passes(5, &host).await;
+    assert_eq!(host.starts(), 1);
+    working.end().await;
     host.end();
 }
 
@@ -709,7 +934,7 @@ async fn a_machine_that_is_not_the_one_of_its_file_is_left_alone() {
         (with(&|record| record.boot = LATER.into()), LATER),
         (with(&|record| record.from = NOW.into()), "from boot"),
         (with(&|record| record.from = String::new()), "from boot"),
-        (with(&|record| record.mode = "strict".into()), "mode strict"),
+        (with(&|record| record.mode = "loose".into()), "mode loose"),
         (with(&|record| record.owner = Some(7)), "owner number 7"),
     ] {
         host.write(&record);

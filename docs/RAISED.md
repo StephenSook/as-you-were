@@ -15,7 +15,7 @@ When a server's Linux ends and a second one brings its machines back, virtax's w
 | field | what |
 |---|---|
 | `machine` | the machine's id, the same as in the file's name |
-| `mode` | `keep`, the only one this worker takes back |
+| `mode` | `keep` or `strict`, see below; one with another word is not taken back |
 | `from` | the boot id of the Linux that ended |
 | `boot` | the boot id of the Linux that brings the machine back |
 | `owner` | `null`. A number is an owner's number, which this worker does not know: it does not take that machine back |
@@ -39,8 +39,21 @@ When a server's Linux ends and a second one brings its machines back, virtax's w
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
-"The one of the file" means: the mode is `keep`, `boot` is this Linux, `from` is another one, `owner` is `null`, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
+"The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` is `null`, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
 In every row but the first the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
 
 A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
+
+## When there is no file
+
+A server that lost its power, that restarted through its firmware or whose second Linux gave up comes back with nothing in memory, so also without these files. And a machine that ran without protection has none. The worker sees such machines by itself: `/var/lib/virtax/worker/ended.json` holds the boot id of the Linux it ran in last. When that is another one now, each machine in its record `held.json` that does not run ended with that Linux (`virtax/worker/bin/src/work/again.rs`).
+
+| the machine | what the worker does |
+|---|---|
+| has no label, mode `keep` | starts it from its disks, as virtax does. Its `waiting` text says "started again from its disks: <why>, <when>" for as long as it runs in that monitor on that server |
+| has the label `recovery=strict` | does not start it. Its `waiting` text says why, until a person stops it. After that a start is an ordinary one |
+
+The label is read when the worker finds that the machine ended. Taking it away later frees nothing; adding it to a machine that was not started yet counts. A machine whose start was under way when the Linux ended counts as one that ran. While a server's Linux goes on, the label changes nothing here.
+
+`VIRTAX_RAISED_ENDED=<folder>` names a folder on the server's own drive, not in what a reset empties. Whoever gives up on the machines of a Linux writes there one file named by that Linux' boot id, with the reason in its first line, before the reset. The worker adds it to both texts. Without the file, the texts say only that the server's Linux ended and the machine was not brought back.

@@ -1224,6 +1224,7 @@ pub struct Worker<C, P> {
     /// started.
     unanswered: BTreeSet<PathBuf>,
     raised: raised::Raised,
+    before: again::Before,
     /// The nets of the machines found running at start, whose taps take this
     /// worker's program once the first pass has applied the routes.
     found_running: Option<Vec<(MachineId, Vec<crate::state::Net>)>>,
@@ -2871,6 +2872,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             woken,
             unanswered: BTreeSet::new(),
             raised,
+            before: again::Before::default(),
             found_running: Some(Vec::new()),
             copies: BTreeMap::new(),
             send_again: BTreeMap::new(),
@@ -11645,6 +11647,7 @@ fn assets(boot: &Boot) -> Option<vmm::Assets> {
 #[cfg(test)]
 mod tests;
 
+mod again;
 mod alter;
 mod built;
 mod deleting;
