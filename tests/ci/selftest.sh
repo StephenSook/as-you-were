@@ -219,6 +219,7 @@ papers_group() {
   git -C "$repo" config core.autocrlf false
   # Our own changes to virtax do not count here: the planted one stands on the folder as it was imported.
   local start
+  # shellcheck disable=SC2016 # the backticks are part of the page
   start=$(grep -oE '^Import commit: `[0-9a-f]{40}`' "$repo/docs/VIRTAX-IMPORT.md" | grep -oE '[0-9a-f]{40}')
   git -C "$repo" rm -rq virtax
   git -C "$repo" checkout -q "$start" -- virtax
