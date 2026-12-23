@@ -71,7 +71,7 @@ async fn a_written_page_is_told_to_the_move_and_to_the_saves() {
     assert_eq!(machine.told(Target::Save).await.unwrap(), [2, 5, 6, 9]);
     machine.written.brought(&machine.id, Target::Save);
     assert_eq!(machine.told(Target::Move).await.unwrap(), [9]);
-    assert_eq!(machine.told(Target::Save).await.unwrap(), []);
+    assert!(machine.told(Target::Save).await.unwrap().is_empty());
 }
 
 /// A save that did not go through is told its pages again with the next.

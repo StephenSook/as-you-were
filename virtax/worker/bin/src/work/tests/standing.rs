@@ -1,6 +1,6 @@
 //! A machine that a save holds still, and the worker's looks at it.
 
-use super::raised::{Host, NOW, Working, soon};
+use super::raised::{Host, Working, soon};
 use super::*;
 
 impl Host {
@@ -12,7 +12,11 @@ impl Host {
 
     /// The phase its vmm says it is in.
     async fn is(&self) -> i32 {
-        let holding = self.vmm().holding(vmm::HoldingRequest {}).await.unwrap();
+        let holding = self
+            .vmm()
+            .holding(vmm::HoldingRequest::default())
+            .await
+            .unwrap();
         match holding.into_inner().holding {
             Some(vmm::holding_answer::Holding::Busy(busy)) => busy.phase,
             other => panic!("it has no machine: {other:?}"),
