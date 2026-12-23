@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Is every network object of a virtax server there again in a second Linux after a crash?
 #
-#   network.sh <n> [--leave-out all|net|card]
+#   network.sh <n> [--leave-out all|net|card|start]
 #
 # Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine. Its Linux
 # crashes, a second one starts, and in that only raise-net runs. The list of objects from before (objects.py) is compared
-# with the one from after. --leave-out plants a fault, and the round then has to fail: all = nothing is put back, net = one
-# machine's entry is missing in what is put back, card = a card has another hardware address than the one that is looked for.
+# with the one from after. --leave-out plants a fault, and the round then has to fail:
+#   all    nothing is put back
+#   net    one machine's entry is missing in what is put back
+#   card   a card is looked for by another hardware address than it has
+#   start  the list is of another start of the server
 # RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
 # SERVER      tests/qemu/server.sh
 # SMALL       when set, the second Linux starts from raise's own image, which has only what raise/net/image.sh put into it
@@ -16,7 +19,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=${1:?the number of the server}
 shift
 left_out=''
-[ "${1:-}" != --leave-out ] || left_out=${2:?all, net or card}
+[ "${1:-}" != --leave-out ] || left_out=${2:?all, net, card or start}
 server=${SERVER:-$here/../qemu/server.sh}
 program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
 for file in "$server" "$program"; do
@@ -49,6 +52,10 @@ fi
 if [ "$left_out" = card ]; then
   say 'PLANTED: a card is looked for that this server does not have'
   on "python3 -I -c 'import json; k = json.load(open(\"/root/known.json\")); k[\"cards\"][0][\"hardware\"] = \"02:00:00:00:00:00\"; json.dump(k, open(\"/root/known.json\", \"w\"))'"
+fi
+if [ "$left_out" = start ]; then
+  say 'PLANTED: the list is of another start of this server'
+  on "python3 -I -c 'import json, uuid; k = json.load(open(\"/root/known.json\")); k[\"boot\"] = str(uuid.uuid4()); json.dump(k, open(\"/root/known.json\", \"w\"))'"
 fi
 second_crash
 on 'cat /root/second.txt' > "$out/second.txt"

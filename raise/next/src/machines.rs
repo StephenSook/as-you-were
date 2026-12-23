@@ -19,6 +19,10 @@ use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest};
 use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 
+/// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
+/// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
+const ORDER: &str = "order";
+
 /// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
 pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
@@ -27,7 +31,7 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
         let entry = entry.map_err(failed)?;
         let name = entry.file_name();
         let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
-        if !name.starts_with('.') && entry.file_type().map_err(failed)?.is_dir() {
+        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
             names.push(name.to_owned());
         }
     }
@@ -149,8 +153,9 @@ mod tests {
     #[test]
     fn only_the_folders_of_machines_are_machines() {
         let folder = std::env::temp_dir().join(format!("raise-next-machines-{}", std::process::id()));
-        for name in ["two", "one", ".assets"] {
+        for name in ["two", "one", ".assets", "ended"] {
             fs::create_dir_all(folder.join(name)).expect("a folder");
+            fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
         }
         fs::write(folder.join("note"), "").expect("a file");
         assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));

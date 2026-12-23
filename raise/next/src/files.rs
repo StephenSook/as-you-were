@@ -51,19 +51,22 @@ impl Files {
 mod tests {
     use super::*;
 
+    /// A file that the worker's own tests read.
+    const EXAMPLE: &str = include_str!("../../../docs/raised/mch_comes_back.json");
+
     #[test]
-    fn the_file_is_the_one_of_the_page() {
+    fn the_file_is_the_one_that_the_worker_reads() {
         let folder = std::env::temp_dir().join(format!("raise-next-files-{}", std::process::id()));
-        let files = Files { folder: folder.clone(), from: "<boot id>".into(), boot: "<boot id>".into() };
-        files.write("<id>", None, None).expect("written");
-        let page = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/RAISED.md")).expect("the page");
-        let line = page.lines().find(|line| line.starts_with("{\"machine\"")).expect("its line");
         let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).expect("an object");
-        let written = |name: &str| fs::read_to_string(folder.join(format!("{name}.json"))).expect("a file");
-        assert_eq!(read(&written("<id>")), read(line));
+        let written = |name: &str| read(&fs::read_to_string(folder.join(format!("{name}.json"))).expect("a file"));
+        let example = read(EXAMPLE);
+        let field = |name: &str| example[name].as_str().expect("a text").to_owned();
+        let files = Files { folder: folder.clone(), from: field("from"), boot: field("boot") };
+        files.write(&field("machine"), None, Some(Path::new(&field("socket")))).expect("written");
+        assert_eq!(written(&field("machine")), example);
 
         files.write("two", Some("its tap is \"down\""), Some(Path::new("/run/virtax/vmm/two.sock"))).expect("written");
-        let two = read(&written("two"));
+        let two = written("two");
         assert_eq!((two["why"].as_str(), two["until"].as_str()), (Some("its tap is \"down\""), Some("stop")));
         assert_eq!(two["socket"], "/run/virtax/vmm/two.sock");
         // The worker reads every file that ends with .json, so nothing half written has that ending.

@@ -26,6 +26,14 @@ In work. One line per belief about virtax, the Linux kernel or the hardware, wit
 - What a processor has written is seen by the next kernel although it was never flushed: a warm start of the second Linux does not throw the caches away. Shown false by: the rounds with a real crash.
 - Two disks are the same disk when the name is the same, the size has not shrunk, and the rest of the configuration and every feature the machine knew are there. Shown false by: a disk that was made anew under the same name with the same size.
 - What a machine's disk still has open is what its storage server's table marks, and what lies behind that in the ring. The used index alone does not say it, because requests are answered in another order than they came. Shown false by: `tests/rounds/monitor.sh`, and its control `IndexAlone`, which goes wrong with the index alone.
+- The witness checks that a Linux boot ID changes on a disk restart. It also compares the shell start ticks and two memory digests, since a new shell can have the same process ID.
+- A program that is bound to one processor and sleeps arms the timer of that processor, not of another. If Linux moved such timers, one healthy processor could hide a dead one. test_dead_timer_of_one_processor plays the dead one.
+- A read with O_DIRECT shows what the disk holds and not what Linux still has in its memory. If it did not, a disk that lost confirmed writes would pass after a takeover, because the guest's memory is alive then. test_a_real_disk_that_lost_a_confirmed_number wipes a block below ext4 and has to see it.
+- Only a Linux that a crash started has /proc/vmcore and `elfcorehdr` among its arguments. The round notes its release, its build and its boot ID, and the release has to be the one that the console shows. A server that only started again is no second Linux.
+- A server inside a server can die by itself when the processor's shadow stacks are on. So a round runs only on a server that was started with `nousershstk`, and the forms of such a death on the console make a round INVALID. test_invalid holds six of them, and the ordinary error codes that are none.
+- The runner checks that the server reports crash_kexec_post_notifiers off before and after each trial. A missing setting stops the run.
+- A direct crash jump needs a fresh Oops or BUG, then a Linux version and that boot's kernel command line with a nonzero elfcorehdr. A process death alone cannot count. The server boot ID must change too.
+
 Test servers and virtax itself:
 
 - The witness checks that a Linux boot ID changes on a disk restart. It also compares the shell start ticks and two memory digests, since a new shell can have the same process ID.
@@ -42,9 +50,6 @@ Test servers and virtax itself:
 - A test server that is told of shadow stacks, but not of their saved state (qemu 8.2 with `migratable=off`), dies by itself: programs, or init, end with a fault at a shadow stack. When one program asked for such a stack while another one ran on the same processor, that was so in 5 of 5 servers, and in 0 of 5 each with `nousershstk` or without `migratable=off`. The test servers have both. Which program asks for one in a server with nothing to do is not known. Shown false by: `tests/qemu/servertest.sh`, whose control then stays alive. <!-- not a result: settings of the test servers and a count of the runs that chose them -->
 - The package kdump-tools takes the second Linux for itself: on each start it loads its own crash kernel into the one place that there is, and after a crash it saves a dump and restarts the server. Next to it, nothing that lived through the crash stays alive. It has to be off (`systemctl mask kdump-tools kdump-tools-dump`). Shown false by: a server made with `--add kdump-tools` that crashes and is not restarted 20 s later. <!-- not a result: the wait that the named test uses -->
 - Of two `crashkernel=` arguments the last one counts, but one with `,high` loses to any without, wherever it stands. Shown false by: `/sys/kernel/kexec_crash_size` on a server made with `--add kdump-tools --append crashkernel=3G,high` that says more than 512 MiB. <!-- not a result: a setting of the kernel command line -->
-- A test server that is told of shadow stacks, but not of their saved state (qemu 8.2 with `migratable=off`), dies by itself: programs, or init, end with a fault at a shadow stack. When one program asked for such a stack while another one ran on the same processor, that was so in 5 of 5 servers, and in 0 of 5 each with `nousershstk` or without `migratable=off`. The test servers have both. Which program asks for one in a server with nothing to do is not known. Shown false by: `tests/qemu/servertest.sh`, whose control then stays alive.
-- The package kdump-tools takes the second Linux for itself: on each start it loads its own crash kernel into the one place that there is, and after a crash it saves a dump and restarts the server. Next to it, nothing that lived through the crash stays alive. It has to be off (`systemctl mask kdump-tools kdump-tools-dump`). Shown false by: a server made with `--add kdump-tools` that crashes and is not restarted 20 s later.
-- Of two `crashkernel=` arguments the last one counts, but one with `,high` loses to any without, wherever it stands. Shown false by: `/sys/kernel/kexec_crash_size` on a server made with `--add kdump-tools --append crashkernel=3G,high` that says more than 512 MiB.
 - A guest flush alone does not make a buffered log durable. `bash tests/rounds/disk.sh --broken cached-writes written` counts what is missing then.
 - Only the storage service may replace or truncate files under VIRTAX_KEEP_STORAGE. The monitor must keep their descriptors private and never resize them.
 - While a server holds a disk in the cluster's record (`held`), virtax starts no machine with it elsewhere, and only that server or an operator ends the hold. Read in `cluster/src/apply/place.rs` `to_start` and `cluster/src/apply.rs` `dropped` and `leave`; no round of ours tests it.
@@ -70,6 +75,13 @@ Network after a crash:
   another size of key or value is refused, another meaning of the same size is not seen. `tests/rounds/network.sh`.
 - What `virtax-worker` finds in a second Linux is what it finds after a mere restart, when the list of
   `tests/rounds/objects.py` is the same. Shown for the list; that the worker then changes nothing is not tested yet.
+- Whatever changes in the network of a virtax server either makes the kernel send a message about a device, an IPv4 address,
+  a route or a rule, or is an entry in one of the tables that `raise-net follow` looks at, or a setting that it reads every
+  5 s. Shown false by: `tests/rounds/follow.sh`, for public ports and nets of machines. <!-- not a result: a setting -->
+- The kernel gives the folder of a module in `/sys/module` a new number each time the module is loaded, so the same number
+  means that its variables lie where they did. Not shown by a test: no module was taken out and loaded again.
+- The dead kernel's boot id lies at `sysctl_bootid`, 16 bytes as they are read in `/proc/sys/kernel/random/boot_id`. Shown
+  false by: `tests/rounds/network.sh`, which would then refuse its own list, and with `--leave-out start` not refuse it.
 - `raise-net put` needs nothing of the server's own drive: with raise's own image alone the list is the same as before the
   crash. Shown false by: `SMALL=1 tests/rounds/network.sh`. The card of a test server has its driver in the kernel itself,
   so that a driver is loaded from the image is not shown.
