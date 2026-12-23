@@ -26,7 +26,7 @@ rm -f "$units/virtax-storage.service.d/keep.conf" "$units/virtax-worker.service.
 # Somebody else may have a file there too.
 rmdir --ignore-fail-on-non-empty "$units/virtax-storage.service.d" "$units/virtax-worker.service.d" 2> /dev/null || true
 [ ! -e "$units/keep.mount" ] || systemctl disable --quiet keep.mount
-rm -f "$units/keep.mount" "$units/raise-keep.service" /etc/modprobe.d/raise.conf
+rm -f "$units/keep.mount" "$units/raise-keep.service" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
 bash "$here/apic.sh" on
 bash "$here/dumps.sh" on
 systemctl daemon-reload

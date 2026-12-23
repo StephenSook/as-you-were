@@ -33,7 +33,7 @@ restart() {
 # Everything the installer may write: number of files and one sum. Times count too, a file written again is a change.
 state() {
   # shellcheck disable=SC2016 # it runs over there
-  on 'sudo find /etc/default/grub /etc/default/grub.d /etc/udev/rules.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
+  on 'sudo find /etc/default/grub /etc/default/grub.d /etc/udev/rules.d /boot/grub/grub.cfg /etc/modprobe.d /etc/sysctl.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
 }
 put() { tar c raise/install virtax/worker/storage/systemd | bash "$server" ssh "$n" 'rm -rf tree && mkdir tree && tar x -C tree'; }
 install() { on "sudo bash tree/raise/install/install.sh $1 2>&1"; }
@@ -50,8 +50,8 @@ alive() {
 whole() {
   # shellcheck disable=SC2016 # it runs over there
   on 'cat /proc/cmdline; findmnt -rno TARGET,SOURCE,FSTYPE | sed "s/net:.[0-9]*.//" | sort; systemctl list-unit-files --no-legend --no-pager | grep -vw transient | sort
-    cut -d" " -f1 /proc/modules | sort; cd /etc; find default modprobe.d udev/rules.d systemd/system ! -type d -printf "%p %l\n" | sort
-    find default modprobe.d udev/rules.d systemd/system /boot/grub/grub.cfg -type f -print0 | sort -z | xargs -0 sha256sum'
+    cut -d" " -f1 /proc/modules | sort; cd /proc/sys/kernel; grep . panic panic_on_oops hardlockup_panic; cd /etc; find default modprobe.d sysctl.d udev/rules.d systemd/system ! -type d -printf "%p %l\n" | sort
+    find default modprobe.d sysctl.d udev/rules.d systemd/system /boot/grub/grub.cfg -type f -print0 | sort -z | xargs -0 sha256sum'
 }
 
 reach
@@ -121,6 +121,7 @@ check 'the place for the second Linux is set aside' $((512 << 20)) "$(on 'cat /s
 check 'the kept disk is mounted by its id' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
 check 'every write goes to it at once' 'dax=always sync' \
   "$(on 'findmnt -no OPTIONS /keep' | tr , '\n' | grep -xE 'dax=always|sync' | sort | xargs)"
+check 'the kernel ends after an error of its own' '1 1 10' "$(on 'cd /proc/sys/kernel; cat panic_on_oops hardlockup_panic panic' | xargs)"
 check 'no service failed' 0 "$(on 'systemctl --failed --no-legend' | wc -l)"
 # systemd leaves out one part of a circle, and not always the same one. So the circle counts, not what was left out.
 check 'no unit waits for itself in a circle' '0 1' \

@@ -10,6 +10,8 @@ state=/var/lib/raise lib=/usr/lib/raise units=/etc/systemd/system
 storage=$here/../../virtax/worker/storage/systemd/keep.conf
 # The last one of its folder: a dump tool adds a place for its own second Linux there, and only one can count.
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
+# Before the 99 that a person's own file has: raise names a word that somebody has switched off again.
+panics=/etc/sysctl.d/90-raise.conf
 border=$((128 << 20))
 
 region=0 keep=0 second=0
@@ -90,6 +92,9 @@ KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 for script in apic dumps keep kept; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
+write "$panics" 644 < "$here/panic.conf"
+# At every start systemd does this.
+sysctl -q -p "$panics"
 write "$units/raise-keep.service" 644 < "$here/raise-keep.service"
 write "$units/keep.mount" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount")
 mkdir -p "$units/virtax-storage.service.d" "$units/virtax-worker.service.d"

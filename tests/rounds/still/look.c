@@ -151,6 +151,16 @@ static void devices(void)
 	printf("look: %d devices of machines work\n", opened);
 }
 
+/* The whole kernel line, where a word of the Linux before would show. */
+static void own_line(void)
+{
+	FILE *file = fopen("/proc/cmdline", "r");
+	char line[4096] = "";
+
+	if (file && fgets(line, sizeof(line), file))
+		printf("look: my line is %s", line);
+}
+
 static int reaches(int server, const struct sockaddr_un *name)
 {
 	int other = -1, client = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -287,6 +297,7 @@ int main(int count, char **words)
 		printf("look: FAILED nothing to look at\n");
 		return 1;
 	}
+	own_line();
 	room();
 	devices();
 	region_look();

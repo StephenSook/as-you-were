@@ -12,6 +12,11 @@ case $1 in
     for first in raise-first first-*; do
       bash build.sh --first "$first" --out "$first.img" --module virtax_host.ko --add image
     done
+    # One where a card cannot be taken off the bus: another first program sees to that and then starts the usual one.
+    mkdir stuck
+    cp raise-first plant/stuck.ko stuck/
+    cp plant/stuck-first stuck/init
+    { cat raise-first.img; (cd stuck && find . -mindepth 1 | cpio -o -H newc --quiet); } > stuck.img
     modinfo -F vermagic virtax_host.ko
     ;;
   alone) # virtax's own services stay off from the next start on
@@ -147,6 +152,52 @@ PY
     echo "leave for the disks of boot $(cat /run/virtax/storage/raised)"
     dmesg | grep -i 'AMD-Vi' || true
     ;;
+  further) # in the second Linux: all processors and the dead one's memory for this one, and a place for the next
+    for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
+      echo 1 > "$processor" || echo "no $processor"
+    done
+    mkdir -p /run/raise
+    echo 'by a test' > /run/raise/given
+    # shellcheck source=/dev/null
+    . /var/lib/raise/areas
+    place=$(python3 -I - $((SECOND_MIB << 20)) << 'PY'
+# Every whole block of the dead one's memory that this Linux does not have. The highest ones in a row below 4 GiB are
+# for the next. This Linux' own place lies between them, and at every start somewhere else.
+import struct, sys
+from pathlib import Path
+MEMORY = Path("/sys/devices/system/memory")
+size, block = int(sys.argv[1]), int((MEMORY / "block_size_bytes").read_text(), 16)
+free = []
+with open("/proc/vmcore", "rb") as core:
+    for _ in range(struct.unpack_from("<H", core.read(64), 56)[0]):
+        kind, _, _, _, at, _, there, _ = struct.unpack("<IIQQQQQQ", core.read(56))
+        if kind == 1:
+            free += range(-(-at // block) * block, (at + there) // block * block, block)
+free = [at for at in free if at and not (MEMORY / f"memory{at // block}").exists()]
+rows = (range(at, at + size, block) for at in sorted(free, reverse=True) if at + size <= 1 << 32)
+place = next((row for row in rows if set(row) <= set(free)), None)
+assert place, [hex(at) for at in free]
+(MEMORY / "auto_online_blocks").write_text("online")
+for at in free:
+    if at not in place:
+        (MEMORY / "probe").write_text(hex(at))
+print(hex(place[0]))
+PY
+)
+    insmod plant/next.ko at="$place" size="$((SECOND_MIB << 20))" resource="0x$(sed -n 's/ . crashk_res$//p' /proc/kallsyms)"
+    # And over the rest too: this Linux has never written to most of it.
+    python3 -I - << 'PY'
+import mmap
+from pathlib import Path
+PIECE, LEFT = 64 << 20, 384 << 20
+taken = []
+while int(Path("/proc/meminfo").read_text().split("MemAvailable:")[1].split()[0]) << 10 > LEFT + PIECE:
+    taken.append(mmap.mmap(-1, PIECE))
+    taken[-1].write(b"\xcc" * PIECE)
+print("written over:", len(taken) * PIECE >> 20, "MiB")
+PY
+    echo "processors $(nproc), memory $(sed -n 's/^MemTotal: *//p' /proc/meminfo), the next place:$(grep 'Crash kernel' /proc/iomem)"
+    ;;
   monitors) # how the two stand-ins for monitors are, while the server's own system does what it does every day
     show() {
       local name beats file socket kvm tun kept signals number
@@ -193,7 +244,7 @@ PY
       ip link set "$(basename "$card")" up
     done
     ;;
-  crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1]
+  crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1 | oops=2]
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
     exec taskset -c "$2" insmod plant/plant.ko region="$((REGION_AT))" at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4" "${@:5}"

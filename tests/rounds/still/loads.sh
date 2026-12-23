@@ -98,6 +98,12 @@ echo Y > /sys/module/kernel/parameters/crash_kexec_post_notifiers
 refused 'other parts of the kernel run first after a crash' 1 'crash_kexec_post_notifiers' ./raise loaded
 refused 'and nothing is loaded then' 0 'crash_kexec_post_notifiers' "${arm[@]}"
 echo N > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+for word in panic_on_oops hardlockup_panic; do
+  sysctl -q "kernel.$word=0"
+  refused "$word is off" 1 "kernel.$word is off" ./raise loaded
+  refused 'and nothing is loaded then' 0 "kernel.$word is off" "${arm[@]}"
+  sysctl -q "kernel.$word=1"
+done
 good
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
@@ -158,6 +164,13 @@ bash server.sh module
 good
 ./raise loaded > /dev/null
 check 'and all is well again' '0 1' "$? $(kernel)"
+# Why that switch counts: without it the same error that starts the second Linux in a round (program) does not.
+boot=$(cat /proc/sys/kernel/random/boot_id)
+sysctl -q kernel.panic_on_oops=0
+bash server.sh crash 1 -1 0 oops=2 > /dev/null 2>&1
+check 'with the switch off this Linux runs on, broken' '1 1 yes' \
+  "$(kernel) $(dmesg | grep -c 'BUG: kernel NULL pointer') $([ "$(cat /proc/sys/kernel/random/boot_id)" = "$boot" ] && echo yes)"
+sysctl -q kernel.panic_on_oops=1
 # The last case: only a restart gives the kernel the place back.
 ./raise disarm
 echo $((256 << 20)) > /sys/kernel/kexec_crash_size
