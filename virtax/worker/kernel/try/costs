@@ -6,11 +6,13 @@ set -euo pipefail
 # (stock-kernel): one VM loads the module each way in turn, five times, each
 # turn beginning with another way. Then it crashes, and the kernel that
 # starts after the crash does the same for a guest's memory: there the region
-# is memory of the kernel before, which must be as fast.
+# is memory of the kernel before, which must be as fast. It fails when a guest
+# with kept pages has less than half the speed of one with the kernel's.
 #
 # The lines "virtax-costs:" say where, turn, way and figure; costs-table
 # makes the table of them. VIRTAX_TRY_BEFORE is a module of another build to
-# hold against this one (way "before"), VIRTAX_TRY_KEXEC the kexec program.
+# hold against this one, twice in each turn (ways "before" and "again"): what
+# differs between those two is chance. VIRTAX_TRY_KEXEC is the kexec program.
 #
 # usage: worker/kernel/try/costs [SERIES such as 7.0 | RELEASE such as 7.0.0-56-generic]
 here=$(cd "$(dirname "$0")" && pwd)
@@ -51,7 +53,7 @@ cp "$kexec" "$root/bin/kexec"
 ways="kernel kept"
 if [ -n "${VIRTAX_TRY_BEFORE:-}" ]; then
     cp "$VIRTAX_TRY_BEFORE" "$root/before.ko"
-    ways="before $ways"
+    ways="before again $ways"
 fi
 for library in $(ldd "$test" "$kexec" "$root/bin/busybox" | grep -o '/[^ ]*' | grep -v ':$' | sort -u); do
     mkdir -p "$root$(dirname "$library")"
@@ -85,18 +87,13 @@ if grep -q after_the_crash /proc/cmdline; then
 fi
 echo "virtax-try: $where: $(uname -r), $(nproc) processors"
 if [ "$where" = after-the-crash ]; then
-    # The region was in use at the crash: it is left as it is, the second time too, until the module is told to lay it
-    # out anew.
-    for time in 1 2; do
-        insmod /kept.ko $parameters
-        said=$(cat /sys/module/virtax_host/parameters/keep_state)
-        case "$said" in
-        *"had machines' pages in it") echo "virtax-try: region refused: $said" ;;
-        *) echo "virtax-try: the region of the kernel that crashed is not left alone ($said): a failure" ;;
-        esac
-        rmmod virtax_host
-    done
-    parameters="$parameters keep_anew=1"
+    # The region was in use at the crash, with no machine in it: that is what the module must find in it.
+    insmod /kept.ko $parameters
+    said=$(cat /sys/module/virtax_host/parameters/keep_state)
+    [ "$said" = armed ] || echo "virtax-try: the region of the kernel that crashed is not taken up ($said): a failure"
+    dmesg | grep -q "found 0 regions, 0 layers and 0 pages of the kernel that crashed again" ||
+        echo "virtax-try: the region of the kernel that crashed is not found empty: a failure"
+    rmmod virtax_host
 fi
 set -- $ways
 # The turn before the ones that count: in it the VM's memory is touched, which
@@ -105,7 +102,7 @@ turn=0
 while [ "$turn" -le "$turns" ]; do
     for way in "$@"; do
         case $way in
-        before) insmod /before.ko ;;
+        before | again) insmod /before.ko ;;
         kernel) insmod /kept.ko ;;
         kept)
             insmod /kept.ko $parameters
