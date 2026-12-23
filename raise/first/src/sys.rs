@@ -61,6 +61,8 @@ pub fn switch(root: &str, along: &[&str], first: &str) -> String {
         if unsafe { libc::syscall(libc::SYS_pivot_root, c".".as_ptr(), c".".as_ptr()) } != 0 {
             return Err(format!("{root} cannot be the root: {}", io::Error::last_os_error()));
         }
+        // What two places share is taken off at both, and with the last mount of a network's namespace that is gone.
+        mount("none", ".", "", libc::MS_PRIVATE | libc::MS_REC, "")?;
         // SAFETY: a string that ends with a zero.
         if unsafe { libc::umount2(c".".as_ptr(), libc::MNT_DETACH) } != 0 {
             return Err(format!("the image's root does not go away: {}", io::Error::last_os_error()));
