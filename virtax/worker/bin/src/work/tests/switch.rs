@@ -853,6 +853,61 @@ async fn a_round_whose_ask_for_what_was_written_fails_calls_the_move_off() {
     assert_eq!(phases, vec![machine::Phase::Running as i32]);
 }
 
+/// Every page the host module told during a machine's move is told to the
+/// saves of that machine too, each once, while the move is sent what it was
+/// without them. When an ask failed, the saves are told that pages are missing.
+#[tokio::test]
+async fn a_move_takes_no_written_page_from_the_saves_of_its_machine() {
+    let shape = |module: &mut Module| {
+        module.own_holds = vec![(0, 4096)];
+        module.asks = [
+            vec![(0, 4096), (3 << 20, 8192)],
+            vec![(4096, 4096)],
+            vec![(3 << 20, 4096), (9 << 20, 4096)],
+        ]
+        .into();
+    };
+    let alone = hand_over_shaped("prepared-lost", Some(built()), "worker-0", shape).await;
+    let beside = hand_over_shaped(
+        "prepared-lost-saved-beside",
+        Some(built()),
+        "worker-0",
+        shape,
+    )
+    .await;
+    assert_eq!(
+        beside.asked, alone.asked,
+        "the move asks and reads as it does alone"
+    );
+    let told: Vec<crate::work::straight::Run> = beside
+        .asked
+        .iter()
+        .filter_map(|seen| match seen {
+            Seen::Written(told) => Some(told),
+            _ => None,
+        })
+        .flatten()
+        .map(|&(at, len)| crate::work::straight::Run { at, len })
+        .collect();
+    assert!(
+        told.len() >= 5,
+        "the module told what was written: {told:?}"
+    );
+    let saves = beside.saves.expect("its saves").expect("nothing is lost");
+    assert_eq!(
+        crate::work::straight::units(&saves),
+        crate::work::straight::units(&told)
+    );
+
+    let failed = hand_over_shaped("m-efault-saved-beside", None, "worker-0", |module| {
+        module.own_holds = vec![(0, 4096)];
+        module.failing_ask = Some(1);
+    })
+    .await;
+    let why = failed.saves.expect("its saves").unwrap_err().to_string();
+    assert!(why.contains("not known any more"), "{why}");
+}
+
 /// A worker that does not say, expecting the machine, that it takes chunks
 /// of several runs, as one older than this worker, is sent one run a chunk
 /// all through the move, and its last on one call, as before.

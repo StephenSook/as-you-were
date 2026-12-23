@@ -324,6 +324,9 @@ pub(super) struct Handed {
     pub(super) held: PathBuf,
     /// How many times worker-0's vmms were ordered to pause their machines.
     pub(super) pauses: usize,
+    /// For a machine that is saved beside its move ("saved-beside"): what
+    /// its saves were told that it wrote, from before the move to its end.
+    pub(super) saves: Option<anyhow::Result<Vec<crate::work::straight::Run>>>,
 }
 
 /// What worker-0 kept of a machine that moved and was not run.
@@ -609,6 +612,7 @@ pub(super) async fn hand_over_shaped(
             }
         }));
     }
+    let shared = worker.shared();
     let working_stop = CancellationToken::new();
     let worker = match name.starts_with("prepared-each") {
         true => worker.with_move_connections(virtax_cluster::configuration::MoveConnections::Each),
@@ -629,6 +633,12 @@ pub(super) async fn hand_over_shaped(
     }
     if let Some(shape) = shape.take() {
         shape(&mut memory.0.lock().unwrap());
+    }
+    let module: Arc<dyn crate::memory::Memory> = Arc::new(memory.clone());
+    let (saved, saving) = (MachineId::from(name), crate::work::written::Target::Save);
+    if name.contains("saved-beside") {
+        let begun = shared.written.begin(&module, &saved, saving, Vec::new());
+        begun.await.unwrap();
     }
 
     local
@@ -941,7 +951,17 @@ pub(super) async fn hand_over_shaped(
         )
     };
     let chunks = taken.lock().unwrap().clone();
+    let saves = match name.contains("saved-beside") {
+        true => {
+            let told = shared
+                .written
+                .written_for(&module, &saved, saving, Vec::new());
+            Some(told.await)
+        }
+        false => None,
+    };
     Handed {
+        saves,
         comings,
         expected,
         shows,

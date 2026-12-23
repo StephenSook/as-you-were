@@ -458,6 +458,7 @@ mod taken_up;
 mod two_workers;
 mod waits;
 mod way;
+mod written;
 
 const MIB: u64 = 1 << 20;
 
