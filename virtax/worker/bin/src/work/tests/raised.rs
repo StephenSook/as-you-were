@@ -1418,3 +1418,44 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
         host.end();
     }
 }
+
+/// The machine is brought back only after the worker has started: its vmm is
+/// looked for at the socket its file names, for as long as the file is there.
+#[tokio::test]
+async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
+    let host = Host::new("late").await;
+    let machine = built_there(&host);
+    host.lose_the_vmms();
+    let socket = host.directory.path().join("vmm").join("brought-back.sock");
+    host.write(&Record {
+        socket: Some(socket.clone()),
+        ..host.record()
+    });
+    let working = host.work(NOW);
+    host.is_told(&["did not come back"]).await;
+    working.passes(3, &host).await;
+    host.processes.spawn(&socket).unwrap();
+    soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+    working.passes(3, &host).await;
+    assert_eq!(host.processes.count(), 1, "it is left alone");
+    let mut orders = crate::vmm::orders(&socket);
+    orders
+        .prepare(vmm::PrepareRequest {
+            machine: Some(machine),
+            ..vmm::PrepareRequest::default()
+        })
+        .await
+        .unwrap();
+    host.is_told(&["being brought back"]).await;
+    orders
+        .restore(vmm::RestoreRequest::default())
+        .await
+        .unwrap();
+    working.passes(1, &host).await;
+    soon("the file is gone", || !host.file().exists()).await;
+    assert_eq!(working.sockets.read().unwrap()[&host.machine], socket);
+    assert_eq!((host.starts(), host.processes.count()), (1, 1));
+    assert_eq!(host.told(), "");
+    working.end().await;
+    host.end();
+}

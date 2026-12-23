@@ -39,6 +39,7 @@ When a server's Linux ends and a second one brings its machines back, virtax's w
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
+| a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most |
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` is `null`, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
 In every row but the first the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
