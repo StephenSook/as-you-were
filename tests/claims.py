@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# Holds what we say against what the repository holds.
+#   CLAIMS.md   each PROVEN claim has its code (file and marker), its test and its result file
+#   the texts   a measured number must be in results/facts.json, and a sentence of a claim that is
+#               not PROVEN stays out of them
+#   our code    no stand-in on the path of a real run, no result of a command thrown away without why
+import json, re, subprocess, sys
+from pathlib import Path
+
+STATES = ('PROVEN', 'EARLIER', 'SPIKE', 'CUT')
+UNPUBLISHED = 'raw files not published'
+# A measured number: with a unit of measurement, or "N of M".
+MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(?:ms|s|seconds?|minutes?|GiB|MiB|%|rounds?|crashes|times|pages)(?![\w-])')
+OF = re.compile(r'(?<![\w.])(\d[\d,]*) of (\d[\d,]*)(?![\w])')
+NOT_A_RESULT = re.compile(r'<!-- not a result: \S[^>]*-->')
+CODE = ('.rs', '.c', '.h', '.zig', '.py', '.sh', '.ts', '.js')
+STAND_IN = re.compile(r'\b(mock\w*|fake\w*|stub\w*|fixtures?|dry.?run)\b', re.I)
+THROWN = re.compile(r'\blet _ =|\|\| true\b|^(?![^=]*=)(?!\s*return\b).*\.ok\(\);\s*$')
+WHY = re.compile(r'(?://|#|/\*)\s*ignored: \S')
+bad = []
+
+
+def files():
+    out = subprocess.run(['git', '-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'],
+                         check=True, capture_output=True)
+    return [p for p in out.stdout.decode('utf-8').splitlines() if Path(p).is_file()]
+
+
+def read(path):
+    return Path(path).read_text(encoding='utf-8', errors='replace')
+
+
+def claims():
+    rows = []
+    for number, line in enumerate(read('CLAIMS.md').splitlines(), 1):
+        if not line.startswith('|') or re.match(r'\|[\s:|-]+\|$', line):
+            continue
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if cells[0] == 'id':
+            continue
+        if len(cells) != 7:
+            bad.append(f'CLAIMS.md:{number}: {len(cells)} cells, wanted 7')
+            continue
+        rows.append(dict(zip(('id', 'sentence', 'file', 'marker', 'test', 'result', 'state'), cells), line=number))
+    return rows
+
+
+def check_claim(row):
+    where = f'CLAIMS.md:{row["line"]}: claim {row["id"]}'
+    state = row['state']
+    if state not in STATES:
+        bad.append(f'{where}: state "{state}" is none of {", ".join(STATES)}')
+        return
+    if row['file'] != '-':
+        if not Path(row['file']).is_file():
+            bad.append(f'{where}: no file {row["file"]}')
+        elif row['marker'] == '-' or row['marker'] not in read(row['file']):
+            bad.append(f'{where}: the marker "{row["marker"]}" is not in {row["file"]}')
+    if row['test'] != '-':
+        path, _, name = row['test'].partition('::')
+        if not Path(path).is_file() or not name or name not in read(path):
+            bad.append(f'{where}: the test {row["test"]} is not there')
+    result = row['result']
+    if state == 'PROVEN':
+        if row['file'] == '-' or row['test'] == '-':
+            bad.append(f'{where}: PROVEN needs its code and its test')
+        if not (result.startswith('results/') and not result.startswith('results/early/') and Path(result).is_file()):
+            bad.append(f'{where}: PROVEN needs a result file under results/, not "{result}"')
+    elif state != 'CUT':
+        if result != UNPUBLISHED and not (result.startswith('results/early/') and Path(result).is_file()):
+            bad.append(f'{where}: a file under results/early/ or "{UNPUBLISHED}", not "{result}"')
+
+
+def check_numbers(where, text, known):
+    for found in [m.group(1) for m in MEASURED.finditer(text)] + [g for m in OF.finditer(text) for g in m.groups()]:
+        if found.replace(',', '') not in known:
+            bad.append(f'{where}: the number {found} is in no result (results/facts.json)')
+
+
+everything = files()
+rows = claims()
+if not rows:
+    sys.exit('CLAIMS.md holds no claim, so the check would prove nothing')
+ids = [r['id'] for r in rows]
+bad += [f'CLAIMS.md: the id {i} is there twice' for i in sorted(set(ids)) if ids.count(i) > 1]
+for row in rows:
+    check_claim(row)
+
+known = {str(fact[k]).replace(',', '') for fact in json.loads(read('results/facts.json')).values()
+         for k in ('value', 'n', 'worst')}
+texts = [p for p in everything if p == 'README.md' or (p.startswith('docs/') and p.endswith('.md'))
+         or (p.startswith('site/') and p.endswith('.html') and '/tests/' not in p)]
+if 'README.md' not in texts:
+    sys.exit('README.md was not seen, so the check would prove nothing')
+for path in texts:
+    body = read(path)
+    for number, line in enumerate(body.splitlines(), 1):
+        if not NOT_A_RESULT.search(line):
+            check_numbers(f'{path}:{number}', line, known)
+    flat = ' '.join(body.split())
+    bad += [f'{path}: says claim {r["id"]}, which is {r["state"]} and not PROVEN'
+            for r in rows if r['state'] != 'PROVEN' and ' '.join(r['sentence'].split()) in flat]
+for row in rows:
+    if row['state'] == 'PROVEN':
+        check_numbers(f'CLAIMS.md:{row["line"]}', row['sentence'], known)
+
+# Our own code on the path of a real run: not virtax's, not a test.
+ours = [p for p in everything if not p.startswith('virtax/')
+        and (p.endswith(CODE) or ('.' not in Path(p).name and read(p).startswith('#!')))
+        and not re.search(r'(^|/)tests?/|\.(test|spec)\.[tj]s$', p)]
+for path in ours:
+    before = ''
+    for number, line in enumerate(read(path).splitlines(), 1):
+        if STAND_IN.search(line):
+            bad.append(f'{path}:{number}: a stand-in on the path of a real run: {line.strip()}')
+        if THROWN.search(line) and not (WHY.search(line) or WHY.search(before)):
+            bad.append(f'{path}:{number}: a result is thrown away without "ignored: why": {line.strip()}')
+        before = line
+
+if bad:
+    print('\n'.join(bad))
+    sys.exit(1)
+proven = sum(r['state'] == 'PROVEN' for r in rows)
+print(f'claims: {len(rows)} claims, {proven} PROVEN; read {len(texts)} texts and {len(ours)} files of our code')

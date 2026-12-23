@@ -3,6 +3,7 @@ text
 secrets
 history
 papers
+claims
 rust
 zig
 module

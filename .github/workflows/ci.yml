@@ -121,6 +121,17 @@ jobs:
     steps:
       - run: test '${{ needs.suite.result }}' = success
 
+  claims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tests/facts.py check
+      - run: python3 tests/claims.py
+      - run: bash tests/ci/selftest.sh claims
+
   zig:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

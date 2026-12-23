@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
-# selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
+# selftest.sh <group> runs one group; without a word those that need only git, python and shellcheck
 # run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
 # are run by their jobs.
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
-  for g in text history secrets papers; do
+  for g in text history secrets papers claims; do
     bash "$0" "$g" & pids+=("$!")
   done
   rc=0
@@ -324,6 +324,77 @@ rust_group() {
   want 1 'door2/main.rs' 'rust: a Rust file that no build knows' bash "$rust" "$repo"
 }
 
+claims_base() { # a repository with one proven claim, its code, its test, its result and its number
+  fresh "$1"
+  mkdir -p "$repo/results" "$repo/raise"
+  cp "$here/../claims.py" "$here/../facts.py" "$repo/tests/"
+  printf 'fn keeps_the_count() {}\n' > "$repo/raise/count.rs"
+  printf 'check the count\n' > "$repo/tests/count.sh"
+  printf 'FACT {"id": "pause", "value": 1.5, "unit": "s", "n": 7, "worst": 2.5, "commit": "c", "run": "r"}\n' \
+    > "$repo/results/pause.txt"
+  (cd "$repo" && "$python" tests/facts.py)
+  {
+    echo '| id | sentence | file | marker | test | result file | state |'
+    echo '|----|----------|------|--------|------|-------------|-------|'
+    echo '| A | The count is kept. | raise/count.rs | keeps_the_count | tests/count.sh::count | results/pause.txt | PROVEN |'
+    echo '| B | The disk comes back too. | - | - | - | raw files not published | SPIKE |'
+  } > "$repo/CLAIMS.md"
+}
+
+claims_group() {
+  python=$(command -v python3 || command -v python)
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local claims=(bash -c 'cd "$1" && "$2" tests/claims.py' -)
+
+  claims_base clean
+  want 0 '1 PROVEN' 'claims: clean tree' "${claims[@]}" "$repo" "$python"
+
+  claims_base marker
+  printf 'fn other() {}\n' > "$repo/raise/count.rs"
+  want 1 'is not in raise/count.rs' 'claims: a claim whose marker is gone' "${claims[@]}" "$repo" "$python"
+
+  claims_base number
+  printf 'The pause is 1.25 s.\n' >> "$repo/README.md"
+  want 1 'the number 1.25' 'claims: a number that no result holds' "${claims[@]}" "$repo" "$python"
+
+  claims_base known
+  printf 'The pause is 1.5 s, at worst 2.5 s, over 7 rounds.\n' >> "$repo/README.md"
+  want 0 '1 PROVEN' 'claims: numbers that the results hold' "${claims[@]}" "$repo" "$python"
+
+  claims_base result
+  sed -i 's#| results/pause.txt | PROVEN#| raw files not published | PROVEN#' "$repo/CLAIMS.md"
+  want 1 'PROVEN needs a result file' 'claims: proven without a result file' "${claims[@]}" "$repo" "$python"
+
+  claims_base said
+  printf 'The disk comes\nback too.\n' >> "$repo/README.md"
+  want 1 'not PROVEN' 'claims: a public text says what is not proven' "${claims[@]}" "$repo" "$python"
+
+  claims_base stand
+  printf 'fn mock_disk() {}\n' >> "$repo/raise/count.rs"
+  want 1 'a stand-in' 'claims: a stand-in in our code' "${claims[@]}" "$repo" "$python"
+
+  claims_base tested
+  printf 'mock_disk\n' >> "$repo/tests/count.sh"
+  want 0 '1 PROVEN' 'claims: the same word in a test is fine' "${claims[@]}" "$repo" "$python"
+
+  claims_base thrown
+  printf 'fn f() {\n    let _ = keeps_the_count();\n}\n' >> "$repo/raise/count.rs"
+  want 1 'thrown away' 'claims: a result thrown away' "${claims[@]}" "$repo" "$python"
+
+  claims_base why
+  printf 'fn f() {\n    // ignored: the count was read before\n    let _ = keeps_the_count();\n}\n' >> "$repo/raise/count.rs"
+  want 0 '1 PROVEN' 'claims: thrown away with its reason' "${claims[@]}" "$repo" "$python"
+
+  claims_base stale
+  sed -i 's/"value": 1.5/"value": 1.4/' "$repo/results/pause.txt"
+  want 1 'differs from the result files' 'claims: a result file changed, the facts did not' \
+    bash -c 'cd "$1" && "$2" tests/facts.py check' - "$repo" "$python"
+
+  claims_base none
+  sed -i '3,$d' "$repo/CLAIMS.md"
+  want 1 'holds no claim' 'claims: an empty table' "${claims[@]}" "$repo" "$python"
+}
+
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
   local c="$repo/virtax/$1"
   mkdir -p "$c/src"
@@ -495,6 +566,10 @@ headers_group() {
 }
 
 case $group in
+  claims)
+    planned=12
+    claims_group
+    ;;
   suite)
     planned=12
     suite_group
