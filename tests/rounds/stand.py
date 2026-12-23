@@ -76,7 +76,7 @@ class Stand(Rig):
         self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
         self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
         self.children = []
-        self.machine, self.version = "m-played", VERSION
+        self.machine, self.version, self.on = "m-played", VERSION, "played"
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
         self.start()
 
@@ -107,7 +107,9 @@ class Stand(Rig):
     def call(self, action, *args, timeout=120):
         if action == "ssh":
             if "/proc/cpuinfo" in args[0]:
-                return f"6.8.0-played\nmodel name : played\n{'0' * 64}  SHA256SUMS\n{self.arguments}\n"
+                return f"6.8.0-played\nmodel name : played\n{self.arguments}\n"
+            if "SHA256SUMS" in args[0]:
+                return f"{'0' * 64}  SHA256SUMS\n"
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n" if there else ""
@@ -159,7 +161,7 @@ class Stand(Rig):
                 raise RuntimeError("vx machine get")
             up = self.children[-1].poll() is None
             return json.dumps(dict(id=self.machine, phase="running" if up else "stopped",
-                                   on="played", made="played", shape=dict(cpus=self.cpus)))
+                                   on=self.on, made="played", shape=dict(cpus=self.cpus)))
         if action == ("machine", "stop"):
             if not self.known:
                 raise RuntimeError("vx machine stop")

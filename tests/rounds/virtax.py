@@ -95,6 +95,10 @@ class Rig:
             raise RuntimeError(f"{action} failed ({result.returncode})")
         return result.stdout.decode(errors="replace" if action == "console" else "strict")
 
+    def desk(self, command, timeout=120):
+        """Runs this where vx is. In a cluster that is another server than the one with the machine."""
+        return self.call("ssh", command, timeout=timeout)
+
     def scan(self, path, offset):
         path.mkdir(parents=True, exist_ok=True)
         try:
@@ -118,8 +122,7 @@ class Rig:
     def vx(self, *args, timeout=60):
         cmd = shlex.join(["timeout", str(timeout), "vx", *args])
         try:
-            return self.call("ssh", "set -e; if test -r ./env; then . ./env; fi; " + cmd,
-                             timeout=timeout + 5)
+            return self.desk("set -e; if test -r ./env; then . ./env; fi; " + cmd, timeout=timeout + 5)
         except RuntimeError as exc:
             raise RuntimeError("vx " + " ".join(args[:2])) from exc
 
@@ -147,7 +150,7 @@ class Rig:
         """A copy of the disk that was prepared on the server, or a new one from the image. A server
         without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
         made of exactly this image, which its name says by hash."""
-        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
+        base = self.desk('if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
         if base:
             row = json.loads(self.vx("disk", "get", base, "--json"))
             if row["says"]["image"] != self.image or row["ready"] is not True:
@@ -177,7 +180,7 @@ class Rig:
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
         port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
-        self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
+        self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()
         if not (OURS.fullmatch(self.version) if self.takeover else self.version == VERSION):
             raise ValueError("unexpected virtax build")
         self.target = f"{port['address']}:{port['port']}"
@@ -230,11 +233,15 @@ class Rig:
             raise ValueError("unexpected guest kernel")
         return w
 
+    def guests(self):
+        """The processes on this server that run a guest now. virtax keeps some more, for the next ones."""
+        return self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
+                         "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+
     def stop_guest(self):
         """All processors of the guest stand still, from outside: the process that runs it is stopped.
         There is one process with processors of a guest on this server, or none is touched."""
-        found = self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
-                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+        found = self.guests()
         if len(found) != 1 or not found[0].isdecimal():
             raise ValueError("the machine's process")
         self.call("ssh", halt(found[0]), timeout=15)

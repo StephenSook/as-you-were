@@ -70,13 +70,12 @@ def locked_server(rig):
 
 
 def provenance(rig):
-    values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
-                      "sha256sum /root/cluster/SHA256SUMS; cat /proc/cmdline", timeout=10).splitlines()
-    kernel, cpu, release, arguments = values
+    kernel, cpu, arguments = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
+                                      "cat /proc/cmdline", timeout=10).splitlines()
     if "nousershstk" not in arguments.split():
         # Without it a server inside a server dies now and then by itself, see docs/ASSUMPTIONS.md.
         raise ValueError("the server runs with shadow stacks")
-    digest = release.split()[0]
+    digest = rig.desk("sha256sum /root/cluster/SHA256SUMS", timeout=10).split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
@@ -208,37 +207,45 @@ def started_anew(r, case):
         case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
 
+def counted(rig, bound, trial, out, limit=recovery):
+    """One round, and its line for rounds.jsonl. The error that broke it off comes back beside it.
+    `limit` ends the whole of it. It works in the main thread only."""
+    offset, stream, error = -1, None, None
+    try:
+        offset = int(rig.call("console", "--size", timeout=5))
+        with limit():
+            _, stream = run_trial(rig, bound, trial, out)
+    except (Exception, KeyboardInterrupt) as e:
+        error = e
+    scan = rig.scan(out, offset)
+    found = report(out)
+    verdict, reason = found["verdict"], found["reasons"][0]
+    if scan == "INVALID":
+        verdict, reason = "INVALID", "server_fault"
+    elif error and verdict != "INVALID":
+        reason = type(error).__name__
+        verdict = "INCOMPLETE" if verdict == "PASS" else verdict
+    hit = not error and scan == "checked" and observed(out, trial)
+    rows, _ = read(out / "meta.json")
+    beside = {k: rows[0].get(k) if rows else None for k in ("silence_ms", "stage", "by_hand")}
+    beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk")})
+    return dict(**trial, **beside, verdict=verdict, observed=reason, hits=int(hit), stream=stream,
+                console_scan=scan), error
+
+
 def rounds(rig, bound, trials, root, answers=None):
     """Every trial that reached the guest counts. One that missed it ends the run."""
     ok, answers = True, [] if answers is None else answers
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
-        offset, stream, error = -1, None, None
-        try:
-            offset = int(rig.call("console", "--size", timeout=5))
-            with recovery():
-                _, stream = run_trial(rig, bound, trial, out)
-        except (Exception, KeyboardInterrupt) as e:
-            error = e
-        scan = rig.scan(out, offset)
-        found = report(out)
-        verdict, reason = found["verdict"], found["reasons"][0]
-        if scan == "INVALID":
-            verdict, reason = "INVALID", "server_fault"
-        elif error and verdict != "INVALID":
-            reason = type(error).__name__
-            verdict = "INCOMPLETE" if verdict == "PASS" else verdict
+        row, error = counted(rig, bound, trial, out)
+        verdict, reason, hit = row["verdict"], row["observed"], row["hits"]
         answers.append(verdict)
-        hit = not error and scan == "checked" and observed(out, trial)
-        rows, _ = read(out / "meta.json")
-        beside = {k: rows[0].get(k) if rows else None for k in ("silence_ms", "stage", "by_hand")}
-        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk")})
-        save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
-             hits=int(hit), stream=stream, console_scan=scan))
+        save(root / "rounds.jsonl", row)
         if error:
             raise error
-        print(out.name, verdict, reason, "hits", int(hit), flush=True)
-        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
+        print(out.name, verdict, reason, "hits", hit, flush=True)
+        ok &= hit == 1 and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
             break
         if reason in SILENT:
