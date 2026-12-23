@@ -197,6 +197,10 @@ pub trait Backend: Send {
     fn disk(&self) -> Option<kept::Disk> {
         None
     }
+    /// The device is kept, and its driver has started it: before it is
+    /// activated, on queues of up to `largest` places, [`Backend::disk`] is
+    /// to say what it will go on from.
+    fn before_start(&mut self, _largest: u16) {}
     /// The device comes back as `was`, with what was kept beside it. What
     /// serves it is not asked for yet: until it is there the backend answers
     /// as it did, and is [`Backend::away`].
@@ -1223,6 +1227,15 @@ impl Function for Transport {
     fn keep(&mut self, beside: u64) {
         self.backend.keep(beside);
         self.holds_starts = true;
+    }
+
+    fn before_start(&mut self) -> bool {
+        if self.due {
+            let enabled = self.settings.iter().filter(|setting| setting.enabled);
+            let largest = enabled.map(|setting| setting.size).max().unwrap_or(0);
+            self.backend.before_start(largest);
+        }
+        self.due
     }
 
     fn start_due(&mut self) -> bool {
