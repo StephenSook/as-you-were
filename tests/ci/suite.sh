@@ -411,7 +411,7 @@ for line in "${selected[@]}"; do
   # Tests of fabric return at once, and say ok, where one of these programs is missing.
   if [ "$name" = virtax-fabric ]; then
     for program in ${AYW_FABRIC_TOOLS:-unshare nsenter ip}; do
-      "$program" --version > /dev/null 2>&1 || stop "suite $part: $program is not here, and tests of $name return at once without it"
+      command -v "$program" > /dev/null || stop "suite $part: $program is not here, and tests of $name return at once without it"
     done
   fi
   case $what in
