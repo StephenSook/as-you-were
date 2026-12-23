@@ -35,6 +35,10 @@ left=$PWD/tests/ci/left-out.txt
 alone=$PWD/tests/ci/alone.txt
 [ -f "$alone" ] || stop 'a list beside virtax-ignored.txt is missing'
 left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
+# The number of tests left out stands in a file of its own, so that the list cannot grow or shrink unseen.
+allowed=$(cat "$PWD/tests/ci/left-out-count.txt") || stop 'tests/ci/left-out-count.txt is missing'
+named=$(left_rows | wc -l)
+[ "$((named))" = "$allowed" ] || stop "$((named)) tests are left out, and left-out-count.txt says $allowed"
 as_root_file=$PWD/tests/ci/as-root.txt
 [ -f "$as_root_file" ] || stop 'a list beside virtax-ignored.txt is missing'
 rooted_rows() { grep -v -e '^#' -e '^$' "$as_root_file" || true; }
@@ -79,7 +83,8 @@ if [ "$part" = left-out ]; then
       echo "left out, run here: $package $test: FAILED"
     fi
   done <<< "$(left_rows)"
-  echo "left-out: $passed of $ran passed, of $(git rev-parse --short HEAD)"
+  [ "$ran" -gt 0 ] || stop "no test of $wanted is left out, so nothing ran"
+  echo "left-out: $passed of $ran passed, of $(git rev-parse --short=9 HEAD)"
   [ "$passed" = "$ran" ]
   exit
 fi

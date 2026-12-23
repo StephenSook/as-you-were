@@ -450,7 +450,11 @@ claims_group() {
 
 merge_group() {
   local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 job
-  local all="$work/all.tsv" some="$work/some.tsv"
+  local all="$work/all.tsv" some="$work/some.tsv" changed="$work/changed" said="$work/said" n
+  export AYW_CHANGED="$work/changed" AYW_RECORD="$work/said"
+  printf 'docs/LIMITS.md\n' > "$changed"
+  : > "$said"
+  n=$(grep -c -v -e '^#' -e '^$' "$here/left-out.txt")
   while IFS= read -r job; do
     case $job in '' | '#'*) continue ;; esac
     printf '%s\tcompleted\tsuccess\tgithub-actions\n' "$job"
@@ -472,6 +476,17 @@ merge_group() {
   : > "$some"
   want 1 'missing: text' 'merge: no checks at all' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
   want 1 '40 hex digits' 'merge: a short commit id' env "AYW_CHECK_RUNS=$all" bash "$ok" 0123456
+
+  # A change under virtax/ needs the record of a run of the tests that were left out.
+  printf 'virtax/worker/bin/src/main.rs\n' > "$changed"
+  want 1 'no record' 'merge: a change of virtax without a run of the left-out tests' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  printf 'left-out: 0 of %s passed, of 999999999\n' "$n" > "$said"
+  want 1 'no record' 'merge: a run of another commit' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  printf 'left-out: 0 of %s passed, of 012345678\n' "$((n - 1))" > "$said"
+  want 1 'no record' 'merge: a run of fewer tests than are left out' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  printf 'left-out: 0 of %s passed, of 012345678\n' "$n" > "$said"
+  want 0 "left-out: 0 of $n passed" 'merge: the run is shown to whoever merges' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  unset AYW_CHANGED AYW_RECORD
 }
 
 site_base() { # a copy of the repository with the page as it is
@@ -527,6 +542,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/virtax-no-tests.txt"
   : > "$repo/tests/ci/virtax-skips.txt"
   : > "$repo/tests/ci/left-out.txt"
+  echo 0 > "$repo/tests/ci/left-out-count.txt"
   : > "$repo/tests/ci/alone.txt"
   : > "$repo/tests/ci/as-root.txt"
 }
@@ -627,13 +643,16 @@ suite_group() {
   sed -i 's/fn d() {}/fn d() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
   out planted-new --lib unsteady
   out virtax-storage --lib d
+  echo 2 > "$repo/tests/ci/left-out-count.txt"
   want 0 '1 tests left out by name' 'suite: a test left out by name is not run, and is counted' \
     bash "$suite" part rest-3 "$repo"
   want 0 '1 tests left out by name' 'suite: nor in a half' bash "$suite" part storage-2 "$repo"
   want 1 'planted' 'suite: the command for them runs them' bash "$suite" left-out planted-new "$repo"
   out planted-new --lib gone
+  echo 3 > "$repo/tests/ci/left-out-count.txt"
   want 1 'is not the name of one test' 'suite: a name in the list that is no test' bash "$suite" part net "$repo"
   sed -i '/\tgone\t/d' "$repo/tests/ci/left-out.txt"
+  echo 2 > "$repo/tests/ci/left-out-count.txt"
   printf '#[test]\nfn unsteady_too() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'is not the name of one test' 'suite: a name that would leave out two tests' bash "$suite" part net "$repo"
 
@@ -660,6 +679,14 @@ suite_group() {
     bash "$suite" part cluster-order "$repo"
   want 0 '0 tests of virtax-cluster in this part' 'suite: and no other part runs it' \
     bash "$suite" part cluster-rest-1 "$repo"
+
+  suite_base grown
+  printf '#[test]\nfn unsteady() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\tunsteady\t1/1\t2026-01-01\there\tplanted\n' >> "$repo/tests/ci/left-out.txt"
+  want 1 '1 tests are left out, and left-out-count.txt says 0' 'suite: a test added to the left-out list, without its count' \
+    bash "$suite" part net "$repo"
+  want 1 'no test of no-such is left out' 'suite: the command for them, given a crate that has none' \
+    bash -c 'echo 1 > "$2/tests/ci/left-out-count.txt" && bash "$1" left-out no-such "$2"' - "$suite" "$repo"
 
   suite_base samename
   printf '#[test]\nfn a() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
@@ -930,7 +957,7 @@ case $group in
     site_group
     ;;
   merge)
-    planned=9
+    planned=13
     merge_group
     ;;
   claims)
@@ -938,7 +965,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=52
+    planned=54
     suite_group
     ;;
   workflow)
