@@ -10,12 +10,12 @@ from typing import Literal
 if __package__:
     from . import witness as w
     from .faults import SUITES, catalog, lives, planted_line, schedule
-    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, struck, unique_fields
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields
     from .work import BLOCK, advance, record, sha
 else:
     import witness as w
     from faults import SUITES, catalog, lives, planted_line, schedule
-    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, struck, unique_fields
+    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields
     from work import BLOCK, advance, record, sha
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
@@ -101,6 +101,14 @@ class Round:
                 chain = advance(chain, n, m["nonce"])
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
+            pass
+        self.silence, self.met = None, False
+        try:
+            if self.crash:
+                self.silence, self.met = meeting(
+                    self.asked, [a["t_ms"] for a in self.answers], self.steps["panic"]["asked_ms"],
+                    self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
+        except (KeyError, TypeError, IndexError):
             pass
         self.looked = [self.steps["inspection"]] if "inspection" in self.steps else []
         self.probes = [(n, a["devices"]) for n, a in enumerate(self.answers, 1)
@@ -394,8 +402,8 @@ def console(r):
 
 
 def carried(r):
-    """The old connection brought replies to what was asked after the crash was seen."""
-    if r.crash and not any(m["op"] == "challenge" and m["t_ms"] >= r.steps["panic"]["seen_ms"]
+    """The old connection brought replies to what was asked after another Linux was there."""
+    if r.crash and not any(m["op"] == "challenge" and m["t_ms"] >= r.stamps["kernel_changed"]
                            for m, _ in r.pairs):
         raise Missing("no_reply_after_crash")
 
@@ -403,7 +411,7 @@ def carried(r):
 def spoke(r):
     """The guest said something by itself after the event, on the old connection."""
     fresh = False
-    over = r.steps["panic"]["seen_ms"] if r.crash else r.asked[2]["t_ms"]
+    over = r.stamps["kernel_changed"] if r.crash else r.asked[2]["t_ms"]
     for (m, a), (m2, a2) in zip(r.pairs, r.pairs[1:]):
         if m2["op"] == "pulse":
             if m2["nonce"] != sha(bytes.fromhex(m["nonce"])):
@@ -472,7 +480,7 @@ def taken_over(r):
 
 
 def requests(r):
-    """Requests of the caller were on their way when the server died."""
+    """A request was on its way when the server died, and until it was back."""
     if not r.crash:
         return
     panic = r.step("panic", "missing_crash_times")
@@ -480,8 +488,8 @@ def requests(r):
     if (asked != (panic["asked_ns"] - r.meta["start_ns"]) // 1_000_000
             or not r.stamps["dispatch"] <= asked <= seen <= r.stamps["panic"]):
         raise Missing("missing_crash_times")
-    if not struck(r.asked, asked, seen):
-        raise Missing("no_request_in_crash")
+    if not r.met:
+        raise Missing("no_request_met_the_crash")
 
 
 def questions(r):
@@ -528,7 +536,7 @@ def report(path, checks=None):
     input."""
     path = Path(path)
     r = Round(path)
-    found = dict(confirmed=len(r.answers), on_disk=on_disk(r))
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), silence_ms=r.silence)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

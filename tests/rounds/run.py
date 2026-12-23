@@ -134,7 +134,6 @@ def run_trial(rig, bound, trial, out, by_hand=()):
              server=int(rig.number), start_ns=w.start,
              qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],
              stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
-             silence_ms=steps.get("traffic_stopped", {}).get("silence_ms"),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
@@ -205,7 +204,7 @@ def started_anew(r, case, reasons):
     # observations in that case, never infer a reset.
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
     waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
-              and stopped["silence_ms"] >= RECOVERY * 1000)
+              and r.silence >= RECOVERY * 1000)
     return stream == "original_connection_lost" or (
         case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
@@ -233,13 +232,14 @@ def rounds(rig, bound, trials, root, answers=None):
         answers.append(verdict)
         hit = not error and scan == "checked" and observed(out, trial)
         rows, _ = read(out / "meta.json")
-        beside = {k: rows[0].get(k) if rows else None for k in ("silence_ms", "stage", "by_hand")}
-        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk")})
+        beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
+        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "silence_ms")})
         save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
              hits=int(hit), stream=stream, console_scan=scan))
         if error:
             raise error
-        print(out.name, verdict, reason, "hits", int(hit), flush=True)
+        silent = "" if found["silence_ms"] is None else f"silence {found['silence_ms']} ms"
+        print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
         ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
             break
