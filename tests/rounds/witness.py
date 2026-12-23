@@ -1,13 +1,11 @@
 """Both original TCP streams. A later inspection can explain failure but cannot repair it."""
 from contextlib import contextmanager
-import ctypes
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import socket
-import struct
 import threading
 import time
 
@@ -421,12 +419,14 @@ class Witness:
         return asked, panic and panic["data"].get("seen_ms", panic["t_ms"])
 
     def cut(self):
-        """From now on both connections are dead for the caller: its own Linux drops what comes in on
-        them, before TCP sees it. The guest and every new connection stay as they are."""
-        drop = ctypes.create_string_buffer(struct.pack("=HBBI", 0x06, 0, 0, 0), 8)  # BPF: return 0
-        program = struct.pack("@HP", 1, ctypes.addressof(drop))
+        """From now on both connections are silent for the caller: its own Linux keeps back what comes
+        in on them until there are megabytes of it, and the guest sends far less. The guest and every
+        new connection stay as they are. A socket filter that drops everything would do the same, but
+        a newer Linux lets only CAP_NET_ADMIN put one on a TCP socket, and a caller needs no rights."""
         for sock in (self.original, self.peer):
-            sock.setsockopt(socket.SOL_SOCKET, 26, program)  # SO_ATTACH_FILTER
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVLOWAT, 1 << 30)
+            if sock.getsockopt(socket.SOL_SOCKET, socket.SO_RCVLOWAT) < 1 << 20:
+                raise RuntimeError("this Linux does not keep back enough")
 
     def complete(self):
         for name, expected in (("caller.jsonl", [pair[0] for pair in self.records]),
