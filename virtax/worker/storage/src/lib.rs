@@ -316,32 +316,72 @@ async fn tell_disk(engine: Arc<engine::Engine>, link: Arc<link::Link>, stop: Can
     }
 }
 
+/// After a crash the local store is there already, or its disk is not mounted.
+fn has_store(local: &std::path::Path) -> Result<(), Error> {
+    if local.join("store").exists() {
+        return Ok(());
+    }
+    Err(Error::Keep(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!(
+            "after a crash of this server's Linux its local store is not at {}: mount its disk and start again",
+            local.display()
+        ),
+    )))
+}
+
+/// What a storage server has looked at and opened while another still has the
+/// store: all it needs that the other one does not write.
+struct Ready {
+    known: pools::Known,
+    pools: pools::Pools,
+}
+
+impl Ready {
+    fn look(config: &Config, root: &std::path::Path, sockets: &Sockets) -> Result<Self, Error> {
+        let raised = keep::permission(&raised_file(&sockets.link)).map_err(Error::Keep)?;
+        if raised.is_some() {
+            has_store(&config.local)?;
+        }
+        keep::is_of_this_build(root).map_err(Error::Keep)?;
+        let known = keep::pools(root).map_err(Error::Keep)?;
+        let pools = pools::look(&config.pools, &known, raised.is_some())?;
+        Ok(Self { known, pools })
+    }
+
+    /// The pools, unless the other one saw one of them grow meanwhile.
+    fn pools_of(self, known: &pools::Known) -> Option<pools::Pools> {
+        (self.known == *known).then_some(self.pools)
+    }
+}
+
 pub async fn serve(
     config: Config,
     module: Arc<dyn memory::Module>,
     sockets: &Sockets,
     stop: CancellationToken,
 ) -> Result<(), Error> {
-    // Before anything of the store is read: until then it is another's.
+    // Before anything of the store is read: until then it is another's. Had
+    // until this process has ended: a thread that still writes can outlast
+    // this function.
+    let mut before = None;
     if let Some(root) = &config.keep {
-        // And before the server that has it is told to stop.
         keep::fit(root).map_err(Error::Keep)?;
-        let within = config.stopping_at_most();
-        let taken = alone::take(
-            &config.local,
-            &sockets.blocks,
-            config.takes_over,
-            within,
-            &stop,
-        );
-        let Some(taken) = taken.await.map_err(Error::Taken)? else {
-            return Ok(());
-        };
-        // Had until this process has ended: a thread that still writes can
-        // outlast this function.
-        std::mem::forget(taken);
+        let (store, alone) = alone::open(&config.local).map_err(Error::Taken)?;
+        if !alone {
+            if !config.takes_over {
+                return Err(Error::Taken(alone::taken(&config.local)));
+            }
+            // The other one serves the disks until this one can.
+            before = Some(Ready::look(&config, root, sockets)?);
+            let within = config.stopping_at_most();
+            let taking = alone::take_over(&store, &config.local, &sockets.blocks, within, &stop);
+            if !taking.await.map_err(Error::Taken)? {
+                return Ok(());
+            }
+        }
+        std::mem::forget(store);
     } else {
-        // This one as well: a server that keeps disks may be started later.
         std::mem::forget(alone::share(&config.local).map_err(Error::Taken)?);
     }
     let link = link::Link::new();
@@ -354,14 +394,8 @@ pub async fn serve(
         })
         .transpose()
         .map_err(Error::Keep)?;
-    if keep.as_ref().is_some_and(|keep| keep.raised()) && !config.local.join("store").exists() {
-        return Err(Error::Keep(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            format!(
-                "after a crash of this server's Linux its local store is not at {}: mount its disk and start again",
-                config.local.display()
-            ),
-        )));
+    if keep.as_ref().is_some_and(|keep| keep.raised()) {
+        has_store(&config.local)?;
     }
     let (identity, came) = identity::Identity::open(&config.local).map_err(Error::Store)?;
     let identity = Arc::new(identity);
@@ -392,7 +426,10 @@ pub async fn serve(
     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
     let known = known.map_err(Error::Keep)?;
     let pools = match (&keep, &known) {
-        (Some(keep), Some(known)) => pools::open_kept(&config.pools, known, keep.raised())?,
+        (Some(keep), Some(known)) => {
+            let opened = before.and_then(|ready| ready.pools_of(known));
+            pools::open_kept(&config.pools, known, keep.raised(), opened)?
+        }
         _ => pools::open(&config.pools)?,
     };
     tokio::spawn(sizes(pools.clone(), known, link.clone(), stop.clone()));

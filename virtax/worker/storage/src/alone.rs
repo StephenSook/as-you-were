@@ -3,9 +3,10 @@
 //! server's own system starts its unit. The unit's takes over from it, and
 //! never runs beside it: two that write to one disk destroy it.
 
-use std::fs::{File, TryLockError};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -29,7 +30,7 @@ pub fn share(local: &Path) -> io::Result<Option<File>> {
     }
 }
 
-fn taken(local: &Path) -> io::Error {
+pub fn taken(local: &Path) -> io::Error {
     io::Error::new(
         io::ErrorKind::ResourceBusy,
         format!(
@@ -39,17 +40,9 @@ fn taken(local: &Path) -> io::Error {
     )
 }
 
-/// Takes the store at `local` for this server, as long as the file answered
-/// is open. Another server that has it keeps it, unless this one is to take
-/// `over`: then the one that listens at `blocks` is told to stop, and its end
-/// is waited for at most `within`. None when `stop` comes before that.
-pub async fn take(
-    local: &Path,
-    blocks: &Path,
-    over: bool,
-    within: Duration,
-    stop: &CancellationToken,
-) -> io::Result<Option<File>> {
+/// The store at `local`, and whether this server has it alone now: until the
+/// file is closed. If not, another has it.
+pub fn open(local: &Path) -> io::Result<(File, bool)> {
     let store = File::open(local).map_err(|error| {
         let what = format!(
             "the local store {} is not there: mount its disk and start again: {error}",
@@ -57,13 +50,29 @@ pub async fn take(
         );
         io::Error::new(error.kind(), what)
     })?;
+    match store.try_lock() {
+        Ok(()) => Ok((store, true)),
+        Err(TryLockError::WouldBlock) => Ok((store, false)),
+        Err(TryLockError::Error(error)) => Err(error),
+    }
+}
+
+/// Takes `store`, the one at `local`, over from the server that has it: that
+/// one is told to stop once it listens at `blocks`, and its end is waited for
+/// at most `within`. False when `stop` comes before that.
+pub async fn take_over(
+    store: &File,
+    local: &Path,
+    blocks: &Path,
+    within: Duration,
+    stop: &CancellationToken,
+) -> io::Result<bool> {
     let began = Instant::now();
-    let mut told = false;
+    let (mut told, mut strange) = (false, false);
     loop {
         match store.try_lock() {
             Ok(()) => break,
-            Err(TryLockError::WouldBlock) if over => {}
-            Err(TryLockError::WouldBlock) => return Err(taken(local)),
+            Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(error)) => return Err(error),
         }
         if began.elapsed() > within {
@@ -78,19 +87,43 @@ pub async fn take(
         // It may not listen yet, or not any more. Told once: a second signal
         // has it end without its stop.
         if !told && let Ok(other) = listening(blocks) {
-            end(&other)?;
-            told = true;
-            tracing::warn!(blocks = %blocks.display(), "another storage server has the local store: it is told to stop, and this one takes over from it");
+            if has_open(&other, store)? {
+                end(&other)?;
+                told = true;
+                tracing::warn!(blocks = %blocks.display(), "another storage server has the local store: it is told to stop, and this one takes over from it");
+            } else if !strange {
+                strange = true;
+                tracing::error!(blocks = %blocks.display(), local = %local.display(), "what listens there does not have the local store, and what has it is not known: nothing is told to stop");
+            }
         }
         tokio::select! {
-            () = stop.cancelled() => return Ok(None),
+            () = stop.cancelled() => return Ok(false),
             () = tokio::time::sleep(LOOKS) => {}
         }
     }
     if told {
         tracing::info!(took = ?began.elapsed(), "the storage server before this one has ended");
     }
-    Ok(Some(store))
+    Ok(true)
+}
+
+/// Whether `process` has the directory `store` open, as each storage server
+/// that has it for itself does.
+fn has_open(process: &OwnedFd, store: &File) -> io::Result<bool> {
+    let about = fs::read_to_string(format!("/proc/self/fdinfo/{}", process.as_raw_fd()))?;
+    let pid = about.lines().find_map(|line| line.strip_prefix("Pid:"));
+    let pid = pid.map(str::trim).ok_or(io::ErrorKind::NotFound)?;
+    let store = store.metadata()?;
+    let files = match fs::read_dir(format!("/proc/{pid}/fd")) {
+        Ok(files) => files,
+        // It has ended.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    // One that is closed meanwhile is not the store: that is open to the end.
+    Ok(files
+        .filter_map(|file| fs::metadata(file.ok()?.path()).ok())
+        .any(|file| (file.dev(), file.ino()) == (store.dev(), store.ino())))
 }
 
 /// The process that listens at `socket`, by a descriptor that no other process
@@ -139,37 +172,39 @@ fn end(process: &OwnedFd) -> io::Result<()> {
 mod tests {
     use super::*;
 
+    fn is_taken<T>(answer: io::Result<T>) -> bool {
+        matches!(answer, Err(error) if error.kind() == io::ErrorKind::ResourceBusy)
+    }
+
     #[tokio::test]
     async fn a_store_that_another_has_is_waited_for_only_so_long() {
-        let local = tempfile::tempdir().unwrap();
-        let none = local.path().join("blocks.sock");
+        let dir = tempfile::tempdir().unwrap();
+        let (local, none) = (dir.path(), dir.path().join("blocks.sock"));
+        let (first, alone) = open(local).unwrap();
+        assert!(alone);
+        assert!(is_taken(share(local)));
+        let (second, alone) = open(local).unwrap();
+        assert!(!alone);
         let stop = CancellationToken::new();
         let moment = Duration::from_millis(50);
-        let take = |over| take(local.path(), &none, over, moment, &stop);
-        let first = take(false).await.unwrap().expect("nobody has it");
-        assert_eq!(
-            share(local.path()).unwrap_err().kind(),
-            io::ErrorKind::ResourceBusy
-        );
-        assert_eq!(
-            take(false).await.unwrap_err().kind(),
-            io::ErrorKind::ResourceBusy
-        );
-        assert_eq!(
-            take(true).await.unwrap_err().kind(),
-            io::ErrorKind::TimedOut
-        );
+        let take = async || take_over(&second, local, &none, moment, &stop).await;
+        assert_eq!(take().await.unwrap_err().kind(), io::ErrorKind::TimedOut);
         stop.cancel();
-        assert!(take(true).await.unwrap().is_none(), "told to stop itself");
+        assert!(!take().await.unwrap(), "told to stop itself");
         drop(first);
-        let (one, two) = (share(local.path()).unwrap(), share(local.path()).unwrap());
+        assert!(take().await.unwrap());
+        assert!(is_taken(share(local)));
+    }
+
+    #[test]
+    fn those_that_keep_nothing_share_a_store_and_keep_the_others_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let (one, two) = (share(dir.path()).unwrap(), share(dir.path()).unwrap());
         assert!(one.is_some() && two.is_some());
         drop(one);
-        assert_eq!(
-            take(false).await.unwrap_err().kind(),
-            io::ErrorKind::ResourceBusy
-        );
+        assert!(!open(dir.path()).unwrap().1);
         drop(two);
-        assert!(take(false).await.unwrap().is_some());
+        assert!(open(dir.path()).unwrap().1);
+        assert!(share(&dir.path().join("none")).unwrap().is_none());
     }
 }

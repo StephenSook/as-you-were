@@ -534,6 +534,51 @@ pub fn fit(root: &Path) -> io::Result<()> {
     }
 }
 
+/// The boot whose answers the file `permission` allows to use.
+pub fn permission(permission: &Path) -> io::Result<Option<String>> {
+    line(permission)
+}
+
+/// What the pool volumes were when a server had them last, as `root` says.
+pub fn pools(root: &Path) -> io::Result<crate::pools::Known> {
+    crate::pools::Known::of(root.join(POOLS))
+}
+
+/// An error if `root` holds an answer in a form that this build does not
+/// read: its disk would be refused here.
+pub fn is_of_this_build(root: &Path) -> io::Result<()> {
+    for (path, bytes) in answers(root)? {
+        if !bytes.starts_with(&MAGIC) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "{} was kept by another build of the storage server, and this one does not read it",
+                    path.display()
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The bytes of each answer in `root`.
+fn answers(root: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
+    let mut answers = Vec::new();
+    for entry in fs::read_dir(root)? {
+        let path = entry?.path().join(ANSWER);
+        match fs::read(&path) {
+            Ok(bytes) => answers.push((path, bytes)),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(answers)
+}
+
 /// The id the kernel gave this boot.
 pub fn boot_id() -> io::Result<String> {
     line(Path::new("/proc/sys/kernel/random/boot_id"))?.ok_or(io::ErrorKind::NotFound.into())
@@ -544,7 +589,7 @@ impl Keep {
     /// did not crash into this one left is put aside, not used.
     pub fn open(root: &Path, permission: &Path, node: &str, now: &str) -> io::Result<Self> {
         let kept = line(&root.join(LIFE))?;
-        let crashed = line(permission)?;
+        let crashed = self::permission(permission)?;
         let ours = kept
             .as_ref()
             .is_some_and(|kept| kept == now || crashed.as_ref() == Some(kept));
@@ -615,7 +660,7 @@ impl Keep {
 
     /// What the pool volumes were when this server had them last.
     pub fn pools(&self) -> io::Result<crate::pools::Known> {
-        crate::pools::Known::of(self.root.join(POOLS))
+        pools(&self.root)
     }
 
     /// The folder of `volume`.
@@ -1245,24 +1290,12 @@ impl Keep {
 
     /// Each disk of which an answer is in the folder.
     fn kept(&self) -> io::Result<Vec<VolumeName>> {
-        let mut volumes = Vec::new();
-        for entry in fs::read_dir(&self.root)? {
-            match fs::read(entry?.path().join(ANSWER)) {
-                // A damaged one is refused as it is.
-                Ok(bytes) => volumes.extend(
-                    Saved::checked(&bytes)
-                        .ok()
-                        .map(|saved| VolumeName::from(saved.volume.as_str())),
-                ),
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                    ) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(volumes)
+        // A damaged one is refused as it is.
+        let of = |(_, bytes): (_, Vec<u8>)| {
+            let saved = Saved::checked(&bytes).ok()?;
+            Some(VolumeName::from(saved.volume.as_str()))
+        };
+        Ok(answers(&self.root)?.into_iter().filter_map(of).collect())
     }
 
     fn no_longer_wait<'a>(&self, layers: impl Iterator<Item = &'a LayerName>) {

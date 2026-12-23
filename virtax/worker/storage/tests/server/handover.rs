@@ -1,7 +1,7 @@
 //! After a crash one storage server brings the machines back, and another is
 //! started by the server's own system. Each is a process of its own here.
 use std::fs;
-use std::io::Read as _;
+use std::io::{BufRead as _, Read as _};
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Instant;
@@ -318,4 +318,51 @@ async fn one_that_keeps_disks_leaves_a_socket_alone_at_which_another_listens() {
         UnixStream::connect(run.blocks()).unwrap();
     }
     drop(listens);
+}
+
+/// The one of the unit says what it lacks before it tells the one of the
+/// comeback to stop: the machines would be without their disks after that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_storage_server_that_could_not_serve_does_not_stop_the_one_that_does() {
+    let (place, run) = (Place::new(), Place::run());
+    let (mut raised, machine) = place.after_a_crash(&run).await;
+    let (pool, gone) = (
+        place.root.path().join("pool"),
+        place.root.path().join("gone"),
+    );
+    let kept = virtax_storage::kept_disk(&place.root.path().join("kept"), NAME);
+    let answer = fs::read(kept.join("answer")).unwrap();
+    let of_another_build = [&b"ayw-ans9"[..], &answer[8..]].concat();
+
+    fs::rename(&pool, &gone).unwrap();
+    let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
+    assert!(why.await.contains("is not there"));
+    fs::rename(&gone, &pool).unwrap();
+    fs::write(kept.join("answer"), of_another_build).unwrap();
+    let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
+    assert!(why.await.contains("another build"));
+    fs::write(kept.join("answer"), answer).unwrap();
+
+    assert!(raised.runs());
+    machine.one(WRITE, 7, 2);
+    assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
+}
+
+/// At the socket of the unit listens one that serves another store.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_storage_server_that_has_the_store_is_told_to_stop() {
+    let (place, run) = (Place::new(), Place::run());
+    let (mut raised, _machine) = place.after_a_crash(&run).await;
+    let (other, elsewhere) = (Place::new(), Place::run());
+    let mut another = other.starts(&elsewhere, &[], Stdio::inherit());
+    listens(&elsewhere.link()).await;
+    let mut unit = place.starts(&elsewhere, &TAKES_OVER, Stdio::piped());
+    let said = std::io::BufReader::new(unit.0.stderr.take().unwrap());
+    let told = tokio::task::spawn_blocking(move || {
+        let mut lines = said.lines().map(Result::unwrap);
+        lines.find(|line| line.contains("does not have the local store"))
+    });
+    let told = tokio::time::timeout(PATIENCE, told).await;
+    assert!(told.expect("it looks").unwrap().is_some(), "it has ended");
+    assert!(another.runs() && raised.runs() && unit.runs());
 }

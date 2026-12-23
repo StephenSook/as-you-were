@@ -25,8 +25,20 @@ The drives of the local store and of the pool must be mounted before. Start it o
 
 A storage server that keeps disks locks the directory of its local store (`flock`) before it reads anything there, and has the lock until its process has ended. One that finds it locked does this:
 
-- With `VIRTAX_STORAGE_TAKES_OVER=1` it sends one SIGTERM to the process that listens at its `blocks.sock`, waits for the lock, and only then opens the store. The other one stops as virtax stops it: what it took it carries out or leaves open in `inflight`. It pushes nothing if no worker came since the crash.
+- With `VIRTAX_STORAGE_TAKES_OVER=1` it first looks at all it needs that the other one does not write, and opens its pools: the settings, the kept folder and the form of each answer in it, the local store, each pool file or volume. If something is missing it ends with an error and the other one serves on. systemd starts it again, later each time, up to 60 seconds apart.
+- Then it sends one SIGTERM to the process that listens at its `blocks.sock`, if that one has this very store open, waits for the lock, and only then opens the store. The other one stops as virtax stops it: what it took it carries out or leaves open in `inflight`. It pushes nothing if no worker came since the crash.
 - Without the variable, or without a kept folder, it ends at once with an error.
+
+The server that the second Linux started is in the control group of the unit. By default systemd ends all that is left in that group when the unit's own process fails, so the drop-in sets `KillMode=process`.
+
+All of this holds between storage servers of one build. One from before does not know the lock or the change: it opens the same store and fails only when it finds the sockets taken. `raise arm` compares the programs and refuses with "is of another build".
+
+### What this needs from the network
+
+A pool behind the network (NVMe over TCP, or a bucket) is opened when a storage server starts. If its target does not answer, that server ends with an error.
+
+- The server that the second Linux starts needs the network, and a way to each target, before it starts. If it ended for want of them, start it again. Until then its machines wait for their disks. A pool that is a file on the server's own drive needs no network.
+- The server of the unit needs them again when it takes over. As long as a target does not answer, it ends as above and the other one serves on. Both are connected to the pool for a moment then, and only the one that has the store writes there.
 
 The monitor sees its disk's link end, attaches again as after every restart of the storage server, and SETs the same table. What was open is done again, and each request is answered once. The file `raised` stays until a worker opens the link of either server, so the second one, too, serves from `answer` before that.
 
