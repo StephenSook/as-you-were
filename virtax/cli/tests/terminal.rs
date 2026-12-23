@@ -151,6 +151,8 @@ struct Terminal {
     slave: OwnedFd,
     shown: Arc<Mutex<Vec<u8>>>,
     child: Child,
+    /// Its settings before vx could change them.
+    before: Termios,
 }
 
 fn size(columns: u16, rows: u16) -> Winsize {
@@ -186,6 +188,7 @@ impl Terminal {
                 Ok(())
             });
         }
+        let before = termios::tcgetattr(&pty.slave).expect("the terminal's settings");
         let child = command.spawn().expect("vx to start");
         let master = std::fs::File::from(pty.master);
         let shown = Arc::new(Mutex::new(Vec::new()));
@@ -204,6 +207,7 @@ impl Terminal {
             slave: pty.slave,
             shown,
             child,
+            before,
         }
     }
 
@@ -285,7 +289,6 @@ fn times(shown: &[u8], what: &[u8]) -> usize {
 async fn console_sends_every_key_and_leaves_on_ctrl_right_bracket() {
     let (api, seen) = serve(1).await;
     let mut terminal = Terminal::open(api, &["machine", "console", "m-1"], 80, 24);
-    let before = terminal.settings();
     terminal.wait_for(b"Connected to the console of the machine; press Ctrl-] to leave");
     terminal.wait_for(b"login: ");
     terminal.wait_for_raw();
@@ -294,7 +297,7 @@ async fn console_sends_every_key_and_leaves_on_ctrl_right_bracket() {
     assert_eq!(times(&terminal.shown(), b"root"), 1);
     terminal.typed(&[LEAVE]);
     assert_eq!(terminal.exit(), Some(0));
-    same(&before, &terminal.settings());
+    same(&terminal.before, &terminal.settings());
     assert_eq!(*seen.typed.lock().expect("typed"), b"root\x03\x04");
 }
 
@@ -302,20 +305,18 @@ async fn console_sends_every_key_and_leaves_on_ctrl_right_bracket() {
 async fn console_ends_when_the_machine_closes_it() {
     let (api, _) = serve(2).await;
     let mut terminal = Terminal::open(api, &["machine", "console", "m-1"], 80, 24);
-    let before = terminal.settings();
     terminal.wait_for(b"login: ");
     terminal.wait_for_raw();
     terminal.typed(b"q");
     assert_eq!(terminal.exit(), Some(0));
     terminal.wait_for(b"The machine m-1 stopped, or its serial port closed");
-    same(&before, &terminal.settings());
+    same(&terminal.before, &terminal.settings());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn exec_with_a_terminal_is_raw_sized_and_exits_as_the_command() {
     let (api, seen) = serve(3).await;
     let mut terminal = Terminal::open(api, &["machine", "exec", "m-1", "sh"], 100, 30);
-    let before = terminal.settings();
     terminal.wait_for(b"$ ");
     terminal.wait_for_raw();
     assert_eq!(*seen.terminal.lock().expect("terminal"), Some((100, 30)));
@@ -326,7 +327,7 @@ async fn exec_with_a_terminal_is_raw_sized_and_exits_as_the_command() {
     terminal.wait_for(b"[120x40]");
     terminal.typed(b"x");
     assert_eq!(terminal.exit(), Some(7));
-    same(&before, &terminal.settings());
+    same(&terminal.before, &terminal.settings());
     assert_eq!(*seen.typed.lock().expect("typed"), b"ls\x03");
 }
 
@@ -339,13 +340,12 @@ async fn exec_without_a_terminal_leaves_the_terminal_alone() {
         100,
         30,
     );
-    let before = terminal.settings();
     terminal.wait_for(b"$ ");
     assert_eq!(*seen.terminal.lock().expect("terminal"), None);
     assert!(terminal.settings().local_flags.contains(LocalFlags::ECHO));
     terminal.typed(b"x\n");
     assert_eq!(terminal.exit(), Some(7));
-    same(&before, &terminal.settings());
+    same(&terminal.before, &terminal.settings());
 }
 
 #[tokio::test(flavor = "multi_thread")]
