@@ -34,6 +34,11 @@ The ids are `run-a`, `run-b`, `control-plain`, `control-no-kept-disk` and `contr
 
 A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the count is silent without a panic, the run starts or ends in a silence, or the count after the pause is not the count before it plus 1.
 
+## Drawings
+
+`art/server_block.py` builds one server as a 3D model from its own numbers and writes the line drawing `art/server-block.svg`.
+It needs the Blender package: `python art/server_block.py --wire art/server-block.svg`. The drawing is committed, so the build of the page does not need Blender. `--still out.png` renders a picture of the same model.
+
 ## Fonts and tools
 
 - Anybody, Instrument Sans and Martian Mono are in `public/fonts/`, each with its SIL Open Font License 1.1 text beside it. They are the Latin cuts of the Fontsource packages, version 5.3.1.
