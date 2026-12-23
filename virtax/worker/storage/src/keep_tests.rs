@@ -369,10 +369,11 @@ fn a_dropped_disk_leaves_nothing() {
     );
 }
 
-/// The file cannot be written any more: a stale answer names a place that is
+/// The file cannot be written for a while: the disk goes on as it was kept,
+/// and a place it does not name takes no writes. One that it still names is
 /// another disk's by the time of the crash.
 #[test]
-fn an_answer_that_cannot_be_kept_up_is_forgotten() {
+fn a_place_that_cannot_be_kept_is_not_used_and_one_given_back_is_not_kept() {
     let server = Server::new();
     let keep = server.boots("a", None);
     let kept = opens(&keep, Worker::with(volume(&[], "l1"), vec![held(1, "l1")]));
@@ -389,12 +390,11 @@ fn an_answer_that_cannot_be_kept_up_is_forgotten() {
             .size,
         1 << 30
     );
-    kept.segment(disk("l1")).unwrap();
-    assert_eq!(
-        why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
-        Refusal::Missing
-    );
-    // The next change that can be written keeps all of it again.
+    assert!(kept.segment(disk("l1")).is_err());
+    let after = server.boots("a", Some("a")).saved(&name());
+    assert_eq!(after.expect("raised").unwrap().1, [held(1, "l1")]);
+    // The next change that can be written keeps all that the cluster has as
+    // this disk's.
     fs::remove_dir(&blocker).unwrap();
     kept.segment(disk("l1")).unwrap();
     assert_eq!(
@@ -405,6 +405,15 @@ fn an_answer_that_cannot_be_kept_up_is_forgotten() {
             .unwrap()
             .1,
         [held(1, "l1"), held(100, "l1"), held(101, "l1")]
+    );
+    fs::create_dir(&blocker).unwrap();
+    kept.tell(Told::GivenBack {
+        layer: disk("l1"),
+        segments: vec![(PoolName::from("pool"), 1)],
+    });
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
+        Refusal::Missing
     );
 }
 

@@ -1056,11 +1056,27 @@ impl Keep {
         for record in records.asked.values_mut() {
             record.apply(change);
         }
-        for held in records.held.values_mut() {
+        let mut lacks_these_alone = HashSet::new();
+        for (volume, held) in &mut records.held {
+            let was_stale = held.stale;
             held.stale |= held.record.apply(change);
+            if matches!(change, Change::Granted(..))
+                && !was_stale
+                && held.word != Some(Refusal::Gone)
+            {
+                lacks_these_alone.insert(volume.clone());
+            }
         }
         for (volume, held) in &mut records.held {
-            if held.stale && held.record.has(change.layer()) {
+            if !held.stale || !held.record.has(change.layer()) {
+                continue;
+            }
+            // Places granted and not kept are not used, and what the file
+            // says stays true without them.
+            if lacks_these_alone.contains(volume) {
+                self.write(volume, &held.record)?;
+                held.stale = false;
+            } else {
                 self.settle(volume, held)?;
             }
         }
