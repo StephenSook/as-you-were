@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 # Runs in the test server: ten machines as an owner makes them with vx. Four begin from an image; points are made of three
 # of these, and six begin from those points, so that they share layers with the one the point is of and with each other;
-# then more points of some, so that their own layers lie over each other. At the end all are paused.
-# Prints one line for each machine: machine=<id> from=<image, or the point>.
+# then more points of some, so that their own layers lie over each other. At the end all are paused,
+# or go on with --running. Prints one line for each machine: machine=<id> from=<image, or the point>.
+#   machines.sh [--running] [--program <python file for the machines>] [--cpus <n>] [--memory <MiB>]
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+running='' program=$here/guest.py cpus=1 memory=256
+while [ $# -gt 0 ]; do
+  case $1:${2:+value} in
+    --running:*) running=yes; shift ;;
+    --program:value) program=$2; shift 2 ;;
+    --cpus:value) cpus=$2; shift 2 ;;
+    --memory:value) memory=$2; shift 2 ;;
+    *) sed -n 's/^#   //p' "$0" >&2; exit 2 ;;
+  esac
+done
 image=$(cat /root/python.disk)
 net=$(vx network create --name layers --json | jq -r .id)
 made=()
@@ -25,8 +36,8 @@ new() { # new image, or: new <point>
   local boot id
   if [ "$1" = image ]; then
     boot=$(disk "$image")
-    id=$(vx machine create "$boot" --cpus 1 --memory 256M --net "eth0=$net" --wait --json \
-      -- python -I -c "$(cat "$here/guest.py")" | jq -r .id)
+    id=$(vx machine create "$boot" --cpus "$cpus" --memory "${memory}M" --net "eth0=$net" --wait --json \
+      -- python -I -c "$(cat "$program")" | jq -r .id)
   else
     boot=$(disk "$(vx point get "$1" --json | jq -r '.disks[] | select(.name == "boot") | .disk')")
     id=$(vx machine create "$boot" --point "$1" --net "eth0=$net" --wait --json | jq -r .id)
@@ -46,4 +57,5 @@ done
 for _ in 1 2 3; do
   for of in 0 4 7; do point "${made[of]}" > /dev/null; done
 done
+[ -z "$running" ] || exit 0
 for id in "${made[@]}"; do vx machine pause "$id" --wait > /dev/null; done
