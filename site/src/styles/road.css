@@ -6,7 +6,8 @@
 }
 
 .road > * {
-  max-width: 72ch;
+  /* One column for heading, rail and list, whatever the size of their letters. */
+  max-width: 880px;
   margin-inline: auto;
 }
 
