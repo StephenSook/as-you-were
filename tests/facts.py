@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 import tempfile
 
-from rounds import record
+import os
+import subprocess
+import sys
 
 
 def read(root):
@@ -33,5 +35,27 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=["check"], nargs="?")
     args = parser.parse_args()
     root = Path("results")
-    with tempfile.TemporaryDirectory() as d:
-        record.facts(root, record.build(Path(d) / "recheck"), read(root), args.check or bool(args.mode))
+    verify = args.check or bool(args.mode)
+    markers = read(root)
+    target = root / "facts.json"
+    rounds = Path(__file__).with_name("rounds")
+    if rounds.is_dir() or (root / "witness-checks").exists():
+        from rounds import record
+        for report in sorted(root.glob("bench-*/meta.json")):
+            subprocess.run([sys.executable, rounds / "bench.py", "--check", "--run", report.parent.name],
+                           check=True, timeout=30)
+        with tempfile.TemporaryDirectory() as d:
+            record.facts(root, record.build(Path(d) / "recheck"), markers, verify)
+    else:
+        # The standalone claims checker also runs on repositories with only FACT lines.
+        if not markers or target.exists() and "control-plain" in json.loads(target.read_bytes()):
+            sys.exit("missing raw results")
+        data = (json.dumps(markers, indent=2, sort_keys=True) + "\n").encode()
+        if verify:
+            if not target.is_file() or target.read_bytes() != data:
+                sys.exit("facts.json differs from the result files")
+        else:
+            with tempfile.TemporaryDirectory(dir=root) as d:
+                tmp = Path(d) / "facts.json"
+                tmp.write_bytes(data)
+                os.replace(tmp, target)

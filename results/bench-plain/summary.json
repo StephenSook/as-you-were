@@ -1,0 +1,192 @@
+{
+  "redis_serial": {
+    "arms": {
+      "stock": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 1185.88,
+        "samples": 24000,
+        "mean_ns": 694253.294,
+        "median_ns": 486635.5,
+        "p99_ns": 4547062,
+        "worst_ns": 17494503
+      },
+      "stock_repeat": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 1353.38,
+        "samples": 24000,
+        "mean_ns": 724406.316,
+        "median_ns": 515419.0,
+        "p99_ns": 4363857,
+        "worst_ns": 14021891
+      }
+    },
+    "median_change_pct": 5.915,
+    "within_target": false
+  },
+  "redis_pipeline": {
+    "arms": {
+      "stock": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 196056.57,
+        "samples": 12000,
+        "mean_ns": 4256523.874,
+        "median_ns": 3832873.5,
+        "p99_ns": 9585358,
+        "worst_ns": 9614943
+      },
+      "stock_repeat": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 239331.62,
+        "samples": 12000,
+        "mean_ns": 4013800.256,
+        "median_ns": 3038565.0,
+        "p99_ns": 6979286,
+        "worst_ns": 7015103
+      }
+    },
+    "median_change_pct": -20.724,
+    "within_target": false
+  },
+  "redis_clients": {
+    "arms": {
+      "stock": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 13006.41,
+        "samples": 1200,
+        "mean_ns": 5937992.812,
+        "median_ns": 4724846.0,
+        "p99_ns": 16618194,
+        "worst_ns": 17293103
+      },
+      "stock_repeat": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 16018.46,
+        "samples": 1200,
+        "mean_ns": 5789368.183,
+        "median_ns": 4722917.5,
+        "p99_ns": 21862297,
+        "worst_ns": 21873678
+      }
+    },
+    "median_change_pct": -0.041,
+    "within_target": true
+  },
+  "pgbench": {
+    "arms": {
+      "stock": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 82.47,
+        "samples": 2400,
+        "mean_ns": 11439200.833,
+        "median_ns": 10994000.0,
+        "p99_ns": 29993000,
+        "worst_ns": 52552000
+      },
+      "stock_repeat": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 83.92,
+        "samples": 2400,
+        "mean_ns": 11304577.5,
+        "median_ns": 10580500.0,
+        "p99_ns": 29364000,
+        "worst_ns": 43986000
+      }
+    },
+    "median_change_pct": -3.761,
+    "within_target": true
+  },
+  "fsync": {
+    "arms": {
+      "stock": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 244.08,
+        "samples": 2400,
+        "mean_ns": 3763060.905,
+        "median_ns": 2585752.5,
+        "p99_ns": 17070716,
+        "worst_ns": 37804580
+      },
+      "stock_repeat": {
+        "attempts": 13,
+        "counts": {
+          "PASS": 13,
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0
+        },
+        "repeats": 12,
+        "ops_s": 237.45,
+        "samples": 2400,
+        "mean_ns": 3870683.442,
+        "median_ns": 2722475.0,
+        "p99_ns": 16465386,
+        "worst_ns": 22636493
+      }
+    },
+    "median_change_pct": 5.288,
+    "within_target": false
+  }
+}

@@ -85,14 +85,17 @@ class Rig:
             self.vx("machine", "stop", ident, "--wait", "--force")
         self.vx(kind, "release" if kind == "port" else "remove", ident)
 
-    def create(self, owner):
+    def make(self, owner, kind, *args, command=()):
         owner.provider = self
 
+        def send(label):
+            return json.loads(self.vx(kind, *args, "--label", "witness=" + label,
+                                      "--json", *command))
+        return owner.provision(kind, send)
+
+    def create(self, owner):
         def make(kind, *args, command=()):
-            def send(label):
-                return json.loads(self.vx(kind, *args, "--label", "witness=" + label,
-                                          "--json", *command))
-            return owner.provision(kind, send)
+            return self.make(owner, kind, *args, command=command)
 
         base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi')
         if base:
