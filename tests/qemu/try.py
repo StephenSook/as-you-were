@@ -44,33 +44,33 @@ STATE = place("AYW_STATE", "XDG_STATE_HOME", ".local/state")
 CACHE = place("AYW_CACHE", "XDG_CACHE_HOME", ".cache")
 OURS = STATE / f"ayw{os.environ.get('AYW_NET', '88')}-1"
 
-# What happens, the line that says it has begun, whether only a new computer goes through it, and what it is for.
+# What happens, the line that says it has begun, and what it is for.
 STEPS = [
-    ("look", "looking over what is here already", None, False,
+    ("look", "looking over what is here already", None,
      ["what was loaded before is checked against its hash again"]),
-    ("ubuntu", "loading Ubuntu 24.04 from its makers", r"image: downloading ubuntu", True,
+    ("ubuntu", "loading Ubuntu 24.04 from its makers", r"image: downloading ubuntu",
      ["the server is a virtual computer, so that its Linux can really crash while yours stays up"]),
-    ("disk", "making the server's disk, with Linux 7.0", r"image: making the disk", True,
+    ("disk", "making the server's disk, with Linux 7.0", r"image: making the disk",
      ["virtax wants Linux 7.0, so that goes onto Ubuntu's disk now",
       "every package comes from Ubuntu as it was on one fixed day: you get the disk that we tested",
       "this is the longest step, and it is done once"]),
-    ("virtax", "loading virtax v0.1.18 from its makers", r"image: downloading SHA256SUMS", True,
+    ("virtax", "loading virtax v0.1.18 from its makers", r"image: downloading SHA256SUMS",
      ["unchanged, and each file is checked against the hash that we wrote down"]),
-    ("install", "installing virtax on the server", r"server \d+: installing", True,
+    ("install", "installing virtax on the server", r"server \d+: installing",
      ["virtax's own installer does it, as on any real server",
       "it builds virtax's memory module for this Linux, then starts the control part and the worker",
       "a small Python image is fetched for the machine, so that the round needs no internet"]),
-    ("start", "starting the server and waiting for virtax", r"server \d+: starting", False,
+    ("start", "starting the server and waiting for virtax", r"server \d+: starting",
      ["both of its nodes have to say that they are alive, and KVM has to run a processor in it"]),
-    ("machine", "starting a virtax machine on it", r"server \d+: it is up", False,
+    ("machine", "starting a virtax machine on it", r"server \d+: it is up",
      ["a small program that counts, and answers whoever asks over TCP"]),
-    ("talk", "a caller outside talks to the machine", r"round: the caller is connected", False,
+    ("talk", "a caller outside talks to the machine", r"round: the caller is connected",
      ["one connection, a question every 50 ms, and a value that is only in the machine's memory"]),
-    ("crash", "the server's Linux has crashed, the caller waits", r"round: planted crash", False,
+    ("crash", "the server's Linux has crashed, the caller waits", r"round: planted crash",
      ["we asked its kernel to panic, and nothing helps it up but its own restart"]),
-    ("old", "waiting for word on the old connection", r"round: a new connection", False,
+    ("old", "waiting for word on the old connection", r"round: a new connection",
      ["a new caller got an answer. What does the first one hear?"]),
-    ("end", "reading the server's side of it", r"round: the old connection", False,
+    ("end", "reading the server's side of it", r"round: the old connection",
      ["its console, its boot id, and whether anything else went wrong"]),
 ]
 # How long each took on a boxd machine with 8 processors, written there by this program. It is what is said until this
@@ -234,8 +234,8 @@ def prepare(yes, memory):
         if subprocess.run(["sudo", "-v"]).returncode:
             sys.exit(2)
     if report.missing:
-        screen, last = Screen(), [""]
-        screen.begin("running that line", Times(STATE / "times.json").said("repair"))
+        screen, last, times = Screen(), [""], Times(STATE / "times.json")
+        screen.begin("running that line", times.said("repair"))
 
         def react(said):
             last[0] = said
@@ -246,7 +246,7 @@ def prepare(yes, memory):
             if code or stopped:
                 screen.end("off")
                 stop(f"{shlex.join(command)} ended with {code}, see {log}")
-        screen.end()
+        times.keep("repair", screen.end())
         report = look(memory)
         if report.missing:
             doctor.show(report)
@@ -271,22 +271,22 @@ def control(memory):
     times, screen = Times(STATE / "times.json"), Screen()
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
-    new = not files(OURS, "installed-*.qcow2")
-    steps = [step for step in STEPS if new or not step[3]]
-    about = max(1, round(sum(times.of(step[0]) for step in steps) / 60))
-    print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min"
-          f"{', most of it to make the server. The next time that is there already.' if new else '.'}\n")
+    here = {"ubuntu": files(CACHE, "base-*.qcow2"), "virtax": files(CACHE, "virtax-0.1.18"), "install": files(OURS, "installed-*.qcow2")}
+    here["disk"] = here["ubuntu"]
+    about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
+    print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min."
+          f"{'' if here['disk'] else ' Most of that, and 1 GB to load, is to make the server: the next time it is there already.'}\n")
     at, result = 0, []
 
     def begin():
-        screen.begin(steps[at][1], times.said(steps[at][0]), steps[at][4])
+        screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3])
 
     def react(line):
         nonlocal at
-        for i in range(at + 1, len(steps)):
-            if re.match(steps[i][2], line):
-                times.keep(steps[at][0], screen.end())
-                if steps[i][0] == "crash":
+        for i in range(at + 1, len(STEPS)):
+            if re.match(STEPS[i][2], line):
+                times.keep(STEPS[at][0], screen.end())
+                if STEPS[i][0] == "crash":
                     screen.say(f"               {line.removeprefix('round: ')}")
                 at = i
                 begin()
@@ -295,7 +295,7 @@ def control(memory):
             result.append(line)
 
     def detail():
-        return caller(out) if steps[at][0] in ("talk", "crash", "old") else ""
+        return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
     code, stopped = follow(["bash", str(ROUND), "run", "1", str(out)], log, screen, react, detail, {"AYW_MEM": str(memory)})
@@ -308,7 +308,7 @@ def control(memory):
         print(f"\nIt broke off. The last lines of {log}:\n")
         print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-8:]))
         return code or 2
-    times.keep(steps[at][0], screen.end())
+    times.keep(STEPS[at][0], screen.end())
     print("\n" + "\n".join(result))
     if code == 0:
         print("\nThis is what a crash does to a machine on virtax today: its connection is gone, and so is all it had in memory."
