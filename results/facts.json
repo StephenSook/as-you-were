@@ -16,6 +16,7 @@
         "totals": {
           "FAIL": 0,
           "INCOMPLETE": 0,
+          "INVALID": 0,
           "PASS": 4
         }
       },
@@ -34,6 +35,7 @@
         "totals": {
           "FAIL": 4,
           "INCOMPLETE": 0,
+          "INVALID": 0,
           "PASS": 0
         }
       },
@@ -52,11 +54,13 @@
         "totals": {
           "FAIL": 4,
           "INCOMPLETE": 0,
+          "INVALID": 0,
           "PASS": 0
         }
       }
     },
     "commit": "09f2a86f9c578d86384d9bc57ecb70d2ba01da32",
+    "console_scan": "archive excerpts only",
     "must_fail": true,
     "n": 4,
     "rig": "qemu",

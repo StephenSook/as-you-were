@@ -11,16 +11,15 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .judge import judge, read
+    from .judge import OUTCOMES, judge, read
     from .faults import catalog, schedule
 else:
-    from judge import judge, read
+    from judge import OUTCOMES, judge, read
     from faults import catalog, schedule
 
 HERE = Path(__file__).resolve().parent
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
-OUTCOMES = ("PASS", "FAIL", "INCOMPLETE")
 
 
 def rows(path):
@@ -148,7 +147,7 @@ def pack(source, path, checker):
             raise ValueError("raw input")
         put(path / dest, p.read_bytes())
     for p in source.glob("console-*.log"):
-        if p.is_symlink() or p.name != f'console-{meta["server"]}.log':
+        if p.is_symlink() or p.name not in {"console-scan.log", f'console-{meta["server"]}.log'}:
             raise ValueError("console")
         put(path / p.name, p.read_bytes())
     put(path / "meta.json", line(dict(**provenance, run_id=path.name, clock="caller",
@@ -209,6 +208,7 @@ def controls(root, checker):
     plain = grouped["panic"]
     return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
             n=plain["n"], worst=None, must_fail=True, rig="qemu", cases=grouped,
+            console_scan="archive excerpts only",
             commit=json.loads((HERE / "source.json").read_text())["commit"], run="run-plain",
             source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
 

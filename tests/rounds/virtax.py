@@ -12,11 +12,13 @@ import time
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
 if __package__:
+    from .judge import platform_faults, totals
     from .witness import Witness, inspect, save
     from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
     from session import recovery, session, startup
+    from judge import platform_faults, totals
     from witness import Witness, inspect, save
 
 
@@ -41,7 +43,27 @@ class Rig:
         if result.returncode:
             # A failed CLI command can include the private endpoint in stderr.
             raise RuntimeError(f"{action} failed ({result.returncode})")
-        return result.stdout.decode()
+        return result.stdout.decode(errors="replace" if action == "console" else "strict")
+
+    def scan(self, path, offset):
+        path.mkdir(parents=True, exist_ok=True)
+        try:
+            console = self.call("console", "--from", str(offset), timeout=10)
+            end = int(self.call("console", "--size", timeout=5))
+            if offset < 0 or end < offset or (end > offset and not console):
+                raise ValueError("console changed during scan")
+            hits = platform_faults(console)
+            status = "INVALID" if hits else "checked"
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            status, hits = "unchecked", []
+        with (path / "console-scan.log").open("x") as f:
+            f.write(f"{status} from {offset}\n")
+            for hit in hits:
+                # Keep the error code, never the fault address.
+                f.write(re.sub(r"segfault at .* error ", "segfault at redacted error ", hit) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        return status
 
     def vx(self, *args, timeout=60):
         cmd = shlex.join(["timeout", str(timeout), "vx", *args])
@@ -161,13 +183,23 @@ def main():
 
 def controls(args, rig, root):
     good = True
+    answers = []
     for i in range(args.rounds):
         first = ("guest", "caller")[i % 2]
         for case, expected in (("live", "continuous"), ("restart", "guest_restarted")):
-            result = control(rig, root / f"{i+1}-{case}", case, first)
+            out = root / f"{i+1}-{case}"
+            offset = int(rig.call("console", "--size", timeout=5))
+            try:
+                result = control(rig, out, case, first)
+            finally:
+                scan = rig.scan(out, offset)
+            if scan != "checked":
+                result = dict(verdict="INVALID" if scan == "INVALID" else "INCOMPLETE", reason=scan)
+            answers.append(result["verdict"])
             print(i+1, case, first, result["verdict"], result["reason"], flush=True)
             good &= result["reason"] == expected and result["verdict"] == (
                 "PASS" if case == "live" else "FAIL")
+    save(root / "totals.json", totals(answers), "x")
     return 0 if good else 1
 
 

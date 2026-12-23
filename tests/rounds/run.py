@@ -14,12 +14,12 @@ import time
 
 if __package__:
     from .faults import BARRIERS, boot, catalog, crash_matches, schedule
-    from .judge import judge, read, server_record
+    from .judge import judge, read, server_record, totals
     from .virtax import Rig, SERVER, recovery, session, startup
     from .witness import BOOT, IDENTITY, Missing, progress, replay, save
 else:
     from faults import BARRIERS, boot, catalog, crash_matches, schedule
-    from judge import judge, read, server_record
+    from judge import judge, read, server_record, totals
     from virtax import Rig, SERVER, recovery, session, startup
     from witness import BOOT, IDENTITY, Missing, progress, replay, save
 
@@ -121,9 +121,8 @@ def run_trial(rig, bound, trial, out):
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
-        verdict = judge(out)
         stream = next(e["data"]["result"] for e in w.steps if e["step"] == "stream")
-        return verdict, result["reason"], stream
+        return result["reason"], stream
     finally:
         w.close()
 
@@ -236,22 +235,32 @@ def main():
     save(root / "cases.json", trials, "x")
     rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
     ok = True
+    answers = []
     try:
         with locked_server(rig) as bound, session(args.run) as owner:
             with startup():
                 rig.create(owner)
             for trial in trials:
                 out = root / f"{trial['round']}-{trial['case']}"
+                offset, stream, error = -1, None, None
                 try:
+                    offset = int(rig.call("console", "--size", timeout=5))
                     with recovery():
-                        verdict, reason, stream = run_trial(rig, bound, trial, out)
-                    hit = observed(out, trial)
-                except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:
-                    verdict, reason, hit, stream = judge(out), type(e).__name__, False, None
-                    if verdict == "PASS":
-                        verdict = "INCOMPLETE"
+                        reason, stream = run_trial(rig, bound, trial, out)
+                except (Exception, KeyboardInterrupt) as e:
+                    error, reason = e, type(e).__name__
+                scan = rig.scan(out, offset)
+                verdict = judge(out)
+                if scan == "INVALID" or verdict == "INVALID":
+                    verdict, reason = "INVALID", "server_fault"
+                elif scan == "unchecked" or (error and verdict == "PASS"):
+                    verdict = "INCOMPLETE"
+                answers.append(verdict)
+                hit = not error and scan == "checked" and observed(out, trial)
                 save(root / "rounds.jsonl", dict(**trial, verdict=verdict, observed=reason,
-                     hits=int(hit), stream=stream))
+                     hits=int(hit), stream=stream, console_scan=scan))
+                if error:
+                    raise error
                 print(out.name, verdict, reason, "hits", int(hit), flush=True)
                 ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
                 if not hit:
@@ -260,6 +269,8 @@ def main():
         save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__), "x")
         print("INCOMPLETE", type(e).__name__, "check the session journal", flush=True)
         return 2
+    finally:
+        save(root / "totals.json", totals(answers), "x")
     print("Plain controls only. Recovery is INCOMPLETE.")
     return 0 if ok else 1
 

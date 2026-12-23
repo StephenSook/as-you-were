@@ -13,7 +13,20 @@ else:
     from work import sha
     from faults import catalog, schedule
 
-Verdict = Literal["PASS", "FAIL", "INCOMPLETE"]
+Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
+OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
+FAULT = re.compile(r"segfault at .*? error (?:44|46)\b|exitcode=0x0000008b\b")
+
+
+def totals(verdicts):
+    counts = dict.fromkeys(OUTCOMES, 0)
+    for verdict in verdicts:
+        counts[verdict] += 1
+    return counts
+
+
+def platform_faults(console):
+    return [m[0] for m in FAULT.finditer(console)]
 
 
 def read(path):
@@ -71,6 +84,11 @@ def check_trial(meta, boundary, messages):
 
 def judge(path: Path) -> Verdict:
     try:
+        for log in Path(path).glob("console-*.log"):
+            if log.is_symlink() or not log.is_file():
+                return "INCOMPLETE"
+            if platform_faults(log.read_text(errors="replace")):
+                return "INVALID"
         return evaluate(path)
     except (KeyError, TypeError, ValueError, OverflowError, IndexError, OSError):
         return "INCOMPLETE"
@@ -82,6 +100,10 @@ def evaluate(path):
                                             "meta.json", "verdict.json")]
     events, messages, answers, metas, results = [rows for rows, ok in inputs]
     missing = not all(ok for rows, ok in inputs) or len(metas) != 1 or len(results) != 1
+    if metas and "provenance" in metas[0]:
+        scan = path / "console-scan.log"
+        if not scan.is_file() or not scan.read_bytes().startswith(b"checked "):
+            return "INCOMPLETE"
     steps = {}
     confirmed = set()
     last = -1

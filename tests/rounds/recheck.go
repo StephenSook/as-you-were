@@ -140,7 +140,18 @@ func crash(data []byte, marker string) {
 
 func replay(dir string) string {
 	manifest(dir)
+	files, err := filepath.Glob(filepath.Join(dir, "console-*.log"))
+	require(err == nil)
+	fault := regexp.MustCompile(`segfault at .* error (44|46)\b|exitcode=0x0000008b\b`)
+	for _, file := range files {
+		if fault.Match(load(file)) {
+			return "INVALID"
+		}
+	}
 	meta := one(dir, "server.json")
+	if meta["provenance"] != nil {
+		require(bytes.HasPrefix(load(filepath.Join(dir, "console-scan.log")), []byte("checked ")))
+	}
 	events := read(dir, "witness.jsonl")
 	messages, answers := read(dir, "caller.jsonl"), read(dir, "guest.jsonl")
 	steps := map[string]row{}
