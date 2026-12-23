@@ -2,7 +2,8 @@
 """./try [--yes] [--mem <MiB>]   a server with virtax as its makers publish it panics for real; an outside caller watches a
                              machine on it. This is the control: with plain virtax the machine starts from zero
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
-./try check <folder>...      counts again what the raw files of a round show
+./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all rounds with plain virtax
+                             that are recorded in results/. It needs only Python, also on a Mac or on Windows
 ./try forget                 takes the server and its disk away
 
 --yes   runs the line that repairs this computer without asking first
@@ -553,8 +554,6 @@ def main(words):
         report = look(memory, Server.pick())
         doctor.show(report)
         return 2 if report.missing else 0
-    if words[:1] == ["check"] and len(words) > 1:
-        return subprocess.run(["bash", str(ROUND), *words]).returncode
     if words == ["forget"]:
         return forget()
     while words:
@@ -564,7 +563,7 @@ def main(words):
             memory, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)
-            return 0 if words[0] in ("help", "--help", "-h") else 2
+            return 2
     server = prepare(yes, memory)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()

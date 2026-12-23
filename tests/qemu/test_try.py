@@ -218,6 +218,47 @@ class Doctor(unittest.TestCase):
         self.assertIn("boxd machine new", run.stderr)
 
 
+class Elsewhere(unittest.TestCase):
+    """A computer that cannot run a server: a laptop on which somebody reads the recorded rounds."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        (self.folder / "uname").write_text("#!/bin/sh\necho Darwin\n")
+        (self.folder / "uname").chmod(0o755)
+        for tool in ("sh", "sed", "dirname", "cat", "python3"):
+            (self.folder / tool).symlink_to(shutil.which(tool))
+
+    def run_there(self, *words):
+        return subprocess.run([TRY, *words], env={"PATH": str(self.folder)}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    def test_a_server_is_refused_and_the_rest_named(self):
+        run = self.run_there()
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("./try check", run.stderr)
+
+    def test_help(self):
+        run = self.run_there("help")
+        self.assertEqual((run.returncode, run.stdout.strip()), (0, try_py.__doc__.strip()), run.stderr)
+
+    def test_recorded_rounds_are_counted_again(self):
+        run = self.run_there("check")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertRegex(run.stdout, r"(?m)^[6-9]\d* rounds: \d+ lost everything, 0 did not, .*0 incomplete, 0 invalid$")
+        spoiled = self.folder / "spoiled"
+        shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
+        with open(spoiled / "caller.jsonl", "a") as out:
+            out.write("{}\n")
+        run = self.run_there("check", str(spoiled))
+        self.assertEqual(run.returncode, 2, run.stdout)
+
+    def test_a_python_that_does_not_start_is_passed_over(self):
+        (self.folder / "python3").rename(self.folder / "python")
+        (self.folder / "python3").write_text("#!/bin/sh\necho 'Python was not found; get it from the shop' >&2\nexit 49\n")
+        (self.folder / "python3").chmod(0o755)
+        self.assertEqual(self.run_there("check", str(HERE.parent.parent / "results/plain-1")).returncode, 0)
+
+
 class Network(unittest.TestCase):
     """This computer has the addresses that ./try would take, as with a router or a VPN that has them."""
     card = "ayw-other"

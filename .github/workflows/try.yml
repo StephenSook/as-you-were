@@ -16,6 +16,24 @@ concurrency:
   group: try-${{ github.ref }}
 
 jobs:
+  # Somebody who only reads: the recorded rounds are counted again on a computer that cannot run a server.
+  laptop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./try help
+      - run: ./try check
+
   try:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
