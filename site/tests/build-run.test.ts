@@ -34,13 +34,23 @@ function asRun(results: string, id: string, change?: (dir: string) => void, keep
   return dir
 }
 
+// The facts that belong to such a copy.
+function factsFor(results: string, ids: string[], change: (text: string) => string = (t) => t): void {
+  const at = 'site/tests/rounds/sample/verdict.json:4'
+  const commit = JSON.parse(readFileSync(join(sample, 'meta.json'), 'utf8')).commit as string
+  const facts = Object.fromEntries(ids.map((id) => [id, { value: 3, unit: 'rounds', n: 3, worst: 1200, commit, run: id, source_line: at }]))
+  writeFileSync(join(results, 'facts.json'), change(JSON.stringify(facts)))
+}
+
 function edit(dir: string, name: string, change: (text: string) => string): void {
   writeFileSync(join(dir, name), change(readFileSync(join(dir, name), 'utf8')))
 }
 
 test('the committed sample folders are the generated ones', () => {
   const fresh = mkdtempSync(join(tmpdir(), 'sample-'))
-  for (const id of makeSamples(fresh)) {
+  const ids = makeSamples(fresh)
+  expect(readFileSync(join(fresh, 'sample-facts.json'), 'utf8')).toBe(readFileSync(join(site, 'tests', 'rounds', 'sample-facts.json'), 'utf8'))
+  for (const id of ids) {
     expect(bytes(join(fresh, id))).toEqual(bytes(join(site, 'tests', 'rounds', id)))
     for (const name of readdirSync(join(fresh, id))) {
       expect(readFileSync(join(fresh, id, name), 'utf8'), `${id}/${name} says that it is a sample`).toMatch(/sample/)
@@ -53,7 +63,7 @@ test('a run folder becomes one run on one clock', () => {
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['sample-one.json', 'sample.json'])
+  expect(readdirSync(out).sort()).toEqual(['facts.json', 'sample-one.json', 'sample.json'])
 
   const run = JSON.parse(readFileSync(join(out, 'sample.json'), 'utf8')) as Run
   expect(run).toMatchObject({ id: 'sample', servers: 3, real: false, virtax: true, clock: 'caller', sample: true })
@@ -71,6 +81,11 @@ test('a run folder becomes one run on one clock', () => {
   expect(long).toEqual([{ ms: run.pause_ms, step: 1 }])
   expect(run.pause_ms).toBe(1200)
   expect(gaps.length).toBeGreaterThan(50)
+
+  // Each sample knows its line of the raw file.
+  const csv = readFileSync(join(sample, 'count.csv'), 'utf8').split('\n')
+  expect(run.sample_lines.length).toBe(run.samples.length)
+  run.samples.forEach(([t, count], i) => expect(csv[run.sample_lines[i]! - 1]).toBe(`${t},${count}`))
 })
 
 test('a folder that is not a checked run is refused and nothing is written', () => {
@@ -79,11 +94,12 @@ test('a folder that is not a checked run is refused and nothing is written', () 
 
   // First the control: the same folder, unharmed, is taken.
   asRun(results, 'run-A-good')
+  factsFor(results, ['run-A-good'])
   const good = build('--results', results, '--out', out)
   expect(good.stderr).toBe('')
   expect(good.status).toBe(0)
   const before = bytes(out)
-  expect(Object.keys(before)).toEqual(['run-A-good.json'])
+  expect(Object.keys(before)).toEqual(['facts.json', 'run-A-good.json'])
   expect((JSON.parse(readFileSync(join(out, 'run-A-good.json'), 'utf8')) as Run).sample).toBe(false)
 
   const faults: [string, RegExp, (dir: string) => void, boolean?][] = [
@@ -111,6 +127,25 @@ test('a folder that is not a checked run is refused and nothing is written', () 
     console.log(`${name}: ${bad.stderr.trim()}`)
   }
   console.log(`refusals checked: ${faults.length}`)
+
+  // The facts file is held to the same rule.
+  rmSync(join(results, 'run-B-bad'), { recursive: true, force: true })
+  const wrong: [string, RegExp, (text: string) => string][] = [
+    ['no facts file', /facts\.json: it is not there/, () => ''],
+    ['a fact with more passes than rounds', /has no value of n/, (t) => t.replace('"value":3', '"value":4')],
+    ['a fact that points to no line', /points to a line/, (t) => t.replace('verdict.json:4', 'verdict.json:400')],
+    ['a fact about a run that is not there', /not among the runs/, (t) => t.replace('"run":"run-A-good"', '"run":"run-Z"')],
+    ['a sample fact', /is a sample/, (t) => t.replace('"value":3', '"sample":true,"value":3')],
+  ]
+  for (const [name, reason, change] of wrong) {
+    factsFor(results, ['run-A-good'], change)
+    if (name === 'no facts file') rmSync(join(results, 'facts.json'))
+    const bad = build('--results', results, '--out', out)
+    expect(bad.status, name).toBe(1)
+    expect(bad.stderr, name).toMatch(reason)
+    expect(bytes(out), name).toEqual(before)
+  }
+  console.log(`facts refusals checked: ${wrong.length}`)
 })
 
 test('without a run nothing is built, and a sample is never taken for one', () => {

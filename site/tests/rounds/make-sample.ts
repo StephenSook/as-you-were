@@ -85,8 +85,24 @@ function write(root: string, s: Shape): void {
   put('SHA256SUMS', sums(dir))
 }
 
+// The facts file as the evidence page reads it: one entry for each run and for each control.
+function facts(): string {
+  const commit = '0636515b3e3cdd315459a1f82685ebc284210f11'
+  const entry = (run: Shape, more: object) => ({ sample: true, note, unit: 'rounds', n: 3, commit, run: run.id, ...more })
+  const [three, one] = shapes as [Shape, Shape]
+  const control = { value: 0, worst: null, must_fail: true, source_line: `site/tests/rounds/${three.id}/cases.json:7` }
+  return JSON.stringify({
+    'run-a': entry(one, { value: 3, worst: one.pause, source_line: `site/tests/rounds/${one.id}/verdict.json:4` }),
+    'run-b': entry(three, { value: 3, worst: three.pause, source_line: `site/tests/rounds/${three.id}/verdict.json:4` }),
+    'control-plain': entry(three, control),
+    'control-no-kept-disk': entry(three, control),
+    'control-no-capture': entry(three, control),
+  }, null, 2) + '\n'
+}
+
 export function makeSamples(root: string): string[] {
   for (const s of shapes) write(root, s)
+  writeFileSync(join(root, 'sample-facts.json'), facts())
   return shapes.map((s) => s.id)
 }
 

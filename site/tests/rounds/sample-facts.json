@@ -1,0 +1,60 @@
+{
+  "run-a": {
+    "sample": true,
+    "note": "sample, not a run: made by make-sample.ts",
+    "unit": "rounds",
+    "n": 3,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "sample-one",
+    "value": 3,
+    "worst": 1100,
+    "source_line": "site/tests/rounds/sample-one/verdict.json:4"
+  },
+  "run-b": {
+    "sample": true,
+    "note": "sample, not a run: made by make-sample.ts",
+    "unit": "rounds",
+    "n": 3,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "sample",
+    "value": 3,
+    "worst": 1200,
+    "source_line": "site/tests/rounds/sample/verdict.json:4"
+  },
+  "control-plain": {
+    "sample": true,
+    "note": "sample, not a run: made by make-sample.ts",
+    "unit": "rounds",
+    "n": 3,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "sample",
+    "value": 0,
+    "worst": null,
+    "must_fail": true,
+    "source_line": "site/tests/rounds/sample/cases.json:7"
+  },
+  "control-no-kept-disk": {
+    "sample": true,
+    "note": "sample, not a run: made by make-sample.ts",
+    "unit": "rounds",
+    "n": 3,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "sample",
+    "value": 0,
+    "worst": null,
+    "must_fail": true,
+    "source_line": "site/tests/rounds/sample/cases.json:7"
+  },
+  "control-no-capture": {
+    "sample": true,
+    "note": "sample, not a run: made by make-sample.ts",
+    "unit": "rounds",
+    "n": 3,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "sample",
+    "value": 0,
+    "worst": null,
+    "must_fail": true,
+    "source_line": "site/tests/rounds/sample/cases.json:7"
+  }
+}

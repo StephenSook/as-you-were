@@ -12,6 +12,11 @@ function files(dir: string, ends: string, under = ''): string[] {
   })
 }
 
+function marked(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  return Object.entries(value).some(([key, inner]) => (key === 'sample' && inner === true) || marked(inner))
+}
+
 export function faults(dir: string): { faults: string[]; runs: number; pages: number } {
   const found: string[] = []
   const runs = files(join(dir, 'data'), '.json')
@@ -19,8 +24,10 @@ export function faults(dir: string): { faults: string[]; runs: number; pages: nu
   if (runs.length === 0) found.push('no run file in data/')
   if (pages.length === 0) found.push('no page')
   for (const name of runs) {
-    const run = JSON.parse(readFileSync(join(dir, 'data', name), 'utf8')) as { sample?: unknown }
-    if (run.sample !== false) found.push(`data/${name} is sample data`)
+    const data: unknown = JSON.parse(readFileSync(join(dir, 'data', name), 'utf8'))
+    // A run says at its top that it is no sample. Any other file must not hold a sample mark anywhere.
+    const isRun = typeof data === 'object' && data !== null && 'samples' in data
+    if (isRun ? (data as { sample?: unknown }).sample !== false : marked(data)) found.push(`data/${name} is sample data`)
   }
   for (const name of pages) {
     if (/data-sample|sample-flag/.test(readFileSync(join(dir, name), 'utf8'))) found.push(`${name} was built from sample data`)

@@ -30,7 +30,7 @@ test('the sample build is not for publishing, and a build without any sample is'
   cpSync(dist, clean, { recursive: true })
   for (const name of readdirSync(join(clean, 'data'))) {
     const file = join(clean, 'data', name)
-    writeFileSync(file, readFileSync(file, 'utf8').replace('"sample":true', '"sample":false'))
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll('"sample":true', '"sample":false'))
   }
   const page = join(clean, 'index.html')
   writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' data-sample', '').replace(/<p class="sample-flag">[^<]*<\/p>/, ''))

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { known, numbersIn, unknown } from './numbers.ts'
@@ -18,10 +18,10 @@ function pages(dir: string, under = ''): string[] {
 // then the facts file and the list of allowed numbers.
 function sources(runs: string[]) {
   const data = join(dist, 'data')
-  const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : readdirSync(data).filter((n) => n.endsWith('.json'))
+  const all = readdirSync(data).filter((n) => n.endsWith('.json') && n !== 'facts.json')
+  const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : all
   const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
-  const facts = join(site, '..', 'results', 'facts.json')
-  if (existsSync(facts)) texts.push(readFileSync(facts, 'utf8'))
+  texts.push(readFileSync(join(data, 'facts.json'), 'utf8'))
   expect(texts.length).toBeGreaterThan(0)
   return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))
 }

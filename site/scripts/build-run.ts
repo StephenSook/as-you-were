@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { kinds, steps, type Kind, type Run, type RunEvent, type Step } from '../src/data/run.ts'
+import { kinds, steps, type Fact, type Facts, type Kind, type Run, type RunEvent, type Step } from '../src/data/run.ts'
 
 // The caller writes one row every 100 ms. A longer hole is a silence.
 const SILENCE_MS = 150
@@ -17,7 +17,8 @@ type Raw = {
   meta: Record<string, unknown>
   verdict: Record<string, unknown>
   events: { at: number; row: Record<string, unknown> }[]
-  counts: [number, number][]
+  // [t_ms, count, line of count.csv]
+  counts: [number, number, number][]
   lines: (file: string) => string[] | undefined
 }
 
@@ -58,13 +59,13 @@ export function readRaw(dir: string): Raw {
     if (listed.get(name) !== sha256(join(dir, name))) throw new Refused(`${name} is not the file that SHA256SUMS names`)
   }
 
-  const counts: [number, number][] = []
+  const counts: [number, number, number][] = []
   for (const r of rows('count.csv')) {
     if (r.line.startsWith('#') || /^[a-z_]+,[a-z_]+$/.test(r.line)) continue
     const m = /^(\d+),(\d*)$/.exec(r.line)
     if (!m) throw new Refused(`count.csv line ${r.at} is not "time,count"`)
     // A row without a count is a moment at which the caller got no answer.
-    if (m[2] !== '') counts.push([Number(m[1]), Number(m[2])])
+    if (m[2] !== '') counts.push([Number(m[1]), Number(m[2]), r.at])
   }
 
   return {
@@ -119,7 +120,8 @@ export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) =
   if (events[0]?.step !== 'panic') throw new Refused('its first event is not a panic')
   const panics = events.filter((e) => e.step === 'panic').map((e) => e.t_ms)
 
-  const samples = raw.counts
+  const samples = raw.counts.map(([t, count]): [number, number] => [t, count])
+  const sample_lines = raw.counts.map(([, , line]) => line)
   if (new Set(samples.map(([, count]) => count)).size < 2) throw new Refused('the count never changes')
   let pause_ms = 0
   for (let i = 1; i < samples.length; i++) {
@@ -136,7 +138,29 @@ export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) =
   }
   if (pause_ms === 0) throw new Refused('the count has no pause, so nothing shows a crash')
 
-  return { id: raw.id, commit, date_utc, servers, real, virtax, clock: 'caller', pause_ms, events, samples, sample }
+  return { id: raw.id, commit, date_utc, servers, real, virtax, clock: 'caller', pause_ms, events, samples, sample_lines, sample }
+}
+
+// The facts file: one entry for each run and control that the evidence page shows.
+export function readFacts(file: string, sample: boolean, repo: string, knownCommit: (commit: string) => boolean): Facts {
+  if (!existsSync(file)) throw new Refused('it is not there')
+  const facts = parse('', 'it', readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>
+  if (Object.keys(facts).length === 0) throw new Refused('it holds no fact')
+  for (const [id, fact] of Object.entries(facts)) {
+    const bad = (what: string) => new Refused(`${id} ${what}`)
+    if (!fact || typeof fact !== 'object') throw bad('is not an entry')
+    if ((fact.sample === true) !== sample) throw bad(sample ? 'is not marked as a sample' : 'is a sample, not a fact')
+    if (!whole(fact.value) || !whole(fact.n) || fact.value > fact.n) throw bad('has no value of n')
+    if (fact.worst !== null && !whole(fact.worst)) throw bad('has a worst value that is not a number')
+    if (typeof fact.unit !== 'string' || typeof fact.run !== 'string') throw bad('has no unit or no run')
+    if (typeof fact.commit !== 'string' || !knownCommit(fact.commit)) throw bad(`has a commit that git does not know`)
+    const at = typeof fact.source_line === 'string' ? /^([^:]+):(\d+)$/.exec(fact.source_line) : null
+    const source = at ? join(repo, at[1]!) : ''
+    if (!at || !existsSync(source) || readFileSync(source, 'utf8').split('\n').length < Number(at[2])) {
+      throw bad(`points to a line that is not there: ${String(fact.source_line)}`)
+    }
+  }
+  return facts as unknown as Record<string, Fact>
 }
 
 function flag(args: string[], name: string, otherwise: string): string {
@@ -177,11 +201,26 @@ function main(args: string[]): number {
     }
   }
 
-  // Every folder is accepted before the first byte is written.
+  const factsFile = sample ? join(root, 'sample-facts.json') : join(root, 'facts.json')
+  let facts: Facts
+  try {
+    facts = readFacts(factsFile, sample, join(site, '..'), knownCommit)
+    for (const [id, fact] of Object.entries(facts)) {
+      if (!runs.some((run) => run.id === fact.run)) throw new Refused(`${id} names the run ${fact.run}, which is not among the runs`)
+    }
+  } catch (fault) {
+    if (!(fault instanceof Refused)) throw fault
+    console.error(`refused ${basename(factsFile)}: ${fault.message}`)
+    return 1
+  }
+
+  // Every folder and the facts are accepted before the first byte is written.
   mkdirSync(out, { recursive: true })
-  for (const run of runs) writeFileSync(join(out, `${run.id}.json`), JSON.stringify(run) + '\n')
+  const written = new Map(runs.map((run) => [`${run.id}.json`, JSON.stringify(run) + '\n']))
+  written.set('facts.json', JSON.stringify(facts) + '\n')
+  for (const [name, text] of written) writeFileSync(join(out, name), text)
   for (const old of readdirSync(out)) {
-    if (old.endsWith('.json') && !runs.some((run) => `${run.id}.json` === old)) rmSync(join(out, old))
+    if (old.endsWith('.json') && !written.has(old)) rmSync(join(out, old))
   }
   console.log(`runs written: ${runs.length} (${runs.map((run) => run.id).join(', ')})${sample ? ', sample data' : ''}`)
   return 0

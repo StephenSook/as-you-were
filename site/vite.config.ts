@@ -12,7 +12,7 @@ const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8'))
 function firstRun(): Run {
   const dir = join(site, 'public', 'data')
   const runs = (existsSync(dir) ? readdirSync(dir) : [])
-    .filter((name) => name.endsWith('.json'))
+    .filter((name) => name.endsWith('.json') && name !== 'facts.json')
     .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as Run)
     .sort((a, b) => Number(a.sample) - Number(b.sample) || b.servers - a.servers || b.date_utc.localeCompare(a.date_utc))
   if (!runs[0]) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
