@@ -609,7 +609,7 @@ pub struct Replayed {
 
 impl Layer {
     pub fn new(name: LayerName, store: Arc<LayerStore>, mut map: ExtentMap, log: Log) -> Arc<Self> {
-        if log.phase == Phase::Live {
+        if log.phase == Phase::Live && store.writes_through() {
             store.prime();
         }
         map.count_in(store.segment_size());

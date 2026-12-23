@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
@@ -186,6 +187,13 @@ impl Holding {
         work.changes && self.short.is_some() && !self.forced
     }
 
+    /// The next held request where only room is waited for: a flush goes once
+    /// all that was sent before it is done.
+    fn next(&self) -> Option<usize> {
+        let (work, _) = self.held.front()?;
+        (!self.waits_for_room(work) && (!work.flush || self.going.is_empty())).then_some(0)
+    }
+
     /// The first held request that need not wait any more.
     fn ready(&self) -> Option<usize> {
         (0..self.held.len()).find(|at| {
@@ -203,9 +211,22 @@ pub struct Gate {
     name: String,
     unpushed: Box<dyn Fn() -> u64 + Send + Sync>,
     holding: Mutex<Holding>,
+    /// Whether a request waits for the answers of those before it, as one of
+    /// a disk that goes on after a crash of the server's Linux has to.
+    ordered: AtomicBool,
 }
 
 impl Gate {
+    /// The disk's open requests are done again after a crash: from here on
+    /// one waits for those it must not overtake.
+    pub fn keep_order(&self) {
+        self.ordered.store(true, Ordering::Relaxed);
+    }
+
+    pub fn keeps_order(&self) -> bool {
+        self.ordered.load(Ordering::Relaxed)
+    }
+
     /// Rings `rings` have requests a former session left open.
     pub fn left_open(&self, rings: impl Iterator<Item = usize>) {
         locked(&self.holding).behind = rings.collect();
@@ -245,8 +266,10 @@ impl Gate {
     }
 
     /// Takes a request, and carries it out once no request before it holds it
-    /// back and, if it changes the disk, there is room. It is never given
-    /// back: the gate has to know when its answer is in the used ring.
+    /// back and, if it changes the disk, there is room. Where the order is
+    /// kept it is never given back, as the gate has to know when its answer is
+    /// in the used ring; else it is, to be carried out at once, unless it waits
+    /// for room.
     pub fn admit(self: &Arc<Self>, request: Box<dyn Waiting>) -> Option<Box<dyn Waiting>> {
         {
             let mut holding = locked(&self.holding);
@@ -254,6 +277,9 @@ impl Gate {
                 drop(holding);
                 request.drop_unanswered();
                 return None;
+            }
+            if !self.keeps_order() && holding.short.is_none() && holding.held.is_empty() {
+                return Some(request);
             }
             holding.turns += 1;
             let work = Work {
@@ -277,7 +303,10 @@ impl Gate {
         loop {
             let (turn, request) = {
                 let mut holding = locked(&self.holding);
-                let ready = holding.ready();
+                let ready = match self.keeps_order() {
+                    true => holding.ready(),
+                    false => holding.next(),
+                };
                 let Some((work, request)) = ready.and_then(|at| holding.held.remove(at)) else {
                     if holding.forced && holding.held.is_empty() && holding.going.is_empty() {
                         holding.forced = false;
@@ -403,10 +432,19 @@ impl Watcher {
             name,
             unpushed: Box::new(unpushed),
             holding: Mutex::new(Holding::default()),
+            ordered: AtomicBool::new(false),
         });
         locked(&self.gates).push(Arc::downgrade(&gate));
         self.signal.notify();
         gate
+    }
+
+    /// Has each disk served now keep the order of its requests.
+    #[cfg(test)]
+    pub fn keep_order(&self) {
+        for gate in locked(&self.gates).iter().filter_map(Weak::upgrade) {
+            gate.keep_order();
+        }
     }
 
     /// Has `seen` told what the disk has free and the reserve, every time the

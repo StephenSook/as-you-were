@@ -35,9 +35,42 @@ impl Block for Paused {
     }
 }
 
-fn cut(kind: u32) {
+/// A ring of a disk that goes on after a crash.
+fn ordered<B: Block>(disk: Arc<B>) -> Ring {
+    let watcher = watcher();
+    let ring = ring(disk, watcher.clone());
+    watcher.keep_order();
+    ring
+}
+
+/// What a crash cannot have done twice need not wait.
+#[test]
+fn a_disk_that_is_not_kept_answers_a_request_beside_one_in_the_same_place() {
     let disk = Arc::new(Paused::default());
     let ring = ring(disk.clone(), watcher());
+    ring.change(0, OUT, 8);
+    ring.memory
+        .write_obj(b'A', GuestAddress(ring.header(0) + 4096))
+        .unwrap();
+    ring.submit(1);
+    let start = std::time::Instant::now();
+    while disk.paused.started.load(Ordering::SeqCst) == 0 {
+        assert!(start.elapsed() < Duration::from_secs(3));
+        std::thread::yield_now();
+    }
+    read_request(&ring.memory, 1, 8);
+    ring.submit(2);
+    ring.until_answered(1, Duration::from_secs(3));
+    assert_eq!((ring.status(0), ring.status(1)), (0xff, 0));
+    disk.paused.open();
+    ring.until_answered(2, Duration::from_secs(3));
+    drop(ring.frontend);
+    ring.serving.join().unwrap().unwrap();
+}
+
+fn cut(kind: u32) {
+    let disk = Arc::new(Paused::default());
+    let ring = ordered(disk.clone());
     let mem = &ring.memory;
     let put = |i, value| {
         mem.write_obj(value, GuestAddress(ring.header(i) + 4096))
@@ -367,7 +400,7 @@ fn nothing_waits_for_a_flush() {
         }
     }
     let disk = Arc::new(SlowFlush::default());
-    let ring = ring(disk.clone(), watcher());
+    let ring = ordered(disk.clone());
     ring.change(0, FLUSH, 0);
     ring.submit(1);
     let start = std::time::Instant::now();

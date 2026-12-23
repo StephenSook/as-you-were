@@ -132,8 +132,10 @@ impl<B: Block> Shared<B> {
             }
             if let Err(error) = queue.add_used(memory, head, written) {
                 tracing::warn!(queue = self.index, %error, "cannot answer a request");
-                self.serving.gate.abandon();
-                return;
+                if self.serving.gate.keeps_order() {
+                    self.serving.gate.abandon();
+                    return;
+                }
             }
             #[cfg(feature = "testing")]
             super::ending::reached(super::ending::Point::Answered);
@@ -244,14 +246,21 @@ impl<B: Block> Shared<B> {
         *locked(&self.in_flight) += taken.len();
         for (head, descriptors) in taken {
             let asked = request::asked(memory, &descriptors);
+            if asked.order() == Order::Goes && !self.serving.gate.keeps_order() {
+                self.carry_out(head, descriptors, asked, None);
+                continue;
+            }
             let span = asked.span(&descriptors);
-            self.serving.gate.admit(Box::new(Held {
+            let waiting = Box::new(Held {
                 shared: self.clone(),
                 head,
                 descriptors,
                 asked,
                 span,
-            }));
+            });
+            if let Some(now) = self.serving.gate.admit(waiting) {
+                now.go(Box::new(|| {}));
+            }
         }
     }
 

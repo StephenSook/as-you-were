@@ -186,7 +186,6 @@ impl Region {
     /// Takes the region the vmm gives with SET_INFLIGHT_FD: one whose queues
     /// are of version 0 (never used) is made version 1 and cleared; one of
     /// version 1 is taken as it is, its descriptors as many as `size` says.
-    #[cfg(test)]
     pub fn take(given: &VhostUserInflight, file: File, most: u16) -> Result<Self, Refused> {
         Self::take_for(given, file, most, None)
     }

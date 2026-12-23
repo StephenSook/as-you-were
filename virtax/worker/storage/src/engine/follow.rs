@@ -1033,6 +1033,7 @@ impl Engine {
                 self.shared.writer()?,
             )?
             .ok_or(EngineError::Stopped)?;
+            self.write_through_if_kept(&store);
             for (ordinal, place) in &following.log {
                 store.set_place(*ordinal, place.clone());
             }

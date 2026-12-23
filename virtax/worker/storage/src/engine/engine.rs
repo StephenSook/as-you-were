@@ -559,6 +559,13 @@ impl Engine {
         self.shared.keep.get()
     }
 
+    /// A live log that a crash of the server's Linux must not cut short.
+    pub(super) fn write_through_if_kept(&self, store: &LayerStore) {
+        if self.kept().is_some() {
+            store.write_through();
+        }
+    }
+
     /// Asks the worker, back after a crash, whose a disk is that was kept
     /// through it, open here or not. Answers whether the word is final: what
     /// is kept says the same, for the next crash to find. An open one that the
@@ -2209,6 +2216,7 @@ impl Engine {
             self.shared.writer()?,
         )?
         .ok_or(EngineError::Stopped)?;
+        self.write_through_if_kept(&store);
         for (ordinal, place) in &found.log {
             store.set_place(*ordinal, place.clone());
         }
@@ -2222,7 +2230,9 @@ impl Engine {
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
         // What the log goes on behind must be on the drive before it: a server
         // that did not write through can have left it in the page cache alone.
-        store.sync_log(replayed.from, replayed.end)?;
+        if self.kept().is_some() {
+            store.sync_log(replayed.from, replayed.end)?;
+        }
         let pooled = match store.local_from() {
             0 => BLOCK_U64,
             from => from + BLOCK_U64,
@@ -2284,6 +2294,7 @@ impl Engine {
             self.shared.writer()?,
         )?
         .ok_or(EngineError::Stopped)?;
+        self.write_through_if_kept(&store);
         for (ordinal, place) in &found.log {
             store.set_place(*ordinal, place.clone());
         }
@@ -2523,6 +2534,7 @@ impl Engine {
             self.shared.writer()?,
         )?
         .ok_or(EngineError::Stopped)?;
+        self.write_through_if_kept(&store);
         let log = Log {
             end: BLOCK_U64,
             seq: 0,
