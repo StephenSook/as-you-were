@@ -117,15 +117,21 @@ For any other reason the fields of the access stay empty. What is done then:
 | a write to memory, or a string of a port, that was carried out | nothing: the processor is past it |
 | anything that does not fit together | the comeback is refused, with the reason |
 
-Two places decide it, and they are opposite for the two kinds of write. How often an access was made, with the processor stopped exactly there (`tests/kept.rs`, `stopped_at`):
+Two places decide it, and they are opposite for the two kinds of write. How often an access was made in all, with the monitor stopped exactly there, its end, and a new monitor that is told everything, or not told one of the two things it needs:
 
 | the monitor ends when | access | with the notes | without `Exit` | without the monitor's mark |
 |---|---|---|---|---|
-| KVM has given it the access | OUT, one | 1 | 1 | 1 |
-| | write to memory, OUT of a string | 1 | 0 | 1 |
-| | IN | 1 | 1 | 1 |
-| it has made the access, and KVM has not gone on | OUT, one | 1 | 2 | 2 |
-| | write to memory, OUT of a string | 1 | 1 | 2 |
-| | IN of a byte that is gone then | 1 | 0 | 0 |
+| KVM has given it the access | OUT to a register that is read back | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+|  | OUT of a byte to the serial port | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+|  | a write to a register in memory that is read back | 20 stops: 1 | 3 stops: 0 | 3 stops: 1 |
+|  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 0 | 3 stops: 1 |
+|  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+| it has made the access, KVM has not gone on | OUT to a register that is read back | 20 stops: 1 | 3 stops: 2 | 3 stops: 2 |
+|  | OUT of a byte to the serial port | 20 stops: 1 | 3 stops: 2 | 3 stops: 2 |
+|  | a write to a register in memory that is read back | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
+|  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
+|  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 0 | 3 stops: 0 |
+
+Each cell is counted from one line for each stop in `results/stops/stops.txt`. `tests/rounds/stops.sh 20` makes the stops again, and `tests/rounds/stops.sh table results/stops` makes this table.
 
 So the monitor's mark and numbers say whether the effect has happened, and only the saved registers with `open` say whether the processor has moved on. Neither is enough alone.
