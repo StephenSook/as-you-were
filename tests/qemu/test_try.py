@@ -695,6 +695,10 @@ class Forget(unittest.TestCase):
         self.assertNotIn("are gone", run.stdout)
         self.assertTrue((self.folders[0] / "made-by-try").exists(), "the next forget would not find it")
 
+    def test_a_folder_that_is_named_in_a_roundabout_way(self):
+        run = self.forget(AYW_NET="251", AYW_STATE=f"{self.state.parent}/./{self.state.name}//")
+        self.assertEqual((run.returncode, self.folders[0].exists()), (0, False), run.stdout + run.stderr)
+
     def test_a_start_that_was_refused_makes_no_later_server_ours(self):
         shim = self.state / "bin"
         shim.mkdir()

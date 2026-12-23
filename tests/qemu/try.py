@@ -159,7 +159,8 @@ class Server:
         self.folder = STATE / self.name
         # It was made by ./try, and not by hand with server.sh. The word lies in the folder, so it goes for no later one.
         self.sign = self.folder / "made-by-try"
-        self.environment = {**os.environ, "AYW_RANGE": RANGE, "AYW_NET": self.network}
+        # The folders as they are called here: "./state" is the same one for a person, and another word for the scripts.
+        self.environment = {**os.environ, "AYW_STATE": str(STATE), "AYW_CACHE": str(CACHE), "AYW_RANGE": RANGE, "AYW_NET": self.network}
         self.lock = None
 
     @staticmethod
