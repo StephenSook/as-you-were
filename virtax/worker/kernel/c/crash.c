@@ -438,7 +438,8 @@ void notrace virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 
 	if (!READ_ONCE(armed) || cpu >= head->hosts_count)
 		return;
-	if (!regs) {
+	/* Without a machine nothing is hooked that would finish the record, and there is nothing to write. */
+	if (!regs && !hash_empty(virtax_crash_processors)) {
 		head->number = virtax_crash_watch();
 		head->crashed = cpu;
 		WRITE_ONCE(head->state, VIRTAX_CRASH_BEGUN);
@@ -871,7 +872,7 @@ static const char *virtax_crash_take_text(const char *text, u32 length, char *re
 {
 	struct virtax_crash_head *into;
 	const char *missing;
-	u32 machines, processors;
+	u32 machines = 0;
 	u64 room, bytes;
 	void *start = virtax_keep_room(&room);
 
@@ -881,7 +882,7 @@ static const char *virtax_crash_take_text(const char *text, u32 length, char *re
 		return "the places are of another kernel";
 	if (!kvm)
 		return "KVM is not loaded";
-	if (!virtax_crash_says(text, "source.kvm", kvm->srcversion))
+	if (!kvm->srcversion || !virtax_crash_says(text, "source.kvm", kvm->srcversion))
 		return "the places are of another build of kvm";
 	if (!boot_cpu_has(X86_FEATURE_XSAVEC))
 		return "the processor has no XSAVEC";
@@ -896,14 +897,13 @@ static const char *virtax_crash_take_text(const char *text, u32 length, char *re
 	if (!virtax_crash_parts(into))
 		return "the processor's registers are more than there is room for";
 	virtax_crash_describe(into);
-	/* A sixteenth for machines, and the rest for their processors. */
-	virtax_crash_lay_out(into, length, nr_cpu_ids, 0, 0);
-	machines = min_t(u64, room / 16 / into->machine_size, 4096);
-	bytes = virtax_crash_lay_out(into, length, nr_cpu_ids, machines, 0);
-	processors = bytes < room ? min_t(u64, (room - bytes) / into->processor_size, 4096) : 0;
-	if (!machines || !processors)
+	/* As many machines as processors: a server full of small machines must not run out of the one before the other. */
+	bytes = virtax_crash_lay_out(into, length, nr_cpu_ids, 0, 0);
+	if (bytes < room)
+		machines = min_t(u64, (room - bytes) / (into->machine_size + into->processor_size), 4096);
+	if (!machines)
 		return "too little memory is kept for the crash path";
-	bytes = virtax_crash_lay_out(into, length, nr_cpu_ids, machines, processors);
+	bytes = virtax_crash_lay_out(into, length, nr_cpu_ids, machines, machines);
 	memset((void *)into + PAGE_SIZE, 0, bytes - PAGE_SIZE);
 	memcpy((void *)into + into->names, text, length);
 	into->state = VIRTAX_CRASH_READY;
@@ -937,6 +937,8 @@ static long virtax_crash_arm(struct virtax_crash_arm __user *user)
 		refused = "machines are kept with the places it has";
 	} else {
 		WRITE_ONCE(armed, false);
+		/* Not under the hands of a crash that has begun: then this never comes back. */
+		synchronize_rcu();
 		if (head)
 			head->magic = 0;
 		head = NULL;
@@ -973,7 +975,7 @@ static u32 virtax_crash_refuses(const struct virtax_crash_file *own, struct file
 		return VIRTAX_CRASH_NOT_A_PROCESSOR;
 	if (strcmp(owner->name, "kvm_amd"))
 		return VIRTAX_CRASH_OTHER_KIND;
-	if (strcmp(owner->srcversion, kvm_amd_built))
+	if (!owner->srcversion || strcmp(owner->srcversion, kvm_amd_built))
 		return VIRTAX_CRASH_OTHER_KVM;
 	vcpu = file->private_data;
 	machine = virtax_crash_pointer(vcpu, AT_VCPU_KVM);
@@ -1037,6 +1039,7 @@ static u32 virtax_crash_keep_idle(struct virtax_crash_file *own, u64 machine, st
 	kept->entry->host = VIRTAX_CRASH_NOBODY;
 	/* 0 is no note. */
 	kept->entry->entries = 1;
+	/* It has not left the guest yet, and KVM's own number for that is 0 then. */
 	kept->entry->left = ~0ULL;
 	WRITE_ONCE(kept->entry->used, 1);
 	list_add_tail(&kept->beside, &own->processors);
