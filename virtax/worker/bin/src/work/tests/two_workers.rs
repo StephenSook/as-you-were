@@ -1363,6 +1363,10 @@ mod slowed {
             self.0.own_report_pending(thing)
         }
 
+        fn kept_strictly(&self, machine: &MachineId) -> bool {
+            self.0.kept_strictly(machine)
+        }
+
         fn follows_now(&self) -> bool {
             self.0.follows_now()
         }
