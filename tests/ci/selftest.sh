@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
 # selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
-# run side by side. The groups rust, zig and module need those tools and are run by their jobs.
+# run side by side. The groups rust, zig, module and headers need tools that not every machine has, and
+# are run by their jobs.
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
@@ -381,7 +382,54 @@ module_group() {
   want 0 - 'module: a module of our own is found and built' env "AYW_HEADERS=$headers" bash "$module" "$repo"
 }
 
+headers_base() { # a copy of headers.sh with a planted package in a folder of this disk in place of Ubuntu's
+  local h="$work/headers-$1"
+  mkdir -p "$h/from" "$h/package/DEBIAN" "$h/package/usr/src/linux-headers-planted-1"
+  printf 'Package: planted\nVersion: 1\nArchitecture: all\nMaintainer: T\nDescription: planted\n' > "$h/package/DEBIAN/control"
+  : > "$h/package/usr/src/linux-headers-planted-1/Makefile"
+  dpkg-deb --root-owner-group --build "$h/package" "$h/from/planted.deb" > /dev/null
+  printf 'release planted-1\npackage planted.deb %s\n' "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
+  sed "s|https://launchpad.net/ubuntu/+archive/primary/+files|file://$h/from|" "$here/headers.sh" > "$h/headers.sh"
+  get=(env "AYW_KERNEL_CACHE=$h/cache" bash "$h/headers.sh")
+  at=$h
+}
+
+headers_group() {
+  local at get
+
+  headers_base clean
+  want 0 - 'headers: a new private folder' "${get[@]}"
+  want 0 - 'headers: the cached package again' "${get[@]}"
+
+  headers_base open
+  mkdir -m 0777 "$at/cache"
+  chmod 0777 "$at/cache"
+  want 1 'not private' 'headers: a folder that others may write' "${get[@]}"
+
+  headers_base link
+  mkdir -m 0700 "$at/real"
+  ln -s real "$at/cache"
+  want 1 'not private' 'headers: a folder that is a link' "${get[@]}"
+
+  headers_base planted
+  mkdir -m 0700 "$at/cache"
+  echo keep > "$at/victim"
+  ln -s ../victim "$at/cache/planted.deb"
+  # shellcheck disable=SC2016 # the inner shell expands these
+  want 0 - 'headers: a link at the name of a package is replaced, not written through' \
+    bash -c '"${@:2}" > /dev/null && [ "$(cat "$1")" = keep ]' - "$at/victim" "${get[@]}"
+
+  headers_base wrong
+  echo 'not the package' > "$at/from/planted.deb"
+  want 1 'FAILED' 'headers: a package with another checksum' "${get[@]}"
+  want 0 - 'headers: and it is not left in the folder' test ! -e "$at/cache/planted.deb"
+}
+
 case $group in
+  headers)
+    planned=7
+    headers_group
+    ;;
   rust)
     planned=11
     rust_group

@@ -114,3 +114,4 @@ jobs:
       - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
       - run: bash tests/ci/module.sh
       - run: bash tests/ci/selftest.sh module
+      - run: bash tests/ci/selftest.sh headers
