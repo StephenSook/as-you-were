@@ -1,0 +1,8 @@
+# The kernel the host module is built against: Ubuntu 24.04's hardware-enablement kernel at one
+# version, its headers fetched from Launchpad and checked by these sums (the ones Ubuntu's signed
+# package index gives). release, gcc and config are what the headers must then say of themselves.
+release 7.0.0-56-generic
+gcc 13.3.0
+config 06a447fd5e59f4cd25d807fbee5d547bb81f1148d9d96e1f8b4a9a74384b83bd
+package linux-headers-7.0.0-56-generic_7.0.0-56.56~24.04.1_amd64.deb bee0e758aa6ecc13e0e7624b39ddce8549aee9e2f3263d4616a92717f1dcd430
+package linux-hwe-7.0-headers-7.0.0-56_7.0.0-56.56~24.04.1_all.deb 16c2073372a8161fb62e0ae829b7113f0e504e1e08a060dfd81a9603804944a4
