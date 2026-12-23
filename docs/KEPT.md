@@ -123,6 +123,8 @@ For any other reason the fields of the access stay empty. What is done then:
 | a write to memory, or a string of a port, that was carried out | nothing: the processor is past it |
 | anything that does not fit together | the comeback is refused, with the reason |
 
+A request for memory (plugging in, unplugging) is one record in `plugged`: the request, the new state and the answer. When the machine comes back and its queue stands at that request, the request in the machine's memory has to be the same one, with the same descriptor, and gets the recorded answer. When the queue is past it, the answer had arrived. Another request at its place refuses the comeback.
+
 Two places decide it, and they are opposite for the two kinds of write. How often an access was made in all, with the monitor stopped exactly there, its end, and a new monitor that is told everything, or not told one of the two things it needs:
 
 | the monitor ends when | access | with the notes | without `Exit` | without the monitor's mark |
