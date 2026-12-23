@@ -217,6 +217,11 @@ papers_group() {
   git -C "$repo" config user.name T
   git -C "$repo" config user.email 1+t@users.noreply.github.com
   git -C "$repo" config core.autocrlf false
+  # From the commit that brought virtax in: what we changed in it since then is no part of this case.
+  git -C "$repo" -c advice.detachedHead=false checkout -q \
+    "$(sed -nE 's/^Import commit: .([0-9a-f]{40}).*/\1/p' "$here/../../docs/VIRTAX-IMPORT.md")"
+  mkdir -p "$repo/docs" "$repo/tests"
+  cp "$here/../import.sh" "$repo/tests/"
   printf 'x\n' >> "$repo/virtax/NOTICE"
   git -C "$repo" commit -qam 'Planted change'
   # shellcheck disable=SC2016 # the backticks are part of the page
