@@ -55,8 +55,10 @@ run() {
   # The state of this repository that the round ran with: git rev-parse <commit>^{tree} gives the same.
   tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
-  # Addresses are taken out; apart from that the console is kept as it came.
-  server console "$n" --from "$from" | tr -d '\r' | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g' > "$out/console-1.txt"
+  # Addresses are taken out, and the hashes of the certificates in Linux: they are public, but look like keys to a scanner.
+  # Apart from that the console is kept as it came.
+  server console "$n" --from "$from" | tr -d '\r' |
+    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$out/console-1.txt"
   server ssh "$n" "jq -n --arg kernel \"\$(uname -r)\" --arg virtax \"\$(vx version | head -1)\" \
     --arg processor \"\$(lscpu | sed -n 's/^Model name: *//p')\" --argjson machine \"\$(vx machine get $machine --json)\" \
     '{kernel: \$kernel, virtax: \$virtax, processor: \$processor, phase_after: \$machine.phase}'" |
