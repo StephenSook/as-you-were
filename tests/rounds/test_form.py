@@ -55,7 +55,7 @@ def test_the_port_shows_nothing(stand, tmp_path, hasty):
 def test_a_second_look(stand, tmp_path, hasty):
     """Heard after the time was up, and before the second that is left for the blame."""
     rig = stand()
-    late = ["sh", "-c", f"sleep 1.5; exec tail -n 0 -F {rig.folder}/witness.console"]
+    late = ["sh", "-c", f"sleep 1.5; exec tail -s 0.1 -n 0 -F {rig.folder}/witness.console"]
     w = rig.witness(tmp_path / "late", "caller")
     rig.listener = late
     assert finish(w) == ("PASS", "continuous")
