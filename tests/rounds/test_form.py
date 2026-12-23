@@ -11,6 +11,7 @@ import time
 import pytest
 
 from conftest import change
+from test_lies import Liar, deaf
 import judge
 import record
 import virtax
@@ -54,7 +55,7 @@ def test_the_port_shows_nothing(stand, tmp_path, hasty):
 def test_a_second_look(stand, tmp_path, hasty):
     """Heard after the time was up, and before the second that is left for the blame."""
     rig = stand()
-    late = ["sh", "-c", f"sleep 1.5; exec tail -n 0 -F {rig.folder}/witness.console"]
+    late = ["sh", "-c", f"sleep 1.5; exec tail -s 0.1 -n 0 -F {rig.folder}/witness.console"]
     w = rig.witness(tmp_path / "late", "caller")
     rig.listener = late
     assert finish(w) == ("PASS", "continuous")
@@ -193,6 +194,19 @@ def test_how_long_the_guest_waits_for_us(stand, tmp_path, pause, answer):
     assert work.IDLE == 150 > witness.RECOVERY
 
 
+@pytest.mark.parametrize("first", ["caller", "guest"])
+def test_a_slow_caller_still_hears_a_new_word(stand, tmp_path, first):
+    """The guest's first word can be over before a slow computer listens for it. Then that word shows
+    nothing, and the caller asks for one that has to be made afterwards."""
+    w = stand().witness(tmp_path / "slow", first)
+    time.sleep(0.5)
+    assert finish(w) == ("PASS", "continuous")
+    asked = rows(tmp_path / "slow/caller.jsonl")
+    r = judge.Round(tmp_path / "slow")
+    judge.spoke(r)
+    assert [m["op"] for m in asked][2:] == ["pulse"] * (first == "guest") + ["arm", "pulse", "challenge", "finish"]
+
+
 # When the crash was.
 
 def test_the_times_of_the_crash(played, recovered):
@@ -297,8 +311,14 @@ def names(value, prefix=""):
                 yield from names(inner, prefix + key + ".")
 
 
-def test_the_page_names_every_field(played, recovered, hushed, silence):
+def test_the_page_names_every_field(played, recovered, hushed, silence, service, tmp_path):
     found = {}
+    half = Liar(service(), deaf("reverse"))
+    w = witness.Witness.open(half.target, tmp_path / "half", timeout=1)
+    assert finish(w) == ("INCOMPLETE", "missing_reply")
+    half.close()
+    cut, = [e["data"] for e in w.steps if e["step"] == "unfinished"]
+    found["events.jsonl"] = set(names({"unfinished": cut}))
     for raw in [p for root in (played, recovered, hushed) for p in root.iterdir() if p.is_dir()] + [silence]:
         for name in judge.FILES:
             for row in rows(raw / name):

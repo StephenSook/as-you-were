@@ -9,8 +9,10 @@ from uuid import uuid4
 import pytest
 
 import cluster
+import cluster_judge
 from cluster_judge import CHECKS, expected, judge, main, words
 from conftest import change
+from judge import report
 import run
 from stand import Stand
 from witness import clock, save
@@ -110,6 +112,16 @@ def test_all_eight_went_on(kept):
     assert (found["kept"], found["of"], expected(found)) == (8, 8, True)
     assert "8 of 8 machines went on" in words(found)
     assert all(55 < m["age_s"] <= 60 for m in found["machines"].values()) and set(found["up_s"].values()) == {12.0}
+
+
+def test_a_request_and_a_line_of_the_guest_are_counted_apart(kept, monkeypatch):
+    """Which of the two the crash met is for judge.py to say. Here nothing may be added up or left out."""
+    met = iter(["request"] * 5 + ["guest_line"] * 2 + [None])
+    monkeypatch.setattr(cluster_judge, "report", lambda path: dict(report(path), **(
+        dict(met_by=next(met)) if path.name.endswith("-panic") else {})))
+    found = judge(kept)
+    assert found["met"] == dict(request=5, guest_line=2)
+    assert "the crash met 5 requests and 2 lines of a guest" in words(found)
 
 
 def test_plain_servers_lose_all_eight(lost):

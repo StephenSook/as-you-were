@@ -20,6 +20,8 @@ else:
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
+# What a judge says besides the verdict. It goes into the line of the round.
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
@@ -102,11 +104,11 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
-        self.waited = self.silence = None
+        self.waited = self.silence = self.met_by = None
         try:
             if self.crash:
                 panic = self.steps["panic"]
-                self.waited, self.silence = meeting(
+                self.waited, self.silence, self.met_by = meeting(
                     self.asked, [a["t_ms"] for a in self.answers], panic["asked_ms"], panic["seen_ms"],
                     self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
         except (KeyError, TypeError, IndexError):
@@ -212,24 +214,27 @@ def replies(r):
     before = dict(t_ms=-1, clock=-1)
     nonces = set()
 
+    def later(a):
+        if a["clock"] <= before["clock"]:
+            raise Violation("clock_not_advancing")
+        before["clock"] = a["clock"]
+
     def check(item):
         n, (m, a) = item
         fields = {k: v for k, v in a.items()
                   if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
         if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
             w.validate(fields, {"clock", "count", "op", "chain"})
-        if a["clock"] <= before["clock"]:
-            raise Violation("clock_not_advancing")
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
             raise Violation("times_disagree")
-        before.update(t_ms=a["t_ms"], clock=a["clock"])
+        before["t_ms"] = a["t_ms"]
         if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
                 or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
             raise Violation("chain_or_challenge")
         nonces.add(m["nonce"])
         if a["reverse"] != a["chain"]:
             raise Violation("reverse_sequence")
-    every(enumerate(r.pairs), check)
+    each(lambda: every(enumerate(r.pairs), check), lambda: every(r.answers, later))
     if not DIGEST.fullmatch(r.open["session"]):
         raise Missing("")
 
@@ -481,7 +486,7 @@ def taken_over(r):
 
 
 def requests(r):
-    """A request was on its way when the server died, and until it was back."""
+    """A request, or a line that the guest was asked for, waited while the server was away."""
     if not r.crash:
         return
     panic = r.step("panic", "missing_crash_times")
@@ -496,7 +501,7 @@ def requests(r):
 def questions(r):
     """The caller asked all that it has to ask, before and after the event."""
     ops = "".join(m["op"][0] for m in r.asked)
-    first, running, last = ("wa", "(pa)*", "pcf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
+    first, running, last = ("wa", "(pa)*", "p(ap)?cf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
     if (not re.fullmatch(first + (running if r.crash else "") + last, ops)
             or len(r.answers) != len(r.asked)):
         raise Missing("missing_questions")
@@ -537,7 +542,8 @@ def report(path, checks=None):
     input."""
     path = Path(path)
     r = Round(path)
-    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence)
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
+                 met_by=r.met_by)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import select
 import socket
 import threading
 import time
@@ -62,9 +63,10 @@ def unique_fields(items):
     return result
 
 
-def packet(sock, deadline, over=None):
+def packet(sock, deadline, over=None, buf=None):
+    """One line. What was heard of it stays in `buf`, also when the rest does not come."""
     # A drip feed must not renew the timeout.
-    buf = bytearray()
+    buf = bytearray() if buf is None else buf
     while len(buf) < REPLY:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or over and over.is_set():
@@ -83,6 +85,19 @@ def packet(sock, deadline, over=None):
             return row
         buf.extend(b)
     raise Violation("oversized_reply")
+
+
+def heard(line):
+    """For the files. The guest's answer about the word is left out: with it a short word could be
+    guessed."""
+    if not line:
+        return None
+    try:
+        row = json.loads(line)
+        row.pop("word", None)
+        return json.dumps(row)
+    except (ValueError, TypeError, AttributeError):
+        return f"{len(line)} bytes that are no whole line"
 
 
 class Missing(Exception):
@@ -219,19 +234,23 @@ def guest_spoke(records, over_ms):
 
 
 def meeting(asked, answered, ordered, seen, back, ended):
-    """How long the request waited that met the crash, and the whole silence around it. None: nothing
-    shows that one did. From the order to crash the caller has to ask at once each time, or the stop of
-    the machine can lie between two requests. It may pause again after a long wait that lasted past the
-    old Linux' last line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the
-    next Linux is there, `back`. `answered` are the times of the answers. A request without one waited
-    until the connections were given up, `ended`."""
-    longest, met = (0, 0), False
+    """How long the request waited that met the crash, the whole silence around it, and what it was: a
+    `request` of ours, or a `guest_line` that the guest had been asked for before, with nothing of ours
+    under way. None: nothing shows that one met it.
+
+    From the order to crash the caller has to ask at once each time, or the stop of the machine can lie
+    between two requests. It may pause again after a long wait that lasted past the old Linux' last
+    line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the next Linux is
+    there, `back`. `answered` are the times of the answers. A request without one waited until the
+    connections were given up, `ended`."""
+    longest, met = (0, 0, None), False
     for n, m in enumerate(asked[1:], 1):
         before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
         if after <= ordered:
             continue
         if sent - before <= REST:
-            longest = max(longest, (after - sent, after - before))
+            kind = "guest_line" if m["op"] == "pulse" else "request"
+            longest = max(longest, (after - sent, after - before, kind), key=lambda wait: wait[:2])
         elif not met:
             return None
         met |= after > seen and after - sent > REST
@@ -256,6 +275,7 @@ class Witness:
         self.boundary = False
         self.broken = None
         self.sent = self.waited = 0
+        self.halves = {}
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
@@ -350,7 +370,20 @@ class Witness:
         except (OSError, ValueError, Missing) as exc:
             self.broken = exc
             self.waited = self.elapsed() - self.sent
+            self.keep_halves()
             raise
+
+    def keep_halves(self):
+        """An answer that came through on one connection only, or that is wrong in its form."""
+        try:
+            # On the second connection it can lie there unread.
+            if self.halves and not self.halves["from_guest"] and select.select([self.reverse], [], [], 0)[0]:
+                self.halves["from_guest"] += self.reverse.recv(REPLY).split(b"\n")[0]
+        except OSError:
+            pass
+        if any(self.halves.values()):
+            self.mark("unfinished", dict(count=self.count + 1, **{
+                name: heard(line) for name, line in self.halves.items()}))
 
     def patience(self):
         silenced = any(e["step"] == "silenced" for e in self.steps)
@@ -376,8 +409,9 @@ class Witness:
             self.sock.sendall(json.dumps(msg).encode() + b"\n")
             self.reverse.settimeout(timeout)
             self.reverse.sendall(bytes.fromhex(nonce))
-        answer = packet(self.sock, end, self.over)
-        reverse = packet(self.reverse, end, self.over)
+        self.halves = dict(from_caller=bytearray(), from_guest=bytearray())
+        answer = packet(self.sock, end, self.over, self.halves["from_caller"])
+        reverse = packet(self.reverse, end, self.over, self.halves["from_guest"])
         if reverse != {"chain": chain, "count": count} or type(reverse["count"]) is not int:
             raise Violation("reverse_sequence")
         probe = count == 1 or op == "challenge"
@@ -390,6 +424,7 @@ class Witness:
         if probe:
             observed["devices"] = devices
         save(self.path / "guest.jsonl", observed)
+        self.halves = {}  # From here on the whole answer is in the files.
         self.records.append((caller, observed))
         for key in sorted(IDENTITY):
             if answer[key] != self.identity[key]:
@@ -471,8 +506,9 @@ class Witness:
                 raise self.broken
             if self.boundary:
                 turn = len(self.records)
-                # Whoever speaks first after the event: a word of the guest's own has to come.
-                for op in ([] if self.first == "guest" else ["arm"]) + ["pulse", "challenge", "finish"]:
+                # Whoever speaks first after the event: a word of the guest's own has to come. The one that
+                # it was asked for before can be older than our listening, so one is always asked for here.
+                for op in (["pulse"] if self.first == "guest" else []) + ["arm", "pulse", "challenge", "finish"]:
                     self.exchange(op)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)
