@@ -67,6 +67,35 @@ test('one screen of scroll and a rest finish the move', async ({ page }) => {
   expect(Math.abs(angle!) < 0.5 || Math.abs(angle! - degrees('tilt')) <= 1).toBe(true)
 })
 
+// The build writes a time of 110ms as .11s. A script that read it as 0.11 ms once threw the page back to flat between two frames.
+test('while the page scrolls the tilt grows evenly: no frame throws it back', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  const looks = page.evaluate(async () => {
+    const el = document.querySelector('[data-tilt]')!
+    const looks: { angle: number; scroll: number }[] = []
+    const until = performance.now() + 1600
+    while (performance.now() < until) {
+      await new Promise(requestAnimationFrame)
+      const m = new DOMMatrixReadOnly(getComputedStyle(el).transform)
+      looks.push({ angle: (Math.atan2(m.m23, m.m22) * 180) / Math.PI, scroll: scrollY })
+    }
+    return looks
+  })
+  await page.mouse.move(700, 450)
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.wheel(0, 50)
+    await page.waitForTimeout(40)
+  }
+  const seen = await looks
+  expect(seen.length).toBeGreaterThan(30)
+  expect(Math.max(...seen.map((look) => look.angle))).toBeGreaterThan(degrees('tilt') - 1)
+  const back = seen.filter((look, i) => i > 0 && look.scroll >= seen[i - 1]!.scroll && look.angle < seen[i - 1]!.angle - 0.5)
+  expect(back).toEqual([])
+  // The page lags behind the scroll, so the tilt takes many frames and never one.
+  expect(new Set(seen.map((look) => Math.round(look.angle))).size).toBeGreaterThan(10)
+})
+
 test('with reduced motion nothing tips: the run is a plain list', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
