@@ -84,6 +84,10 @@ if [ "${AYW_PREPARE:-}" = 1 ]; then
   sudo apt-get install -y -qq --no-install-recommends erofs-utils > /dev/null
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
+  # Its machine's tests make namespaces as a plain user, which Ubuntu 24.04 refuses as it comes.
+  if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+    sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
+  fi
   if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
   (cd virtax && rustup toolchain install && cargo fetch --locked)
   (cd virtax/worker/ebpf && rustup toolchain install)
