@@ -59,8 +59,8 @@
         }
       }
     },
-    "commit": "09f2a86f9c578d86384d9bc57ecb70d2ba01da32",
-    "console_scan": "archive excerpts only",
+    "commit": "6afae77e5012067954d2512124ba77c0ea6f8d48",
+    "console_scan": "checked",
     "must_fail": true,
     "n": 4,
     "rig": "qemu",
