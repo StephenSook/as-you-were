@@ -1,0 +1,79 @@
+//! The file for each machine that keeps virtax's worker from starting it from its disks (docs/RAISED.md). It is there
+//! before anything can go wrong with the machine, and only the worker takes it away.
+
+use serde::Serialize;
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub const FOLDER: &str = "/keep/worker";
+
+#[derive(Serialize)]
+struct Record<'a> {
+    machine: &'a str,
+    mode: &'a str,
+    from: &'a str,
+    boot: &'a str,
+    owner: Option<u64>,
+    until: &'a str,
+    why: Option<&'a str>,
+    socket: Option<&'a Path>,
+}
+
+pub struct Files {
+    pub folder: PathBuf,
+    /// The boot id of the Linux that died, and of this one.
+    pub from: String,
+    pub boot: String,
+}
+
+impl Files {
+    /// Every processor of the dead Linux has stopped when this program runs, so a person's stop is enough to free a
+    /// machine that does not go on.
+    pub fn write(&self, machine: &str, why: Option<&str>, socket: Option<&Path>) -> Result<(), String> {
+        let (from, boot) = (&*self.from, &*self.boot);
+        let record = Record { machine, mode: "keep", from, boot, owner: None, until: "stop", why, socket };
+        let path = self.folder.join(format!("{machine}.json"));
+        let write = || -> std::io::Result<()> {
+            fs::create_dir_all(&self.folder)?;
+            let new = path.with_extension("new");
+            let mut file = File::create(&new)?;
+            file.write_all(&serde_json::to_vec(&record)?)?;
+            file.sync_all()?;
+            fs::rename(&new, &path)?;
+            File::open(&self.folder)?.sync_all()
+        };
+        write().map_err(|error| format!("{}: {error}", path.display()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_is_the_one_of_the_page() {
+        let folder = std::env::temp_dir().join(format!("raise-next-files-{}", std::process::id()));
+        let files = Files { folder: folder.clone(), from: "<boot id>".into(), boot: "<boot id>".into() };
+        files.write("<id>", None, None).expect("written");
+        let page = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/RAISED.md")).expect("the page");
+        let line = page.lines().find(|line| line.starts_with("{\"machine\"")).expect("its line");
+        let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).expect("an object");
+        let written = |name: &str| fs::read_to_string(folder.join(format!("{name}.json"))).expect("a file");
+        assert_eq!(read(&written("<id>")), read(line));
+
+        files.write("two", Some("its tap is \"down\""), Some(Path::new("/run/virtax/vmm/two.sock"))).expect("written");
+        let two = read(&written("two"));
+        assert_eq!((two["why"].as_str(), two["until"].as_str()), (Some("its tap is \"down\""), Some("stop")));
+        assert_eq!(two["socket"], "/run/virtax/vmm/two.sock");
+        // The worker reads every file that ends with .json, so nothing half written has that ending.
+        assert_eq!(fs::read_dir(&folder).expect("the folder").count(), 2);
+        fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
+    fn a_folder_that_takes_nothing_is_named() {
+        let files = Files { folder: "/proc/none".into(), from: "a".into(), boot: "b".into() };
+        assert!(files.write("one", None, None).is_err_and(|why| why.starts_with("/proc/none/one.json: ")));
+    }
+}
