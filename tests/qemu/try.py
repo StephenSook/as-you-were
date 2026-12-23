@@ -371,17 +371,19 @@ def follow(command, log, screen, react, detail, **more):
                 # pipe open for ever, and it may close the pipe and run on: neither is waited for without an end.
                 if run.poll() is not None and silent and time.monotonic() > silent:
                     return run.returncode, stopped
-                line = said.get(timeout=0.12)
+                try:
+                    line = said.get(timeout=0.12)
+                except queue.Empty:
+                    if run.poll() is not None and not silent:
+                        silent = time.monotonic() + 2
+                    screen.move(detail())
+                    continue
                 if line is None:
                     silent = 1
                 elif isinstance(line, OSError):
                     halt(f"The disk is full: {log} could not be written" if line.errno == errno.ENOSPC else f"{log} could not be written: {line.strerror}")
                 elif not stopped:
                     react(line)
-            except queue.Empty:
-                if run.poll() is not None and not silent:
-                    silent = time.monotonic() + 2
-                screen.move(detail())
             except KeyboardInterrupt:
                 halt("Ctrl+C")
     finally:

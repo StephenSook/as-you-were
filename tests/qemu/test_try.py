@@ -415,6 +415,23 @@ class Follow(unittest.TestCase):
                     if left.isdigit():
                         os.kill(int(left), signal.SIGKILL)
 
+    def test_ctrl_c_while_the_screen_is_drawn(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log, pressed = pathlib.Path(folder) / "log", []
+
+            def detail():
+                if log.read_text() and not pressed:
+                    pressed.append(True)
+                    raise KeyboardInterrupt
+                return ""
+
+            command = ["bash", "-c", "trap 'sleep 0.5; echo cleaned up; exit 5' INT; echo runs; sleep 20 & wait"]
+            with open(os.devnull, "w") as nowhere:
+                screen = try_py.Screen(nowhere)
+                screen.begin("a part", "0:01")
+                code, stopped = try_py.follow(command, log, screen, lambda line: None, detail)
+            self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
+
 
 class Forget(unittest.TestCase):
     """Which servers it takes away, with folders in the place of servers."""
