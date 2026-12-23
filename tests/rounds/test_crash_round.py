@@ -1,7 +1,11 @@
 """A whole crash round on loopback, with the server played by stand.py."""
 import json
+import os
+from pathlib import Path
+import re
 import shutil
 import signal
+import subprocess
 import threading
 import time
 from uuid import uuid4
@@ -14,6 +18,7 @@ import judge
 import run
 import witness
 from stand import LINE
+from virtax import halt
 from witness import Witness
 
 
@@ -87,6 +92,44 @@ def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
     panic = steps["panic"]
     assert (panic["seen_by"], panic["clock_source"]) == ("search", "dispatch")
     assert panic["seen_ms"] - panic["asked_ms"] >= 500
+
+
+@pytest.fixture
+def busy(tmp_path):
+    """A process that cannot stop at once: its Linux holds it until the child of its vfork ends."""
+    source, program, started = tmp_path / "busy.c", tmp_path / "busy", []
+    source.write_text("#include <stdlib.h>\n#include <unistd.h>\nint main(int n, char **a) {\n"
+                      "  if (!vfork()) { write(1, \"x\", 1); sleep(atoi(a[1])); _exit(0); }\n"
+                      "  pause();\n}\n")
+    subprocess.run(["cc", "-o", program, source], check=True, timeout=30)
+
+    def start(seconds):
+        started.append(subprocess.Popen([program, str(seconds)], stdout=subprocess.PIPE,
+                                        start_new_session=True))
+        assert started[-1].stdout.read(1) == b"x"
+        return started[-1].pid
+    yield start
+    for child in started:
+        os.killpg(child.pid, signal.SIGKILL)
+        child.wait(timeout=5)
+
+
+def states(pid):
+    return {re.search(r"^State:\s(\S)", p.read_text(), re.M)[1] for p in Path(f"/proc/{pid}/task").glob("*/status")}
+
+
+def test_a_process_that_takes_a_moment_to_stop(busy):
+    pid = busy(1)
+    subprocess.run(["sh", "-c", halt(pid)], check=True, timeout=10)
+    assert states(pid) == {"T"}
+
+
+def test_a_process_that_does_not_stop_is_let_go(busy):
+    """Else it would stand still later, when no one waits for it any more."""
+    pid = busy(3)
+    assert subprocess.run(["sh", "-c", halt(pid, 1)], timeout=10).returncode == 1
+    time.sleep(3)
+    assert states(pid) == {"S"}
 
 
 def test_a_silent_crash_is_no_evidence(stand, tmp_path):

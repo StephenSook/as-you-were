@@ -57,6 +57,13 @@ class Ear:
         self.thread.join(timeout=5)
 
 
+def halt(process, seconds=5):
+    """Stop a process and wait until all of it stands still. If it does not, let it go again."""
+    return (f"kill -STOP {process} || exit 1; n=0; "
+            f"while grep -L '^State:.T' /proc/{process}/task/*/status | grep -q .; do "
+            f"n=$((n+1)); [ $n -le {seconds * 10} ] || {{ kill -CONT {process}; exit 1; }}; sleep 0.1; done")
+
+
 class NoImage(RuntimeError):
     """There is no disk to start the guest from. The text says what to do and holds no address."""
 
@@ -230,7 +237,7 @@ class Rig:
                           "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
         if len(found) != 1 or not found[0].isdecimal():
             raise ValueError("the machine's process")
-        self.call("ssh", f"kill -STOP {found[0]} && grep -q '^State:.T' /proc/{found[0]}/status", timeout=10)
+        self.call("ssh", halt(found[0]), timeout=15)
         return found[0]
 
     def go_on(self, process):
