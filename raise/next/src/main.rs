@@ -1,6 +1,7 @@
 //! What goes on with the machines of a server whose Linux crashed. The first program of the second Linux (raise/first)
 //! runs it once nobody can write into their memory any more, and starts the server's own system beside the machines
-//! when it ends well. As `/mount` it only mounts that system, for a server on which no machine goes on.
+//! when it ends well. On a server without a machine it brings back the network alone, for the connections that go through
+//! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod drive;
 mod files;
@@ -34,8 +35,12 @@ const USAGE: &str = "usage: raise-next image <folder>\n\
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
 const NET_LOG: &str = "/run/raise/net.txt";
+const NETWORK: &str = "the network is there";
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
+/// The first program's word for what this server is kept for, and the one for a server that has no worker.
+const KEEPS: &str = "RAISE_KEEPS";
+const CONNECTIONS: &str = "connections";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -86,12 +91,15 @@ fn image(folder: &Path) -> Result<(), String> {
 }
 
 fn next() -> Result<(), String> {
+    if std::env::var(KEEPS).is_ok_and(|keeps| keeps == CONNECTIONS) {
+        return without_machines(&Steps::since_start(Path::new(steps::FILE))?);
+    }
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
     let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
     let kept = machines::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
-        return Err("no machine was kept".into());
+        return without_machines(&steps);
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
     let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
@@ -111,10 +119,33 @@ fn next() -> Result<(), String> {
     done
 }
 
-fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
-    // The network and the drives come up at the same time as they do.
-    let woken = std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER)));
-    let network = network();
+/// An ingress node, a control server, or a worker on which no machine ran. The callers' connections that go through it
+/// need its network, and its own system does the rest.
+fn without_machines(steps: &Steps) -> Result<(), String> {
+    let list = Path::new(NET_FILE).exists();
+    steps.done(nothing_kept(list));
+    let network = list.then(network);
+    let waking = go_over(steps)?;
+    if let Some(network) = network {
+        // Without its network the server's own system makes a new one, as after any start.
+        steps.done(network.and_then(wait).as_ref().map_or_else(|why| &**why, |()| NETWORK));
+    }
+    awake(waking, steps);
+    Ok(())
+}
+
+fn nothing_kept(list: bool) -> &'static str {
+    if list {
+        "no machine was kept: the network comes back, then the server's own system starts"
+    } else {
+        "no machine was kept and there is no list of the network: the server's own system starts"
+    }
+}
+
+/// From here on everything has the name that it had in the dead Linux, for this program and for what it starts. The
+/// answer is what wakes the processors meanwhile: a big server has many, and nothing waits for the last one.
+fn go_over(steps: &Steps) -> Result<Waking, String> {
+    let waking = std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER)));
     let setting = Setting::read(Path::new(SETTING))?;
     setting.mount()?;
     for from in ALONG {
@@ -123,27 +154,65 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         let to = drive::under(Path::new(REAL), Path::new(from));
         drive::attach(Path::new(from), &to, "", libc::MS_BIND | libc::MS_REC)?;
     }
-    // Everything has the name that it had in the dead Linux from here on, for this program and for what it starts.
     let over = std::os::unix::fs::chroot(REAL).and_then(|()| std::env::set_current_dir("/"));
     over.map_err(|error| format!("{REAL}: {error}"))?;
     steps.done("the server's own drives are there");
-    let (run, asleep) = woken.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
+    Ok(waking)
+}
+
+type Waking = std::thread::JoinHandle<(usize, Vec<String>)>;
+
+fn awake(waking: Waking, steps: &Steps) {
+    let (run, asleep) = waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
     asleep.iter().for_each(|why| steps.done(why));
     steps.done(&format!("{run} processors run"));
+}
 
+/// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
+/// server waits for the network only when its pool is behind it: it ends when it finds no way to its pool. A pool on
+/// this server's own drives needs no network, and the storage server uses that time.
+async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, storage: impl FnOnce() -> S) -> (N, S) {
+    let (over, heard) = tokio::sync::oneshot::channel();
+    let network = async {
+        let done = network.await;
+        // ignored: nobody hears it when the storage server did not wait
+        let _ = over.send(());
+        done
+    };
+    let storage = async {
+        if far {
+            // ignored: the network did not come back, and the storage server says itself what it does not reach
+            let _ = heard.await;
+        }
+        storage()
+    };
+    tokio::join!(network, storage)
+}
+
+fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
+    let network = network();
+    let waking = go_over(steps)?;
+    let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
     let refused = runtime.block_on(async {
-        let mut storage = programs::storage();
-        steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
-        let (over, heard) = watch::channel(false);
         let network = async {
             let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
             let network = network.unwrap_or_else(|error| Err(error.to_string()));
             // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
-            steps.done(network.as_ref().map_or_else(|why| &**why, |()| "the network is there"));
+            steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
+        };
+        let storage = || {
+            let storage = programs::storage();
+            steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
+            storage
+        };
+        let (over, heard) = watch::channel(false);
+        let before = async {
+            let ((), storage) = before_machines(far, network, storage).await;
             over.send_replace(true);
+            storage
         };
         let way = Way {
             room: Arc::new(Room::open(room)?.to_vec()),
@@ -161,7 +230,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             }
         };
         let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
-        let ((), refused) = tokio::join!(network, machines);
+        let (mut storage, refused) = tokio::join!(before, machines);
         if let Ok(server) = &mut storage
             && let Ok(Some(status)) = server.try_wait()
         {
@@ -169,6 +238,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         }
         Ok::<_, String>(refused)
     })?;
+    awake(waking, steps);
     if refused.len() == kept.len() { Err(none(&refused)) } else { Ok(()) }
 }
 
@@ -210,6 +280,31 @@ mod tests {
             none(&refused),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+    }
+
+    /// What happened in which order, when the network takes a while.
+    async fn order(far: bool) -> Vec<&'static str> {
+        let heard = std::cell::RefCell::new(Vec::new());
+        let say = |what| heard.borrow_mut().push(what);
+        let network = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            say("network");
+        };
+        before_machines(far, network, || say("storage")).await;
+        say("machines");
+        heard.into_inner()
+    }
+
+    #[tokio::test]
+    async fn the_storage_server_waits_for_the_network_only_when_its_pool_is_behind_it() {
+        assert_eq!(order(true).await, ["network", "storage", "machines"]);
+        assert_eq!(order(false).await, ["storage", "network", "machines"]);
+    }
+
+    #[test]
+    fn a_server_without_a_machine_says_what_it_does() {
+        assert!(nothing_kept(true).contains("the network comes back"));
+        assert!(nothing_kept(false).contains("there is no list of the network"));
     }
 
     #[test]

@@ -28,7 +28,12 @@ const ORDER: &str = "order";
 pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut names = Vec::new();
-    for entry in fs::read_dir(folder).map_err(failed)? {
+    let entries = match fs::read_dir(folder) {
+        // The monitor of a kept machine makes it, and none ran here yet.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(names),
+        entries => entries.map_err(failed)?,
+    };
+    for entry in entries {
         let entry = entry.map_err(failed)?;
         let name = entry.file_name();
         let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
@@ -212,8 +217,9 @@ mod tests {
         }
         fs::write(folder.join("note"), "").expect("a file");
         assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
+        assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
         fs::remove_dir_all(&folder).expect("removed");
-        assert!(kept(&folder).is_err_and(|why| why.contains("raise-next-machines")));
+        assert_eq!(kept(&folder), Ok(vec![]));
     }
 
     #[tokio::test]
