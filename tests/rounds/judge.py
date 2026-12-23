@@ -436,8 +436,8 @@ def server(r):
     if not r.crash and r.meta["server_boot_before"] != r.meta["server_boot_after"]:
         raise Violation("server_restarted")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
-    cases, seeds = catalog()
-    if (not any(trial in schedule(cases, seeds, len(seeds), trial["takeover"], suite) for suite in SUITES)
+    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
+                for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")

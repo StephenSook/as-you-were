@@ -184,6 +184,8 @@ def judge(folder):
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
     # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
+    # What is kept is for root alone, also what a second Linux has made, which has no unit that says so.
+    closed = (folder / "modes.txt").read_text().split() == ["700", "700", "600"]
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
     unsafe = wake["after_ms"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
@@ -196,6 +198,21 @@ def judge(folder):
     late_no = "layout", "unused"
     refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
+    # Every later Linux has the number of the first one, and does not add an error of its own.
+    khz, counter = meta["khz"], wake["counter_khz"]
+    measured = [int(line) for line in (folder / "measured.txt").read_text().split()]
+    if kind == "CONTROL-clock":
+        handed_on = khz is None
+    else:
+        handed_on = khz is not None and counter == khz
+    if kind == "switches":
+        handed_on = handed_on and measured == [khz]
+    if kind == "again":
+        before = json.loads((folder.parent / folder.name.replace("again", "twice") / "round.json").read_text())
+        handed_on = handed_on and before["khz"] == khz
+    whole = whole and handed_on
+    if measured or not handed_on:
+        seen += f", counter measured {measured} kHz, handed on {khz}, used {counter}"
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
@@ -205,6 +222,8 @@ def judge(folder):
         whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
         whole = whole and REGION.format(older) in console and console.count(COPY) == 1
         whole = whole and "look: 6 devices of machines work\n" in console
+        # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
+        whole = whole and wake["asleep"] == (0 if kind == "again" or meta["crash"] else None)
         bad_line = line_wrong(console, meta["boot"])
         whole = whole and not bad_line
         seen += "".join(f", its line: {what}" for what in bad_line)
@@ -245,6 +264,7 @@ def judge(folder):
         # The two that have to go wrong.
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
+        "CONTROL-clock": lambda: whole and len(measured) == 1 and counter not in (None, measured[0]),
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
         # Each name was there before the change, so it has to fail less often than it was tried.
         "CONTROL-monitors": lambda: whole
@@ -253,7 +273,9 @@ def judge(folder):
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
-    return True, right and right_told and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
+    if not closed:
+        seen += ", OTHERS THAN ROOT GET AT WHAT IS KEPT"
+    return True, right and right_told and closed and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
 
 
 def main():

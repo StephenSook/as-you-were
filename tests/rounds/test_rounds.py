@@ -75,9 +75,12 @@ def test_missing_caller_and_duplicate(good):
 
 
 def test_barriers_and_order():
-    cases, seeds = catalog()
-    a = list(schedule(cases, seeds, 2))
-    assert len(a) == 6 and a == list(schedule(cases, seeds, 2))
+    cases = catalog()
+    a = list(schedule(cases, [7, 8]))
+    assert len(a) == 6 and a == list(schedule(cases, [7, 8]))
+    # A later call can go on where the last one ended.
+    assert a[3:] == list(schedule(cases, [8], start=2))
+    assert [t["round"] for t in a] == [1, 1, 1, 2, 2, 2]
     assert {r["case"] for r in a} == {"live", "restart", "panic"}
     assert {r["first"] for r in a} == {"guest", "caller"}
     verify_barriers(cases)
@@ -202,11 +205,50 @@ def test_missing_reverse_and_proof(good):
 
 @pytest.mark.parametrize("bad", ["empty", "missing", "duplicate"])
 def test_schedule_must_cover_the_controls(bad):
-    cases, seeds = catalog()
+    cases = catalog()
     items = cases["cases"]
     cases["cases"] = {"empty": [], "missing": items[1:], "duplicate": items + items}[bad]
     with pytest.raises(ValueError, match="coverage"):
-        list(schedule(cases, seeds, 1))
+        list(schedule(cases, [7]))
+
+
+@pytest.mark.parametrize("words,seeds,start", [
+    ([], None, 1), (["--from", "3"], None, 3), (["--seed", "5", "6"], [5, 6], 1)])
+def test_each_round_has_a_new_seed(tmp_path, monkeypatch, words, seeds, start):
+    """A fixed one only where it is given. The plan of the run is written down before it begins."""
+    import run
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(run, "locked_server", lambda rig: (_ for _ in ()).throw(RuntimeError))
+    said = []
+    for name in ("a", "b"):
+        monkeypatch.setattr("sys.argv", ["run.py", "--run", name, "--rig", "qemu", "--suite", "A",
+                                         "--rounds", "2", "--server", "7", *words])
+        (tmp_path / "results").mkdir(exist_ok=True)
+        assert run.main() == 2
+        plan = json.loads((tmp_path / "results" / name / "cases.json").read_text())
+        said.append([t["seed"] for t in plan[::3]])
+        assert [t["round"] for t in plan[::3]] == [start, start + 1]
+        assert plan == list(schedule(catalog(), said[-1], start=start))
+    assert said == [seeds, seeds] if seeds else len(set(said[0] + said[1])) == 4
+
+
+@pytest.mark.parametrize("words", [["--seed", "5"], ["--seed", "5", "5"], ["--seed", "0", "1"], ["--from", "0"]])
+def test_seeds_that_make_no_plan(tmp_path, monkeypatch, words):
+    import run
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["run.py", "--run", "a", "--rig", "qemu", "--suite", "A",
+                                     "--rounds", "2", "--server", "7", *words])
+    with pytest.raises(SystemExit):
+        run.main()
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("field,value", [("delay_ms", 9), ("first", "guest"), ("seed", 0), ("round", 0)])
+def test_a_trial_that_its_seed_does_not_give(seeded, replay, field, value):
+    path = seeded / "1-live"
+    assert replay(path)[0] == "PASS"
+    change(path, "meta.json", lambda rows: rows[0]["trial"].update({field: value}))
+    assert judge(path) == "INCOMPLETE"
 
 
 def test_missing_verifier(good):
@@ -278,7 +320,7 @@ def test_replay_all_controls():
     root = RESULTS / "witness-checks"
     trials = json.loads((root / "cases.json").read_text())
     reports = [json.loads(line) for line in (root / "rounds.jsonl").read_text().splitlines()]
-    assert trials == list(schedule(*catalog(), 3))
+    assert trials == list(schedule(catalog(), [t["seed"] for t in trials[::3]]))
     assert len(trials) == len(reports)
     for trial, report in zip(trials, reports):
         path = root / f"{trial['round']}-{trial['case']}"

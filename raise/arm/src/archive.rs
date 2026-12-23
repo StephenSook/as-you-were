@@ -1,5 +1,7 @@
 //! A few files in the form that the kernel unpacks before its first program (cpio, "newc").
 
+use std::collections::BTreeMap;
+
 pub fn pack(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut folders: Vec<&str> = files.iter().filter_map(|(name, _)| Some(name.rsplit_once('/')?.0)).collect();
@@ -23,11 +25,16 @@ pub fn pack(files: &[(&str, &[u8])]) -> Vec<u8> {
     out
 }
 
-/// The file of this name as the kernel will unpack it: an image may be several archives, one after the other, and what
-/// comes last counts. None also when a part of the image cannot be read here, for example because it is packed.
+/// The file of this name as the kernel will unpack it. None also when a part of the image cannot be read here.
 pub fn find<'a>(image: &'a [u8], name: &str) -> Option<&'a [u8]> {
+    files(image)?.remove(name)
+}
+
+/// Every file as the kernel will unpack it: an image may be several archives, one after the other, and what comes last
+/// counts. None when a part of the image cannot be read here, for example because it is packed.
+pub fn files(image: &[u8]) -> Option<BTreeMap<&str, &[u8]>> {
     const HEAD: usize = 110;
-    let (mut found, mut at) = (None, 0);
+    let (mut all, mut at) = (BTreeMap::new(), 0);
     while at < image.len() {
         // Zeros fill up the end of an archive.
         if image[at] == 0 {
@@ -43,12 +50,13 @@ pub fn find<'a>(image: &'a [u8], name: &str) -> Option<&'a [u8]> {
         let own = image.get(at + HEAD..at + HEAD + letters.checked_sub(1)?)?;
         let start = (at + HEAD + letters).next_multiple_of(4);
         let content = image.get(start..start.checked_add(bytes)?)?;
-        if own.strip_prefix(b"./").unwrap_or(own) == name.as_bytes() {
-            found = Some(content);
+        // A name in other letters is none that we look for.
+        if let Ok(own) = std::str::from_utf8(own) {
+            all.insert(own.strip_prefix("./").unwrap_or(own), content);
         }
         at = (start + bytes).next_multiple_of(4);
     }
-    found
+    Some(all)
 }
 
 fn pad(out: &mut Vec<u8>) {

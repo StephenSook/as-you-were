@@ -80,6 +80,9 @@ def change(path, name, mutate):
     file.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
+SEEDS = [350397805, 1596285792]  # The same rounds each time.
+
+
 def play(folder, count, *cases, recovery=None, suite="A", **kind):
     """The rounds of run.py from end to end, with only the server played."""
     root = folder / "rounds"
@@ -92,7 +95,8 @@ def play(folder, count, *cases, recovery=None, suite="A", **kind):
             patch.setenv("AYW_COMMIT", "0" * 40)
             for module in (witness, judge, run) if recovery else ():
                 patch.setattr(module, "RECOVERY", recovery)
-            trials = [t for t in run.schedule(*run.catalog(), count, rig.takeover, suite) if t["case"] in cases]
+            trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], rig.takeover, suite)
+                      if t["case"] in cases]
             run.rounds(rig, bound, trials, root)
     finally:
         rig.stop()

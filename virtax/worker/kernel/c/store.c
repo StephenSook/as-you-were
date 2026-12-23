@@ -149,6 +149,19 @@ void virtax_store_put(struct xarray *store)
 		kfree(virtax_store_of(store));
 }
 
+#ifdef VIRTAX_TEST_HOOKS
+static bool lay_twice;
+module_param(lay_twice, bool, 0600);
+MODULE_PARM_DESC(lay_twice, "for tests: a page finds no memory for its place in a layer until some was made ahead for it");
+
+static bool virtax_no_node(const struct xa_state *xas)
+{
+	return virtax_refuse_memory() || (READ_ONCE(lay_twice) && !xas->xa_alloc);
+}
+#else
+#define virtax_no_node(xas) false
+#endif
+
 /*
  * Puts the page into the store, at the place `xas` is at and under its lock.
  * A page of the kept region gets its note before anyone can find it there: a
@@ -160,7 +173,10 @@ static bool virtax_store_lay_one(struct xarray *store, struct xa_state *xas, u64
 
 	if (layer)
 		virtax_keep_place(page, layer, index);
-	xas_store(xas, page);
+	if (virtax_no_node(xas))
+		xas_set_err(xas, -ENOMEM);
+	else
+		xas_store(xas, page);
 	if (!xas_error(xas))
 		return true;
 	if (layer)
@@ -176,14 +192,14 @@ static void *virtax_store_swap(struct xarray *store, u64 index, void *was, struc
 
 	if (!virtax_store_of(store)->layer)
 		return xa_cmpxchg(store, index, was, page, GFP_KERNEL);
-	if (virtax_refuse_memory())
-		return XA_ERROR(-ENOMEM);
 	do {
 		xas_lock(&xas);
 		old = xas_load(&xas);
 		if (old == was)
 			virtax_store_lay_one(store, &xas, index, page);
 		xas_unlock(&xas);
+		if (xas_error(&xas) && virtax_refuse_memory())
+			break;
 	} while (xas_nomem(&xas, GFP_KERNEL));
 	return xas_error(&xas) ? xas.xa_node : old;
 }
@@ -199,6 +215,34 @@ static void *virtax_store_erase(struct xarray *store, u64 index)
 		virtax_keep_unplace(entry);
 	xa_unlock(store);
 	return entry;
+}
+
+/*
+ * Every page that no other layer has gets this one's own number in its note.
+ * `named` has a bit for each number afterwards that is in a note of a page
+ * here. No page comes or goes meanwhile but those of other layers.
+ */
+void virtax_store_own(struct xarray *store, u64 *named)
+{
+	u32 layer = virtax_store_of(store)->layer;
+	XA_STATE(xas, store, 0);
+	unsigned long seen = 0;
+	void *entry;
+
+	xas_lock(&xas);
+	xas_for_each(&xas, entry, ULONG_MAX) {
+		u32 is = xa_is_value(entry) ? 0 : virtax_keep_own(entry, layer, xas.xa_index);
+
+		if (is)
+			named[is / 64] |= 1ULL << is % 64;
+		if (++seen % XA_CHECK_SCHED)
+			continue;
+		xas_pause(&xas);
+		xas_unlock(&xas);
+		cond_resched();
+		xas_lock(&xas);
+	}
+	xas_unlock(&xas);
 }
 
 /* How many entries an emptying walks before it says what it gave back. */

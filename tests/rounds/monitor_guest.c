@@ -3,7 +3,8 @@
 // It works on its memory, its disk, a connection, its serial port and vsock at once, and knows at every moment what each
 // of them has to hold. Whatever is lost, doubled or changed is counted and said; nothing is repaired.
 //
-//   root <address> <port> <disk threads> <pause between two requests, us>     in the machine
+//   root <address> <port> <disk threads> <pause between two requests, us> <from one reset of its disk to the next, ms, 0 for
+//       none>                                                                 in the machine
 //   root chain <steps>                                                        on the server: the chain worked out afresh
 #define _GNU_SOURCE
 #include <arpa/inet.h>
@@ -95,6 +96,7 @@ static unsigned pause_us;
 static u64 turn[MOST][SLOTS];
 static count since[MOST + 1], writes, reads, flushes, bad_blocks, disk_errors, longest;
 static _Atomic int want_rest, resting;
+static pthread_mutex_t rest_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static u32 length(int slot) { return (u32[]){4096, 16384, 65536, 8192}[slot & 3]; }
 static off_t place(int thread, int slot) { return ((off_t)thread * SLOTS + slot) * SLOT; }
@@ -171,6 +173,53 @@ static void *flusher(void *unused) {
     ends(disks);
   }
   return unused;
+}
+
+// Has every thread of the disk rest until `on_with_it`, and says how many do not.
+static long all_rest(void) {
+  pthread_mutex_lock(&rest_lock);
+  want_rest = 1;
+  for (u64 begun = now(); resting <= disks && now() - begun < 12000000000ull;) usleep(1000);
+  return disks + 1 - resting;
+}
+
+static void on_with_it(void) {
+  want_rest = 0;
+  pthread_mutex_unlock(&rest_lock);
+}
+
+// The driver lets the disk go, which resets it, and takes it again: `off` in between.
+static count resets, off;
+
+static int tell_driver(const char *what, const char *device) {
+  char path[64];
+  snprintf(path, sizeof path, "/sys/bus/virtio/drivers/virtio_blk/%s", what);
+  int file = open(path, O_WRONLY);
+  int told = file >= 0 && write(file, device, strlen(device)) > 0;
+  if (!told) SAY("DISK %s %s errno %d", what, device, errno);
+  if (file >= 0) close(file);
+  return told;
+}
+
+static void *resetter(void *every_ms) {
+  char device[256] = "";
+  if (readlink("/sys/block/vda/device", device, sizeof device - 1) < 0) return SAY("DISK has no driver, errno %d", errno), every_ms;
+  char *name = strrchr(device, '/') + 1;
+  for (;;) {
+    usleep((intptr_t)every_ms * 1000);
+    if (!all_rest()) {
+      close(disk);
+      if (tell_driver("unbind", name)) {
+        off = 1;
+        usleep((intptr_t)every_ms * 1000);
+        tell_driver("bind", name);
+      }
+      while ((disk = open("/services/vda", O_RDWR | O_DIRECT)) < 0) usleep(1000);
+      off = 0;
+      resets++;
+    }
+    on_with_it();
+  }
 }
 
 // The connection: frames both ways, each with its number and a sum over its body.
@@ -310,10 +359,10 @@ static int status(char *out, size_t room, long still, long checked) {
 #define N(value) (unsigned long long)(value)
   return snprintf(out, room, "me=%s at_us=%llu ticks=%llu writes=%llu reads=%llu flushes=%llu bad_blocks=%llu disk_errors=%llu "
     "oldest_us=%llu longest_us=%llu still=%ld checked=%ld steps=%llu chain=%llx bad_memory=%llu received=%llu bad_frames=%llu "
-    "typed=%llu bad_typed=%llu calls=%llu calls_ended=%llu memory=%llu processors=%d", me, N(at / 1000), N(ticks), N(writes),
+    "typed=%llu bad_typed=%llu calls=%llu calls_ended=%llu memory=%llu processors=%d resets=%llu off=%llu", me, N(at / 1000), N(ticks), N(writes),
     N(reads), N(flushes), N(bad_blocks), N(disk_errors), N(oldest / 1000), N(longest / 1000), still, checked, N(made), N(sum),
     N(bad_memory), N(received), N(bad_frames), N(typed), N(bad_typed), N(calls), N(calls_ended), N(system.totalram) * system.mem_unit,
-    CPU_COUNT(&processors));
+    CPU_COUNT(&processors), N(resets), N(off));
 }
 
 // Asked by the far end: every thread of the disk rests, then every slot and all of the memory is read again.
@@ -323,16 +372,14 @@ static void *checker(void *unused) {
   for (u64 done = 0;; usleep(2000)) {
     if (checks_wanted <= done) continue;
     done++;
-    want_rest = 1;
-    for (u64 begun = now(); resting <= disks && now() - begun < 12000000000ull;) usleep(1000);
-    long still = disks + 1 - resting, checked = 0;
+    long still = all_rest(), checked = 0;
     for (int thread = 0; !still && thread < disks; thread++)
       for (int slot = 0; slot < SLOTS; slot++, checked++) check_block(block, thread, slot, "at the check");
     pthread_mutex_lock(&chain_lock);
     for (u64 page = 0; page < PAGES; page++) bad_memory += wrong_words(page);
     pthread_mutex_unlock(&chain_lock);
     int bytes = status(line, sizeof line, still, checked);
-    want_rest = 0;
+    on_with_it();
     tell(CHECKED, line, bytes);
     SAY("%s", line);
   }
@@ -364,7 +411,7 @@ int main(int count, char **given) {
     for (u64 wanted = strtoull(given[2], 0, 10); steps < wanted;) chain_step();
     return printf("%llx\n", (unsigned long long)chain), 0;
   }
-  if (count != 5) return 2;
+  if (count != 6) return 2;
   console();
   u64 name;
   if (getrandom(&name, sizeof name, 0) == sizeof name) snprintf(me, sizeof me, "%016llx", (unsigned long long)name);
@@ -382,6 +429,7 @@ int main(int count, char **given) {
   SAY("up");
   go(ticker, 0), go(chainer, 0), go(receiver, 0), go(sender, 0), go(checker, 0), go(typist, 0), go(listener, 0), go(flusher, 0);
   for (int i = 0; i < disks; i++) go(worker, i);
+  if (atoi(given[5]) && !mount("sys", "/sys", "sysfs", 0, 0)) go(resetter, atoi(given[5]));
   char line[1024];
   for (int i = 0;; i++) {
     usleep(20000);

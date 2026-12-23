@@ -35,9 +35,42 @@ impl Block for Paused {
     }
 }
 
-fn cut(kind: u32) {
+/// A ring of a disk that goes on after a crash.
+fn ordered<B: Block>(disk: Arc<B>) -> Ring {
+    let watcher = watcher();
+    let ring = ring(disk, watcher.clone());
+    watcher.keep_order();
+    ring
+}
+
+/// What a crash cannot have done twice need not wait.
+#[test]
+fn a_disk_that_is_not_kept_answers_a_request_beside_one_in_the_same_place() {
     let disk = Arc::new(Paused::default());
     let ring = ring(disk.clone(), watcher());
+    ring.change(0, OUT, 8);
+    ring.memory
+        .write_obj(b'A', GuestAddress(ring.header(0) + 4096))
+        .unwrap();
+    ring.submit(1);
+    let start = std::time::Instant::now();
+    while disk.paused.started.load(Ordering::SeqCst) == 0 {
+        assert!(start.elapsed() < Duration::from_secs(3));
+        std::thread::yield_now();
+    }
+    read_request(&ring.memory, 1, 8);
+    ring.submit(2);
+    ring.until_answered(1, Duration::from_secs(3));
+    assert_eq!((ring.status(0), ring.status(1)), (0xff, 0));
+    disk.paused.open();
+    ring.until_answered(2, Duration::from_secs(3));
+    drop(ring.frontend);
+    ring.serving.join().unwrap().unwrap();
+}
+
+fn cut(kind: u32) {
+    let disk = Arc::new(Paused::default());
+    let ring = ordered(disk.clone());
     let mem = &ring.memory;
     let put = |i, value| {
         mem.write_obj(value, GuestAddress(ring.header(i) + 4096))
@@ -142,14 +175,14 @@ struct Crashed<B: Block> {
     memory: GuestMemoryMmap,
     device: crate::vhost::Device<B>,
     kicks: Vec<EventFd>,
-    _kept: tempfile::TempDir,
+    kept: tempfile::TempDir,
 }
 
 const APART: u64 = 0x40000;
 
 impl<B: Block> Crashed<B> {
     /// The rings' writes are at `sectors`; those of the rings `open` were
-    /// taken before the crash.
+    /// taken before the crash, in this order.
     fn with(disk: Arc<B>, sectors: [u64; 2], open: &[u16]) -> Self {
         use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
         let file = memfd();
@@ -175,10 +208,13 @@ impl<B: Block> Crashed<B> {
         )
         .unwrap();
         let (given, open_before) = crate::vhost::inflight::create(&table.dir, 2, SIZE, 2).unwrap();
-        for ring in open {
-            // Its row is marked in flight, taken as the first of its ring.
+        for (taken, ring) in (100u64..).zip(open) {
+            // Its row is marked in flight, as the disk's `taken`th.
             let row = u64::from(*ring) * given.mmap_size / 2 + 16;
-            std::os::unix::fs::FileExt::write_all_at(&open_before, &[1], row).unwrap();
+            let mut marked = [0; 16];
+            marked[0] = 1;
+            marked[8..].copy_from_slice(&taken.to_le_bytes());
+            std::os::unix::fs::FileExt::write_all_at(&open_before, &marked, row).unwrap();
         }
         device.set_inflight_fd(&given, open_before).unwrap();
         let whole = vhost::vhost_user::message::VhostUserMemoryRegion::new(0, MEMORY as u64, 0, 0);
@@ -187,7 +223,7 @@ impl<B: Block> Crashed<B> {
             memory,
             device,
             kicks: vec![EventFd::new(0).unwrap(), EventFd::new(0).unwrap()],
-            _kept: kept,
+            kept,
         };
         for (ring, sector) in (0..).zip(sectors) {
             crashed.hand(ring, 0, OUT, sector);
@@ -244,6 +280,17 @@ impl<B: Block> Crashed<B> {
         device.set_vring_enable(ring, true).unwrap();
     }
 
+    fn stop(&mut self, ring: u32) {
+        use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+        self.device.get_vring_base(ring).unwrap();
+    }
+
+    /// The table as the vmm finds it by its path.
+    fn table(&self) -> File {
+        let path = self.kept.path().join("round").join("inflight");
+        File::options().read(true).write(true).open(path).unwrap()
+    }
+
     fn answered(&self, ring: u64) -> u16 {
         self.memory.read_obj(Self::at(ring, USED + 2)).unwrap()
     }
@@ -254,6 +301,189 @@ impl<B: Block> Crashed<B> {
             assert!(began.elapsed() < Duration::from_secs(3), "ring {ring}");
             std::thread::sleep(Duration::from_millis(1));
         }
+    }
+}
+
+/// Half of ring 0's write was on the disk when the crash came, and ring 1's
+/// read of the same place waited for it. Ring 1 is there again before.
+#[test]
+fn a_read_left_open_sees_all_of_a_write_that_was_taken_before_it() {
+    let disk = Arc::new(Slow(Mutex::new(vec![b'-'; 1 << 20])));
+    disk.0.lock().unwrap()[4096..6144].fill(b'A');
+    let mut crashed = Crashed::with(disk.clone(), [8, 8], &[0, 1]);
+    let data = Crashed::<Slow>::at(0, BUFFERS + 0x1000);
+    crashed.memory.write_slice(&[b'A'; 4096], data).unwrap();
+    crashed.hand(1, 0, 0, 8);
+    crashed.start(1);
+    std::thread::sleep(Duration::from_millis(100));
+    crashed.start(0);
+    crashed.until_answered(0, 1);
+    crashed.until_answered(1, 1);
+    let mut read = [0; 4095];
+    let data = Crashed::<Slow>::at(1, BUFFERS + 0x1000);
+    crashed.memory.read_slice(&mut read, data).unwrap();
+    assert_eq!(read, [b'A'; 4095]);
+}
+
+/// The next crash finds in the table in which order the disk took them, and
+/// not each ring its own.
+#[test]
+fn the_table_says_in_which_order_a_disk_took_the_requests_of_its_rings() {
+    let disk = Arc::new(Paused::default());
+    let mut crashed = Crashed::with(disk.clone(), [8, 8], &[0]);
+    let data = Crashed::<Paused>::at(0, BUFFERS + 0x1000);
+    crashed.memory.write_slice(b"A", data).unwrap();
+    let region = crashed.device.inflight.clone().unwrap();
+    crashed.start(0);
+    let taken = |ring| {
+        (region.left_open().any(|open| open == ring))
+            .then(|| region.queue(ring, SIZE).unwrap().when(0))
+    };
+    let until = |ring| {
+        let began = std::time::Instant::now();
+        while taken(ring).is_none() {
+            assert!(began.elapsed() < Duration::from_secs(3), "ring {ring}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        taken(ring)
+    };
+    let first = until(0);
+    crashed.start(1);
+    let second = until(1);
+    disk.paused.open();
+    crashed.until_answered(1, 1);
+    assert!(second > first, "{second:?} after {first:?}");
+}
+
+/// The vmm stops ring 0 before it starts ring 1 again: it expects what was
+/// open in ring 0 to be answered, and there is nothing to wait for.
+#[test]
+fn a_ring_can_be_stopped_while_another_is_not_there_again() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    let disk = Arc::new(Recorded::default());
+    let mut crashed = Crashed::with(disk.clone(), [8, 8], &[1, 0]);
+    let (say, stopped) = channel();
+    std::thread::spawn(move || {
+        crashed.start(0);
+        std::thread::sleep(Duration::from_millis(50));
+        crashed.device.set_vring_enable(0, false).unwrap();
+        say.send(crashed.answered(0)).unwrap();
+        crashed.start(1);
+        crashed.until_answered(1, 1);
+        say.send(crashed.answered(1)).unwrap();
+    });
+    let limit = Duration::from_secs(5);
+    assert_eq!(stopped.recv_timeout(limit), Ok(1), "ring 0 hangs");
+    assert_eq!(stopped.recv_timeout(limit), Ok(1), "ring 1 hangs");
+    assert_eq!(disk.done(), ["write 4096", "write 4096"]);
+}
+
+/// The machine resets its disk while ring 0 waits for ring 1 to be there
+/// again. That ends every request, answered or not: the vmm gives the table
+/// back with none marked, and gets a new one.
+#[test]
+fn a_machine_that_starts_anew_does_not_wait_for_what_it_had_open_before() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    use vhost::vhost_user::message::VhostUserInflight;
+    for started in [false, true] {
+        let disk = Arc::new(Recorded::default());
+        let mut crashed = Crashed::with(disk, [8, 32], &[0, 1]);
+        if started {
+            crashed.start(0);
+            std::thread::sleep(Duration::from_millis(50));
+            crashed.stop(0);
+        }
+        let given = crashed.device.inflight.as_ref().unwrap().given();
+        let asked = VhostUserInflight::new(0, 0, 2, SIZE);
+        // As it is, it is still needed.
+        let as_it_is = crashed.table();
+        crashed.device.set_inflight_fd(&given, as_it_is).unwrap();
+        assert!(crashed.device.get_inflight_fd(&asked).is_err());
+
+        let emptied = crashed.table();
+        for row in 0..2 * u64::from(SIZE) {
+            let queue = row / u64::from(SIZE);
+            let mark = queue * given.mmap_size / 2 + 16 + row % u64::from(SIZE) * 16;
+            std::os::unix::fs::FileExt::write_all_at(&emptied, &[0], mark).unwrap();
+        }
+        crashed.device.set_inflight_fd(&given, emptied).unwrap();
+        let (given, new) = crashed.device.get_inflight_fd(&asked).unwrap();
+        crashed.device.set_inflight_fd(&given, new).unwrap();
+        for index in [AVAILABLE + 2, USED + 2] {
+            let at = Crashed::<Recorded>::at(0, index);
+            crashed.memory.write_obj(0u16, at).unwrap();
+        }
+        crashed.start(0);
+        crashed.hand(0, 0, OUT, 8);
+        crashed.until_answered(0, 1);
+    }
+}
+
+/// Ring 0 waited for ring 1, was stopped, and started with another kick. It
+/// was woken by the one before: its requests had no answer until the machine
+/// kicked again, and one that waits for the answer first does not.
+#[test]
+fn a_ring_that_waits_for_another_is_woken_by_the_kick_it_has_now() {
+    let disk = Arc::new(Recorded::default());
+    let mut crashed = Crashed::with(disk, [8, 32], &[1]);
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(50));
+    crashed.stop(0);
+    crashed.kicks[0] = EventFd::new(0).unwrap();
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(crashed.answered(0), 0);
+    crashed.start(1);
+    crashed.until_answered(1, 1);
+    crashed.until_answered(0, 1);
+}
+
+/// The machine's vmm is gone and its memory replaced by zeroes: an index of
+/// zero is one request more than 65535.
+#[test]
+fn nothing_is_taken_from_memory_that_is_not_the_machine_s_any_more() {
+    let disk = Arc::new(Recorded::default());
+    let mut crashed = Crashed::with(disk.clone(), [8, 8], &[]);
+    for index in [AVAILABLE + 2, USED + 2] {
+        let at = Crashed::<Recorded>::at(0, index);
+        crashed.memory.write_obj(u16::MAX, at).unwrap();
+    }
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(50));
+    crashed.device.mapped.let_go();
+    crashed.kicks[0].write(1).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    let region = crashed.device.inflight.clone().unwrap();
+    assert_eq!(region.left_open().next(), None, "a request of nobody");
+}
+
+/// The crash came when the answer was in the used ring and its machine not yet
+/// called: with nothing left open and nothing new to ask, it sleeps until
+/// somebody does. The vmm gives what to call before the ring runs, or after.
+#[test]
+fn a_ring_that_is_there_again_calls_its_machine() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    for before in [true, false] {
+        let disk = Arc::new(Recorded::default());
+        let mut crashed = Crashed::with(disk.clone(), [8, 8], &[]);
+        let used = Crashed::<Recorded>::at(0, USED + 2);
+        crashed.memory.write_obj(1u16, used).unwrap();
+        let call = EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).unwrap();
+        // SAFETY: the descriptor is a duplicate nothing else owns.
+        let given = unsafe { File::from_raw_fd(libc::dup(call.as_raw_fd())) };
+        if before {
+            crashed.device.set_vring_call(0, Some(given)).unwrap();
+            crashed.start(0);
+        } else {
+            crashed.start(0);
+            crashed.device.set_vring_call(0, Some(given)).unwrap();
+        }
+        let began = std::time::Instant::now();
+        while call.read().is_err() {
+            assert!(began.elapsed() < Duration::from_secs(3), "before: {before}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(disk.done().is_empty(), "it was answered");
     }
 }
 
@@ -294,13 +524,19 @@ impl Block for Slow {
 }
 
 /// Neither A nor B was answered, so the machine is owed no order between
-/// them, and none of its reads was answered with either.
+/// them. It gets the one they were taken in, whichever ring is there again
+/// before the other.
 #[test]
-fn two_writes_of_one_block_left_open_on_two_rings_end_as_one_of_them() {
+fn two_writes_of_one_block_left_open_on_two_rings_end_as_the_one_taken_last() {
     use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
-    for order in [[0, 1], [1, 0]] {
+    for (order, taken) in [
+        ([0, 1], [0, 1]),
+        ([0, 1], [1, 0]),
+        ([1, 0], [0, 1]),
+        ([1, 0], [1, 0]),
+    ] {
         let disk = Arc::new(Slow(Mutex::new(vec![b'-'; 1 << 20])));
-        let mut crashed = Crashed::with(disk.clone(), [8, 8], &[0, 1]);
+        let mut crashed = Crashed::with(disk.clone(), [8, 8], &taken);
         for (ring, byte) in [(0, b'A'), (1, b'B')] {
             let data = Crashed::<Slow>::at(ring, BUFFERS + 0x1000);
             crashed.memory.write_slice(&[byte; 4096], data).unwrap();
@@ -324,10 +560,8 @@ fn two_writes_of_one_block_left_open_on_two_rings_end_as_one_of_them() {
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!([0, 1].map(|ring| crashed.answered(ring)), [2, 2]);
         let end = disk.0.lock().unwrap()[4096..8191].to_vec();
-        assert!(
-            end == [b'A'; 4095] || end == [b'B'; 4095],
-            "both are in the block"
-        );
+        let last = if taken[1] == 0 { b'A' } else { b'B' };
+        assert_eq!(end, [last; 4095], "{taken:?}, there again {order:?}");
         for ring in [0, 1] {
             let mut read = [0; 4095];
             let data = Crashed::<Slow>::at(ring, BUFFERS + 0x2000 + 0x1000);
@@ -367,7 +601,7 @@ fn nothing_waits_for_a_flush() {
         }
     }
     let disk = Arc::new(SlowFlush::default());
-    let ring = ring(disk.clone(), watcher());
+    let ring = ordered(disk.clone());
     ring.change(0, FLUSH, 0);
     ring.submit(1);
     let start = std::time::Instant::now();

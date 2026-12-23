@@ -3,9 +3,9 @@
 #
 #   network.sh <n> [--leave-out all|net|card|start]
 #
-# Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine. Its Linux
-# crashes, a second one starts, and in that only raise-net runs. The list of objects from before (objects.py) is compared
-# with the one from after. --leave-out plants a fault, and the round then has to fail:
+# Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine, or it is the
+# ingress node of a cluster. Its Linux crashes, a second one starts, and in that only raise-net runs. The list of objects
+# from before (objects.py) is compared with the one from after. --leave-out plants a fault, and the round then has to fail:
 #   all    nothing is put back
 #   net    one machine's entry is missing in what is put back
 #   card   a card is looked for by another hardware address than it has
@@ -35,10 +35,12 @@ mkdir -p "$out"
 on 'cat > /root/objects.py' < "$here/objects.py"
 on 'cat > /usr/local/bin/raise-net.new && chmod 755 /usr/local/bin/raise-net.new && mv /usr/local/bin/raise-net.new /usr/local/bin/raise-net' < "$program"
 taps=$(on 'ls /sys/fs/bpf/virtax-net/taps | wc -l')
-[ "$taps" -gt 0 ] || { say 'it has no machine with a net'; exit 2; }
+[ "$taps" -gt 0 ] || on 'ls /sys/fs/bpf/virtax-net/edges/*' > /dev/null || { say 'it has no machine with a net'; exit 2; }
 second_ready << 'ROUND'
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
-modprobe -a geneve dummy veth tun nf_conntrack nf_conntrack_netlink nft_masq nft_chain_nat nf_tables nft_ct
+had=$(sed -nE 's/^module (nf_conntrack|nft_masq|nft_chain_nat|nft_ct)$/\1/p' /root/objects.before)
+# shellcheck disable=SC2086 # one word for each module
+modprobe -a geneve dummy veth tun nf_tables $had ${had:+nf_conntrack_netlink}
 [ -e /run/put.exit ] || python3 -I /root/objects.py take > /root/objects.empty
 if [ -e /root/leave-out.all ]; then echo 'PLANTED: nothing is put back'; else bash /root/second.put || put=$?; fi
 python3 -I /root/objects.py take > /root/objects.after
@@ -47,7 +49,7 @@ ROUND
 on "rm -f /root/leave-out.*; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
 if [ "$left_out" = net ]; then
   say 'PLANTED: the entry of one machine is taken out of what will be put back'
-  on "python3 -I -c 'import json; k = json.load(open(\"/root/known.json\")); t = next(t for t in k[\"worker\"][\"tables\"] if t[\"name\"] == \"VIRTAX_NETS\"); t[\"entries\"].pop(); json.dump(k, open(\"/root/known.json\", \"w\"))'"
+  on "python3 -I -c 'import json; k = json.load(open(\"/root/known.json\")); t = next(t for t in (k[\"worker\"] or k[\"ingress\"])[\"tables\"] if t[\"name\"] == \"VIRTAX_NETS\"); t[\"entries\"].pop(); json.dump(k, open(\"/root/known.json\", \"w\"))'"
 fi
 if [ "$left_out" = card ]; then
   say 'PLANTED: a card is looked for that this server does not have'

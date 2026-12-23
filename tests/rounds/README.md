@@ -209,7 +209,7 @@ One line about the server and the plan. In a run folder it is `server.json`.
 |---|---|
 | `schema` | 4 |
 | `case` `first` | As in the plan. |
-| `trial` | One line of the plan, from cases.json and seeds.json. |
+| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. Each round gets a new seed, `run.py --seed` plays given ones again. |
 | `trial.case` `trial.round` `trial.seed` `trial.first` `trial.delay_ms` | What happens, the number of the round, its seed, who speaks next after the event, and the pause before it. |
 | `trial.expected` `trial.reason` | What has to come out. |
 | `trial.takeover` | The server holds a second Linux of ours. Then a crash has to be survived, and the version of virtax may be ours. |
@@ -279,6 +279,13 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms` and `met_by`
 The names that the caller can write besides those above: `guest_error` `oversized_reply`
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
+
+## Rounds of the memory alone
+
+`layers.sh` is a round of another kind. It has no caller and no connection, and no machine runs on. It
+makes ten machines that share layers, crashes the server, and compares a SHA-256 of each machine's
+whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
+judges here do not read them.
 
 ## Tests
 

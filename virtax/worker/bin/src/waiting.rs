@@ -13,6 +13,9 @@ pub enum Source {
     /// Nothing: the machine runs, and was started again from its disks after
     /// this host's Linux ended.
     Again,
+    /// Nothing: the machine runs, and could not go on should this host's Linux
+    /// end now.
+    Unprotected,
     /// The worker cannot make the machine as the state wants it.
     Worker,
     /// A capture of the machine asked for has not gone through on this

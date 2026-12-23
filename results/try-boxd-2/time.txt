@@ -1,0 +1,2 @@
+# The lines "done" of screen.txt in try-boxd and in try-boxd-2, added up. The second is the worst.
+FACT {"id": "try-from-nothing", "value": 274, "unit": "s, all steps of ./try from nothing", "n": 2, "worst": 533, "commit": "7d29672550174f2d9062c302ff391a4777c80469", "run": "./try --yes"}

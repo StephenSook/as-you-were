@@ -13,7 +13,7 @@ check() { # check <what> <wanted> <got>: two empty answers are no agreement
 }
 kernel() { cat /sys/kernel/kexec_crash_loaded; }
 arm=(./raise arm --image second.img)
-good() { "${arm[@]}" > /dev/null || { echo 'the usual load failed'; exit 1; }; }
+good() { "${arm[@]}" > good || { echo 'the usual load failed:'; cat good; exit 1; }; }
 calm() { # that card may not write any more
   local card
   for card in /sys/bus/pci/devices/*; do
@@ -68,6 +68,62 @@ check 'and when it comes back' 0 $?
 lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
 check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
 
+echo '== an image that can put the network back, and one that cannot'
+check 'without the program a note says so' 1 "$(./raise loaded | grep -c '^note: the image has no bin/raise-net')"
+mkdir -p with/bin
+echo '#!/bin/sh' > with/bin/raise-net
+{ cat second.img; (cd with && find . -mindepth 1 | cpio -o -H newc --quiet); } > with.img
+./raise arm --image with.img > said
+check 'with it there is no such note' '0 0' "$? $(grep -c raise-net said)"
+good
+
+echo '== programs that were not made together'
+check 'without a list a note says so' 1 "$(./raise loaded | grep -c '^note: /usr/lib/raise/release is not there')"
+# Programs of these names that only sleep.
+mkdir older
+cp /bin/sleep older/virtax-worker
+cp /bin/sleep older/virtax-vmm
+older() { older/virtax-worker 1000 & older/virtax-vmm 1000 & sleep 0.2; out=$(./raise loaded); }
+younger() {
+  # shellcheck disable=SC2046 # these are numbers
+  kill $(jobs -p)
+  wait 2> /dev/null
+  ./raise loaded > /dev/null
+  check 'when they have ended all is as before' 0 $?
+}
+older
+check 'but a worker that knows nothing of a crash is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, .* does not know VIRTAX_' <<< "$out")"
+check 'and so is a monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, .* does not know VIRTAX_KEEP_MACHINES' <<< "$out")"
+younger
+mkdir made
+cp raise raise-first virtax_host.ko /usr/local/bin/virtax-vmm /usr/local/bin/virtax-worker made/
+check 'the list is written' 'made/release: 4 programs and the module' "$(bash tree/raise/install/list.sh made)"
+cp made/release /usr/lib/raise/release
+good
+check 'with the programs of the list there is no note and no reason' '0 0' "$(./raise loaded > said; echo $?) $(grep -c release said)"
+for name in worker vmm; do
+  # A byte behind its end changes nothing in what it does.
+  cp -p "/usr/local/bin/virtax-$name" "made/virtax-$name"
+  echo >> "/usr/local/bin/virtax-$name"
+  refused "another virtax-$name on the drive" 1 "virtax-$name on the drive is of another build" ./raise loaded
+  refused 'and nothing is loaded then' 0 "virtax-$name on the drive is of another build" "${arm[@]}"
+  cp -p "made/virtax-$name" "/usr/local/bin/virtax-$name"
+  good
+done
+older
+check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, is of another build' <<< "$out")"
+check 'and so is an older monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, is of another build' <<< "$out")"
+younger
+sed -i "s/^.*  raise-first$/$(printf '%064d' 0)  raise-first/" /usr/lib/raise/release
+refused 'another first program in the image' 0 'raise-first in the image is of another build' "${arm[@]}"
+cp made/release /usr/lib/raise/release
+sed -i "s/^.*  virtax_host$/$(printf '%064d' 0)  virtax_host/" /usr/lib/raise/release
+refused 'another kernel module' 0 'the kernel module is of another build' "${arm[@]}"
+sed -i '/virtax-vmm$/d' /usr/lib/raise/release
+refused 'a list that leaves one out' 0 'does not have virtax-vmm' "${arm[@]}"
+rm /usr/lib/raise/release
+good
+
 echo '== a load that is no longer ours, although the kernel says that one is there'
 kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
 refused 'somebody loaded another one' 1 'another second Linux' ./raise loaded
@@ -98,13 +154,21 @@ echo Y > /sys/module/kernel/parameters/crash_kexec_post_notifiers
 refused 'other parts of the kernel run first after a crash' 1 'crash_kexec_post_notifiers' ./raise loaded
 refused 'and nothing is loaded then' 0 'crash_kexec_post_notifiers' "${arm[@]}"
 echo N > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+good
+watched=$(sysctl -n kernel.nmi_watchdog)
+sysctl -q kernel.nmi_watchdog=0
+check 'nothing sees that a processor hangs, and a note says so' 1 "$(./raise loaded | grep -c '^note: kernel.nmi_watchdog is off')"
+sysctl -q kernel.nmi_watchdog=1
+check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
 for word in panic_on_oops hardlockup_panic; do
   sysctl -q "kernel.$word=0"
   refused "$word is off" 1 "kernel.$word is off" ./raise loaded
   refused 'and nothing is loaded then' 0 "kernel.$word is off" "${arm[@]}"
   sysctl -q "kernel.$word=1"
+  good
 done
-good
+sysctl -q "kernel.nmi_watchdog=$watched"
+check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$record" | xargs)"
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh
@@ -121,6 +185,11 @@ refused 'a card that nothing knows' 1 '1234:11e8' ./raise loaded
 calm
 ./raise loaded > /dev/null
 check 'and without it' 0 $?
+insmod plant/channel.ko
+refused 'somebody who uses old-style DMA' 1 'old-style DMA is in use (channel 1: planted)' ./raise loaded
+refused 'and nothing is loaded then' 0 'old-style DMA is in use' "${arm[@]}"
+rmmod channel
+good
 modprobe i6300esb
 refused 'a watchdog' 1 'the watchdog of i6300esb came only after' ./raise loaded
 good
@@ -174,7 +243,7 @@ sysctl -q kernel.panic_on_oops=1
 # The last case: only a restart gives the kernel the place back.
 ./raise disarm
 echo $((256 << 20)) > /sys/kernel/kexec_crash_size
-refused 'with a smaller place than was asked for' 0 '256 MiB, and 512 MiB were asked for' "${arm[@]}"
+refused 'with a smaller place than was asked for' 0 '256 MiB, and 976 MiB were asked for' "${arm[@]}"
 
 echo "loads: $passed ok, $failed failed"
 [ "$failed" = 0 ]

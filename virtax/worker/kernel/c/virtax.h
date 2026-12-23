@@ -108,6 +108,7 @@ void virtax_bucket_lock(struct mutex *table, u32 bucket);
 void virtax_bucket_unlock(struct mutex *table, u32 bucket);
 void *virtax_store_new(u32 layer);
 void virtax_store_free(struct xarray *store);
+void virtax_store_own(struct xarray *store, u64 *named);
 struct page *virtax_store_get(struct xarray *store, u64 index);
 u64 virtax_store_slot(struct xarray *store, u64 index);
 bool virtax_store_absent(struct xarray *store, u64 index);
@@ -167,6 +168,7 @@ u64 virtax_keep_named(void);
 void virtax_keep_say_refused(const char *region, const char *own, u32 why);
 bool virtax_keep_find(void);
 void virtax_keep_finish(u32 *layers, u32 *regions, u64 *pages, u32 *refused);
+u32 virtax_tables_differ(u32 *regions);
 
 int virtax_pages_init(void);
 void virtax_pages_exit(void);

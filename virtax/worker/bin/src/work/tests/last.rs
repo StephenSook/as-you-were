@@ -614,9 +614,28 @@ async fn a_machine_whose_last_came_before_this_worker_started_again_is_never_sta
     (&mut coming.working).await.unwrap().unwrap();
     let directory = coming._directory.path().to_owned();
     let stop = CancellationToken::new();
+    // The one before went with the worker before, and this one says nothing of
+    // the machine until its storage server said what it holds.
+    {
+        let storage = FakeStorage {
+            cluster: coming.local.clone(),
+            kept: Arc::default(),
+            here: coming.here.clone(),
+            lives: Arc::default(),
+        };
+        let (at, stop) = (directory.join("link-again.sock"), stop.clone());
+        tokio::spawn(async move {
+            virtax_program::serve_unix(
+                tonic::transport::Server::builder().add_service(StorageLinkServer::new(storage)),
+                &at,
+                stop,
+            )
+            .await
+        });
+    }
     let worker = Worker::new(Parts {
         cluster: coming.local.clone(),
-        link: Link::open(directory.join("link.sock"), coming.local.clone()),
+        link: Link::open(directory.join("link-again.sock"), coming.local.clone()),
         memory: Arc::new(coming.memory.clone()),
         processes: coming.processes.clone(),
         paths: Paths {
@@ -1300,15 +1319,23 @@ impl Coming {
     }
 }
 
-/// Whether `file` is on disk as it was last put in place or removed: synced
-/// before its rename (a synced write) or after it, and its directory after.
+/// Whether `file` is on disk as it was last put in place or removed before the
+/// last window ended: synced before its rename (a synced write) or after it,
+/// and its directory after. What is written later is another's, a sweep's for
+/// one, which syncs it itself and may be in the middle of that now.
 fn synced_after_written(steps: &[durable::recording::Step], file: &std::path::Path) -> bool {
     use durable::recording::Step;
-    let Some(written) = steps.iter().rposition(|step| match step {
-        Step::Rename(_, to) => to == file,
-        Step::Remove(path) => path == file,
-        _ => false,
-    }) else {
+    let written = steps
+        .iter()
+        .rposition(|step| *step == Step::HeldStill(durable::Edge::Ends))
+        .and_then(|ends| {
+            steps[..ends].iter().rposition(|step| match step {
+                Step::Rename(_, to) => to == file,
+                Step::Remove(path) => path == file,
+                _ => false,
+            })
+        });
+    let Some(written) = written else {
         return false;
     };
     let aside = std::path::PathBuf::from(format!("{}.new", file.display()));
@@ -1400,7 +1427,8 @@ async fn a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window(
     let left = coming.left_over();
     let windows = coming.windows();
     assert!(wrote_in_a_window(&windows, &left), "{windows:?}");
-    assert!(synced_after_written(&coming.steps.steps(), &left));
+    let steps = coming.steps.steps();
+    assert!(synced_after_written(&steps, &left), "{steps:?}");
     coming.end().await;
 }
 

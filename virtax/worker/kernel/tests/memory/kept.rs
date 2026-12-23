@@ -539,3 +539,69 @@ fn what_is_held_is_told_in_the_same_five_numbers() {
         &with[..5]
     );
 }
+
+/// Points that are made and merged for as long as a machine lives. A layer's
+/// number that pages of a merged one were noted with is given back at some
+/// time: there are 4095 of them for all machines.
+#[test]
+#[ignore = "needs root, the host module loaded and a kept region"]
+fn points_are_merged_without_end() {
+    const MERGES: u64 = 1500;
+    const POINTS: u64 = 3;
+    const PAGES: u64 = 8;
+    let control = crate::common::open().expect("the host module is loaded");
+    let before = status(&control);
+    let (mut region, mapping) = mapped(&control, PAGES, &[], "kept-merges");
+    let mut under = Vec::new();
+    let mut fork = None;
+    let word = |time: u64, page: u64| u8::try_from((time * 31 + page) % 251).expect("a byte");
+    for merge in 0..MERGES {
+        for point in 0..POINTS {
+            let time = merge * POINTS + point;
+            mapping.write(time % PAGES, word(time, time % PAGES));
+            region = freeze(&control, &region);
+            under.push(frozen_layer(&region));
+        }
+        let merged = layer(&format!("kept-merged-{merge}"));
+        control
+            .merge(&region.name, &under, &merged)
+            .expect("the merge has room for its layers")
+            .expect("the layers are merged");
+        forgotten(&control, &under);
+        under = vec![merged];
+        if merge == MERGES / 2 {
+            let (forked, seen) = mapped(&control, PAGES, &under, "kept-merges-fork");
+            let then: Vec<u8> = (0..PAGES).map(|page| seen.page(page)[100]).collect();
+            fork = Some((forked, seen, then, under[0].clone()));
+            // The machine goes on over it: the name is forgotten with the fork.
+            under = vec![];
+            let own_only = layer("kept-merges-over");
+            control
+                .merge(
+                    &region.name,
+                    &[layer(&format!("kept-merged-{merge}"))],
+                    &own_only,
+                )
+                .expect("the merge has room for its layers")
+                .expect("the layer is merged");
+            under.push(own_only);
+        }
+    }
+    let last = MERGES * POINTS - 1;
+    for page in 0..PAGES {
+        let time = last - (last - page) % PAGES;
+        assert_eq!(mapping.page(page)[100], word(time, page), "page {page}");
+    }
+    let (forked, seen, then, shared) = fork.expect("a fork was made half way");
+    for page in 0..PAGES {
+        assert_eq!(
+            seen.page(page)[100],
+            then[page as usize],
+            "page {page} of the fork"
+        );
+    }
+    removed(&control, vec![(region, mapping), (forked, seen)]);
+    forgotten(&control, under.iter().chain([&shared]));
+    assert_eq!(status(&control).free, before.free);
+    println!("virtax-try: {MERGES} merges of {POINTS} points each, one over the other");
+}

@@ -7,10 +7,10 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs::{DirBuilder, File};
 use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
 use std::path::Path;
 use std::ptr::NonNull;
 
@@ -205,9 +205,9 @@ fn silent(cards: &Path) -> Result<(), String> {
 fn mark(given: &Path, what: &str) -> Result<(), String> {
     let failed = |error: io::Error| format!("{}: {error}", given.display());
     if let Some(folder) = given.parent() {
-        std::fs::create_dir_all(folder).map_err(failed)?;
+        DirBuilder::new().recursive(true).mode(0o700).create(folder).map_err(failed)?;
     }
-    let mut file = File::options().create(true).append(true).open(given).map_err(failed)?;
+    let mut file = File::options().create(true).append(true).mode(0o600).open(given).map_err(failed)?;
     writeln!(file, "{what}").map_err(failed)
 }
 

@@ -12,8 +12,9 @@ case ${1:-} in '' | new) ;; *) echo 'usage: keep.sh [new]'; exit 2 ;; esac
 
 # After a crash the second Linux has mounted it already and machines use it.
 if mountpoint -q /keep; then
+  chmod 0700 /keep
   echo '/keep is mounted already'
-  [ "${1:-}" != new ] || { echo 'umount /keep first. Nothing was changed.'; exit 1; }
+  [ "${1:-}" != new ] || { echo '/keep is in use: systemctl stop keep.mount first, which stops virtax here too. Nothing was changed.'; exit 1; }
   exit 0
 fi
 
@@ -37,7 +38,7 @@ format() {
 damaged() { # damaged <how that was seen>
   echo "$device is our kept disk and it is damaged: $1. It may hold the only copy of machines, so it stays as it is."
   echo "To look at it and repair it: e2fsck $device"
-  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl start virtax-storage virtax-worker'
+  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl start multi-user.target'
   exit 1
 }
 # The second copy of the file system's own record, 128 MiB behind the start: does it have our id?
@@ -73,3 +74,10 @@ case "$state ${1:-}" in
     [ "$rc" -lt 4 ] || damaged "e2fsck ended with $rc"
     ;;
 esac
+
+# What is kept names addresses in memory and holds the state of machines. Its root is closed before anybody sees it.
+aside=$(mktemp -d /run/raise-keep.XXXXXX)
+mount -o dax=always,sync "$device" "$aside"
+chmod 0700 "$aside"
+umount "$aside"
+rmdir "$aside"

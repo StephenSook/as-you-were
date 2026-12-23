@@ -9,7 +9,7 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use raise_dead::{Dead, Memory};
-use virtax_network::{Connections, Flow, OutsideFlow, PublicFlow, Transport};
+use virtax_network::{Block, Connections, Flow, OutsideFlow, PublicFlow, Transport};
 use virtax_network_maps::{host, names, protocol};
 
 use crate::hash::{self, Entry};
@@ -116,6 +116,7 @@ pub fn find<M: Memory>(dead: &Dead<M>, known: &Known) -> Result<([Flows; 2], Vec
     let mut counted = Vec::new();
     let found = [("worker", &known.worker), ("ingress", &known.ingress)].map(|(whose, node)| {
         let mut flows = Flows::default();
+        let Some(node) = node else { return flows };
         for map in &node.flows {
             let mut count = Counted { map: format!("{whose}: {}", map.name), ..Counted::default() };
             match hash::read(dead, &known.kernel, map) {
@@ -146,8 +147,11 @@ fn now<M: Memory>(dead: &Dead<M>, shape: &Shape) -> Result<u64, String> {
 /// What an entry has to agree with.
 struct Fits {
     machines: HashSet<[u8; 4]>,
-    /// The machine's address and port behind each public address, port and protocol.
-    public: HashMap<[u8; 7], [u8; 6]>,
+    /// The machine's address and port behind each public address, port and protocol, on a server that knows them: a worker
+    /// of a cluster has no list of public ports.
+    public: Option<HashMap<[u8; 7], [u8; 6]>>,
+    /// Those public addresses for which such a worker answers by itself.
+    answered_from: Vec<Block>,
     reached: HashSet<([u8; 6], u8)>,
     nodes: HashMap<[u8; 4], u8>,
     now: u64,
@@ -164,15 +168,29 @@ impl Fits {
             let of = node.tables.iter().find(|table| table.name == name).map(|table| table.entries.clone());
             of.ok_or(format!("{name} is not known"))
         };
-        let public: HashMap<_, _> = entries(&known.ingress, names::PUBLIC)?
-            .iter()
-            .filter_map(|(key, value)| Some((part::<7>(key, 0)?, part::<6>(value, 0)?)))
-            .collect();
+        let public = known.ingress.as_ref().map(|node| {
+            let ports = entries(node, names::PUBLIC)?;
+            let ports = ports.iter().filter_map(|(key, value)| Some((part::<7>(key, 0)?, part::<6>(value, 0)?)));
+            Ok::<HashMap<_, _>, String>(ports.collect())
+        });
+        let public = public.transpose()?;
+        // The machines that an ingress node leads to are on other servers.
+        let (node, machines) = match (&known.worker, &known.ingress) {
+            (Some(node), _) => (node, known.taps.iter().map(|tap| tap.address.octets()).collect()),
+            (None, Some(node)) => {
+                (node, entries(node, names::NETS)?.iter().filter_map(|(key, _)| part::<4>(key, 0)).collect())
+            }
+            (None, None) => return Err("no network of virtax is known".to_owned()),
+        };
+        let answered_from = node.answered_from.iter().map(|block| block.parse());
         Ok(Self {
-            machines: known.taps.iter().map(|tap| tap.address.octets()).collect(),
-            reached: public.iter().map(|(from, to)| (*to, from[6])).collect(),
+            machines,
+            reached: public.iter().flatten().map(|(from, to)| (*to, from[6])).collect(),
             public,
-            nodes: entries(&known.worker, names::HOSTS)?
+            answered_from: answered_from
+                .collect::<Result<_, _>>()
+                .map_err(|error: virtax_network::Error| error.to_string())?,
+            nodes: entries(node, names::HOSTS)?
                 .iter()
                 .filter_map(|(key, value)| Some((part::<4>(key, 0)?, *value.get(4)?)))
                 .collect(),
@@ -205,7 +223,10 @@ impl Fits {
     /// Whether this public address and port leads to the machine and port of this key.
     fn leads(&self, public: [u8; 6], key: &[u8]) -> bool {
         let [a, b, c, d, high, low] = public;
-        self.public.get(&[a, b, c, d, high, low, key[12]]) == Some(&Self::machine(key))
+        match &self.public {
+            Some(ports) => ports.get(&[a, b, c, d, high, low, key[12]]) == Some(&Self::machine(key)),
+            None => self.answered_from.iter().any(|block| block.contains(Ipv4Addr::new(a, b, c, d))),
+        }
     }
 
     fn is(&self, address: [u8; 4], kinds: &[u8]) -> Result<Ipv4Addr, String> {
@@ -241,7 +262,7 @@ impl Fits {
         match map {
             names::FLOWS => {
                 let ingress = self.is(part::<4>(value, 0).ok_or_else(short)?, &[host::INGRESS])?;
-                if !self.reached.contains(&(Self::machine(key), key[12])) {
+                if self.public.is_some() && !self.reached.contains(&(Self::machine(key), key[12])) {
                     return Err(format!("no public port leads to {} port {}", flow.machine, flow.machine_port));
                 }
                 to.places.insert(flow, to.connections.public.len());
@@ -306,7 +327,8 @@ mod tests {
         let to = [10, 64, 0, 2, 0x1f, 0x90];
         Fits {
             machines: HashSet::from([MACHINE]),
-            public: HashMap::from([([192, 0, 2, 7, 0x78, 0xa8, protocol::TCP], to)]),
+            public: Some(HashMap::from([([192, 0, 2, 7, 0x78, 0xa8, protocol::TCP], to)])),
+            answered_from: Vec::new(),
             reached: HashSet::from([(to, protocol::TCP)]),
             nodes: HashMap::from([(WORKER, host::WORKER), (INGRESS, host::INGRESS)]),
             now: 100 * SECOND,
@@ -324,6 +346,7 @@ mod tests {
             name_servers: Vec::new(),
             outside: None,
             edges: Vec::new(),
+            answered_from: Vec::new(),
             tables: Vec::new(),
             flows: Vec::new(),
         }
@@ -381,6 +404,27 @@ mod tests {
             assert_eq!((count.kept, count.unfit, count.why.is_some()), (0, 1, true), "{what}");
             assert!(flows.connections == Connections::default() && flows.entered.is_empty(), "{what}");
         }
+    }
+
+    #[test]
+    fn a_worker_of_a_cluster_takes_a_connection_without_a_list_of_public_ports() {
+        let fits = Fits { public: None, reached: HashSet::new(), ..fits() };
+        let take = |map: &str, key: Vec<u8>, value: &[u8], fits: &Fits, flows: &mut Flows| {
+            let mut count = Counted::default();
+            fits.sort(&node(), map, vec![(key, value.to_vec())], flows, &mut count);
+            (count.kept, count.unfit)
+        };
+        let mut flows = Flows::default();
+        let good = key(MACHINE, 8080, protocol::TCP);
+        assert_eq!(take(names::FLOWS, good.clone(), &INGRESS, &fits, &mut flows), (1, 0));
+        assert_eq!(take(names::FLOWS, good.clone(), &WORKER, &fits, &mut flows), (0, 1));
+        assert_eq!(take(names::FLOWS, key([10, 64, 0, 3], 8080, protocol::TCP), &INGRESS, &fits, &mut flows), (0, 1));
+        // It answers by itself only for the blocks that it was told.
+        let public = [&PUBLIC[..], &[0x78, 0xa8, 0, 0]].concat();
+        assert_eq!(take(names::ANSWERS, good.clone(), &public, &fits, &mut flows), (0, 1));
+        let fits = Fits { answered_from: vec!["192.0.2.0/24".parse().expect("a block")], ..fits };
+        assert_eq!(take(names::ANSWERS, good, &public, &fits, &mut flows), (1, 0));
+        assert_eq!(flows.connections.public[0].answers, Some("192.0.2.7:30888".parse().expect("an address")));
     }
 
     #[test]

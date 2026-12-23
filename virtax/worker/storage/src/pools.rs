@@ -136,18 +136,36 @@ impl Known {
 
 type One = (Arc<dyn PoolIo>, Was);
 type Opened = HashMap<PoolName, Arc<dyn PoolIo>>;
+/// Pool volumes that are open and not yet kept as what they are.
+pub struct Pools(BTreeMap<String, One>);
+
+impl PartialEq for Known {
+    fn eq(&self, other: &Self) -> bool {
+        self.all() == other.all()
+    }
+}
+
+/// Opens them as [`open_kept`] does, and writes nothing down yet.
+pub fn look(
+    pools: &BTreeMap<String, PoolSource>,
+    known: &Known,
+    crashed: bool,
+) -> Result<Pools, PoolsError> {
+    let before = crashed.then(|| known.all());
+    open_all(pools, before.as_ref()).map(Pools)
+}
 
 /// Opens them as [`open`] does and keeps what they are. When this server's
 /// Linux `crashed` each must be what it was: a file is not made or made larger
 /// then, as its drive may not be mounted, and what a new one lacks reads as
-/// zeros.
+/// zeros. They may be `opened` already.
 pub fn open_kept(
     pools: &BTreeMap<String, PoolSource>,
     known: &Known,
     crashed: bool,
+    opened: Option<Pools>,
 ) -> Result<Opened, PoolsError> {
-    let before = crashed.then(|| known.all());
-    let opened = open_all(pools, before.as_ref())?;
+    let Pools(opened) = opened.map_or_else(|| look(pools, known, crashed), Ok)?;
     let now = opened.iter().map(|(name, (_, is))| (name.clone(), *is));
     known
         .are(now.collect())
@@ -309,7 +327,7 @@ mod tests {
                 size,
             };
             let pools = BTreeMap::from([("storage-1".to_owned(), source)]);
-            open_kept(&pools, &self.known(), crashed)
+            open_kept(&pools, &self.known(), crashed, None)
         }
 
         fn refused(&self, size: u64) -> String {

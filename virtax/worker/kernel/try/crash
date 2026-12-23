@@ -18,9 +18,11 @@ set -euo pipefail
 # looks for them. At 0 (or NAME:0) no step crashes: they are counted, and the
 # kernel crashes after the last one. With `all` for the number there is one VM
 # that counts them and then one for each. A case comes back as it must only when
-# each kernel crashed where it was to crash.
+# each kernel crashed where it was to crash. CASE+NUMBER is for a case that is
+# another one with each number, and crashes when it has done what it does; CASE+A-B
+# is each from A to B.
 #
-# usage: worker/kernel/try/crash KERNEL CASE[@STEP][^STEP]...
+# usage: worker/kernel/try/crash KERNEL CASE[+NUMBER][@STEP][^STEP]...
 here=$(cd "$(dirname "$0")" && pwd)
 repository=$(cd "$here/../../.." && pwd)
 cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
@@ -70,7 +72,7 @@ part=found
 again=""
 [ "${crashes:-0}" != 1 ] || again=$(word virtax_again)
 next() {
-    given=$(tr ' ' '\n' </proc/cmdline | grep -e '^memmap=' -e '^virtax_case=' -e '^virtax_crash_at=' -e '^virtax_again=' | tr '\n' ' ')
+    given=$(tr ' ' '\n' </proc/cmdline | grep -e '^memmap=' -e '^virtax_case=' -e '^virtax_number=' -e '^virtax_crash_at=' -e '^virtax_again=' | tr '\n' ' ')
     kexec -p -s /second/vmlinuz --initrd=/second/initramfs --append="console=ttyS0 rdinit=/init panic=-1 quiet maxcpus=1 $given virtax_crashes=$((${crashes:-0} + 1)) $1" || echo "virtax-try: a failure: no next kernel"
 }
 if [ "${crashes:-0}" = 1 ]; then
@@ -90,7 +92,7 @@ if [ "$part" = made ]; then
     next "$([ -z "$(word virtax_again)" ] || echo crashkernel=256M)"
     [ "$(cat /proc/sys/kernel/crash_kexec_post_notifiers 2>/dev/null || cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)" != Y ] || echo "virtax-try: a failure: crash_kexec_post_notifiers is on"
 fi
-VIRTAX_CRASH_CASE=$(word virtax_case) VIRTAX_CRASH_AT=$(word virtax_crash_at) VIRTAX_CRASH_AGAIN=$(word virtax_again) /crash-test --ignored --nocapture --exact "$part" || echo "virtax-try: a failure: $part"
+VIRTAX_CRASH_CASE=$(word virtax_case) VIRTAX_CRASH_NUMBER=$(word virtax_number) VIRTAX_CRASH_AT=$(word virtax_crash_at) VIRTAX_CRASH_AGAIN=$(word virtax_again) /crash-test --ignored --nocapture --exact "$part" || echo "virtax-try: a failure: $part"
 [ "$part" = found ] || echo "virtax-try: a failure: the kernel did not crash"
 rmmod virtax_host || echo "virtax-try: a failure: the module does not unload"
 # A kernel that crashed with one processor has no notes of the others.
@@ -141,12 +143,14 @@ panicked() {
 
 # One case in one VM; says in a line what came of it.
 one() {
-    local case=${1%%[@^]*} at="" log=$logs/${1//[@:^]/-}.log step="" panics=()
+    local case=${1%%[@^]*} at="" log=$logs/${1//[@:^+]/-}.log step="" panics=()
     [[ ${1%^*} != *@* ]] || step=$(cut -d@ -f2 <<<"${1%^*}")
     panics=("$(panic_at "$step")")
     [[ $1 != *^* ]] || panics+=("$(panic_at "${1#*^}")")
     [[ $1 != *^* ]] || at=" virtax_again=${1#*^}"
     [[ ${1%^*} != *@* ]] || at="$at virtax_crash_at=$(cut -d@ -f2 <<<"${1%^*}")"
+    [[ $case != *+* ]] || at="$at virtax_number=${case#*+}"
+    case=${case%+*}
     [ -z "${VIRTAX_TRY_WAIT:-}" ] || $VIRTAX_TRY_WAIT
     timeout 600 $as_root qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m "$((3072 + keep))" -nodefaults -display none -serial stdio -no-reboot \
         -kernel "$tree/vmlinuz" -initrd "$scratch/initramfs" \
@@ -173,12 +177,12 @@ for given in "$@"; do
         one "${steps}0" || { failed=$((failed + 1)); continue; }
         what='steps to find them again'
         [[ $steps == *^* ]] || what='steps of the case'
-        count=$(sed -n "s/^virtax-try: \([0-9]*\) $what.*/\1/p" "$logs/$(tr '@:^' '---' <<<"${steps}0").log" | tail -n 1)
+        count=$(sed -n "s/^virtax-try: \([0-9]*\) $what.*/\1/p" "$logs/$(tr '@:^+' '----' <<<"${steps}0").log" | tail -n 1)
         [ "${count:-0}" -gt 0 ] || { echo "virtax-try: $given: FAILED, no step was passed"; failed=$((failed + 1)); continue; }
         echo "virtax-try: $given: $count of them"
         given=${steps}1-$count
     fi
-    if [[ $given =~ ^(.*[@^:])([0-9]+)-([0-9]+)$ ]]; then
+    if [[ $given =~ ^(.*[@^:+])([0-9]+)-([0-9]+)$ ]]; then
         [ "${BASH_REMATCH[2]}" -le "${BASH_REMATCH[3]}" ] || { echo "virtax-try: $given goes from more to less" >&2; exit 2; }
         for step in $(seq "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"); do cases+=("${BASH_REMATCH[1]}$step"); done
     else

@@ -29,6 +29,7 @@ fn told(file: &str, known: &Known) -> serde_json::Value {
         "taken": file,
         "boot": known.boot,
         "number": known.number,
+        "server": known.kind(),
         "taps": known.taps.len(),
     })
 }

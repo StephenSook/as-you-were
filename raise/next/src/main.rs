@@ -6,11 +6,13 @@
 mod drive;
 mod files;
 mod machines;
+mod processors;
 mod programs;
 mod steps;
 
 use drive::{REAL, SETTING, Setting};
 use files::Files;
+use machines::Way;
 use programs::MACHINES;
 use raise_first::host;
 use raise_first::order::Order;
@@ -23,6 +25,7 @@ use std::process::{Child, Command, ExitCode};
 use std::sync::Arc;
 use std::time::Duration;
 use steps::Steps;
+use tokio::sync::watch;
 
 const USAGE: &str = "usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
@@ -38,7 +41,7 @@ const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
 const KEEPS: &str = "RAISE_KEEPS";
 const CONNECTIONS: &str = "connections";
-/// How long one machine may take.
+/// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 fn main() -> ExitCode {
@@ -122,11 +125,12 @@ fn without_machines(steps: &Steps) -> Result<(), String> {
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
     let network = list.then(network);
-    go_over(steps)?;
+    let waking = go_over(steps)?;
     if let Some(network) = network {
         // Without its network the server's own system makes a new one, as after any start.
         steps.done(network.and_then(wait).as_ref().map_or_else(|why| &**why, |()| NETWORK));
     }
+    awake(waking, steps);
     Ok(())
 }
 
@@ -138,8 +142,10 @@ fn nothing_kept(list: bool) -> &'static str {
     }
 }
 
-/// From here on everything has the name that it had in the dead Linux, for this program and for what it starts.
-fn go_over(steps: &Steps) -> Result<(), String> {
+/// From here on everything has the name that it had in the dead Linux, for this program and for what it starts. The
+/// answer is what wakes the processors meanwhile: a big server has many, and nothing waits for the last one.
+fn go_over(steps: &Steps) -> Result<Waking, String> {
+    let waking = std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER)));
     let setting = Setting::read(Path::new(SETTING))?;
     setting.mount()?;
     for from in ALONG {
@@ -151,12 +157,20 @@ fn go_over(steps: &Steps) -> Result<(), String> {
     let over = std::os::unix::fs::chroot(REAL).and_then(|()| std::env::set_current_dir("/"));
     over.map_err(|error| format!("{REAL}: {error}"))?;
     steps.done("the server's own drives are there");
-    Ok(())
+    Ok(waking)
 }
 
-/// Who waits for whom. The machines wait for both, so this ends when both are there or did not come. The storage server
-/// waits for the network only when its pool is behind it: it ends when it finds no way to its pool. A pool on this
-/// server's own drives needs no network, and the storage server uses that time.
+type Waking = std::thread::JoinHandle<(usize, Vec<String>)>;
+
+fn awake(waking: Waking, steps: &Steps) {
+    let (run, asleep) = waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
+    asleep.iter().for_each(|why| steps.done(why));
+    steps.done(&format!("{run} processors run"));
+}
+
+/// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
+/// server waits for the network only when its pool is behind it: it ends when it finds no way to its pool. A pool on
+/// this server's own drives needs no network, and the storage server uses that time.
 async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, storage: impl FnOnce() -> S) -> (N, S) {
     let (over, heard) = tokio::sync::oneshot::channel();
     let network = async {
@@ -177,9 +191,9 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
     let network = network();
-    go_over(steps)?;
+    let waking = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
-    // There is one processor yet, and no machine waits for the reading of another one.
+    // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
     let refused = runtime.block_on(async {
@@ -194,8 +208,18 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
             storage
         };
-        let ((), mut storage) = before_machines(far, network, storage).await;
-        let record = Arc::new(Room::open(room)?.to_vec());
+        let (over, heard) = watch::channel(false);
+        let before = async {
+            let ((), storage) = before_machines(far, network, storage).await;
+            over.send_replace(true);
+            storage
+        };
+        let way = Way {
+            room: Arc::new(Room::open(room)?.to_vec()),
+            number: order.number,
+            patience: PATIENCE,
+            network: heard,
+        };
         let said = |machine: &str, result: &Result<(), String>| match result {
             Ok(()) => steps.done(&format!("machine {machine} goes on")),
             Err(why) => {
@@ -205,8 +229,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
                 }
             }
         };
-        let one = |machine: String| machines::go_on(machine, record.clone(), order.number);
-        let refused = machines::each(kept, PATIENCE, one, said).await;
+        let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
+        let (mut storage, refused) = tokio::join!(before, machines);
         if let Ok(server) = &mut storage
             && let Ok(Some(status)) = server.try_wait()
         {
@@ -214,6 +238,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         }
         Ok::<_, String>(refused)
     })?;
+    awake(waking, steps);
     if refused.len() == kept.len() { Err(none(&refused)) } else { Ok(()) }
 }
 
