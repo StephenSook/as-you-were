@@ -167,6 +167,20 @@ struct Slot {
     running: Option<Running>,
 }
 
+impl Slot {
+    /// Calls the machine without knowing of an answer it has not seen. A crash
+    /// can have come after an answer and before the call for it, and a machine
+    /// that waits for nothing but that call would wait for ever. One too many
+    /// does nothing.
+    fn call_anyway(&self) {
+        if let Some(call) = locked(&self.call).as_ref()
+            && let Err(error) = call.write(1)
+        {
+            tracing::warn!(%error, "cannot call the frontend");
+        }
+    }
+}
+
 pub struct Device<B> {
     disk: Arc<B>,
     id: [u8; ID_BYTES],
@@ -392,6 +406,9 @@ impl<B: Block> Device<B> {
                 .map_err(Error::ReqHandlerError)?,
         );
         self.mapped.ring_started();
+        if self.kept.is_some() {
+            slot.call_anyway();
+        }
         tracing::debug!(queue = index, "started");
         Ok(())
     }
@@ -554,8 +571,12 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
     }
 
     fn set_vring_call(&mut self, index: u8, fd: Option<File>) -> Result<()> {
+        let kept = self.kept.is_some();
         let slot = self.slot(u32::from(index))?;
         *slot.call.lock().unwrap_or_else(PoisonError::into_inner) = fd.map(eventfd);
+        if kept && slot.running.is_some() {
+            slot.call_anyway();
+        }
         Ok(())
     }
 

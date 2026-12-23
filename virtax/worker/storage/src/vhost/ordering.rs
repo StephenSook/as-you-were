@@ -290,6 +290,36 @@ impl<B: Block> Crashed<B> {
     }
 }
 
+/// The crash came when the answer was in the used ring and its machine not yet
+/// called: with nothing left open and nothing new to ask, it sleeps until
+/// somebody does. The vmm gives what to call before the ring runs, or after.
+#[test]
+fn a_ring_that_is_there_again_calls_its_machine() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    for before in [true, false] {
+        let disk = Arc::new(Recorded::default());
+        let mut crashed = Crashed::with(disk.clone(), [8, 8], &[]);
+        let used = Crashed::<Recorded>::at(0, USED + 2);
+        crashed.memory.write_obj(1u16, used).unwrap();
+        let call = EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).unwrap();
+        // SAFETY: the descriptor is a duplicate nothing else owns.
+        let given = unsafe { File::from_raw_fd(libc::dup(call.as_raw_fd())) };
+        if before {
+            crashed.device.set_vring_call(0, Some(given)).unwrap();
+            crashed.start(0);
+        } else {
+            crashed.start(0);
+            crashed.device.set_vring_call(0, Some(given)).unwrap();
+        }
+        let began = std::time::Instant::now();
+        while call.read().is_err() {
+            assert!(began.elapsed() < Duration::from_secs(3), "before: {before}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(disk.done().is_empty(), "it was answered");
+    }
+}
+
 /// A disk whose requests take their time over each sector, so that two at
 /// once in one place would mix.
 struct Slow(Mutex<Vec<u8>>);

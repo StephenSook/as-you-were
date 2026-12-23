@@ -18,3 +18,5 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `storage/src/lib.rs` `serve` takes the local store by `alone.rs` before anything else, and its last push does not wait after a crash while no worker came. Without the first, the storage server of the comeback and the one of the unit write to the same disks; without the second, the change from one to the other takes up to `push_before_stop_seconds`.
 
 - `storage/src/engine/layer.rs` marks in the kept folder (`mark.rs`) how many batches of a log are written, before the last one is answered. `frozen_layer_once` and `live_layer_once` in `engine.rs` hold the log against it when a layer is opened. Without it a disk whose log lost its end is served as it was some writes earlier, and nothing says so.
+
+- `storage/src/vhost/mod.rs` `reconsider` and `set_vring_call` call the machine of a kept disk once whenever a ring runs again. Without it a machine whose answer was in the used ring when the crash came, and the call for it not made, sleeps for ever if it asks nothing more.
