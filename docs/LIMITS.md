@@ -111,6 +111,13 @@ Network after a crash:
   come in by a public port that leads to that machine and port.
 - A machine that moved to another worker still sends the connections it opened before over the card of the first one. When
   the first one crashes and the machine has been taken away since, those connections are lost.
+- Only a server that runs all of virtax by itself is put back. `raise-net take` refuses a machine in a connected network, a
+  server in a fabric, a way to the outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses
+  its routes by rules of its own (`ip rule`), as many VPN programs make them.
+- A server on which no machine was kept, such as an ingress node or a worker without one, does not restart: it puts its
+  network back and starts its own system in the second Linux. If the network does not come back, that system makes a new
+  one, and the connections through this server are lost. How long the crash was ago is not known to the millisecond on a
+  server without virtax's module; its steps count from the start of the second Linux.
 - Connections through `vx host` (ports 80, 443 and 53) end in a program of the dead Linux and are lost. The caller has to
   connect again.
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.

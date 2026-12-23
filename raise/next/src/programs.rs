@@ -10,7 +10,7 @@ use tokio::process::{Child, Command};
 const GROUPS: &str = "/sys/fs/cgroup/system.slice";
 pub const BLOCKS: &str = "/run/virtax/storage/blocks.sock";
 const LINK: &str = "/run/virtax/storage/link.sock";
-const CONFIG: &str = "/etc/virtax/storage.toml";
+pub const CONFIG: &str = "/etc/virtax/storage.toml";
 /// Where the storage server keeps what outlives its Linux.
 const KEPT: &str = "/keep/storage";
 pub const MACHINES: &str = "/keep/machines";
@@ -76,6 +76,14 @@ pub fn storage() -> Result<Child, String> {
     .start()
 }
 
+/// Whether a pool of the storage server with these settings is behind the network: a namespace of a target, or a bucket.
+/// What cannot be read counts as far. To wait costs time, and a storage server without a way to its pool ends.
+pub fn pool_is_far(config: &str) -> bool {
+    let Ok(config) = config.parse::<toml::Table>() else { return true };
+    let pools = config.get("pools").and_then(toml::Value::as_table);
+    config.contains_key("target") || pools.is_none_or(|pools| pools.values().any(|pool| pool.get("file").is_none()))
+}
+
 /// Where the monitor of this machine listens. The worker takes in every socket that it finds in this folder.
 pub fn socket(machine: &str) -> PathBuf {
     Path::new("/run/virtax/vmm").join(format!("raised-{machine}.sock"))
@@ -93,4 +101,21 @@ pub fn monitor(socket: &Path) -> Result<Child, String> {
         log: &socket.with_extension("log"),
     }
     .start()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pool_is_near_only_when_all_of_it_is_a_file_here() {
+        let near = "node = \"one\"\nlocal = \"/var/lib/virtax/storage\"\n[pools.shared]\nfile = \"/pool\"\nsize = 1\n";
+        assert!(!pool_is_far(near));
+        let bucket = "[pools.far]\nbucket = \"b\"\nendpoint = \"https://store\"\n";
+        assert!(pool_is_far(&format!("{near}{bucket}")));
+        let target = "[target]\npaths = [\"192.0.2.1:4420\"]\n";
+        assert!(pool_is_far(&format!("{near}{target}")));
+        // Nobody knows where these are.
+        assert!(pool_is_far("") && pool_is_far("local = ") && pool_is_far("pools = 1"));
+    }
 }
