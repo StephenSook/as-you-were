@@ -2,7 +2,7 @@
 //! they are, at any instruction, and nothing of it runs again. What a second
 //! kernel finds of its processors is read from KVM first, by calls that one
 //! of the stopped threads is made to make (KVM answers no other process), and
-//! from KVM's own memory (`open.bt`). No processor is entered for it.
+//! from KVM's own memory (`tests/rounds/open.bt`). No processor is entered for it.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -89,7 +89,7 @@ pub fn named(page: &[u8]) -> Exit {
 /// port's access wait, whether one to memory does, its fragment of how many,
 /// and whether the processor is inside KVM_RUN.
 fn held(process: libc::pid_t) -> BTreeMap<u32, [u32; 5]> {
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kept/open.bt");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/rounds/open.bt");
     let said = Command::new("bpftrace")
         .args([script, &process.to_string()])
         .output()

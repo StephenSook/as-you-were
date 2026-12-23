@@ -1031,14 +1031,12 @@ async fn stopped_at(stopped: Stopped, wrong: [(Without, [usize; 2]); 2]) {
         for (place, expected) in [Place::Given, Place::CarriedOut].into_iter().zip(expected) {
             for round in 0..rounds {
                 let times = times_made(&mut little, stopped, place, without).await;
+                println!("kept: stopped {stopped:?} {place:?} {without:?} {round} made {times}");
                 assert_eq!(
                     times, expected,
                     "{stopped:?} {place:?} {without:?}, round {round}"
                 );
             }
-            println!(
-                "kept: {stopped:?}, {place:?}, without {without:?}: {rounds} times made {expected} times"
-            );
         }
         little.report(&format!("{stopped:?} without {without:?}"));
     }
