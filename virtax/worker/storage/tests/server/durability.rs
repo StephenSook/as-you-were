@@ -773,7 +773,7 @@ async fn disk_round() {
     let root = std::env::var_os("ROUND_ROOT").map_or(own.path().to_owned(), PathBuf::from);
     let kept = std::env::var_os("VIRTAX_KEEP_STORAGE").map(PathBuf::from);
     let kept = kept.map(|root| virtax_storage::kept_disk(&root, NAME).join("inflight"));
-    let crashed = crashed(&root).filter(|_| kept.is_some());
+    let mut crashed = crashed(&root).filter(|_| kept.is_some());
     let mut server = None;
     let mut worker: Option<AtWork> = None;
     let mut machine: Option<Machine> = None;
@@ -798,6 +798,8 @@ async fn disk_round() {
                 fs::rename(root.join("local/layers"), root.join("layers")).unwrap();
                 empty_pool(&root);
             }
+            // The Linux before this one did not crash: its power was cut.
+            "power" => crashed = None,
             "short-pool" => {
                 let pool = File::options().write(true).open(root.join("pool")).unwrap();
                 pool.set_len(POOL / 2).unwrap();
@@ -943,6 +945,23 @@ async fn disk_round() {
                 fs::rename(&copy, &local).unwrap();
                 empty_pool(&root);
                 File::open(&root).unwrap().sync_all().unwrap();
+            }
+            // Numbered writes, each flushed, until the power is cut.
+            "pace" => {
+                let pause = Duration::from_micros(number());
+                let machine = machine.as_ref().unwrap();
+                println!("PACED");
+                let mut said = Instant::now();
+                for block in 0.. {
+                    machine.one(WRITE, block, 1);
+                    machine.one(FLUSH, 0, 0);
+                    if said.elapsed() > Duration::from_millis(50) {
+                        // The end of a line can be missing after a cut.
+                        println!("CONFIRMED {}.", block + 1);
+                        said = Instant::now();
+                    }
+                    std::thread::sleep(pause);
+                }
             }
             "latency" => latency(machine.as_ref().unwrap(), number()),
             "panic" => {

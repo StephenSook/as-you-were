@@ -9,7 +9,7 @@
 #
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
-# control too: in it the list of open requests is thrown away at the crash.
+# control too: in it the list of open requests is thrown away at the crash. So is each cut-...-plain.
 # With RESULTS=FOLDER, a new one, what each life said is put there too, with its sums.
 # Every crash is in a virtual server of this script. Needs KVM, QEMU, a static BusyBox and a kernel
 # with virtio-blk and ext4 built in. What a crash must not lose is on a disk in the server's own
@@ -56,6 +56,13 @@ $1,server,attach,check:0:20000:1" ;;
     # The end of the log is gone from this server's drive, or all of it, and the pool has it not.
     short-log | no-log) echo "server,worker,attach,write:0:2000:1,panic
 $1,server,attach,check:0:2000:1" ;;
+    # cut-SECONDS-MICROSECONDS: the server's power is cut so long after the first of numbered writes,
+    # one after each such pause and each flushed. With -plain, a control, the storage server keeps
+    # nothing, as virtax runs it.
+    cut-*-*) local how=${1#cut-} plain=''
+      if [[ $how == *-plain ]]; then plain=plain, how=${how%-plain}; fi
+      echo "${plain}server,worker,attach,pace:${how#*-}
+${plain}power,server,worker,attach,check:0:CONFIRMED:1" ;;
     # Many requests at once on two rings; the crash comes in the middle of them, twice.
     storm) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,attach-again,settle,storm:$((1000 + RANDOM % 2000))
@@ -110,16 +117,19 @@ seal() {
 }
 
 if [[ $1 == latency ]]; then
-  # In turn, so that what else this server does falls on both.
-  runs=5
+  # In turn, so that what else this server does falls on both. A run is long enough for two
+  # changes of the log's file, which is where a write can wait.
+  runs=3
   mkdir "$out/times"
+  memory=$(mktemp -d /dev/shm/disk.XXXXXXXX)
+  trap 'rm -r -- "$memory"' EXIT
   uptime > "$out/load"
   for (( run = 1; run <= runs; run++ )); do
     for how in plain kept; do
       folder=''
-      if [[ $how == kept ]]; then folder=$out/folder-$run; mkdir -m 700 "$folder"; fi
-      env ${folder:+"VIRTAX_KEEP_STORAGE=$folder"} TMPDIR="$out" ROUND_TIMES="$out/times/$how-$run" \
-        ROUND_LIFE="server,worker,attach,latency:${BLOCKS:-4000}" \
+      if [[ $how == kept ]]; then folder=$memory/$run; mkdir -m 700 "$folder"; fi
+      env ${folder:+"VIRTAX_KEEP_STORAGE=$folder" VIRTAX_TEST_KEEP_ON_A_DRIVE=1} TMPDIR="$out" ROUND_TIMES="$out/times/$how-$run" \
+        ROUND_LIFE="server,worker,attach,latency:${BLOCKS:-20000}" \
         "$exe" --ignored --exact durability::disk_round --nocapture > "$out/$how-$run" 2>&1
       echo "$how $run: $(grep -o 'WRITE_NS .*' "$out/$how-$run")"
     done
@@ -144,7 +154,7 @@ PY
     echo 'One machine writes blocks of 4 KiB one after another, each when the one before is answered,'
     echo 'so with one request open. plain: the storage server without a folder that is kept, as virtax'
     echo 'runs it. kept: with one, so that each write is on the drive before its answer. That folder is'
-    echo 'on the drive here, and its request table in the memory of this Linux.'
+    echo 'in the memory of this Linux here (tmpfs), and not in memory that outlives it.'
     echo "$runs runs of each, in turn. The times of each write, in nanoseconds, are in times/."
     echo "kernel $(uname -r)"
     echo "processor $(sed -n 's/^model name.*: //p' /proc/cpuinfo | sed -n 1p)"
@@ -190,11 +200,21 @@ test "$$" = 1
 echo 0 > /proc/sys/vm/dirty_writeback_centisecs
 echo 95 > /proc/sys/vm/dirty_ratio
 echo 90 > /proc/sys/vm/dirty_background_ratio
-mount -t ext4 -o commit=3600 /dev/vda /data
+case $ROUND_LIFE in
+  *pace:* | *power,*) # As a server has it.
+    echo 500 > /proc/sys/vm/dirty_writeback_centisecs
+    echo 20 > /proc/sys/vm/dirty_ratio
+    echo 10 > /proc/sys/vm/dirty_background_ratio
+    mount -t ext4 /dev/vda /data ;;
+  *) mount -t ext4 -o commit=3600 /dev/vda /data ;;
+esac
 while read -r module; do insmod "/modules/$module"; done < /modules/order
 mount -t ext4 -o dax=always,sync /dev/pmem0 /keep
 mkdir -p -m 700 /keep/storage
 export ROUND_ROOT=/data VIRTAX_KEEP_STORAGE=/keep/storage ROUND_MEMORY=/keep/memory
+case $ROUND_LIFE in
+  plain,*) unset VIRTAX_KEEP_STORAGE; export ROUND_LIFE=${ROUND_LIFE#plain,} ;;
+esac
 /round --ignored --exact durability::disk_round --nocapture || echo "LIFE failed"
 poweroff -f
 INIT
@@ -210,7 +230,27 @@ life() {
     -object "memory-backend-file,id=ram,share=on,mem-path=$1/memory,size=2G" -nodefaults \
     -display none -no-reboot -serial stdio -nic none -kernel "$kernel" -initrd "$out/initrd" \
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
-    -drive "file=$1/data.raw,format=raw,if=virtio,cache=writeback"
+    -drive "file=$1/data.raw,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
+}
+# As life, and SECONDS after its first write it is gone as if its plug was pulled: what its Linux
+# had not given to the drive yet is lost, and what was in its memory.
+cut_life() {
+  life "$1" "$2" &
+  local ended=$! began=''
+  for _ in {1..600}; do
+    if grep -aq '^PACED' "$1/1"; then began=yes; break; fi
+    sleep 0.1
+  done
+  if [[ -n $began ]]; then sleep "$3"; fi
+  kill -KILL "$(cat "$1/pid")"
+  wait "$ended" || true
+  if [[ -n $began ]]; then echo "CUT after $3 s" >> "$1/1"; fi
+  empty_memory "$1/memory"
+}
+empty_memory() {
+  rm -f "$1"
+  truncate -s 2G "$1"
+  mkfs.ext4 -q -F -b 4096 -E offset=$((1 << 30)) "$1" $((256 << 10))k
 }
 
 {
@@ -229,14 +269,23 @@ for scenario; do
   mkdir "$dir"
   truncate -s 24G "$dir/data.raw"
   mkfs.ext4 -q -F "$dir/data.raw"
-  truncate -s 2G "$dir/memory"
-  mkfs.ext4 -q -F -b 4096 -E offset=$((1 << 30)) "$dir/memory" $((256 << 10))k
+  empty_memory "$dir/memory"
   lives "$scenario" > "$dir/lives"
   mapfile -t plan < "$dir/lives"
   verdict='' number=0
   for steps in "${plan[@]}"; do
     number=$((number + 1)) rc=0
-    life "$dir" "$steps" > "$dir/$number" 2>&1 || rc=$?
+    if [[ $steps == *pace:* ]]; then
+      seconds=${scenario#cut-}
+      : > "$dir/$number"
+      cut_life "$dir" "$steps" "${seconds%%-*}" >> "$dir/$number" 2>&1
+      if ! grep -aq '^CUT after' "$dir/$number"; then verdict="life $number wrote nothing"; break; fi
+      confirmed=$(grep -aoE '^CONFIRMED [0-9]+\.' "$dir/$number" | tail -n 1 | tr -dc 0-9) || confirmed=0
+      echo "confirmed $confirmed" >> "$dir/lives"
+      if (( confirmed == 0 )); then verdict="life $number confirmed nothing"; break; fi
+      continue
+    fi
+    life "$dir" "${steps/CONFIRMED/${confirmed:-}}" > "$dir/$number" 2>&1 || rc=$?
     # A life that ended in another way than it should proves nothing about a crash.
     if (( number < ${#plan[@]} )); then
       if ! grep -aq 'planting a panic of this Linux' "$dir/$number" || ! grep -aqE 'Kernel panic.*sysrq' "$dir/$number"; then
@@ -253,7 +302,7 @@ for scenario; do
   lost=$(sum "$dir/said" lost) || lost=none
   unanswered=$(sum "$dir/said" unanswered) || unanswered=0
   twice=$(sum "$dir/said" twice) || twice=0
-  rm "$dir/data.raw" "$dir/memory"
+  rm -f "$dir/data.raw" "$dir/memory" "$dir/pid"
   wanted=$(refusal "$scenario")
   if [[ -z $verdict && -n $wanted ]]; then
     if grep -aqE "^$wanted" "$dir/$number"; then verdict='refused, as it must be'; else verdict='SERVED, and must not be'; fi
@@ -280,7 +329,7 @@ invalid=$(grep -c ': INVALID$' "$out/verdicts") || true
 valid=$(( $# - invalid ))
 if (( invalid )); then echo "$invalid of $# rounds are INVALID: the virtual server died by itself"; fi
 # A control has to go wrong: not in each crash, as chance has a say, but in one at least.
-if [[ -n $broken || " $* " == *' storm-used-index '* ]]; then
+if [[ -n $broken || " $* " == *' storm-used-index '* || " $* " == *'-plain '* ]]; then
   found=$(grep -cE ': (LOST|SERVED)' "$out/verdicts") || true
   echo "a control: something went wrong in $found of $valid rounds"
   (( found > 0 ))
