@@ -81,6 +81,11 @@ if kept != now:
     for line in sorted(set(kept) - set(now)):
         print('in the list, but not in virtax:', line)
     sys.exit(f'{LIST} is out of date: python3 tests/ci/ignored.py')
+packages = {m.group(1) for p in Path('virtax').rglob('Cargo.toml')
+            for m in [re.search(r'^\[package\][^\[]*?^name\s*=\s*"([^"]+)"', p.read_text(encoding='utf-8'), re.M | re.S)] if m}
+unknown = [n for n in Path('tests/ci/virtax-no-tests.txt').read_text(encoding='utf-8').split() if n not in packages]
+if unknown:
+    sys.exit(f'tests/ci/virtax-no-tests.txt names what is no package of virtax: {", ".join(unknown)}')
 count = {where: sum(line.split('\t')[3] == where for line in now) for where in ('root', 'kvm', 'not run')}
 print(f'ignored: {len(now)} tests of virtax, {count["root"]} run with root, {count["kvm"]} with /dev/kvm, '
       f'{count["not run"]} not run')

@@ -3,6 +3,8 @@
 # Nothing is installed: the packages are unpacked into a folder of their own. The downloaded packages
 # are kept in a folder that only this user may write, and are checked against their hash at every use.
 set -euo pipefail
+# shellcheck source=/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/fetch.sh"
 list=$(dirname "${BASH_SOURCE[0]}")/kernel.txt
 release=$(awk '$1 == "release" { print $2 }' "$list")
 from=$(awk '$1 == "from" { print $2 }' "$list")
@@ -22,12 +24,8 @@ while read -r _ file sum; do
   if ! echo "$sum  $cache/$file" | sha256sum --check --status 2> /dev/null; then
     # Into a new file, which takes the name only after its hash was found right.
     part=$(mktemp "$cache/part.XXXXXX")
-    # No second try: a server that refuses is not asked again.
-    if ! curl -fsSL -o "$part" "$from/$file" ||
-      ! echo "$sum  $part" | sha256sum --check >&2; then
-      rm -f "$part"
-      exit 1
-    fi
+    # One place only. curl tries a second time after a timeout or a server error, never after a refusal.
+    fetch_any "$sum" "$part" "$from/$file" >&2 || exit 1
     mv -fT "$part" "$cache/$file"
   fi
   echo "$sum  $cache/$file" | sha256sum --check >&2

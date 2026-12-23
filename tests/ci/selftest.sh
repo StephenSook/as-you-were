@@ -445,6 +445,8 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
+  : > "$repo/tests/ci/virtax-no-tests.txt"
+  : > "$repo/tests/ci/virtax-skips.txt"
 }
 
 suite_group() {
@@ -482,6 +484,27 @@ suite_group() {
   printf '#[test]\n#[ignore = "later"]\nfn quiet() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'out of date' 'suite: a new ignored test that the list does not name' \
     bash -c 'cd "$1" && "$2" tests/ci/ignored.py check' - "$repo" "$python"
+
+  suite_base empty
+  : > "$repo/virtax/newplace/src/lib.rs"
+  want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest "$repo"
+  echo planted-new >> "$repo/tests/ci/virtax-no-tests.txt"
+  want 0 '0 tests passed' 'suite: and one that it names' bash "$suite" part rest "$repo"
+  printf '#[test]\nfn appeared() {}\n' > "$repo/virtax/newplace/src/lib.rs"
+  want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest "$repo"
+
+  suite_base skip
+  sed -i 's|fn rooted() {}|fn rooted() { let f = std::env::var("VIRTAX_CHECK_SKIPPED").unwrap(); std::fs::write(f, "SKIPPED rooted: planted\\n").unwrap(); }|' \
+    "$repo/virtax/worker/network/src/lib.rs"
+  want 1 'SKIPPED rooted: planted' 'suite: a test that skips itself' "${root[@]}" bash "$suite" part net "$repo"
+  printf 'rooted\tplanted\n' >> "$repo/tests/ci/virtax-skips.txt"
+  want 0 '1 skipped themselves' 'suite: a skip that the list allows is counted' "${root[@]}" bash "$suite" part net "$repo"
+
+  suite_base document
+  # shellcheck disable=SC2016 # the backticks are part of the file
+  printf '//! ```\n//! panic!("planted");\n//! ```\n' | cat - "$repo/virtax/worker/storage/src/lib.rs" > "$work/doc.rs"
+  cp "$work/doc.rs" "$repo/virtax/worker/storage/src/lib.rs"
+  want 1 'planted' 'suite: a failing example in the documentation of storage' bash "$suite" part storage-rest "$repo"
 
   want 0 - 'suite: the workflow runs every part' test \
     "$(sed -n 's/^ *part: \[\(.*\)\]/\1/p' "$here/../../.github/workflows/ci.yml" | tr -d ' ' | tr ',' ' ')" \
@@ -555,7 +578,7 @@ headers_base() { # a copy of headers.sh with a planted package in a folder of th
   : > "$h/package/usr/src/linux-headers-planted-1/Makefile"
   dpkg-deb --root-owner-group --build "$h/package" "$h/from/planted.deb" > /dev/null
   printf 'release planted-1\nfrom file://%s\npackage planted.deb %s\n' "$h/from" "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
-  cp "$here/headers.sh" "$h/headers.sh"
+  cp "$here/headers.sh" "$here/fetch.sh" "$h/"
   get=(env "AYW_KERNEL_CACHE=$h/cache" bash "$h/headers.sh")
   at=$h
 }
@@ -591,6 +614,46 @@ headers_group() {
   want 0 - 'headers: and it is not left in the folder' test ! -e "$at/cache/planted.deb"
 }
 
+tools_group() { # a download from one of several places, without the network
+  local d="$work/from" sum port server
+  mkdir -p "$d"
+  echo 'the file' > "$d/right"
+  echo 'another file' > "$d/wrong"
+  sum=$(sha256sum "$d/right" | cut -d' ' -f1)
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local any=(bash -c '. "$1"; shift; fetch_any "$@"' - "$here/fetch.sh" "$sum" "$d/got")
+  want 0 'not from' 'tools: a missing place and a wrong file are passed over' \
+    "${any[@]}" "file://$d/none" "file://$d/wrong" "file://$d/right"
+  want 0 - 'tools: and the file taken is the right one' cmp "$d/got" "$d/right"
+  rm "$d/got"
+  want 1 'FAILED' 'tools: a wrong file is refused' "${any[@]}" "file://$d/wrong"
+  want 0 - 'tools: and it is not left behind' test ! -e "$d/got"
+
+  # A server that sends its first bytes and then nothing: the download ends and the next place is asked.
+  python3 - "$work/port" <<'PY' &
+import socket, sys, time
+s = socket.socket()
+s.bind(('127.0.0.1', 0))
+s.listen()
+open(sys.argv[1], 'w').write(str(s.getsockname()[1]))
+held = []
+while True:
+    c, _ = s.accept()
+    c.recv(4096)
+    c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nstart')
+    held.append(c)
+PY
+  server=$!
+  for _ in $(seq 1 100); do
+    [ -s "$work/port" ] && break
+    sleep 0.1
+  done
+  port=$(cat "$work/port")
+  want 0 'not from http' 'tools: a stalled transfer is given up and the next place asked' \
+    env AYW_STALL_SECONDS=2 timeout 60 "${any[@]}" "http://127.0.0.1:$port/file" "file://$d/right"
+  kill "$server"
+}
+
 case $group in
   merge)
     planned=9
@@ -601,8 +664,12 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=12
+    planned=18
     suite_group
+    ;;
+  tools)
+    planned=5
+    tools_group
     ;;
   headers)
     planned=7

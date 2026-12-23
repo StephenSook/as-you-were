@@ -23,6 +23,9 @@ esac
 cd "${3:-$lib/../..}"
 python=$(command -v python3 || command -v python)
 list=$PWD/tests/ci/virtax-ignored.txt
+no_tests=$PWD/tests/ci/virtax-no-tests.txt
+skips=$PWD/tests/ci/virtax-skips.txt
+[ -f "$no_tests" ] && [ -f "$skips" ] || stop 'a list beside virtax-ignored.txt is missing'
 
 # Which part runs what of a changed crate: lines "<package> <what>", what being all, lib, not-lib or
 # shard1/shard2 (half of the library's tests). The folder decides, so that a new crate is not lost.
@@ -92,6 +95,9 @@ export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-li
 
 cd virtax
 log=$(mktemp)
+# A test of virtax that cannot run on a machine writes a line "SKIPPED <test>: why" here and says ok.
+skipped=$(mktemp)
+export VIRTAX_CHECK_SKIPPED=$skipped
 ran() { # ran <command...>: runs it, keeps what it said
   "$@" 2>&1 | tee -a "$log" || stop "suite $part: tests failed"
 }
@@ -127,8 +133,7 @@ root_rows() { # root_rows <package>
       worker=$(cargo build --locked --package virtax-worker --bin virtax-worker --message-format=json |
         sed -n 's/.*"executable":"\([^"]*\)".*/\1/p')
       [ -n "$worker" ] || stop "suite $part: no worker program was built"
-      as_root "$(programs --package "$package" --bin virtax-install)" as_root \
-        "VIRTAX_WORKER=$worker" "VIRTAX_CHECK_SKIPPED=$(mktemp)"
+      as_root "$(programs --package "$package" --bin virtax-install)" as_root "VIRTAX_WORKER=$worker"
       ;;
     *) stop "suite $part: $package has tests for root and suite.sh has no row for it" ;;
   esac
@@ -142,7 +147,8 @@ as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
   local sudo
   read -r -a sudo <<< "${AYW_SUDO:-sudo -n}"
   while read -r program; do
-    ran "${sudo[@]}" env "$@" "$program" --ignored ${filter:+"$filter"}
+    # sudo drops the variables of this run, so the file of skipped tests is named again.
+    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "$@" "$program" --ignored ${filter:+"$filter"}
   done <<< "$found"
 }
 
@@ -171,9 +177,25 @@ listed() { # listed <package> <where>: how many ignored tests of it the list put
   awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $4 == w' "$list" | wc -l
 }
 
+counted() { # counted: tests that the log holds so far, those that passed, failed and are ignored
+  sed -n 's/^test result: [a-zA-Z]*\. \([0-9]*\) passed; \([0-9]*\) failed; \([0-9]*\) ignored.*/\1 \2 \3/p' "$log" |
+    awk '{ n += $1 + $2 + $3 } END { print n + 0 }'
+}
+
+# A crate without any test is named in virtax-no-tests.txt, and only such a crate is.
+has_its_tests() { # has_its_tests <package> <what ran> <count before>
+  local found=$(($(counted) - $3))
+  if grep -qxF "$1" "$no_tests"; then
+    [ "$found" = 0 ] || stop "suite $part: $1 is in virtax-no-tests.txt but has tests"
+  elif [ "$found" = 0 ] && [ "$2" != not-lib ]; then
+    stop "suite $part: $1 has no test, and virtax-no-tests.txt does not name it"
+  fi
+}
+
 not_run=0
 for line in "${selected[@]}"; do
   read -r name what <<< "$line"
+  before=$(counted)
   case $what in
     all) ran cargo test --locked --package "$name" ;;
     lib)
@@ -183,6 +205,8 @@ for line in "${selected[@]}"; do
     not-lib)
       mapfile -t flags < <(flags_but_lib "$name" | tr ' ' '\n')
       if [ ${#flags[@]} -gt 0 ]; then ran cargo test --locked --package "$name" "${flags[@]}"; fi
+      # The cluster's examples in its documentation run with its library, storage's here.
+      if [ "$name" = virtax-storage ]; then ran cargo test --locked --package "$name" --doc; fi
       ;;
     shard*)
       all=$(cargo test --locked --package "$name" --lib -- --list | sed -n 's/: test$//p' | LC_ALL=C sort)
@@ -193,6 +217,7 @@ for line in "${selected[@]}"; do
       if [ -n "$names" ]; then ran cargo test --locked --package "$name" --lib -- --exact $names; fi
       ;;
   esac
+  has_its_tests "$name" "$what" "$before"
   root=$(listed "$name" root)
   kvm=$(listed "$name" kvm)
   # A crate that runs in halves has no place for rows with root or /dev/kvm: say so, do not drop them.
@@ -217,6 +242,15 @@ for line in "${selected[@]}"; do
 done
 
 passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
-[ "$passed" -gt 0 ] || [[ $part == cluster-rest || $part == storage-rest ]] ||
-  stop "suite $part: no test passed in what was selected"
-echo "suite $part: ${#selected[@]} changed crates of virtax, $passed tests passed, $not_run listed ignored tests not run here"
+# A test that skipped itself said ok and checked nothing: it is named here, and it is a failure unless
+# virtax-skips.txt allows it (a line: the test, a tab, why).
+self=0 bad=0
+while read -r word name why; do
+  [ "$word" = SKIPPED ] || continue
+  self=$((self + 1))
+  name=${name%:}
+  echo "SKIPPED $name: $why"
+  awk -F '\t' -v t="$name" '$1 == t && $2 != "" { found = 1 } END { exit !found }' "$skips" || bad=$((bad + 1))
+done < "$skipped"
+[ "$bad" = 0 ] || stop "suite $part: $bad tests skipped themselves and virtax-skips.txt does not allow it"
+echo "suite $part: ${#selected[@]} changed crates of virtax, $((passed - self)) tests passed, $self skipped themselves, $not_run listed ignored tests not run here"
