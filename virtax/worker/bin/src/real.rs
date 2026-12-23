@@ -2021,6 +2021,14 @@ impl Cluster for Real {
         self.report_and_wait(self.said(reported)).await
     }
 
+    fn kept_strictly(&self, machine: &MachineId) -> bool {
+        let (_, agreed) = self.cluster.repository().agreed();
+        agreed
+            .table::<virtax_cluster::state::Machines>()
+            .get(&machine.0)
+            .is_some_and(strictly)
+    }
+
     fn pinned_here(&self) -> std::collections::BTreeSet<AnyLayer> {
         let (_, agreed) = self.cluster.repository().agreed();
         let Some(member) = agreed
@@ -3159,6 +3167,12 @@ fn machine_of(
     }
 }
 
+/// Whether `placed` is to stand still rather than start again without what it
+/// had in its memory.
+fn strictly(placed: &cluster::Placed) -> bool {
+    placed.labels.get("recovery").map(String::as_str) == Some("strict")
+}
+
 /// The interrupt controller `placed` needs: gic-v3 unless the cluster's
 /// state says gic-v2 (absent needs, and an x86-64 machine, are gic-v3).
 fn interrupt_controller(placed: &cluster::Placed) -> InterruptController {
@@ -3605,6 +3619,23 @@ mod tests {
                 ("eth3", &[][..]),
             ]
         );
+    }
+
+    #[test]
+    fn only_the_label_recovery_with_the_word_strict_keeps_a_machine_strictly() {
+        let labelled = |labels: &[(&str, &str)]| {
+            super::strictly(&super::cluster::Placed {
+                labels: labels
+                    .iter()
+                    .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                    .collect(),
+                ..Default::default()
+            })
+        };
+        assert!(labelled(&[("app", "db"), ("recovery", "strict")]));
+        for other in [&[][..], &[("recovery", "keep")], &[("app", "strict")]] {
+            assert!(!labelled(other), "{other:?}");
+        }
     }
 
     #[test]

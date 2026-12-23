@@ -432,6 +432,7 @@ mod machines;
 mod overtaken;
 mod pages;
 mod pool;
+mod raised;
 mod reaching;
 mod rebooted;
 mod redirect;
@@ -522,6 +523,8 @@ struct Module {
     layer_holds: BTreeMap<MemoryLayerName, Vec<(u64, u64)>>,
     /// How the module answers what its regions are.
     listing: Listing,
+    /// The regions it says it could not bring back, each with the reason.
+    refused: Vec<(RegionName, String)>,
     /// Layers `held` fails for, as an ask that fails does, whether or not the
     /// module has them.
     held_fails: BTreeSet<MemoryLayerName>,
@@ -880,6 +883,10 @@ impl Memory for FakeMemory {
                 .map(|(region, (_, own))| (region.clone(), own.clone()))
                 .collect(),
         ))
+    }
+
+    fn refused(&self) -> anyhow::Result<Vec<(RegionName, String)>> {
+        Ok(self.0.lock().unwrap().refused.clone())
     }
 
     fn held(&self, layer: &MemoryLayerName) -> anyhow::Result<u64> {

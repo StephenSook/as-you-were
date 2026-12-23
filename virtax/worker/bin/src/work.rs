@@ -1164,6 +1164,12 @@ struct Shared<C, P> {
     /// When each machine's refused forgets were last tried.
     refused_tried: Mutex<BTreeMap<MachineId, Instant>>,
     steps: Arc<dyn durable::Steps>,
+    /// Where the machines that are to go on without a start have their files,
+    /// on a host whose machines outlive its Linux.
+    raised: Option<raised::Records>,
+    /// The machines that ended with the Linux before and were neither started
+    /// nor given up since.
+    ended: Mutex<BTreeMap<MachineId, again::Ended>>,
     /// held.json, written one state at a time, the newest last.
     held_file: Arc<durable::Kept>,
     /// The record of the regions left over, written as held.json is.
@@ -1220,6 +1226,8 @@ pub struct Worker<C, P> {
     /// at every pass, and until then no machine without a vmm known here is
     /// started.
     unanswered: BTreeSet<PathBuf>,
+    raised: raised::Raised,
+    before: again::Before,
     /// The nets of the machines found running at start, whose taps take this
     /// worker's program once the first pass has applied the routes.
     found_running: Option<Vec<(MachineId, Vec<crate::state::Net>)>>,
@@ -2758,6 +2766,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let held_path = parts.paths.held.clone();
         let kept_deleting = deleting::kept(&deleting::path(&parts.paths.held));
         let mut held = Held::load(&parts.paths.held)?;
+        let raised = raised::Raised::of(&held);
         let took_up = held.take_up(parts.memory.as_ref());
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
@@ -2832,6 +2841,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 forgets: Mutex::new(left_over::Forgets::default()),
                 refused_tried: Mutex::new(BTreeMap::new()),
                 steps: Arc::new(durable::Disk),
+                raised: None,
+                ended: Mutex::default(),
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
                     "the regions left over",
@@ -2864,6 +2875,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             absent: None,
             woken,
             unanswered: BTreeSet::new(),
+            raised,
+            before: again::Before::default(),
             found_running: Some(Vec::new()),
             copies: BTreeMap::new(),
             send_again: BTreeMap::new(),
@@ -2951,6 +2964,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         runs::kept_at(&runs, runs::path(&self.shared_mut().parts.paths.held));
         runs::written_with(&runs, Arc::clone(&self.shared_mut().steps));
         self.shared_mut().runs = runs;
+        self
+    }
+
+    /// Has the machines with a file there taken back as they are, or not
+    /// started: see [`raised`].
+    #[must_use]
+    pub fn with_raised(mut self, records: Option<raised::Records>) -> Self {
+        self.shared_mut().raised = records;
         self
     }
 
@@ -3071,7 +3092,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         std::fs::create_dir_all(&self.shared.parts.paths.vmms)?;
         sweep_fetching(&self.shared.parts.processes.assets());
         self.inventory().await?;
-        if self.unanswered.is_empty() {
+        // The first pass looks at the machines that have a file first.
+        if self.unanswered.is_empty() && self.shared.raised.is_none() {
             runs::ready(&self.shared.runs);
         }
         self.asked = self
@@ -3698,6 +3720,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     async fn take_in(&mut self, socket: PathBuf) {
         let mut orders = crate::vmm::orders(&socket);
         match holding(&mut orders).await {
+            Ok(Holding::Nothing) if self.shared.brings_back_at(&socket) => {
+                tracing::info!(socket = %socket.display(), "found a vmm a machine is about to be brought back in: it is left alone and looked at again");
+                self.raised.awaited.insert(socket, None);
+            }
+            Ok(Holding::Machine(id, Phase::Stopped, _, _, _, _, true))
+                if self.shared.not_started(&id).is_some() =>
+            {
+                tracing::info!(%id, socket = %socket.display(), "found a vmm in which the machine is being brought back: it is left alone and looked at again");
+                self.raised.awaited.insert(socket, Some(id));
+            }
             Ok(Holding::Nothing) => {
                 tracing::info!(socket = %socket.display(), "found a spare vmm");
                 self.shared.attach_vmm_telemetry(&socket, orders);
@@ -4133,6 +4165,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         for socket in std::mem::take(&mut self.unanswered) {
             self.take_in(socket).await;
         }
+        self.take_back().await;
         if self.unanswered.is_empty() {
             runs::ready(&self.shared.runs);
         }
@@ -4232,6 +4265,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .cloned()
             .collect();
         for id in ids {
+            if let Some(why) = self.raised.alone.get(&id) {
+                for asking in self.asks.remove(&id).into_iter().flatten() {
+                    let _ = asking.answer.send(Err(why.clone()));
+                }
+                continue;
+            }
             if let Some(slot) = self.slots.get(&id)
                 && slot.busy.is_some()
                 && state
@@ -4337,7 +4376,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     /// The disks of every machine this worker has or works on, as the state
-    /// lists them and as their vmms hold them.
+    /// lists them and as their vmms hold them, and those of the machines it
+    /// leaves alone.
     fn in_use(&self, state: &State) -> BTreeSet<VolumeName> {
         self.slots
             .iter()
@@ -4351,6 +4391,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     .chain(slot.seen.iter().flat_map(|seen| &seen.has.blocks))
                     .map(|disk| disk.volume.clone())
             })
+            .chain(
+                self.raised
+                    .alone
+                    .keys()
+                    .filter_map(|id| state.machines.get(id))
+                    .flat_map(|machine| machine.disks.iter().map(|disk| disk.volume.clone())),
+            )
             .collect()
     }
 
@@ -8669,6 +8716,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         keeping: durable::Keeping,
         window: &mut Option<durable::Window>,
     ) -> anyhow::Result<()> {
+        let standing = match wanted.arriving.is_some() {
+            true => self.shared.not_started(id),
+            false => self.shared.not_from_disks(id),
+        };
+        if let Some(why) = standing {
+            bail!("{why}");
+        }
         if let Some(unopened) = lock(&self.shared.unopened).get(id) {
             let why = match unopened {
                 Unopened::GivingUp(why) | Unopened::Given { why, .. } => why.clone(),
@@ -8790,6 +8844,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 }
             }
             return Err(error);
+        }
+        // The disks are open, so this worker's view follows the cluster now:
+        // what it lacked when this start began is in it.
+        if adopted.is_none()
+            && let Some(why) = self.shared.not_from_disks(id)
+        {
+            bail!("{why}");
         }
         for disk in &wanted.disks {
             if let Some(live) = state
@@ -11601,6 +11662,7 @@ fn assets(boot: &Boot) -> Option<vmm::Assets> {
 #[cfg(test)]
 mod tests;
 
+mod again;
 mod alter;
 mod built;
 mod deleting;
@@ -11611,6 +11673,7 @@ mod guard;
 mod laying;
 mod left_over;
 mod module_calls;
+pub(crate) mod raised;
 mod redirect;
 pub mod runs;
 mod stopping;
