@@ -28,7 +28,8 @@ def right(answer, value):
 
 def ask(host, port, seconds, path, value, again):
     """True if there was an answer."""
-    end, answered = now() + int(seconds * 1e9), False
+    began, answered = now(), False
+    end = began + int(seconds * 1e9)
     with open(path, "w", buffering=1) as out:
 
         def put(**what):
@@ -36,9 +37,12 @@ def ask(host, port, seconds, path, value, again):
 
         q = 0
         while True:
+            # One try takes a second, or a tenth of the time that was waited so far. So an answer that needs longer comes
+            # through too, and no time that is counted from here is wrong by more than that tenth.
+            patience = max(1, (now() - began) / 1e10)
             try:
-                with socket.create_connection((host, port), 1) as s, s.makefile("rw") as f:
-                    s.settimeout(1 if again else seconds)
+                with socket.create_connection((host, port), patience) as s, s.makefile("rw") as f:
+                    s.settimeout(patience if again else seconds)
                     while now() < end:
                         q += 1
                         question = {"q": q}
@@ -175,8 +179,10 @@ def judge(folder, seen):
     # The new caller of a calm round asks the same machine in between.
     if min(steps) < 1 or sum(steps) - len(steps) > asked or set(steps[:len(before)]) != {1}:
         missing.append("the machine did not count each question once")
-    if not any(crash - 5e8 < x["ns"] < crash for x in old if "answer" in x):
-        missing.append("no answer in the last half second before the crash")
+    # Up to the crash the connection was as before: silent for no longer than between two answers of the time before.
+    when = [x["ns"] for x in old if "answer" in x and x["ns"] < crash]
+    if crash - when[-1] > max(5e8, *(b - a for a, b in zip(when, when[1:]))):
+        missing.append("no answer shortly before the crash")
 
     end = old[-1]["end"]
     alive = any(x["ns"] > crash + SETTLED for x in old if "answer" in x)

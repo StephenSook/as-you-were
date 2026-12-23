@@ -203,7 +203,7 @@ PY
   said=${said%%$'\n'*}
   if [ "$code" = 2 ] && [[ $said == "INCOMPLETE $1: $3"* && $said != *'; '* ]]; then ok "$2"; else no "$2: $code, $said"; fi
 }
-spoil quiet 'no answers in the last second before the crash' 'no answer in the last half second' \
+spoil quiet 'no answers in the last second before the crash' 'no answer shortly before the crash' \
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
 spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'

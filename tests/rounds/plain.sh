@@ -98,10 +98,10 @@ run() {
   why='the machine did not go on answering before the crash'
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up"
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 40
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" "$up" 40
   why=
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
