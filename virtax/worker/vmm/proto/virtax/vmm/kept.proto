@@ -161,11 +161,15 @@ message Disk {
   uint32 slot = 1;
   // What its storage server offered.
   uint64 features = 2;
-  // The storage server's table of the requests it has in flight; none before
-  // the machine started the disk.
+  // The storage server's table of the requests it has in flight; none when it
+  // gives none.
   Table table = 3;
   // Why the disk could not go on, should the vmm end now; empty when it could.
   string lack = 4;
+  // The machine reset the disk since a queue ran with `table`: nothing in it
+  // counts. It is given back all the same, with no request marked, as the
+  // storage server makes no new one after a crash before it has it.
+  bool spent = 5;
 }
 
 message Table {
