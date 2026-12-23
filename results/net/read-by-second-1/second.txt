@@ -1,0 +1,5 @@
+cards eth0 eth1
+{"counted":{"broken":0,"not_a_machines":349,"other_kinds":1,"over":0,"put":3572,"refused":0,"why":null},"nat":"/root/known.json","us":94414}
+0
+{"opened":{"broken":0,"not_a_machines":3918,"other_kinds":0,"over":0,"put":4,"refused":0,"why":null},"put":"/root/known.json","steps_us":[["silent",38443],["cards named",34760],["host and namespace",135663],["connections of machines to the outside",32014],["taps, programs and tables",3497631],["cards up",12904],["heard again",2522],["worker: opened",3424283],["worker: taps",32015],["worker: routes, and closed",8356],["worker: tables",4850],["ingress: opened",3494285],["ingress: taps",0],["ingress: routes, and closed",1798],["ingress: tables",77]],"taps":2,"us":3754030}
+exit 0

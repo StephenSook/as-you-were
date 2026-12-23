@@ -1,0 +1,2 @@
+{"opened":{"broken":0,"not_a_machines":21,"other_kinds":0,"over":0,"put":4,"refused":0,"why":null},"put":"/root/known.json","steps_us":[["silent",5195],["cards named",23742],["host and namespace",221863],["connections of machines to the outside",24123],["taps, programs and tables",2639651],["cards up",4692],["heard again",1989],["worker: opened",2501029],["worker: taps",26166],["worker: routes, and closed",10304],["worker: tables",10645],["ingress: opened",2637099],["ingress: taps",0],["ingress: routes, and closed",1910],["ingress: tables",80]],"taps":2,"us":2921913}
+exit 0

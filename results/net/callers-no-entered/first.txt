@@ -1,0 +1,6 @@
+ended the monitor of virtax-xac7e4fa
+cable virtax-xac7e4fa
+index of virtax-xac7e4fa: 7
+{"taken":"/root/known.json","taps":2,"us":359218}
+PLANTED: these maps are not read: VIRTAX_ENTERED
+[[{"name":"VIRTAX_FLOWS","id":43,"key":16,"value":4,"most":262144},{"name":"VIRTAX_ANSWERS","id":51,"key":16,"value":8,"most":262144},{"name":"VIRTAX_OPENED","id":32,"key":16,"value":8,"most":262144},{"name":"VIRTAX_LEFT","id":58,"key":16,"value":16,"most":65536}],[{"name":"VIRTAX_FLOWS","id":63,"key":16,"value":4,"most":262144}]]
