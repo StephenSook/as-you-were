@@ -7,6 +7,8 @@ import threading
 STARTUP = 600
 RECOVERY = 120
 SHUTDOWN = 30
+# A whole crash round. One reply alone may take the recovery time, so a round has to take longer.
+ROUND = 300
 
 
 def bounded(argv, timeout=RECOVERY):
@@ -52,7 +54,7 @@ def startup():
 
 
 def recovery():
-    return deadline("recovery", RECOVERY)
+    return deadline("recovery", ROUND)
 
 
 @contextmanager

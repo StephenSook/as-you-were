@@ -1,5 +1,4 @@
 """Seeded external faults. A marker from an earlier boot cannot count."""
-from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import os
 import json
@@ -8,9 +7,9 @@ import random
 import re
 
 if __package__:
-    from .witness import BOOT, clock, unique_fields
+    from .witness import BOOT, Missing, clock, unique_fields
 else:
-    from witness import BOOT, clock, unique_fields
+    from witness import BOOT, Missing, clock, unique_fields
 
 HERE = Path(__file__).resolve().parent
 
@@ -111,27 +110,30 @@ def crash_matches(console, marker):
             (len(hits) == 3 and marker.startswith(hits[0])))
 
 
+def second_look(rig, w, talk):
+    """A request on its way is given up early for one reason only: the guest has started anew."""
+    while talk.join(1) or talk.is_alive():
+        try:
+            found = rig.inspection(5)
+        except (OSError, ValueError, Missing):
+            found = None  # Nothing answers yet, or the guest still waits on the old connection.
+        if found and found["boot"] != w.identity["boot"]:
+            w.over.set()
+            return found
+    return None
+
+
 def random_panic(rig, w, prior, ident):
+    """Crash the server while numbered requests run. Returns the look that showed a new start."""
     print("planted crash on the isolated QEMU server", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
     w.mark("dispatch", dict(event_id=ident, offset=offset, server=int(rig.number)))
     at = clock()
-    # Keep requests in flight while the separate control connection dispatches.
-    # Do not retry an unanswered message or replace the TCP connection.
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        dispatch = pool.submit(rig.call, "crash", "--restart", "2", timeout=30)
-        for _ in range(64):
-            if dispatch.done():
-                break
-            try:
-                w.exchange("work" if w.first == "caller" else "pulse")
-                if w.first == "guest":
-                    w.exchange("arm")
-            except (ConnectionError, TimeoutError) as exc:
-                w.mark("traffic_stopped", {"reason": type(exc).__name__})
-                break
+    # The control connection is another one. No unanswered message is sent again and no
+    # connection of the witness is replaced.
+    with w.traffic() as talk:
         try:
-            reply = dispatch.result()
+            reply = rig.call("crash", "--restart", "2", timeout=30)
         except RuntimeError:
             # Older drivers wait for a panic banner even after a direct jump.
             fresh = rig.call("console", "--from", str(offset), timeout=10)
@@ -141,6 +143,12 @@ def random_panic(rig, w, prior, ident):
                 raise
             reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\n"
                      "planted=sysrq\nclock_source=dispatch\n")
+        w.enough.set()
+        crashed(rig, w, prior, ident, offset, at, reply)
+        return second_look(rig, w, talk)
+
+
+def crashed(rig, w, prior, ident, offset, at, reply):
     fields = dict(s.split("=", 1) for s in reply.splitlines() if "=" in s)
     start = int(fields["console_from"])
     asked = int(fields["asked_ns"])

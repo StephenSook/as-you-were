@@ -3,7 +3,7 @@
 In work. What this does not do, and what it costs.
 
 - A continuous guest without a crash is a control only. The witness checks an honest guest from outside. A party that controls the guest or can rewrite all caller files is outside this test.
-- The Linux test harness needs private storage with user extended attributes, process file descriptors and permission to create a network namespace. Setup allows 600 seconds, recovery 120 and shutdown 30. An unverified resource stays in the journal. <!-- not a result: configured deadlines -->
+- The Linux test harness needs private storage with user extended attributes, process file descriptors and permission to create a network namespace. Setup allows 600 seconds, a whole crash round 300 and shutdown 30. A request that is on its way when the server dies gets 120 seconds. It is given up earlier only for a reset of the connection or for a second look, over a new connection, that shows a new start of the guest. An unverified resource stays in the journal. <!-- not a result: configured deadlines -->
 - Archived control dates are the commit times. The caller's relative times come from the raw clock. A failed recovery has no pause duration. Only excerpts remain for older controls. New rounds scan the fresh console even after an error and count platform faults as INVALID. The archive lacks a server CPU reading and image hashes.
 - The seeded rounds cover one isolated QEMU server. A planted panic on plain virtax is a negative control. Cluster, database and physical recovery need separate evidence.
 - The caller uses `vx port` and a second TCP connection opened by the guest. `vx host` connections on ports 80, 443 and 53 end in the ingress process and cannot survive its loss.

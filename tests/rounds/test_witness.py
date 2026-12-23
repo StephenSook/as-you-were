@@ -11,30 +11,6 @@ import pytest
 from witness import Witness, replay
 
 
-@pytest.fixture
-def service(tmp_path):
-    children = []
-
-    def start():
-        child = subprocess.Popen(
-            [sys.executable, str(Path(__file__).with_name("work.py")), "0"],
-            cwd=tmp_path, stdout=subprocess.PIPE,
-            env={"PATH": os.environ["PATH"]},
-        )
-        children.append(child)
-        with selectors.DefaultSelector() as ready:
-            ready.register(child.stdout, selectors.EVENT_READ)
-            assert ready.select(5)
-        return f"localhost:{int(child.stdout.readline())}"
-
-    try:
-        yield start
-    finally:
-        for child in children:
-            child.terminate()
-            child.wait(timeout=5)
-
-
 @pytest.mark.parametrize("first", ["guest", "caller"])
 def test_identity(service, tmp_path, first, monkeypatch):
     word = "a value with spaces and $()"

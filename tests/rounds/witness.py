@@ -1,10 +1,12 @@
 """Both original TCP streams. A later inspection can explain failure but cannot repair it."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import socket
+import threading
 import time
 
 if __package__:
@@ -12,6 +14,8 @@ if __package__:
 else:
     from work import advance, sha
 
+# What a request gets that is on its way when the server dies: the whole time for a comeback.
+RECOVERY = 120  # seconds
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -51,15 +55,18 @@ def unique_fields(items):
     return result
 
 
-def packet(sock, deadline):
+def packet(sock, deadline, over=None):
     # A drip feed must not renew the timeout.
     buf = bytearray()
-    for _ in range(2048):
+    while len(buf) < 2048:
         remaining = deadline - time.monotonic()
-        if remaining <= 0:
+        if remaining <= 0 or over and over.is_set():
             raise TimeoutError
-        sock.settimeout(remaining)
-        b = sock.recv(1)
+        sock.settimeout(min(remaining, 0.2))
+        try:
+            b = sock.recv(1)
+        except TimeoutError:
+            continue
         if not b:
             raise ConnectionError
         if b == b"\n":
@@ -165,7 +172,9 @@ class Witness:
         self.session = self.chain = secrets.token_hex(32)
         self.count = self.last_clock = self.events = 0
         self.boundary = False
-        self.interrupted = None
+        self.broken = None
+        self.lock = threading.Lock()
+        self.enough, self.over = threading.Event(), threading.Event()
         self.sock = connect(target, min(timeout, 5))
         self.original = self.sock
         self.reverse = self.peer = None
@@ -200,17 +209,65 @@ class Witness:
             if self.boundary:
                 raise ValueError("duplicate_boundary")
             self.boundary = True
-        self.events += 1
-        row = dict(t_ms=self.elapsed(), server=data.get("server", 0),
-             step=event, count=self.count or None, text=event, file="events.jsonl",
-             line=self.events, kind="witness", data=data)
-        save(self.path / "events.jsonl", row)
-        self.steps.append(row)
+        with self.lock:
+            self.events += 1
+            row = dict(t_ms=self.elapsed(), server=data.get("server", 0),
+                 step=event, count=self.count or None, text=event, file="events.jsonl",
+                 line=self.events, kind="witness", data=data)
+            save(self.path / "events.jsonl", row)
+            self.steps.append(row)
 
-    def exchange(self, op):
+    @contextmanager
+    def traffic(self):
+        """Numbered requests in a thread of their own while the caller ends the server.
+        It lives for as long as a request is on its way. `enough` says that the crash was seen:
+        one more turn has to go through after it. `over` gives up on the one that is on its way:
+        only for a second look that showed a new start."""
+        talk = threading.Thread(target=self.talk, daemon=True)
+        talk.start()
+        try:
+            yield talk
+        except BaseException:
+            self.over.set()
+            raise
+        finally:
+            talk.join()
+
+    def talk(self):
+        begun = len(self.records)
+        reason = "answered"
+        try:
+            for _ in range(64):
+                last = self.enough.is_set()
+                for op in ("pulse", "arm") if self.first == "guest" else ("work",):
+                    self.exchange(op, RECOVERY)
+                if last:
+                    break
+        except TimeoutError as exc:
+            reason = "new_start" if self.over.is_set() else type(exc).__name__
+        except (OSError, ValueError, Missing) as exc:
+            reason = type(exc).__name__
+        # The longest time in which the caller heard nothing, and it may last until now.
+        heard = [answer["t_ms"] for _, answer in self.records[begun - 1:]]
+        if reason != "answered":
+            heard.append(self.elapsed())
+        silence = max((b - a for a, b in zip(heard, heard[1:])), default=0)
+        self.mark("traffic_stopped", dict(reason=reason, silence_ms=silence))
+
+    def exchange(self, op, timeout=None):
+        """A request that got no right answer ends the witness: nothing is asked again."""
+        if self.broken:
+            raise self.broken
+        try:
+            self.ask(op, timeout or self.timeout)
+        except (OSError, ValueError, Missing) as exc:
+            self.broken = exc
+            raise
+
+    def ask(self, op, timeout):
         if self.sock is not self.original or self.reverse is not self.peer:
             raise ValueError("reconnected")
-        end = time.monotonic() + self.timeout
+        end = time.monotonic() + timeout
         count = self.count + 1
         nonce = self.pulse if op == "pulse" else secrets.token_hex(32)
         msg = dict(op=op, count=count, nonce=nonce)
@@ -219,17 +276,13 @@ class Witness:
         chain = advance(self.chain, count, nonce)
         caller["expected_proof"] = sha((self.verifier + chain).encode())
         save(self.path / "caller.jsonl", caller)
-        try:
-            if op != "pulse":
-                self.sock.settimeout(self.timeout)
-                self.sock.sendall(json.dumps(msg).encode() + b"\n")
-                self.reverse.settimeout(self.timeout)
-                self.reverse.sendall(bytes.fromhex(nonce))
-            answer = packet(self.sock, end)
-            reverse = packet(self.reverse, end)
-        except (TimeoutError, ConnectionError) as exc:
-            self.interrupted = type(exc)
-            raise
+        if op != "pulse":
+            self.sock.settimeout(timeout)
+            self.sock.sendall(json.dumps(msg).encode() + b"\n")
+            self.reverse.settimeout(timeout)
+            self.reverse.sendall(bytes.fromhex(nonce))
+        answer = packet(self.sock, end, self.over)
+        reverse = packet(self.reverse, end, self.over)
         if reverse != {"chain": chain, "count": count} or type(reverse["count"]) is not int:
             raise ValueError("reverse_sequence")
         probe = count == 1 or op == "challenge"
@@ -281,13 +334,12 @@ class Witness:
     def check(self, *, diagnostic=None, recovery=False) -> dict:
         result = dict(verdict="INCOMPLETE", reason="missing_boundary")
         try:
-            if self.interrupted is not None:
-                raise self.interrupted()
+            if self.broken:
+                raise self.broken
             if self.boundary:
-                if self.first == "guest":
-                    self.exchange("pulse")
-                self.exchange("challenge")
-                self.exchange("finish")
+                crash = any(e["step"] in ("dispatch", "panic") for e in self.steps)
+                for op in (["pulse"] if self.first == "guest" else []) + ["challenge", "finish"]:
+                    self.exchange(op, RECOVERY if crash else None)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)
                     if stream.recv(1):

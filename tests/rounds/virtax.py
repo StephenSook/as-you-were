@@ -120,8 +120,8 @@ class Rig:
             return None
         return logs.splitlines().count(line) == 1
 
-    def inspection(self):
-        data = inspect(self.target)
+    def inspection(self, timeout=15):
+        data = inspect(self.target, timeout)
         data["printed"] = self.console(data["devices"]["console"])
         return data
 

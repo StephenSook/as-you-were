@@ -16,12 +16,12 @@ if __package__:
     from .faults import BARRIERS, boot, catalog, crash_matches, schedule
     from .judge import judge, read, server_record, totals
     from .virtax import Rig, SERVER, recovery, session, startup
-    from .witness import BOOT, IDENTITY, Missing, progress, replay, save
+    from .witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save
 else:
     from faults import BARRIERS, boot, catalog, crash_matches, schedule
     from judge import judge, read, server_record, totals
     from virtax import Rig, SERVER, recovery, session, startup
-    from witness import BOOT, IDENTITY, Missing, progress, replay, save
+    from witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save
 
 
 def target(rig):
@@ -105,8 +105,7 @@ def run_trial(rig, bound, trial, out):
         elif case == "panic":
             if target(rig) != bound:
                 raise ValueError("server changed before dispatch")
-            BARRIERS["random_panic"](rig, w, prior, ident)
-            diagnostic = rig.inspection
+            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident) or rig.inspection
         elif case != "live":
             raise ValueError("unsupported case")
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
@@ -187,8 +186,10 @@ def coverage(path, trial):
         # A quiet socket gives no reset evidence. Only count the independent
         # console and boot observations in that case, never infer a reset.
         stream = events["stream"]["result"]
+        stopped = events.get("traffic_stopped", {})
         timed_out = (trial["case"] == "panic" and stream == "missing_reply"
-                     and events.get("traffic_stopped", {}).get("reason") == "TimeoutError"
+                     and (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
+                          and stopped.get("silence_ms", RECOVERY * 1000) >= RECOVERY * 1000)
                      and len(caller) == len(guest) + 1)
         if stream != "original_connection_lost" and not timed_out:
             return False

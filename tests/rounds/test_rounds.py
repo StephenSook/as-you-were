@@ -303,3 +303,17 @@ def test_pulse_waited_in_the_buffer(good):
     change(good, "guest.jsonl", late)
     change(good, "events.jsonl", late)
     assert judge(good) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("reason,silence,counts", [
+    ("TimeoutError", 5000, False), ("TimeoutError", 119_999, False),
+    ("TimeoutError", 120_000, True), ("new_start", 5000, True)])
+def test_silence_given_up_too_early(seeded, reason, silence, counts):
+    from run import observed
+    path = seeded / "2-panic"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    def wait(rows):
+        stop = next(e for e in rows if e["step"] == "traffic_stopped")
+        stop["data"].update(reason=reason, silence_ms=silence)
+    change(path, "events.jsonl", wait)
+    assert observed(path, trial) == counts
