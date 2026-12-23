@@ -1,6 +1,7 @@
 const std = @import("std");
 const kernel = @import("kernel.zig");
 const Away = @import("Away.zig");
+const Keep = @import("Keep.zig");
 const Layer = @import("Layer.zig");
 const Memory = @import("Memory.zig");
 const Region = @import("Region.zig");
@@ -10,7 +11,7 @@ pub const panic = std.debug.no_panic;
 comptime {
     _ = @import("control.zig");
     _ = @import("fault.zig");
-    _ = @import("Keep.zig");
+    _ = Keep;
     _ = @import("release.zig");
     _ = @import("storage.zig");
     _ = Memory;
@@ -36,5 +37,6 @@ export fn virtax_host_forget() callconv(.c) void {
     // back.
     Layer.freeGone(Layer.takeGone());
     Away.close();
+    Keep.forgetRefused();
     kernel.lock.release();
 }

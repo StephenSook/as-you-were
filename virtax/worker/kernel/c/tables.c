@@ -163,6 +163,7 @@ void *virtax_keep_open(u32 table, u32 number)
 
 	WRITE_ONCE(slot->sequence, VIRTAX_KEEP_WRITING);
 	smp_wmb();
+	VIRTAX_STEP("entry-begun");
 	memset(&slot->check, 0, tables[table].size - offsetof(struct virtax_keep_slot, check));
 	return slot;
 }
@@ -173,8 +174,10 @@ void virtax_keep_close(u32 table, u32 number)
 	struct virtax_keep_slot *slot = virtax_keep_slot(table, number, sequence & 1);
 
 	slot->check = virtax_keep_slot_check(slot, sequence, tables[table].size);
+	VIRTAX_STEP("entry-filled");
 	/* The last write: from here on the entry says the new. */
 	smp_store_release(&slot->sequence, sequence);
+	VIRTAX_STEP("entry-written");
 }
 
 /* The entry as if it was never written: a damaged one, once whoever needed it is refused. */
@@ -216,6 +219,13 @@ bool virtax_keep_number_shared(u32 table, u32 number)
 {
 	return number && atomic_read(&tables[table].users[number]) > 1;
 }
+
+#ifdef VIRTAX_TEST_HOOKS
+u32 virtax_keep_users(u32 table, u32 number)
+{
+	return atomic_read(&tables[table].users[number]);
+}
+#endif
 
 /*
  * One user of the number less. After the last one no page has a note with it

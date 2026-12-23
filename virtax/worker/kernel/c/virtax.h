@@ -59,6 +59,12 @@ bool virtax_kept_copy(u64 slot, struct page *into);
 bool virtax_fail_writeback(void);
 void virtax_hold_writeback(void);
 bool virtax_refuse_runs_buffer(void);
+void virtax_step(const char *name);
+#ifdef VIRTAX_TEST_HOOKS
+void virtax_stores_look(void (*store_is)(void *context, u32 layer),
+			void (*page_is)(void *context, u32 layer, u64 index, struct page *page), void *context);
+u32 virtax_keep_users(u32 table, u32 number);
+#endif
 void virtax_fault_release(struct vm_fault *vmf);
 u32 virtax_fault_retry(void);
 u32 virtax_fault_nopage(void);
@@ -152,6 +158,7 @@ void virtax_keep_close(u32 table, u32 number);
 const void *virtax_keep_entry(u32 table, u32 number, bool *damaged);
 void virtax_keep_wipe(u32 table, u32 number);
 u64 virtax_keep_named(void);
+void virtax_keep_say_refused(const char *region, const char *own, u32 why);
 bool virtax_keep_find(u32 *layers, u32 *regions, u64 *pages, u32 *refused);
 
 int virtax_pages_init(void);

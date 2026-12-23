@@ -33,6 +33,7 @@ In work. What this does not do, and what it costs.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
 - Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
 - A Linux that starts after a crash finds machines again only when it is the same build of the kernel with the same version of the module, and the region has the same layout. Otherwise it does not use the region and says why. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
-- A machine that has a layer with a lost page, a damaged table entry, a file behind it or a merge in it is not brought back; the module says how many regions it refused.
+- A machine that has a layer with a lost page, a damaged table entry or a file behind it is not brought back; the module names each such region and says why (`Control::refused`). Where a page is lost and nothing says whose it was, no machine is brought back.
+- A merged layer names the layers that its pages came from, at most 228. A merge over more is refused (ENOSPC), and the machine runs on over the layers it has.
 - The tables have room for 1023 regions of machines' memory and 4095 layers.
 - Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.

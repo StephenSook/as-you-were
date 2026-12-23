@@ -8,9 +8,13 @@ set -euo pipefail
 # it.
 #
 # VIRTAX_TRY_KEEP_MIB is the region's size (1024), VIRTAX_TRY_AT_ONCE how many
-# VMs run at the same time (1), VIRTAX_TRY_KEXEC the kexec program.
+# VMs run at the same time (1), VIRTAX_TRY_KEXEC the kexec program,
+# VIRTAX_TRY_WAIT a command that each VM waits for, on a machine that others use.
 #
-# usage: worker/kernel/try/crash KERNEL CASE...
+# CASE@STEP crashes the kernel at that step of the module's (its test hook
+# crash_at: NUMBER or NAME:NUMBER), CASE@A-B at each from A to B, one VM each.
+#
+# usage: worker/kernel/try/crash KERNEL CASE[@STEP]...
 here=$(cd "$(dirname "$0")" && pwd)
 repository=$(cd "$here/../../.." && pwd)
 cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
@@ -56,14 +60,17 @@ mount -t devtmpfs dev /dev
 word() { tr ' ' '\n' </proc/cmdline | sed -n "s/^$1=//p"; }
 part=made
 grep -q after_the_crash /proc/cmdline && part=found
+if [ "$part" = found ]; then
+    VIRTAX_CRASH_CASE=$(word virtax_case) /crash-test --ignored --nocapture --exact before || echo "virtax-try: a failure: before"
+fi
 insmod /virtax_host.ko $(cat /parameters)
 echo "virtax-try: $part: the kept region: $(cat /sys/module/virtax_host/parameters/keep_state)"
 if [ "$part" = made ]; then
-    given=$(tr ' ' '\n' </proc/cmdline | grep -e '^memmap=' -e '^virtax_case=' | tr '\n' ' ')
+    given=$(tr ' ' '\n' </proc/cmdline | grep -e '^memmap=' -e '^virtax_case=' -e '^virtax_crash_at=' | tr '\n' ' ')
     kexec -p -s /second/vmlinuz --initrd=/second/initramfs --append="console=ttyS0 rdinit=/init panic=-1 quiet maxcpus=1 $given after_the_crash" || echo "virtax-try: a failure: no second kernel"
     [ "$(cat /proc/sys/kernel/crash_kexec_post_notifiers 2>/dev/null || cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)" != Y ] || echo "virtax-try: a failure: crash_kexec_post_notifiers is on"
 fi
-VIRTAX_CRASH_CASE=$(word virtax_case) /crash-test --ignored --nocapture --exact "$part" || echo "virtax-try: a failure: $part"
+VIRTAX_CRASH_CASE=$(word virtax_case) VIRTAX_CRASH_AT=$(word virtax_crash_at) /crash-test --ignored --nocapture --exact "$part" || echo "virtax-try: a failure: $part"
 [ "$part" = found ] || echo "virtax-try: a failure: the kernel did not crash"
 rmmod virtax_host || echo "virtax-try: a failure: the module does not unload"
 dmesg | grep -iE "bug:|warning:|oops|call trace" && echo "virtax-try: a failure: the kernel complained"
@@ -86,22 +93,32 @@ echo "virtax-try: the module, built with its test hooks, is sha256 $(sha256sum "
 
 # One case in one VM; says in a line what came of it.
 one() {
-    local case=$1 log=$logs/$1.log
+    local case=${1%@*} at="" log=$logs/${1//[@:]/-}.log
+    [ "$case" = "$1" ] || at=" virtax_crash_at=${1#*@}"
+    [ -z "${VIRTAX_TRY_WAIT:-}" ] || $VIRTAX_TRY_WAIT
     timeout 600 $as_root qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m "$((3072 + keep))" -nodefaults -display none -serial stdio -no-reboot \
         -kernel "$tree/vmlinuz" -initrd "$scratch/initramfs" \
-        -append "console=ttyS0 rdinit=/init panic=-1 quiet crashkernel=512M memmap=128M\$0xb8000000 $region virtax_case=$case" </dev/null 2>&1 |
+        -append "console=ttyS0 rdinit=/init panic=-1 quiet crashkernel=512M memmap=128M\$0xb8000000 $region virtax_case=$case$at" </dev/null 2>&1 |
         tr -d '\r' >"$log" || true
     if grep -q "virtax-try: found: done" "$log" && ! grep -q "a failure" "$log" && grep -q "^virtax-crash: $case: found" "$log"; then
-        echo "virtax-try: $case: $(sed -n "s/^virtax-crash: $case: //p" "$log" | tail -n 1)"
+        echo "virtax-try: $1: $(sed -n "s/^virtax-crash: $case: //p" "$log" | tail -n 1)"
     else
-        echo "virtax-try: $case: FAILED, see $log"
+        echo "virtax-try: $1: FAILED, see $log"
         return 1
     fi
 }
 
+cases=()
+for given in "$@"; do
+    if [[ $given =~ ^(.*)@([0-9]+)-([0-9]+)$ ]]; then
+        for step in $(seq "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"); do cases+=("${BASH_REMATCH[1]}@$step"); done
+    else
+        cases+=("$given")
+    fi
+done
 failed=0
 running=0
-for given in "$@"; do
+for given in "${cases[@]}"; do
     if [ "$running" -ge "$at_once" ]; then
         wait -n || failed=$((failed + 1))
         running=$((running - 1))
@@ -113,5 +130,5 @@ while [ "$running" -gt 0 ]; do
     wait -n || failed=$((failed + 1))
     running=$((running - 1))
 done
-echo "virtax-try: $(($# - failed)) of $# crashes came back as they must"
+echo "virtax-try: $((${#cases[@]} - failed)) of ${#cases[@]} crashes came back as they must"
 [ "$failed" -eq 0 ]

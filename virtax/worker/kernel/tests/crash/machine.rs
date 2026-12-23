@@ -32,7 +32,7 @@ pub(crate) fn bytes(of: &str, index: u64, time: u64) -> Vec<u8> {
 pub(crate) struct Machine {
     pub(crate) region: RegionName,
     pages: u64,
-    memory: Option<Memory>,
+    memory: Memory,
     at: *mut u8,
 }
 
@@ -114,7 +114,7 @@ impl Machine {
         Self {
             region,
             pages,
-            memory: Some(memory),
+            memory,
             at: at.cast(),
         }
     }
@@ -132,13 +132,24 @@ impl Machine {
         unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.page(index), bytes.len()) };
     }
 
-    fn read(&self, index: u64) -> Vec<u8> {
+    pub(crate) fn read(&self, index: u64) -> Vec<u8> {
         let mut bytes = vec![0; PAGE as usize];
         // SAFETY: a whole page of the live mapping.
         unsafe {
             std::ptr::copy_nonoverlapping(self.page(index), bytes.as_mut_ptr(), bytes.len());
         }
         bytes
+    }
+
+    /// Writes the number into the first bytes of the first page.
+    pub(crate) fn write_number(&self, number: u64) {
+        // SAFETY: the start of a page of the live, writable mapping.
+        unsafe { self.page(0).cast::<u64>().write_volatile(number) };
+    }
+
+    pub(crate) fn number(&self) -> u64 {
+        // SAFETY: the start of a page of the live mapping.
+        unsafe { self.page(0).cast::<u64>().read_volatile() }
     }
 
     /// Fails unless the page is as `of` had it the `time`th time.
@@ -160,6 +171,11 @@ impl Machine {
             self.read(index).iter().all(|byte| *byte == 0),
             "page {index} is not zeros"
         );
+    }
+
+    /// Gives `count` pages from `first` on back, as a guest that needs them no more.
+    pub(crate) fn give_back(&self, first: u64, count: u64) {
+        self.memory.release(first, count).expect("the pages go");
     }
 
     /// Sends the first `pages` pages through a pipe, which then holds each of
@@ -186,13 +202,20 @@ impl Machine {
     }
 
     /// Takes the machine out of the module.
-    pub(crate) fn gone(mut self, control: &Control) {
-        // SAFETY: the address and size are those mmap returned.
-        unsafe { libc::munmap(self.at.cast(), (self.pages * PAGE) as usize) };
-        drop(self.memory.take());
+    pub(crate) fn gone(self, control: &Control) {
+        let region = self.region.clone();
+        drop(self);
         control
-            .remove(&self.region)
+            .remove(&region)
             .expect("the module answers")
             .expect("the region goes");
+    }
+}
+
+/// Lets go of the memory; the module keeps the machine.
+impl Drop for Machine {
+    fn drop(&mut self) {
+        // SAFETY: the address and size are those mmap returned, and nothing keeps a pointer into them.
+        unsafe { libc::munmap(self.at.cast(), (self.pages * PAGE) as usize) };
     }
 }

@@ -202,6 +202,8 @@ pub const keep = struct {
     pub const free = virtax_keep_free;
     pub const had = virtax_keep_had;
     pub const lost = virtax_keep_lost;
+    extern fn virtax_keep_say_refused(region: [*]const u8, own: [*]const u8, why: u32) void;
+    pub const sayRefused = virtax_keep_say_refused;
 
     /// The region's tables (c/tables.c): what `zig/tables.zig` writes there
     /// and who has which number.
@@ -256,7 +258,10 @@ pub const fault = struct {
 /// module without them would, unless a test set it.
 pub const hooks = struct {
     extern fn virtax_refuse_runs_buffer() bool;
+    extern fn virtax_step(name: [*:0]const u8) void;
     pub const refuseRunsBuffer = virtax_refuse_runs_buffer;
+    /// Between two writes that a second kernel tells apart: tests stop this one here.
+    pub const step = virtax_step;
 };
 
 pub const away = struct {

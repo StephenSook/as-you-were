@@ -132,6 +132,7 @@ fn mergeLayers(argument: *abi.Merge) c_int {
     merge.region(region, at, argument.count, argument.as) catch |failure| return switch (failure) {
         error.OutOfMemory => -E.NOMEM,
         error.Unreadable => -E.IO,
+        error.TooMany => -E.NOSPC,
     };
     region.describe(&argument.region);
     return done(argument);
@@ -291,6 +292,7 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
     if (command == abi.control.written) return writtenPages(@ptrCast(@alignCast(argument)));
     if (command == abi.control.holds) return holdsLayer(@ptrCast(@alignCast(argument)));
     if (command == abi.control.regions) return listRegions(@ptrCast(@alignCast(argument)));
+    if (command == abi.control.refused) return Keep.listRefused(@ptrCast(@alignCast(argument)));
     kernel.lock.hold();
     const answer = switch (command) {
         abi.control.import => importLayer(@ptrCast(@alignCast(argument))),

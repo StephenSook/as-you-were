@@ -1,10 +1,12 @@
 //! What a second kernel finds in the kept region after the first one crashed:
 //! `made` makes the machines of one case and crashes the kernel; `found`, in the
-//! kernel that starts then, says whether they are there as they were. try/crash
-//! runs one case in one VM; VIRTAX_CRASH_CASE names it.
+//! kernel that starts then, says whether they are there as they were. `before`
+//! is run there before the module is loaded. try/crash runs one case in one VM; VIRTAX_CRASH_CASE names it.
 
 mod cases;
+mod harm;
 mod machine;
+mod steps;
 
 fn case() -> cases::Case {
     let name = std::env::var("VIRTAX_CRASH_CASE").expect("try/crash names the case");
@@ -21,7 +23,15 @@ fn made() {
     // What a case gives back stays open: its memory is taken and mapped, as a vmm has it.
     let _open = (case.made)();
     println!("virtax-try: {} is made", case.name);
+    // SAFETY: waits until the console has all of it; the crash would cut it off.
+    unsafe { libc::tcdrain(libc::STDOUT_FILENO) };
     std::fs::write("/proc/sysrq-trigger", "c").expect("the kernel can be crashed");
+}
+
+#[test]
+#[ignore = "needs the kernel that starts after `made` (try/crash)"]
+fn before() {
+    (case().before)();
 }
 
 #[test]

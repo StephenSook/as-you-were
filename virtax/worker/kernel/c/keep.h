@@ -205,4 +205,11 @@ void *virtax_keep_room(u64 *size);
 void virtax_keep_tables_begin(void *at);
 void virtax_keep_tables_end(void);
 
+/* Between two writes that a second kernel tells apart: where the module's tests stop this one. */
+#ifdef VIRTAX_TEST_HOOKS
+#define VIRTAX_STEP(name) virtax_step(name)
+#else
+#define VIRTAX_STEP(name) ((void)0)
+#endif
+
 #endif

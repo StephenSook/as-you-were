@@ -147,6 +147,17 @@ impl Drop for Opened {
         let Ok(now) = self.control.held() else {
             return;
         };
+        // Without a kept region, or without the module's test hooks, nothing answers.
+        if let Ok(differences) =
+            std::fs::read_to_string("/sys/module/virtax_host/parameters/keep_check")
+        {
+            assert_eq!(
+                differences.trim(),
+                "0",
+                "the kept region's notes and tables say what its layers have"
+            );
+            println!("virtax-try: the kept region's notes and tables agree with its layers");
+        }
         let was = before.held;
         if (now.regions, now.layers, now.put_away, now.room)
             != (was.regions, was.layers, was.put_away, was.room)
