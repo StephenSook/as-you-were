@@ -32,7 +32,8 @@
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already; without it zig has to be on the PATH.
-# REGION is the size of the kept region in GiB (1).
+# REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
+# then stands between the memory and the second network card and the drive.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -91,7 +92,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   local more boot
   truncate -s 1G "$work/drive.img"
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
-  more="-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
+  more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
@@ -221,7 +222,7 @@ finish() { # what ran, and the hashes of everything that is kept
   local tree
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, a kept region of $region GiB"; } > "$out/where.txt"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
   server down "$n"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
   mv "$work/sums" "$out/SHA256SUMS"

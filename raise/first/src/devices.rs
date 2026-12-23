@@ -104,14 +104,17 @@ pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
                 .map_err(|error| format!("{}: {error}", path.display()))
         };
         let kind = hex("class")? >> 8;
+        let driver = fs::read_link(folder.join("driver"))
+            .ok()
+            .and_then(|to| Some(to.file_name()?.to_string_lossy().into_owned()));
+        let group = fs::read_to_string(folder.join("iommu_group/type"));
         let card = Card {
             at: folder.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             id: format!("{:04x}:{:04x}", hex("vendor")?, hex("device")?),
-            driver: fs::read_link(folder.join("driver"))
-                .ok()
-                .and_then(|to| Some(to.file_name()?.to_string_lossy().into_owned())),
             remote: folder.join("infiniband").exists(),
-            held: fs::read_to_string(folder.join("iommu_group/type")).is_ok_and(|kind| kind.starts_with("DMA")),
+            // The computer below writes for a virtio card, usually past these tables.
+            held: group.is_ok_and(|kind| kind.starts_with("DMA")) && driver.as_deref() != Some("virtio-pci"),
+            driver,
             folder: folder.clone(),
         };
         let may_write = card.command().map_err(|error| failed(&folder, error))? & MAY_WRITE != 0;
@@ -236,15 +239,20 @@ mod tests {
         bus.card("0000:00:14.3", "0x060100", None, 15);
         bus.card("0000:08:00.0", "0x130000", None, 2);
         bus.card("0000:03:00.0", "0x010802", Some("nvme"), 6);
-        for (at, kind) in [("0000:01:00.0", "DMA-FQ\n"), ("0000:02:00.0", "identity\n")] {
-            let group = bus.card(at, "0x020000", Some("ice"), 6).join("iommu_group");
+        for (at, driver, kind) in [
+            ("0000:01:00.0", "ice", "DMA-FQ\n"),
+            ("0000:02:00.0", "ice", "identity\n"),
+            ("0000:04:00.0", "virtio-pci", "DMA\n"),
+        ] {
+            let group = bus.card(at, "0x020000", Some(driver), 6).join("iommu_group");
             fs::create_dir(&group).expect("group");
             fs::write(group.join("type"), kind).expect("type");
         }
         let cards = writers(&bus.0).expect("a list");
         assert_eq!(
             list(&cards),
-            "0000:01:00.0 8086:159b ice held\n0000:02:00.0 8086:159b ice free\n0000:03:00.0 8086:159b nvme free\n"
+            "0000:01:00.0 8086:159b ice held\n0000:02:00.0 8086:159b ice free\n0000:03:00.0 8086:159b nvme free\n\
+             0000:04:00.0 8086:159b virtio-pci free\n"
         );
         assert_eq!(cards.iter().find_map(Card::unknown), None);
     }
