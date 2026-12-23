@@ -1,0 +1,21 @@
+name: timed
+on:
+  push:
+    branches: ['timed/**']
+permissions:
+  contents: read
+jobs:
+  timed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        test:
+          - two_workers::a_disk_moved_while_its_destination_decides_from_before_each_switch_keeps_the_record_whole
+          - two_workers::a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes
+          - two_workers::a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held
+          - last::a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash tests/ci/timed.sh ${{ matrix.test }}
