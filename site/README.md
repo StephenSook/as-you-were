@@ -1,0 +1,37 @@
+# The page
+
+A static page that shows one recorded run: the servers fall at the run's times, their memory stays lit, the caller's count goes on.
+Every number on it comes from a run folder under `results/`. No number is typed in.
+
+## Commands
+
+Node 22.18 or newer.
+
+| Command | What it does |
+|---|---|
+| `npm ci` | installs the pinned tools |
+| `npm run build` | reads `../results/run-*`, writes `public/data/`, builds `dist/`. Stops when a run folder cannot be trusted or when there is none |
+| `npm run publish-check` | stops when `dist/` holds sample data. Run it before every publish |
+| `npm run build:sample` | the same build from the made-up folders in `tests/rounds/`. The page then says "Sample data. Not a run." in large letters |
+| `npm test` | all tests. The page tests build the sample page first. `npm test -- tokens` runs one group |
+| `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
+
+## What the build reads from a run folder
+
+Only `readRaw` in `scripts/build-run.ts` knows these names.
+
+| File | What is read |
+|---|---|
+| `meta.json` | `run_id` (the folder's name), `commit`, `date_utc`, `servers`, `real`, `virtax`, `clock` (must be `caller`), `sample` |
+| `verdict.json` | `python` and `go`, both must be `PASS` |
+| `events.jsonl` | per line `t_ms`, `server`, `step`, `count`, `text`, `file`, `line`, `kind` |
+| `count.csv` | `time,count` rows on the caller's clock. A row without a count is a moment without an answer |
+| `SHA256SUMS` | every other file of the folder must match its line |
+| the file that an event names | its line `line` must hold the event's `text` |
+
+A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the count is silent without a panic, or the count after the pause is not the count before it plus 1.
+
+## Fonts and tools
+
+- Anybody, Instrument Sans and Martian Mono are in `public/fonts/`, each with its SIL Open Font License 1.1 text beside it. They are the Latin cuts of the Fontsource packages, version 5.3.1.
+- GSAP 3.15.1 is pinned for the entrance of the page. It comes under its makers' own no-charge licence (gsap.com/standard-license), not under Apache-2.0.
