@@ -7,9 +7,9 @@ use virtax_machine::{Bytes, HostFile};
 
 use crate::abi::{self, Plain};
 use crate::failures::{
-    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerInUse,
-    LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchRegion, NotShared, NotTogether,
-    RegionInUse, RemoveFailure, Unencodable, WriteFailure, unknown,
+    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, KeepFull, LayerExists,
+    LayerInUse, LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchRegion, NotShared,
+    NotTogether, RegionInUse, RemoveFailure, Unencodable, WriteFailure, unknown,
 };
 use crate::names::{MemoryLayerName, MemoryName, RegionName, decoded};
 use crate::pages::{Pages, counted, listed};
@@ -95,6 +95,10 @@ impl Control {
             })),
             abi::LAYER_EXISTS => Err(CreateFailure::LayerExists(LayerExists {
                 layer: own.clone(),
+            })),
+            abi::KEEP_FULL => Err(CreateFailure::KeepFull(KeepFull {
+                needs: size,
+                free: Bytes(argument.region.size),
             })),
             other => return Err(unknown(other).into()),
         })
@@ -525,6 +529,37 @@ impl Control {
             regions: argument.regions,
         })
     }
+
+    /// What the kept region has, that machines' pages come from so that a
+    /// second kernel finds them; a module that keeps nothing says so
+    /// (`armed`). One of ABI 2 or before does not know the question (ENOTTY).
+    pub fn keep_status(&self) -> io::Result<KeepStatus> {
+        let mut argument = abi::KeepStatus::zeroed();
+        // SAFETY: the argument is the struct this ioctl takes, and lives through the call.
+        unsafe { abi::keep_status(self.0.as_raw_fd(), &mut *argument) }?;
+        Ok(KeepStatus {
+            armed: argument.armed != 0,
+            size: Bytes(argument.size),
+            free: Bytes(argument.free),
+            layers: argument.layers,
+            regions: argument.regions,
+            pages: Bytes(argument.pages),
+        })
+    }
+}
+
+/// The kept region: whether there is one, its bytes, those of the pages it
+/// can give out now, the layers and regions whose pages come from it, and the
+/// bytes of all the pages it gives out. Those are the memory for machines:
+/// the kernel does not count them in MemTotal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeepStatus {
+    pub armed: bool,
+    pub size: Bytes,
+    pub free: Bytes,
+    pub layers: u64,
+    pub regions: u64,
+    pub pages: Bytes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

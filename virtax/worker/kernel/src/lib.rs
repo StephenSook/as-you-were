@@ -13,11 +13,11 @@ use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::Path;
 
-pub use control::{Control, Held, Keeping, Listed, Told};
+pub use control::{Control, Held, KeepStatus, Keeping, Listed, Told};
 pub use failures::{
-    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerInUse,
-    LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchMemory, NoSuchRegion, NotShared,
-    NotTogether, OutgoingFailure, RegionInUse, RemoveFailure, Unencodable, WriteFailure,
+    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, KeepFull, LayerExists,
+    LayerInUse, LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchMemory, NoSuchRegion,
+    NotShared, NotTogether, OutgoingFailure, RegionInUse, RemoveFailure, Unencodable, WriteFailure,
 };
 pub use memory::{Memory, Sealed};
 pub use names::{BadName, MemoryLayerName, MemoryName, RegionName};
@@ -35,10 +35,11 @@ const COPIES_OUTSIDE_LOCKS: &str = "/sys/module/virtax_host/parameters/copies_ou
 pub const ABI_PARAMETER: &str = "/sys/module/virtax_host/parameters/abi";
 const MODULE: &str = "/sys/module/virtax_host";
 
-/// The numbers of the module's ABI this build can use: 2, and 1, which has
-/// no regions listing ([`Control::regions`] says None) and lays past keep
+/// The numbers of the module's ABI this build can use: 3; 2, which knows of
+/// no kept region ([`Control::keep_status`] fails); and 1, which has no
+/// regions listing either ([`Control::regions`] says None) and lays past keep
 /// with no bound (no [`NoRoom`]).
-pub const KNOWN_ABIS: &[u32] = &[1, abi::VERSION];
+pub const KNOWN_ABIS: &[u32] = &[1, 2, abi::VERSION];
 
 /// The number of the ABI the loaded host module speaks, from its parameter
 /// `abi`; None when no host module is loaded. A module from before it said
@@ -212,6 +213,10 @@ mod tests {
                 "write",
                 nix::request_code_readwrite!(b'x', 15, size_of::<abi::Write>()),
             ),
+            (
+                "keep status",
+                nix::request_code_readwrite!(b'x', 17, size_of::<abi::KeepStatus>()),
+            ),
         ];
         let missing: Vec<_> = commands
             .iter()
@@ -249,6 +254,7 @@ mod tests {
         assert_eq!(size_of::<abi::Forget>(), 64 + 8);
         assert_eq!(size_of::<abi::PutAway>(), 4096 + 32);
         assert_eq!(size_of::<abi::Held>(), 40);
+        assert_eq!(size_of::<abi::KeepStatus>(), 48);
         assert_eq!(size_of::<abi::Open>(), 64 + 16);
         assert_eq!(size_of::<abi::Runs>(), 24);
     }

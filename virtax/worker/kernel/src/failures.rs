@@ -56,6 +56,15 @@ pub struct NoRoom {
     pub laid: Bytes,
 }
 
+/// The machine's memory is more than what the kept region has free: nothing
+/// of it was made.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the machine's memory is {} bytes and the kept region has {} free", needs.0, free.0)]
+pub struct KeepFull {
+    pub needs: Bytes,
+    pub free: Bytes,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("no such memory")]
 pub struct NoSuchMemory {
@@ -84,6 +93,8 @@ pub enum CreateFailure {
     LayerIncomplete(LayerIncomplete),
     #[error(transparent)]
     LayerExists(LayerExists),
+    #[error(transparent)]
+    KeepFull(KeepFull),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

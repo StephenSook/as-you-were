@@ -28,3 +28,5 @@ In work. One line per belief about virtax, the Linux kernel or the hardware, wit
 - A guest flush alone does not make a buffered log durable. Run `bash tests/rounds/disk.sh plain` on the revision with the control alone to count the missing blocks.
 
 - Only the storage service may replace or truncate files under VIRTAX_KEEP_STORAGE. The monitor must keep their descriptors private and never resize them.
+- KVM gives a guest normal, cached memory from the region, in this Linux and in one started after a crash. Shown false by: `virtax/worker/kernel/try/costs`, figures `guest-fill` and `guest-copy`.
+- Our module goes through no release of virtax yet: `virtax/release/module-passed` has no line for it, and `virtax/release/build` refuses a module without one. Shown false by: a line there whose source is ours.

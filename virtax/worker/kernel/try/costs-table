@@ -1,0 +1,70 @@
+#!/usr/bin/env -S python3 -I
+"""The table of what try/costs measured: for each place, figure and way, the
+middle one of the turns with the least and the most, and how it stands to the
+pages of the kernel. With --facts, one line of JSON each in place of the table,
+as results/ wants them: what COMMIT measured, `worst` the worst turn.
+
+usage: costs-table [--facts COMMIT] LOG
+"""
+
+import json
+import re
+import statistics
+import sys
+
+LINE = re.compile(
+    r"virtax-costs: (?P<where>\S+) (?P<turn>\d+) (?P<way>\S+) (?P<what>\S+) (?P<value>[\d.]+) (?P<unit>\S+)$"
+)
+
+
+def gathered(lines):
+    figures = {}
+    for line in lines:
+        found = LINE.search(line.rstrip())
+        if found:
+            key = (found["where"], found["what"], found["unit"])
+            figures.setdefault(key, {}).setdefault(found["way"], {})[int(found["turn"])] = float(found["value"])
+    return figures
+
+
+def fact(commit, name, value, unit, turns, worst):
+    said = {"id": name, "value": value, "unit": unit, "n": turns, "worst": worst, "commit": commit}
+    print("FACT " + json.dumps(said | {"run": "bash virtax/worker/kernel/try/costs"}))
+
+
+def main():
+    given = sys.argv[1:]
+    commit = None
+    if given[:1] == ["--facts"]:
+        commit = given[1]
+        given = given[2:]
+    (log,) = given
+    with open(log, encoding="utf-8", errors="replace") as lines:
+        figures = gathered(lines)
+    if not figures:
+        sys.exit(f"{log} has no line that try/costs measured")
+    for (where, what, unit), ways in figures.items():
+        stock = ways["kernel"]
+        # A time is worse when it is longer, a rate when it is lower.
+        worst = max if unit.startswith("ns") else min
+        for way, turns in ways.items():
+            if turns.keys() != stock.keys():
+                sys.exit(f"{where} {what}: {way} has turns {sorted(turns)}, the kernel's pages {sorted(stock)}")
+            middle = statistics.median(turns.values())
+            ratio = round(middle / statistics.median(stock.values()), 3)
+            if commit is None:
+                least, most = min(turns.values()), max(turns.values())
+                print(
+                    f"{where:17} {what:20} {way:7} {middle:10.1f} {unit:8} "
+                    f"({least:.1f} to {most:.1f}, {len(turns)} turns)  x{ratio}"
+                )
+                continue
+            name = f"{what}-{way}-{where}"
+            fact(commit, name, middle, unit, len(turns), worst(turns.values()))
+            if way != "kernel":
+                by_turn = [round(turns[turn] / stock[turn], 3) for turn in stock]
+                fact(commit, f"{name}-ratio", ratio, "times the kernel's own pages", len(turns), worst(by_turn))
+
+
+if __name__ == "__main__":
+    main()
