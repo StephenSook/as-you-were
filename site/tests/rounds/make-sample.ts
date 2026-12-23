@@ -21,13 +21,33 @@ export function sums(dir: string): string {
   return [`# ${note}`, ...lines].join('\n') + '\n'
 }
 
+// One question of the caller, and its answer when one came. All times are the caller's.
+export type Asked = { asked: number; t?: number; count: number }
+
+const jsonl = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n'
+
+// What the caller asked, what it got, and the same once more for each tenth of a second: the last number that came in it.
+export function putAnswers(dir: string, rows: Asked[], end: number): void {
+  const heard = rows.filter((row): row is Required<Asked> => row.t !== undefined)
+  writeFileSync(join(dir, 'caller.jsonl'), jsonl(rows.map(({ asked, count }) => ({ sample: true, op: 'work', count, t_ms: asked }))))
+  writeFileSync(join(dir, 'guest.jsonl'), jsonl(heard.map(({ t, count }) => ({ sample: true, op: 'work', count, t_ms: t }))))
+  const tenth = new Map(heard.map(({ t, count }) => [Math.floor(t / 100), count]))
+  const csv = Array.from({ length: Math.floor(end / 100) + 1 }, (_, i) => `${i * 100},${tenth.get(i) ?? ''}`)
+  writeFileSync(join(dir, 'count.csv'), [`# ${note}`, 't_ms,count', ...csv].join('\n') + '\n')
+}
+
+export function getAnswers(dir: string): Asked[] {
+  const read = (name: string) => readFileSync(join(dir, name), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { t_ms: number; count: number })
+  const heard = read('guest.jsonl')
+  return read('caller.jsonl').map(({ t_ms, count }, i) => ({ asked: t_ms, count, ...(heard[i] ? { t: heard[i].t_ms } : {}) }))
+}
+
 function write(root: string, s: Shape): void {
   const dir = join(root, s.id)
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const put = (name: string, text: string) => writeFileSync(join(dir, name), text)
   const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n'
-  const jsonl = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n'
 
   put('meta.json', json({
     sample: true,
@@ -44,29 +64,24 @@ function write(root: string, s: Shape): void {
   put('cases.json', json({ sample: true, note, cases: [{ name: 'crash every server at once', expected: s.control ? 'the machine is gone' : 'the machine goes on' }] }))
   const verdict = s.control ? 'FAIL' : 'PASS'
   put('verdict.json', json({ sample: true, note, python: verdict, go: verdict }))
-  put('guest.jsonl', jsonl([{ sample: true, note, boot_id: 'sample-boot-id', when: 'before' }, { sample: true, note, boot_id: 'sample-boot-id', when: 'after' }]))
 
-  // One reply every 100 ms, none during the pause. The step sizes are fixed so that the folder never changes.
-  const csv = [`# ${note}`, 't_ms,count']
-  const replies: { sample: true; t_ms: number; count: number }[] = []
+  // One answer every 100 ms, none during the pause. The caller asks again at once. The step sizes are fixed so that the
+  // folder never changes.
+  const rows: Asked[] = []
   let count = s.first
   let seed = s.first
   for (let t = 0; t <= s.end; t += 100) {
-    if (t > s.panic && t < s.panic + s.pause) {
-      csv.push(`${t},`)
-      continue
-    }
+    if (t > s.panic && t < s.panic + s.pause) continue
     if (t === s.panic + s.pause) count += 1
     else if (t > 0) {
       seed = (seed * 1103515245 + 12345) % 2147483648
       count += 33 + (seed % 9)
     }
-    csv.push(`${t},${count}`)
-    replies.push({ sample: true, t_ms: t, count })
+    rows.push({ asked: rows.length === 0 ? 0 : rows.at(-1)!.t! + 2, t, count })
   }
-  put('count.csv', csv.join('\n') + '\n')
-  put('caller.jsonl', jsonl(replies))
-  const after = replies.find((r) => r.t_ms === s.panic + s.pause)?.count ?? null
+  if (s.control) rows.push({ asked: rows.at(-1)!.t! + 2, count: count + 1 })
+  putAnswers(dir, rows, s.end)
+  const after = rows.find((row) => row.t === s.panic + s.pause)?.count ?? null
 
   const events: unknown[] = []
   for (let n = 1; n <= s.servers; n++) {

@@ -4,7 +4,7 @@ import type { Run } from '../src/data/run.ts'
 import { headline, label } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
-  id: 'x', commit: '0', date_utc: '2026-12-20', servers: 3, real: false, virtax: true, clock: 'caller', pause_ms: 1, samples: [], sample_lines: [], sample: false,
+  id: 'x', commit: '0', kept: '0', date_utc: '2026-12-20', servers: 3, real: false, virtax: true, clock: 'caller', pause_ms: 1, samples: [], sample_lines: [], silences: [], sample: false,
   events: [{ t_ms: 1, server: 1, step: 'panic', count: null, text: '', file: 'f', line: 1, kind: 'planted crash' }],
   ...parts,
 })

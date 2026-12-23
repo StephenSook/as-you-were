@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Control, Run } from '../src/data/run.ts'
-import { makeSamples, sums } from './rounds/make-sample.ts'
+import { keptIn, readFacts, readRaw, toControl } from '../scripts/build-run.ts'
+import { roadHtml } from '../src/road/road.ts'
+import { span } from '../src/stage/render.ts'
+import { stateAt } from '../src/stage/state.ts'
+import { type Asked, getAnswers, makeSamples, putAnswers, sums } from './rounds/make-sample.ts'
+import { made, putRecorded } from './rounds/recorded.ts'
 
 const site = join(import.meta.dirname, '..')
 const script = join(site, 'scripts', 'build-run.ts')
@@ -50,6 +55,12 @@ function edit(dir: string, name: string, change: (text: string) => string): void
   writeFileSync(join(dir, name), change(readFileSync(join(dir, name), 'utf8')))
 }
 
+// The questions and answers of a folder, changed in all three files that tell of them.
+function answers(dir: string, change: (rows: Asked[]) => Asked[]): void {
+  const end = Number(readFileSync(join(dir, 'count.csv'), 'utf8').trim().split('\n').at(-1)!.split(',')[0])
+  putAnswers(dir, change(getAnswers(dir)), end)
+}
+
 test('the committed sample folders are the generated ones', () => {
   const fresh = mkdtempSync(join(tmpdir(), 'sample-'))
   const ids = makeSamples(fresh)
@@ -87,9 +98,9 @@ test('a run folder becomes one run on one clock', () => {
   expect(gaps.length).toBeGreaterThan(50)
 
   // Each sample knows its line of the raw file.
-  const csv = readFileSync(join(sample, 'count.csv'), 'utf8').split('\n')
+  const raw = readFileSync(join(sample, 'guest.jsonl'), 'utf8').split('\n')
   expect(run.sample_lines.length).toBe(run.samples.length)
-  run.samples.forEach(([t, count], i) => expect(csv[run.sample_lines[i]! - 1]).toBe(`${t},${count}`))
+  run.samples.forEach(([t, count], i) => expect(JSON.parse(raw[run.sample_lines[i]! - 1]!)).toMatchObject({ t_ms: t, count }))
 })
 
 test('a folder that is not a checked run is refused and nothing is written', () => {
@@ -107,20 +118,29 @@ test('a folder that is not a checked run is refused and nothing is written', () 
   expect(JSON.parse(readFileSync(join(out, 'controls.json'), 'utf8'))).toEqual({})
   expect((JSON.parse(readFileSync(join(out, 'run-A-good.json'), 'utf8')) as Run).sample).toBe(false)
 
+  // No answer between two times, and a caller that waits for one.
+  const silent = (rows: Asked[], from: number, to: number): Asked[] =>
+    rows.filter(({ t }) => t! <= from || t! > to).map((row) => (row.t === to + 100 ? { ...row, asked: Math.max(0, from + 2) } : row))
   const faults: [string, RegExp, (dir: string) => void, boolean?][] = [
     ['an empty folder', /empty/, (dir) => { rmSync(dir, { recursive: true }); mkdirSync(dir) }],
-    ['a count that never changes', /never changes/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(\d+),\d+$/gm, '$1,7'))],
+    ['a count that never changes', /never changes/, (dir) => answers(dir, (rows) => rows.map((row) => ({ ...row, count: 7 })))],
     ['a commit that git does not know', /commit/, (dir) => edit(dir, 'meta.json', (t) => t.replace(/"commit":"[0-9a-f]{40}"/, `"commit":"${'0123456789'.repeat(4)}"`))],
     ['a second clock in the events', /clock/, (dir) => edit(dir, 'events.jsonl', (t) => t.replace('"step":"second_linux"', '"clock":"server","step":"second_linux"'))],
     ['another clock for the whole run', /clock/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"clock":"caller"', '"clock":"server"'))],
     ['no verdict', /verdict/, (dir) => rmSync(join(dir, 'verdict.json'))],
     ['one checker that says FAIL', /verdict/, (dir) => edit(dir, 'verdict.json', (t) => t.replace('"go": "PASS"', '"go": "FAIL"'))],
     ['an event whose line does not hold its text', /does not hold/, (dir) => edit(dir, 'console-2.log', (t) => t.replace('Kernel panic', 'Kernel picnic'))],
-    ['a count that goes on with the wrong number', /goes on/, (dir) => edit(dir, 'count.csv', (t) => t.replace('5200,2681', '5200,2682'))],
-    ['a count that goes back in time', /back in time/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^900,/m, '700,'))],
-    ['a silence without a crash', /without a crash/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(8[1-4]00),\d+$/gm, '$1,'))],
-    ['a silence at the end of the run, after a good comeback', /ends in a silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(9[5-9]00|10000),\d+$/gm, '$1,'))],
-    ['no answer at the start of the run', /starts in a silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^0,\d+$/m, '0,'))],
+    ['a count that goes on with the wrong number', /goes on/, (dir) => answers(dir, (rows) => rows.map((row) => (row.t === 5200 ? { ...row, count: row.count + 1 } : row)))],
+    ['a count that goes back', /count goes back at/, (dir) => answers(dir, (rows) => rows.map((row) => (row.t === 900 ? { ...row, count: 1 } : row)))],
+    ['answers that go back in time', /back in time/, (dir) => answers(dir, (rows) => rows.map((row) => (row.t === 900 ? { ...row, asked: 700, t: 700 } : row)))],
+    ['a silence without a crash', /without a crash/, (dir) => answers(dir, (rows) => silent(rows, 8000, 8600))],
+    ['a silence at the end of the run, after a good comeback', /ends in a silence/, (dir) => answers(dir, (rows) => rows.map(({ t, ...row }) => (t! < 9900 ? { ...row, t } : row)).slice(0, -1))],
+    ['no answer at the start of the run', /starts in a silence/, (dir) => answers(dir, (rows) => silent(rows, -100, 600))],
+    ['an answer to another question', /does not answer/, (dir) => edit(dir, 'guest.jsonl', (t) => t.replace('"count":1240', '"count":1241'))],
+    ['a table that says another count than the answers', /count\.csv line 5 says something else/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^200,\d+$/m, '200,1276'))],
+    ['a table that hides an answer', /count\.csv line 5 says something else/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^200,\d+$/m, '200,'))],
+    ['a table that ends before the answers do', /no row for the answers/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^10000,\d+\n/m, ''))],
+    ['checkers that measured another silence', /checkers say.*1300 ms.*1200 ms/, (dir) => edit(dir, 'verdict.json', (t) => t.replace('"go": "PASS"', '"go": "PASS", "silence_ms": 1300'))],
     ['a file changed after the sums were written', /SHA256SUMS/, (dir) => edit(dir, 'console-1.log', (t) => t + 'one more line\n'), true],
     ['a sample among the runs', /sample/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"sample":false', '"sample":true'))],
   ]
@@ -143,6 +163,8 @@ test('a folder that is not a checked run is refused and nothing is written', () 
     ['a fact with more passes than rounds', /has no value of n/, (t) => t.replace('"value":3', '"value":4')],
     ['a fact that points to no line', /points to a line/, (t) => t.replace('verdict.json:4', 'verdict.json:400')],
     ['a fact about a run that is not there', /not among the runs/, (t) => t.replace('"run":"run-A-good"', '"run":"run-Z"')],
+    ['a fact of a run that names no folder', /not the folder of a run/, (t) => t.replace('"run":"run-A-good"', '"run":"bash tests/run.sh"')],
+    ['a longest pause that is shorter than the one of its run', /longest pause was 1100 ms.*1200 ms/, (t) => t.replace('"worst":1200', '"worst":1100')],
     ['a sample fact', /is a sample/, (t) => t.replace('"value":3', '"sample":true,"value":3')],
   ]
   for (const [name, reason, change] of wrong) {
@@ -160,7 +182,7 @@ test('a folder that is not a checked run is refused and nothing is written', () 
 test('two answers in the same millisecond are taken as they came', () => {
   const results = mkdtempSync(join(tmpdir(), 'results-'))
   const out = mkdtempSync(join(tmpdir(), 'data-'))
-  asRun(results, 'run-1', (dir) => edit(dir, 'count.csv', (t) => t.replace(/^900,/m, '800,')))
+  asRun(results, 'run-1', (dir) => answers(dir, (rows) => rows.map((row) => (row.t === 900 ? { ...row, asked: 800, t: 800 } : row))))
   factsFor(results, ['run-1'])
   const made = build('--results', results, '--out', out)
   expect(made.stderr).toBe('')
@@ -172,12 +194,14 @@ test('a run is held to its own pace, and to a panic that was asked for shortly b
   const results = mkdtempSync(join(tmpdir(), 'results-'))
   const out = mkdtempSync(join(tmpdir(), 'data-'))
   const first = (ms: number) => (dir: string) => edit(dir, 'events.jsonl', (t) => t.replace('"t_ms":4003', `"t_ms":${ms}`).replace('"t_ms":4011', `"t_ms":${ms}`).replace('"t_ms":4019', `"t_ms":${ms}`))
-  // A caller that asks every 200 ms has a row without an answer after each answer.
-  const slow = (dir: string) => edit(dir, 'count.csv', (t) => t.replace(/^(\d+)100,\d+$|^(\d*[13579])00,\d+$/gm, (row) => `${row.split(',')[0]},`))
+  // A caller that asks every 200 ms, and one that rests for a while before it asks again.
+  const slow = (dir: string) => answers(dir, (rows) => rows.filter(({ t }) => (t! / 100) % 2 === 0))
+  const rest = (dir: string) => answers(dir, (rows) => rows.filter(({ t }) => t! <= 8000 || t! >= 8900))
   const cases: [string, RegExp | null, (dir: string) => void][] = [
     ['a panic asked for 500 ms before the last answer', null, first(3500)],
     ['a panic asked for 1,100 ms before the last answer', /without a crash/, first(2900)],
     ['an answer every 200 ms', null, slow],
+    ['a caller that asks nothing for 800 ms', null, rest],
   ]
   for (const [name, refusal, change] of cases) {
     rmSync(join(results, 'run-A'), { recursive: true, force: true })
@@ -218,15 +242,19 @@ test('a control that failed is kept with its verdict and its role, apart from th
   const before = bytes(out)
 
   const pass = (name: string) => (dir: string) => edit(dir, 'verdict.json', (t) => t.replace(`"${name}": "FAIL"`, `"${name}": "PASS"`))
-  const answer = (row: string) => (dir: string) => edit(dir, 'count.csv', (t) => t.replace(new RegExp(`^${row.split(',')[0]},$`, 'm'), row))
+  // After the crash the caller waits. An answer comes after all, and then perhaps one more.
+  const answer = (...more: [number, number][]) => (dir: string) => answers(dir, (rows) => {
+    const waits = rows.at(-1)!.asked
+    return [...rows.slice(0, -1), ...more.map(([t, count], i) => ({ asked: i === 0 ? waits : more[i - 1]![0], t, count }))]
+  })
   const faults: [string, RegExp, (dir: string) => void][] = [
     ['a control that one checker passes', /control.*python/, pass('python')],
     ['a control that the other checker passes', /control.*go/, pass('go')],
     ['a control that was seen to pass', /control.*observed/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"observed":"FAIL"', '"observed":"PASS"'))],
     ['a failed run that was not meant to fail', /verdict of the python checker is not PASS/, (dir) => edit(dir, 'meta.json', (t) => t.replace(',"expected":"FAIL"', ''))],
     ['a run that says something else about what it expects', /expected/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"expected":"FAIL"', '"expected":"MAYBE"'))],
-    ['a control whose count goes on after the crash', /goes on/, answer(`4500,${lastCount! + 1}`)],
-    ['a control without a silence', /no silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^\d+,\n/gm, ''))],
+    ['a control whose count goes on after the crash', /goes on/, answer([4500, lastCount! + 1])],
+    ['a control without a silence', /no silence/, (dir) => answers(dir, (rows) => rows.slice(0, -1))],
     ['a control whose commit git does not know', /commit/, (dir) => edit(dir, 'meta.json', (t) => t.replace(/"commit":"[0-9a-f]{40}"/, `"commit":"${'0123456789'.repeat(4)}"`))],
   ]
   for (const [name, reason, change] of faults) {
@@ -241,10 +269,7 @@ test('a control that failed is kept with its verdict and its role, apart from th
 
   // A machine that starts again counts from its beginning. That is a failed control too.
   rmSync(join(results, 'run-plain'), { recursive: true, force: true })
-  asControl(results, 'run-plain', (dir) => {
-    answer('8900,1')(dir)
-    answer('9000,3')(dir)
-  })
+  asControl(results, 'run-plain', answer([8900, 1], [9000, 3]))
   expect(build('--results', results, '--out', out).status).toBe(0)
   const again = (JSON.parse(readFileSync(join(out, 'controls.json'), 'utf8')) as Record<string, Control>)['run-plain']!
   expect(again.silence).toEqual({ from: lastTime, to: 8900, ms: 8900 - lastTime!, back: 1 })
@@ -266,6 +291,86 @@ test('a control that failed is kept with its verdict and its role, apart from th
   const alone = build('--results', results, '--out', out)
   expect(alone.status).toBe(1)
   expect(alone.stderr).toMatch(/no run/)
+})
+
+test('a round in the form of the recorded ones is taken, and its times are exact', () => {
+  const results = mkdtempSync(join(tmpdir(), 'results-'))
+  const out = mkdtempSync(join(tmpdir(), 'data-'))
+  const { commit } = JSON.parse(readFileSync(join(sample, 'meta.json'), 'utf8')) as { commit: string }
+  const dir = putRecorded(results, 'run-1', { commit })
+  factsFor(results, ['run-1'], (t) => t.replace('"worst":1200', `"worst":${made.back - made.last}`))
+  const built = build('--results', results, '--out', out)
+  expect(built.stderr).toBe('')
+  const run = JSON.parse(readFileSync(join(out, 'run-1.json'), 'utf8')) as Run
+  expect(run).toMatchObject({ pause_ms: made.back - made.last, silences: [[made.last, made.back]], sample: false })
+
+  // The caller has the first answer after the silence long before its last word on the round. The new kernel is the second Linux.
+  const lines = readFileSync(join(dir, 'guest.jsonl'), 'utf8').split('\n')
+  expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([['panic', made.panic, 1], ['machine_runs', made.back, 0], ['second_linux', made.seen, 1]])
+  const back = run.events[1]!
+  expect(back.file).toBe('guest.jsonl')
+  expect(JSON.parse(lines[back.line - 1]!)).toMatchObject({ t_ms: made.back, count: back.count })
+  expect(lines[back.line - 1]).toContain(back.text)
+  expect(back.count).toBe(run.samples.findLast(([t]) => t <= made.last)![1] + 1)
+
+  // Before the press the server stands. What its words say never goes back, and it rises once.
+  const { from, to } = span(run)
+  expect(stateAt(run, from, Infinity).servers[0]).toMatchObject({ state: 'running', said: 'start', fall: 0 })
+  const said: string[] = []
+  let up = 0
+  for (let t = from; t <= to; t++) {
+    const [server] = stateAt(run, t).servers
+    if (said.at(-1) !== server!.said) said.push(server!.said)
+    expect(server!.up, `at ${t} ms`).toBeGreaterThanOrEqual(up - 0.05)
+    up = Math.max(up, server!.up)
+  }
+  expect(said).toEqual(['start', 'panic', 'machine_runs'])
+  expect(stateAt(run, made.back - 1, Infinity)).toMatchObject({ light: 0 })
+  expect(stateAt(run, made.back, Infinity)).toMatchObject({ light: 1 })
+  // It did not wake at the time at which it was seen.
+  expect(roadHtml(run, 'r', { proof: true })).toContain('<h3>Second Linux seen</h3>')
+  expect(roadHtml(run, 'r', { proof: true })).not.toContain('Second Linux woke')
+
+  // The same round with an answer that is lost.
+  rmSync(dir, { recursive: true })
+  putRecorded(results, 'run-1', { commit }, (rows) => rows.map((row) => (row.t! >= made.back ? { ...row, count: row.count + 1 } : row)))
+  expect(build('--results', results, '--out', out).stderr).toMatch(/goes on with/)
+})
+
+// The newest control of the repository and its facts, as they are. Each link that the page makes of them leads to a line.
+test('the recorded control and the facts of this repository are taken', () => {
+  const repo = join(site, '..')
+  const dir = join(repo, 'results', 'run-plain')
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' })
+  const known = (commit: string) => git('cat-file', '-e', `${commit}^{commit}`).status === 0
+  const kept = keptIn(repo)
+  const at = kept(dir)!
+  expect(at).toMatch(/^[0-9a-f]{40}$/)
+  const control = toControl(readRaw(dir), false, known, at)
+  expect(control).toMatchObject({ id: 'run-plain', verdict: 'FAIL', kept: at })
+  const raw = git('show', `${at}:results/run-plain/guest.jsonl`).stdout.split('\n')
+  expect(control.samples.length).toBeGreaterThan(5)
+  control.samples.forEach(([, count], i) => expect(JSON.parse(raw[control.sample_lines[i]! - 1]!)).toMatchObject({ count }))
+
+  const facts = readFacts(join(repo, 'results', 'facts.json'), false, repo, known, kept)
+  expect(facts['control-plain']).toMatchObject({ run: 'run-plain', must_fail: true })
+  // Numbers that no round gave are in the same file, and not on the page.
+  const all = Object.keys(JSON.parse(readFileSync(join(repo, 'results', 'facts.json'), 'utf8')) as object)
+  expect(all.length).toBeGreaterThan(Object.keys(facts).length)
+  for (const { kept: held, source_line } of Object.values(facts)) {
+    const [path, line] = source_line.split(':') as [string, string]
+    expect(git('show', `${held}:${path}`).stdout.split('\n').length).toBeGreaterThan(Number(line) - 1)
+  }
+
+  // What git does not hold has no link.
+  const extra = join(repo, 'results', 'run-not-committed')
+  mkdirSync(extra)
+  writeFileSync(join(extra, 'meta.json'), '{}')
+  try {
+    expect(kept(extra)).toBe(null)
+  } finally {
+    rmSync(extra, { recursive: true })
+  }
 })
 
 test('without a run nothing is built, and a sample is never taken for one', () => {

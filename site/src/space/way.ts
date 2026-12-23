@@ -4,6 +4,7 @@
 // The road has one scale: so many pixels for a millisecond. Where the items of a step need more room it gets longer, and a
 // long time in which nothing happens but the count gets shorter.
 import type { Run } from '../data/run.ts'
+import { comeback } from '../stage/render.ts'
 
 export type Way = {
   // For each step: where its statement begins, where its first and its last rule lie, and where its last word ends.
@@ -69,7 +70,7 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const early = Math.max(run.samples[0]![0], zero - HEAD / PX_PER_MS)
   knots.push({ t: early, y: start })
 
-  const pause = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
+  const pause = comeback(run)
   const quiet = (t: number): boolean => t >= run.samples[pause - 1]![0] && t < run.samples[pause]![0]
 
   let free = start + HEAD

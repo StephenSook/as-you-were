@@ -16,7 +16,7 @@ test('one item for each event, in the run\'s order, with its time and its line',
   }
 })
 
-test('each item links to its line of the raw file at the run\'s commit', async ({ page, run }) => {
+test('each item links to its line of the raw file at the commit that holds it', async ({ page, run }) => {
   const data = run('sample')
   await page.goto('/')
   const links = page.locator('.road ol.events > li a')
@@ -24,7 +24,7 @@ test('each item links to its line of the raw file at the run\'s commit', async (
   for (const [i, e] of data.events.entries()) {
     const href = (await links.nth(i).getAttribute('href'))!
     expect(href.startsWith('https://github.com/')).toBe(true)
-    expect(href.endsWith(`/blob/${data.commit}/site/tests/rounds/${data.id}/${e.file}#L${e.line}`)).toBe(true)
+    expect(href.endsWith(`/blob/${data.kept}/site/tests/rounds/${data.id}/${e.file}#L${e.line}`)).toBe(true)
   }
 })
 

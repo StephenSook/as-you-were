@@ -12,7 +12,7 @@ for (const figure of document.querySelectorAll<HTMLElement>('.round')) {
     const [time, count] = [...tr.querySelectorAll('td')].map((td) => td.textContent ?? '')
     return { t: Number(time!.replaceAll(',', '')), n: Number(count!.replaceAll(',', '')), time: time!, count: count! }
   })
-  const silence = Number(chart.dataset.silence)
+  const silences = chart.dataset.silences!.split(' ').map((one) => one.split('-').map(Number) as [number, number])
   const from = Number(chart.dataset.t0)
   const to = Number(chart.dataset.t1)
   const [low, high] = [Number(chart.dataset.y0), Number(chart.dataset.y1)]
@@ -24,9 +24,7 @@ for (const figure of document.querySelectorAll<HTMLElement>('.round')) {
     const px = ((clientX - frame.left) / frame.width) * chart.viewBox.baseVal.width
     const t = from + ((px - plot.left) / (plot.right - plot.left)) * (to - from)
     const before = rows.findLast((row) => row.t <= t) ?? rows[0]!
-    const after = rows.find((row) => row.t > t)
-    // The rows of a control end at its crash.
-    const silent = t > before.t && (after?.t ?? (chart.dataset.control ? Infinity : before.t)) - before.t > silence
+    const silent = silences.some(([since, until]) => t > since && t < until)
     const x = plot.left + ((before.t - from) / (to - from)) * (plot.right - plot.left)
     const y = plot.bottom - ((before.n - low) / (high - low)) * (plot.bottom - plot.top)
     const mark = String(silent ? Math.min(Math.max(px, plot.left), plot.right) : x)

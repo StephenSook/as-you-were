@@ -23,17 +23,25 @@ Only `readRaw` in `scripts/build-run.ts` knows these names.
 
 | File | What is read |
 |---|---|
-| `meta.json` | `run_id` (the folder's name), `commit`, `date_utc`, `servers`, `real`, `virtax`, `clock` (must be `caller`), `sample` |
-| `verdict.json` | `python` and `go`, both must be `PASS` |
+| `meta.json` | `run_id` (the folder's name), `commit`, `date_utc`, `servers`, `real`, `virtax`, `clock` (must be `caller`), `sample`, `stage` |
+| `verdict.json` | `python` and `go`, both must be `PASS`. `silence_ms`, when it is there, must be the pause that the answers show |
 | `events.jsonl` | per line `t_ms`, `server`, `step`, `count`, `text`, `file`, `line`, `kind` |
-| `count.csv` | `time,count` rows on the caller's clock. A row without a count is a moment without an answer |
+| `caller.jsonl` | one line for each question of the caller: `t_ms`, `count`. The first one is time 0 of the page |
+| `guest.jsonl` | one line for each answer, in the order of the questions: `t_ms`, `count`. The page takes its counts and the pause from here |
+| `count.csv` | the same once more for each tenth of a second. It must agree with the answers |
 | `SHA256SUMS` | every other file of the folder must match its line |
 | the file that an event names | its line `line` must hold the event's `text` |
 
-`results/facts.json` holds one entry for each row of the evidence page: `{id: {value, unit, n, worst, commit, run, source_line, must_fail}}`.
-The ids are `run-a`, `run-b`, `control-plain`, `control-no-kept-disk` and `control-no-capture`. `value` is the count of rounds that went on, `n` the count of rounds, `worst` the longest pause in ms or null, `source_line` is `path/in/the/repository:line`, and `must_fail` marks a control.
+A silence is a question that waits longer than 500 ms. A caller that rests before it asks is
+not one. The machines run again at the first answer after the silence: that answer is the event, and a later line about it is not.
 
-A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the time of the count goes back, the count is silent without a panic, the run starts or ends in a silence, or the count after the pause is not the count before it plus 1.
+`results/facts.json` holds one entry for each row of the evidence page, and other measured numbers, which the page leaves out: `{id: {value, unit, n, worst, commit, run, source_line, must_fail}}`.
+The ids are `run-a`, `run-b`, `control-plain`, `control-no-kept-disk` and `control-no-capture`. `value` is the count of rounds that went on, `n` the count of rounds, `worst` the longest pause in ms or null, `source_line` is `path/in/the/repository:line`, and `must_fail` marks a control.
+`run` is the folder of one of these rounds. Its pause may not be longer than `worst`.
+
+A link to a raw file leads to the commit that holds the file, not to the `commit` of the round: that is the program, and the files come later.
+
+A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, a time or the count goes back, there is a silence without a panic, the run starts or ends in a silence, an answer is not the one to its question, the files do not agree, git does not hold the folder as it is, or the count after the pause is not the count before it plus 1.
 
 ## Drawings
 
@@ -57,7 +65,7 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/space/way.ts` | lays the run on that ground |
 
 Scrolling is time. The scene shows the run at the time that lies at the lower edge of the screen: what has gone by has happened, and
-back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `count.csv`. It is
+back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `guest.jsonl`. It is
 never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
 
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.

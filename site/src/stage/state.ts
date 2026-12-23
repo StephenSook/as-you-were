@@ -7,7 +7,7 @@ export type ServerNow = {
   state: 'running' | 'down' | 'second'
   full: boolean
   protected: boolean
-  // The newest step of this server, and the words of its panic.
+  // The farthest step of this server since its crash, and the words of its panic.
   said: Step | 'start'
   panic: string
   // How far it has fallen: 0 stands, 1 lies on the ground.
@@ -71,6 +71,10 @@ function value(moves: Move[], t: number, ahead: number, start: number): number {
   return now
 }
 
+// How far a server has come: a new kernel is there when the second Linux is, and the rest is in the order of the steps.
+const order: (Step | 'start')[] = ['start', 'panic', 'kernel_changed', 'second_linux', 'machine_runs', 'full_server', 'protected']
+const rank = (step: Step | 'start'): number => order.indexOf(step)
+
 export function countAt(run: Run, t: number): number {
   // The samples are in order: the last one that is not later than t.
   let low = 0
@@ -102,14 +106,19 @@ export function stateAt(run: Run, t: number, ahead = 0): State {
     const moves = (step: Step, to: number, time: number, ease = rises): Move[] =>
       since(step).slice(0, 1).map((e) => ({ at: e.t_ms, to, ms: time, ease }))
     const full = since('full_server').length > 0
-    // Machines that run again run on a second Linux, so it woke by then, also when the run does not say when.
-    const runs = past.filter((e) => e.step === 'machine_runs' && (e.server === n || (e.server === 0 && run.servers === 1)) && panic && e.t_ms >= panic.t_ms)
-    const woke = [...since('second_linux'), ...runs].slice(0, 1)
+    const runs = (e: RunEvent): boolean => e.step === 'machine_runs' && (e.server === n || (e.server === 0 && run.servers === 1))
+    // Machines that run again run on a second Linux, so it woke by then, also when it was seen later or not at all. With one
+    // server it is clear on which one the machine runs that answered the caller.
+    const woke = past
+      .filter((e) => panic && e.t_ms >= panic.t_ms && ((e.server === n && e.step === 'second_linux') || runs(e)))
+      .slice(0, 1)
+    // The words name the farthest step since the crash.
+    const told = own.concat(past.filter((e) => e.server === 0 && runs(e))).filter((e) => !panic || e.t_ms >= panic.t_ms)
     return {
       state: woke.length > 0 ? 'second' : panic ? 'down' : 'running',
       full,
       protected: since('protected').length > 0 && own.length > 0,
-      said: own.at(-1)?.step ?? 'start',
+      said: told.reduce<Step | 'start'>((far, e) => (rank(e.step) > rank(far) ? e.step : far), 'start'),
       // The road shows the whole line, with the kernel's own time before it.
       panic: panic?.text.replace(/^\[\s*[\d.]+\]\s*/, '') ?? '',
       fall: value(moves('panic', 1, ms('fall'), falls), t, ahead, 0),

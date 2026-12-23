@@ -106,7 +106,8 @@ test('a run with one server and a run with the caller as a source work the same'
   const t = at(one, 'machine_runs')
   expect(stateAt(outside, t - 1, Infinity).light).toBe(0)
   expect(stateAt(outside, t, Infinity).light).toBe(1)
-  expect(stateAt(outside, t).servers[0]!.said).toBe('second_linux')
+  // With one server it is clear which one the caller means.
+  expect(stateAt(outside, t).servers[0]!.said).toBe('machine_runs')
 })
 
 // A recorded panic has the time at which it was asked for. The last answers come after that.
@@ -114,7 +115,7 @@ test('before the press nothing has fallen, also when answers came after the cras
   const pause_ms = 1200
   for (const earlier of [0, 300, 900]) {
     const events = run.events.map((e) => (e.step === 'panic' ? { ...e, t_ms: e.t_ms - earlier } : e))
-    const real = { ...run, events, pause_ms } as Run
+    const real = { ...run, events, pause_ms, silences: [[4000, 4000 + pause_ms]] } as Run
     const { lead, from } = span(real)
     expect(from).toBeGreaterThan(lead)
     const waits = stateAt(real, from, Infinity)

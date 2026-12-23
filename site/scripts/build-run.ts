@@ -3,13 +3,15 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { kinds, silenceOver, steps, type Control, type Controls, type Fact, type Facts, type Kind, type Run, type RunEvent, type Step } from '../src/data/run.ts'
+import { ANSWERS, kinds, steps, type Control, type Controls, type Fact, type Facts, type Kind, type Run, type RunEvent, type Step } from '../src/data/run.ts'
 
-// The time of a planted panic is the time at which it was asked for. The kernel falls a little later, and until then answers
-// come: in the rounds that were recorded so far for up to 515 ms.
+// The time of a panic is the time at which it was asked for, or at which its line was seen. The kernel stops a little later,
+// and until then answers come: in the rounds that were recorded so far for up to 515 ms.
 const ASKED_MS = 1000
+// A question that waits longer than this met a silence. A machine that speaks on its own lets the caller wait for 200 ms.
+const SILENT_MS = 500
 
 export class Refused extends Error {}
 
@@ -18,8 +20,10 @@ type Raw = {
   meta: Record<string, unknown>
   verdict: Record<string, unknown>
   events: { at: number; row: Record<string, unknown> }[]
-  // [t_ms, count, line of count.csv] for every row. No count: at that moment the caller got no answer.
-  counts: [number, number | null, number][]
+  // Each question of the caller in the order of time, and its answer when one came: when, what count, on which line of ANSWERS.
+  asked: { at: number; answer?: { t: number; count: number; line: number } }[]
+  // The end of the recording.
+  end: number
   lines: (file: string) => string[] | undefined
 }
 
@@ -60,21 +64,53 @@ export function readRaw(dir: string): Raw {
     if (listed.get(name) !== sha256(join(dir, name))) throw new Refused(`${name} is not the file that SHA256SUMS names`)
   }
 
-  const counts: [number, number | null, number][] = []
+  // The answers one by one. The caller's clock begins with its first question.
+  const timed = (name: string) => rows(name).map((r) => {
+    const { t_ms, count } = parse(dir, name, r.line, r.at)
+    if (!whole(t_ms) || !whole(count)) throw new Refused(`${name} line ${r.at} has no time or no count`)
+    return { t: t_ms, count, line: r.at }
+  })
+  const [questions, answers] = [timed('caller.jsonl'), timed(ANSWERS)]
+  if (questions.length === 0 || answers.length === 0) throw new Refused(`${ANSWERS} holds no answer`)
+  if (answers.length > questions.length) throw new Refused(`${ANSWERS} holds more answers than the caller asked for`)
+  const zero = questions[0]!.t
+  const asked = questions.map((question, i): Raw['asked'][number] => {
+    const answer = answers[i]
+    if (question.t < (questions[i - 1]?.t ?? zero)) throw new Refused(`caller.jsonl goes back in time at ${question.t - zero} ms`)
+    if (!answer) return { at: question.t - zero }
+    if (answer.t < (answers[i - 1]?.t ?? zero)) throw new Refused(`${ANSWERS} goes back in time at ${answer.t - zero} ms`)
+    if (answer.count !== question.count || answer.t < question.t) {
+      throw new Refused(`${ANSWERS} line ${answer.line} does not answer line ${question.line} of caller.jsonl`)
+    }
+    return { at: question.t - zero, answer: { t: answer.t - zero, count: answer.count, line: answer.line } }
+  })
+
+  // count.csv says the same once more for each tenth of a second. A tenth without a count had no answer.
+  const tenths = new Map<number, Set<number>>()
+  for (const { answer } of asked) {
+    if (!answer) continue
+    const tenth = Math.floor(answer.t / 100) * 100
+    tenths.set(tenth, (tenths.get(tenth) ?? new Set()).add(answer.count))
+  }
+  let end = 0
   for (const r of rows('count.csv')) {
     if (r.line.startsWith('#') || /^[a-z_]+,[a-z_]+$/.test(r.line)) continue
     const m = /^(\d+),(\d*)$/.exec(r.line)
     if (!m) throw new Refused(`count.csv line ${r.at} is not "time,count"`)
-    // The rows without an answer stay in: a silence must be seen before it can be judged.
-    counts.push([Number(m[1]), m[2] === '' ? null : Number(m[2]), r.at])
+    end = Number(m[1])
+    const heard = tenths.get(end)
+    if (m[2] === '' ? heard : !heard?.has(Number(m[2]))) throw new Refused(`count.csv line ${r.at} says something else than ${ANSWERS}`)
+    tenths.delete(end)
   }
+  if (tenths.size > 0) throw new Refused(`count.csv has no row for the answers at ${[...tenths.keys()][0]} ms`)
 
   return {
     id: basename(dir),
     meta: parse(dir, 'meta.json', text('meta.json')),
     verdict: parse(dir, 'verdict.json', text('verdict.json')),
     events: rows('events.jsonl').map((r) => ({ at: r.at, row: parse(dir, 'events.jsonl', r.line, r.at) })),
-    counts,
+    asked,
+    end,
     lines: (file) => (names.includes(file) ? readFileSync(join(dir, file), 'utf8').split('\n') : undefined),
   }
 }
@@ -91,10 +127,10 @@ function isControl({ meta }: Raw): boolean {
   return meta.expected === 'FAIL'
 }
 
-type Answered = Omit<Run, 'pause_ms'> & { panics: number[] }
+type Answered = Omit<Run, 'pause_ms' | 'silences'> & { panics: number[] }
 
 // What a run and a control have in common: they are whole, they are on the caller's clock, and each event names its source.
-function answered(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Answered {
+function answered(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean, kept: string): Answered {
   const { meta } = raw
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(raw.id)) throw new Refused('the folder name cannot be a run id')
   if (meta.run_id !== raw.id) throw new Refused(`meta.json names run "${String(meta.run_id)}"`)
@@ -129,61 +165,79 @@ function answered(raw: Raw, sample: boolean, knownCommit: (commit: string) => bo
   if (events[0]?.step !== 'panic') throw new Refused('its first event is not a panic')
   const panics = events.filter((e) => e.step === 'panic').map((e) => e.t_ms)
 
-  const rows = raw.counts.filter((row): row is [number, number, number] => row[1] !== null)
-  const samples = rows.map(([t, count]): [number, number] => [t, count])
-  const sample_lines = rows.map(([, , line]) => line)
-  const firstRow = raw.counts[0]
-  if (!firstRow || samples.length === 0) throw new Refused('count.csv holds no count')
-  if (firstRow[1] === null) throw new Refused(`the run starts in a silence: no count at ${firstRow[0]} ms`)
+  const answers = raw.asked.flatMap(({ answer }) => (answer ? [answer] : []))
+  const samples = answers.map(({ t, count }): [number, number] => [t, count])
+  const sample_lines = answers.map(({ line }) => line)
+  if (samples[0]![0] > SILENT_MS) throw new Refused(`the run starts in a silence: no answer before ${samples[0]![0]} ms`)
   if (new Set(samples.map(([, count]) => count)).size < 2) throw new Refused('the count never changes')
-  raw.counts.forEach(([t], i) => {
-    if (i > 0 && t < raw.counts[i - 1]![0]) throw new Refused(`count.csv goes back in time at ${t} ms`)
-  })
-  return { id: raw.id, commit, date_utc, servers, real, virtax, clock: 'caller', events, samples, sample_lines, sample, panics }
+  return { id: raw.id, commit, kept, date_utc, servers, real, virtax, clock: 'caller', events, samples, sample_lines, sample, panics }
 }
 
-export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Run {
+// The machines run again when the caller gets the first answer after the silence. A line of the caller that says so comes
+// after its last question, and a line of a server can come late too, so the answer itself is the event.
+function withComebacks(run: Answered, silences: Run['silences']): RunEvent[] {
+  const events = run.events.filter((e) => e.step !== 'machine_runs' || e.server > 0)
+  for (const [from, to] of silences) {
+    if (events.some((e) => e.step === 'machine_runs' && e.t_ms > from && e.t_ms <= to)) continue
+    const at = run.samples.findIndex(([t], i) => t === to && run.samples[i - 1]?.[0] === from)
+    const count = run.samples[at]![1]
+    events.push({ t_ms: to, server: 0, step: 'machine_runs', count, text: `"count":${count}`, file: ANSWERS, line: run.sample_lines[at]!, kind: 'recorded' })
+  }
+  return events.sort((a, b) => a.t_ms - b.t_ms)
+}
+
+export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean, kept: string): Run {
   for (const checker of ['python', 'go']) {
     if (raw.verdict[checker] !== 'PASS') throw new Refused(`the verdict of the ${checker} checker is not PASS`)
   }
-  const { panics, ...run } = answered(raw, sample, knownCommit)
+  const read = answered(raw, sample, knownCommit, kept)
+  const { panics, ...run } = read
   const { samples } = run
-  // A silence in the middle needs a panic and a comeback (below). One at the end has no comeback at all.
-  const [lastRow, lastAnswer] = [raw.counts.at(-1)!, samples.at(-1)!]
-  if (lastRow[1] === null) {
-    throw new Refused(`the run ends in a silence: no count after ${lastAnswer[0]} ms, for the last ${lastRow[0] - lastAnswer[0]} ms`)
+  // A silence in the middle needs a panic and a comeback (below). One at the end has no comeback at all. After the last
+  // answer the recording can go on without any question.
+  if (raw.asked.length > samples.length) {
+    throw new Refused(`the run ends in a silence: no answer after ${samples.at(-1)![0]} ms, and the caller asked for one`)
   }
-  const silence = silenceOver(samples)
-  let pause_ms = 0
+  const silences: Run['silences'] = []
   for (let i = 1; i < samples.length; i++) {
     const [t0, c0] = samples[i - 1]!
     const [t1, c1] = samples[i]!
     if (c1 < c0) throw new Refused(`the count goes back at ${t1} ms`)
-    if (t1 - t0 <= silence) continue
+    // Only a caller that waits for an answer meets a silence. At the start it takes its time before it asks again.
+    if (t1 - raw.asked[i]!.at <= SILENT_MS) continue
     if (!panics.some((t) => t >= t0 - ASKED_MS && t <= t1)) {
-      throw new Refused(`no count for ${t1 - t0} ms from ${t0} ms on, without a crash`)
+      throw new Refused(`no answer for ${t1 - t0} ms from ${t0} ms on, without a crash`)
     }
     if (c1 !== c0 + 1) throw new Refused(`after the pause the count goes on with ${c1}, not with ${c0 + 1}`)
-    pause_ms = Math.max(pause_ms, t1 - t0)
+    silences.push([t0, t1])
   }
-  if (pause_ms === 0) throw new Refused('the count has no pause, so nothing shows a crash')
+  if (silences.length === 0) throw new Refused('the count has no pause, so nothing shows a crash')
+  const pause_ms = Math.max(...silences.map(([from, to]) => to - from))
+  const said = raw.verdict.silence_ms
+  if (said !== undefined && said !== null && said !== pause_ms) {
+    throw new Refused(`the checkers say that the silence was ${String(said)} ms, and ${ANSWERS} says ${pause_ms} ms`)
+  }
 
-  return { ...run, pause_ms }
+  // When another kernel answers and it is the second Linux, one step says both.
+  const events = withComebacks(read, silences).filter((e) => e.step !== 'kernel_changed' || raw.meta.stage !== 'second_linux'
+    || !run.events.some((other) => other.step === 'second_linux' && other.server === e.server && other.t_ms <= e.t_ms))
+  return { ...run, events, silences, pause_ms }
 }
 
 // A control proves something only when it failed: both checkers say so, it was seen, and the count shows it.
-export function toControl(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Control {
+export function toControl(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean, kept: string): Control {
   for (const checker of ['python', 'go']) {
     if (raw.verdict[checker] !== 'FAIL') throw new Refused(`it is a control and must fail, but the ${checker} checker says ${String(raw.verdict[checker])}`)
   }
   if (raw.meta.observed !== 'FAIL') throw new Refused(`it is a control and must fail, but meta.json says that ${String(raw.meta.observed)} was observed`)
-  const { panics, ...run } = answered(raw, sample, knownCommit)
+  const { panics, ...run } = answered(raw, sample, knownCommit, kept)
   const { samples } = run
-  const end = raw.counts.at(-1)![0]
+  const { end } = raw
   // The silence that begins at a panic.
   const at = samples.findIndex(([t], i) => {
+    const question = raw.asked[i + 1]
     const next = samples[i + 1]?.[0] ?? end
-    return next - t > silenceOver(samples) && panics.some((panic) => panic >= t - ASKED_MS && panic <= next)
+    return question && next - question.at > SILENT_MS && panics.some((panic) => panic >= t - ASKED_MS && panic <= next)
   })
   if (at < 0) throw new Refused('it is a control and must fail, but there is no silence after its panic')
   const [from, count] = samples[at]!
@@ -193,26 +247,53 @@ export function toControl(raw: Raw, sample: boolean, knownCommit: (commit: strin
   return { ...run, role: 'control', verdict: 'FAIL', silence: { from, to, ms: to - from, back: next?.[1] ?? null } }
 }
 
-// The facts file: one entry for each run and control that the evidence page shows.
-export function readFacts(file: string, sample: boolean, repo: string, knownCommit: (commit: string) => boolean): Facts {
+// The names of the folders that hold a run or a control.
+const prefixOf = (sample: boolean): string => (sample ? 'sample' : 'run-')
+
+// The facts file: one entry for each run and control that the evidence page shows. It holds other measured numbers too. They
+// name no folder of a run, and the page does not show them.
+export function readFacts(file: string, sample: boolean, repo: string, knownCommit: (commit: string) => boolean, keptAt: (path: string) => string | null): Facts {
   if (!existsSync(file)) throw new Refused('it is not there')
   const facts = parse('', 'it', readFileSync(file, 'utf8')) as Record<string, Record<string, unknown>>
-  if (Object.keys(facts).length === 0) throw new Refused('it holds no fact')
+  const shown: Facts = {}
   for (const [id, fact] of Object.entries(facts)) {
     const bad = (what: string) => new Refused(`${id} ${what}`)
     if (!fact || typeof fact !== 'object') throw bad('is not an entry')
+    if (typeof fact.run !== 'string') throw bad('has no run')
+    if (!fact.run.startsWith(prefixOf(sample))) {
+      if (/^(run|control)-/.test(id)) throw bad(`names "${fact.run}", and that is not the folder of a run`)
+      continue
+    }
     if ((fact.sample === true) !== sample) throw bad(sample ? 'is not marked as a sample' : 'is a sample, not a fact')
     if (!whole(fact.value) || !whole(fact.n) || fact.value > fact.n) throw bad('has no value of n')
     if (fact.worst !== null && !whole(fact.worst)) throw bad('has a worst value that is not a number')
-    if (typeof fact.unit !== 'string' || typeof fact.run !== 'string') throw bad('has no unit or no run')
+    if (typeof fact.unit !== 'string') throw bad('has no unit')
     if (typeof fact.commit !== 'string' || !knownCommit(fact.commit)) throw bad(`has a commit that git does not know`)
     const at = typeof fact.source_line === 'string' ? /^([^:]+):(\d+)$/.exec(fact.source_line) : null
     const source = at ? join(repo, at[1]!) : ''
     if (!at || !existsSync(source) || readFileSync(source, 'utf8').split('\n').length < Number(at[2])) {
       throw bad(`points to a line that is not there: ${String(fact.source_line)}`)
     }
+    const kept = keptAt(source)
+    if (!kept) throw bad(`points to a file that git does not hold as it is: ${at[1]}`)
+    shown[id] = { ...(fact as unknown as Fact), kept }
   }
-  return facts as unknown as Record<string, Fact>
+  if (Object.keys(shown).length === 0) throw new Refused('it holds no fact of a run')
+  return shown
+}
+
+// The commit that holds a file or a folder as it is now. A run names the commit of the program, and its own files come later,
+// so a link to them needs this one. Null: git does not hold it, or holds something else.
+export function keptIn(repo: string): (path: string) => string | null {
+  return (path) => {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    try {
+      if (git('status', '--porcelain', '--', path) !== '') return null
+      return git('log', '-1', '--format=%H', '--', path) || null
+    } catch {
+      return null
+    }
+  }
 }
 
 function flag(args: string[], name: string, otherwise: string): string {
@@ -225,7 +306,7 @@ function main(args: string[]): number {
   const sample = args.includes('--sample')
   const out = flag(args, '--out', join(site, 'public', 'data'))
   const root = sample ? flag(args, '--samples', join(site, 'tests', 'rounds')) : flag(args, '--results', join(site, '..', 'results'))
-  const prefix = sample ? 'sample' : 'run-'
+  const prefix = prefixOf(sample)
   const dirs = (existsSync(root) ? readdirSync(root) : [])
     .filter((name) => name.startsWith(prefix) && statSync(join(root, name)).isDirectory())
     .sort()
@@ -242,13 +323,20 @@ function main(args: string[]): number {
     }
   }
 
+  // Folders outside the repository are for tests of this script, and a sample is never published: there the newest commit does.
+  const repo = join(site, '..')
+  const newest = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
+  const keptAt = sample || relative(repo, root).startsWith('..') ? () => newest : keptIn(repo)
+
   const runs: Run[] = []
   const controls: Controls = {}
   for (const name of dirs) {
     try {
       const raw = readRaw(join(root, name))
-      if (isControl(raw)) controls[raw.id] = toControl(raw, sample, knownCommit)
-      else runs.push(toRun(raw, sample, knownCommit))
+      const kept = keptAt(join(root, name))
+      if (!kept) throw new Refused('git does not hold the folder as it is, so no link can lead to its lines')
+      if (isControl(raw)) controls[raw.id] = toControl(raw, sample, knownCommit, kept)
+      else runs.push(toRun(raw, sample, knownCommit, kept))
     } catch (fault) {
       if (!(fault instanceof Refused)) throw fault
       console.error(`refused ${name}: ${fault.message}`)
@@ -264,12 +352,18 @@ function main(args: string[]): number {
   const factsFile = sample ? join(root, 'sample-facts.json') : join(root, 'facts.json')
   let facts: Facts
   try {
-    facts = readFacts(factsFile, sample, join(site, '..'), knownCommit)
+    facts = readFacts(factsFile, sample, repo, knownCommit, keptAt)
     for (const [id, fact] of Object.entries(facts)) {
       if (fact.must_fail === true) {
         if (!controls[fact.run]) throw new Refused(`${id} names the control ${fact.run}, which is not among the controls`)
       } else if (controls[fact.run]) throw new Refused(`${id} names ${fact.run} as a run, but that is a control`)
-      else if (!runs.some((run) => run.id === fact.run)) throw new Refused(`${id} names the run ${fact.run}, which is not among the runs`)
+      else {
+        const run = runs.find((one) => one.id === fact.run)
+        if (!run) throw new Refused(`${id} names the run ${fact.run}, which is not among the runs`)
+        if (fact.worst === null || run.pause_ms > fact.worst) {
+          throw new Refused(`${id} says that the longest pause was ${String(fact.worst)} ms, and its run ${run.id} has one of ${run.pause_ms} ms`)
+        }
+      }
     }
   } catch (fault) {
     if (!(fault instanceof Refused)) throw fault

@@ -1,6 +1,6 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
-import type { Run, Step } from '../data/run.ts'
+import type { Run, RunEvent, Step } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
@@ -45,12 +45,24 @@ export const word: Record<Step | 'start', string> = {
   kernel_changed: 'New kernel',
 }
 
+// What an event says. The second Linux can be seen from outside only after the machines run on it: then it did not wake just now.
+export const says = (run: Pick<Run, 'events'>, e: RunEvent): string =>
+  e.step === 'second_linux' && run.events.some((other) => other.step === 'machine_runs' && other.t_ms < e.t_ms && [0, e.server].includes(other.server))
+    ? 'Second Linux seen'
+    : word[e.step]
+
+// The place of the first answer after the longest silence, among the answers.
+export const comeback = (run: Pick<Run, 'samples' | 'silences' | 'pause_ms'>): number => {
+  const [from, to] = run.silences.find(([a, b]) => b - a === run.pause_ms)!
+  return run.samples.findIndex(([t], i) => t === to && run.samples[i - 1]?.[0] === from)
+}
+
 // How much of the run before the crash plays by itself when the page opens.
 const LEAD_MS = 2000
 
 // The part of the run that the stage plays: by itself from `lead` up to the crash, and after the press from `from` to `to`.
 export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number; last: number } {
-  const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
+  const at = comeback(run)
   const panic = run.events.find((e) => e.step === 'panic')!.t_ms
   // The press comes before all of it. A panic has the time at which it was asked for, and answers can come after that.
   const from = Math.max(run.samples[0]![0], Math.min(run.samples[at - 1]![0], panic - 1))

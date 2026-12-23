@@ -2,7 +2,7 @@
 // of the raw file.
 // Like the stage it is HTML text, written by the build and again by the browser for another run.
 import type { Run, RunEvent, Step } from '../data/run.ts'
-import { shown, word } from '../stage/render.ts'
+import { says, shown } from '../stage/render.ts'
 
 const escape = (text: string): string =>
   text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -42,7 +42,7 @@ function item(run: Run, repo: string, e: RunEvent, alike: boolean): string {
 <span class="t">${shown(e.t_ms)} ms</span>
 <span class="who">${who}${count}${alike ? '' : kind(e)}</span>
 <code>${escape(e.text)}</code>
-<a href="${repo}/blob/${run.commit}/${folder(run)}/${escape(e.file)}#L${e.line}">${escape(e.file)}:${e.line}</a>
+<a href="${repo}/blob/${run.kept}/${folder(run)}/${escape(e.file)}#L${e.line}">${escape(e.file)}:${e.line}</a>
 </li>`
 }
 
@@ -51,7 +51,7 @@ function step(run: Run, repo: string, events: RunEvent[]): string {
   // What is the same for all of them is said once.
   const alike = events.every((e) => e.kind === first.kind)
   return `<li class="step" data-step="${first.step}">
-<h3>${word[first.step]}${alike ? kind(first) : ''}</h3>
+<h3>${says(run, first)}${alike ? kind(first) : ''}</h3>
 <ol class="events" style="--lanes:${events.length}">
 ${events.map((e) => item(run, repo, e, alike)).join('\n')}
 </ol>

@@ -17,22 +17,22 @@ test('each number cell is a link to its line of a raw file, and that line holds 
   const hrefs = await cells.evaluateAll((all) => all.map((td) => td.querySelector('a')?.getAttribute('href') ?? ''))
   for (const href of hrefs) expect(href).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\/.+#L\d+$/)
 
-  // The rows of the chart: each one is a line of count.csv.
+  // The rows of the chart: each one is an answer in the raw file.
   const rows = await page.locator('figure:has([data-run]) table.rows tbody tr').evaluateAll((all) =>
     all.map((tr) => [...tr.querySelectorAll('td.num')].map((td) => [td.textContent ?? '', td.querySelector('a')!.getAttribute('href')!])),
   )
   expect(rows.length).toBeGreaterThan(20)
-  const csv = readFileSync(join(repo, 'site', 'tests', 'rounds', data.id, 'count.csv'), 'utf8').split('\n')
+  const raw = readFileSync(join(repo, 'site', 'tests', 'rounds', data.id, 'guest.jsonl'), 'utf8').split('\n')
   for (const [[time, href], [value]] of rows as [[string, string], [string, string]][]) {
-    expect(href).toContain(`/blob/${data.commit}/site/tests/rounds/${data.id}/count.csv#L`)
+    expect(href).toContain(`/blob/${data.kept}/site/tests/rounds/${data.id}/guest.jsonl#L`)
     const line = Number(href.split('#L')[1])
-    expect(csv[line - 1]).toBe(`${time.replaceAll(',', '')},${value.replaceAll(',', '')}`)
+    expect(JSON.parse(raw[line - 1]!)).toMatchObject({ t_ms: Number(time.replaceAll(',', '')), count: Number(value.replaceAll(',', '')) })
   }
 
   // The rows of runs and controls: each one points into a file that is in the repository.
   for (const [id, fact] of Object.entries(facts())) {
     const [path, line] = fact.source_line.split(':') as [string, string]
-    await expect(page.locator(`tr[data-fact="${id}"] td.num a`).first()).toHaveAttribute('href', new RegExp(`/blob/${fact.commit}/${path}#L${line}$`))
+    await expect(page.locator(`tr[data-fact="${id}"] td.num a`).first()).toHaveAttribute('href', new RegExp(`/blob/${fact.kept}/${path}#L${line}$`))
     expect(readFileSync(join(repo, path), 'utf8').split('\n').length).toBeGreaterThanOrEqual(Number(line))
   }
 })

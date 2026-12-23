@@ -2,7 +2,7 @@
 // the state of that moment. By itself it plays the run in real time. The scroll can take the time into its own hand.
 import type { Run } from '../data/run.ts'
 import { type Camera, sheet } from './light.ts'
-import { shown, span, word } from './render.ts'
+import { says, shown, span, word } from './render.ts'
 import { type ServerNow, type State, stateAt } from './state.ts'
 
 export type Scene = {
@@ -91,8 +91,8 @@ export function mount(stage: HTMLElement, run: Run): Scene {
       time = Math.min(now, end)
       after = now - time
       show()
-      const news = run.events.findLast((e) => e.t_ms > before && e.t_ms <= time && e.server > 0)
-      if (news) said.textContent = `Server ${news.server}: ${word[news.step]}`
+      const news = run.events.findLast((e) => e.t_ms > before && e.t_ms <= time)
+      if (news) said.textContent = `${news.server > 0 ? `Server ${news.server}: ` : ''}${says(run, news)}`
       if (now < end + tail) frame = requestAnimationFrame(tick)
       else done?.()
     }

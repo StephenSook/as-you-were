@@ -18,7 +18,7 @@ function says(fact: Fact): string {
 
 export function factRow(id: string, fact: Fact, repo: string): string {
   const [path, line] = fact.source_line.split(':')
-  const link = (text: string) => `<a href="${repo}/blob/${fact.commit}/${path}#L${line}">${text}</a>`
+  const link = (text: string) => `<a href="${repo}/blob/${fact.kept}/${path}#L${line}">${text}</a>`
   const label = rows.find(([row]) => row === id)?.[1] ?? id
   return `<tr data-fact="${id}"${fact.must_fail ? ' class="control"' : ''}>
 <th scope="row">${label}</th>
