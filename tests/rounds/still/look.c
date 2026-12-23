@@ -19,14 +19,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <linux/vhost.h>
 
 #include "plant.h"
+#include "region.h"
 
 typedef unsigned long long word;
 #define PAGE 4096UL
@@ -49,6 +52,32 @@ static const volatile word *map(unsigned long at, unsigned long size)
 		exit(1);
 	}
 	return place;
+}
+
+/*
+ * What the crash path wrote is in a copy, because virtax's module writes over
+ * the room itself when it loads. Both begin with the magic word and the number
+ * of the watch over the stop, which the kernel's line has too.
+ */
+static void room(void)
+{
+	word there[2] = { 0 }, number = 0;
+	unsigned long at = 0;
+	struct stat about = { 0 };
+	FILE *line = fopen("/proc/cmdline", "r");
+	int copy = open("/run/raise/room", O_RDONLY | O_CLOEXEC);
+	const volatile word *itself;
+	char text[64];
+
+	while (line && fscanf(line, "%63s", text) == 1)
+		sscanf(text, "raise.still=%llx@%lx", &number, &at);
+	if (copy < 0 || fstat(copy, &about) || read(copy, there, sizeof(there)) != sizeof(there) || !at) {
+		printf("look: there is no copy of the crash path's room\n");
+		return;
+	}
+	itself = map(at, PAGE);
+	printf("look: the copy of the crash path's room has %lld bytes, mode %o, and the number of this crash: %d, the room itself: %d\n",
+	       (long long)about.st_size, about.st_mode & 0777, there[1] == number, itself[1] == number);
 }
 
 static int whole(const volatile word *page, word seed, unsigned long number)
@@ -96,6 +125,30 @@ static int opens(const char *path, int how)
 	if (file >= 0)
 		close(file);
 	return file >= 0;
+}
+
+/* Every device that the programs of machines open by its name, and the one for network cards is asked to do something. */
+static void devices(void)
+{
+	FILE *list = fopen("/look.devices", "r");
+	char line[160], name[64], path[80];
+	int opened = 0;
+
+	while (list && fgets(line, sizeof(line), list)) {
+		int file;
+
+		if (*line == '#' || sscanf(line, "%63s", name) != 1)
+			continue;
+		snprintf(path, sizeof(path), "/dev/%s", name);
+		file = open(path, O_RDWR | O_CLOEXEC);
+		if (file < 0 || (!strcmp(name, "vhost-net") && ioctl(file, VHOST_SET_OWNER)))
+			printf("look: FAILED %s: %s\n", path, strerror(errno));
+		else
+			opened++;
+		if (file >= 0)
+			close(file);
+	}
+	printf("look: %d devices of machines work\n", opened);
 }
 
 static int reaches(int server, const struct sockaddr_un *name)
@@ -191,7 +244,7 @@ static int real(const char *device, const char *leave)
 	return 0;
 }
 
-int main(void)
+int main(int count, char **words)
 {
 	unsigned long at, size, pages = 0, changed = 0, first = 0, kept = 0, old = 0, own = 0;
 	const volatile struct plant_head *head = NULL;
@@ -204,7 +257,6 @@ int main(void)
 	FILE *how = fopen("/look.how", "r");
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
-	printf("look: the machines would go on now\n");
 	while (how && fscanf(how, "%7s", kind) == 1)
 		if (!strcmp(kind, "monitor"))
 			monitors = 1;
@@ -212,6 +264,12 @@ int main(void)
 		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
 					     : fscanf(how, "%63s", device) != 1)
 			return 1;
+	if (count > 1 && !strcmp(words[1], "region"))
+		return region_make();
+	/* As /mount it does nothing but that, for a server on which no machine goes on. */
+	if (count && !strcmp(words[0], "/mount"))
+		return real("/dev/vda1", "");
+	printf("look: the machines would go on now\n");
 	memory = open("/dev/mem", O_RDONLY | O_CLOEXEC);
 	while (places && parts < MOST && fscanf(places, "%7s %lx %lx", kind, &at, &size) == 3) {
 		if (!strcmp(kind, "plant")) {
@@ -229,6 +287,9 @@ int main(void)
 		printf("look: FAILED nothing to look at\n");
 		return 1;
 	}
+	room();
+	devices();
+	region_look();
 
 	lists = (const volatile word *)head + WORDS;
 	marks = lists + WORDS * PLANT_LISTS;

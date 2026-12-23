@@ -16,6 +16,9 @@ OOPS = (
 )
 LOOK = (
     "look: the machines would go on now\n"
+    "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
+    "look: 6 devices of machines work\n"
+    "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
@@ -24,7 +27,13 @@ DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": []}
+FOUND = {"regions": 1, "layers": 1, "bytes": 278528}
+WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
+TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
+LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
+UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
+STRANGER = "0000:00:06.0 (1234:11e8) may write into memory and is not on the list"
+DEVICE = "there is no /dev/vhost-net, which machines need"
 
 
 OTHER_BOOT = "the disks in /keep/storage were kept by boot another-boot, and boot b1 crashed"
@@ -46,7 +55,21 @@ card 0000:00:04.0 (8086:10d3) has no driver here and was on the bus: off now
 old: whole
 bus after raise old: 0
 area: 8 of 8 pages as they were marked
-the dead Linux had nothing at 0xffffc90000008000
+one byte more: 0xffffc90000008000 is no address of the dead kernel
+as another build: the dead kernel is build 12ab, and what is known is about 12a
+as another start: what is known is from another start of this server
+with the mark: memory of the dead Linux was given away already: by a test
+used: pages: read as before
+used: named: the memory at 0x1b0000000 was the dead Linux', and this one uses it already
+used: crash: the memory at 0x1a8000000 was the dead Linux', and this one uses it already
+used: added: the memory at 0x1a0000000 was the dead Linux', and this one uses it already
+used: managed: the memory at 0x198000000 was the dead Linux', and this one uses it already
+raise old then: NOTHING MAY BE GIVEN AWAY: the memory at 0x198000000 was the dead Linux', and this one uses it already
+[   70.1] give: 134217728 bytes at 0x1b8000000: pages
+[   70.2] give: 134217728 bytes at 0x1b0000000: named
+[   70.3] give: 134217728 bytes at 0x1a8000000: crash
+[   70.4] give: 134217728 bytes at 0x1a0000000: added
+[   70.5] give: 134217728 bytes at 0x198000000: managed
 leave for the disks of boot b1
 """
 
@@ -65,8 +88,16 @@ ENDS = "".join(
 GONE = ENDS.replace("file 0 socket 0 kvm 0 tun 0 kept 0", "file 80 socket 80 kvm 80 tun 80 kept 80")
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors=""):
+def reason(wake, boot="b1"):
+    """What the first program leaves on the server's own drive when it starts the server again."""
+    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
+
+
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None):
     """The word that count.py has for this round."""
+    if last is None:
+        last = "" if OWN in console or kind == "stranger" else reason(wake)
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
@@ -77,10 +108,16 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "system.txt").write_text(system)
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
+        (to / "last.json").write_text(last)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
         return run.stdout.split(": ")[1] if run.returncode in (0, 1, 2) and run.stdout else run.stderr
+
+
+def no(reason):
+    """The record of a second Linux that did not go on."""
+    return {**WAKE, "went_on": False, "reasons": [reason], "found": None}
 
 
 CASES = [
@@ -103,7 +140,26 @@ CASES = [
     ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
-    ("disks of another boot", "as it has to be", ("disks", PANIC, {**WAKE, "went_on": False, "reasons": [OTHER_BOOT]})),
+    ("disks of another boot", "as it has to be", ("disks", PANIC, no(OTHER_BOOT))),
+    ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": FOUND})),
+    ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
+    ("a copy that is of another crash", "WRONG", ("whole", PANIC + LOOK.replace("crash: 1", "crash: 0"))),
+    ("a region with a page that is not as it was", "WRONG", ("whole", PANIC + LOOK.replace("64 of", "63 of"))),
+    ("a module that found no region", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": {**FOUND, "regions": 0}})),
+    ("a module that did not find all", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": None})),
+    ("another layout of the kept memory", "as it has to be", ("layout", PANIC + TAKEN, no(LAYOUT))),
+    ("where the copy stays", "WRONG", ("layout", PANIC, no(LAYOUT))),
+    ("kept memory with nothing in it", "as it has to be", ("unused", PANIC + TAKEN, no(UNUSED))),
+    ("that goes on all the same", "WRONG", ("unused", PANIC + LOOK)),
+    ("no device for network cards", "as it has to be", ("device", PANIC, no(DEVICE))),
+    ("another reason than that", "WRONG", ("device", PANIC, no(UNUSED))),
+    ("the own system is not told", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", "")),
+    ("it is told of another crash", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(OTHER_BOOT), "b0"))),
+    ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
+    ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
+    ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
+    ("a strange card, and its drive is written", "WRONG", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(STRANGER)))),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]
@@ -123,7 +179,17 @@ CASES += [("what is still in use", "as it has to be", ("old", PANIC + LOOK, WAKE
         ("raise old: 0", "raise old: 1"),
         ("card 0000:00:04.0 (8086", "card 0000:00:05.0 (8086"),
         ("area: 8 of 8", "area: 7 of 8"),
-        ("had nothing at", "had"),
+        ("one byte more: 0xffffc90000008000 is no address of the dead kernel", "one byte more: read as before"),
+        ("as another build: the", "as another build: read as before, the"),
+        ("as another start: what", "as another start: read as before, what"),
+        ("with the mark: memory", "with the mark: read as before, memory"),
+        ("used: pages: read as before", "used: pages: "),
+        ("bytes at 0x1b8000000: pages", "bytes at 0x1b8000000: nothing"),
+        ("used: named: the memory at 0x1b0000000", "used: named: the memory at 0x1b8000000"),
+        ("used: crash: the memory at 0x1a8000000", "used: crash: read as before, 0x1a8000000"),
+        ("used: added: the memory at 0x1a0000000", "used: added: read as before, 0x1a0000000"),
+        ("used: managed: the memory at 0x198000000", "used: managed: read as before, 0x198000000"),
+        ("raise old then: NOTHING MAY BE GIVEN AWAY", "raise old then: 16 areas"),
         ("disks of boot b1", "disks of boot b2"),
         ("old: whole", "NOTHING MAY BE GIVEN AWAY"),
     ]

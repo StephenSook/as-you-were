@@ -14,6 +14,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
+say() { printf 'round: %s\n' "$*" >&2; } # try.py goes by the beginning of these lines
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/plain.sh" >&2; exit 2; }
 nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
@@ -39,7 +40,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 }
 
 run() {
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=60 tree
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=150 tree
+  # A question that is not answered is sent again after 25, 51 and 102 s: only then the new Linux can say no to it.
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   mkdir "$out"
   server down "$n"
@@ -65,6 +67,7 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
+  say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
@@ -72,10 +75,13 @@ run() {
   else
     planted=1 said=$(server crash "$n" --restart 2)
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
+    say "planted crash: $(server console "$n" --from "$from" | tr -d '\r' | sed -n 's/.*\(Kernel panic.*\)/\1/p' | sed -n 1p)"
     sleep 2 # for a moment it still answers, see plain.py
   fi
   python3 -I "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
+  say 'a new connection is answered'
   wait "$caller"
+  say 'the old connection has ended'
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
 

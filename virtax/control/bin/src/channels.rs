@@ -12,7 +12,9 @@ impl Channels {
         if let Some(channel) = known.get(at) {
             return Ok(channel.clone());
         }
-        let channel = virtax_program::tcp_channel(at, port)?;
+        // A worker whose host stops says nothing more: without pings the
+        // streams of its machines would stay open for ever.
+        let channel = virtax_program::watched_tcp_channel(at, port)?;
         known.insert(at.to_owned(), channel.clone());
         Ok(channel)
     }

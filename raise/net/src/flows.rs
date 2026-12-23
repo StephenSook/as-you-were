@@ -1,0 +1,467 @@
+//! The connections that virtax' packet programs lead themselves: a caller's through a public port, and what they noted
+//! about a connection that a machine opened.
+//!
+//! None of it is in the kernel's own table. Without it a caller waits for a machine that has something to say until the
+//! caller speaks itself, and many a caller never does.
+
+use std::collections::{HashMap, HashSet};
+use std::net::Ipv4Addr;
+use std::time::Duration;
+
+use virtax_network::{Connections, Flow, OutsideFlow, PublicFlow, Transport};
+use virtax_network_maps::{host, names, protocol};
+
+use crate::dead::{Dead, Memory};
+use crate::hash::{self, Entry};
+use crate::known::{Known, Node};
+use crate::shape::{Shape, Wanted};
+
+/// The maps with them, of the worker and of the ingress node. Every value in them is an address, a port or a time: a
+/// number of a device or of a map would mean nothing here.
+pub const OF_WORKER: [&str; 4] = [names::FLOWS, names::ANSWERS, names::OPENED, names::LEFT];
+pub const OF_INGRESS: [&str; 2] = [names::ENTERED, names::FLOWS];
+
+/// How long virtax remembers a connection that a machine opened and then left alone, when it moves the machine.
+pub const REMEMBERED: Duration = Duration::from_secs(3600);
+
+/// The clock that the programs read, as the kernel's last tick left it.
+pub const WANTED: Wanted = Wanted {
+    module: None,
+    variables: &["timekeeper_data"],
+    members: &[
+        "tk_data.timekeeper.tkr_mono.base",
+        "tk_data.timekeeper.tkr_mono.xtime_nsec",
+        "tk_data.timekeeper.tkr_mono.shift",
+    ],
+};
+
+/// What one of the two networks gets back.
+#[derive(Debug, Default)]
+pub struct Flows {
+    pub connections: Connections,
+    /// The public address and port by which each caller came in, as entries of the ingress node's map.
+    pub entered: Vec<Entry>,
+    /// Where each connection of a caller stands in the list.
+    places: HashMap<Flow, usize>,
+}
+
+/// What became of the entries of one map.
+#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Counted {
+    pub map: String,
+    pub kept: usize,
+    /// Entries that cannot be right: of no machine, by no public port, from no node, or of a time that was not yet.
+    pub unfit: usize,
+    /// Connections that were over, or not used for so long that virtax itself would forget them.
+    pub over: usize,
+    /// Entries for which the map of this Linux has no place, because it is smaller than that of the dead one.
+    pub no_room: usize,
+    /// Rows of the map that break off. What was behind that is lost.
+    pub broken: usize,
+    /// The first reason for one that is unfit or broken.
+    pub why: Option<String>,
+    /// Why nothing of this map could be read.
+    pub lost: Option<String>,
+}
+
+impl Flows {
+    /// Leaves out what the maps of this Linux have no place for, and says how many of which map. A full map takes an entry
+    /// more all the same and forgets another one, and nobody would know of it.
+    pub fn fit(&mut self, room: impl Fn(&str) -> Result<u32, String>) -> Result<Vec<(&'static str, usize)>, String> {
+        let mut beyond = Vec::new();
+        let mut places = |map: &'static str, have: usize| {
+            if have == 0 {
+                return Ok::<_, String>(0);
+            }
+            let room = room(map)? as usize;
+            if have > room {
+                beyond.push((map, have - room));
+            }
+            Ok(room)
+        };
+        let Connections { public, outside } = &mut self.connections;
+        public.truncate(places(names::FLOWS, public.len())?);
+        let mut answers = places(names::ANSWERS, public.iter().filter(|flow| flow.answers.is_some()).count())?;
+        for flow in public.iter_mut().filter(|flow| flow.answers.is_some()) {
+            if answers == 0 {
+                flow.answers = None;
+            }
+            answers = answers.saturating_sub(1);
+        }
+        let here = outside.iter().filter(|flow| flow.left.is_none()).count();
+        let mut opened = places(names::OPENED, here)?;
+        let mut left = places(names::LEFT, outside.len() - here)?;
+        outside.retain(|flow| {
+            let places = if flow.left.is_none() { &mut opened } else { &mut left };
+            let fits = *places > 0;
+            *places = places.saturating_sub(1);
+            fits
+        });
+        self.entered.truncate(places(names::ENTERED, self.entered.len())?);
+        Ok(beyond)
+    }
+}
+
+impl Counted {
+    /// Counts what had no place after all.
+    pub fn without(&mut self, no_room: usize) {
+        self.kept = self.kept.saturating_sub(no_room);
+        self.no_room += no_room;
+    }
+}
+
+/// Reads the maps of both networks. A map that cannot be read is no reason to leave out the others.
+pub fn find<M: Memory>(dead: &Dead<M>, known: &Known) -> Result<([Flows; 2], Vec<Counted>), String> {
+    let fits = Fits::new(known, now(dead, &known.kernel)?)?;
+    let mut counted = Vec::new();
+    let found = [("worker", &known.worker), ("ingress", &known.ingress)].map(|(whose, node)| {
+        let mut flows = Flows::default();
+        for map in &node.flows {
+            let mut count = Counted { map: format!("{whose}: {}", map.name), ..Counted::default() };
+            match hash::read(dead, &known.kernel, map) {
+                Ok((entries, broken)) => {
+                    (count.broken, count.why) = (broken.rows, broken.why);
+                    fits.sort(node, &map.name, entries, &mut flows, &mut count);
+                }
+                Err(why) => count.lost = Some(why),
+            }
+            counted.push(count);
+        }
+        flows
+    });
+    Ok((found, counted))
+}
+
+/// Nanoseconds since the start of the dead kernel, at the last tick of its clock.
+fn now<M: Memory>(dead: &Dead<M>, shape: &Shape) -> Result<u64, String> {
+    let clock = shape.address("timekeeper_data")?;
+    let place = |name: &str| {
+        let place = shape.place(&format!("tk_data.timekeeper.tkr_mono.{name}"))?;
+        Ok::<_, String>(clock.wrapping_add(place as u64))
+    };
+    let parts = dead.u64(place("xtime_nsec")?)?.checked_shr(dead.u32(place("shift")?)?).unwrap_or(0);
+    Ok(dead.u64(place("base")?)?.saturating_add(parts))
+}
+
+/// What an entry has to agree with.
+struct Fits {
+    machines: HashSet<[u8; 4]>,
+    /// The machine's address and port behind each public address, port and protocol.
+    public: HashMap<[u8; 7], [u8; 6]>,
+    reached: HashSet<([u8; 6], u8)>,
+    nodes: HashMap<[u8; 4], u8>,
+    now: u64,
+}
+
+/// Bytes that a map of another build of virtax may not have.
+fn part<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
+    bytes.get(at..at + N)?.try_into().ok()
+}
+
+impl Fits {
+    fn new(known: &Known, now: u64) -> Result<Self, String> {
+        let entries = |node: &'_ Node, name: &str| {
+            let of = node.tables.iter().find(|table| table.name == name).map(|table| table.entries.clone());
+            of.ok_or(format!("{name} is not known"))
+        };
+        let public: HashMap<_, _> = entries(&known.ingress, names::PUBLIC)?
+            .iter()
+            .filter_map(|(key, value)| Some((part::<7>(key, 0)?, part::<6>(value, 0)?)))
+            .collect();
+        Ok(Self {
+            machines: known.taps.iter().map(|tap| tap.address.octets()).collect(),
+            reached: public.iter().map(|(from, to)| (*to, from[6])).collect(),
+            public,
+            nodes: entries(&known.worker, names::HOSTS)?
+                .iter()
+                .filter_map(|(key, value)| Some((part::<4>(key, 0)?, *value.get(4)?)))
+                .collect(),
+            now,
+        })
+    }
+
+    /// The connection that a key names, if it can be one of a machine here.
+    fn flow(&self, key: &[u8]) -> Result<Flow, String> {
+        let wrong = || format!("{key:?} names no connection of a machine");
+        let [m0, m1, m2, m3, c0, c1, c2, c3, p0, p1, q0, q1, of, 0, 0, 0] = key[..] else { return Err(wrong()) };
+        let (machine, other) = ([m0, m1, m2, m3], [c0, c1, c2, c3]);
+        let (machine_port, other_port) = (u16::from_be_bytes([p0, p1]), u16::from_be_bytes([q0, q1]));
+        let transport = match of {
+            protocol::TCP => Transport::Tcp,
+            protocol::UDP => Transport::Udp,
+            _ => return Err(wrong()),
+        };
+        if !self.machines.contains(&machine) || other == [0; 4] || machine_port == 0 || other_port == 0 {
+            return Err(wrong());
+        }
+        Ok(Flow { machine: machine.into(), machine_port, other: other.into(), other_port, transport })
+    }
+
+    /// The machine's address and port in a key that `flow` has looked at.
+    fn machine(key: &[u8]) -> [u8; 6] {
+        [key[0], key[1], key[2], key[3], key[8], key[9]]
+    }
+
+    /// Whether this public address and port leads to the machine and port of this key.
+    fn leads(&self, public: [u8; 6], key: &[u8]) -> bool {
+        let [a, b, c, d, high, low] = public;
+        self.public.get(&[a, b, c, d, high, low, key[12]]) == Some(&Self::machine(key))
+    }
+
+    fn is(&self, address: [u8; 4], kinds: &[u8]) -> Result<Ipv4Addr, String> {
+        let kind = self.nodes.get(&address).ok_or_else(|| format!("{address:?} is no node"))?;
+        if kinds.contains(kind) { Ok(address.into()) } else { Err(format!("{address:?} is a node of kind {kind}")) }
+    }
+
+    /// Puts the entries of a map where they belong, and counts those that are left out.
+    fn sort(&self, node: &Node, map: &str, entries: Vec<Entry>, to: &mut Flows, count: &mut Counted) {
+        for (key, value) in entries {
+            match self.take(node, map, &key, &value, to) {
+                Ok(true) => count.kept += 1,
+                Ok(false) => count.over += 1,
+                Err(why) => {
+                    count.unfit += 1;
+                    count.why.get_or_insert(why);
+                }
+            }
+        }
+    }
+
+    /// One entry. False if its connection is over.
+    fn take(&self, node: &Node, map: &str, key: &[u8], value: &[u8], to: &mut Flows) -> Result<bool, String> {
+        let flow = self.flow(key)?;
+        let short = || format!("an entry with a value of {} bytes", value.len());
+        let public = || {
+            let public = part::<6>(value, 0).ok_or_else(short)?;
+            let ip = Ipv4Addr::new(public[0], public[1], public[2], public[3]);
+            let public_port = u16::from_be_bytes([public[4], public[5]]);
+            let at = std::net::SocketAddrV4::new(ip, public_port);
+            if self.leads(public, key) { Ok(at) } else { Err(format!("{at} does not lead to {}", flow.machine)) }
+        };
+        match map {
+            names::FLOWS => {
+                let ingress = self.is(part::<4>(value, 0).ok_or_else(short)?, &[host::INGRESS])?;
+                if !self.reached.contains(&(Self::machine(key), key[12])) {
+                    return Err(format!("no public port leads to {} port {}", flow.machine, flow.machine_port));
+                }
+                to.places.insert(flow, to.connections.public.len());
+                to.connections.public.push(PublicFlow { flow, ingress, answers: None });
+            }
+            names::ANSWERS => {
+                let public = public()?;
+                // The programs write the way of a connection before the port of its answers, and it is read before it.
+                let of = to.places.get(&flow).and_then(|at| to.connections.public.get_mut(*at));
+                of.ok_or_else(|| format!("answers of a connection that did not come in: {flow:?}"))?.answers =
+                    Some(public);
+            }
+            names::ENTERED => {
+                public()?;
+                to.entered.push((key.to_vec(), value.to_vec()));
+            }
+            names::OPENED => {
+                let last = part::<8>(value, 0).map(u64::from_ne_bytes).ok_or_else(short)?;
+                let idle = self.since(last)?;
+                if idle >= REMEMBERED {
+                    return Ok(false);
+                }
+                to.connections.outside.push(OutsideFlow { flow, card_of: node.underlay, idle, left: None });
+            }
+            names::LEFT => {
+                let card_of = self.is(part::<4>(value, 0).ok_or_else(short)?, &[host::WORKER])?;
+                let until = part::<8>(value, 8).map(u64::from_ne_bytes).ok_or_else(short)?;
+                let left = Duration::from_nanos(until.saturating_sub(self.now));
+                if left.is_zero() {
+                    return Ok(false);
+                }
+                to.connections.outside.push(OutsideFlow { flow, card_of, idle: Duration::ZERO, left: Some(left) });
+            }
+            other => return Err(format!("{other} is no map of connections")),
+        }
+        Ok(true)
+    }
+
+    /// How long ago something was. The packet programs read the clock between its ticks, so it can be a little after the
+    /// last one.
+    fn since(&self, time: u64) -> Result<Duration, String> {
+        const BETWEEN: u64 = 60_000_000_000;
+        if time > self.now.saturating_add(BETWEEN) {
+            return Err(format!("a packet at {time} ns, and the clock stood at {} ns", self.now));
+        }
+        Ok(Duration::from_nanos(self.now.saturating_sub(time)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MACHINE: [u8; 4] = [10, 64, 0, 2];
+    const INGRESS: [u8; 4] = [10, 255, 255, 250];
+    const WORKER: [u8; 4] = [10, 255, 255, 249];
+    const PUBLIC: [u8; 4] = [192, 0, 2, 7];
+    const SECOND: u64 = 1_000_000_000;
+
+    /// A server with one machine, whose port 8080 is reached by port 30888, a hundred seconds after its start.
+    fn fits() -> Fits {
+        let to = [10, 64, 0, 2, 0x1f, 0x90];
+        Fits {
+            machines: HashSet::from([MACHINE]),
+            public: HashMap::from([([192, 0, 2, 7, 0x78, 0xa8, protocol::TCP], to)]),
+            reached: HashSet::from([(to, protocol::TCP)]),
+            nodes: HashMap::from([(WORKER, host::WORKER), (INGRESS, host::INGRESS)]),
+            now: 100 * SECOND,
+        }
+    }
+
+    fn node() -> Node {
+        let this = Ipv4Addr::from(WORKER);
+        Node {
+            addresses: "10.64.0.0/10".into(),
+            gateway: Ipv4Addr::new(10, 64, 0, 1),
+            this,
+            underlay: this,
+            mtu: 1500,
+            name_servers: Vec::new(),
+            outside: None,
+            edges: Vec::new(),
+            tables: Vec::new(),
+            flows: Vec::new(),
+        }
+    }
+
+    /// The key of a caller's connection with this machine and port.
+    fn key(machine: [u8; 4], port: u16, of: u8) -> Vec<u8> {
+        [&machine[..], &[198, 51, 100, 9], &port.to_be_bytes(), &[0x9c, 0x40, of, 0, 0, 0]].concat()
+    }
+
+    fn sorted(map: &str, entries: &[(Vec<u8>, Vec<u8>)]) -> (Flows, Counted) {
+        let (mut flows, mut count) = (Flows::default(), Counted::default());
+        fits().sort(&node(), map, entries.to_vec(), &mut flows, &mut count);
+        (flows, count)
+    }
+
+    #[test]
+    fn a_callers_connection_is_kept_with_its_way_back() {
+        let good = key(MACHINE, 8080, protocol::TCP);
+        let (flows, count) = sorted(names::FLOWS, &[(good.clone(), INGRESS.to_vec())]);
+        assert_eq!((count.kept, count.unfit), (1, 0));
+        let [one] = flows.connections.public[..] else { panic!("one connection") };
+        assert_eq!((one.flow.machine_port, one.flow.other_port, one.ingress), (8080, 40000, INGRESS.into()));
+
+        let public = [&PUBLIC[..], &[0x78, 0xa8, 0, 0]].concat();
+        let (flows, count) = sorted(names::ENTERED, &[(good.clone(), public.clone())]);
+        assert_eq!((count.kept, count.unfit), (1, 0));
+        assert_eq!(flows.entered, [(good, public)]);
+    }
+
+    #[test]
+    fn what_would_send_packets_to_a_wrong_place_is_left_out() {
+        let good = key(MACHINE, 8080, protocol::TCP);
+        let ingress = INGRESS.to_vec();
+        let public = |address: [u8; 4], port: u16| [&address[..], &port.to_be_bytes(), &[0, 0]].concat();
+        let mut half = good.clone();
+        half[13] = 1;
+        for (what, map, key, value) in [
+            ("no machine here", names::FLOWS, key([10, 64, 0, 3], 8080, protocol::TCP), ingress.clone()),
+            ("a port that nobody can reach", names::FLOWS, key(MACHINE, 22, protocol::TCP), ingress.clone()),
+            ("the same port of another protocol", names::FLOWS, key(MACHINE, 8080, protocol::UDP), ingress.clone()),
+            ("no connection", names::FLOWS, key(MACHINE, 8080, protocol::ICMP), ingress.clone()),
+            ("bytes that are never set", names::FLOWS, half, ingress.clone()),
+            ("a short key", names::FLOWS, good[..12].to_vec(), ingress),
+            ("back through no node", names::FLOWS, good.clone(), vec![192, 0, 2, 99]),
+            ("back through a worker", names::FLOWS, good.clone(), WORKER.to_vec()),
+            ("no value", names::FLOWS, good.clone(), Vec::new()),
+            ("in by another port", names::ENTERED, good.clone(), public(PUBLIC, 30889)),
+            ("in by another address", names::ENTERED, good.clone(), public([192, 0, 2, 8], 30888)),
+            ("answers without a way", names::ANSWERS, good.clone(), public(PUBLIC, 30888)),
+            ("a time that was not yet", names::OPENED, good.clone(), (161 * SECOND).to_ne_bytes().to_vec()),
+            ("moved to no worker", names::LEFT, good, [&INGRESS[..], &[0; 4], &[0xff; 8]].concat()),
+        ] {
+            let (flows, count) = sorted(map, &[(key, value)]);
+            assert_eq!((count.kept, count.unfit, count.why.is_some()), (0, 1, true), "{what}");
+            assert!(flows.connections == Connections::default() && flows.entered.is_empty(), "{what}");
+        }
+    }
+
+    #[test]
+    fn answers_that_leave_straight_from_the_worker_join_their_connection() {
+        let (fits, node) = (fits(), node());
+        let (mut flows, mut count) = (Flows::default(), Counted::default());
+        let good = key(MACHINE, 8080, protocol::TCP);
+        fits.sort(&node, names::FLOWS, vec![(good.clone(), INGRESS.to_vec())], &mut flows, &mut count);
+        let public = [&PUBLIC[..], &[0x78, 0xa8, 0, 0]].concat();
+        fits.sort(&node, names::ANSWERS, vec![(good, public)], &mut flows, &mut count);
+        assert_eq!((count.kept, count.unfit), (2, 0));
+        assert_eq!(flows.connections.public[0].answers, Some("192.0.2.7:30888".parse().expect("an address")));
+    }
+
+    #[test]
+    fn what_a_smaller_map_has_no_place_for_is_left_out_and_counted() {
+        let caller = |number: u16| {
+            let mut key = key(MACHINE, 8080, protocol::TCP);
+            key[10..12].copy_from_slice(&number.to_be_bytes());
+            key
+        };
+        let public = [&PUBLIC[..], &[0x78, 0xa8, 0, 0]].concat();
+        let full = || {
+            let (fits, node) = (fits(), node());
+            let (mut flows, mut count) = (Flows::default(), Counted::default());
+            let mut sort = |map: &str, value: &[u8]| {
+                let entries = (1..=5).map(|number| (caller(number), value.to_vec())).collect();
+                fits.sort(&node, map, entries, &mut flows, &mut count);
+            };
+            sort(names::FLOWS, &INGRESS);
+            sort(names::ANSWERS, &public);
+            sort(names::ENTERED, &public);
+            sort(names::OPENED, &(90 * SECOND).to_ne_bytes());
+            sort(names::LEFT, &[&WORKER[..], &[0; 4], &(160 * SECOND).to_ne_bytes()].concat());
+            assert_eq!((count.kept, count.unfit), (25, 0));
+            flows
+        };
+        let sizes = |flows: &Flows| {
+            let Connections { public, outside } = &flows.connections;
+            let answers = public.iter().filter(|flow| flow.answers.is_some()).count();
+            let left = outside.iter().filter(|flow| flow.left.is_some()).count();
+            [public.len(), answers, flows.entered.len(), outside.len() - left, left]
+        };
+        let mut flows = full();
+        assert_eq!((flows.fit(|_| Ok(5)), sizes(&flows)), (Ok(vec![]), [5; 5]));
+
+        let room = |map: &str| {
+            Ok(match map {
+                names::FLOWS => 4,
+                names::ANSWERS => 3,
+                names::ENTERED => 2,
+                names::OPENED => 1,
+                _ => 0,
+            })
+        };
+        let beyond = flows.fit(room).expect("each map is known");
+        let expected =
+            [(names::FLOWS, 1), (names::ANSWERS, 1), (names::OPENED, 4), (names::LEFT, 5), (names::ENTERED, 3)];
+        assert_eq!((&beyond[..], sizes(&flows)), (&expected[..], [4, 3, 2, 1, 0]));
+
+        assert!(full().fit(|map| Err(format!("no {map}"))).is_err());
+        assert_eq!(Flows::default().fit(|map| Err(format!("no {map}"))), Ok(vec![]), "nothing needs no place");
+
+        let mut count = Counted { kept: 5, ..Counted::default() };
+        count.without(3);
+        assert_eq!((count.kept, count.no_room), (2, 3));
+    }
+
+    #[test]
+    fn times_are_told_as_how_long_ago_and_how_much_longer() {
+        let good = key(MACHINE, 40001, protocol::TCP);
+        let opened = |last: u64| sorted(names::OPENED, &[(good.clone(), last.to_ne_bytes().to_vec())]);
+        for (last, idle) in [(90 * SECOND, 10), (100 * SECOND, 0), (101 * SECOND, 0)] {
+            let (flows, count) = opened(last);
+            assert_eq!((count.kept, flows.connections.outside[0].idle), (1, Duration::from_secs(idle)));
+        }
+        let left = |until: u64| {
+            let value = [&WORKER[..], &[0; 4], &until.to_ne_bytes()].concat();
+            sorted(names::LEFT, &[(good.clone(), value)])
+        };
+        assert_eq!(left(160 * SECOND).0.connections.outside[0].left, Some(Duration::from_secs(60)));
+        assert_eq!((left(99 * SECOND).1.over, left(99 * SECOND).1.unfit), (1, 0));
+    }
+}

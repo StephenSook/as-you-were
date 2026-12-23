@@ -1,0 +1,3 @@
+{"led":[],"opened":{"broken":0,"not_a_machines":3254,"other_kinds":0,"over":0,"put":4,"refused":0,"why":null},"put":"/root/known.json","steps_us":[["silent",11941],["cards named",20517],["host and namespace",80023],["connections of machines to the outside",29952],["connections of callers read",64],["taps, programs and tables",2761010],["cards up",3121],["heard again",2156],["worker: opened",2669907],["worker: taps",36023],["worker: connections",2],["worker: routes, and closed",9150],["worker: tables",5882],["ingress: opened",2757208],["ingress: taps",0],["ingress: connections",2],["ingress: routes, and closed",1584],["ingress: tables",81]],"taps":2,"us":2908959}
+index of virtax-xac7e4fa now: 11
+exit 0

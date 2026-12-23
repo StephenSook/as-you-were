@@ -43,7 +43,9 @@ A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one
 
 A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
 
-`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`.
+`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there).
+
+A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
 The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
 
@@ -52,7 +54,7 @@ The files, in this order when the machine starts: `access`, `devices`, `serial`,
 In the directory or beside it, on the same file system: the files the machine was started from, and the tables of its disks' requests. If one of them does not, the machine runs and is not protected, and `order` or `devices` says why.
 
 - The assets, and the kernel and initramfs the machine was started from. The monitor's `--assets` lies in `/run` on a normal server, which a crash empties, and a normal machine runs its first program straight from such a file. So the monitor puts each of these files beside what is kept, as `asset-<SHA-256 of all of it>` in the machine's directory, before the machine starts and again when its assets gain a file. The prepare in `order` names these and not where they came from. A file is there once for all machines that have it: the name in each machine's directory is a hard link to one file, and `.assets/<SHA-256>` beside the machines' directories is one more. So a name that begins with a dot there is no machine. Assets that already lie on the same file system are linked and not copied. The last machine that ends takes the file along. `load` and `protection` read each file and compare its SHA-256, once in a process for all machines that share it; a monitor that comes back relies on that and does not read it again. A file that cannot be put there makes the machine not protected, and it runs on.
-- A disk's table (message `Table`): the monitor finds the file by the name behind the descriptor that GET_INFLIGHT_FD answers with, and notes its inode, length and shape. After the end it opens the same file, checks inode and length, and gives it back with SET_INFLIGHT_FD before it enables a queue. It never asks for a new one then, and a storage server that refuses the table gets no queue.
+- A disk's table (message `Table`): the monitor finds the file by the name behind the descriptor that GET_INFLIGHT_FD answers with, and notes its inode, length and shape, or that the server gives none. It asks for the table when the machine starts the disk, and writes the answer down before it enables a queue. So a machine whose disk has no table says so before its first request. After the end it opens the same file, checks inode and length, and gives it back with SET_INFLIGHT_FD before it enables a queue. It never asks for a new one then, and a storage server that refuses the table gets no queue.
 
 What the storage server has to do for this: answer SET_INFLIGHT_FD with an error when it refuses (REPLY_ACK), and make a new table each time it is asked with GET_INFLIGHT_FD, also in the second Linux: a machine that starts its disk again, after its own restart, has nothing in flight and asks again.
 
@@ -68,10 +70,16 @@ Files `order`, `devices`, `serial`, `hotplug`, `processors`, `plugged`: one reco
 | 8 | 4 | version, 1 |
 | 12 | 4 | bytes of a slot, S |
 | 64 | 24 | how many writes, the nanoseconds they took, the longest |
+| 88 | 8 | bytes of the last record, when it did not fit into a slot; otherwise 0 |
+| 96 | 8 | since when records fit again, in milliseconds since 1970; 0 when they always did |
 | 4096 | S | slot 0 |
 | 4096 + S | S | slot 1 |
 
 A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record.
+
+A record that does not fit makes both slots count for nothing, with the one store at 88: the one before is not what the machine is any more. The machine runs on and is not protected, `Protection` names the file and the bytes, and the next record that fits gives the protection back.
+
+No cache line is flushed before the number is stored, and none has to be. Linux ends in a panic or a stopped monitor, and in neither case does the memory lose its power or a processor its caches. The stores of one processor are seen in their order by every other one and by a card, now and by the next kernel. A flush would cost time on every access and would protect only against a loss of power, which nothing here promises to survive. Two things would make this wrong: a processor that drops its caches without writing them back (`INVD`, which Linux never does after its start, or a reset by the firmware), and a second Linux that maps this memory as uncached. It has to be ordinary write-back memory there too, as the pmem driver maps it.
 
 ## The accesses
 
@@ -99,7 +107,7 @@ Message `Exit` of `kept.proto`, one for every processor of the machine, as the l
 | `reason` | `vcpu->run->exit_reason`, with the monitor's mark |
 | `port`, `write`, `place`, `size`, `count`, `data` | `run->io` with its data at `run->io.data_offset` when the reason without the mark is 2, `run->mmio` when it is 6; `count` is 1 for memory |
 | `part`, `parts` | `vcpu->mmio_cur_fragment` and `vcpu->mmio_nr_fragments`; 0 and 0 for a port |
-| `open` | `vcpu->arch.pio.count != 0` for a port, `vcpu->mmio_needed` for memory |
+| `open` | `vcpu->arch.pio.count != 0 \|\| vcpu->mmio_needed != 0`, whatever the reason |
 | `instruction` | the processor's `rip` |
 | `inside` | whether the processor was stopped inside the KVM_RUN call |
 
@@ -111,6 +119,31 @@ For any other reason the fields of the access stay empty. What is done then:
 |---|---|
 | a read that changed the device | the recorded answer is given, once |
 | a read that changed nothing, or was not begun | the processor makes it again |
-| a write to memory not carried out | the monitor makes it, once: the processor is past it |
-| a write that was carried out | nothing |
+| a write to memory, or a string of a port, not carried out | the monitor makes it, once: the processor is past it |
+| a write to a port not carried out | the processor makes it again: KVM left it on the instruction |
+| a write to a port that was carried out | the processor is moved past it, and the device sees nothing |
+| a write to memory, or a string of a port, that was carried out | nothing: the processor is past it |
 | anything that does not fit together | the comeback is refused, with the reason |
+
+A request for memory (plugging in, unplugging) is one record in `plugged`: the request, the new state and the answer. When the machine comes back and its queue stands at that request, the request in the machine's memory has to be the same one, with the same descriptor, and gets the recorded answer. When the queue is past it, the answer had arrived. Another request at its place refuses the comeback.
+
+Free memory that the machine reports is given back before the machine is told so. When the monitor ends between the two, the new one finds the report still open, because a queue goes on from the used index in the machine's memory, and gives the same memory back once more. The machine waits for that answer and does not use the memory meanwhile, so nothing is lost (`balloon.rs`, `memory_is_given_back_twice_only_while_the_machine_still_waits`). A machine whose memory is a file of the kept directory gives nothing back at all.
+
+Two places decide it, and they are opposite for the two kinds of write. How often an access was made in all, with the monitor stopped exactly there, its end, and a new monitor that is told everything, or not told one of the two things it needs:
+
+| the monitor ends when | access | with the notes | without `Exit` | without the monitor's mark |
+|---|---|---|---|---|
+| KVM has given it the access | OUT to a register that is read back | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+|  | OUT of a byte to the serial port | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+|  | a write to a register in memory that is read back | 20 stops: 1 | 3 stops: 0 | 3 stops: 1 |
+|  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 0 | 3 stops: 1 |
+|  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 1 | 3 stops: 1 |
+| it has made the access, KVM has not gone on | OUT to a register that is read back | 20 stops: 1 | 3 stops: 2 | 3 stops: 2 |
+|  | OUT of a byte to the serial port | 20 stops: 1 | 3 stops: 2 | 3 stops: 2 |
+|  | a write to a register in memory that is read back | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
+|  | OUT of seven bytes by one instruction | 20 stops: 1 | 3 stops: 1 | 3 stops: 2 |
+|  | IN of a byte from the serial port | 20 stops: 1 | 3 stops: 0 | 3 stops: 0 |
+
+Each cell is counted from one line for each stop in `results/stops/stops.txt`. `tests/rounds/stops.sh 20` makes the stops again, and `tests/rounds/stops.sh table results/stops` makes this table.
+
+So the monitor's mark and numbers say whether the effect has happened, and only the saved registers with `open` say whether the processor has moved on. Neither is enough alone.

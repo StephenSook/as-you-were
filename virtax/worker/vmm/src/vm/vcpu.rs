@@ -193,13 +193,27 @@ impl Buses {
         }
     }
 
-    /// Carries out the access processor `id` left KVM with. In a machine that
-    /// is kept it has a number, and a string of ports is carried out one
-    /// after the other.
-    fn access(&self, id: usize, way: Way, data: &mut [u8]) {
-        let Some(keep) = &self.keep else {
-            return self.carry(way, data);
-        };
+    /// Carries out the read processor `id` left KVM with.
+    fn read(&self, id: usize, way: Way, data: &mut [u8]) {
+        match &self.keep {
+            Some(keep) => self.numbered(keep, id, way, data),
+            None => self.carry(way, data),
+        }
+    }
+
+    /// Carries out the write processor `id` left KVM with. The bytes are
+    /// KVM's own, and are handed on as they are when nothing is kept.
+    fn write(&self, id: usize, way: Way, data: &[u8]) {
+        match &self.keep {
+            Some(keep) => self.numbered(keep, id, way, &mut data.to_vec()),
+            None if way.port => self.ports.write(way.place, data),
+            None => self.memory.write(way.place, data),
+        }
+    }
+
+    /// Carries out an access of a machine that is kept: it has a number, and
+    /// a string of ports is carried out one after the other.
+    fn numbered(&self, keep: &Keep, id: usize, way: Way, data: &mut [u8]) {
         let run = RUN.with(Cell::get);
         // SAFETY: `run` is this thread's own mapping of its vcpu's kvm_run, set while the vcpu runs on it. KVM filled `io` for a port, and the registers since they were asked for (`watched`).
         let (size, count, instruction) = unsafe {
@@ -329,7 +343,7 @@ fn give(
             // What the same instruction does with the answer it was given.
             Ok(VcpuExit::MmioWrite(address, data)) if given.get() => {
                 let way = Way::new(false, true, address);
-                buses.access(exit.processor as usize, way, &mut data.to_vec());
+                buses.write(exit.processor as usize, way, data);
             }
             Ok(VcpuExit::Debug(_)) => break Ok(()),
             Ok(other) => break Err(anyhow::anyhow!("it left with {other:?}")),
@@ -592,16 +606,16 @@ fn run(id: usize, cell: Vcpu, gate: &Gate, buses: &Buses, endings: &UnboundedSen
         buses.psci.before_run(id, &vcpu);
         match vcpu.run() {
             Ok(VcpuExit::IoIn(port, data)) => {
-                buses.access(id, Way::new(true, false, port.into()), data);
+                buses.read(id, Way::new(true, false, port.into()), data);
             }
             Ok(VcpuExit::IoOut(port, data)) => {
-                buses.access(id, Way::new(true, true, port.into()), &mut data.to_vec());
+                buses.write(id, Way::new(true, true, port.into()), data);
             }
             Ok(VcpuExit::MmioRead(address, data)) => {
-                buses.access(id, Way::new(false, false, address), data);
+                buses.read(id, Way::new(false, false, address), data);
             }
             Ok(VcpuExit::MmioWrite(address, data)) => {
-                buses.access(id, Way::new(false, true, address), &mut data.to_vec());
+                buses.write(id, Way::new(false, true, address), data);
             }
             Ok(VcpuExit::Shutdown) => break Some(Ending::Reset),
             Ok(VcpuExit::SystemEvent(kind, _)) => match kind {
@@ -634,5 +648,46 @@ fn run(id: usize, cell: Vcpu, gate: &Gate, buses: &Buses, endings: &UnboundedSen
             keep.ending(&ending);
         }
         let _ = endings.send(ending);
+    }
+}
+
+#[cfg(all(test, target_arch = "x86_64"))]
+mod tests {
+    use super::*;
+
+    /// Says where the bytes it was given are.
+    struct Given(std::sync::mpsc::Sender<(*const u8, u64)>);
+
+    // SAFETY: the pointer is compared, and never followed.
+    unsafe impl Send for Given {}
+
+    impl crate::vm::bus::Device for Given {
+        fn read(&mut self, _: u64, _: &mut [u8]) {}
+        fn write(&mut self, offset: u64, data: &[u8]) {
+            let _ = self.0.send((data.as_ptr(), offset));
+        }
+    }
+
+    /// What a processor writes is handed to the device where KVM has it, as
+    /// if nothing could be kept.
+    #[test]
+    fn a_write_of_a_machine_that_is_not_kept_is_not_copied() {
+        let (saying, said) = std::sync::mpsc::channel();
+        let device = crate::vm::bus::shared(Given(saying));
+        let (mut ports, mut memory) = (Bus::default(), Bus::default());
+        ports.insert(0x3f8, 8, device.clone());
+        memory.insert(0xe000_0000, 8, device);
+        let buses = Buses {
+            ports,
+            memory,
+            psci: crate::vm::arch::Psci,
+            keep: None,
+        };
+        let data = [7; 4];
+        for (port, place) in [(true, 0x3fa), (false, 0xe000_0003)] {
+            buses.write(0, Way::new(port, true, place), &data);
+            let offset = if port { 2 } else { 3 };
+            assert_eq!(said.try_recv(), Ok((data.as_ptr(), offset)));
+        }
     }
 }

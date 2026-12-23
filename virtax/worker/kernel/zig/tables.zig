@@ -9,7 +9,7 @@ const Region = @import("Region.zig");
 /// What a second kernel reads about layers and regions (c/keep.h says how an
 /// entry is written and what counts). All of it does nothing without a kept
 /// region: then nothing has a number.
-pub const State = enum(u32) { none = 0, tied = 1, listed = 2, hidden = 3, _ };
+pub const State = enum(u32) { none = 0, tied = 1, listed = 2, hidden = 3, lost = 4, _ };
 
 pub const most_layers = 4096;
 pub const most_regions = 1024;

@@ -1,8 +1,10 @@
+use std::sync::atomic::Ordering;
+
 use virtax_host_module::{PAGE, Storage};
 
 use crate::common::{
-    Base, forgotten, freeze, frozen_layer, mapped, pages, read_out, removed, stamped, striped,
-    threads,
+    Base, forgotten, freeze, frozen_layer, layer, mapped, pages, read_out, removed, stamped,
+    striped, threads,
 };
 
 #[test]
@@ -105,6 +107,77 @@ fn freeze_and_written_hold_while_threads_write() {
     forgotten(&control, [&frozen_layer(&last)]);
     forgotten(&control, frozen.iter().map(|(shared, _, _)| shared));
     base.forgotten(&control);
+}
+
+/// Each thread has a word of its own on every page, so that all of them write
+/// the same pages: one copies a page up while another, with a mapping from
+/// before the freeze, is still writing it.
+#[test]
+#[ignore = "needs root and the host module loaded"]
+fn a_write_beside_a_freeze_is_not_lost_where_threads_write_the_same_pages() {
+    const SHARED: u64 = 256;
+    const FREEZES: u64 = 300;
+    let control = crate::common::open().unwrap();
+    let threads = threads().max(4);
+    let (region, mapping) = mapped(
+        &control,
+        SHARED,
+        &[],
+        &format!("shared-{}", std::process::id()),
+    );
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let mut under = Vec::new();
+    let lost: Vec<String> = std::thread::scope(|scope| {
+        let writers: Vec<_> = (0..threads)
+            .map(|thread| {
+                let (memory, stop) = (mapping.address(), &stop);
+                scope.spawn(move || {
+                    let mut lost = Vec::new();
+                    let mut round = 0;
+                    while !stop.load(Ordering::Relaxed) {
+                        round += 1;
+                        for index in 0..SHARED {
+                            let word = memory.word(index, thread);
+                            let was = word.swap(round, Ordering::AcqRel);
+                            if was != round - 1 {
+                                lost.push(format!("page {index}: {was} in round {round}"));
+                            }
+                        }
+                    }
+                    lost
+                })
+            })
+            .collect();
+        for time in 0..FREEZES {
+            std::thread::sleep(std::time::Duration::from_micros(500));
+            under.push(frozen_layer(&freeze(&control, &region)));
+            if under.len() == 3 {
+                let merged = layer(&format!("shared-merged-{time}"));
+                control
+                    .merge(&region.name, &under, &merged)
+                    .unwrap()
+                    .unwrap();
+                forgotten(&control, &under);
+                under = vec![merged];
+            }
+        }
+        stop.store(true, Ordering::Relaxed);
+        writers
+            .into_iter()
+            .flat_map(|writer| writer.join().unwrap())
+            .collect()
+    });
+    assert!(
+        lost.is_empty(),
+        "{} writes were lost, such as {:?}",
+        lost.len(),
+        &lost[..lost.len().min(4)]
+    );
+    println!(
+        "virtax-try: {FREEZES} freezes while {threads} threads wrote the same {SHARED} pages: no write was lost"
+    );
+    removed(&control, vec![(region, mapping)]);
+    forgotten(&control, &under);
 }
 
 #[test]

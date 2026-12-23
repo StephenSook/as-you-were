@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Does the second Linux go on only when nobody else can write any more? A server crashes for real, again and again, and
 # in some rounds one of its processors is made deaf to the stop signal first. Then no machine may go on, and the reason
-# has to be in /keep after the restart.
+# has to be in /keep after the restart. It has to be on the server's own drive too, but only when nobody else can write.
 #
 #   still.sh run <n> <folder> [<rounds> [<kind>...]]   rounds of each kind (default 4) on server n of tests/qemu/server.sh,
 #                                                      raw output into the new folder. The server's disk is thrown away.
@@ -10,7 +10,8 @@
 #   still.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds, and what has to come out:
-#   whole           everything as it should be, under full load: it goes on, and no page is written by anybody else
+#   whole           everything as it should be, under full load: it goes on, no page is written by anybody else, and
+#                   virtax's module finds the region of kept memory again that it had given out before the crash
 #   oops            it dies of a wrong write in an interrupt, which goes into the crash path without a word of a panic:
 #                   as whole
 #   less            one processor was switched off before: it goes on with the others
@@ -20,6 +21,9 @@
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
 #                   what KVM offers to machines: the second Linux offers the very same
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
+#   layout          the second Linux loads virtax's module with another room for the crash path: it finds nothing there
+#   unused          the kept memory says that nothing is in it
+#   device          the image has nothing for /dev/vhost-net: nothing goes on, the device is named
 #   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
@@ -29,7 +33,8 @@
 #                   signal and stay in the control group that they were put into
 #   old             only with IOMMU=amd-iommu: the second Linux has no driver for the second network card. `raise old` names
 #                   what the IOMMU still uses of the dead Linux' memory, with the page tables of that card, and takes
-#                   the bus from the card when somebody has given it back; an area of single pages can be read
+#                   the bus from the card when somebody has given it back; an area of single pages can be read, by a
+#                   reader that knows this very start, and only until this Linux uses memory of the dead one itself
 #   CONTROL-deaf    as deaf, with the check taken out of the first program: it goes on beside a processor that writes
 #   CONTROL-monitors the change to the server's own system goes round the programs that run, as switch_root does it:
 #                   these names have to be gone for them
@@ -40,36 +45,37 @@
 #
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
-# HOST_MODULE names a kernel module that is built already; without it zig has to be on the PATH.
+# HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
+# on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
 # REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
 # then stands between the memory and the second network card and the drive.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops less deaf late stranger switches other layout unused device disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
 
-build() { # build <folder>: everything the server gets, made from this tree
-  local to=$1 cargo=${CARGO:-cargo} release control first
-  mkdir -p "$to/plant" "$to/image" "$to/install"
+build() { # build <folder>: what the server gets, made from this tree. What is made for a kernel is made in the server.
+  local to=$1 cargo=${CARGO:-cargo} release control
+  mkdir -p "$to/plant" "$to/image" "$to/install" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
-  make -C "$to/plant" > "$to/plant.txt" 2>&1 || { tail -5 "$to/plant.txt" >&2; exit 2; }
-  "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c"
+  "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
+  ln -s next "$to/image/mount"
+  cp "$repo/raise/image/devices" "$to/image/look.devices"
   cp "$repo"/raise/install/* "$to/install/"
 
   if [ -n "${HOST_MODULE:-}" ]; then
-    cp "$HOST_MODULE" "$to/virtax_host.ko"
+    cp "$HOST_MODULE" "$to/kernel/virtax_host.ko"
   else
-    cp -R "$repo/virtax/worker/kernel" "$to/kernel"
+    cp -R "$repo/virtax/worker/kernel/." "$to/kernel/"
     # shellcheck disable=SC2046 # the file is a list of words
-    (cd "$to/kernel" && zig $(grep -v '^#' zig-as-c) -femit-bin=host.c zig/host.zig && make) > "$to/module.txt" 2>&1 ||
-      { tail -5 "$to/module.txt" >&2; exit 2; }
-    cp "$to/kernel/virtax_host.ko" "$to/"
+    (cd "$to/kernel" && zig $(grep -v '^#' zig-as-c) -femit-bin=host.c zig/host.zig) > "$to/zig.txt" 2>&1 ||
+      { tail -5 "$to/zig.txt" >&2; exit 2; }
   fi
 
   release=${CARGO_TARGET_DIR:-$repo/raise/target}/x86_64-unknown-linux-musl/release
@@ -79,11 +85,8 @@ build() { # build <folder>: everything the server gets, made from this tree
     cp "$release/raise-first" "$to/first-$control"
   done
   "$cargo" build --release --locked --quiet
-  cp "$release/raise-first" "$release/raise" "$to/"
+  cp "$release/raise-first" "$release/raise" image/build.sh image/devices "$to/"
   cd "$OLDPWD"
-  for first in raise-first first-go-on-anyway first-leave-cards first-move-root; do
-    bash "$repo/raise/image/build.sh" --first "$to/$first" --out "$to/$first.img" --add "$to/image" > "$to/$first.txt"
-  done
 }
 
 on() { server ssh "$n" "$@"; }
@@ -110,8 +113,9 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
-  tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
-    first-leave-cards.img first-move-root.img | on 'mkdir -p /root/still && tar -x -C /root/still'
+  tar -C "$work" -c install server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
+    first-leave-cards first-move-root | on 'mkdir -p /root/still && tar -x -C /root/still'
+  on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
   on "bash /root/still/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
@@ -142,6 +146,10 @@ round() { # round <kind> <number>
       ;;
     # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
     other) over="raise/kvm \"\$(/root/still/raise processor | sed -E 's/^(kvm_(amd|intel)\.nested)=.*/\1=0/')\"" ;;
+    layout) over="raise/host \"\$(cd /sys/module/virtax_host/parameters &&
+      printf 'virtax_host.keep_at=%s\nvirtax_host.keep_size=%s\nvirtax_host.keep_room=33554432' \$(cat keep_at keep_size))\"" ;;
+    unused) way='unused=1' ;;
+    device) over="modules/vhost_net ''" ;;
     oops) way='oops=1' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
@@ -151,7 +159,7 @@ round() { # round <kind> <number>
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
   case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
-  on "bash /root/still/server.sh module && bash /root/still/server.sh image $first $over"
+  on "bash /root/still/server.sh module && /root/still/image/next region && bash /root/still/server.sh image $first $over"
   on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
   [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
   # Another card may write from now on, and the loader has not seen it.
@@ -188,6 +196,7 @@ round() { # round <kind> <number>
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
   printf '{"kind":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","utc":"%s"}\n' \

@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// What KVM holds open for each processor of the process $1: its number, how
+// many elements of a port's access and whether an access to memory wait for
+// their answer, which fragment of how many that is, and whether the
+// processor is inside KVM_RUN. Nothing is run or changed.
+iter:task_file
+/ctx->file != 0 && ctx->task->tgid == $1/
+{
+	if (strncmp(str(ctx->file->f_path.dentry->d_name.name), "kvm-vcpu:", 9) == 0) {
+		$v = (struct kvm_vcpu *)ctx->file->private_data;
+		printf("%d %d %d %d %d %d\n", $v->vcpu_id, $v->arch.pio.count,
+		       $v->mmio_needed, $v->mmio_cur_fragment,
+		       $v->mmio_nr_fragments, $v->mode);
+	}
+}

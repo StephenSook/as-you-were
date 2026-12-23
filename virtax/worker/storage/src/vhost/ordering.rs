@@ -112,6 +112,89 @@ fn flush_waits_for_the_used_index() {
     cut(FLUSH);
 }
 
+/// Ring 1's write A was left open: it may be on the disk, so what ring 0
+/// takes anew could see it, and a write B after that would be undone by A
+/// done again.
+#[test]
+fn nothing_new_is_taken_before_every_ring_has_taken_again_what_was_open() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    const APART: u64 = 0x40000;
+    let file = memfd();
+    let region =
+        MmapRegion::from_file(FileOffset::new(file.try_clone().unwrap(), 0), MEMORY).unwrap();
+    let memory: GuestMemoryMmap =
+        GuestMemoryMmap::from_regions(vec![GuestRegionMmap::new(region, GuestAddress(0)).unwrap()])
+            .unwrap();
+    // Each ring's request: B is one sector into A.
+    for (ring, sector) in [(0u64, 9u64), (1, 8)] {
+        let at = |offset: u64| GuestAddress(ring * APART + offset);
+        let header = at(BUFFERS).0;
+        memory.write_obj(OUT, at(BUFFERS)).unwrap();
+        memory.write_obj(sector, at(BUFFERS + 8)).unwrap();
+        for (index, (addr, len, flags, next)) in [
+            (header, 16u32, NEXT, 1u16),
+            (header + 0x1000, 4096, NEXT, 2),
+            (header + 0x1fff, 1, WRITE, 0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let base = index as u64 * 16;
+            memory.write_obj(addr, at(base)).unwrap();
+            memory.write_obj(len, at(base + 8)).unwrap();
+            memory.write_obj(flags, at(base + 12)).unwrap();
+            memory.write_obj(next, at(base + 14)).unwrap();
+        }
+        memory.write_obj(1u16, at(AVAILABLE + 2)).unwrap();
+    }
+    let disk = Arc::new(Recorded::default());
+    let mut device = crate::vhost::Device::new(
+        disk.clone(),
+        [0; 20],
+        2,
+        watcher().gate("round".into(), || 0),
+        Arc::default(),
+        "round".into(),
+        None,
+    )
+    .unwrap();
+    let (given, table) = crate::vhost::inflight::make(2, SIZE, 2).unwrap();
+    let left = crate::vhost::inflight::Region::take(&given, table.try_clone().unwrap(), 2).unwrap();
+    Arc::new(left).queue(1, SIZE).unwrap().taken(0, 1);
+    device.set_inflight_fd(&given, table).unwrap();
+    let whole = vhost::vhost_user::message::VhostUserMemoryRegion::new(0, MEMORY as u64, 0, 0);
+    device.set_mem_table(&[whole], vec![file], None).unwrap();
+    let mut start = |ring: u32| {
+        let at = u64::from(ring) * APART;
+        let flags = vhost::vhost_user::message::VhostUserVringAddrFlags::empty();
+        device.set_vring_num(ring, u32::from(SIZE)).unwrap();
+        device
+            .set_vring_addr(ring, flags, at + TABLE, at + USED, at + AVAILABLE, 0)
+            .unwrap();
+        let kick = EventFd::new(0).unwrap();
+        kick.write(1).unwrap();
+        // SAFETY: the descriptor is a duplicate nothing else owns.
+        let given = unsafe { File::from_raw_fd(libc::dup(kick.as_raw_fd())) };
+        device.set_vring_kick(ring as u8, Some(given)).unwrap();
+        device.set_vring_enable(ring, true).unwrap();
+        kick
+    };
+    let _first = start(0);
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(disk.done().is_empty(), "B went before A: {:?}", disk.done());
+    let _second = start(1);
+    let began = std::time::Instant::now();
+    while disk.done().len() < 2 {
+        assert!(
+            began.elapsed() < Duration::from_secs(3),
+            "{:?}",
+            disk.done()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(disk.done(), ["write 4096", "write 4608"]);
+}
+
 /// A flush is under way: it harms nothing when a crash has it done again, so
 /// what comes after it goes on. The disk here answers the flush last.
 #[test]

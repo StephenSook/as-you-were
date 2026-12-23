@@ -15,6 +15,7 @@ mod workers;
 use std::fs::File;
 use std::os::fd::{FromRawFd, IntoRawFd};
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use vhost::VhostUserMemoryRegionBase;
@@ -183,10 +184,18 @@ pub struct Device<B> {
     /// The vmm's region of what is in flight, for this session: none for a
     /// vmm that gives none, which is served as before.
     inflight: Option<Arc<inflight::Region>>,
-    kept: Option<std::path::PathBuf>,
-    /// The table in `kept` is of a Linux that crashed, and a vmm has to give
-    /// it back before it may ask for a new one.
-    owed: bool,
+    kept: Option<Table>,
+}
+
+/// Where the table of a disk's open requests is kept through a crash of the
+/// server's Linux.
+#[derive(Clone)]
+pub struct Table {
+    /// The disk's folder; the table is its file `inflight`.
+    pub dir: std::path::PathBuf,
+    /// False while the table there is a crash's, which a vmm has to give
+    /// back before it may ask for a new one.
+    pub may_make: Arc<AtomicBool>,
 }
 
 fn queue_error(error: impl std::fmt::Display) -> Error {
@@ -201,13 +210,8 @@ impl<B: Block> Device<B> {
         gate: Arc<Gate>,
         mapped: Arc<Mapped>,
         volume: String,
+        kept: Option<Table>,
     ) -> std::io::Result<Self> {
-        let kept = std::env::var_os("VIRTAX_KEEP_STORAGE")
-            .map(|root| crate::kept_disk(std::path::Path::new(&root), &volume));
-        let owed = std::env::var_os("VIRTAX_RAISED").is_some()
-            && kept
-                .as_ref()
-                .is_some_and(|dir| dir.join("inflight").exists());
         Ok(Self {
             volume,
             disk,
@@ -222,7 +226,6 @@ impl<B: Block> Device<B> {
             landed: false,
             inflight: None,
             kept,
-            owed,
         })
     }
 
@@ -323,10 +326,7 @@ impl<B: Block> Device<B> {
         let tracking = match tracked {
             Some(tracked) => {
                 let used = queue
-                    .used_idx(
-                        serving.memory.as_ref(),
-                        std::sync::atomic::Ordering::Acquire,
-                    )
+                    .used_idx(serving.memory.as_ref(), Ordering::Acquire)
                     .map_err(queue_error)?
                     .0;
                 let recovered = tracked.recover(used);
@@ -618,15 +618,15 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
 
     fn get_inflight_fd(&mut self, asked: &VhostUserInflight) -> Result<(VhostUserInflight, File)> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        if let Some(dir) = &self.kept {
-            if self.owed {
+        if let Some(table) = &self.kept {
+            if !table.may_make.load(Ordering::Acquire) {
                 tracing::error!(volume = %self.volume, "a new request table is refused: the one kept through the crash was not given back");
                 return Err(Error::InvalidOperation("the kept table is not given back"));
             }
             if self.slots.iter().any(|slot| slot.running.is_some()) {
                 return Err(Error::InvalidOperation("a ring runs with the kept table"));
             }
-            return inflight::create(dir, asked.num_queues, asked.queue_size, most)
+            return inflight::create(&table.dir, asked.num_queues, asked.queue_size, most)
                 .map_err(queue_error);
         }
         inflight::make(asked.num_queues, asked.queue_size, most).map_err(queue_error)
@@ -645,10 +645,13 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
         }
         self.inflight = None;
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        let region = inflight::Region::take_for(given, file, most, self.kept.as_deref())
-            .map_err(queue_error)?;
+        let kept = self.kept.as_ref().map(|table| table.dir.as_path());
+        let region = inflight::Region::take_for(given, file, most, kept).map_err(queue_error)?;
+        self.gate.left_open(region.left_open());
         self.inflight = Some(Arc::new(region));
-        self.owed = false;
+        if let Some(table) = &self.kept {
+            table.may_make.store(true, Ordering::Release);
+        }
         Ok(())
     }
 
@@ -732,6 +735,19 @@ pub fn serve<B: Block>(
     queues: u16,
     around: Around<'_>,
 ) -> std::io::Result<()> {
+    serve_kept(stream, disk, id, queues, around, None)
+}
+
+/// As [`serve`], with the disk's open requests in `kept`, which every ring
+/// then needs.
+pub fn serve_kept<B: Block>(
+    stream: UnixStream,
+    disk: Arc<B>,
+    id: [u8; ID_BYTES],
+    queues: u16,
+    around: Around<'_>,
+    kept: Option<Table>,
+) -> std::io::Result<()> {
     let Around {
         channel,
         watcher,
@@ -748,6 +764,7 @@ pub fn serve<B: Block>(
         gate,
         mapped.clone(),
         volume.to_owned(),
+        kept,
     )?));
     let mut handler = BackendReqHandler::from_stream(stream, device.clone());
     let outcome = loop {

@@ -433,3 +433,86 @@ fn a_machine_whose_assets_are_not_there_is_not_protected() {
     assert!(refused.contains(&asset.file), "{refused}");
     assert!(lacks().iter().any(|lack| lack.contains(&asset.file)));
 }
+
+/// A record that does not fit takes the protection away while the machine
+/// runs, and says so; the next one that fits gives it back, from then on.
+#[test]
+fn a_machine_whose_state_does_not_fit_is_not_protected_until_it_does() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    keep.order(|order| order.unprotected.clear());
+    assert!(keep.write_down(Path::new("/dev/null"), 2, |_, _, _| Ok(())));
+    let before = protection(directory.path()).unwrap();
+    assert!(before.lacks.is_empty() && before.since > 0, "{before:?}");
+    std::thread::sleep(std::time::Duration::from_millis(3));
+
+    let serial = |unread: usize| kept::SerialPort {
+        serial: Some(saved::Serial {
+            in_buffer: vec![7; unread],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut answers = keep.answers(Part::Serial).unwrap();
+    let mut plugged = keep.plugged().unwrap();
+    let blocks = |bytes| saved::Plugged {
+        requested: 0,
+        blocks: vec![1; bytes],
+    };
+    let name = |id: usize| {
+        keep.order(|order| {
+            let machine = order.prepare.as_mut().unwrap().machine.as_mut();
+            machine.unwrap().id = "a".repeat(id);
+        });
+    };
+    let mut last = before.since;
+    for file in ["serial", PLUGGED, ORDER] {
+        let mut put = |bytes| match file {
+            "serial" => answers.changed(&serial(bytes), None),
+            PLUGGED => plugged.changed(blocks(bytes)),
+            _ => name(bytes),
+        };
+        put(LARGE);
+        let now = protection(directory.path()).unwrap();
+        let [why] = &now.lacks[..] else {
+            panic!("{:?}", now.lacks);
+        };
+        assert!(
+            why.starts_with(&format!("{file} cannot be read: ")),
+            "{why}"
+        );
+        assert!(why.ends_with("bytes and does not fit"), "{why}");
+        assert_eq!(now.since, 0);
+        assert!(load(directory.path(), After::Vmm).is_err());
+
+        put(5);
+        let now = protection(directory.path()).unwrap();
+        assert!(now.lacks.is_empty(), "{:?}", now.lacks);
+        assert!(now.since > last, "{} and {last}", now.since);
+        last = now.since;
+        std::thread::sleep(std::time::Duration::from_millis(3));
+    }
+}
+
+/// What a vmm keeps is its own while it lives: another one neither begins
+/// there nor takes the machine up, and leaves it as it is.
+#[test]
+fn a_directory_whose_vmm_lives_is_refused_to_another() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    let read = || load(directory.path(), After::Vmm).unwrap().state;
+    let before = read();
+    // From here on this is another vmm.
+    held::forget(directory.path());
+    let begun = Keep::begin(directory.path(), prepare(), None);
+    let why = format!("{:#}", begun.unwrap_err());
+    assert!(why.contains("another vmm that lives keeps"), "{why}");
+    let taken = Keep::take_up(directory.path(), Vec::new());
+    assert!(matches!(taken, Err(Refused::Held(..))), "{taken:?}");
+    assert_eq!(read(), before);
+    drop(keep);
+    // Its own next start is not another vmm's.
+    let first = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let second = Keep::begin(directory.path(), prepare(), None).unwrap();
+    drop((first, second));
+}

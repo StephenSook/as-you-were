@@ -40,12 +40,31 @@ def old_memory(text):
         "raise old left the card on the bus": "bus after raise old: 0" in second,
         "raise old did not name the card": f"card {card[1]} {off}\n" in second and "\nold: whole\n" in second,
         "the area cannot be read": "area: 8 of 8 pages as they were marked\n" in second,
-        "the hole behind the area was read": "the dead Linux had nothing at 0x" in second,
+        "the hole behind the area was read": re.search(r"^one byte more: 0x[0-9a-f]+ is no address of the dead kernel$", second, re.M),
+        "it was read as another build": "\nas another build: the dead kernel is build " in second,
+        "it was read as another start": "\nas another start: what is known is from another start of this server\n" in second,
+        "it was read after the mark": "\nwith the mark: memory of the dead Linux was given away already: by a test\n" in second,
+        # The mark is there for this one: without a name nobody can see it.
+        "nameless pages were seen, or never used": re.search(r"^used: pages: read as before$", second, re.M)
+        and re.search(r"give: \d+ bytes at 0x[0-9a-f]+: pages$", second, re.M),
+    }
+    for way in "named", "crash", "added", "managed":
+        given = re.search(rf"give: \d+ bytes at (0x[0-9a-f]+): {way}$", second, re.M)
+        seen = f"used: {way}: the memory at {given[1] if given else None} was the dead Linux', and this one uses it already\n"
+        found[f"{way} memory was not seen"] = given and seen in second
+    found |= {
+        "raise old did not notice": "raise old then: NOTHING MAY BE GIVEN AWAY: the memory at " in second,
     }
     return [what for what, right in found.items() if not right]
 
 
 NAMES = "file", "socket", "kvm", "tun", "kept"
+
+
+# The copy of what the crash path wrote is of this crash, and the module has written over the place itself since.
+COPY = "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0"
+REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
+TAKEN = "raise-first: the copy of the crash path's room is taken away"
 
 
 def not_opened(console):
@@ -148,12 +167,27 @@ def judge(folder):
             seen += f", {name} tried {tries} times and could not open " + " ".join(f"{one} {failed[one]}" for one in NAMES)
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
+    # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
+    # What is there of an older crash stays there, and has that crash's boot id.
+    told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
+    told = [last for last in told if last["boot"] == meta["boot"]]
+    unsafe = wake["after_ms"] is None or kind in ("stranger", "CONTROL-cards", "CONTROL-watchdog")
+    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
+    seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
+
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
-    refused = not wake["went_on"] and machines == 0
+    # The module may write into kept memory only when nothing speaks against going on.
+    late_no = "layout", "unused"
+    refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
+        found = wake["found"] or {"regions": 0, "layers": 0, "bytes": 0}
+        whole = whole and (found["regions"], found["layers"]) == (1, 1) and found["bytes"] >= 64 * 4096
+        whole = whole and REGION in console and console.count(COPY) == 1
+        whole = whole and "look: 6 devices of machines work\n" in console
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {
         "whole": lambda: whole,
@@ -166,6 +200,12 @@ def judge(folder):
         and len(wake["reasons"]) == 1
         and wake["reasons"][0].startswith("the processor is not the same for machines as before the crash")
         and any(line.startswith("only before the crash: cpuid") for line in wake["differences"]),
+        "layout": lambda: refused
+        and len(wake["reasons"]) == 1
+        and wake["reasons"][0].endswith("the kernel that crashed had it laid out in another way"),
+        "unused": lambda: refused
+        and wake["reasons"] == ["virtax's module found nothing of the dead Linux in the kept memory"],
+        "device": lambda: refused and wake["reasons"] == ["there is no /dev/vhost-net, which machines need"],
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "old": lambda: whole and not missing,
@@ -186,7 +226,7 @@ def judge(folder):
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
-    return True, right and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
+    return True, right and right_told and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
 
 
 def main():

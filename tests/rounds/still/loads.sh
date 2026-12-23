@@ -32,6 +32,20 @@ refused() { # refused <what> <the kernel's own word> <text of the reason> <comma
 bash server.sh module
 bash server.sh image raise-first
 
+echo '== an image that is not made'
+unmade() { # unmade <what> <text of the reason> <build.sh> <its words...>
+  local what=$1 reason=$2 out rc
+  shift 2
+  out=$(bash "$@" --first raise-first --out none.img 2>&1); rc=$?
+  check "$what" '1 yes no' "$((rc != 0)) $(grep -q "$reason" <<< "$out" && echo yes) $([ -e none.img ] && echo yes || echo no)"
+}
+mkdir other
+cp build.sh other/
+{ cat devices; echo 'nothing no_such_module'; } > other/devices
+unmade 'a device of machines whose module this kernel does not have' no_such_module other/build.sh --module virtax_host.ko
+LC_ALL=C sed s/vermagic=./vermagic=9/ virtax_host.ko > other/virtax_host.ko
+unmade 'our kernel module for another kernel' "is built for Linux 9.*, not for $release" build.sh --module other/virtax_host.ko
+
 echo '== a load that is as it has to be'
 good
 ./raise loaded > /dev/null
@@ -42,6 +56,7 @@ check 'the record has the hash of the kernel' "$(sha256sum < "/boot/vmlinuz-$rel
 check 'and this start of Linux' "$(cat /proc/sys/kernel/random/boot_id)" "$(field 'r["boot"]')"
 settings=$(cd /sys/module && grep -H . kvm/parameters/* kvm_*/parameters/* 2> /dev/null | sed 's#/parameters/#.#; s/:/=/' | grep -v '[ (]' | LC_ALL=C sort)
 check 'and every setting of KVM' "$settings" "$(field '"\n".join(r["kvm"])' | LC_ALL=C sort)"
+check 'and the words of our kernel module' "$(cd /sys/module/virtax_host/parameters && printf 'virtax_host.keep_at=%s virtax_host.keep_size=%s virtax_host.keep_room=%s' "$(cat keep_at)" "$(cat keep_size)" "$(cat keep_room)")" "$(field '" ".join(r["module"])')"
 one=$(cat /sys/devices/system/cpu/online)
 echo 0 > /sys/devices/system/cpu/cpu1/online
 check 'the processor is off' 1 "$([ "$(cat /sys/devices/system/cpu/online)" != "$one" ] && echo 1)"
@@ -109,6 +124,14 @@ check 'a new load knows it' '0 i6300esb' "$? $(field '"\n".join(r["watchdogs"])'
 echo '== what is not loaded at all'
 sed "s/$release/${release/-*/-1-generic}/g" "/boot/vmlinuz-$release" > /root/other-kernel
 refused 'the kernel file of another build' 0 'and this server runs' "${arm[@]}" --kernel /root/other-kernel
+note=$(od -An -v -tx1 /sys/module/virtax_host/notes/.note.gnu.build-id | tr -d ' \n')
+python3 -I - "$note" << 'PY'
+import sys
+note, image = bytes.fromhex(sys.argv[1]), open("second.img", "rb").read()
+assert image.count(note) == 1
+open("/root/other.img", "wb").write(image.replace(note, note[:-1] + bytes([note[-1] ^ 1])))
+PY
+refused 'an image with another build of our kernel module' 0 'does not have the build of virtax_host' "${arm[@]}" --image /root/other.img
 bash server.sh stranger
 refused 'a card that nothing knows may write' 0 '1234:11e8' "${arm[@]}"
 refused 'and the load from before is gone' 0 'no second Linux was loaded' ./raise loaded

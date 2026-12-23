@@ -118,7 +118,7 @@ pub(crate) fn load() {
     load_with("");
 }
 
-fn load_with(more: &str) {
+pub(crate) fn load_with(more: &str) {
     let module = std::fs::File::open("/virtax_host.ko").expect("try/crash put it there");
     let mut parameters = std::fs::read("/parameters").expect("try/crash put them there");
     parameters.retain(|byte| *byte != b'\n');

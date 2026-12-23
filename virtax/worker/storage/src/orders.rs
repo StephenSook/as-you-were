@@ -342,6 +342,51 @@ impl Orders {
         self.queues.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// A worker opened the link. It is asked about each disk kept through a
+    /// crash, again until its word is final and kept in its turn, and one that
+    /// is not this server's by now is served here no longer.
+    pub fn worker_is_back(self: &Arc<Self>) {
+        let Some(keep) = self.engine.kept() else {
+            return;
+        };
+        for volume in keep.worker_is_back() {
+            let (engine, blocks) = (Arc::clone(&self.engine), Arc::clone(&self.blocks));
+            let asked = volume.clone();
+            let asking = std::thread::Builder::new()
+                .name("virtax-agree".into())
+                .spawn(move || {
+                    let mut said = String::new();
+                    loop {
+                        let word = engine.agree(&asked);
+                        if engine.still_ours(&asked).is_err() {
+                            blocks.let_go(&asked, crate::blocks::LetGo::Elsewhere);
+                        }
+                        let why = match word {
+                            Ok(true) => {
+                                tracing::info!(volume = %asked, "the worker gave its word on a disk kept through a crash");
+                                return;
+                            }
+                            Err(error @ EngineError::Refused { .. }) => {
+                                tracing::error!(volume = %asked, %error, "a disk served since a crash is not this server's any more");
+                                return;
+                            }
+                            Err(EngineError::Stopped | EngineError::NoSuchVolume(_)) => return,
+                            Ok(false) => "the cluster has it open nowhere".to_owned(),
+                            Err(error) => error.to_string(),
+                        };
+                        if said != why {
+                            tracing::error!(volume = %asked, %why, "no word yet on a disk kept through a crash: nothing of it goes to the pool, and the worker is asked again");
+                            said = why;
+                        }
+                        std::thread::sleep(crate::keep::AGAIN);
+                    }
+                });
+            if let Err(error) = asking {
+                tracing::error!(%volume, %error, "the worker cannot be asked about a disk opened without it after a crash");
+            }
+        }
+    }
+
     pub fn order(self: &Arc<Self>, order: Order) {
         self.order_with_trace(order, None);
     }

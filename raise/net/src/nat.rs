@@ -1,0 +1,637 @@
+//! The connections that machines opened to the outside.
+//!
+//! They leave under the server's own address, and only the kernel's connection table knows which machine an answer is
+//! for. It dies with the Linux. Each entry is given to the new kernel with the same translation, address and port, the
+//! way one of a pair of firewalls hands its connections to the other.
+
+use std::fs;
+use std::io;
+use std::net::Ipv4Addr;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+
+use crate::dead::{Dead, Memory, Vmcore};
+use crate::known::{CONNECTION_ROWS, Known, MOST_CONNECTIONS};
+use crate::rows::{self, Broken};
+use crate::shape::{Shape, Wanted};
+
+/// One entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Connection {
+    pub from: End,
+    pub to: End,
+    /// Who the answers come from and where they go to: the server's address and the port it took for the machine.
+    pub answers_from: End,
+    pub answers_to: End,
+    pub protocol: u8,
+    pub state: u8,
+    pub flags: [u8; 2],
+    pub scale: [u8; 2],
+    pub status: u32,
+    pub mark: u32,
+    /// Seconds until the entry would have been forgotten.
+    pub left: u32,
+}
+
+/// An address and what stands for the port in the protocol, as they are on the wire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct End {
+    pub address: [u8; 4],
+    pub port: [u8; 2],
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Counted {
+    pub put: usize,
+    /// Entries of the server itself and not of a machine: their other end was a program that is dead.
+    pub not_a_machines: usize,
+    pub other_kinds: usize,
+    /// Entries that were about to go.
+    pub over: usize,
+    pub refused: usize,
+    /// Rows of the dead kernel's table that break off. What was behind that is lost.
+    pub broken: usize,
+    /// The first reason for one that is broken or refused.
+    pub why: Option<String>,
+}
+
+const TCP: u8 = 6;
+const UDP: u8 = 17;
+const ICMP: u8 = 1;
+/// From linux/netfilter/nf_conntrack_common.h.
+const SEEN_REPLY: u32 = 1 << 1;
+const ASSURED: u32 = 1 << 2;
+const CONFIRMED: u32 = 1 << 3;
+const DYING: u32 = 1 << 9;
+/// From linux/netfilter/nf_conntrack_tcp.h: do not judge packets by their numbers. The new kernel has not seen the
+/// numbers that this connection is at, and a packet that it holds for wrong would leave untranslated.
+const LIBERAL: u8 = 0x08;
+
+impl Connection {
+    /// The message that makes this entry (IPCTNL_MSG_CT_NEW). The kernel is told the answers' way without the
+    /// translation, and the translation by itself: only so it knows that there is one.
+    fn message(&self, number: u32) -> Vec<u8> {
+        let mut out = Message::new(number);
+        out.nest(1, |out| self.tuple(out, self.from, self.to));
+        out.nest(2, |out| self.tuple(out, self.to, self.from));
+        out.put(3, &(self.status & (SEEN_REPLY | ASSURED) | CONFIRMED).to_be_bytes());
+        out.put(7, &self.left.to_be_bytes());
+        if self.mark != 0 {
+            out.put(8, &self.mark.to_be_bytes());
+        }
+        if self.protocol == TCP {
+            out.nest(4, |out| {
+                out.nest(1, |out| {
+                    out.put(1, &[self.state]);
+                    out.put(2, &[self.scale[0]]);
+                    out.put(3, &[self.scale[1]]);
+                    out.put(4, &[self.flags[0] | LIBERAL, 0xff]);
+                    out.put(5, &[self.flags[1] | LIBERAL, 0xff]);
+                });
+            });
+        }
+        if self.answers_to != self.from {
+            out.nest(6, |out| {
+                out.put(1, &self.answers_to.address);
+                out.put(2, &self.answers_to.address);
+                out.nest(3, |out| {
+                    out.put(1, &self.answers_to.port);
+                    out.put(2, &self.answers_to.port);
+                });
+            });
+        }
+        out.done()
+    }
+
+    fn tuple(&self, out: &mut Message, from: End, to: End) {
+        out.nest(1, |out| {
+            out.put(1, &from.address);
+            out.put(2, &to.address);
+        });
+        out.nest(2, |out| {
+            out.put(1, &[self.protocol]);
+            if self.protocol == ICMP {
+                // Not ports but the number of the caller, and the kind of the question or of its answer.
+                let [kind, code] = self.to.port;
+                let answer = to != self.to;
+                out.put(4, &self.from.port);
+                out.put(5, &[if answer { answer_to(kind) } else { kind }]);
+                out.put(6, &[code]);
+            } else {
+                out.put(2, &from.port);
+                out.put(3, &to.port);
+            }
+        });
+    }
+}
+
+/// The ICMP message that answers one: echo, time stamp, information, address mask.
+fn answer_to(kind: u8) -> u8 {
+    match kind {
+        8 => 0,
+        13 | 15 | 17 => kind + 1,
+        other => other,
+    }
+}
+
+/// What `find` has to know about the kernel before it dies.
+pub const WANTED: [Wanted; 2] = [
+    Wanted { module: None, variables: &["init_net", "jiffies_64"], members: &[] },
+    Wanted {
+        module: Some("nf_conntrack"),
+        variables: &["nf_conntrack_hash", "nf_conntrack_htable_size"],
+        members: &[
+            "nf_conn",
+            "nf_conn.tuplehash",
+            "nf_conn.timeout",
+            "nf_conn.status",
+            "nf_conn.ct_net",
+            "nf_conn.mark",
+            "nf_conn.proto.tcp.state",
+            "nf_conn.proto.tcp.seen.flags",
+            "nf_conn.proto.tcp.seen.td_scale",
+            "ip_ct_tcp_state",
+            "nf_conntrack_tuple_hash",
+            "nf_conntrack_tuple_hash.hnnode",
+            "nf_conntrack_tuple_hash.tuple",
+            "nf_conntrack_tuple.src.u3",
+            "nf_conntrack_tuple.src.u",
+            "nf_conntrack_tuple.src.l3num",
+            "nf_conntrack_tuple.dst.u3",
+            "nf_conntrack_tuple.dst.u",
+            "nf_conntrack_tuple.dst.protonum",
+            "nf_conntrack_tuple.dst.dir",
+        ],
+    },
+];
+
+/// The connections in a dead kernel's table.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Found {
+    pub connections: Vec<Connection>,
+    /// Entries of other networks of that server and of IPv6.
+    pub others: usize,
+    pub broken: Broken,
+}
+
+/// Bytes at their places in what was read as one piece.
+struct Piece(Vec<u8>);
+
+impl Piece {
+    fn at<const N: usize>(&self, at: usize) -> Result<[u8; N], String> {
+        let bytes = self.0.get(at..at + N).and_then(|bytes| bytes.try_into().ok());
+        bytes.ok_or(format!("a member at byte {at} is outside of its structure"))
+    }
+}
+
+/// Reads the table of a dead kernel. A chain of it ends at the first entry that cannot be one, and that is counted.
+/// `most` is how many connections that kernel would have kept.
+pub fn find<M: Memory>(dead: &Dead<M>, shape: &Shape, most: u32) -> Result<Found, String> {
+    /// More rows than any server has.
+    const ROWS: u32 = 1 << 24;
+    let rows = dead.u32(shape.address("nf_conntrack_htable_size")?)?;
+    if !(1..=ROWS).contains(&rows) {
+        return Err(format!("the table of connections says that it has {rows} rows"));
+    }
+    let mut table = vec![0; rows as usize * 8];
+    dead.read(dead.u64(shape.address("nf_conntrack_hash")?)?, &mut table)?;
+    let now = dead.u64(shape.address("jiffies_64")?)?;
+    let walk = Walk::new(dead, shape, now)?;
+    let mut found = Found::default();
+    // Each connection is in the table twice, once for each direction.
+    let first = table.as_chunks::<8>().0.iter().map(|first| u64::from_ne_bytes(*first));
+    found.broken = rows::walk(first, 4 * u64::from(rows.max(most)), |_, link| walk.step(link, &mut found));
+    Ok(found)
+}
+
+struct Walk<'a, M> {
+    dead: &'a Dead<M>,
+    now: u64,
+    ticks: u64,
+    own: u64,
+    // Places in one direction of an entry.
+    half: usize,
+    next: usize,
+    from: [usize; 2],
+    to: [usize; 2],
+    family: usize,
+    protocol: usize,
+    direction: usize,
+    // Places in an entry.
+    whole: usize,
+    halves: usize,
+    timeout: usize,
+    status: usize,
+    net: usize,
+    mark: usize,
+    state: usize,
+    flags: usize,
+    scale: usize,
+    side: usize,
+}
+
+impl<'a, M: Memory> Walk<'a, M> {
+    fn new(dead: &'a Dead<M>, shape: &Shape, now: u64) -> Result<Self, String> {
+        let tuple = shape.place("nf_conntrack_tuple_hash.tuple")?;
+        let tuple = |name: &str| Ok::<_, String>(tuple + shape.place(&format!("nf_conntrack_tuple.{name}"))?);
+        let tcp = |name: &str| shape.place(&format!("nf_conn.proto.tcp.{name}"));
+        Ok(Self {
+            dead,
+            now,
+            ticks: shape.ticks.max(1),
+            own: shape.address("init_net")?,
+            half: shape.place("nf_conntrack_tuple_hash")?,
+            next: shape.place("nf_conntrack_tuple_hash.hnnode")?,
+            from: [tuple("src.u3")?, tuple("src.u")?],
+            to: [tuple("dst.u3")?, tuple("dst.u")?],
+            family: tuple("src.l3num")?,
+            protocol: tuple("dst.protonum")?,
+            direction: tuple("dst.dir")?,
+            whole: shape.place("nf_conn")?,
+            halves: shape.place("nf_conn.tuplehash")?,
+            timeout: shape.place("nf_conn.timeout")?,
+            status: shape.place("nf_conn.status")?,
+            net: shape.place("nf_conn.ct_net")?,
+            mark: shape.place("nf_conn.mark")?,
+            state: tcp("state")?,
+            flags: tcp("seen.flags")?,
+            scale: tcp("seen.td_scale")?,
+            side: shape.place("ip_ct_tcp_state")?,
+        })
+    }
+
+    fn piece(&self, address: u64, length: usize) -> Result<Piece, String> {
+        let mut bytes = vec![0; length];
+        self.dead.read(address, &mut bytes)?;
+        Ok(Piece(bytes))
+    }
+
+    /// Looks at the entry whose link is at this address. Returns what its link leads to.
+    fn step(&self, link: u64, found: &mut Found) -> Result<u64, String> {
+        let address = link.wrapping_sub(self.next as u64);
+        let half = self.piece(address, self.half)?;
+        let next = u64::from_ne_bytes(half.at(self.next)?);
+        match half.at::<1>(self.direction)? {
+            // The way back: the same entry stands in the table a second time with the way there.
+            [1] => return Ok(next),
+            [0] => {}
+            [other] => return Err(format!("an entry for direction {other}")),
+        }
+        let whole = self.piece(address.wrapping_sub(self.halves as u64), self.whole)?;
+        let status = u32::from_ne_bytes(whole.at(self.status)?);
+        if status & CONFIRMED == 0 {
+            return Err(format!("an entry in state {status:#x}, which is never in the table"));
+        }
+        let net = u64::from_ne_bytes(whole.at(self.net)?);
+        if net != self.own || half.at(self.family)? != u16::try_from(libc::AF_INET).unwrap_or(0).to_ne_bytes() {
+            found.others += 1;
+            return Ok(next);
+        }
+        let back = Piece(whole.0.get(self.halves + self.half..).unwrap_or_default().to_vec());
+        let end = |piece: &Piece, [address, port]: [usize; 2]| {
+            Ok::<_, String>(End { address: piece.at(address)?, port: piece.at(port)? })
+        };
+        let [protocol] = half.at(self.protocol)?;
+        let tcp = |place: usize| if protocol == TCP { whole.at::<1>(place).map(|[byte]| byte) } else { Ok(0) };
+        // The kernel keeps the lower half of its clock's ticks, and compares them in a circle.
+        let until = u32::from_ne_bytes(whole.at(self.timeout)?);
+        #[expect(clippy::cast_possible_truncation, reason = "the lower half of the clock")]
+        let left = until.wrapping_sub(self.now as u32).cast_signed();
+        found.connections.push(Connection {
+            from: end(&half, self.from)?,
+            to: end(&half, self.to)?,
+            answers_from: end(&back, self.from)?,
+            answers_to: end(&back, self.to)?,
+            protocol,
+            state: tcp(self.state)?,
+            flags: [tcp(self.flags)?, tcp(self.flags + self.side)?],
+            scale: [tcp(self.scale)?, tcp(self.scale + self.side)?],
+            status,
+            mark: u32::from_ne_bytes(whole.at(self.mark)?),
+            left: u32::try_from(i64::from(left) / i64::try_from(self.ticks).unwrap_or(1)).unwrap_or(0),
+        });
+        Ok(next)
+    }
+}
+
+/// A netlink message for the kernel's connection table.
+struct Message(Vec<u8>);
+
+impl Message {
+    fn new(number: u32) -> Self {
+        /// The table's part of nfnetlink, and in it "a new entry".
+        const NEW: u16 = 1 << 8;
+        let flags = libc::NLM_F_REQUEST | libc::NLM_F_ACK | libc::NLM_F_CREATE | libc::NLM_F_EXCL;
+        let mut out = vec![0; 4];
+        out.extend(NEW.to_ne_bytes());
+        out.extend(u16::try_from(flags).unwrap_or(0).to_ne_bytes());
+        out.extend(number.to_ne_bytes());
+        out.extend([0; 4]);
+        out.extend([u8::try_from(libc::AF_INET).unwrap_or(0), 0, 0, 0]);
+        Self(out)
+    }
+
+    fn put(&mut self, kind: u16, value: &[u8]) {
+        let length = u16::try_from(4 + value.len()).unwrap_or(0);
+        self.0.extend(length.to_ne_bytes());
+        self.0.extend(kind.to_ne_bytes());
+        self.0.extend(value);
+        self.0.resize(self.0.len().next_multiple_of(4), 0);
+    }
+
+    fn nest(&mut self, kind: u16, inside: impl FnOnce(&mut Self)) {
+        const NESTED: u16 = 1 << 15;
+        let at = self.0.len();
+        self.put(kind | NESTED, &[]);
+        inside(self);
+        let length = u16::try_from(self.0.len() - at).unwrap_or(0);
+        self.0[at..at + 2].copy_from_slice(&length.to_ne_bytes());
+    }
+
+    fn done(mut self) -> Vec<u8> {
+        let length = u32::try_from(self.0.len()).unwrap_or(0);
+        self.0[..4].copy_from_slice(&length.to_ne_bytes());
+        self.0
+    }
+}
+
+/// Takes the connections of machines out of the dead kernel's table and gives them to this one. `machines` knows their
+/// addresses.
+pub fn carry(dead: &Dead<Vmcore>, known: &Known, machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
+    let found = find(dead, &known.kernel, known.connections[0])?;
+    dead.is_untouched()?;
+    let counted = put(&found.connections, machines)?;
+    Ok(Counted { broken: found.broken.rows, why: found.broken.why.or(counted.why), ..counted })
+}
+
+/// This Linux has less memory than the other one had, and by itself would refuse connections long before that one did.
+pub fn make_room(known: &Known) -> Result<(), String> {
+    for (path, number) in [CONNECTION_ROWS, MOST_CONNECTIONS].into_iter().zip(known.connections.iter().rev()) {
+        fs::write(path, number.to_string()).map_err(|error| format!("{path}: {error}"))?;
+    }
+    Ok(())
+}
+
+/// Gives this kernel every connection that a machine opened. Has to be done before the card is up:
+/// the first packet that meets no entry is answered with a reset.
+fn put(connections: &[Connection], machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
+    let failed = |error: io::Error| format!("the kernel's connection table: {error}");
+    // SAFETY: only numbers go in, and the descriptor that comes out belongs to nobody else.
+    let socket = unsafe {
+        let fd = libc::socket(libc::AF_NETLINK, libc::SOCK_RAW | libc::SOCK_CLOEXEC, libc::NETLINK_NETFILTER);
+        if fd < 0 {
+            return Err(failed(io::Error::last_os_error()));
+        }
+        OwnedFd::from_raw_fd(fd)
+    };
+    let mut counted = Counted::default();
+    let mut wanted = Vec::new();
+    for one in connections {
+        if !machines(one.from.address.into()) {
+            counted.not_a_machines += 1;
+        } else if ![TCP, UDP, ICMP].contains(&one.protocol) || one.to != one.answers_from {
+            // The second is a connection that was led to another place than the machine asked for. virtax does no such
+            // thing in the kernel's own table.
+            counted.other_kinds += 1;
+        } else if one.status & DYING != 0 || one.left == 0 {
+            counted.over += 1;
+        } else {
+            wanted.push(one);
+        }
+    }
+    // The kernel answers each message, and its answers have to fit into what the socket holds.
+    for some in wanted.chunks(64) {
+        let messages: Vec<u8> = some.iter().zip(1..).flat_map(|(one, number)| one.message(number)).collect();
+        // SAFETY: the buffer lives through the call, and its length goes with it.
+        let sent = unsafe { libc::send(socket.as_raw_fd(), messages.as_ptr().cast(), messages.len(), 0) };
+        if usize::try_from(sent) != Ok(messages.len()) {
+            return Err(failed(io::Error::last_os_error()));
+        }
+        let mut answered = 0;
+        while answered < some.len() {
+            let mut answer = [0_u8; 32768];
+            // SAFETY: the kernel writes at most as many bytes as the buffer has.
+            let got = unsafe { libc::recv(socket.as_raw_fd(), answer.as_mut_ptr().cast(), answer.len(), 0) };
+            let got = usize::try_from(got).map_err(|_| failed(io::Error::last_os_error()))?;
+            for (number, error) in answers(&answer[..got]) {
+                answered += 1;
+                if error == 0 {
+                    counted.put += 1;
+                } else {
+                    counted.refused += 1;
+                    let which = usize::try_from(number).ok().and_then(|at| some.get(at.checked_sub(1)?));
+                    let error = io::Error::from_raw_os_error(-error);
+                    counted.why.get_or_insert_with(|| format!("{error} for {which:?}"));
+                }
+            }
+        }
+    }
+    Ok(counted)
+}
+
+/// The number of each message that the kernel answers here, and its error or 0.
+fn answers(bytes: &[u8]) -> Vec<(u32, i32)> {
+    let four = |at: usize| bytes.get(at..at + 4).and_then(|four| <[u8; 4]>::try_from(four).ok());
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let (Some(length), Some(number), Some(error)) = (four(at), four(at + 8), four(at + 16)) {
+        found.push((u32::from_ne_bytes(number), i32::from_ne_bytes(error)));
+        let length = usize::try_from(u32::from_ne_bytes(length)).unwrap_or(0).next_multiple_of(4);
+        if length < 16 {
+            break;
+        }
+        at += length;
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dead::made_up::*;
+    use crate::shape::BEGINNING;
+
+    fn one() -> Connection {
+        let end = |address: [u8; 4], port: u16| End { address, port: port.to_be_bytes() };
+        Connection {
+            from: end([10, 64, 0, 2], 8080),
+            to: end([192, 0, 2, 12], 9393),
+            answers_from: end([192, 0, 2, 12], 9393),
+            answers_to: end([192, 0, 2, 11], 32769),
+            protocol: TCP,
+            state: 3,
+            flags: [0x27, 0x23],
+            scale: [7, 8],
+            status: 0x18e,
+            mark: 0,
+            left: 431_999,
+        }
+    }
+
+    /// Entry `number` of a made-up table lies here, and so do its two links.
+    const fn entry(number: u64) -> u64 {
+        IN_LARGE + 0x1000 + number * 0x100
+    }
+    const THERE: u64 = 0x10;
+    const BACK: u64 = 0x10 + 0x38;
+
+    /// A dead kernel with a table of four rows. `links` are the first link of each row, and then the link of each
+    /// direction of each entry.
+    fn table(rows: [u64; 4], entries: &[[u64; 2]]) -> (Pages, Shape) {
+        let pages = pages();
+        pages.write(SMALL_AT, &4_u32.to_ne_bytes());
+        pages.write(SMALL_AT + 8, &(IN_LARGE + 0x20).to_ne_bytes());
+        pages.write(SMALL_AT + 16, &0x1_0000_1000_u64.to_ne_bytes());
+        for (at, link) in (0..).zip(rows) {
+            pages.write(LARGE_AT + 0x20 + at * 8, &link.to_ne_bytes());
+        }
+        let this = one();
+        for (number, links) in (0..).zip(entries) {
+            let at = entry(number) - IN_LARGE + LARGE_AT;
+            let ends = [(this.from, this.to), (this.answers_from, this.answers_to)];
+            for ((half, link), (direction, (from, to))) in [THERE, BACK].into_iter().zip(links).zip((0_u8..).zip(ends))
+            {
+                pages.write(at + half, &link.to_ne_bytes());
+                pages.write(at + half + 16, &from.address);
+                pages.write(at + half + 32, &from.port);
+                pages.write(at + half + 34, &2_u16.to_ne_bytes());
+                pages.write(at + half + 36, &to.address);
+                pages.write(at + half + 52, &to.port);
+                pages.write(at + half + 54, &[TCP, direction]);
+            }
+            pages.write(at, &(0x1000_u32 + 5000).to_ne_bytes());
+            pages.write(at + 0x80, &0x18e_u32.to_ne_bytes());
+            pages.write(at + 0x88, &0xffff_ffff_8200_0000_u64.to_ne_bytes());
+            pages.write(at + 0xa0, &[0, 0, 7, 0x27, 0, 0, 8, 0x23, 3]);
+        }
+        let shape = Shape::of(
+            "ab",
+            &[
+                (BEGINNING, 0xffff_ffff_8100_0000),
+                ("nf_conntrack_htable_size", SMALL),
+                ("nf_conntrack_hash", SMALL + 8),
+                ("jiffies_64", SMALL + 16),
+                ("init_net", 0xffff_ffff_8200_0000),
+            ],
+            &[
+                ("nf_conntrack_tuple_hash", 0x38),
+                ("nf_conntrack_tuple_hash.hnnode", 0),
+                ("nf_conntrack_tuple_hash.tuple", 16),
+                ("nf_conntrack_tuple.src.u3", 0),
+                ("nf_conntrack_tuple.src.u", 16),
+                ("nf_conntrack_tuple.src.l3num", 18),
+                ("nf_conntrack_tuple.dst.u3", 20),
+                ("nf_conntrack_tuple.dst.u", 36),
+                ("nf_conntrack_tuple.dst.protonum", 38),
+                ("nf_conntrack_tuple.dst.dir", 39),
+                ("nf_conn", 0xf8),
+                ("nf_conn.tuplehash", 0x10),
+                ("nf_conn.timeout", 0),
+                ("nf_conn.status", 0x80),
+                ("nf_conn.ct_net", 0x88),
+                ("nf_conn.mark", 0x90),
+                ("nf_conn.proto.tcp.seen.td_scale", 0xa2),
+                ("nf_conn.proto.tcp.seen.flags", 0xa3),
+                ("nf_conn.proto.tcp.state", 0xa8),
+                ("ip_ct_tcp_state", 4),
+            ],
+        );
+        (pages, shape)
+    }
+
+    fn found(pages: &Pages, shape: &Shape) -> Found {
+        let dead = Dead::new(pages, TOLD, shape).expect("it is the kernel that was asked");
+        find(&dead, shape, 8).expect("it has a table")
+    }
+
+    /// The end of the chain in a row.
+    const fn end(row: u64) -> u64 {
+        row << 1 | 1
+    }
+
+    #[test]
+    fn a_dead_kernels_table_is_read_once_for_each_connection() {
+        // Row 0 leads to the way there of entry 0 and then of entry 1, row 2 to their ways back.
+        let rows = [entry(0) + THERE, end(1), entry(1) + BACK, end(3)];
+        let entries = [[entry(1) + THERE, end(2)], [end(0), entry(0) + BACK]];
+        let (pages, shape) = table(rows, &entries);
+        let all = found(&pages, &shape);
+        assert_eq!((all.broken, all.others), (Broken::default(), 0));
+        // The clock's lower half stands at 0x1000, and the entry was to end 5000 ticks later.
+        assert_eq!(all.connections, [Connection { left: 5, ..one() }; 2]);
+    }
+
+    #[test]
+    fn a_broken_chain_ends_there_and_is_counted() {
+        let whole = [end(0), end(2)];
+        for (what, rows, entries) in [
+            ("a link to nowhere", [entry(0) + THERE, SMALL + 0x1000, end(2), end(3)], [whole, whole]),
+            ("a link that is no address", [entry(0) + THERE, 0x4142_4344_4546_4748, end(2), end(3)], [whole, whole]),
+            ("the end of another row", [entry(0) + THERE, end(3), end(2), end(3)], [whole, whole]),
+            ("no entry at all", [entry(0) + THERE, IN_LARGE + 0x8000, end(2), end(3)], [whole, whole]),
+            ("a circle", [entry(0) + THERE, entry(1) + BACK, end(2), end(3)], [whole, [end(1), entry(1) + BACK]]),
+        ] {
+            let (pages, shape) = table(rows, &entries);
+            let all = found(&pages, &shape);
+            assert_eq!((all.connections.len(), all.broken.rows), (1, 1), "{what}: {all:?}");
+            assert!(all.broken.why.as_deref().is_some_and(|why| why.starts_with("row 1: ")), "{what}: {all:?}");
+        }
+    }
+
+    #[test]
+    fn a_connection_in_a_circle_is_found_once() {
+        let rows = [entry(0) + THERE, end(1), end(2), end(3)];
+        let (pages, shape) = table(rows, &[[entry(0) + THERE, end(2)]]);
+        let all = found(&pages, &shape);
+        assert_eq!((all.connections.len(), all.broken.rows), (1, 1), "{all:?}");
+    }
+
+    #[test]
+    fn a_table_of_an_absurd_size_is_refused() {
+        let (pages, shape) = table([end(0), end(1), end(2), end(3)], &[]);
+        for rows in [0, u32::MAX] {
+            pages.write(SMALL_AT, &rows.to_ne_bytes());
+            let dead = Dead::new(&pages, TOLD, &shape).expect("it is the kernel that was asked");
+            assert!(find(&dead, &shape, 8).expect_err("no table").contains("rows"));
+        }
+    }
+
+    #[test]
+    fn the_message_says_the_translation_apart_from_the_way_back() {
+        let message = one().message(7);
+        assert_eq!(
+            message.len(),
+            usize::try_from(u32::from_ne_bytes([message[0], message[1], message[2], message[3]])).unwrap_or(0)
+        );
+        let has = |part: &[u8]| message.windows(part.len()).any(|at| at == part);
+        // The answers' way: from the far end to the machine itself, not to the server.
+        assert!(has(&[8, 0, 1, 0, 192, 0, 2, 12, 8, 0, 2, 0, 10, 64, 0, 2]));
+        // The translation: from this address to this address, from this port to this port.
+        assert!(has(&[8, 0, 1, 0, 192, 0, 2, 11, 8, 0, 2, 0, 192, 0, 2, 11]));
+        assert!(has(&[6, 0, 1, 0, 0x80, 1, 0, 0, 6, 0, 2, 0, 0x80, 1]));
+        // Judged by no number from now on, on either side.
+        assert!(has(&[6, 0, 4, 0, 0x2f, 0xff]) && has(&[6, 0, 5, 0, 0x2b, 0xff]));
+    }
+
+    #[test]
+    fn a_connection_without_a_translation_has_none_in_its_message() {
+        let mut one = one();
+        let with = one.message(1).len();
+        one.answers_to = one.from;
+        assert!(one.message(1).len() < with);
+    }
+
+    #[test]
+    fn the_kernels_answers_are_told_apart() {
+        let mut bytes = Vec::new();
+        for (number, error) in [(1_u32, 0_i32), (2, -17)] {
+            bytes.extend(36_u32.to_ne_bytes());
+            bytes.extend([2, 0, 0, 0]);
+            bytes.extend(number.to_ne_bytes());
+            bytes.extend([0; 4]);
+            bytes.extend(error.to_ne_bytes());
+            bytes.extend([0; 16]);
+        }
+        assert_eq!(answers(&bytes), [(1, 0), (2, -17)]);
+        assert_eq!(answers(&bytes[..10]), []);
+    }
+}

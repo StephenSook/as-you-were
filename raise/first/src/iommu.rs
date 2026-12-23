@@ -9,7 +9,7 @@ use std::io;
 use std::os::fd::AsRawFd;
 use std::path::Path;
 
-use crate::dead::Memory;
+use raise_dead::Memory;
 
 /// The firmware's list of AMD's IOMMUs, and of Intel's.
 const AMD: &str = "/sys/firmware/acpi/tables/IVRS";

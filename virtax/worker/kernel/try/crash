@@ -13,8 +13,11 @@ set -euo pipefail
 #
 # CASE@STEP crashes the kernel at that step of the module's (its test hook
 # crash_at: NUMBER or NAME:NUMBER), CASE@A-B at each from A to B, one VM each.
+# CASE^STEP crashes the second kernel too, at that step of the module's while
+# it finds the machines again, CASE^A-B at each from A to B, and CASE^loaded
+# once it has found them; then a third kernel looks for them.
 #
-# usage: worker/kernel/try/crash KERNEL CASE[@STEP]...
+# usage: worker/kernel/try/crash KERNEL CASE[@STEP][^STEP]...
 here=$(cd "$(dirname "$0")" && pwd)
 repository=$(cd "$here/../../.." && pwd)
 cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
@@ -58,32 +61,55 @@ mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t devtmpfs dev /dev
 word() { tr ' ' '\n' </proc/cmdline | sed -n "s/^$1=//p"; }
-part=made
-grep -q after_the_crash /proc/cmdline && part=found
-if [ "$part" = found ]; then
+crashes=$(word virtax_crashes)
+part=found
+[ "${crashes:-0}" != 0 ] || part=made
+again=""
+[ "${crashes:-0}" != 1 ] || again=$(word virtax_again)
+next() {
+    given=$(tr ' ' '\n' </proc/cmdline | grep -e '^memmap=' -e '^virtax_case=' -e '^virtax_crash_at=' -e '^virtax_again=' | tr '\n' ' ')
+    kexec -p -s /second/vmlinuz --initrd=/second/initramfs --append="console=ttyS0 rdinit=/init panic=-1 quiet maxcpus=1 $given virtax_crashes=$((${crashes:-0} + 1)) $1" || echo "virtax-try: a failure: no next kernel"
+}
+if [ "${crashes:-0}" = 1 ]; then
     VIRTAX_CRASH_CASE=$(word virtax_case) /crash-test --ignored --nocapture --exact before || echo "virtax-try: a failure: before"
+fi
+if [ -n "$again" ]; then
+    next
+    at=0
+    [ "$again" = loaded ] || at=$again
+    insmod /virtax_host.ko $(cat /parameters) crash_at="$at"
+    dmesg | grep virtax_host
+    echo "virtax-try: again: $(cat /sys/module/virtax_host/parameters/crash_at) steps to find them"
+    [ "$again" = loaded ] || echo "virtax-try: a failure: the second kernel did not come to step $again"
+    echo c >/proc/sysrq-trigger
 fi
 insmod /virtax_host.ko $(cat /parameters)
 echo "virtax-try: $part: the kept region: $(cat /sys/module/virtax_host/parameters/keep_state)"
 if [ "$part" = made ]; then
-    given=$(tr ' ' '\n' </proc/cmdline | grep -e '^memmap=' -e '^virtax_case=' -e '^virtax_crash_at=' | tr '\n' ' ')
-    kexec -p -s /second/vmlinuz --initrd=/second/initramfs --append="console=ttyS0 rdinit=/init panic=-1 quiet maxcpus=1 $given after_the_crash" || echo "virtax-try: a failure: no second kernel"
+    # Room for the kernel after the next one, where there is to be one.
+    next "$([ -z "$(word virtax_again)" ] || echo crashkernel=256M)"
     [ "$(cat /proc/sys/kernel/crash_kexec_post_notifiers 2>/dev/null || cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)" != Y ] || echo "virtax-try: a failure: crash_kexec_post_notifiers is on"
 fi
-VIRTAX_CRASH_CASE=$(word virtax_case) VIRTAX_CRASH_AT=$(word virtax_crash_at) /crash-test --ignored --nocapture --exact "$part" || echo "virtax-try: a failure: $part"
+VIRTAX_CRASH_CASE=$(word virtax_case) VIRTAX_CRASH_AT=$(word virtax_crash_at) VIRTAX_CRASH_AGAIN=$(word virtax_again) /crash-test --ignored --nocapture --exact "$part" || echo "virtax-try: a failure: $part"
 [ "$part" = found ] || echo "virtax-try: a failure: the kernel did not crash"
 rmmod virtax_host || echo "virtax-try: a failure: the module does not unload"
-dmesg | grep -iE "bug:|warning:|oops|call trace" && echo "virtax-try: a failure: the kernel complained"
+# A kernel that crashed with one processor has no notes of the others.
+dmesg | grep -v "vmcore: Warning: Zero PT_NOTE" | grep -iE "bug:|warning:|oops|call trace" && echo "virtax-try: a failure: the kernel complained"
 dmesg | grep virtax_host
 echo "virtax-try: $part: done"
 poweroff -f
 INIT
 chmod 755 "$root/init"
+# Each kernel's files with the next one's in them, the last one's first.
 mkdir -p "$scratch/more/second"
-(cd "$root" && find . | cpio --quiet -o -H newc | gzip -1) >"$scratch/more/second/initramfs"
+(cd "$root" && find . | cpio --quiet -o -H newc | gzip -1) >"$scratch/root.gz"
 cp "$tree/vmlinuz" "$scratch/more/second/vmlinuz"
-(cd "$scratch/more" && find . | cpio --quiet -o -H newc | gzip -1) >"$scratch/more.gz"
-cat "$scratch/more/second/initramfs" "$scratch/more.gz" >"$scratch/initramfs"
+cp "$scratch/root.gz" "$scratch/initramfs"
+for _ in second first; do
+    mv "$scratch/initramfs" "$scratch/more/second/initramfs"
+    (cd "$scratch/more" && find . | cpio --quiet -o -H newc | gzip -1) >"$scratch/more.gz"
+    cat "$scratch/root.gz" "$scratch/more.gz" >"$scratch/initramfs"
+done
 
 as_root=""
 [ -w /dev/kvm ] || as_root=sudo
@@ -93,12 +119,13 @@ echo "virtax-try: the module, built with its test hooks, is sha256 $(sha256sum "
 
 # One case in one VM; says in a line what came of it.
 one() {
-    local case=${1%@*} at="" log=$logs/${1//[@:]/-}.log
-    [ "$case" = "$1" ] || at=" virtax_crash_at=${1#*@}"
+    local case=${1%%[@^]*} at="" log=$logs/${1//[@:^]/-}.log
+    [[ $1 != *^* ]] || at=" virtax_again=${1#*^}"
+    [[ ${1%^*} != *@* ]] || at="$at virtax_crash_at=$(cut -d@ -f2 <<<"${1%^*}")"
     [ -z "${VIRTAX_TRY_WAIT:-}" ] || $VIRTAX_TRY_WAIT
     timeout 600 $as_root qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m "$((3072 + keep))" -nodefaults -display none -serial stdio -no-reboot \
         -kernel "$tree/vmlinuz" -initrd "$scratch/initramfs" \
-        -append "console=ttyS0 rdinit=/init panic=-1 quiet crashkernel=512M memmap=128M\$0xb8000000 $region virtax_case=$case$at" </dev/null 2>&1 |
+        -append "console=ttyS0 rdinit=/init panic=-1 quiet crashkernel=768M memmap=128M\$0xb8000000 $region virtax_case=$case$at" </dev/null 2>&1 |
         tr -d '\r' >"$log" || true
     if grep -q "virtax-try: found: done" "$log" && ! grep -q "a failure" "$log" && grep -q "^virtax-crash: $case: found" "$log"; then
         echo "virtax-try: $1: $(sed -n "s/^virtax-crash: $case: //p" "$log" | tail -n 1)"
@@ -110,8 +137,8 @@ one() {
 
 cases=()
 for given in "$@"; do
-    if [[ $given =~ ^(.*)@([0-9]+)-([0-9]+)$ ]]; then
-        for step in $(seq "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"); do cases+=("${BASH_REMATCH[1]}@$step"); done
+    if [[ $given =~ ^(.*[@^])([0-9]+)-([0-9]+)$ ]]; then
+        for step in $(seq "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"); do cases+=("${BASH_REMATCH[1]}$step"); done
     else
         cases+=("$given")
     fi

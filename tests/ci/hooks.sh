@@ -95,9 +95,16 @@ git reset -q --hard
 printf 'one \xe2\x80\x94 two\n' >> a.md
 want 1 'plain ASCII' 'a long dash in a commit' save 'Dash'
 git reset -q --hard
+# git reads only the start of a file to decide that it is text, so a later zero byte reaches grep, which
+# then took the whole of what was added for binary and printed none of it.
+{ printf '\xff\n'; printf 'line of a recorded console\n%.0s' {1..400}; printf 'x\0y\n'; } > a-bytes.txt
+printf 'one \xe2\x80\x94 two\n' > b.md
+git add a-bytes.txt b.md
+want 1 'plain ASCII' 'a long dash behind a file that is no text' git commit -qm 'Odd bytes and a dash'
+git reset -q --hard
 printf 'e\n' >> a.md
 git add a.md
 want 1 'trailer' 'a tool trailer' git commit -qm 'More' -m 'Co-Authored-By: A Tool <a@b.c>'
 
-echo "hooks: $ran of 17 checks of the hooks ran, $bad wrong"
-[ "$ran" = 17 ] && [ "$bad" = 0 ]
+echo "hooks: $ran of 18 checks of the hooks ran, $bad wrong"
+[ "$ran" = 18 ] && [ "$bad" = 0 ]

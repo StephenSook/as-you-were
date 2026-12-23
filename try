@@ -1,0 +1,13 @@
+#!/bin/sh
+# One command: a real virtax server crashes in front of you, and you see what becomes of the machine on it.
+# It works on an x86-64 Linux computer with KVM. ./try doctor says whether this is one. ./try help says the rest.
+here=$(cd "$(dirname "$0")" && pwd) || exit
+if [ "$(uname -s) $(uname -m)" != "Linux x86_64" ]; then
+  cat "$here/tests/qemu/elsewhere.txt" >&2
+  exit 2
+fi
+if ! command -v python3 > /dev/null; then
+  echo "python3 is missing (Ubuntu: sudo apt-get install -y python3), then ./try once more" >&2
+  exit 2
+fi
+exec python3 -I "$here/tests/qemu/try.py" "$@"

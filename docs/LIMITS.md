@@ -18,6 +18,11 @@ In work. What this does not do, and what it costs.
 - Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
 - A page from the kept region costs more to hand out than one of the kernel's: a first touch took 1.1 times, a copy on write 1.3 times as long, on a busy server where the same code differed by up to 1.5 times. A guest's memory was as fast, also after a crash. `results/module/costs.txt` has every turn.
 - The kept region is not in `MemTotal`. How much of it machines can have, and how much is free, says the module (`Control::keep_status`).
+- A Linux that starts after a crash finds machines again only when it is the same build of the kernel with the same version of the module, and the region has the same layout. Otherwise it does not use the region and says why. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
+- A machine that has a layer with a lost page, a damaged table entry or a file behind it is not brought back; the module names each such region and says why (`Control::refused`). Where a page is lost and nothing says whose it was, no machine is brought back.
+- A merged layer names the layers that its pages came from, at most 228. A merge over more is refused (ENOSPC), and the machine runs on over the layers it has.
+- The tables have room for 1023 regions of machines' memory and 4095 layers.
+- Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.
 - A Linux that starts after a crash does not use a region that has machines' pages in it for new machines. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
 - What a machine's processors held is read out of KVM's own structs. That is only done for builds of the kernel that were tried, by their build ids (`raise/state/src/kernels.rs`), and only on AMD processors. On any other server a machine is not protected, with that reason.
 - A machine that has shadow stacks switched on does not go on: virtax's saved state has no place for their pointer. Nor does one that has switched on what it needs to run machines of its own (`EFER.SVME`), has encrypted memory, or counts events with the processor's counters handed through.
@@ -30,9 +35,68 @@ In work. What this does not do, and what it costs.
 - Connections through vsock (`vx run`, `vx ssh` through the console's own channel) end with the monitor. The machine is told so and new ones work.
 - A machine is not protected, and its record says why, when it was started by firmware, when one of its disks is a plain file of the server, when its assets cannot be put beside what is kept of it, when its disks' tables do not lie there, or when one of its devices has no place in the record. An arm64 machine is not protected.
 - A processor that the crash stopped inside KVM while KVM moved it past a write, or handed it the answers of a string instruction, makes the comeback of that machine a refusal with the reason, not a guess.
+- The stops in the middle of an access (`tests/rounds/stops.sh`) are made by a debugger, which finds a processor's thread only outside KVM. What the new monitor does with a processor that a crash finds inside KVM is tried only by a real crash.
 - A string instruction on a port of a kept machine is carried out for every element. virtax itself passes on only the first byte.
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
+- `./try` was run on Ubuntu 24.04 on two computers, both with AMD processors. Intel, another Linux and the desktop version of Ubuntu are not tried. It can install what is missing only where `apt-get` is.
+- `./try` shows the control so far: what a crash does to a machine on virtax without our parts.
+- Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
+
+- A disk that was on its way to another server when the Linux crashed is refused. So is one whose kept answer is missing, damaged, or of another server, local store or boot.
+
+- Between the crash and the worker's word a disk is served on trust. If an operator gave it to another server meanwhile, what its machine here answered is out, and what it wrote stays on this server's drive alone. A second crash while that word is being written down is the same as one a moment before it came: the disk is served again until the worker repeats it.
+
+- After a crash and until a worker is back, writes stay on the server's own drive alone. Past the bound of what the log may have outside the pool, virtax slows each write.
+- The kept areas and the place of the second Linux are taken from the server for good: nothing else can use that memory. `/keep` is memory too, so it is empty after lost power and is then made again.
+- A kept disk that a crash has damaged beyond a simple repair is never made anew by itself, because it may hold the only copy of machines. The server starts, but it is not protected until a person has repaired the disk or thrown it away (`raise/install/keep.sh new`).
+- One processor that does not answer the stop within the crash path, and no machine of that server goes on.
+- Only cards on the PCI bus are looked at. A card that is passed on to a program (vfio), one that lets other computers write into memory (RDMA), and one whose driver is not on our list make a server not protected.
+- With an IOMMU the second Linux goes on with the tables and buffers of the first one, which lie in the first one's memory. Nothing here gives that memory to anybody. Whoever does it later has to leave them out, or a card writes where somebody else is now: `raise old` names them all in the second Linux and takes the bus from each card that has no driver there. It reads the tables of AMD's IOMMU only, and only its older kind of page tables; on any other server with an IOMMU it says that nothing may be given away. The tables for interrupts were never there in a round, because QEMU's IOMMU has none that Linux uses: only a test with made-up tables covers them. The record of each comeback says per card whether such tables held it (`held`) or it could write anywhere (`free`). The rounds with an IOMMU (`IOMMU=amd-iommu tests/rounds/still.sh`) ran with the one that QEMU imitates, not with a real one.
+- The dead Linux' memory is read only until the second one uses any of it, also when that is a piece that was not to be read. Of the five ways to use that memory, four are seen by their name in `/proc/iomem`. The fifth, a module that maps pages without asking for them, has no name there and needs the mark `/run/raise/given`, which has to be written before the first byte is used.
+- The second Linux has to be the same build of the kernel as the first.
+- A machine is not protected on a server whose processors run the interrupt controllers of the machines themselves (`avic=1` of kvm_amd, `enable_apicv=1` of kvm_intel). virtax's installer switches that on. `raise/install/apic.sh check` says so with the reason, `apic.sh off` switches it off from the next load of KVM on, and virtax's installer then warns at each of its runs that it stayed off.
+- No crash dump is saved any more: only one second Linux can be loaded, and a dump tool (kdump-tools, kdump) would load its own or restart the server after ours. `raise/install/dumps.sh off` switches these tools off.
+- A server with Secure Boot or a locked kernel is refused.
+- A watchdog of a kind that is not on our list, and any that `ipmi_watchdog` drives, makes a server not protected while it runs. For `hpwdt` and `sp5100_tco` we only read their source, there was no such hardware to try. One that the firmware started and that shows as inactive in `/sys/class/watchdog` is not seen.
+- The security processor of AMD (encrypted machines, `sev`) is not started in the second Linux. A server where `kvm_amd` has `sev=Y` is not protected until the module is loaded with `sev=0`.
+- Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
+- The image of the second Linux holds virtax's module, and it has to be the very build that runs. After an update of the module the server is not protected until the image is made again and loaded; `raise arm` says so.
+- When no machine goes on, the reason is left for the server's own system in `/var/lib/virtax/raised/last.json` (`boot`, the Linux that died, `utc`, `why`), but only when all processors of the dead Linux stopped and no card of its can write any more. A processor that does not answer is therefore named on the console and in `/keep` only, and `/keep` may be gone after a restart. The restart waits 10 s at most for the drive. The file is about the last restart only when its `boot` is the one that ran before.
+- A machine that did not come back stays down until a person stops it, which gives up what it had in its memory, and starts it again. It is never started from its disks by itself. When a processor of the Linux that ended did not stop, the server has to be restarted through its firmware as well (`docs/RAISED.md`).
+- While the folder of the files in `docs/RAISED.md` does not read, no machine is started on that server, also none that never ran there.
+- A machine whose monitor runs on without its socket's file cannot be reached or stopped through virtax. It is named with its process, and a person has to end that.
+- Only on x86 does Linux say which loader started it. On arm64 a stop alone never frees a machine whose file says `reset`: a person has to take the file away.
+- After a reset, a loss of power or a restart of the server through its firmware, what the machines had in their memory is gone. An ordinary machine starts from its disks again and says so. A machine with the label `recovery=strict` stands still until a person stops and starts it. That is so after a planned restart of the server too: stop such a machine or move it away first.
+- A machine that moves to another server no longer says there that it was once started again from its disks.
+- An open `vx machine exec` or `vx machine console` ends when the server's Linux ends: the other end of its connection was a program of that Linux. `vx` sends a ping every 5 seconds: it ends with an error at the next one when the server is back, and 20 seconds after an unanswered one when it is not. It says that the machine may run on, and so may what was begun in it. The command in the machine goes on; what it wrote in between cannot be read afterwards.
+Test servers:
+
+- The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
+
+Network after a crash:
+
+- Only a server that runs all of virtax by itself is put back. `raise-net take` refuses a machine in a connected network, a
+  server in a fabric, a way to the outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses
+  its routes by rules of its own (`ip rule`), as many VPN programs make them.
+- Connections through `vx host` (ports 80, 443 and 53) end in a program of the dead Linux and are lost. The caller has to
+  connect again.
+- IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.
+- Until the network is back the server sends no reset and no "unreachable" for ports that can be a machine's. If putting it
+  back fails, this stays so.
+- Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
+  connection is not ended when the server's own address changes later, as the kernel does for others.
+- Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
+  counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
+  memory or does not tell its kernel's addresses, the machines go on without those connections.
+- A caller's connection through a public port that was given out after the last `raise-net take` is not put back: nothing
+  that is known says where it may lead.
+- Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
+  a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
+  (`no_room`), and which ones they are is chance.
+- The dead Linux' memory has to be read before the second one takes any of it for itself. After that `raise-net put` still
+  makes the network, but without the connections.
 - Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
 - A Linux that starts after a crash finds machines again only when it is the same build of the kernel with the same version of the module, and the region has the same layout. Otherwise it does not use the region and says why. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
 - A machine that has a layer with a lost page, a damaged table entry or a file behind it is not brought back; the module names each such region and says why (`Control::refused`). Where a page is lost and nothing says whose it was, no machine is brought back.

@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 
 use raise_first::devices::{self, Card};
 use raise_first::order::Order;
-use raise_first::{processor, watchdogs};
+use raise_first::{host, processor, watchdogs};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::archive;
 use crate::kernel::{Memory, Types, address};
 
 pub const RECORD: &str = "/run/raise/load.json";
@@ -52,6 +53,8 @@ pub struct Record {
     pub ranges: Vec<Range>,
     /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
     pub kvm: Vec<String>,
+    /// The words with which virtax's module loads again, as `virtax_host.keep_at=N`.
+    pub module: Vec<String>,
     /// The words of the running Linux' own command line that change the processor.
     pub switches: Vec<String>,
     /// The cards that could write then, as `raise_first::devices::list` has them: these the second Linux will stop.
@@ -175,6 +178,9 @@ pub struct Plan<'a> {
     pub front: &'a [u8],
     pub line: &'a str,
     pub kvm: Vec<String>,
+    pub module: Vec<String>,
+    /// The note of the build of that module, which the image has to have.
+    pub build: Vec<u8>,
     pub switches: Vec<String>,
     pub cards: Vec<String>,
     pub watchdogs: Vec<String>,
@@ -182,11 +188,14 @@ pub struct Plan<'a> {
 
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
 pub fn load(plan: Plan) -> Result<Record, String> {
-    let Plan { kernel, image, front, line, kvm, switches, cards, watchdogs } = plan;
+    let Plan { kernel, image, front, line, kvm, module, build, switches, cards, watchdogs } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(read(image)?);
+    if !has_build(&initramfs_bytes, &build) {
+        return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
+    }
     let failed = |what: &'static str| move |error: io::Error| format!("{what}: {error}");
 
     // From memory, so that what is hashed here is what the kernel gets, whatever happens to the files meanwhile.
@@ -216,6 +225,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         line: line.to_owned(),
         ranges: held.into_iter().map(|(range, _)| range).collect(),
         kvm,
+        module,
         switches,
         cards,
         watchdogs,
@@ -223,6 +233,12 @@ pub fn load(plan: Plan) -> Result<Record, String> {
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
     Ok(record)
+}
+
+/// Only the same build of the module reads what the one before it left in kept memory.
+fn has_build(image: &[u8], build: &[u8]) -> bool {
+    let file = archive::find(image, &format!("modules/{}.ko", host::NAME));
+    file.is_some_and(|file| file.windows(build.len()).any(|part| part == build))
 }
 
 fn in_memory(bytes: &[u8]) -> io::Result<File> {
@@ -355,6 +371,14 @@ mod tests {
         ] {
             assert!(compare(&written, held.iter()).is_some(), "{held:?}");
         }
+    }
+
+    #[test]
+    fn the_module_in_the_image_is_the_one_that_runs() {
+        let image = archive::pack(&[("modules/virtax_host.ko", b"a module of build 1234 for tests")]);
+        assert!(has_build(&image, b"build 1234"));
+        assert!(!has_build(&image, b"build 1235"));
+        assert!(!has_build(&archive::pack(&[("modules/other.ko", b"build 1234")]), b"build 1234"));
     }
 
     #[test]

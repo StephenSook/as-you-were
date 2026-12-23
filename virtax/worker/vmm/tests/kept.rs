@@ -5,6 +5,8 @@
 
 #[path = "kept/crash.rs"]
 mod crash;
+#[path = "kept/halt.rs"]
+mod halt;
 #[path = "kept/little.rs"]
 mod little;
 #[path = "kept/vmm.rs"]
@@ -22,7 +24,8 @@ use virtax_vmm::proto::kept;
 use virtax_vmm::*;
 
 use crash::Left;
-use little::{Program, Said};
+use halt::{Halted, Place, Wanted};
+use little::{Program, REGISTER, Said};
 use vmm::Vmm;
 
 /// The machine's disk is a file: no storage server is asked.
@@ -57,13 +60,15 @@ enum Keeps {
 }
 
 /// What a round leaves out of what is kept, to show that it is needed.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Without {
     Nothing,
     /// The devices' records name no access and its answer.
     Answers,
     /// The new vmm is not told how the processors left KVM.
     Exits,
+    /// It is told, but not that the vmm before had begun their accesses.
+    Marks,
 }
 
 fn words<'a>(environment: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a str)> {
@@ -228,7 +233,18 @@ impl Little {
 
     /// Has a new vmm go on with the machine.
     async fn come_back(&mut self, left: Left, without: Without) {
+        self.come_back_with(left, without, |_| {}).await;
+    }
+
+    /// The same, with `change` made to its devices' state in between.
+    async fn come_back_with(
+        &mut self,
+        left: Left,
+        without: Without,
+        change: impl FnOnce(&mut proto::saved::State),
+    ) {
         let mut read = load(&self.kept, After::Vmm).expect("the machine can go on");
+        change(&mut read.state);
         let mut exits = left.exits;
         match without {
             Without::Nothing => {}
@@ -240,6 +256,11 @@ impl Little {
                         instruction: exit.instruction,
                         ..Default::default()
                     };
+                }
+            }
+            Without::Marks => {
+                for exit in &mut exits {
+                    exit.reason &= !BEGUN;
                 }
             }
         }
@@ -392,12 +413,16 @@ async fn type_and_look(little: &Little, next: &mut u64) {
     while since.elapsed() < more {}
 }
 
+fn serial_port(directory: &Path) -> kept::SerialPort {
+    use prost::Message;
+    let body = virtax_vmm::keep::record::newest(&directory.join("serial"));
+    kept::SerialPort::decode(&body.unwrap().unwrap().1[..]).unwrap()
+}
+
 /// How many bytes the serial port had taken when its vmm ended: the machine
 /// was given `given` of them.
 fn taken(directory: &Path, given: u64) -> u64 {
-    use prost::Message;
-    let body = virtax_vmm::keep::record::newest(&directory.join("serial"));
-    let serial = kept::SerialPort::decode(&body.unwrap().unwrap().1[..]).unwrap();
+    let serial = serial_port(directory);
     let waiting = serial.serial.unwrap().in_buffer;
     let last = waiting.last().copied().or_else(|| {
         let mut reads = serial
@@ -828,38 +853,274 @@ async fn a_write_is_made_wherever_the_vmm_ends() {
     assert_eq!(wrong, made, "the control sees each write that is lost");
 }
 
-/// What the machine writes to its serial port is handed on once at most, and
-/// what its vmm had not handed on is all that is missing.
+/// An access that is stopped at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stopped {
+    /// An OUT to a register that is read back.
+    PortWrite,
+    /// A write to a register in memory that is read back.
+    MemoryWrite,
+    /// An OUT of a byte that is sent, and may be sent once.
+    Sent,
+    /// The same by an instruction for seven.
+    SentOfSeven,
+    /// An IN of a byte that is gone from the device then.
+    Received,
+}
+
+impl Stopped {
+    fn at(self) -> (Program, Wanted) {
+        let (program, port, write, place) = match self {
+            Self::PortWrite => (Program::WritesPort, true, true, 0x3ff),
+            Self::MemoryWrite => (Program::Writes, false, true, REGISTER),
+            Self::Sent => (Program::Says, true, true, 0x3f8),
+            Self::SentOfSeven => (Program::WritesStrings, true, true, 0x3f8),
+            Self::Received => (Program::Reads, true, false, 0x3f8),
+        };
+        (program, Wanted { port, write, place })
+    }
+}
+
+/// Types a byte each millisecond, from the one with the place `next`, for as
+/// long as the vmm takes them.
+fn types_on(little: &Little, next: u64) {
+    let typing = little.vmm().typing.clone();
+    tokio::spawn(async move {
+        for at in next.. {
+            let bytes = typed(at, 1);
+            let typed = Some(Characters { bytes });
+            if typing.send(ConsoleRequest { typed }).await.is_err() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    });
+}
+
+/// How often a machine's access was made whose vmm ended at `place` of it.
+/// What the device holds by then is changed in between, so that a register
+/// written again shows.
+async fn times_made(
+    little: &mut Little,
+    stopped: Stopped,
+    place: Place,
+    without: Without,
+) -> usize {
+    let (_, wanted) = stopped.at();
+    let console = matches!(stopped, Stopped::Sent | Stopped::SentOfSeven);
+    little.counted(little.said.count() + 20).await;
+    let halted = Halted::at(little.vmm().id(), wanted, place);
+    let data = halted.access.data.clone();
+    // The rest of the vmm goes on, and hands on what it has of the console.
+    let written = little.vmm().written.clone();
+    let mut sent = Vec::new();
+    if console {
+        let last = match place {
+            Place::Given => data[0].wrapping_sub(1),
+            Place::CarriedOut => *data.last().unwrap(),
+        };
+        let since = Instant::now();
+        while written.lock().unwrap().last() != Some(&last) {
+            assert!(since.elapsed() < PATIENCE, "{last} is not handed on");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        sent = written.lock().unwrap().clone();
+        sent.drain(..sent.len().saturating_sub(10));
+    }
+    if stopped == Stopped::Received {
+        // So that a byte asked for too often is the next one.
+        let since = Instant::now();
+        while serial_port(&little.kept).serial.unwrap().in_buffer.len() < 3 {
+            assert!(since.elapsed() < PATIENCE, "nothing more is typed");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    }
+    let left = halted.freeze().end(&little.msrs);
+    little.vmm = None;
+    let (given, wrong) = (little.said.count(), little.said.wrong());
+    let done = access::of(&little.kept, &left.exits[0]);
+    *little.seen.entry(done.to_string()).or_default() += 1;
+    let other = data.first().map(|byte| u32::from(!byte));
+    let change = |state: &mut proto::saved::State| match (stopped, place, other) {
+        (Stopped::PortWrite, Place::CarriedOut, Some(other)) => {
+            let serial = state.legacy.as_mut().unwrap().serial.as_mut().unwrap();
+            assert_eq!(serial.scratch, u32::from(data[0]));
+            serial.scratch = other;
+        }
+        (Stopped::MemoryWrite, Place::CarriedOut, Some(other)) => {
+            let register = &mut state.devices[0].config[0x3c];
+            assert_eq!(*register, data[0]);
+            *register = other as u8;
+        }
+        _ => {}
+    };
+    let next = taken(&little.kept, given);
+    little.come_back_with(left, without, change).await;
+    if stopped == Stopped::Received {
+        types_on(little, next);
+    }
+    little.counted(given + 30).await;
+    let seen_other = little.said.wrong() > wrong;
+    match (stopped, place) {
+        (Stopped::PortWrite | Stopped::MemoryWrite, Place::Given) => usize::from(!seen_other),
+        (Stopped::PortWrite | Stopped::MemoryWrite, _) => {
+            if seen_other {
+                1
+            } else {
+                2
+            }
+        }
+        (Stopped::Received, _) => {
+            let all = little.said.given(given + 20);
+            let (before, after) = all.split_at(usize::try_from(given).unwrap());
+            let next = (u64::from(*before.last().unwrap()) + 1) % TURN;
+            times_in(after, &[next as u8], TURN)
+        }
+        (Stopped::Sent | Stopped::SentOfSeven, _) => {
+            let since = Instant::now();
+            let written = little.vmm().written.clone();
+            while written.lock().unwrap().len() < 20 {
+                assert!(since.elapsed() < PATIENCE, "nothing is handed on");
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            sent.extend_from_slice(&written.lock().unwrap()[..20]);
+            times_in(&sent, &data, 256)
+        }
+    }
+}
+
+/// How often the bytes `of` stand in `all`, which counts up modulo `turn`:
+/// each as often as the others, and each byte that is none of them once.
+fn times_in(all: &[u8], of: &[u8], turn: u64) -> usize {
+    let times: Vec<usize> = of
+        .iter()
+        .map(|byte| all.iter().filter(|other| *other == byte).count())
+        .collect();
+    assert!(times.iter().all(|other| *other == times[0]), "{all:?}");
+    let others: Vec<u64> = all
+        .iter()
+        .filter(|byte| !of.contains(byte))
+        .map(|byte| u64::from(*byte))
+        .collect();
+    let is_next = |pair: &[u64]| {
+        let mut next = (pair[0] + 1) % turn;
+        while of.contains(&(next as u8)) {
+            next = (next + 1) % turn;
+        }
+        pair[1] == next
+    };
+    assert!(others.windows(2).all(is_next), "{all:?}");
+    times[0]
+}
+
+/// Stops a vmm at both places of an access: KVM has given it to the vmm, and
+/// the vmm has made it but KVM has not gone on. Each time it is to be made
+/// once. `wrong` says how often it is made at the two places when the next
+/// vmm is not told how the processors left KVM, and when it is told that but
+/// not that the access was begun.
+async fn stopped_at(stopped: Stopped, wrong: [(Without, [usize; 2]); 2]) {
+    let rounds = number("VIRTAX_TRY_ROUNDS", 20);
+    let tries = [(Without::Nothing, [1, 1], rounds)]
+        .into_iter()
+        .chain(wrong.map(|(without, times)| (without, times, 3)));
+    for (without, expected, rounds) in tries {
+        let mut little = Little::start(stopped.at().0).await;
+        if stopped == Stopped::Received {
+            types_on(&little, 0);
+        }
+        for (place, expected) in [Place::Given, Place::CarriedOut].into_iter().zip(expected) {
+            for round in 0..rounds {
+                let times = times_made(&mut little, stopped, place, without).await;
+                println!("kept: stopped {stopped:?} {place:?} {without:?} {round} made {times}");
+                assert_eq!(
+                    times, expected,
+                    "{stopped:?} {place:?} {without:?}, round {round}"
+                );
+            }
+        }
+        little.report(&format!("{stopped:?} without {without:?}"));
+    }
+}
+
+/// KVM leaves the processor on an OUT until it is run again. An OUT the vmm
+/// has made is made a second time then, if nothing says that it was made.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm, root and bpftrace"]
+async fn a_write_to_a_port_is_made_once_where_kvm_would_repeat_it() {
+    let wrong = [(Without::Exits, [1, 2]), (Without::Marks, [1, 2])];
+    stopped_at(Stopped::PortWrite, wrong).await;
+}
+
+/// KVM moves the processor past a write to memory before the vmm has it. A
+/// write the vmm has not made is lost then, if nothing says so.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm, root and bpftrace"]
+async fn a_write_to_memory_is_made_once_where_kvm_would_lose_it() {
+    let wrong = [(Without::Exits, [0, 1]), (Without::Marks, [1, 2])];
+    stopped_at(Stopped::MemoryWrite, wrong).await;
+}
+
+/// A byte that went out cannot be taken back.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm, root and bpftrace"]
+async fn a_byte_is_sent_once_where_kvm_would_send_it_again() {
+    let wrong = [(Without::Exits, [1, 2]), (Without::Marks, [1, 2])];
+    stopped_at(Stopped::Sent, wrong).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm, root and bpftrace"]
+async fn a_byte_of_seven_is_sent_once_where_kvm_would_lose_it() {
+    let wrong = [(Without::Exits, [0, 1]), (Without::Marks, [1, 2])];
+    stopped_at(Stopped::SentOfSeven, wrong).await;
+}
+
+/// A byte that was read is gone from the device, and the processor does not
+/// have it yet.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm, root and bpftrace"]
+async fn a_byte_is_received_once_where_kvm_would_ask_for_the_next() {
+    let wrong = [(Without::Exits, [1, 0]), (Without::Marks, [1, 0])];
+    stopped_at(Stopped::Received, wrong).await;
+}
+
+/// What the machine writes to its serial port is handed on in its order and
+/// once: all of it from where the machine stood when the vmm before ended,
+/// up to what this one had not handed on when it ended itself.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs /dev/kvm"]
 async fn nothing_written_to_the_serial_port_is_handed_on_twice() {
     let rounds = number("VIRTAX_TRY_ROUNDS", 20);
     let mut little = Little::start(Program::WritesStrings).await;
-    let mut last: Option<u64> = None;
-    let mut missing = 0;
+    let (mut from, mut handed_on, mut missing) = (0, 0, 0);
     for round in 0..=rounds {
-        little
-            .counted(little.said.count() + 70 + rand() % 700)
-            .await;
+        little.counted(from + 70 + rand() % 700).await;
         let written = little.vmm().written.clone();
         let (left, done) = little.crash();
-        println!("kept: round {round} at {}: {done}", little.said.count());
+        let to = little.said.count();
+        println!("kept: round {round} at {to}: {done}");
         tokio::time::sleep(Duration::from_millis(20)).await;
-        for byte in written.lock().unwrap().drain(..) {
-            let from = last.map_or(0, |last| last + 1);
-            let ahead = (u64::from(byte) + 256 - from % 256) % 256;
-            // Each byte says its place up to 256: many that are missing look
-            // like one that came again, but not like one of the last few.
-            assert!(ahead < 224, "the byte {byte} came again after {last:?}");
-            missing += ahead;
-            last = Some(from + ahead);
+        let bytes: Vec<u8> = written.lock().unwrap().drain(..).collect();
+        let first = bytes.first().unwrap_or_else(|| {
+            panic!("the machine wrote from {from} to {to}, and nothing is handed on")
+        });
+        // It counts seven at a time, and may have been anywhere in them.
+        let place = (from..=from + 7).find(|place| *place as u8 == *first);
+        let place = place.unwrap_or_else(|| panic!("{first} comes first after {from}"));
+        assert!(place >= handed_on, "{place} came again after {handed_on}");
+        missing += place - handed_on;
+        for (place, byte) in (place..).zip(&bytes) {
+            assert_eq!(*byte, place as u8, "at {place}");
         }
+        handed_on = place + bytes.len() as u64;
+        assert!(handed_on <= to + 7, "{handed_on} of {to}");
+        from = to;
         if round < rounds {
             little.come_back(left, Without::Nothing).await;
         }
     }
     little.report("writes strings");
-    println!("kept: {last:?} bytes written, {missing} never handed on");
+    println!("kept: {from} bytes written, {missing} never handed on");
 }
 
 /// How long a processor waits for a device, in this build with a machine

@@ -6,10 +6,11 @@ use std::any::Any;
 use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
 
-use virtax_host_module::{PAGE, RegionName};
+use virtax_host_module::{Control, PAGE, RegionName};
+use virtax_machine::HostFile;
 
-use crate::cases::{Case, agrees, control, load, state, status, unload};
-use crate::machine::{Machine, handed_in, layer};
+use crate::cases::{Case, agrees, control, load, load_with, state, status, unload};
+use crate::machine::{Machine, bytes, handed_in, layer};
 
 const PAGES: u64 = 32;
 const BASE: u64 = 16;
@@ -92,19 +93,42 @@ pub(crate) fn cases() -> Vec<Case> {
             },
         ),
         case(
-            // Another kernel crashed while it found the machines again.
-            "found-by-half",
-            || Kept::open().used(2),
+            // Another kernel crashed after it had begun to make its own struct pages.
+            "notes-alone",
             || {
-                let state = state();
-                assert!(
-                    state.contains("a kernel began to find the machines in it again"),
-                    "{state}"
-                );
-                assert_eq!(status(&control()).pages.0, 0, "the region is not used");
-                "none of the machines: another kernel had begun to find them".to_owned()
+                let kept = Kept::open();
+                kept.used(2);
+                kept.no_struct_pages();
             },
+            || found(&[]),
         ),
+        case(
+            "map-fails-once",
+            || refused_once(1, "the kernel does not map it"),
+            || found(&[]),
+        ),
+        case(
+            "memory-runs-out-once",
+            || {
+                refused_once(
+                    2,
+                    "there is too little memory to find the machines in it again",
+                )
+            },
+            || found(&[]),
+        ),
+        case(
+            // With a second crash after the machines were found (^loaded).
+            "lost-and-crashed-again",
+            || Kept::open().note(3, |_| 0),
+            lost_and_crashed_again,
+        ),
+        Case {
+            name: "layer-of-a-file",
+            made: over_a_file,
+            before: || {},
+            found: over_a_file_found,
+        },
         case(
             "layer-damaged",
             || Kept::open().damage_layer(FIRST[0]),
@@ -134,8 +158,78 @@ fn made() -> Box<dyn Any> {
     Box::new((first, second, alone))
 }
 
-fn found(refused: &[&str]) -> String {
+/// A load that fails to find the machines, for a reason that may be gone at the next.
+fn refused_once(fail: u32, why: &str) {
+    load_with(&format!(" keep_fail={fail}"));
+    let state = state();
+    assert!(state.ends_with(why), "{state}");
+    unload();
+}
+
+/// The kernel before this one refused what was over the layer that they
+/// share: its name is free, and no empty layer has it.
+fn lost_and_crashed_again() -> String {
     let control = &control();
+    assert!(status(control).found);
+    let told = told_of_refused(control);
+    if std::env::var("VIRTAX_CRASH_AGAIN").as_deref() == Ok("loaded") {
+        assert_eq!(told, [""; 0]);
+    }
+    // One that crashed on its way had told of them, or this one does.
+    for line in &told {
+        let refused = [
+            "region-1 first-own first LostPage",
+            "region-2 second-own second LostPage",
+        ];
+        assert!(refused.contains(&line.as_str()), "{line}");
+    }
+    let left = status(control);
+    assert_eq!((left.layers, left.regions), (1, 1));
+    let alone = Machine::found(control, "alone", "alone-own", PAGES);
+    alone.holds(ALONE, "alone", 1);
+    handed_in(control, "base", PAGES, 0);
+    agrees();
+    format!(
+        "one machine, {} refused again, and nothing of those left",
+        told.len()
+    )
+}
+
+/// A machine over a layer that comes from a file, of which one page was read.
+fn over_a_file() -> Box<dyn Any> {
+    let control = control();
+    let file: Vec<u8> = (0..BASE)
+        .flat_map(|index| bytes("filed", index, 1))
+        .collect();
+    std::fs::write("/filed", file).expect("the file is written");
+    let path = HostFile::from(std::path::PathBuf::from("/filed"));
+    control
+        .import(&layer("filed"), &path)
+        .expect("the module answers")
+        .expect("the layer is there");
+    let first = Machine::made(&control, "first", PAGES, &[layer("filed")]);
+    first.holds(3, "filed", 1);
+    first.write(FIRST[0], "first", 1);
+    let alone = Machine::made(&control, "alone", PAGES, &[]);
+    alone.write(ALONE, "alone", 1);
+    Box::new((first, alone))
+}
+
+fn over_a_file_found() -> String {
+    let control = &control();
+    assert_eq!(
+        told_of_refused(control),
+        ["region-1 first-own first NoFile"]
+    );
+    let alone = Machine::found(control, "alone", "alone-own", PAGES);
+    alone.holds(ALONE, "alone", 1);
+    assert_eq!((status(control).layers, status(control).regions), (1, 1));
+    alone.gone(control);
+    agrees();
+    "the machine over a file's layer refused, and the other one whole".to_owned()
+}
+
+fn told_of_refused(control: &Control) -> Vec<String> {
     let text = |name: Option<String>| name.unwrap_or_else(|| "-".to_owned());
     let mut told: Vec<String> = control
         .refused()
@@ -152,7 +246,12 @@ fn found(refused: &[&str]) -> String {
         })
         .collect();
     told.sort();
-    assert_eq!(told, refused);
+    told
+}
+
+fn found(refused: &[&str]) -> String {
+    let control = &control();
+    assert_eq!(told_of_refused(control), refused);
     let there = |name: &str| {
         control
             .regions()
@@ -238,6 +337,7 @@ const NOTES: usize = 48;
 const ROOM: usize = 64;
 const ROOM_SIZE: usize = 72;
 const STRUCTS: usize = 80;
+const STRUCTS_SIZE: usize = 88;
 const PAGE_STRUCT: usize = 108;
 const USED: usize = 124;
 const LAYER_SLOT: usize = 1024;
@@ -362,6 +462,14 @@ impl Kept {
         let size = usize::try_from(self.read(PAGE_STRUCT - 4) >> 32).expect("a size");
         let at = self.part(STRUCTS) + self.noted(index) * size;
         for word in (at..at + size).step_by(8) {
+            // SAFETY: a word of the live mapping.
+            unsafe { self.word(word).write_volatile(0) };
+        }
+    }
+
+    fn no_struct_pages(&self) {
+        let from = self.part(STRUCTS);
+        for word in (from..from + self.part(STRUCTS_SIZE)).step_by(8) {
             // SAFETY: a word of the live mapping.
             unsafe { self.word(word).write_volatile(0) };
         }

@@ -1,7 +1,8 @@
 //! `raise arm` puts a second Linux to sleep in the memory that is set aside for it, `raise loaded` says whether it is
 //! still exactly that one, `raise disarm` takes it out. `raise processor` prints what the second Linux will compare.
 //! In the second Linux `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
-//! gives out a piece of that memory by the address that the dead one had for it.
+//! gives out a piece of that memory by the address that the dead one had for it. Both only as long as no memory of
+//! the dead one was given away.
 
 mod archive;
 mod kernel;
@@ -14,10 +15,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
-use raise_first::{dead, iommu, processor, watchdogs};
+use raise_first::{host, iommu, processor, watchdogs};
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <address> <bytes>";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
@@ -27,8 +29,8 @@ fn main() -> ExitCode {
     if words[..] == ["old"] {
         return old();
     }
-    if let ["read", at, bytes] = words[..] {
-        return match read_dead(at, bytes) {
+    if let ["read", build, beginning, at, bytes] = words[..] {
+        return match read_dead(build, beginning, at, bytes) {
             Ok(()) => ExitCode::SUCCESS,
             Err(reason) => {
                 eprintln!("{reason}");
@@ -89,12 +91,14 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let same = processor().map_err(|reason| reasons.push(reason));
     let (Ok(same), true) = (same, reasons.is_empty()) else { return Err(reasons) };
 
+    let module = host::settings(Path::new(host::SYS)).map_err(one)?;
     let list = devices::list(&cards);
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
     let front = archive::pack(&[
         ("raise/cards", list.as_bytes()),
         ("raise/keep", keep.as_bytes()),
         ("raise/kvm", same.as_bytes()),
+        ("raise/host", module.join("\n").as_bytes()),
         ("raise/watchdogs", dogs.join("\n").as_bytes()),
     ]);
     let kvm = processor::settings(Path::new(processor::MODULES)).map_err(one)?;
@@ -105,6 +109,8 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         front: &front,
         line: &line,
         kvm,
+        module,
+        build: host::build(Path::new(host::SYS)).map_err(one)?,
         switches,
         cards: list.lines().map(str::to_owned).collect(),
         watchdogs: dogs.iter().map(|driver| (*driver).to_owned()).collect(),
@@ -128,7 +134,11 @@ fn old() -> ExitCode {
         println!("{card}");
     }
     let mut reasons = cards.reasons;
-    match dead::Dead::open().and_then(|dead| iommu::areas(&dead)) {
+    let areas = Vmcore::open().and_then(|(dead, _)| {
+        let areas = iommu::areas(&dead)?;
+        dead.is_untouched().map(|()| areas)
+    });
+    match areas {
         Ok(areas) => {
             for area in &areas {
                 println!("{:#x} {} {}", area.at, area.bytes, area.what);
@@ -144,12 +154,16 @@ fn old() -> ExitCode {
 }
 
 /// Bytes of the dead Linux as they are, to standard output.
-fn read_dead(at: &str, bytes: &str) -> Result<(), String> {
-    let hex = at.strip_prefix("0x").ok_or(format!("{at} is no address like 0xffffffff81000000"))?;
-    let at = u64::from_str_radix(hex, 16).map_err(|error| format!("{at}: {error}"))?;
+fn read_dead(build: &str, beginning: &str, at: &str, bytes: &str) -> Result<(), String> {
+    let address = |text: &str| {
+        let hex = text.strip_prefix("0x").ok_or(format!("{text} is no address like 0xffffffff81000000"))?;
+        u64::from_str_radix(hex, 16).map_err(|error| format!("{text}: {error}"))
+    };
     let bytes: usize = bytes.parse().map_err(|error| format!("{bytes}: {error}"))?;
     let mut memory = vec![0; bytes];
-    dead::Dead::open()?.kernel(at, &mut memory)?;
+    let dead = Dead::open(build, address(beginning)?)?;
+    dead.read(address(at)?, &mut memory)?;
+    dead.is_untouched()?;
     std::io::stdout().write_all(&memory).map_err(|error| error.to_string())
 }
 

@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * A region of kept memory as virtax's module gives it to a machine: made and
+ * filled before the crash, found and read again by the second Linux. Its layer
+ * has the boot id of the Linux that made it in its name, so that what an older
+ * one left there cannot stand in for it.
+ *
+ * The requests are those of virtax/worker/kernel/zig/abi.zig.
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include "plant.h"
+#include "region.h"
+
+#define CONTROL "/dev/virtax-control"
+#define PAGE 4096
+#define PAGES 64
+#define SEED 0x5eedULL
+
+typedef unsigned long long word;
+typedef char name[64];
+
+struct create {
+	word size;
+	unsigned int depth, failure;
+	name over[64], own, missing;
+	struct {
+		name region;
+		word size;
+		unsigned int depth, reserved;
+		struct {
+			name layer;
+			unsigned int is, reserved;
+		} chain[64];
+	} made;
+};
+
+struct write {
+	name region;
+	word from, size, buffer, written;
+	unsigned int failure, reserved;
+};
+
+struct read {
+	name region;
+	word from, size, buffer, zeros, capacity, count;
+	unsigned int failure, reserved;
+};
+
+struct listed {
+	name region, own, memory;
+	word size, held, away;
+	unsigned int taken, mapped;
+};
+
+struct regions {
+	word entries, capacity, from, count, total;
+};
+
+#define CREATE _IOWR('x', 2, struct create)
+#define READ _IOWR('x', 14, struct read)
+#define WRITE _IOWR('x', 15, struct write)
+#define REGIONS _IOWR('x', 16, struct regions)
+
+static word pages[PAGES][PAGE / sizeof(word)];
+
+static int control(void)
+{
+	int file = open(CONTROL, O_RDWR | O_CLOEXEC);
+
+	if (file < 0)
+		printf("region: FAILED %s: %s\n", CONTROL, strerror(errno));
+	return file;
+}
+
+int region_make(void)
+{
+	static struct create create = { .size = sizeof(pages) };
+	struct write write = { .size = sizeof(pages), .buffer = (word)(unsigned long)pages };
+	FILE *boot = fopen("/proc/sys/kernel/random/boot_id", "r");
+	int file = control();
+	char id[40];
+
+	if (file < 0 || !boot || fscanf(boot, "%39s", id) != 1)
+		return 1;
+	snprintf(create.own, sizeof(create.own), "still-%s", id);
+	if (ioctl(file, CREATE, &create) || create.failure) {
+		printf("region: FAILED to make one: %s, %u\n", strerror(errno), create.failure);
+		return 1;
+	}
+	for (int page = 0; page < PAGES; page++)
+		for (int at = 0; at < PAGE / (int)sizeof(word); at++)
+			pages[page][at] = plant_word(SEED, page, at);
+	memcpy(write.region, create.made.region, sizeof(name));
+	if (ioctl(file, WRITE, &write) || write.failure || write.written != sizeof(pages)) {
+		printf("region: FAILED to fill it: %s, %u\n", strerror(errno), write.failure);
+		return 1;
+	}
+	printf("region: made with %d pages\n", PAGES);
+	return 0;
+}
+
+void region_look(void)
+{
+	static struct listed list[8];
+	static word zeros[2 * PAGES];
+	struct regions regions = { .entries = (word)(unsigned long)list, .capacity = 8 };
+	char text[128], wanted[80] = "";
+	FILE *line = fopen("/proc/cmdline", "r");
+	int file = control(), mine = 0, whole = 0;
+
+	while (line && fscanf(line, "%127s", text) == 1)
+		if (!strncmp(text, "raise.boot=", 11))
+			snprintf(wanted, sizeof(wanted), "still-%.64s", text + 11);
+	if (file < 0)
+		return;
+	if (ioctl(file, REGIONS, &regions)) {
+		printf("look: FAILED the list of regions: %s\n", strerror(errno));
+		return;
+	}
+	for (word number = 0; number < regions.count && number < 8; number++) {
+		struct read read = { .size = sizeof(pages), .buffer = (word)(unsigned long)pages,
+				     .zeros = (word)(unsigned long)zeros, .capacity = PAGES };
+
+		if (strncmp(list[number].own, wanted, sizeof(name)))
+			continue;
+		mine++;
+		memcpy(read.region, list[number].region, sizeof(name));
+		if (ioctl(file, READ, &read) || read.failure) {
+			printf("look: FAILED to read the region: %s, %u\n", strerror(errno), read.failure);
+			continue;
+		}
+		for (int page = 0; page < PAGES; page++) {
+			int at = 0;
+
+			while (at < PAGE / (int)sizeof(word) && pages[page][at] == plant_word(SEED, page, at))
+				at++;
+			whole += at == PAGE / (int)sizeof(word);
+		}
+	}
+	if (mine == 1)
+		printf("look: the region of kept memory is there again, with %d of %d pages as they were\n", whole, PAGES);
+	else
+		printf("look: FAILED %d of the %llu regions of kept memory are of this crash\n", mine, regions.total);
+}

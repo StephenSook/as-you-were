@@ -34,6 +34,13 @@ static bool oops;
 module_param(oops, bool, 0400);
 MODULE_PARM_DESC(oops, "crash through a wrong write in an interrupt, which never prints that it is a panic");
 
+static unsigned long long region;
+module_param(region, ullong, 0400);
+MODULE_PARM_DESC(region, "the physical address of the kept memory");
+static bool unused;
+module_param(unused, bool, 0400);
+MODULE_PARM_DESC(unused, "say there, in the place of virtax's module, that nothing is in it");
+
 static struct plant_head *head;
 static bool heard;
 
@@ -68,6 +75,18 @@ static void plant_oops(struct irq_work *work)
 	static int *nowhere;
 
 	WRITE_ONCE(*READ_ONCE(nowhere), 1);
+}
+
+/* `used` of struct virtax_keep_head (virtax/worker/kernel/c/keep.h). It has to be 1 before, or this is not the place. */
+static int plant_unused(void)
+{
+	u32 *head = memremap(region, PAGE_SIZE, MEMREMAP_WB);
+
+	if (!head || head[31] != 1)
+		return -EINVAL;
+	head[31] = 0;
+	pr_emerg("planted: the kept memory says that nothing is in it\n");
+	return 0;
 }
 
 static int __init plant_init(void)
@@ -107,6 +126,8 @@ static int __init plant_init(void)
 	pr_emerg("planted: an area at 0x%px of marked pages from %d down to 0, seed %llu\n",
 		 area, PLANT_AREA - 1, head->seed);
 	head->magic = PLANT_MAGIC;
+	if (unused && plant_unused())
+		return -EINVAL;
 
 	if (deaf >= 0) {
 		number = register_nmi_handler(NMI_LOCAL, plant_deafen, NMI_FLAG_FIRST, "plant");

@@ -44,6 +44,28 @@ impl Kept {
         self.changed(plugged);
     }
 
+    /// The machine comes back with its queue at `position`, and asks `first`
+    /// there: a descriptor and a request. That is the place of the request
+    /// recorded when its answer did not reach the machine, and then it is that
+    /// request: another one there would be answered as if nothing was changed.
+    pub fn owes(&mut self, position: u16, first: Option<(u16, &[u8])>) -> anyhow::Result<()> {
+        let Some(before) = &self.again else {
+            return Ok(());
+        };
+        if before.position != u32::from(position) {
+            self.again = None;
+            return Ok(());
+        }
+        let same = first.is_some_and(|(head, request)| {
+            before.head == u32::from(head) && before.request == request
+        });
+        anyhow::ensure!(
+            same,
+            "the request for memory that was carried out last is not the one the machine waits for"
+        );
+        Ok(())
+    }
+
     /// The answer the request at `position` was given by the vmm before, if
     /// it is the one recorded: only the first request after a comeback is
     /// one that may have been carried out already.

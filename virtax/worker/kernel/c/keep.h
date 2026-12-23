@@ -36,7 +36,7 @@
  * there.
  */
 #define VIRTAX_KEEP_MAGIC 0x3150454b58545256ULL /* "VRTXKEP1" */
-#define VIRTAX_KEEP_VERSION 2
+#define VIRTAX_KEEP_VERSION 3
 /* The region starts and ends on the borders of the kernel's memory sections. */
 #define VIRTAX_KEEP_BORDER (128ULL << 20)
 
@@ -78,14 +78,17 @@ struct virtax_keep_head {
 	 * never 0 with a machine's page in it; and as `check` leaves it out, the
 	 * head is right on both sides of the write.
 	 *
-	 * VIRTAX_KEEP_IN_BETWEEN while a kernel that started after a crash finds
-	 * them again: from before it makes its own struct pages over those that say
-	 * which page has a layer until its own say it.
+	 * VIRTAX_KEEP_NOTES_ALONE while a kernel that started after a crash finds
+	 * them again: from before it makes its own struct pages over those of the
+	 * one that crashed until its own say which page has a layer. Before that
+	 * it takes out each note that says nothing and writes into the tables
+	 * which layers lost a page. So where it stops, too, the notes alone say
+	 * all, and the next kernel finds the same.
 	 */
 	u32 used;
 };
 
-#define VIRTAX_KEEP_IN_BETWEEN 2
+#define VIRTAX_KEEP_NOTES_ALONE 2
 
 /*
  * The tables: what a second kernel must know beside the pages. A layer's
@@ -124,6 +127,8 @@ enum {
 	VIRTAX_KEEP_LISTED = 2,
 	/* A forgotten layer whose pages merged layers have: the notes of these still name it. */
 	VIRTAX_KEEP_HIDDEN = 3,
+	/* A layer that a kernel which looked for it found without one of its pages. */
+	VIRTAX_KEEP_LOST = 4,
 };
 
 #define VIRTAX_KEEP_LAYERS 4096
@@ -204,6 +209,8 @@ void virtax_keep_let_go(struct page *page);
 void *virtax_keep_room(u64 *size);
 void virtax_keep_tables_begin(void *at);
 void virtax_keep_tables_end(void);
+void virtax_keep_tables_leave(void);
+void virtax_keep_lose(u32 layer);
 
 /* Between two writes that a second kernel tells apart: where the module's tests stop this one. */
 #ifdef VIRTAX_TEST_HOOKS

@@ -1106,6 +1106,18 @@ impl LayerStore {
         Ok(())
     }
 
+    /// Syncs the segments of the log this worker's disk has from `from` up to
+    /// `end`.
+    pub fn sync_log(&self, from: u64, end: u64) -> Result<(), StoreError> {
+        let first = self.ordinal(from.max(self.local_from()));
+        for ordinal in first..=self.ordinal(end.saturating_sub(1)) {
+            if self.has_ordinal(ordinal) {
+                self.sync(ordinal)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn read_local(&self, address: u64, into: &mut [u8]) -> Result<(), StoreError> {
         self.existing(self.ordinal(address))?
             .read_exact_at(into, address % self.segment)

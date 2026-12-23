@@ -337,6 +337,7 @@ impl Running {
             .name(format!("virtax-blk-q{index}"))
             .spawn(move || {
                 shared.take_again(&again);
+                shared.serving.gate.taken_again(index);
                 run(&shared, &kick, &stopping)
             })?;
         Ok(Self { stop, thread })
@@ -362,6 +363,14 @@ fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16
     let mut broken = false;
     loop {
         while ready && !broken {
+            match shared.serving.gate.takes_new(shared.index, kick) {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(error) => {
+                    tracing::error!(queue = shared.index, %error, "the ring cannot wait for another");
+                    break;
+                }
+            }
             match shared.take() {
                 Ok(more) => ready = more,
                 Err(error) => {

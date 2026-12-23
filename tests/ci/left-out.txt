@@ -1,0 +1,6 @@
+# Tests of virtax that a runner of GitHub does not run, by name. Tab separated:
+#   package, cargo's words for the test program, full test name, measured rate, date measured,
+#   where it runs instead, reason.
+# suite.sh skips them, says how many, and fails when a name here is no longer one test. To run them,
+# on a machine of our own, before a change of their crate is merged, and put the output in the pull
+# request:    bash tests/ci/suite.sh left-out <package>
