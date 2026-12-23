@@ -129,6 +129,21 @@ secrets_group() {
   git -C "$repo" add docs/key.md
   git -C "$repo" commit -qm 'Merge side'
   want 1 'secret' 'secrets: a key that came in with a merge commit' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  fresh no-text
+  git -C "$repo" update-index --chmod=+x docs/LIMITS.md
+  git -C "$repo" commit -qm 'New mode'
+  git -C "$repo" mv docs/LIMITS.md docs/limits-2.md
+  git -C "$repo" commit -qm 'New name'
+  git -C "$repo" rm -qf docs/limits-2.md
+  git -C "$repo" commit -qm 'File gone'
+  want 0 ', 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  # A gitleaks that is content, but looked at nothing.
+  mkdir "$repo/../blind"
+  printf '#!/bin/sh\necho "0 commits scanned."\n' > "$repo/../blind/gitleaks"
+  chmod +x "$repo/../blind/gitleaks"
+  want 1 'gitleaks saw 0 of' 'secrets: commits that gitleaks did not look at' env PATH="$repo/../blind:$PATH" bash "$repo/tests/ci/secrets.sh" "$repo"
 }
 
 base() { # a repository that stands for ours right after virtax came in
@@ -827,7 +842,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=3
+    planned=5
     secrets_group
     ;;
   *)
