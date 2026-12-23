@@ -7,7 +7,9 @@
 #                                            With --no-crash nothing is planted: then the check has to say "kept".
 #   plain.sh check <folder>...               what the raw output of these rounds shows, counted again from the files
 #
-# Exit code: 0 the control lost everything as it has to, 1 it did not, 2 a round is not complete.
+# Exit code: 0 the control lost everything as it has to, 1 it did not, 2 a round is not complete, 3 a round is invalid: the
+# server died of the computer under it (server.sh faults), which says nothing about virtax. The highest one of all rounds
+# is given, and the last line counts them all.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -15,11 +17,32 @@ server() { bash "$here/../qemu/server.sh" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/plain.sh" >&2; exit 2; }
 nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
+console() { # console <n> <from byte> <file>
+  # Addresses are taken out, and the hashes of the certificates in Linux: they are public, but look like keys to a scanner.
+  # Apart from that the console is kept as it came.
+  server console "$1" --from "$2" | tr -d '\r' |
+    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$3"
+}
+
+early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
+  local code=0
+  console "$1" "$3" "$2/console-1.txt" || true
+  server faults "$1" --from "$3" > "$2/faults.txt" || true
+  echo '{"broke_off": true}' > "$2/meta.json"
+  (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
+  server down "$1" --hard || true
+  check "$2" || code=$?
+  exit "$code"
+}
+
 run() {
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from planted said caller seconds=60 tree
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=60 tree
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   mkdir "$out"
   server down "$n"
+  start=$(server console "$n" --size 2> /dev/null || echo 0)
+  # shellcheck disable=SC2064 # these very values
+  trap "early $n '$out' $start" EXIT
   server up "$n" --fresh --virtax release
   address=$(server show "$n" | sed -n 's/^address=//p')
 
@@ -55,10 +78,8 @@ run() {
   # The state of this repository that the round ran with: git rev-parse <commit>^{tree} gives the same.
   tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
-  # Addresses are taken out, and the hashes of the certificates in Linux: they are public, but look like keys to a scanner.
-  # Apart from that the console is kept as it came.
-  server console "$n" --from "$from" | tr -d '\r' |
-    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$out/console-1.txt"
+  console "$n" "$from" "$out/console-1.txt"
+  server faults "$n" --from "$start" > "$out/faults.txt" || [ $? = 3 ]
   server ssh "$n" "jq -n --arg kernel \"\$(uname -r)\" --arg virtax \"\$(vx version | head -1)\" \
     --arg processor \"\$(lscpu | sed -n 's/^Model name: *//p')\" --argjson machine \"\$(vx machine get $machine --json)\" \
     '{kernel: \$kernel, virtax: \$virtax, processor: \$processor, phase_after: \$machine.phase}'" |
@@ -66,18 +87,25 @@ run() {
       --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value,
       server_boot_before: $before, server_boot_after: $after}' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
+  trap - EXIT
   server down "$n"
   check "$out"
 }
 
 check() {
-  local folder worst=0 code
+  local folder worst=0 code count=(0 0 0 0)
   for folder in "$@"; do
-    (cd "$folder" && sha256sum --check --quiet SHA256SUMS) || { echo "INCOMPLETE $folder: a file was changed"; exit 2; }
     code=0
-    python3 -I "$here/plain.py" check "$folder" || code=$?
+    if (cd "$folder" && sha256sum --check --quiet SHA256SUMS); then
+      python3 -I "$here/plain.py" check "$folder" || code=$?
+    else
+      echo "INCOMPLETE ${folder##*/}: a file was changed"
+      code=2
+    fi
+    count[code]=$((count[code] + 1))
     [ "$code" -le "$worst" ] || worst=$code
   done
+  echo "$# rounds: ${count[0]} lost everything, ${count[1]} did not, ${count[2]} incomplete, ${count[3]} invalid"
   return "$worst"
 }
 

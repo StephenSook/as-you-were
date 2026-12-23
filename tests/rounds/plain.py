@@ -63,6 +63,13 @@ def lines(path):
 def check(folder):
     folder = pathlib.Path(folder)
     meta = json.loads((folder / "meta.json").read_text())
+    faults = (folder / "faults.txt").read_text(errors="replace").splitlines()
+    if faults:
+        print(f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: {faults[0][:120]}")
+        return 3
+    if "broke_off" in meta:
+        print(f"INCOMPLETE {folder.name}: the round broke off")
+        return 2
     old, new = lines(folder / "caller.jsonl"), lines(folder / "after.jsonl")
     missing = []
 
