@@ -12,6 +12,8 @@ It needs an x86-64 Linux computer with KVM. Exit code: 0 as it has to be, 1 not,
 invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rounds/plain.sh.
 """
 import datetime
+import errno
+import fcntl
 import json
 import os
 import pathlib
@@ -30,6 +32,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import doctor  # noqa: E402
+import free  # noqa: E402
 
 ROUND = HERE.parent / "rounds" / "plain.sh"
 SERVER = HERE / "server.sh"
@@ -42,7 +45,10 @@ def place(name, standard, below):
 
 STATE = place("AYW_STATE", "XDG_STATE_HOME", ".local/state")
 CACHE = place("AYW_CACHE", "XDG_CACHE_HOME", ".cache")
-OURS = STATE / f"ayw{os.environ.get('AYW_NET', '88')}-1"
+# Addresses for tests of networks (RFC 2544): no home has them. 192.168.88.0/24, the scripts' own, is that of some routers.
+RANGE = os.environ.get("AYW_RANGE", "198.18")
+BRIDGE = "aywt" if RANGE == "198.18" else "ayw"
+MARK = "as-you-were"
 
 # What happens, the line that says it has begun, and what it is for.
 STEPS = [
@@ -105,8 +111,88 @@ def own_folder(folder):
         stop(f"{folder} is open to others: look at what lies in it, then chmod 700 it")
 
 
-def files(folder, pattern):
-    return any(folder.glob(pattern)) if folder.is_dir() else False
+def alias(interface):
+    try:
+        return pathlib.Path(f"/sys/class/net/{interface}/ifalias").read_text().strip()
+    except OSError:
+        return None  # there is none of that name
+
+
+class Server:
+    """The one that ./try makes: number 1 in a network that nobody else on this computer has."""
+
+    def __init__(self, network):
+        self.network = str(network)
+        self.name = f"{BRIDGE}{network}-1"
+        self.folder = STATE / self.name
+        self.environment = {**os.environ, "AYW_RANGE": RANGE, "AYW_NET": self.network}
+        self.lock = None
+
+    @staticmethod
+    def made():
+        """Those that are here already."""
+        if "AYW_NET" in os.environ:
+            return [Server(os.environ["AYW_NET"])]
+        found = STATE.glob(f"{BRIDGE}[0-9]*-1") if STATE.is_dir() else []
+        return [Server(x.name[len(BRIDGE):-2]) for x in sorted(found) if x.is_dir()]
+
+    @staticmethod
+    def pick():
+        """The one of last time, or the next whose addresses are free."""
+        made = Server.made()
+        if "AYW_NET" in os.environ or not shutil.which("ip"):
+            return made[0] if made else Server(88)
+        ways = free.ways()
+        for server in [*made, *map(Server, (*range(88, 256), *range(88)))]:
+            bridge = f"{BRIDGE}{server.network}"
+            if alias(bridge) not in (None, MARK) or alias(server.name) not in (None, f"{MARK} {server.folder}"):
+                continue
+            if not free.taken(f"{RANGE}.{server.network}.0/24", ways, bridge if alias(bridge) else ""):
+                return server
+        stop(f"this computer has a use for all addresses {RANGE}.0.0/16 already: take others with AYW_RANGE and AYW_NET, see tests/qemu/server.sh")
+
+    def take(self):
+        """Nobody else can use it until this program ends, see session in server.sh."""
+        if self.lock:
+            return
+        path = STATE / f"{self.name}.session"
+        self.lock = open(path, "a+")
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            stop(f"{self.name} is in use ({path.read_text().strip() or 'a command of server.sh'}): wait until that ends, or stop it. Nothing was changed")
+        self.lock.truncate(0)
+        self.lock.write(f"./try, process {os.getpid()}, since {datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} UTC")
+        self.lock.flush()
+        self.environment["AYW_SESSION"] = str(self.folder)
+
+    def run(self, *words):
+        return subprocess.run(["bash", str(SERVER), *words], env=self.environment, stdin=subprocess.DEVNULL)
+
+    def there(self):
+        """Which parts of it are made already: base, virtax, installed."""
+        said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        return {line.split()[0] for line in said.stdout.splitlines() if line}
+
+    def left(self):
+        """What of it is on this computer now, for a person."""
+        found = [f"its cable {self.name}"] if alias(self.name) is not None else []
+        for process in pathlib.Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                words = process.read_bytes().split(b"\0")
+            except OSError:
+                continue  # it has just ended
+            if b"-name" in words and words[words.index(b"-name") + 1] == self.name.encode():
+                found.append(f"its process {process.parent.name}")
+        return found
+
+    def say_where_it_is(self):
+        left = self.left()
+        if left:
+            print(f"\nNot all of the server is down. Still there: {', '.join(left)}. ./try forget takes it away.")
+        else:
+            print("\nThe server is down.", end=" ")
+        return not left
 
 
 class Times:
@@ -128,7 +214,10 @@ class Times:
 
     def keep(self, key, seconds):
         self.here[key] = round(seconds, 1)
-        self.path.write_text(json.dumps(self.here, indent=1) + "\n")
+        try:
+            self.path.write_text(json.dumps(self.here, indent=1) + "\n")
+        except OSError:
+            pass  # only the display uses them
 
 
 class Screen:
@@ -138,14 +227,16 @@ class Screen:
         self.out, self.moves = out, out.isatty()
         self.clear = "\r\x1b[K" if self.moves else ""
 
-    def begin(self, label, said, purpose=()):
-        self.label, self.said, self.purpose = label, said, purpose
+    def begin(self, label, said, purpose=(), usual=0):
+        self.label, self.said, self.purpose, self.usual = label, said, purpose, usual
         self.began = self.told = time.monotonic()
         if not self.moves:
             self.say(f"  now          {label} ({said}){''.join(f'{chr(10)}               {x}' for x in purpose)}")
 
     def move(self, detail=""):
         took = time.monotonic() - self.began
+        if self.usual and took > 3 * self.usual + 60:
+            detail = "much longer than it should take. If nothing comes, it gives up by itself"
         if self.moves:
             more = detail or (self.purpose[int(took / 9) % len(self.purpose)] if self.purpose else "")
             line = f"  {'|/-+'[int(took * 8) % 4]}    {minutes(took):>5}   {self.label} ({self.said}): {more}"
@@ -178,48 +269,87 @@ def caller(folder):
     return f"the machine counts {last['answer']['count']}" + (f", no answer for {silent:.0f} s" if silent > 1 else "")
 
 
-def follow(command, log, screen, react, detail, environment=None):
-    """Runs it, keeps all it says in the log, hands each line to react. Ctrl+C reaches all of it, and it may clean up."""
-    said = queue.Queue()
-    with open(log, "x", buffering=1) as keep:
-        # A group of its own in the same terminal session: there sudo still knows that the password was given.
-        run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                               errors="replace", process_group=0, env={**os.environ, **(environment or {})})
+CLEANING = 90  # seconds: longer than server.sh waits for a server that does not want to go down
 
-        def read():
+
+def follow(command, log, screen, react, detail, environment=None):
+    """Runs it, keeps all it says in the log, hands each line to react. Ctrl+C reaches all of it, and it may clean up.
+    Gives back its exit code and why it was stopped, if it was: "Ctrl+C", or what is wrong with the log."""
+    said, keep, stopped, until = queue.Queue(), open(log, "x", buffering=1), None, None
+    # A group of its own in the same terminal session: there sudo still knows that the password was given.
+    run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           errors="replace", process_group=0, env=environment)
+
+    def read():
+        broken = False
+        try:
             for line in run.stdout:
-                keep.write(line)
+                # Without a log it is still read to its end: or it would stand still in the middle of cleaning up.
+                try:
+                    if not broken:
+                        keep.write(line)
+                except OSError as error:
+                    broken = True
+                    said.put(error)
                 said.put(line.rstrip("\n"))
+        finally:
             said.put(None)
 
-        threading.Thread(target=read, daemon=True).start()
-        stopped = False
+    def send(what):
+        try:
+            os.killpg(run.pid, what)
+        except ProcessLookupError:
+            pass  # it has ended meanwhile
+
+    def halt(why):
+        nonlocal stopped, until
+        if not stopped:
+            stopped, until = why, time.monotonic() + CLEANING
+            screen.say("  stopping, and taking down what was put up")
+            send(signal.SIGINT)
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
         while True:
             try:
                 line = said.get(timeout=0.12)
                 if line is None:
                     return run.wait(), stopped
-                react(line)
+                if isinstance(line, OSError):
+                    halt(f"The disk is full: {log} could not be written" if line.errno == errno.ENOSPC else f"{log} could not be written: {line.strerror}")
+                elif not stopped:
+                    react(line)
             except queue.Empty:
+                if until and time.monotonic() > until:
+                    send(signal.SIGKILL)
+                    until = None
                 screen.move(detail())
             except KeyboardInterrupt:
-                if not stopped:
-                    stopped = True
-                    screen.say("  stopping, and taking down what was put up")
-                    os.killpg(run.pid, signal.SIGINT)
+                halt("Ctrl+C")
+    finally:
+        if run.poll() is None:
+            send(signal.SIGINT)
+        try:
+            keep.close()
+        except OSError:
+            pass  # the disk is full, and that was said
 
 
-def look(memory):
+def look(memory, server):
     # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.6 GB of the server's own.
-    disk = [0 if files(CACHE, "base-*.qcow2") else 5e9, 1e9 if files(OURS, "installed-*.qcow2") else 2e9]
+    there = server.there()
+    disk = [0 if "base" in there else 5e9, 1e9 if "installed" in there else 2e9]
     return doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
 
 
 def prepare(yes, memory):
-    """The computer is fit when this returns. All questions are asked here, before anything is made."""
+    """The computer is fit when this returns, and the server that comes back is ours until the end. All questions are asked
+    here, before anything is made."""
     asks = sys.stdin.isatty()
     own_folder(STATE)
-    report = look(memory)
+    server = Server.pick()
+    server.take()
+    report = look(memory, server)
     doctor.show(report)
     commands = report.repair()
     if report.missing:
@@ -245,9 +375,13 @@ def prepare(yes, memory):
             code, stopped = follow(command, log, screen, react, lambda: last[0][:60])
             if code or stopped:
                 screen.end("off")
-                stop(f"{shlex.join(command)} ended with {code}, see {log}")
+                stop(stopped or f"{shlex.join(command)} ended with {code}, see {log}")
         times.keep("repair", screen.end())
-        report = look(memory)
+        again = Server.pick()  # the program ip, which knows whose addresses are free, may have been missing before
+        if again.network != server.network:
+            server = again
+            server.take()
+        report = look(memory, server)
         if report.missing:
             doctor.show(report)
             stop("the line ran, and this is still missing")
@@ -259,6 +393,7 @@ def prepare(yes, memory):
         words = [sys.executable, "-I", str(HERE / "try.py"), *sys.argv[1:]]
         sys.stdout.flush()
         os.execvp("sg", ["sg", doctor.GROUP, "-c", shlex.join(words)])
+    return server
 
 
 def awake():
@@ -267,19 +402,19 @@ def awake():
         time.sleep(60)
 
 
-def control(memory):
+def control(memory, server):
     times, screen = Times(STATE / "times.json"), Screen()
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
-    here = {"ubuntu": files(CACHE, "base-*.qcow2"), "virtax": files(CACHE, "virtax-0.1.18"), "install": files(OURS, "installed-*.qcow2")}
-    here["disk"] = here["ubuntu"]
+    there = server.there()
+    here = {"ubuntu": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
     about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
     print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min."
           f"{'' if here['disk'] else ' Most of that, and 1 GB to load, is to make the server: the next time it is there already.'}\n")
     at, result = 0, []
 
     def begin():
-        screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3])
+        screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3], times.of(STEPS[at][0]))
 
     def react(line):
         nonlocal at
@@ -298,37 +433,61 @@ def control(memory):
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
-    code, stopped = follow(["bash", str(ROUND), "run", "1", str(out)], log, screen, react, detail, {"AYW_MEM": str(memory)})
+    code, stopped = follow(["bash", str(ROUND), "run", "1", str(out)], log, screen, react, detail,
+                           {**server.environment, "AYW_MEM": str(memory)})
     if stopped:
         screen.end("off")
-        print("\nThe server is down. What was loaded and made so far stays, the next start goes on from there.")
+        if stopped != "Ctrl+C":
+            print(f"\n{stopped}")
+        server.say_where_it_is()
+        print("What was loaded and made so far stays, the next start goes on from there.")
         return 2
     if not result or "broke off" in result[0]:
         screen.end("off")
         print(f"\nIt broke off. The last lines of {log}:\n")
-        print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-8:]))
+        print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-8:]), end="")
+        server.say_where_it_is()
+        print()
         return code or 2
     times.keep(STEPS[at][0], screen.end())
     print("\n" + "\n".join(result))
     if code == 0:
         print("\nThis is what a crash does to a machine on virtax today: its connection is gone, and so is all it had in memory."
               "\nThat it goes on instead is what this repository is about. That part is not in this command yet.")
-    print(f"\nThe raw files of this round:  {out}\nCount them again:             ./try check {out}"
-          f"\nThe server is down. Its disk is in {STATE}, what it was made from in {CACHE}."
-          "\n./try forget takes the server and its disk away.")
+    print(f"\nThe raw files of this round:  {out}\nCount them again:             ./try check {out}")
+    if server.say_where_it_is():
+        print(f"Its disk is in {STATE}, what it was made from in {CACHE}.\n./try forget takes the server and its disk away.")
     return code
+
+
+def forget():
+    if STATE.exists():
+        own_folder(STATE)
+    if not STATE.is_dir() or not Server.made():
+        print(f"There is no server of ./try in {STATE}.")
+        return 0
+    worst = 0
+    for server in Server.made():
+        server.take()
+        worst = max(worst, server.run("forget", "1").returncode)
+        if server.left():
+            print(f"Still there: {', '.join(server.left())}")
+            worst = max(worst, 1)
+        elif not worst:
+            print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
+    return worst
 
 
 def main(words):
     yes, memory = False, MEMORY
     if words == ["doctor"]:
-        report = look(memory)
+        report = look(memory, Server.pick())
         doctor.show(report)
         return 2 if report.missing else 0
     if words[:1] == ["check"] and len(words) > 1:
         return subprocess.run(["bash", str(ROUND), *words]).returncode
     if words == ["forget"]:
-        return subprocess.run(["bash", str(SERVER), "forget", "1"]).returncode
+        return forget()
     while words:
         if words[0] == "--yes":
             yes, words = True, words[1:]
@@ -337,10 +496,10 @@ def main(words):
         else:
             print(__doc__, file=sys.stderr)
             return 0 if words[0] in ("help", "--help", "-h") else 2
-    prepare(yes, memory)
+    server = prepare(yes, memory)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
-    return control(memory)
+    return control(memory, server)
 
 
 if __name__ == "__main__":
@@ -349,3 +508,5 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv[1:]))
     except KeyboardInterrupt:
         sys.exit(130)
+    except OSError as error:
+        stop(f"{'The disk is full: ' if error.errno == errno.ENOSPC else ''}{error.filename or ''} {error.strerror}".strip())

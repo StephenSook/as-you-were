@@ -36,7 +36,7 @@ class Report:
     above, and to put this user into the group kvm. Whatever else is wrong is said, and is for a person to look at."""
 
     def __init__(self):
-        self.fine, self.missing, self.packages, self.member = [], [], [], None
+        self.fine, self.missing, self.later, self.packages, self.member = [], [], [], [], None
         self.join = self.by_hand = self.elsewhere = False
 
     def lacks(self, what, package=None, by_hand=False, elsewhere=False):
@@ -78,9 +78,11 @@ def virtual_processor(report, device="/dev/kvm"):
                          f" On Ubuntu the group is {GROUP} and may read and write (660). Look at why it is not so here", by_hand=True)
         elif me in kvm_group.gr_mem:
             report.join = True  # we are in the group already, only this login does not know it yet
+            member(report)
         else:
             report.member = me
             report.lacks(f"{me} may not open {device}")
+            report.later.append(f"whether KVM runs a virtual processor: only a member of the group {GROUP} can see that")
         return
     try:
         kvm.run(device)
@@ -90,11 +92,24 @@ def virtual_processor(report, device="/dev/kvm"):
     report.fine.append("KVM runs a virtual processor")
 
 
+def member(report):
+    """The same look, as a member of the group that this login does not know of yet."""
+    if not shutil.which("sg"):
+        report.lacks(f"this login began before you were in the group {GROUP}, and there is no sg: log out and in", by_hand=True)
+        return
+    words = shlex.join([sys.executable, "-I", kvm.__file__])
+    run = subprocess.run(["sg", GROUP, "-c", words], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if run.returncode:
+        report.lacks(f"KVM runs no virtual processor here, also for the group {GROUP}: {(run.stdout + run.stderr).strip()[-200:]}", elsewhere=True)
+    else:
+        report.fine.append(f"KVM runs a virtual processor for the group {GROUP}. This login does not know yet that you are in it, ./try sees to that")
+
+
 def nested(report, places=None):
     places = places or {module: f"/sys/module/{module}/parameters/nested" for module in ("kvm_amd", "kvm_intel")}
     for module, place in places.items():
         if os.path.exists(place):
-            if pathlib.Path(place).read_text()[:1] in "1Y":
+            if pathlib.Path(place).read_text().strip() in ("1", "Y"):
                 report.fine.append("a virtual computer can run virtual ones itself")
             else:
                 report.lacks(f"KVM inside of KVM is switched off: {module} has to be loaded with nested=1", by_hand=True)
@@ -132,7 +147,7 @@ def root(report):
 
 def password():
     """Whether sudo wants one now. It is asked for once, before anything is made."""
-    return os.getuid() != 0 and subprocess.run(["sudo", "-n", "true"], stdin=subprocess.DEVNULL, capture_output=True).returncode != 0
+    return os.getuid() != 0 and shutil.which("sudo") is not None and subprocess.run(["sudo", "-n", "true"], stdin=subprocess.DEVNULL, capture_output=True).returncode != 0
 
 
 def look(folders, disk, memory):
@@ -145,6 +160,8 @@ def look(folders, disk, memory):
     nested(report)
     network(report)
     root(report)
+    if password():
+        report.later.append("whether sudo takes your password: ./try asks for it once, before it makes anything")
     room(report, folders, disk, memory)
     return report
 
@@ -154,6 +171,8 @@ def show(report, out=sys.stdout):
         print(f"  fine     {line}", file=out)
     for line in report.missing:
         print(f"  missing  {line}", file=out)
+    for line in report.later:
+        print(f"  not yet  {line}", file=out)
     if report.missing:
         commands = report.repair()
         if commands:
