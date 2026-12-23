@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
 # selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
-# run side by side. The group zig needs Zig and is run by its job.
+# run side by side. The groups zig and module need those tools and are run by their jobs.
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
@@ -239,10 +239,41 @@ zig_group() {
   want 1 'pins Zig 0.0.1' 'zig: another version than the pinned one' bash "$zig" "$repo"
 }
 
+module_group() {
+  local module="$here/module.sh"
+
+  local other="$work/other-headers"
+  mkdir -p "$other/include/config"
+  echo '6.17.0-1-planted' > "$other/include/config/kernel.release"
+  want 1 'not the pinned kernel' 'module: headers of another kernel' env "AYW_HEADERS=$other" bash "$module" "$here/../.."
+
+  # One headers tree for the two builds that follow.
+  local headers
+  headers=${AYW_HEADERS:-$(bash "$here/headers.sh")}
+  repo="$work/broken"
+  mkdir -p "$repo"
+  cp -R "$here/../../virtax" "$repo/virtax"
+  git -C "$repo" init -q
+  printf '#error planted\n' >> "$repo/virtax/worker/kernel/c/heap.c"
+  want 1 'planted' 'module: a fault in the C of the module' env "AYW_HEADERS=$headers" bash "$module" "$repo"
+
+  repo="$work/own"
+  mkdir -p "$repo/kept"
+  cp -R "$here/../../virtax" "$repo/virtax"
+  git -C "$repo" init -q
+  printf 'obj-m := planted.o\n' > "$repo/kept/Kbuild"
+  printf '#include <linux/module.h>\nstatic int __init planted_init(void) { return 0; }\nmodule_init(planted_init);\nMODULE_LICENSE("GPL");\n' > "$repo/kept/planted.c"
+  want 0 - 'module: a module of our own is found and built' env "AYW_HEADERS=$headers" bash "$module" "$repo"
+}
+
 case $group in
   zig)
     planned=5
     zig_group
+    ;;
+  module)
+    planned=3
+    module_group
     ;;
   papers)
     planned=12

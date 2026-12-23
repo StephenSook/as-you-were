@@ -81,3 +81,18 @@ jobs:
       - run: bash tests/ci/tools.sh zig
       - run: bash tests/ci/zig.sh
       - run: bash tests/ci/selftest.sh zig
+
+  module:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.COMMIT }}
+      - run: bash tests/ci/tools.sh zig
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - run: echo "AYW_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: bash tests/ci/module.sh
+      - run: bash tests/ci/selftest.sh module
