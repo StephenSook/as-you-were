@@ -9,4 +9,4 @@
 | 3 | yes | 3312 s: init had faults of the same kind, and nothing came after them |
 | 4, 5, 6 | no | nothing |
 
-`1.txt` to `6.txt` are the consoles from the login prompt on, with the kernel's arguments before it. Addresses are taken out. Server 1 was started again afterwards, which is not in its file. That 4 to 6 say nothing means that no fault was printed; nobody logged in to them at the end.
+`1.txt` to `6.txt` are the consoles from the login prompt on, with the kernel's arguments before it. Addresses are taken out. Server 1 was started again afterwards, which is not in its file. That 4 to 6 say nothing means that no fault was printed. No login was tried at the end.
