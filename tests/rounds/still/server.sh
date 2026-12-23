@@ -5,6 +5,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 [ "$(systemd-detect-virt)" != none ] || { echo 'this crashes the computer it runs on: only inside a virtual one' >&2; exit 2; }
 
 case $1 in
+  build) # what is made for a kernel, for the one that runs here: our two modules and the images of the second Linux
+    make -C plant
+    [ -e kernel/virtax_host.ko ] || make -C kernel
+    cp kernel/virtax_host.ko .
+    for first in raise-first first-*; do
+      bash build.sh --first "$first" --out "$first.img" --module virtax_host.ko --add image
+    done
+    modinfo -F vermagic virtax_host.ko
+    ;;
   alone) # virtax's own services stay off from the next start on
     systemctl list-unit-files 'virtax*' --no-legend | while read -r unit state _; do
       [ "$state" != enabled ] || systemctl disable --quiet "$unit"

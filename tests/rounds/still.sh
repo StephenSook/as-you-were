@@ -43,7 +43,8 @@
 #
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
-# HOST_MODULE names a kernel module that is built already; without it zig has to be on the PATH.
+# HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
+# on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
 # REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
 # then stands between the memory and the second network card and the drive.
 set -euo pipefail
@@ -57,22 +58,20 @@ server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
 
-build() { # build <folder>: everything the server gets, made from this tree
-  local to=$1 cargo=${CARGO:-cargo} release control first
-  mkdir -p "$to/plant" "$to/image" "$to/install"
+build() { # build <folder>: what the server gets, made from this tree. What is made for a kernel is made in the server.
+  local to=$1 cargo=${CARGO:-cargo} release control
+  mkdir -p "$to/plant" "$to/image" "$to/install" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
-  make -C "$to/plant" > "$to/plant.txt" 2>&1 || { tail -5 "$to/plant.txt" >&2; exit 2; }
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c"
   cp "$repo"/raise/install/* "$to/install/"
 
   if [ -n "${HOST_MODULE:-}" ]; then
-    cp "$HOST_MODULE" "$to/virtax_host.ko"
+    cp "$HOST_MODULE" "$to/kernel/virtax_host.ko"
   else
-    cp -R "$repo/virtax/worker/kernel" "$to/kernel"
+    cp -R "$repo/virtax/worker/kernel/." "$to/kernel/"
     # shellcheck disable=SC2046 # the file is a list of words
-    (cd "$to/kernel" && zig $(grep -v '^#' zig-as-c) -femit-bin=host.c zig/host.zig && make) > "$to/module.txt" 2>&1 ||
-      { tail -5 "$to/module.txt" >&2; exit 2; }
-    cp "$to/kernel/virtax_host.ko" "$to/"
+    (cd "$to/kernel" && zig $(grep -v '^#' zig-as-c) -femit-bin=host.c zig/host.zig) > "$to/zig.txt" 2>&1 ||
+      { tail -5 "$to/zig.txt" >&2; exit 2; }
   fi
 
   release=${CARGO_TARGET_DIR:-$repo/raise/target}/x86_64-unknown-linux-musl/release
@@ -82,11 +81,8 @@ build() { # build <folder>: everything the server gets, made from this tree
     cp "$release/raise-first" "$to/first-$control"
   done
   "$cargo" build --release --locked --quiet
-  cp "$release/raise-first" "$release/raise" "$to/"
+  cp "$release/raise-first" "$release/raise" image/build.sh "$to/"
   cd "$OLDPWD"
-  for first in raise-first first-go-on-anyway first-leave-cards first-move-root; do
-    bash "$repo/raise/image/build.sh" --first "$to/$first" --out "$to/$first.img" --module "$to/virtax_host.ko" --add "$to/image" > "$to/$first.txt"
-  done
 }
 
 on() { server ssh "$n" "$@"; }
@@ -113,8 +109,9 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
-  tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko plant/give.ko raise raise-first.img first-go-on-anyway.img \
-    first-leave-cards.img first-move-root.img | on 'mkdir -p /root/still && tar -x -C /root/still'
+  tar -C "$work" -c install server.sh loads.sh build.sh kernel plant image raise raise-first first-go-on-anyway \
+    first-leave-cards first-move-root | on 'mkdir -p /root/still && tar -x -C /root/still'
+  on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
   on "bash /root/still/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"

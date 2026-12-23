@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Makes the image of the second Linux: its first program and the few kernel modules that it loads itself.
+# Makes the image of the second Linux: its first program and the few kernel modules that it loads itself. Those are the
+# ones that the kernel's package put into /lib/modules here, so the image is put together on the server that it is for.
 # usage: build.sh --first <raise-first> --out <file> [--kernel <release>] [--module <virtax_host.ko>] [--add <folder>]...
 # The same input gives the same bytes. --add lays a folder over the image; the last one counts. Without --module the
 # image gets the virtax_host that this release would load. It has to be the build that runs when the image is loaded.
 set -euo pipefail
 
-usage() { sed -n '3,5s/^# //p' "$0" >&2; exit 2; }
+usage() { sed -n '4,6s/^# //p' "$0" >&2; exit 2; }
 
 first='' out='' release=$(uname -r) host='' add=()
 while [ $# -gt 0 ]; do
@@ -59,6 +60,8 @@ pack i6300esb
 pack iTCO_wdt lpc_ich
 pack sp5100_tco
 if [ -n "$host" ]; then
+  made_for=$(modinfo -F vermagic "$host")
+  [ "${made_for%% *}" = "$release" ] || { echo "$host is built for Linux ${made_for%% *}, not for $release" >&2; exit 1; }
   [ -z "$(modinfo -F depends "$host")" ] || { echo "$host needs other modules, and this script does not know them" >&2; exit 1; }
   cp "$host" "$tree/modules/virtax_host.ko"
   echo virtax_host.ko > "$tree/modules/virtax_host"
