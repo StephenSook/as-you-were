@@ -46,6 +46,17 @@ pub struct Sockets {
     pub link: PathBuf,
 }
 
+/// The volume name never becomes a path component.
+pub fn kept_disk(root: &Path, volume: &str) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let mut name = String::with_capacity(64);
+    for byte in Sha256::digest(volume.as_bytes()) {
+        write!(&mut name, "{byte:02x}").expect("writing a string");
+    }
+    root.join(name)
+}
+
 pub fn vhost_socket(blocks: &Path, volume: &virtax_machine::VolumeName) -> PathBuf {
     blocks::socket(&vhost_directory(blocks), volume)
 }

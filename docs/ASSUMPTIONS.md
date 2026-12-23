@@ -25,3 +25,6 @@ In work. One line per belief about virtax, the Linux kernel or the hardware, wit
 - A server that is told of shadow stacks, but not of their saved state (qemu 8.2 with `migratable=off`), dies as soon as one program uses them. The test servers have none. Shown false by: `tests/qemu/servertest.sh`, whose control then stays alive.
 - The package kdump-tools takes the second Linux for itself: on each start it loads its own crash kernel into the one place that there is, and after a crash it saves a dump and restarts the server. Next to it, nothing that lived through the crash stays alive. It has to be off (`systemctl mask kdump-tools kdump-tools-dump`). Shown false by: a server made with `--add kdump-tools` that crashes and is not restarted 20 s later.
 - Of two `crashkernel=` arguments the last one counts, but one with `,high` loses to any without, wherever it stands. Shown false by: `/sys/kernel/kexec_crash_size` on a server made with `--add kdump-tools --append crashkernel=3G,high` that says more than 512 MiB.
+- A guest flush alone does not make a buffered log durable. Run `bash tests/rounds/disk.sh plain` on the revision with the control alone to count the missing blocks.
+
+- Only the storage service may replace or truncate files under VIRTAX_KEEP_STORAGE. The monitor must keep their descriptors private and never resize them.

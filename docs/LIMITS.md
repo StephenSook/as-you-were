@@ -26,3 +26,4 @@ In work. What this does not do, and what it costs.
 - A string instruction on a port of a kept machine is carried out for every element. virtax itself passes on only the first byte.
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
+- Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
