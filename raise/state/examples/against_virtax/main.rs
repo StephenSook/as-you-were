@@ -5,6 +5,7 @@
 
 mod guest;
 mod virtax;
+mod way;
 
 /// The names that virtax's code knows its neighbours by.
 mod proto {
@@ -32,6 +33,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use virtax::{Irqchip, cpu};
 use vm_memory::{Address, Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap, GuestMemoryRegion};
+use way::way;
 use zerocopy::{FromBytes, IntoBytes};
 
 const MACHINE: u64 = 0x54_5249_414c;
@@ -69,7 +71,7 @@ fn main() -> anyhow::Result<()> {
         println!("{field}: {} bytes compared, {} of them not 0, {} differ", count.bytes, count.set, count.differ);
     }
     println!("msr 0x40000010: not compared, {} times", seen.not_compared);
-    println!("a timer that started again between the two saves: not compared, {} times", seen.started_again);
+    println!("a timer that started again between the two saves: only its way compared, {} times", seen.started_again);
     println!("a timer that had fired and that virtax's save does not have: {} times", seen.kept_timers);
     println!("{} records, {} bytes compared, {} differ", seen.records, seen.total().bytes, seen.total().differ);
     ensure!(seen.total().differ == 0, "the two do not say the same");
@@ -156,7 +158,7 @@ impl Seen {
         count.set += u64::from(ours != 0);
         if ours < right[0] || ours > right[1] {
             if count.differ == 0 {
-                println!("DIFFERENT {field}: virtax {} then {}, ours {ours}", right[0], right[1]);
+                println!("DIFFERENT {field}: virtax from {} to {}, ours {ours}", right[0], right[1]);
             }
             count.differ += 8;
         }
@@ -273,13 +275,9 @@ impl Seen {
         let divider = word(&before.lapic, 0x3e0);
         let divides = [2, 4, 8, 16, 32, 64, 128, 1][(divider & 3 | divider >> 1 & 4) as usize];
         let round = u64::from(start).max(self.shortest / divides);
-        let again = if second > first {
-            // It started again once at least, before ours was read or after.
-            ours_left <= first || (second..=round).contains(&ours_left)
-        } else {
-            // Then it can only have gone all the way round.
-            took.as_nanos() >= u128::from(round * divides) && ours_left <= round
-        };
+        // Each count is cut off to a whole tick, which can make the way longer by one.
+        let ticks = u64::try_from(took.as_nanos())? / divides + 1;
+        let again = way(round, [first, ours_left, second]).is_some_and(|way| way <= ticks);
         if mode == 1 && !(second..=first).contains(&ours_left) && again {
             self.started_again += 1;
         } else {
