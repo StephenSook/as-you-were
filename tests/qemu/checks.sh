@@ -1,0 +1,32 @@
+# shellcheck shell=bash
+# Counting for the tests of these scripts. Read in by them, not run by itself. They set dir, their own folder.
+: "${dir:=}"
+
+bad=0 count=0
+ok() { count=$((count + 1)); echo "PASS  $1"; }
+no() { count=$((count + 1)); bad=$((bad + 1)); echo "FAIL  $1"; }
+takes() { # takes <what> <command...>: it has to end well
+  local what=$1 said
+  shift
+  if said=$("$@" 2>&1); then ok "$what"; else no "$what: $(tail -5 <<< "$said")"; fi
+}
+stops() { # stops <what> <word in the reason> <command...>: it has to end with an error, and say why
+  local what=$1 word=$2 said
+  shift 2
+  if said=$("$@" 2>&1); then no "$what: it went on"; return; fi
+  if grep -q -- "$word" <<< "$said"; then
+    ok "$what: $(tail -1 <<< "$said" | sed "s,${dir:-^$},(folder),g" | cut -c1-120)"
+  else
+    no "$what, but says: $(tail -1 <<< "$said")"
+  fi
+}
+says() { # says <what> <expected> <command...>: it has to print exactly this
+  local what=$1 want=$2 said
+  shift 2
+  said=$("$@" 2>&1) || true
+  if [ "$said" = "$want" ]; then ok "$what"; else no "$what: '$(tail -1 <<< "$said" | cut -c1-120)' and not '$want'"; fi
+}
+finish() { # finish <name> <how many there have to be at least>
+  echo "$1: $((count - bad)) of $count"
+  [ "$bad" = 0 ] && [ "$count" -ge "$2" ]
+}

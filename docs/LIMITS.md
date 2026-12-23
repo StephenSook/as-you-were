@@ -24,3 +24,5 @@ In work. What this does not do, and what it costs.
 - A machine is not protected, and its record says why, when it was started by firmware, when one of its disks is a plain file of the server, when its assets or its disks' tables do not lie beside what is kept of it, or when one of its devices has no place in the record. An arm64 machine is not protected.
 - A processor that the crash stopped inside KVM while KVM moved it past a write, or handed it the answers of a string instruction, makes the comeback of that machine a refusal with the reason, not a guess.
 - A string instruction on a port of a kept machine is carried out for every element. virtax itself passes on only the first byte.
+- The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
