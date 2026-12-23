@@ -36,6 +36,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ env.COMMIT }}
       - run: bash tests/ci/history.sh
       - run: env -u COMMIT bash tests/ci/selftest.sh history
 
@@ -47,6 +48,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ env.COMMIT }}
       - run: bash tests/ci/tools.sh gitleaks
       - run: bash tests/ci/secrets.sh
       - run: bash tests/ci/selftest.sh secrets
