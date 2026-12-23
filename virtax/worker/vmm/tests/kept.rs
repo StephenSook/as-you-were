@@ -50,13 +50,22 @@ struct Vmm {
 }
 
 impl Vmm {
-    async fn new(directory: &Path) -> Self {
+    /// A vmm that keeps each machine under `each`, or keeps those it is told
+    /// to.
+    async fn new(directory: &Path, each: Option<&Path>) -> Self {
         let orders = directory.join("vmm.sock");
         let _ = std::fs::remove_file(&orders);
         let assets = directory.join("assets");
+        let each = each.map_or(String::new(), |each| each.display().to_string());
         let mut running = Running::start(
-            &program(),
+            "env",
             &[
+                match each.is_empty() {
+                    true => "--unset=VIRTAX_KEEP_MACHINES".to_owned(),
+                    false => format!("VIRTAX_KEEP_MACHINES={each}"),
+                }
+                .as_str(),
+                program().as_str(),
                 "--orders",
                 orders.to_str().unwrap(),
                 "--storage",
@@ -128,19 +137,28 @@ enum Without {
 
 impl Little {
     async fn start(program: Program) -> Self {
+        Self::start_as(program, true).await
+    }
+
+    /// Starts the machine in a vmm that is told to keep it, or in one that
+    /// keeps every machine.
+    async fn start_as(program: Program, told: bool) -> Self {
         let directory = tempfile::tempdir().unwrap();
-        let kept = directory.path().join("kept");
+        let each = directory.path().join("each");
+        let kept = each.join("little");
         let disk = directory.path().join("disk");
         std::fs::write(&disk, vec![0; 1 << 20]).unwrap();
         let kernel = program.kernel(directory.path());
-        let mut vmm = Vmm::new(directory.path()).await;
-        vmm.keeping
-            .keep(KeepRequest {
-                directory: kept.display().to_string(),
-                back: None,
-            })
-            .await
-            .expect("the vmm keeps the machine");
+        let mut vmm = Vmm::new(directory.path(), (!told).then_some(each.as_path())).await;
+        if told {
+            vmm.keeping
+                .keep(KeepRequest {
+                    directory: kept.display().to_string(),
+                    back: None,
+                })
+                .await
+                .expect("the vmm keeps the machine");
+        }
         vmm.orders
             .take(TakeRequest {
                 machine: Some(machine::Machine {
@@ -236,7 +254,7 @@ impl Little {
         }
         read.state.processors = left.processors;
         read.state.chips = Some(left.chips);
-        let mut vmm = Vmm::new(self.directory.path()).await;
+        let mut vmm = Vmm::new(self.directory.path(), None).await;
         vmm.keeping
             .keep(KeepRequest {
                 directory: self.kept.display().to_string(),
@@ -481,6 +499,19 @@ async fn serial_input(program: Program, by: u64, without: Without) -> (u64, Litt
 fn rand() -> u64 {
     use std::hash::{BuildHasher, Hasher};
     std::hash::RandomState::new().build_hasher().finish()
+}
+
+/// A worker that knows nothing of it has its machines kept all the same.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm"]
+async fn every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id() {
+    let mut little = Little::start_as(Program::Writes, false).await;
+    little.counted(100).await;
+    let (left, _) = little.crash();
+    let before = little.said.count();
+    little.come_back(left, Without::Nothing).await;
+    little.counted(before + 100).await;
+    assert_eq!(little.said.wrong(), 0);
 }
 
 /// Each byte typed is given to the machine once, wherever its vmm ends; with

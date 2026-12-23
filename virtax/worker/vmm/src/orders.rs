@@ -239,6 +239,20 @@ struct Shared {
     telemetry: Option<virtax_program::telemetry::VmmSink>,
     /// How the next machine taken is kept.
     keeping: Mutex<Option<kept::KeepRequest>>,
+    /// Where a machine is kept that nobody asked to keep.
+    keep_each: std::sync::OnceLock<PathBuf>,
+}
+
+impl Shared {
+    fn keeping(&self, machine: &Machine) -> Option<kept::KeepRequest> {
+        lock(&self.keeping).take().or_else(|| {
+            let directory = self.keep_each.get()?.join(machine.id.as_str());
+            Some(kept::KeepRequest {
+                directory: directory.display().to_string(),
+                back: None,
+            })
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -721,6 +735,12 @@ impl Orders {
         Self::with_telemetry(storage, assets, stopping, None)
     }
 
+    /// Keeps each machine in a directory of its own in `directory`, by its
+    /// id, unless it is told to keep it somewhere else.
+    pub fn keep_each_in(&self, directory: PathBuf) {
+        let _ = self.shared.keep_each.set(directory);
+    }
+
     pub fn with_telemetry(
         storage: Storage,
         assets: PathBuf,
@@ -751,6 +771,7 @@ impl Orders {
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
                 keeping: Mutex::new(None),
+                keep_each: std::sync::OnceLock::new(),
             }),
             console,
             stopping,
@@ -1313,6 +1334,9 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
+            let kept = shared
+                .keeping(&machine)
+                .map(|keeping| Keeping::new(keeping, asked));
             let held = Held {
                 machine,
                 fittings,
@@ -1324,9 +1348,7 @@ impl vmm_server::Vmm for Orders {
                 channel: None,
                 prepared: None,
                 ending: false,
-                kept: lock(&shared.keeping)
-                    .take()
-                    .map(|keeping| Keeping::new(keeping, asked)),
+                kept,
             };
             if let Some(sink) = &shared.telemetry {
                 sink.set_machine(Some(held.machine.id.as_str().to_owned()));

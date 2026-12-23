@@ -22,6 +22,8 @@ pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paus
 
 `Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
 
+A worker that knows nothing of this keeps its machines too: a monitor started with `VIRTAX_KEEP_MACHINES=<directory>` in its environment keeps each machine that it is not told about in `<directory>/<the machine's id>`. virtax's worker hands its own environment on to every monitor, so one line in a drop-in of its unit is enough.
+
 A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
 
 `Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`.
@@ -83,6 +85,8 @@ Message `Exit` of `kept.proto`, one for every processor of the machine, as the l
 | `open` | `vcpu->arch.pio.count != 0` for a port, `vcpu->mmio_needed` for memory |
 | `instruction` | the processor's `rip` |
 | `inside` | whether the processor was stopped inside the KVM_RUN call |
+
+While KVM waits for the answers of a read, the processor stands on the instruction. A string instruction (`rep insb`) stands there also after KVM took the answers, with its count and its address moved on: only `open` tells the two apart, not `rip`.
 
 For any other reason the fields of the access stay empty. What is done then:
 
