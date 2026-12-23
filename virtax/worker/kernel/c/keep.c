@@ -1121,7 +1121,7 @@ static int virtax_keep_check_get(char *text, const struct kernel_param *paramete
 	if (differences || live != noted)
 		virtax_keep_differ(check, "%u regions and layers are not as their entries say, %u regions have %u entries",
 				   differences, live, noted);
-	differences += check->differences;
+	differences = check->differences;
 	kvfree(check->had);
 	kvfree(check);
 	return sysfs_emit(text, "%u\n", differences);
