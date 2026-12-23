@@ -1,0 +1,14 @@
+[Unit]
+Description=The kept disk
+# Not wanted by local-fs.target: a server whose kept disk is missing still has to start.
+Requires=raise-keep.service
+After=raise-keep.service
+
+[Mount]
+What=/dev/disk/by-uuid/@KEEP_ID@
+Where=/keep
+Type=ext4
+Options=dax=always,sync
+
+[Install]
+WantedBy=multi-user.target

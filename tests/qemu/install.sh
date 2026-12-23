@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# The installer in a virtual server: the boot settings, the kept disk after a restart, a second
+# call that changes nothing, and every case in which it must keep its hands off.
+# Usage: install.sh [number of the virtual server]
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
+server=${SERVER:-tests/qemu/server.sh}
+n=${1:-1}
+passed=0 failed=0
+
+on() { bash "$server" ssh "$n" "$1"; }
+check() { # check <what> <wanted> <got>: two empty answers are no agreement
+  if [ -n "$2" ] && [ "$2" = "$3" ]; then passed=$((passed + 1)); echo "ok    $1"; else
+    failed=$((failed + 1)); printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; fi
+}
+reach() { # waits until the server answers with another boot id than $1
+  local id
+  for _ in $(seq 180); do
+    id=$(on 'cat /proc/sys/kernel/random/boot_id' 2> /dev/null) && [ -n "$id" ] && [ "$id" != "${1:-}" ] && return 0
+    sleep 1
+  done
+  echo "the server does not answer"
+  exit 1
+}
+restart() {
+  local id
+  id=$(on 'cat /proc/sys/kernel/random/boot_id')
+  on 'sudo systemctl reboot' > /dev/null 2>&1
+  reach "$id"
+}
+# Everything the installer may write: number of files and one sum. Times count too, a file written again is a change.
+state() {
+  # shellcheck disable=SC2016 # it runs over there
+  on 'sudo find /etc/default/grub /etc/default/grub.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
+}
+put() { tar c -C raise/install . | bash "$server" ssh "$n" 'rm -rf raise-install && mkdir raise-install && tar x -C raise-install'; }
+install() { on "sudo bash raise-install/install.sh $1 2>&1"; }
+areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
+
+reach
+put
+echo '== needs'
+out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+echo "$out"
+check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
+[ "$failed" = 0 ] || exit 1
+
+echo '== refusals before anything is written'
+before=$(state)
+check 'the comparison sees the files' yes "$([ "${before%% *}" -ge 10 ] && echo yes || echo "$before")"
+out=$(install '--region 900 --keep 1 --second 512'); rc=$?
+check 'too little memory is refused' 1 $rc
+check 'the refusal names both numbers' 1 "$(grep -c 'wants 901 GiB .* has [0-9]* GiB' <<< "$out")"
+out=$(install '--region 1 --keep 1 --second 64'); rc=$?
+check 'too small a second Linux is refused' '1 1' "$rc $(grep -c '^FAIL  second Linux' <<< "$out")"
+out=$(install '--region 1 --keep x --second 512'); rc=$?
+check 'a size that is no number is refused' '1 1' "$rc $(grep -c '^usage' <<< "$out")"
+check 'the refusals wrote nothing' "$before" "$(state)"
+
+echo '== first call'
+cmdline=$(on 'cat /proc/cmdline')
+grub=$(on 'sudo cat /boot/grub/grub.cfg' | sha256sum)
+out=$(install '--region 1 --keep 1 --second 512'); rc=$?
+echo "$out"
+check 'install' 0 $rc
+check 'it asks for a restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
+check 'the old boot menu is saved' "$grub" "$(on 'sudo cat /var/lib/raise/before/grub.cfg' | sha256sum)"
+check 'the old kernel line is saved' "$cmdline" "$(on 'sudo cat /var/lib/raise/before/cmdline')"
+one=$(state)
+out=$(install '--region 1 --keep 1 --second 512'); rc=$?
+check 'a second call before the restart' 0 $rc
+check 'it still asks for the restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
+check 'and changes nothing' "$one" "$(state)"
+
+echo '== after the restart'
+restart
+region=$(areas REGION_AT) keep=$(areas KEEP_AT) id=$(areas KEEP_ID)
+[ -n "$region" ] && [ -n "$keep" ] && [ -n "$id" ] || { echo 'the installer has written no areas'; exit 1; }
+echo "region at $region, kept disk at $keep"
+check 'region and kept disk start on 128 MiB borders' '0 0' "$((region % 0x8000000)) $((keep % 0x8000000))"
+check 'the kernel line has both areas and the second Linux' 1 \
+  "$(on 'cat /proc/cmdline' | grep -cF "memmap=1024M\$$region memmap=1024M!$keep crashkernel=512M")"
+check 'the place for the second Linux is set aside' $((512 << 20)) "$(on 'cat /sys/kernel/kexec_crash_size')"
+check 'the kept disk is mounted by its id' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
+check 'every write goes to it at once' 'dax=always sync' \
+  "$(on 'findmnt -no OPTIONS /keep' | tr , '\n' | grep -xE 'dax=always|sync' | sort | xargs)"
+check 'no service failed' 0 "$(on 'systemctl --failed --no-legend' | wc -l)"
+on 'echo here | sudo tee /keep/mark > /dev/null'
+two=$(state)
+out=$(install '--region 1 --keep 1 --second 512'); rc=$?
+check 'a call after the restart' 0 $rc
+check 'it says that all is in force' 1 "$(grep -c 'in force' <<< "$out")"
+check 'and changes nothing' "$two" "$(state)"
+check 'the kept disk is untouched' here "$(on 'cat /keep/mark')"
+out=$(install '--region 1 --keep 2 --second 512'); rc=$?
+check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
+check 'and nothing is changed' "$two" "$(state)"
+
+echo '== a warm restart keeps the file system'
+restart
+check 'the same file system' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
+check 'the mark is still there' here "$(on 'cat /keep/mark')"
+
+echo '== devices that are not ours'
+on 'sudo umount /keep; sudo mke2fs -q -F -t ext4 -b 4096 -U 11111111-2222-3333-4444-555555555555 /dev/pmem0; sync'
+other=$(on 'sudo sha256sum /dev/pmem0')
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'a file system with another id is refused' 1 $rc
+check 'the refusal names it' 1 "$(grep -c '11111111-2222-3333-4444-555555555555' <<< "$out")"
+check 'and it is untouched' "$other" "$(on 'sudo sha256sum /dev/pmem0')"
+on 'sudo wipefs -qa /dev/pmem0; echo swap | sudo mkswap -q /dev/pmem0 > /dev/null 2>&1 || sudo mkswap /dev/pmem0 > /dev/null'
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'a device with any other content is refused' '1 1' "$rc $(grep -c 'not ours: swap' <<< "$out")"
+on 'sudo wipefs -qa /dev/pmem0; sudo sed -i "s/^KEEP_SIZE=.*/KEEP_SIZE=0x20000000/" /var/lib/raise/areas'
+empty=$(on 'sudo sha256sum /dev/pmem0')
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'a device of another size is refused' 1 $rc
+check 'the refusal names the size that is there' 1 "$(grep -c 'pmem0 at .* 1073741824 bytes' <<< "$out")"
+on "sudo sed -i 's/^KEEP_SIZE=.*/KEEP_SIZE=0x40000000/; s/^KEEP_AT=.*/KEEP_AT=0x7000000000/' /var/lib/raise/areas"
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'a device in another place is refused' '1 1' "$rc $(grep -c 'no kept disk at 0x7000000000' <<< "$out")"
+check 'the empty device was not touched' "$empty" "$(on 'sudo sha256sum /dev/pmem0')"
+on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
+
+echo '== lost memory'
+restart
+check 'an empty kept disk is made again with the same id' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
+check 'and it is empty' 'lost+found' "$(on 'sudo ls -A /keep')"
+
+echo '== a kept disk of ours that is damaged'
+on 'echo here | sudo tee /keep/mark > /dev/null; sudo umount /keep; sudo dd if=/dev/urandom of=/dev/pmem0 bs=4096 seek=1 count=20000 conv=notrunc status=none'
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'it is made again' 0 $rc
+check 'and that is said' 1 "$(grep -c 'damaged' <<< "$out")"
+
+echo "install: $passed ok, $failed failed"
+[ "$failed" = 0 ]

@@ -1,0 +1,9 @@
+[Unit]
+Description=The kept disk has its file system
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/raise/keep.sh
