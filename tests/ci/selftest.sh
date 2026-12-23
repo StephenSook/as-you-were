@@ -349,6 +349,7 @@ rust_group() {
 claims_base() { # a repository with one proven claim, its code, its test, its result and its number
   fresh "$1"
   mkdir -p "$repo/results" "$repo/raise"
+  echo 'Its own text: the numbers in the real one have their results elsewhere.' > "$repo/README.md"
   cp "$here/../claims.py" "$here/../facts.py" "$repo/tests/"
   printf 'fn keeps_the_count() {}\n' > "$repo/raise/count.rs"
   printf 'check the count\n' > "$repo/tests/count.sh"
