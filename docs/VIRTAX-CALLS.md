@@ -10,3 +10,13 @@ In work. One line per virtax function that is called or changed on the path of a
 - `virtax/worker/kernel/zig/write.zig`, `pages`: zeros laid over a page of a layer below are a page of their own, since the shared page of zeros has no note.
 - `virtax/worker/kernel/c/fault.c`, `virtax_answer`: a page fault that finds the region full fails (SIGBUS). virtax's own answer would let the fault come again without end.
 - `virtax/worker/kernel/zig/control.zig`, `createRegion` and `putAway`: a machine larger than what is free is refused with both numbers, and putting pages away is not permitted.
+- `storage/src/engine/store.rs` writes live batches through in `LayerStore::write_local`; `write_chunk` still buffers fetched data.
+- `storage/src/engine/layer.rs` starts a spare segment in `Layer::new` and releases it in `seal`.
+
+- `storage/src/vhost/queue.rs` submits reads and changes through one `room::Gate` per disk. A span stays busy through `add_used`. Flush, discard and write zeroes fence all spans.
+
+- `storage/src/vhost/inflight.rs` creates and checks the kept inode. `Device::set_vring_enable` in `vhost/mod.rs` rejects an uncovered queue.
+
+- `storage/src/keep.rs` stands between the engine and the worker (`engine::Cluster`): it keeps each answer about an open disk before the engine uses it. `lib.rs` `serve` puts it there. `Engine` calls it in `warm_as_once`, `take_over_once`, `freeze`, `grow`, `release` and `resume`, and in `drop_volume_for`, `give_up_volume` and `let_go_removed` before a disk leaves what it has open. Without it a disk waits for a worker after a crash.
+
+- `storage/src/vhost/queue.rs` `run` asks `Gate::takes_new` before it takes a request. Without it a ring could read a change that another ring left open, answer it, and lose what came after when the change is done again.

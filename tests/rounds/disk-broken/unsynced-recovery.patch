@@ -1,0 +1,9 @@
+A log read back after a start is taken as on the drive.
+--- a/virtax/worker/storage/src/engine/engine.rs
++++ b/virtax/worker/storage/src/engine/engine.rs
+@@ -2179,5 +2179,4 @@
+         let replayed = replay(&store, layer_tag, newest.as_ref())?;
+         // What the log goes on behind must be on the drive before it: a server
+         // that did not write through can have left it in the page cache alone.
+-        store.sync_log(replayed.from, replayed.end)?;
+         let pooled = match store.local_from() {

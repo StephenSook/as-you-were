@@ -22,6 +22,7 @@ use super::place::{Found, PoolPlace, Stream};
 use super::shared::Shared;
 use super::store::{LayerStore, Opening, StoreError, escaped, unescaped};
 use super::{EngineConfig, EngineError};
+use crate::keep::By;
 
 #[path = "follow.rs"]
 mod follow;
@@ -548,6 +549,45 @@ impl Engine {
         let _ = self.shared.identity.set(identity);
     }
 
+    /// Takes the folder whose bytes outlive a crash of this server's Linux.
+    /// The cluster this engine was made with is a [`crate::keep::Kept`] of it.
+    pub fn keep_through_crash(&self, keep: Arc<crate::keep::Keep>) {
+        let _ = self.shared.keep.set(keep);
+    }
+
+    pub fn kept(&self) -> Option<&Arc<crate::keep::Keep>> {
+        self.shared.keep.get()
+    }
+
+    /// Asks the worker, back after a crash, whose a disk is that was kept
+    /// through it, open here or not. Answers whether the word is final: what
+    /// is kept says the same, for the next crash to find. An open one that the
+    /// cluster has open nowhere is asked about again. Until it is this
+    /// server's, nothing of the disk is pushed, cleaned or given back; one
+    /// that is not takes no write here any more, and what it has here stays as
+    /// it is.
+    pub fn agree(&self, volume: &VolumeName) -> Result<bool, EngineError> {
+        let answer = self.shared.cluster.volume(volume);
+        let ours = self.still_ours(volume);
+        if let (Some(disk), Err(_)) = (self.disk(volume), &ours) {
+            disk.hold();
+        }
+        let unsure = self.kept().is_some_and(|keep| keep.unsure(volume));
+        answer?;
+        if unsure {
+            return Ok(false);
+        }
+        ours?;
+        self.give_back_strays_if_ours(volume);
+        Ok(true)
+    }
+
+    /// An error once the worker, back after a crash, said that `volume`,
+    /// served here since, is not this server's any more.
+    pub fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.kept().map_or(Ok(()), |keep| keep.still_ours(volume))
+    }
+
     /// A worker ordered the store named `id` known, with the volumes the
     /// record has open on it: while the store is new, each that is not open
     /// here and whose live layer is not in the store is not
@@ -732,8 +772,14 @@ impl Engine {
         loop {
             // On the last try a frozen layer that lacks a place opens warned,
             // as it always did; a live one is refused.
-            let last = started.elapsed() >= most;
+            let last = started.elapsed() >= most && !self.kept().is_some_and(|keep| keep.raised());
             match open(last) {
+                // What was kept through a crash says no more when asked again.
+                Err(error @ EngineError::Unplaced { .. })
+                    if self.kept().is_some_and(|keep| keep.raised()) =>
+                {
+                    return Err(error);
+                }
                 Err(EngineError::Unplaced { layer, segments }) if !last => {
                     if lacked.is_none() {
                         tracing::warn!(%volume, %layer, ?segments, "a live layer's map reaches segments of its log that no place in the worker's answer holds: the volume is asked again");
@@ -833,14 +879,16 @@ impl Engine {
             let slot = self.slot(volume)?;
             let slot = slot.lock().map_err(|_| EngineError::Stopped)?;
             if let Some(disk) = slot.as_ref() {
+                self.still_ours(volume)?;
                 return Ok(Arc::clone(disk));
             }
         }
         let started = Instant::now();
-        let ((record, segments), opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), by, opening) = self.volume_then_opening(volume)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {
+            self.still_ours(volume)?;
             return Ok(Arc::clone(disk));
         }
         if let Some(on) = &record.open
@@ -909,10 +957,31 @@ impl Engine {
             took = ?started.elapsed(),
             "a volume is warm"
         );
+        if let Some(keep) = self.kept() {
+            let found = super::cluster::Volume { chain, ..record };
+            if let Err(refused) = keep.opened(&found, by, until_resumed) {
+                self.put_down(&disk);
+                return Err(refused);
+            }
+            if by == By::Kept
+                && let Some(live) = keep.unheard_freeze(volume)
+            {
+                self.shared.tell(Told::Frozen {
+                    volume: volume.clone(),
+                    live,
+                });
+            }
+        }
         *slot = Some(Arc::clone(&disk));
         drop(slot);
         drop(opening);
         self.unfollow(volume);
+        // The worker's word can have come since it was kept as open.
+        if let Err(lost) = self.still_ours(volume) {
+            disk.hold();
+            return Err(lost);
+        }
+        self.give_back_strays_if_ours(volume);
         Ok(disk)
     }
 
@@ -1898,6 +1967,29 @@ impl Engine {
         }
     }
 
+    /// As [`Self::give_back_held_strays`], once the worker agreed that a disk
+    /// opened from what was kept is this server's; not of one held for a move,
+    /// whose strays are its other server's until it is resumed.
+    fn give_back_strays_if_ours(&self, volume: &VolumeName) {
+        let Some(keep) = self.kept() else {
+            return;
+        };
+        // Held until they are told: a release waits for it (see
+        // [`Engine::release`]), and the next writer finds them its own or gone.
+        let Ok(mut held) = self.held_strays.lock() else {
+            return;
+        };
+        if keep.goes_on_here(volume)
+            && let Some((layer, segments)) = held.remove(volume)
+        {
+            tracing::warn!(%volume, %layer, places = ?segments, "places granted to the layer hold no header of it; the worker agreed that its disk is this server's, so they are given back");
+            self.shared.tell(Told::GivenBack {
+                layer: AnyLayer::Disk(layer),
+                segments,
+            });
+        }
+    }
+
     /// Forgets the strays kept for `volume`'s held live layer: it is given up
     /// here, and they are the next writer's.
     pub(super) fn forget_held_strays_of(&self, volume: &VolumeName) {
@@ -1908,6 +2000,10 @@ impl Engine {
 
     fn give_back_strays(&self, name: &LayerName, found: &Found) {
         if found.strays.is_empty() {
+            return;
+        }
+        if self.shared.waits_for_word(name) {
+            tracing::info!(layer = %name, places = ?found.strays, "places granted to the layer hold no header of it; without the worker they are not given back now, but when the layer is opened again");
             return;
         }
         tracing::warn!(layer = %name, places = ?found.strays, "places granted to the layer hold no header of it; they are given back");
@@ -2124,6 +2220,9 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        // What the log goes on behind must be on the drive before it: a server
+        // that did not write through can have left it in the page cache alone.
+        store.sync_log(replayed.from, replayed.end)?;
         let pooled = match store.local_from() {
             0 => BLOCK_U64,
             from => from + BLOCK_U64,
@@ -2370,9 +2469,11 @@ impl Engine {
         if let Some(refused) = refused {
             return Err(refused);
         }
-        match until_resumed {
+        if until_resumed {
+            layer.hold_released();
+        }
+        match until_resumed || self.shared.waits_for_word(name) {
             true => {
-                layer.hold_released();
                 if !found.strays.is_empty()
                     && let Ok(mut held) = self.held_strays.lock()
                 {
@@ -2465,6 +2566,12 @@ impl Engine {
         }
         let fresh = self.fresh(&live)?;
         fresh.began_here();
+        if let Some(keep) = self.kept()
+            && let Err(error) = keep.freezes(volume, &live)
+        {
+            remove_layer_dir(&fresh)?;
+            return Err(error);
+        }
         let started = Instant::now();
         let mut frozen = chain.frozen.clone();
         frozen.push(Arc::clone(&old));
@@ -2535,6 +2642,11 @@ impl Engine {
         let Some(disk) = self.disk(volume) else {
             return Ok(false);
         };
+        if let Some(keep) = self.kept()
+            && size > disk.size()
+        {
+            keep.grows(volume, size)?;
+        }
         match disk.grow(size) {
             Ok(from) if from < size => {
                 tracing::info!(%volume, from, to = size, "the volume grew");
@@ -2670,6 +2782,7 @@ impl Engine {
             self.freeze(volume, fresh_live(volume))?;
         }
         self.freeze_as_recorded(volume)?;
+        self.closing(volume);
         let slot = self
             .volumes
             .lock()
@@ -2693,6 +2806,31 @@ impl Engine {
         // Its layers are no longer used here: their directories may go.
         self.shared.may_drop();
         Ok(())
+    }
+
+    /// Lets go of the live layer of `disk`, which is not to be open here after
+    /// all: nothing of it goes to the pool, and its local copy stays.
+    pub(super) fn put_down(&self, disk: &Disk) {
+        if let Some(live) = &disk.chain().live {
+            // First: the push of a layer only dropped brings the pool its rest.
+            live.removed();
+            live.dropped();
+            live.store.fetches_ended();
+            if let Ok(mut layers) = self.layers.lock() {
+                layers.remove(&live.name);
+            }
+            if let Ok(mut pushing) = self.pushing.lock() {
+                pushing.retain(|held| !Arc::ptr_eq(held, live));
+            }
+        }
+    }
+
+    /// The disk is about to be taken out of what is open here: before it is,
+    /// as it can be opened again right after.
+    pub(super) fn closing(&self, volume: &VolumeName) {
+        if let Some(keep) = self.kept() {
+            keep.closed(volume);
+        }
     }
 
     /// Waits until no segment of `layers` given back is kept for a put
@@ -2780,17 +2918,21 @@ impl Engine {
     /// hold up every order queued behind it, the report the view waits for
     /// among them. A forget, give-up or drop that took the lock between the
     /// answer and the lock may have removed from this worker a layer the
-    /// answer names: the volume is then asked for again.
+    /// answer names: the volume is then asked for again. Answers also whether
+    /// it was the worker who answered.
     pub(super) fn volume_then_opening(
         &self,
         volume: &VolumeName,
-    ) -> Result<(Answered, std::sync::RwLockReadGuard<'_, ()>), EngineError> {
+    ) -> Result<(Answered, By, std::sync::RwLockReadGuard<'_, ()>), EngineError> {
         loop {
             let seen = self.forgot.load(std::sync::atomic::Ordering::SeqCst);
-            let answer = self.shared.cluster.volume(volume)?;
+            let (answer, by) = match self.kept().and_then(|keep| keep.saved(volume)) {
+                Some(kept) => (kept?, By::Kept),
+                None => (self.shared.cluster.volume(volume)?, By::Worker),
+            };
             let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
             if self.forgot.load(std::sync::atomic::Ordering::SeqCst) == seen {
-                return Ok((answer, opening));
+                return Ok((answer, by, opening));
             }
             drop(opening);
             tracing::info!(%volume, "layers were forgotten here while the volume was asked for: it is asked for again");

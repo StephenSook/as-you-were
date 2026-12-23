@@ -3,6 +3,9 @@ pub use virtax_bucket as bucket;
 pub mod config;
 pub mod engine;
 pub mod identity;
+/// What outlives a crash of the server, for the engine's tests.
+#[doc(hidden)]
+pub mod keep;
 mod link;
 pub mod memory;
 mod metered;
@@ -46,8 +49,27 @@ pub struct Sockets {
     pub link: PathBuf,
 }
 
+/// The volume name never becomes a path component.
+pub fn kept_disk(root: &Path, volume: &str) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let mut name = String::with_capacity(64);
+    for byte in Sha256::digest(volume.as_bytes()) {
+        write!(&mut name, "{byte:02x}").expect("writing a string");
+    }
+    root.join(name)
+}
+
 pub fn vhost_socket(blocks: &Path, volume: &virtax_machine::VolumeName) -> PathBuf {
     blocks::socket(&vhost_directory(blocks), volume)
+}
+
+/// The file that allows, by the boot id in it, what was kept when that Linux
+/// crashed to be used: written by the Linux the crash started before it
+/// starts the storage server whose link is at `link`, and removed by the
+/// storage server once a worker opens the link.
+pub fn raised_file(link: &Path) -> PathBuf {
+    link.with_file_name("raised")
 }
 
 fn vhost_directory(blocks: &Path) -> PathBuf {
@@ -86,6 +108,8 @@ pub enum Error {
     Room(#[source] std::io::Error),
     #[error("cannot read or name the local store: {0}")]
     Store(#[source] std::io::Error),
+    #[error("cannot keep what a crash of this server's Linux must not lose: {0}")]
+    Keep(#[source] std::io::Error),
 }
 
 type Pools = std::collections::HashMap<engine::PoolName, Arc<dyn engine::PoolIo>>;
@@ -287,6 +311,24 @@ pub async fn serve(
     stop: CancellationToken,
 ) -> Result<(), Error> {
     let link = link::Link::new();
+    let keep = config
+        .keep
+        .as_ref()
+        .map(|root| {
+            let now = keep::boot_id()?;
+            keep::Keep::open(root, &raised_file(&sockets.link), &config.node, &now).map(Arc::new)
+        })
+        .transpose()
+        .map_err(Error::Keep)?;
+    if keep.as_ref().is_some_and(|keep| keep.raised()) && !config.local.join("store").exists() {
+        return Err(Error::Keep(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!(
+                "after a crash of this server's Linux its local store is not at {}: mount its disk and start again",
+                config.local.display()
+            ),
+        )));
+    }
     let (identity, came) = identity::Identity::open(&config.local).map_err(Error::Store)?;
     let identity = Arc::new(identity);
     match came {
@@ -310,6 +352,9 @@ pub async fn serve(
         ),
     }
     link.keep_identity(identity.clone());
+    if let Some(keep) = &keep {
+        keep.with_store(identity.id());
+    }
     let pools = pools::open(&config.pools)?;
     tokio::spawn(sizes(pools.clone(), link.clone(), stop.clone()));
     let counted_pools = pools.clone();
@@ -319,10 +364,19 @@ pub async fn serve(
         pools,
         chunk: config.chunk,
         segment: engine::SEGMENT,
-        cluster: link.clone(),
+        cluster: match &keep {
+            Some(keep) => Arc::new(keep::Kept {
+                keep: keep.clone(),
+                link: link.clone(),
+            }),
+            None => link.clone(),
+        },
         pieces: engine::PIECES,
     })?;
     engine.keep_identity(identity);
+    if let Some(keep) = keep {
+        engine.keep_through_crash(keep);
+    }
     let watcher = vhost::Watcher::start(
         Arc::new(vhost::FileSystem(config.local.clone())),
         vhost::BUDGET,
