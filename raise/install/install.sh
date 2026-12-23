@@ -2,29 +2,36 @@
 # Sets two areas of memory and the place of the second Linux aside at every start of this server.
 # It writes nothing before all needs are met, and a further call with the same sizes changes nothing.
 # The kept disk is made after the restart, by keep.sh.
-# Usage: install.sh --region <GiB> --keep <GiB> --second <MiB>
+# Usage: install.sh --region <GiB> --keep <GiB> --second <MiB> [--programs <folder>]
+# --programs: the folder with what this release was built to, and with `release`, a list of it (<sha256>  <name>). From
+# there comes raise-net, which keeps the list of this server's network. Without the word what is installed stays, and
+# where there is no raise-net, machines come back without their network.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state=/var/lib/raise lib=/usr/lib/raise units=/etc/systemd/system
 # What virtax's storage server needs is beside its source.
 storage=$here/../../virtax/worker/storage/systemd/keep.conf
+network=$here/../net/raise-net.service
 # The last one of its folder: a dump tool adds a place for its own second Linux there, and only one can count.
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 # Before the 99 that a person's own file has: raise names a word that somebody has switched off again.
 panics=/etc/sysctl.d/90-raise.conf
 border=$((128 << 20))
 
-region=0 keep=0 second=0
+region=0 keep=0 second=0 programs=''
 while [ $# -gt 0 ]; do
   case $1 in
     # A size that is missing stays empty, and the preflight says what is wanted.
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --programs) programs=${2:?--programs needs a folder}; shift 2 ;;
     *) echo "unknown word $1"; exit 1 ;;
   esac
 done
-[ -f "$storage" ] || { echo "$storage is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
+for file in "$storage" ${programs:+"$network" "$programs/raise-net" "$programs/release"}; do
+  [ -f "$file" ] || { echo "$file is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
+done
 bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install || { echo 'Nothing was changed.'; exit 1; }
 
 # The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
@@ -60,7 +67,8 @@ fi
 # A crashkernel= with an address of its own failed in some starts, because the kernel had put itself there.
 line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M"
 
-mkdir -p "$state" "$lib" /keep
+mkdir -p "$state" "$lib"
+install -d -o root -m 0700 /keep
 if [ ! -d "$state/before" ]; then
   part=$(mktemp -d "$state/before.XXXXXX")
   cp -a /etc/default/grub /etc/default/grub.d "$grub" "$part/"
@@ -100,10 +108,23 @@ write "$units/keep.mount" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount"
 mkdir -p "$units/virtax-storage.service.d" "$units/virtax-worker.service.d"
 write "$units/virtax-storage.service.d/keep.conf" 644 < "$storage"
 write "$units/virtax-worker.service.d/raise.conf" 644 < "$here/virtax-worker.conf"
-if [ "$changed" = 1 ]; then
+others=$changed changed=0
+if [ -n "$programs" ]; then
+  write "$lib/release" 644 < "$programs/release"
+  others=$others$changed changed=0
+  write "$lib/raise-net" 755 < "$programs/raise-net"
+  write "$units/raise-net.service" 644 < "$network"
+fi
+if [[ $others$changed == *1* ]]; then
   systemctl daemon-reload
   systemctl enable --quiet keep.mount
 fi
+if [ "$changed" = 1 ]; then
+  systemctl enable --quiet raise-net.service
+  # One that runs is still the older program. Before the restart there is no place for its list, so it is not started.
+  ! mountpoint -q /keep || systemctl restart raise-net.service
+fi
+[ -e "$lib/raise-net" ] || echo 'There is no raise-net here (--programs), so after a crash machines come back without their network.'
 
 # A shell reads the menu file and GRUB reads what comes out of it. Both would eat a bare dollar sign.
 in_grub=${line/\$/\\\$}

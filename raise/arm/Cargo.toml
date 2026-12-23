@@ -10,6 +10,10 @@ publish.workspace = true
 name = "raise"
 path = "src/main.rs"
 
+[features]
+# A control of tests/rounds/still.sh: the second Linux measures the time counter itself. It says so when it runs.
+control-measure-again = []
+
 [dependencies]
 libc.workspace = true
 raise-dead.workspace = true

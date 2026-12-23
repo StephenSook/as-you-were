@@ -2,9 +2,10 @@
 //! that is still so. `/sys/kernel/kexec_crash_loaded` only says that something is loaded, by whomever.
 
 use std::ffi::CString;
-use std::fs::{self, File};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use raise_first::devices::{self, Card};
@@ -15,6 +16,7 @@ use sha2::{Digest, Sha256};
 
 use crate::archive;
 use crate::kernel::{Memory, Types, address};
+use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
@@ -63,6 +65,8 @@ pub struct Record {
     pub reach: Vec<String>,
     /// The drivers of the watchdogs that were there then: these it will take over.
     pub watchdogs: Vec<String>,
+    /// Whether the image can put the network of the machines back.
+    pub network: bool,
     /// The boot id of the Linux that loaded it.
     pub boot: String,
 }
@@ -183,6 +187,7 @@ pub struct Plan<'a> {
     pub module: Vec<String>,
     /// The note of the build of that module, which the image has to have.
     pub build: Vec<u8>,
+    pub release: Option<Release>,
     pub switches: Vec<String>,
     pub cards: Vec<String>,
     pub reach: Vec<String>,
@@ -191,13 +196,17 @@ pub struct Plan<'a> {
 
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
 pub fn load(plan: Plan) -> Result<Record, String> {
-    let Plan { kernel, image, front, line, kvm, module, build, switches, cards, reach, watchdogs } = plan;
+    let Plan { kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(read(image)?);
     if !has_build(&initramfs_bytes, &build) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
+    }
+    let strangers = release.map(|release| release.image(&initramfs_bytes)).unwrap_or_default();
+    if !strangers.is_empty() {
+        return Err(strangers.join("; "));
     }
     let failed = |what: &'static str| move |error: io::Error| format!("{what}: {error}");
 
@@ -233,6 +242,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         cards,
         reach,
         watchdogs,
+        network: archive::find(&initramfs_bytes, "bin/raise-net").is_some(),
         boot: boot()?,
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
@@ -260,10 +270,12 @@ fn in_memory(bytes: &[u8]) -> io::Result<File> {
 fn write(record: &Record) -> io::Result<()> {
     let path = Path::new(RECORD);
     if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
+        DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
     let new = path.with_extension("new");
-    fs::write(&new, serde_json::to_vec_pretty(record)?)?;
+    // A file that is there from a call that was stopped keeps its mode, and it was made here too.
+    let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+    file.write_all(&serde_json::to_vec_pretty(record)?)?;
     fs::rename(&new, path)
 }
 

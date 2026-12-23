@@ -53,12 +53,17 @@ struct Wake {
     /// Milliseconds from the stop of the processors to the check of it.
     after_ms: Option<u64>,
     processors: Option<usize>,
+    /// The APIC id of the processor that sleeps until the server restarts: the one that a server starts with, when the
+    /// crash was on another one. This Linux cannot use it.
+    asleep: Option<u32>,
     cards: Vec<String>,
     /// Whether every card was found and can write no more.
     #[serde(skip)]
     quiet: bool,
     /// What this Linux' KVM offers to machines and the dead one's did not, and the other way round.
     differences: Vec<String>,
+    /// How fast the time counter runs for the clocks of machines, in kHz.
+    counter_khz: Option<u32>,
     /// What virtax's module found in the kept memory. Empty when it was not loaded, because there was a reason before.
     found: Option<host::Found>,
     went_on: bool,
@@ -71,6 +76,7 @@ fn main() {
         eprintln!("raise-first: this is the first program of the second Linux and does nothing else");
         std::process::exit(2);
     }
+    sys::close();
     let mut wake = Wake::default();
     let begun = begin(&mut wake);
     let wound = take_watchdogs();
@@ -78,7 +84,8 @@ fn main() {
     let same = same_processor(&mut wake);
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if kept.is_ok() && !wake.boot.is_empty() {
-        disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot).map(drop)
+        let give = || disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot);
+        sys::usual(give).map(drop)
     } else {
         Ok(())
     };
@@ -103,7 +110,7 @@ fn main() {
         if ANYWAY {
             say("CONTROL BUILD: the check is taken out, it goes on whatever was found");
         }
-        let why = go_on(&wake);
+        let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
         why
     } else {
@@ -163,6 +170,13 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
         "all {} processors of the dead Linux stopped, {after} ms ago; processor {} had crashed",
         stopped.processors, stopped.crashed
     ));
+    match sys::log() {
+        Ok(log) => wake.asleep = still::asleep(&log),
+        Err(error) => say(&format!("whether a processor stays asleep is not known: {error}")),
+    }
+    if let Some(apic) = wake.asleep {
+        say(&format!("the processor with APIC id {apic} sleeps until the server restarts, and nothing uses it before"));
+    }
     Ok(())
 }
 
@@ -218,6 +232,10 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
     let loaded = load(maker, &there);
     take("1")?;
     loaded?;
+    match processor::rate() {
+        Ok(rate) => wake.counter_khz = Some(rate),
+        Err(error) => say(&format!("the clocks of machines may be a little wrong: {error}")),
+    }
     let mut here = processor::settings(Path::new(processor::MODULES))?;
     here.extend(processor::abilities()?);
     wake.differences = processor::differences(&there, &here.join("\n"));
