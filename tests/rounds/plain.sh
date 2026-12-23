@@ -19,9 +19,10 @@ nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLO
 
 console() { # console <n> <from byte> <file>
   # Addresses are taken out, and the hashes of the certificates in Linux: they are public, but look like keys to a scanner.
+  # So are the names of the programs for which Ubuntu loads a profile: they have nothing to do with this.
   # Apart from that the console is kept as it came.
   server console "$1" --from "$2" | tr -d '\r' |
-    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$3"
+    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; s/(operation=\"profile_load\".* name=)\"[^\"]*\"/\1\"(name)\"/" > "$3"
 }
 
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
