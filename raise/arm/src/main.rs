@@ -130,8 +130,8 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
 
 /// What is no reason against protection, but what a person should know.
 fn notes(record: &load::Record) {
-    for card in &record.reach {
-        println!("note: {card}");
+    for note in record.reach.iter().chain(&server::notes()) {
+        println!("note: {note}");
     }
 }
 

@@ -14,6 +14,8 @@
 #                   virtax's module finds the region of kept memory again that it had given out before the crash
 #   oops            it dies of a wrong write in an interrupt, which goes into the crash path without a word of a panic:
 #                   as whole
+#   program         it dies of a wrong write in a program's call to the kernel, which alone would only end that program:
+#                   as whole
 #   less            one processor was switched off before: it goes on with the others
 #   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
@@ -58,7 +60,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -158,6 +160,7 @@ round() { # round <kind> <number>
     unused) way='unused=1' ;;
     device) over="modules/vhost_net ''" ;;
     oops) way='oops=1' ;;
+    program) way='oops=2' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     system | CONTROL-system | twice) over="look.how 'real /dev/vda1'" ;;

@@ -130,6 +130,8 @@ def no(reason):
 CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
+    ("the same in a program's call", "as it has to be", ("program", OOPS + LOOK)),
+    ("a panic where that was planted", "WRONG", ("program", PANIC + LOOK)),
     ("an oops where a panic was planted", "WRONG", ("whole", PANIC + OOPS[OOPS.index("[   14.9] BUG") :] + LOOK)),
     ("a second panic", "WRONG", ("whole", PANIC + LOOK + "[    2.0] Kernel panic - not syncing: Fatal exception\n")),
     ("a processor that hangs", "WRONG", ("whole", PANIC + LOOK + "[   30.0] watchdog: BUG: soft lockup - CPU#1\n")),

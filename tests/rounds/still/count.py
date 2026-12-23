@@ -212,6 +212,7 @@ def judge(folder):
     right = {
         "whole": lambda: whole,
         "oops": lambda: whole,
+        "program": lambda: whole,
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
@@ -252,7 +253,7 @@ def judge(folder):
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
-    return True, right and right_told and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
+    return True, right and right_told and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
 
 
 def main():
