@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import fcntl
 import importlib
 import os
 import pathlib
@@ -303,13 +304,87 @@ class Follow(unittest.TestCase):
     def test_it_looks_before_it_says_that_the_server_is_down(self):
         server = try_py.Server(NET)
         self.assertEqual(server.left(), [])
-        subprocess.run(["ip", "tuntap", "add", "dev", server.name, "mode", "tap"], check=True)
-        self.addCleanup(subprocess.run, ["ip", "link", "delete", server.name], check=True)
-        # A program with the words by which a server of ours is known.
-        run = subprocess.Popen(["python3", "-I", "-c", "import time; time.sleep(30)", "-name", server.name])
-        self.addCleanup(run.wait)
-        self.addCleanup(run.kill)
-        self.assertEqual(server.left(), [f"its cable {server.name}", f"its process {run.pid}"])
+        for name, kind in ((f"aywt{NET}", "bridge"), (server.name, "dummy")):
+            subprocess.run(["ip", "link", "add", name, "type", kind], check=True)
+            self.addCleanup(subprocess.run, ["ip", "link", "delete", name], check=True)
+        # A program with the words by which a server of ours is known, and one with the same name from another folder.
+        runs = [subprocess.Popen(["python3", "-I", "-c", "import time; time.sleep(30)", "-name", server.name, *more])
+                for more in ([], ["-pidfile", str(server.folder / "qemu.pid")])]
+        for run in runs:
+            self.addCleanup(run.wait)
+            self.addCleanup(run.kill)
+        self.assertEqual(server.left(), [f"its process {runs[1].pid}"], "somebody else's was taken for ours")
+        for name, mark in ((f"aywt{NET}", "as-you-were"), (server.name, f"as-you-were {server.folder}")):
+            subprocess.run(["ip", "link", "set", name, "alias", mark], check=True)
+        self.assertEqual(server.left(), [f"its cable {server.name}", f"its bridge aywt{NET}", f"its process {runs[1].pid}"])
+
+    def test_cleaning_up_has_an_end(self):
+        program = ("import importlib, sys, time; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try')\n"
+                   "t.CLEANING = 2; s = t.Screen(); s.begin('a test', ''); began = time.monotonic()\n"
+                   "print(t.follow(['bash', '-c', sys.argv[3]], sys.argv[2], s, lambda line: None, lambda: ''))")
+        # One that says something all the time, one that says nothing any more, and one that leaves something with its output open.
+        for number, script in enumerate(("trap '' INT; while :; do echo still here; sleep 0.01; done", "trap '' INT; exec > /dev/null 2>&1; sleep 25",
+                                         "trap 'exit 1' INT; setsid sleep 25 & echo $!; wait")):
+            run = subprocess.Popen(["python3", "-I", "-c", program, str(HERE), str(self.folder / f"log{number}"), script], stdout=subprocess.PIPE, text=True)
+            time.sleep(1.5)
+            run.send_signal(signal.SIGINT)
+            try:
+                self.assertIn("'Ctrl+C')", run.communicate(timeout=12)[0])
+            except subprocess.TimeoutExpired:
+                run.kill()
+                self.fail(f"it still waits after 12 s: {script}")
+            finally:
+                for left in (self.folder / f"log{number}").read_text().split():
+                    if left.isdigit():
+                        os.kill(int(left), signal.SIGKILL)
+
+
+class Forget(unittest.TestCase):
+    """Which servers it takes away, with folders in the place of servers."""
+
+    def setUp(self):
+        self.state = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.state)
+        self.folders = [self.state / f"aywt{number}-1" for number in (251, 252)]
+        for folder in self.folders:
+            folder.mkdir()
+            folder.with_name(folder.name + ".try").touch()
+
+    def forget(self, *words, **more):
+        environment = {**os.environ, "AYW_STATE": str(self.state), **more}
+        return subprocess.run([sys.executable, "-I", HERE / "try.py", *(words or ["forget"])], env=environment, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True)
+
+    def test_all_or_none(self):
+        with open(self.state / "aywt252-1.session", "w") as file:
+            fcntl.flock(file, fcntl.LOCK_EX)
+            run = self.forget()
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("aywt252-1 is in use", run.stderr)
+        self.assertEqual([x.exists() for x in self.folders], [True, True], "one was taken away before the other was looked at")
+        run = self.forget()
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(list(self.state.glob("aywt*-1")), [])
+
+    def test_one_made_by_hand_stays_also_when_it_is_named(self):
+        (self.state / "aywt251-1.try").unlink()
+        run = self.forget(AYW_NET="251")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(self.folders[0].exists(), run.stdout)
+        run = self.forget("--yes", AYW_NET="251")
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("was made with server.sh and not by ./try", run.stderr)
+
+    def test_what_was_not_taken_away_is_not_said_to_be_gone(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        (shim / "bash").write_text("#!/bin/sh\nkill -9 $$\n")
+        (shim / "bash").chmod(0o755)
+        run = self.forget(AYW_NET="251", PATH=f"{shim}:{os.environ['PATH']}")
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn(f"Still there: its folder {self.folders[0]}", run.stdout)
+        self.assertNotIn("are gone", run.stdout)
+        self.assertTrue((self.state / "aywt251-1.try").exists(), "the next forget would not find it")
 
 
 class Round(unittest.TestCase):
@@ -331,9 +406,12 @@ class Round(unittest.TestCase):
         self.assertIn("belongs to somebody else", run.stdout)
 
     def processes(self):
-        return subprocess.run(["pgrep", "-f", f"^qemu-system.* -name {NAME} "], capture_output=True, text=True).stdout.split()
+        run = subprocess.run(["pgrep", "-f", f"^qemu-system.* -name {NAME} "], capture_output=True, text=True)
+        self.assertIn(run.returncode, (0, 1), run.stderr)
+        return run.stdout.split()
 
-    def test_ctrl_c_takes_the_server_down_and_a_second_try_does_not(self):
+    def started(self):
+        """./try, at the moment when it installs virtax on its server, and that server."""
         log = self.state / "said.txt"
         with open(log, "w") as out:
             run = subprocess.Popen([TRY], env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
@@ -346,7 +424,36 @@ class Round(unittest.TestCase):
         self.assertTrue(os.path.exists(f"/sys/class/net/{NAME}"), "there was no server yet: the test shows nothing")
         running = self.processes()
         self.assertEqual(running, [(self.state / NAME / "qemu.pid").read_text().strip()], "the test does not find its server")
+        return run, log, running
 
+    def test_a_killed_try_leaves_the_server_to_its_round(self):
+        run, log, running = self.started()
+        round_of_it = int(subprocess.run(["pgrep", "-P", str(run.pid), "-f", "plain.sh"], capture_output=True, text=True, check=True).stdout)
+
+        def break_off():
+            for number in range(300):
+                if not os.path.exists(f"/proc/{round_of_it}"):
+                    return
+                if number == 0:
+                    os.killpg(round_of_it, signal.SIGINT)
+                time.sleep(0.2)
+
+        self.addCleanup(break_off)
+        run.kill()
+        run.wait()
+        second = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(self.processes(), running, "it touched the server of a round that still runs")
+        self.assertEqual(second.returncode, 2, second.stdout)
+        self.assertRegex(second.stderr, rf"process {run.pid}, since .* That process is gone, what it started is not")
+        # Nobody reads any more what the round says. It cleans up all the same.
+        break_off()
+        self.assertEqual(self.processes(), [], "its server runs on")
+        self.assertFalse(os.path.exists(f"/sys/class/net/{NAME}"), "its cable is left")
+        last = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(last.returncode, 0, last.stdout + last.stderr)
+
+    def test_ctrl_c_takes_the_server_down_and_a_second_try_does_not(self):
+        run, log, running = self.started()
         for words in ([], ["forget"]):
             second = subprocess.run([TRY, *words], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
             self.assertEqual(self.processes(), running, "it touched the server of the other one")

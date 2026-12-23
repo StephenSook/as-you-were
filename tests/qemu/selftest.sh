@@ -257,6 +257,21 @@ printf '#!/bin/sh\nexit 1\n' > "$dir/shim/tail"
 chmod 755 "$dir/shim/tail"
 faults() { AYW_STATE=$dir/state AYW_NET=252 PATH=$1 bash "$here/server.sh" faults 1; }
 takes 'a console without faults' faults "$PATH"
+# Whose server it is. The number in the file is that of another program by now, first of one with the same name from another
+# folder, then of one that was even told our file, but was started at another time than ours.
+mine=$dir/state/ayw252-1
+hand() { AYW_STATE=$dir/state AYW_NET=252 bash "$here/server.sh" "$@"; }
+for words in "-name ayw252-1" "-name ayw252-1 -pidfile $mine/qemu.pid"; do
+  # shellcheck disable=SC2086 # they are words
+  python3 -I -c 'import time; time.sleep(30)' $words &
+  strange=$!
+  echo "$strange" > "$mine/qemu.pid"
+  echo 1 > "$mine/qemu.began"
+  hand down 1 --hard > /dev/null 2>&1 || true
+  if kill "$strange" 2> /dev/null; then ok "a program with ${words%% /*} that is not our server lives on"; else no "a program with $words was stopped"; fi
+done
+rm -- "$mine/qemu.pid" "$mine/qemu.began"
+AYW_SESSION=$mine stops 'the name of a session that is over opens nothing' 'does not have ayw252-1 any more' hand down 1
 stops 'a console that cannot be read' 'could not be read' faults "$dir/shim:$PATH"
 
 copy_of plain-1 sick
@@ -266,4 +281,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 66
+finish selftest 69

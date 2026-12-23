@@ -61,7 +61,7 @@ state=${AYW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/as-you-were}
 net=${AYW_NET:-88} range=${AYW_RANGE:-192.168}
 qemu=${QEMU:-qemu-system-x86_64}
 
-say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2; }
+say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2 || true; }
 # shellcheck source=/dev/null
 . "$here/common.sh"
 state=$(whole "$state")
@@ -85,11 +85,19 @@ dir=$state/$name
 if [ -e "$state" ] || [ -L "$state" ]; then own_folder "$state"; fi
 [ ! -L "$dir" ] || die "$dir is a link"
 
-running() { # is the process in our file still our server? A number alone can belong to another program by now.
+began() { # began <process>: when it was started, in ticks since the start of this computer
+  local stat
+  stat=$(cat "/proc/$1/stat" 2> /dev/null) || return 1
+  # The name in brackets may have blanks in it. The start is the 20th word after it.
+  cut -d' ' -f20 <<< "${stat##*) }"
+}
+
+running() { # Is the process in our file still our server? A number alone can belong to another program by now.
   local pid
   pid=$(cat "$dir/qemu.pid" 2> /dev/null) || return 1
-  [ -r "/proc/$pid/cmdline" ] || return 1
-  [[ $(tr '\0' ' ' < "/proc/$pid/cmdline") == *" -name $name "* ]]
+  # Only our server was told to write this file. A server of the same name from another state folder was told another one.
+  grep -qszxF -- "$dir/qemu.pid" "/proc/$pid/cmdline" || return 1
+  [ ! -f "$dir/qemu.began" ] || [ "$(began "$pid")" = "$(cat "$dir/qemu.began")" ]
 }
 
 qmp() { # qmp <command> [arguments as JSON]
@@ -116,8 +124,9 @@ PY
 login() { # login <seconds to wait for an answer> [command]
   local wait=$1
   shift
-  # shellcheck disable=SC2086 # two words, or none
-  ${limit:+timeout $limit} ssh -i "$state/key" -o BatchMode=yes -o ConnectTimeout="$wait" -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+  # In the foreground: else it has a process group of its own, and Ctrl+C does not reach it.
+  # shellcheck disable=SC2086 # three words, or none
+  ${limit:+timeout --foreground $limit} ssh -i "$state/key" -o BatchMode=yes -o ConnectTimeout="$wait" -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
     -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes \
     -o IdentitiesOnly=yes -o LogLevel=ERROR "root@$address" "$@"
 }
@@ -179,18 +188,23 @@ room() { # Nobody else here has these addresses. Or a bridge of ours cuts this c
     die "the addresses $range.$net.0/24 are not free on this computer (${who:-it cannot say why}): take another AYW_NET"
 }
 
+card() { # card <name> <our mark> <words for ip...>: a network card that gets its name last, when our mark is on it already
+  [ ! -e /sys/class/net/ayw-making ] || admin ip link delete ayw-making # left by a start that broke off right here
+  admin ip "${@:3}"
+  admin ip link set ayw-making alias "$2"
+  admin ip link set ayw-making name "$1"
+}
+
 network() { # the bridge and this server's cable, in the network that we stand in
   cables
   room
   if [ ! -e "/sys/class/net/$bridge" ]; then
-    admin ip link add "$bridge" type bridge
-    admin ip link set "$bridge" alias "$mark"
+    card "$bridge" "$mark" link add ayw-making type bridge
   fi
   admin ip address replace "$range.$net.1/24" dev "$bridge"
   admin ip link set "$bridge" up
   if [ ! -e "/sys/class/net/$name" ]; then
-    admin ip tuntap add dev "$name" mode tap user "$(id -un)"
-    admin ip link set "$name" alias "$mark $dir"
+    card "$name" "$mark $dir" tuntap add dev ayw-making mode tap user "$(id -un)"
   elif [ "$(made_by "$name")" != "$mark $dir" ]; then
     die "the cable $name belongs to somebody else ($(made_by "$name")): take another number or another AYW_NET"
   fi
@@ -200,9 +214,9 @@ network() { # the bridge and this server's cable, in the network that we stand i
   exec 8<&-
 }
 
-unplug() { # unplug [ours]: with ours the cable has no name of ours on it, but our own server had it
+unplug() { # the cable, and the bridge after the last one: only what has our mark on it
   cables
-  if [ -e "/sys/class/net/$name" ] && { [ -n "${1:-}" ] || [ "$(made_by "$name")" = "$mark $dir" ]; }; then
+  if [ "$(made_by "$name")" = "$mark $dir" ]; then
     admin ip link delete "$name"
   fi
   if [ "$(made_by "$bridge")" = "$mark" ] && [ -z "$(ls "/sys/class/net/$bridge/brif")" ]; then
@@ -252,6 +266,7 @@ mac() { printf '52:54:%02x:%02x:00:%02x' "$1" "$net" "$n"; }
 start() { # start <disk>
   stat -c %s "$dir/console.txt" > "$dir/begun" 2> /dev/null || echo 0 > "$dir/begun"
   : > "$dir/qemu.txt"
+  [ ! -f "$dir/qemu.began" ] || rm -- "$dir/qemu.began"
   # logappend: what an earlier Linux said last stays in the file. The clock runs through a restart into a second Linux.
   # shellcheck disable=SC2086 # more_qemu is a list of words
   "$qemu" -name "$name" -machine q35,accel=kvm -cpu "$cpu" -smp "$cpus" -m "$mem" -nodefaults -display none \
@@ -260,6 +275,7 @@ start() { # start <disk>
     -drive "file=$1,if=virtio,discard=unmap" -drive "file=$dir/settings.img,if=virtio,format=raw,readonly=on" \
     -netdev "tap,id=outside,ifname=$name,script=no,downscript=no" -device "virtio-net-pci,netdev=outside,mac=$(mac 0)" \
     -netdev user,id=internet -device "virtio-net-pci,netdev=internet,mac=$(mac 1)" $more_qemu 6>&- 9>&-
+  began "$(cat "$dir/qemu.pid")" > "$dir/qemu.began"
 }
 
 stopped() { # stopped <seconds>: did it end by itself in this time?
@@ -284,8 +300,12 @@ in_use() {
 }
 
 alone() { # nobody has this server for a whole session, or we are in that session
-  [ "${AYW_SESSION:-}" != "$dir" ] || return 0
   [ -d "$state" ] || return 0
+  if [ "${AYW_SESSION:-}" = "$dir" ]; then
+    # The word alone is not enough: that session may have ended, and another one may have begun.
+    [ /dev/fd/6 -ef "$dir.session" ] && flock -n 6 && return
+    die "the session that this belongs to does not have $name any more. Nothing was changed"
+  fi
   exec 6>> "$dir.session"
   flock -n -s 6 || in_use
 }
@@ -297,8 +317,9 @@ session() { # session <command...>
   exec 6>> "$dir.session"
   flock -n 6 || in_use
   echo "process $$, since $(date -u +%T) UTC" > "$dir.session"
-  # Not handed on: a server that is started in here runs on after it, and would keep the lock.
-  AYW_SESSION=$dir "$@" 6>&- || code=$?
+  # The lock is open as 6 in the command and in all that it starts, so it is held until the last of them has ended, also when
+  # this one here is killed. Only what may run on after them is started without it: the server above all.
+  AYW_SESSION=$dir "$@" || code=$?
   : > "$dir.session"
   exit "$code"
 }
@@ -313,15 +334,13 @@ pair() { # pair <file> <name>: a key with its public half. Both are whole when t
 }
 
 stop() { # stop [--hard]
-  local ours=''
   if running; then
-    ours=ours
     if [ "${1:-}" = --hard ] || ! qmp system_powerdown || ! stopped 40; then
-      qmp quit || kill "$(cat "$dir/qemu.pid")"
+      qmp quit || { running && kill "$(cat "$dir/qemu.pid")"; } || true
       stopped 10 || die 'it does not stop'
     fi
   fi
-  unplug $ours
+  unplug
 }
 
 inside() { # what is done in the server to install virtax: https://docs.virtax.dev/setup/install/one-server

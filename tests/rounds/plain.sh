@@ -12,10 +12,13 @@
 # complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
 # virtax. The highest one of all rounds is given, and the last line counts them all.
 set -euo pipefail
+shopt -s inherit_errexit
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
-say() { printf 'round: %s\n' "$*" >&2; } # try.py goes by the beginning of these lines
+# Whoever started this may be gone before it ends. Then nobody reads these lines, and the server is taken down all the same.
+trap '' PIPE
+say() { printf 'round: %s\n' "$*" >&2 || true; } # try.py goes by the beginning of these lines
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/plain.sh" >&2; exit 2; }
 nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
@@ -100,8 +103,11 @@ run() {
       --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value,
       server_boot_before: $before, server_boot_after: $after}' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
-  trap - EXIT
+  # The round is complete. What is left to do is only the server, also when this is stopped while it goes down.
+  # shellcheck disable=SC2064
+  trap "server down $n --hard" EXIT
   server down "$n"
+  trap - EXIT
   check "$out"
 }
 
