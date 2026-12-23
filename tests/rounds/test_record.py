@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from conftest import change
 from judge import judge, report
 import record
 
@@ -104,6 +105,16 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     with pytest.raises((ValueError, OSError)):
         record.facts(root, checker)
     assert old == output.read_bytes()
+
+
+def test_a_round_with_help_does_not_count(tmp_path, checker):
+    """The line of the round says that it counts. Its own files say that a hand helped."""
+    root = tmp_path / "results"
+    shutil.copytree(RAW, root / RAW.name)
+    record.facts(root, checker)
+    change(root / RAW.name / "2-panic", "meta.json", lambda rows: rows[0].update(by_hand=["started the guest"]))
+    with pytest.raises(ValueError, match="2-panic"):
+        record.facts(root, checker)
 
 
 def test_saved_control(tmp_path, checker):

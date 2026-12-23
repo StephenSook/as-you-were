@@ -13,10 +13,12 @@ import tempfile
 if __package__:
     from .judge import OUTCOMES, SAID, read, report
     from .faults import catalog, schedule
+    from .run import observed
     from .witness import SILENT
 else:
     from judge import OUTCOMES, SAID, read, report
     from faults import catalog, schedule
+    from run import observed
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
@@ -210,7 +212,7 @@ def controls(root, checker):
             pack(base / name, dest, checker)
             said, = rows(dest / "verdict.json")
             answer = said["python"]
-            if (answer != row["verdict"] or not fits(row, said)
+            if (answer != row["verdict"] or not fits(row, said) or not observed(base / name, case)
                     or any(row[k] != v for k, v in case.items())
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):
