@@ -29,6 +29,19 @@ function sources(runs: string[], controls = false) {
   return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))
 }
 
+// The words on the page. Firefox joins the words of a drawing without a gap, and two numbers side by side become a third one,
+// so those are read one by one.
+const said = (page: Page): Promise<string> =>
+  page.locator('body').evaluate((body) => {
+    const drawings = [...body.querySelectorAll<SVGElement>('svg')]
+    const drawn = drawings.flatMap((svg) => [...svg.querySelectorAll('text')].map((el) => el.textContent))
+    const were = drawings.map((svg) => svg.style.display)
+    for (const svg of drawings) svg.style.display = 'none'
+    const words = (body as HTMLElement).innerText
+    drawings.forEach((svg, i) => (svg.style.display = were[i]!))
+    return [words, ...drawn].join('\n')
+  })
+
 const named = (page: Page) => page.locator('[data-run]').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.run!))
 
 test('every number on every page comes from a run file, with and without scripts', async ({ page, browser, baseURL }) => {
@@ -42,16 +55,16 @@ test('every number on every page comes from a run file, with and without scripts
     await still.goto(path)
     // Only a page that shows a control may take its numbers.
     const from = sources(await named(still), (await still.locator('[data-control]').count()) > 0)
-    texts.push(await still.locator('body').innerText())
+    texts.push(await said(still))
     await page.goto(path)
-    texts.push(await page.locator('body').innerText())
+    texts.push(await said(page))
     const crash = page.locator('.crash')
     if ((await crash.count()) > 0) {
       await crash.click()
       await page.waitForTimeout(700)
-      texts.push(await page.locator('body').innerText())
+      texts.push(await said(page))
       await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-      texts.push(await page.locator('body').innerText())
+      texts.push(await said(page))
     }
     for (const text of texts) {
       expect(unknown(text, from), `numbers on ${path} that no run file holds`).toEqual([])
@@ -81,7 +94,7 @@ test('one changed digit in the built page is found', async ({ browser, baseURL }
   const found: number[] = []
   for (to = 0; to <= 9; to++) {
     await page.goto('/')
-    const strange = unknown(await page.locator('body').innerText(), sources(await named(page)))
+    const strange = unknown(await said(page), sources(await named(page)))
     if (String(to) === was) expect(strange).toEqual([])
     else if (strange.length === 1) found.push(to)
   }

@@ -2,7 +2,7 @@
 // Every picture that the scroll can show must be a moment of the run, forwards and backwards.
 import type { Page } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
-import { expect, shown, test } from './serve.ts'
+import { expect, shown, still, test } from './serve.ts'
 
 type Look = { count: string; states: string }
 
@@ -12,17 +12,10 @@ const look = (page: Page): Promise<Look> =>
     states: [...document.querySelectorAll<HTMLElement>('.server')].map((el) => el.dataset.state).join(' '),
   }))
 
-// Scrolls and waits until the page has followed: the ground has not moved for ten frames.
+// Scrolls and waits until the page has followed.
 async function to(page: Page, y: number): Promise<void> {
-  await page.evaluate(async (place) => {
-    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
-    window.scrollTo(0, place)
-    for (let still = 0, was = ''; still < 10; was = sheet.style.transform) {
-      await new Promise(requestAnimationFrame)
-      still = sheet.style.transform === was ? still + 1 : 0
-    }
-  }, y)
-  await page.waitForTimeout(120)
+  await page.evaluate((place) => window.scrollTo(0, place), y)
+  await still(page)
 }
 
 // Every moment of the run: the count that the caller had, and what each server was.
@@ -72,6 +65,7 @@ test('every place of the scroll shows a moment of the run, later down the road a
 })
 
 test('at each stop of the rail the scene has just come to that step, and the memory has not moved', async ({ page, run }) => {
+  test.slow()
   const data = run('sample')
   await page.goto('/')
   await expect(page.locator('.crash')).toBeEnabled()
@@ -82,6 +76,7 @@ test('at each stop of the rail the scene has just come to that step, and the mem
     const from = Math.max(...data.events.filter((e) => e.step === step).map((e) => e.t_ms))
     const next = Math.min(...data.events.filter((e) => e.t_ms > from).map((e) => e.t_ms), Infinity)
     await page.evaluate((hash) => (document.querySelector(`nav.rail a[href="#${hash}"]`) as HTMLElement).click(), id)
+    await still(page)
     await page.waitForTimeout(2300)
     const { count } = await look(page)
     const counts = data.samples.filter(([t], i) => t < next && (data.samples[i + 1]?.[0] ?? Infinity) > from).map(([, n]) => shown(n))
@@ -99,6 +94,7 @@ test('at each stop of the rail the scene has just come to that step, and the mem
 })
 
 test('from the crash to the first answer the count stands, however far one scrolls, and goes on from exactly the next number', async ({ page, run }) => {
+  test.slow()
   const data = run('sample')
   const at = data.samples.findIndex(([t], i) => i > 0 && t - data.samples[i - 1]![0] === data.pause_ms)
   const [before, after] = [data.samples[at - 1]![1], data.samples[at]![1]]

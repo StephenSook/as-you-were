@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
-import { test as base } from '@playwright/test'
+import { test as base, type Page } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
 
 export const dist = join(import.meta.dirname, '..', 'dist')
@@ -55,3 +55,15 @@ export function aroundPause(run: Run): { before: number; after: number } {
 }
 
 export const shown = (count: number): string => count.toLocaleString('en-US')
+
+// Waits until the page has come to rest: the ground has not moved for a while, and a slow browser has drawn some frames in it.
+export const still = (page: Page) =>
+  page.evaluate(async () => {
+    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
+    let [was, since, frames] = ['none yet', 0, 0]
+    while (performance.now() - since < 400 || frames < 10) {
+      if (sheet.style.transform !== was) [was, since, frames] = [sheet.style.transform, performance.now(), 0]
+      await new Promise(requestAnimationFrame)
+      frames++
+    }
+  })

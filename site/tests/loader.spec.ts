@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './serve.ts'
 
-type Seen = { playing?: number; done?: number }
+type Seen = { playing?: number; done?: number; key?: number }
 
 // Notes the moment of each state on the page's own clock, from before the first script of the page.
 async function watch(page: Page): Promise<void> {
@@ -16,6 +16,7 @@ async function watch(page: Page): Promise<void> {
     }
     new MutationObserver(note).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-loader'] })
     document.addEventListener('DOMContentLoaded', note)
+    addEventListener('keydown', () => (seen.key ??= performance.now()), true)
   })
 }
 
@@ -52,7 +53,8 @@ test('a first visit plays for about two seconds and ends as the stage, with noth
   then.flat().forEach((value, i) => expect(Math.abs(value - later.flat()[i]!)).toBeLessThanOrEqual(1))
 })
 
-test('a key at 300 ms ends it before 900 ms', async ({ page }) => {
+// The way from this test to the page takes its own time, so the page notes when the key came.
+test('a key at 300 ms ends it within 600 ms', async ({ page }) => {
   await watch(page)
   await page.goto('/')
   const start = await started(page)
@@ -60,7 +62,9 @@ test('a key at 300 ms ends it before 900 ms', async ({ page }) => {
   expect(await state(page)).toBe('playing')
   await page.keyboard.press('Escape')
   await expect.poll(() => state(page), { timeout: 2000 }).toBe('done')
-  expect((await seen(page)).done! - start).toBeLessThan(900)
+  const { key, done } = await seen(page)
+  expect(key! - start).toBeGreaterThanOrEqual(300)
+  expect(done! - key!).toBeLessThan(600)
 })
 
 test('with a font that never arrives the button works at 4,000 ms', async ({ page }) => {
@@ -89,16 +93,20 @@ test('a second visit in the same session takes at most 300 ms', async ({ page })
 
 test('with reduced motion it is a fade of 200 ms and nothing moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  // The clock of the page is moved by hand: a slow browser would add its own frames to the 200 ms.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1)
   await watch(page)
   await page.goto('/')
-  const start = await started(page)
+  for (let i = 0; i < 200 && (await state(page)) !== 'playing'; i++) await page.clock.runFor(10)
+  const start = (await seen(page)).playing!
   const moving = await page.evaluate(() =>
     document.getAnimations().filter((animation) =>
       (animation.effect as KeyframeEffect).getKeyframes().some((frame) => 'transform' in frame || 'translate' in frame || 'rotate' in frame || 'scale' in frame),
     ).length,
   )
   expect(moving).toBe(0)
-  await expect.poll(() => state(page), { timeout: 2000 }).toBe('done')
+  for (let i = 0; i < 40 && (await state(page)) !== 'done'; i++) await page.clock.runFor(10)
   expect((await seen(page)).done! - start).toBeLessThanOrEqual(250)
 })
 

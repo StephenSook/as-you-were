@@ -13,7 +13,8 @@ Node 22.18 or newer.
 | `npm run build` | reads `../results/run-*`, writes `public/data/`, builds `dist/`. Stops when a run folder cannot be trusted or when there is none |
 | `npm run publish-check` | stops when `dist/` holds sample data. Run it before every publish |
 | `npm run build:sample` | the same build from the made-up folders in `tests/rounds/`. The page then says "Sample data. Not a run." in large letters |
-| `npm test` | all tests. The page tests build the sample page first. `npm test -- tokens` runs one group |
+| `npm test` | all tests, the pages in Chromium. The page tests build the sample page first. `npm test -- tokens` runs one group |
+| `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
 ## What the build reads from a run folder
@@ -32,7 +33,7 @@ Only `readRaw` in `scripts/build-run.ts` knows these names.
 `results/facts.json` holds one entry for each row of the evidence page: `{id: {value, unit, n, worst, commit, run, source_line, must_fail}}`.
 The ids are `run-a`, `run-b`, `control-plain`, `control-no-kept-disk` and `control-no-capture`. `value` is the count of rounds that went on, `n` the count of rounds, `worst` the longest pause in ms or null, `source_line` is `path/in/the/repository:line`, and `must_fail` marks a control.
 
-A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the count is silent without a panic, the run starts or ends in a silence, or the count after the pause is not the count before it plus 1.
+A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the time of the count goes back, the count is silent without a panic, the run starts or ends in a silence, or the count after the pause is not the count before it plus 1.
 
 ## Drawings
 

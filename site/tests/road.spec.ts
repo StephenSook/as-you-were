@@ -1,15 +1,7 @@
 // The road: the same run as a list, one item for each event, each with its line of the raw file.
 // The build writes it into the page, so it is there without scripts.
 import type { Page } from '@playwright/test'
-import { expect, shown, test } from './serve.ts'
-
-// Waits until the page has come to rest: the ground has not moved for a while.
-const still = (page: Page) =>
-  page.evaluate(async () => {
-    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
-    for (let was = '', since = performance.now(); performance.now() - since < 400; await new Promise(requestAnimationFrame))
-      if (sheet.style.transform !== was || was === '') [was, since] = [sheet.style.transform, performance.now()]
-  })
+import { expect, shown, still, test } from './serve.ts'
 
 test('one item for each event, in the run\'s order, with its time and its line', async ({ page, run }) => {
   const data = run('sample')
@@ -153,7 +145,12 @@ for (const id of ['sample', 'sample-one'])
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
       await expect(page.locator('.close p')).toHaveText(`Pause: ${shown(data.pause_ms)} ms.`)
-      await expect(page.locator('.close p')).toBeInViewport({ ratio: 0.9 })
+      // Measured by its box: the share that WebKit gives for something in space is wrong.
+      const line = (await page.locator('.close p').boundingBox())!
+      expect(line.x).toBeGreaterThanOrEqual(0)
+      expect(line.x + line.width).toBeLessThanOrEqual(size.width)
+      expect(line.y).toBeGreaterThan(size.height / 2)
+      expect(line.y + line.height).toBeLessThanOrEqual(size.height)
       // The scene has then come to the last count of the run.
       await expect(page.locator('.count')).toHaveText(shown(data.samples.at(-1)![1]))
     })

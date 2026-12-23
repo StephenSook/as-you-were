@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, test } from './serve.ts'
+import { expect, still, test } from './serve.ts'
 
 const motion = (JSON.parse(readFileSync(join(import.meta.dirname, '..', 'tokens', 'tokens.json'), 'utf8')) as { motion: Record<string, string> }).motion
 const degrees = (name: string) => parseFloat(motion[name]!)
@@ -20,7 +20,8 @@ const tipped = (page: Page) =>
 async function scrollTo(page: Page, screens: number): Promise<void> {
   await page.evaluate((n) => window.scrollTo(0, n * innerHeight), screens)
   // The move may lag behind the scroll and may finish by itself.
-  await page.waitForTimeout(900)
+  await still(page)
+  await page.waitForTimeout(400)
 }
 
 // True when no element around the first event of the road is turned in space.
@@ -89,7 +90,10 @@ test('one screen of scroll and a rest finish the move', async ({ page }) => {
 
 // The build writes a time of 110ms as .11s. A script that read it as 0.11 ms once threw the page back to flat between two frames.
 test('while the page scrolls the tilt grows evenly: no frame throws it back', async ({ page }) => {
+  // The test moves the clock of the page, so no frame is missed, however slow the browser is.
+  await page.clock.install({ time: 0 })
   await page.goto('/')
+  await page.clock.pauseAt(60_000)
   await expect(page.locator('.crash')).toBeEnabled()
   const looks = page.evaluate(async () => {
     const el = document.querySelector('[data-tilt]')!
@@ -105,15 +109,16 @@ test('while the page scrolls the tilt grows evenly: no frame throws it back', as
   await page.mouse.move(700, 450)
   for (let i = 0; i < 12; i++) {
     await page.mouse.wheel(0, 50)
-    await page.waitForTimeout(40)
+    await page.clock.runFor(40)
   }
+  await page.clock.runFor(1200)
   const seen = await looks
-  expect(seen.length).toBeGreaterThan(30)
+  expect(seen.length).toBeGreaterThan(80)
   expect(Math.max(...seen.map((look) => look.angle))).toBeGreaterThan(degrees('tilt') - 1)
   const back = seen.filter((look, i) => i > 0 && look.scroll >= seen[i - 1]!.scroll && look.angle < seen[i - 1]!.angle - 0.5)
   expect(back).toEqual([])
   // The page lags behind the scroll, so the tilt takes many frames and never one.
-  expect(new Set(seen.map((look) => Math.round(look.angle))).size).toBeGreaterThan(10)
+  expect(new Set(seen.map((look) => Math.round(look.angle))).size).toBeGreaterThan(15)
 })
 
 // The browser jumps to the anchor of an address by itself, and scrolls whatever it can. The scene must not go with it.
