@@ -5,23 +5,40 @@ import { shown, span, word } from './render.ts'
 
 export function mount(stage: HTMLElement, run: Run): void {
   const count = stage.querySelector<HTMLElement>('.count')!
+  const copies = stage.querySelectorAll<HTMLElement>('.deep')
   const button = stage.querySelector<HTMLButtonElement>('.crash')!
   const said = stage.querySelector<HTMLElement>('.said')!
   const { lead, from, to, standing } = span(run)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // The light comes back out of the memory of each server.
+  const ground = document.querySelector<HTMLElement>('.ground')
+  for (let i = 0; ground && i < run.servers; i++) {
+    const flood = document.createElement('i')
+    flood.className = 'flood'
+    flood.style.setProperty('--at', String(i - (run.servers - 1) / 2))
+    ground.prepend(flood)
+  }
 
   let high = 0
   const show = (n: number): void => {
     // The number on the stage never goes back.
     if (n <= high) return
     high = n
-    count.textContent = shown(n)
+    const text = shown(n)
+    count.textContent = text
+    for (const copy of copies) copy.dataset.n = text
+  }
+
+  const light = (state: 'running' | 'silent'): void => {
+    stage.dataset.ground = state
+    if (ground) ground.dataset.ground = state
   }
 
   const server = (n: number) => stage.querySelector<HTMLElement>(`.server[data-server="${n}"]`)
   const on = (e: RunEvent): void => {
-    if (e.step === 'panic') stage.dataset.ground = 'silent'
-    if (e.step === 'machine_runs') stage.dataset.ground = 'running'
+    if (e.step === 'panic') light('silent')
+    if (e.step === 'machine_runs') light('running')
     const el = server(e.server)
     if (!el) return
     if (e.step === 'panic') {

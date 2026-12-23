@@ -1,6 +1,7 @@
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/stage.css'
+import './styles/room.css'
 import './styles/road.css'
 import { loadRun } from './data/run.ts'
 import { roadHtml } from './road/road.ts'
