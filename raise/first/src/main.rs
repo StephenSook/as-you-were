@@ -9,10 +9,12 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread::sleep;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
-use raise_first::{devices, disks, host, needed, processor, still, watchdogs};
+use raise_first::{devices, disks, host, last, needed, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -28,8 +30,13 @@ const MODULES: &str = "/modules";
 const TAKE_CARDS: &str = "/sys/bus/pci/drivers_autoprobe";
 /// What goes on with the machines. It runs only after every check here has passed.
 const NEXT: &str = "/next";
-/// Where that program mounts the server's own system, if it wants it to start.
+/// Where that program mounts the server's own system, with everything that belongs under it. It is the only one that
+/// knows how: this one never looks for the drive.
 const REAL: &str = "/real";
+/// Does nothing but that, for a server on which no machine goes on.
+const MOUNT: &str = "/mount";
+/// How long that may take before the server starts again without it.
+const PATIENCE: Duration = Duration::from_secs(10);
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
@@ -46,6 +53,9 @@ struct Wake {
     after_ms: Option<u64>,
     processors: Option<usize>,
     cards: Vec<String>,
+    /// Whether every card was found and can write no more.
+    #[serde(skip)]
+    quiet: bool,
     /// What this Linux' KVM offers to machines and the dead one's did not, and the other way round.
     differences: Vec<String>,
     /// What virtax's module found in the kept memory. Empty when it was not loaded, because there was a reason before.
@@ -88,17 +98,24 @@ fn main() {
     {
         say(&format!("{WAKES}: {error}"));
     }
-    if wake.went_on {
+    let why = if wake.went_on {
         if ANYWAY {
             say("CONTROL BUILD: the check is taken out, it goes on whatever was found");
         }
-        go_on(&wake);
+        let why = go_on(&wake);
+        say(&format!("{why}; the server starts again"));
+        why
     } else {
         say("no machine is started; the server starts again in the old way");
-    }
+        wake.reasons.join("; ")
+    };
     // Whoever gets here does not go on with machines, or no longer.
     if fs::remove_file(host::ROOM).is_ok() {
         say("the copy of the crash path's room is taken away");
+    }
+    match tell(&wake, &why) {
+        Ok(()) => say(&format!("the reason is in {LAST}")),
+        Err(error) => say(&format!("the reason is not on the server's own drive: {error}")),
     }
     sys::restart()
 }
@@ -126,6 +143,7 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
     } else {
         devices::quiet(Path::new(devices::PCI), list.as_deref().unwrap_or_default())
     };
+    wake.quiet = !LEAVE_CARDS && list.is_ok() && quiet.reasons.is_empty();
     wake.cards = quiet.said;
     wake.reasons.extend(quiet.reasons);
     wake.reasons.extend(list.err());
@@ -254,21 +272,47 @@ fn write_down(wake: &Wake) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Everything the machines need to go on has to be done here, in this order: their network first, because a packet
-/// for a machine whose way is not there yet is answered with an error, then the machines, then the usual system.
-fn go_on(wake: &Wake) {
+/// for a machine whose way is not there yet is answered with an error, then the machines, then the usual system. It
+/// comes back only when that did not work, and says why.
+fn go_on(wake: &Wake) -> String {
     if !Path::new(NEXT).exists() {
-        say("nothing in this image goes on with the machines; the server starts again in the old way");
-        return;
+        return "nothing in this image goes on with the machines".into();
     }
     match Command::new(NEXT).env("RAISE_BOOT", &wake.boot).status() {
-        Ok(status) if status.success() && Path::new(REAL).join("sbin/init").exists() => {
+        Ok(status) if status.success() && is_mounted() => {
             say("the server's own system starts beside the machines");
-            let error = sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init");
-            say(&format!("{error}; the server starts again"));
+            sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
         }
-        Ok(status) => say(&format!("{NEXT} ended: {status}; the server starts again")),
-        Err(error) => say(&format!("{NEXT}: {error}; the server starts again")),
+        Ok(status) if status.success() => format!("{NEXT} did not mount the server's own system on {REAL}"),
+        Ok(status) => format!("{NEXT} ended: {status}"),
+        Err(error) => format!("{NEXT}: {error}"),
     }
+}
+
+fn is_mounted() -> bool {
+    Path::new(REAL).join("sbin/init").exists()
+}
+
+/// Leaves the reason for the server's own system. Only when nobody of the dead Linux can write to that drive any more,
+/// and the restart does not wait for a drive that does not come.
+fn tell(wake: &Wake, why: &str) -> Result<(), String> {
+    if wake.after_ms.is_none() || !wake.quiet {
+        return Err("somebody else may still write there".into());
+    }
+    if !is_mounted() {
+        let failed = |error| format!("{MOUNT}: {error}");
+        let (mut mount, begun) = (Command::new(MOUNT).spawn().map_err(failed)?, Instant::now());
+        while mount.try_wait().map_err(failed)?.is_none() {
+            if begun.elapsed() > PATIENCE {
+                return Err(format!("{MOUNT} did not end in {} s", PATIENCE.as_secs()));
+            }
+            sleep(Duration::from_millis(20));
+        }
+        if !is_mounted() {
+            return Err(format!("{MOUNT} did not mount it on {REAL}"));
+        }
+    }
+    last::leave(Path::new(REAL), &Last { boot: &wake.boot, utc: wake.utc, why })
 }
 
 fn say(text: &str) {

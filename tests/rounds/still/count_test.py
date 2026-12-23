@@ -27,10 +27,11 @@ SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmc
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 NONE_LOST = {"regions": 0, "layers": 0, "bytes": 0}
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": [], "found": NONE_LOST}
+WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": NONE_LOST}
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
+STRANGER = "0000:00:06.0 (1234:11e8) may write into memory and is not on the list"
 DEVICE = "there is no /dev/vhost-net, which machines need"
 
 
@@ -86,8 +87,16 @@ ENDS = "".join(
 GONE = ENDS.replace("file 0 socket 0 kvm 0 tun 0 kept 0", "file 80 socket 80 kvm 80 tun 80 kept 80")
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors=""):
+def reason(wake, boot="b1"):
+    """What the first program leaves on the server's own drive when it starts the server again."""
+    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
+
+
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None):
     """The word that count.py has for this round."""
+    if last is None:
+        last = "" if OWN in console or kind == "stranger" else reason(wake)
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
@@ -98,6 +107,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "system.txt").write_text(system)
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
+        (to / "last.json").write_text(last)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -140,6 +150,12 @@ CASES = [
     ("that goes on all the same", "WRONG", ("unused", PANIC + LOOK)),
     ("no device for network cards", "as it has to be", ("device", PANIC, no(DEVICE))),
     ("another reason than that", "WRONG", ("device", PANIC, no(UNUSED))),
+    ("the own system is not told", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", "")),
+    ("it is told of another crash", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(OTHER_BOOT), "b0"))),
+    ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
+    ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
+    ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
+    ("a strange card, and its drive is written", "WRONG", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(STRANGER)))),
     ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),

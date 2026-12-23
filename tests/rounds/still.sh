@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Does the second Linux go on only when nobody else can write any more? A server crashes for real, again and again, and
 # in some rounds one of its processors is made deaf to the stop signal first. Then no machine may go on, and the reason
-# has to be in /keep after the restart.
+# has to be in /keep after the restart. It has to be on the server's own drive too, but only when nobody else can write.
 #
 #   still.sh run <n> <folder> [<rounds> [<kind>...]]   rounds of each kind (default 4) on server n of tests/qemu/server.sh,
 #                                                      raw output into the new folder. The server's disk is thrown away.
@@ -64,6 +64,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   mkdir -p "$to/plant" "$to/image" "$to/install" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c"
+  ln -s next "$to/image/mount"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
   cp "$repo"/raise/install/* "$to/install/"
 
@@ -194,6 +195,7 @@ round() { # round <kind> <number>
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
   printf '{"kind":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","utc":"%s"}\n' \

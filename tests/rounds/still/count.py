@@ -166,6 +166,15 @@ def judge(folder):
             seen += f", {name} tried {tries} times and could not open " + " ".join(f"{one} {failed[one]}" for one in NAMES)
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
+    # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
+    # What is there of an older crash stays there, and has that crash's boot id.
+    told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
+    told = [last for last in told if last["boot"] == meta["boot"]]
+    unsafe = wake["after_ms"] is None or kind in ("stranger", "CONTROL-cards", "CONTROL-watchdog")
+    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
+    seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
+
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
     # The module may write into kept memory only when nothing speaks against going on.
     late_no = "layout", "unused"
@@ -214,7 +223,7 @@ def judge(folder):
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
-    return True, right and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
+    return True, right and right_told and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
 
 
 def main():

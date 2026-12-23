@@ -243,7 +243,7 @@ static int real(const char *device, const char *leave)
 	return 0;
 }
 
-int main(void)
+int main(int count, char **words)
 {
 	unsigned long at, size, pages = 0, changed = 0, first = 0, kept = 0, old = 0, own = 0;
 	const volatile struct plant_head *head = NULL;
@@ -256,7 +256,6 @@ int main(void)
 	FILE *how = fopen("/look.how", "r");
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
-	printf("look: the machines would go on now\n");
 	while (how && fscanf(how, "%7s", kind) == 1)
 		if (!strcmp(kind, "monitor"))
 			monitors = 1;
@@ -264,6 +263,10 @@ int main(void)
 		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
 					     : fscanf(how, "%63s", device) != 1)
 			return 1;
+	/* As /mount it does nothing but that, for a server on which no machine goes on. */
+	if (count && !strcmp(words[0], "/mount"))
+		return real("/dev/vda1", "");
+	printf("look: the machines would go on now\n");
 	memory = open("/dev/mem", O_RDONLY | O_CLOEXEC);
 	while (places && parts < MOST && fscanf(places, "%7s %lx %lx", kind, &at, &size) == 3) {
 		if (!strcmp(kind, "plant")) {
