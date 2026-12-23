@@ -111,14 +111,26 @@ def test_down_leaves_what_is_not_ours(lane):
     assert f"ayw{NET}" in done.stdout
 
 
+def three(**last):
+    """Three servers that crashed in the same moment, the last one with other times."""
+    rows = [dict(server=i, asked_ns=str(i), panic_seen_ns=i+1, reset_ns=10**9 + i) for i in (1, 2, 3)]
+    rows[-1].update(last)
+    return rows
+
+
 def test_panic_window():
-    rows = [dict(server=i, asked_ns=str(i), panic_seen_ns=i+1) for i in (1, 2, 3)]
-    rows[-1]["panic_seen_ns"] = 1_000_000_000
-    assert bound(rows) == 999_999_999
-    rows[-1]["panic_seen_ns"] += 1
-    assert bound(rows) == 1_000_000_000
-    rows[-1]["panic_seen_ns"] += 1
-    with pytest.raises(ValueError):
-        bound(rows)
-    with pytest.raises(ValueError):
-        bound(rows[:-1])
+    assert bound(three(panic_seen_ns=1_000_000_000)) == 999_999_999
+    assert bound(three(panic_seen_ns=1_000_000_001)) == 1_000_000_000
+    with pytest.raises(ValueError, match="panic"):
+        bound(three(panic_seen_ns=1_000_000_002))
+    with pytest.raises(ValueError, match="missing server"):
+        bound(three()[:-1])
+
+
+def test_a_reset_long_after_the_others():
+    """All three panicked together, and one of them went on standing there before it started again."""
+    assert bound(three(reset_ns=2 * 10**9 + 1)) == 3
+    with pytest.raises(ValueError, match="reset"):
+        bound(three(reset_ns=2 * 10**9 + 2))
+    with pytest.raises(ValueError, match="reset"):
+        bound(three(reset_ns=3))

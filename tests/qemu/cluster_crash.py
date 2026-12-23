@@ -65,14 +65,21 @@ def observe(n, stream):
     raise ValueError("missing reset")
 
 
+SECOND = 1_000_000_000  # nanoseconds
+
+
 def bound(rows):
-    # Even the latest console confirmation must fit one second from the earliest request.
-    if len(rows) != 3:
+    """The three crashes are one event. The answer is how long it took from the earliest request
+    until the panic was seen on the last console."""
+    if [r["server"] for r in rows] != [1, 2, 3]:
         raise ValueError("missing server")
-    width = max(r["panic_seen_ns"] for r in rows) - min(int(r["asked_ns"]) for r in rows)
-    if ([r["server"] for r in rows] != [1, 2, 3] or width > 1_000_000_000 or
-            any(int(r["asked_ns"]) > r["panic_seen_ns"] for r in rows)):
+    asked, seen, reset = ([int(r[k]) for r in rows] for k in ("asked_ns", "panic_seen_ns", "reset_ns"))
+    width = max(seen) - min(asked)
+    if width > SECOND or any(a > b for a, b in zip(asked, seen)):
         raise ValueError(f"invalid panic window {width} ns")
+    # A server that stood still for longer than the others was away at another time than they were.
+    if max(reset) - min(reset) > SECOND or any(a >= b for a, b in zip(seen, reset)):
+        raise ValueError(f"the resets are {max(reset) - min(reset)} ns apart, or one came before its panic")
     return width
 
 
