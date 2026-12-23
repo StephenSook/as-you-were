@@ -709,6 +709,43 @@ pub(super) async fn attach(server: &Server) -> Result<(), (bool, String)> {
     ))
 }
 
+fn empty_pool(root: &Path) {
+    let pool = File::options().write(true).open(root.join("pool")).unwrap();
+    pool.set_len(0).unwrap();
+    pool.set_len(POOL).unwrap();
+    pool.sync_all().unwrap();
+}
+
+/// Zeroes the last `blocks` that are written of the newest log in `layers`.
+fn cut_log(layers: &Path, blocks: usize) {
+    let mut logs = Vec::new();
+    for layer in fs::read_dir(layers).unwrap() {
+        for file in layer.unwrap().path().read_dir().into_iter().flatten() {
+            let path = file.unwrap().path();
+            let ordinal = path.file_name().unwrap().to_str().unwrap().parse::<u64>();
+            logs.extend(ordinal.ok().map(|ordinal| (ordinal, path)));
+        }
+    }
+    logs.sort();
+    // The newest file can be one that was made ahead and holds nothing yet.
+    let (path, end) = logs
+        .into_iter()
+        .rev()
+        .find_map(|(_, path)| {
+            let log = fs::read(&path).unwrap();
+            let last = log.iter().rposition(|byte| *byte != 0)?;
+            Some((path, last / BLOCK as usize + 1))
+        })
+        .expect("a log");
+    assert!(end > blocks + 1);
+    let from = (end - blocks) as u64 * BLOCK;
+    let file = File::options().write(true).open(&path).unwrap();
+    std::os::unix::fs::FileExt::write_all_at(&file, &vec![0; blocks * BLOCK as usize], from)
+        .unwrap();
+    file.sync_all().unwrap();
+    println!("CUT {} at {from}", path.display());
+}
+
 /// Says that a crash is coming, and waits until all that was said is out: a
 /// panic takes what the console still holds with it.
 fn announce(what: &str) {
@@ -753,6 +790,14 @@ async fn disk_round() {
                     break;
                 }
             },
+            "short-log" => {
+                cut_log(&root.join("local/layers"), 16);
+                empty_pool(&root);
+            }
+            "no-log" => {
+                fs::rename(root.join("local/layers"), root.join("layers")).unwrap();
+                empty_pool(&root);
+            }
             "short-pool" => {
                 let pool = File::options().write(true).open(root.join("pool")).unwrap();
                 pool.set_len(POOL / 2).unwrap();
@@ -896,10 +941,7 @@ async fn disk_round() {
                 server.take().unwrap().stop().await;
                 fs::rename(&local, root.join("synced")).unwrap();
                 fs::rename(&copy, &local).unwrap();
-                let pool = File::options().write(true).open(root.join("pool")).unwrap();
-                pool.set_len(0).unwrap();
-                pool.set_len(POOL).unwrap();
-                pool.sync_all().unwrap();
+                empty_pool(&root);
                 File::open(&root).unwrap().sync_all().unwrap();
             }
             "latency" => latency(machine.as_ref().unwrap(), number()),

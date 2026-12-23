@@ -53,6 +53,9 @@ server,attach" ;;
     # The pool's file is gone, as where its drive is not mounted; it lost its end; another is there.
     no-pool | short-pool | other-pool) echo "server,worker,attach,write:0:20000:1,panic
 $1,server,attach,check:0:20000:1" ;;
+    # The end of the log is gone from this server's drive, or all of it, and the pool has it not.
+    short-log | no-log) echo "server,worker,attach,write:0:2000:1,panic
+$1,server,attach,check:0:2000:1" ;;
     # Many requests at once on two rings; the crash comes in the middle of them, twice.
     storm) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,attach-again,settle,storm:$((1000 + RANDOM % 2000))
@@ -68,6 +71,7 @@ refusal() {
   local before="NOT STARTED .* is not what it was before this server's Linux crashed: .*"
   case $1 in
     elsewhere) echo 'REFUSED .*: server w2 has it open' ;;
+    short-log | no-log) echo 'REFUSED .*: its log ends after [0-9]+ batches, and [0-9]+ were answered' ;;
     no-pool) echo "$before is not there" ;;
     short-pool) echo "$before has [0-9]+ bytes of [0-9]+" ;;
     other-pool) echo "$before is another file" ;;
