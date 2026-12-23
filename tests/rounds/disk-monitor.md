@@ -11,9 +11,7 @@ The storage server keeps two files for each open disk in the folder `VIRTAX_KEEP
 
 Before the storage server starts, write the boot id of the Linux that crashed, one line, into `virtax_storage::raised_file(link: &Path) -> PathBuf`: the file `raised` beside the server's link socket. With it the server serves disks from `answer` and asks no worker. It uses only what was kept by the boot named there, and what a server of its own boot has taken over from it. It removes the file when a worker opens the link.
 
-The word `VIRTAX_RAISED` in the server's environment still does the same, for the boot whose files are in the folder. It names no boot, so it cannot tell an older crash from this one, and it will go.
-
-Without either, everything another boot left in the folder is moved to `before` and not used.
+Without it, everything another boot left in the folder is moved to `before` and not used.
 
 ## What the monitor does
 

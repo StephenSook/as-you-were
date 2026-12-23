@@ -451,8 +451,7 @@ impl Keep {
             ));
         }
         let kept = line(&root.join(LIFE))?;
-        let word = std::env::var_os("VIRTAX_RAISED").is_some();
-        let crashed = crashed(line(permission)?, word, kept.as_deref());
+        let crashed = line(permission)?;
         let ours = kept
             .as_ref()
             .is_some_and(|kept| kept == now || crashed.as_ref() == Some(kept));
@@ -882,12 +881,6 @@ impl Keep {
             unagreed.remove(layer);
         }
     }
-}
-
-/// The boot that crashed, by the `named` one or, where the environment has
-/// the older `word` that names none, as the one whose things were `kept`.
-fn crashed(named: Option<String>, word: bool, kept: Option<&str>) -> Option<String> {
-    named.or_else(|| word.then(|| kept.unwrap_or("unknown").to_owned()))
 }
 
 /// Moves all that `root` holds into its `before`, in place of what an earlier

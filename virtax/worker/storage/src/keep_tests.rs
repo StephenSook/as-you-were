@@ -469,15 +469,6 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     assert_eq!(third.saved(&name()).unwrap().unwrap().1, [held(1, "l1")]);
 }
 
-#[test]
-fn the_word_in_the_environment_stands_for_the_boot_whose_things_were_kept() {
-    let a = || Some("a".to_owned());
-    assert_eq!(crashed(None, false, Some("b")), None);
-    assert_eq!(crashed(a(), true, Some("b")), a());
-    assert_eq!(crashed(None, true, Some("a")), a());
-    assert_eq!(crashed(None, true, None).as_deref(), Some("unknown"));
-}
-
 /// The worker's answer that server `on` has the disk open.
 fn elsewhere(on: &str) -> Worker {
     let mut answer = volume(&["l0"], "l1");
