@@ -205,6 +205,8 @@ def judge(folder):
         whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
         whole = whole and REGION.format(older) in console and console.count(COPY) == 1
         whole = whole and "look: 6 devices of machines work\n" in console
+        # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
+        whole = whole and wake["asleep"] == (0 if kind == "again" or meta["crash"] else None)
         bad_line = line_wrong(console, meta["boot"])
         whole = whole and not bad_line
         seen += "".join(f", its line: {what}" for what in bad_line)

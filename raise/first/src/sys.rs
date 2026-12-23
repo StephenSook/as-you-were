@@ -101,6 +101,20 @@ pub fn memory(at: u64, size: usize) -> Result<Vec<u8>, String> {
     Ok(copy)
 }
 
+/// The kernel's log so far.
+pub fn log() -> Result<String, String> {
+    const READ_ALL: libc::c_int = 3;
+    const SIZE_BUFFER: libc::c_int = 10;
+    let failed = || format!("the kernel's log: {}", io::Error::last_os_error());
+    // SAFETY: this request takes no buffer.
+    let size = unsafe { libc::klogctl(SIZE_BUFFER, std::ptr::null_mut(), 0) };
+    let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| failed())?];
+    // SAFETY: the buffer has the length that the kernel is told.
+    let read = unsafe { libc::klogctl(READ_ALL, bytes.as_mut_ptr().cast(), size) };
+    bytes.truncate(usize::try_from(read).map_err(|_| failed())?);
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// The processor's time counter, which runs on from one Linux into the next.
 pub fn time_counter() -> u64 {
     // SAFETY: every x86-64 processor has it, and no Linux that starts this program forbids it.

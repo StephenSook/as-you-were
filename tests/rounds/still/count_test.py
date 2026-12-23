@@ -30,7 +30,7 @@ SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmc
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 FOUND = {"regions": 1, "layers": 1, "bytes": 262144}
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
+WAKE = {"went_on": True, "reasons": [], "processors": 4, "asleep": 0, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
 # The second crash of two: what was kept over the first one is there again too.
 BOTH = {**WAKE, "found": {"regions": 2, "layers": 2, "bytes": 524288}}
 LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older")
@@ -108,7 +108,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
-        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "processors": 4, "boot": "b1"}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "crash": 1, "processors": 4, "boot": "b1"}))
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
@@ -160,6 +160,8 @@ CASES = [
     ("the second one without what was kept over the first", "WRONG", ("again", PANIC + LOOK, WAKE)),
     ("the second one with what was kept before, but not as it was", "WRONG", ("again", PANIC + LOOK2.replace("1 of 1", "0 of 1"), BOTH)),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
+    ("a processor that stays asleep and is not named", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "asleep": None})),
+    ("another one is named", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "asleep": 1})),
     ("a line with a word twice", "WRONG", ("whole", PANIC + LOOK.replace("panic=-1", "x=1 x=1 panic=-1"))),
     ("a line without a place of the dead one's memory", "WRONG", ("whole", PANIC + LOOK.replace("elfcorehdr=0x1f000000 ", ""))),
     ("a line for another crash", "WRONG", ("whole", PANIC + LOOK.replace("raise.boot=b1", "raise.boot=b2"))),

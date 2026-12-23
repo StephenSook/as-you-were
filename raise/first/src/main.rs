@@ -52,6 +52,9 @@ struct Wake {
     /// Milliseconds from the stop of the processors to the check of it.
     after_ms: Option<u64>,
     processors: Option<usize>,
+    /// The APIC id of the processor that sleeps until the server restarts: the one that a server starts with, when the
+    /// crash was on another one. This Linux cannot use it.
+    asleep: Option<u32>,
     cards: Vec<String>,
     /// Whether every card was found and can write no more.
     #[serde(skip)]
@@ -159,6 +162,13 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
         "all {} processors of the dead Linux stopped, {after} ms ago; processor {} had crashed",
         stopped.processors, stopped.crashed
     ));
+    match sys::log() {
+        Ok(log) => wake.asleep = still::asleep(&log),
+        Err(error) => say(&format!("whether a processor stays asleep is not known: {error}")),
+    }
+    if let Some(apic) = wake.asleep {
+        say(&format!("the processor with APIC id {apic} sleeps until the server restarts, and nothing uses it before"));
+    }
     Ok(())
 }
 
