@@ -36,7 +36,22 @@
 }
 
 [data-servers='1'] {
-  --span: 1.9;
+  --span: 1.37;
+}
+
+[data-servers='1'] .post {
+  padding-inline: 7%;
+}
+
+/* Its word stands at the left end of the beam, as the first of three does. */
+[data-servers='1'] .word {
+  left: calc((var(--pitch) - var(--beam-w)) / 2);
+  font-size: 17px;
+  line-height: 21px;
+}
+
+[data-servers='1'] .panic {
+  font-size: clamp(11px, calc(var(--led) * 1.55), 26px);
 }
 
 /* Boxes. --fw, --fh and --fd are width, height and depth of the box. */
@@ -327,7 +342,6 @@
    --edge the light on its edges, --lamp the colour of a lamp. */
 .block {
   --post: calc((100% - var(--bar-w) * 1.24) / 2);
-  --led: calc(var(--u) * 0.6);
 }
 
 .lintel,
@@ -588,9 +602,6 @@
 }
 
 @media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
-  .block {
-    --led: calc(var(--u) * 1.3);
-  }
 
   .bay {
     flex-basis: 9%;

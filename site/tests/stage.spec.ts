@@ -182,6 +182,33 @@ for (const servers of [1, 3])
     }
   })
 
+// One server has the whole picture for itself, so the camera stands near it. Standing or fallen it touches no words.
+for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const)
+  test(`one server fills the height between headline and button at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/?run=sample-one')
+    await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+    const box = (of: string) => page.locator(of).evaluate((el) => {
+      const { top, bottom, width } = el.getBoundingClientRect()
+      return { top, bottom, width }
+    })
+    const line = await box('h1')
+    const button = await box('.crash')
+    const number = await box('.number')
+    const stands = await box('.first .front')
+    await page.locator('.crash').click()
+    await expect(page.locator('.server[data-hit]')).toBeAttached()
+    // Its two small bounces.
+    await page.waitForTimeout(500)
+    const fallen = await box('.first .top')
+    const space = button.top - line.bottom
+    const told = JSON.stringify({ line, number, stands, fallen, button })
+    expect(number.top - line.bottom, told).toBeGreaterThanOrEqual(6)
+    expect(button.top - fallen.bottom, told).toBeGreaterThanOrEqual(-6)
+    expect((fallen.bottom - number.top) / space, told).toBeGreaterThan(0.85)
+    expect(stands.width / space, told).toBeGreaterThan(0.33)
+  })
+
 test('two fast presses give one replay, and the number never goes back', async ({ page, run }) => {
   const { after } = aroundPause(run('sample'))
   await page.goto('/')

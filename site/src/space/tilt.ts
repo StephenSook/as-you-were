@@ -20,6 +20,8 @@ const TO = 0.52
 const UPRIGHT = '(max-width: 640px), (max-width: 900px) and (orientation: portrait)'
 // Three lanes of this width together hold the lines of the logs in few rows.
 const ROW = 720
+// The road is as wide as three servers stand, also when there is one. In units of the scene.
+const LANES = 64.8
 // How much ground one pixel of scroll moves.
 const SPEED = 1.5
 
@@ -123,8 +125,7 @@ export function space(run: Run, scene: Scene): void {
     road.style.setProperty('--far', (1 / near).toFixed(4))
     road.style.setProperty('--long', (lens / (near * away * sin)).toFixed(4))
     const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
-    const pitch = high('.server') && stage.querySelector<HTMLElement>('.server')!.offsetWidth
-    const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, pitch * 3, ROW / near)
+    const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, LANES * unit, ROW / near)
     const lean = cos / (away - eye * 0.5 * cos)
     const front = high('.first .top') * 0.9
     way = lay(run, road, marks, stage, { line, start: line + gone(to()) + eye, wide, phone, lean, front })
