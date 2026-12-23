@@ -185,6 +185,16 @@ mod tests {
     }
 
     #[test]
+    fn the_line_of_a_third_linux_is_that_of_the_second() {
+        let second = line(RUNNING, &areas(), &order()).expect("a line");
+        // The kernel puts the place of the dead one's memory in front of it, which is no place in the next one.
+        let running = format!("elfcorehdr=0x50000000 {second}");
+        let next = Order { number: 2, at: 0x1_0000_0000, boot: "c".into() };
+        let third = line(&running, &areas(), &next).expect("a line");
+        assert_eq!(third, second.replace("=0000000000000001@", "=0000000000000002@").replace("boot=b", "boot=c"));
+    }
+
+    #[test]
     fn an_area_that_is_not_in_force_is_refused() {
         for (from, to, reason) in [
             ("memmap=1024M$0x100000000", "", "kept region of 1073741824 bytes at 0x100000000"),
