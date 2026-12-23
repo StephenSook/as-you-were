@@ -41,6 +41,7 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('.after')).toContainText(`Pause: ${shown(data.pause_ms)} ms`)
+  await expect(page.locator('.after a')).toHaveAttribute('href', 'evidence/')
 
   const { click, counts } = await seen(page)
   const next = counts.find(([, text]) => digits(text) === after)!

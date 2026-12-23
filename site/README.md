@@ -29,7 +29,10 @@ Only `readRaw` in `scripts/build-run.ts` knows these names.
 | `SHA256SUMS` | every other file of the folder must match its line |
 | the file that an event names | its line `line` must hold the event's `text` |
 
-A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the count is silent without a panic, or the count after the pause is not the count before it plus 1.
+`results/facts.json` holds one entry for each row of the evidence page: `{id: {value, unit, n, worst, commit, run, source_line, must_fail}}`.
+The ids are `run-a`, `run-b`, `control-plain`, `control-no-kept-disk` and `control-no-capture`. `value` is the count of rounds that went on, `n` the count of rounds, `worst` the longest pause in ms or null, `source_line` is `path/in/the/repository:line`, and `must_fail` marks a control.
+
+A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, the count is silent without a panic, the run starts or ends in a silence, or the count after the pause is not the count before it plus 1.
 
 ## Fonts and tools
 

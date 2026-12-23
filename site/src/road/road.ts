@@ -19,7 +19,7 @@ const name: Record<Step, string> = {
 const id = (e: RunEvent): string => `at-${e.t_ms}-${e.server}-${e.step}`
 
 // Where a run's raw files lie in the repository.
-const folder = (run: Run): string => `${run.sample ? 'site/tests/rounds' : 'results'}/${run.id}`
+export const folder = (run: Run): string => `${run.sample ? 'site/tests/rounds' : 'results'}/${run.id}`
 
 function item(run: Run, repo: string, e: RunEvent): string {
   const who = e.server === 0 ? 'Caller' : `Server ${e.server}`

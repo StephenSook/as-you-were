@@ -22,6 +22,8 @@ function sources(runs: string[]) {
   const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : all
   const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
   texts.push(readFileSync(join(data, 'facts.json'), 'utf8'))
+  // The evidence page quotes the page of limits as it is in the repository.
+  texts.push(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))
   expect(texts.length).toBeGreaterThan(0)
   return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))
 }

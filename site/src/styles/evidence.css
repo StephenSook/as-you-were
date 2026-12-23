@@ -1,0 +1,268 @@
+/* The evidence page: light, flat, one column. Nothing moves here. */
+.paper {
+  background: var(--frost);
+  color: var(--ink);
+}
+
+.evidence {
+  max-width: 928px;
+  margin-inline: auto;
+  padding: var(--s-24) var(--s-24) var(--s-144);
+}
+
+.evidence .sample-flag {
+  margin: calc(-1 * var(--s-24)) calc(-1 * var(--s-24)) var(--s-24);
+  padding: var(--s-8) var(--s-16);
+  background: var(--amber);
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 72%;
+  font-size: clamp(32px, 5vw, 64px);
+  line-height: 1;
+  text-align: center;
+}
+
+.evidence .name {
+  font-family: var(--type-display);
+  font-weight: 800;
+  font-stretch: 90%;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.evidence .name a {
+  display: inline-block;
+  padding-block: var(--s-12);
+  text-decoration: none;
+}
+
+.evidence h1,
+.evidence h2 {
+  font-family: var(--type-display);
+  font-stretch: var(--type-headline-width);
+  line-height: var(--type-headline-line);
+}
+
+.evidence h1 {
+  margin-block: var(--s-48) var(--s-16);
+  font-size: clamp(64px, 11vw, 144px);
+  font-weight: 900;
+  font-stretch: 62%;
+  line-height: 0.9;
+}
+
+.evidence h2 {
+  margin-block: var(--s-96) var(--s-16);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: var(--type-headline-weight);
+}
+
+.evidence h3 {
+  margin-block: var(--s-32) var(--s-8);
+  font: 600 20px/28px var(--type-text);
+}
+
+.evidence p,
+.evidence li {
+  max-width: 64ch;
+}
+
+.evidence .lead {
+  font: var(--type-lead) var(--type-text);
+}
+
+.evidence section > p + p,
+.evidence ul {
+  margin-top: var(--s-12);
+}
+
+.evidence ul {
+  padding-left: var(--s-24);
+  list-style: disc;
+}
+
+.evidence code {
+  font: var(--type-log) var(--type-mono);
+  overflow-wrap: anywhere;
+}
+
+.evidence pre {
+  padding: var(--s-16);
+  background: var(--ink);
+  color: var(--frost);
+  border-radius: var(--shape-sheet);
+  overflow-x: auto;
+}
+
+/* A table that is wider than a small screen scrolls by itself, the page does not. */
+.evidence .wide {
+  overflow-x: auto;
+}
+
+.evidence table {
+  width: 100%;
+  margin-top: var(--s-24);
+  border-collapse: collapse;
+  font: var(--type-body) var(--type-text);
+}
+
+.evidence th,
+.evidence td {
+  padding: var(--s-12) var(--s-16) var(--s-12) 0;
+  border-bottom: 1px solid var(--fog);
+  text-align: left;
+  vertical-align: top;
+}
+
+.evidence thead th {
+  border-bottom-color: var(--ink);
+  font: var(--type-label) var(--type-text);
+}
+
+.evidence tbody th {
+  font-weight: 500;
+}
+
+.evidence td.num,
+.evidence td.none,
+.evidence .facts thead th:is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.evidence td.none {
+  white-space: normal;
+}
+
+.evidence td.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* A control is set apart by a bar at its left, by its first word and by its last sentence. */
+.evidence tr.control th {
+  padding-left: var(--s-12);
+  box-shadow: inset 4px 0 0 var(--server);
+}
+
+.evidence caption {
+  padding-bottom: var(--s-8);
+  text-align: left;
+  font: var(--type-label) var(--type-text);
+}
+
+.evidence table.rows {
+  max-width: 300px;
+}
+
+.evidence table.rows :is(th, td) {
+  padding-block: var(--s-4);
+  text-align: right;
+}
+
+.round {
+  margin: var(--s-24) 0 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.chart .grid {
+  stroke: var(--fog);
+  stroke-width: 1;
+}
+
+.chart .tick,
+.chart .note {
+  fill: var(--server);
+  font: 600 14px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .value {
+  fill: var(--ink);
+  font: 700 17px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .silence {
+  fill: var(--fog);
+  opacity: 0.55;
+}
+
+.chart .panic {
+  stroke: var(--server);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.chart .count {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .end,
+.chart .probe circle {
+  fill: var(--ink);
+  stroke: var(--frost);
+  stroke-width: 2;
+}
+
+/* The hidden attribute alone does not hide a part of a drawing. */
+.chart .probe[hidden] {
+  display: none;
+}
+
+.chart .probe line {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.readout {
+  min-height: 28px;
+  font: 600 18px/28px var(--type-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.round figcaption {
+  color: var(--server);
+  font: var(--type-label) var(--type-text);
+}
+
+.round details {
+  margin-top: var(--s-16);
+}
+
+.round summary {
+  padding-block: var(--s-12);
+  font: var(--type-label) var(--type-text);
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .evidence {
+    padding-inline: var(--s-16);
+  }
+
+  .evidence .sample-flag {
+    margin-inline: calc(-1 * var(--s-16));
+  }
+
+  .evidence table.facts {
+    min-width: 600px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  /* On a small screen the chart keeps a size at which its letters can be read, and scrolls sideways. */
+  .chart {
+    min-width: 720px;
+  }
+}

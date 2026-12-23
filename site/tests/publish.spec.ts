@@ -32,8 +32,10 @@ test('the sample build is not for publishing, and a build without any sample is'
     const file = join(clean, 'data', name)
     writeFileSync(file, readFileSync(file, 'utf8').replaceAll('"sample":true', '"sample":false'))
   }
-  const page = join(clean, 'index.html')
-  writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' data-sample', '').replace(/<p class="sample-flag">[^<]*<\/p>/, ''))
+  for (const name of ['index.html', join('evidence', 'index.html')]) {
+    const page = join(clean, name)
+    writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' data-sample', '').replace(/<p class="sample-flag">[^<]*<\/p>/, ''))
+  }
   const good = check(clean)
   expect(good.stderr).toBe('')
   expect(good.status).toBe(0)
