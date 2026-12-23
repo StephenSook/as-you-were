@@ -290,6 +290,25 @@ impl<B: Block> Crashed<B> {
     }
 }
 
+/// The machine's vmm is gone and its memory replaced by zeroes: an index of
+/// zero is one request more than 65535.
+#[test]
+fn nothing_is_taken_from_memory_that_is_not_the_machine_s_any_more() {
+    let disk = Arc::new(Recorded::default());
+    let mut crashed = Crashed::with(disk.clone(), [8, 8], &[]);
+    for index in [AVAILABLE + 2, USED + 2] {
+        let at = Crashed::<Recorded>::at(0, index);
+        crashed.memory.write_obj(u16::MAX, at).unwrap();
+    }
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(50));
+    crashed.device.mapped.let_go();
+    crashed.kicks[0].write(1).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    let region = crashed.device.inflight.clone().unwrap();
+    assert_eq!(region.left_open().next(), None, "a request of nobody");
+}
+
 /// The crash came when the answer was in the used ring and its machine not yet
 /// called: with nothing left open and nothing new to ask, it sleeps until
 /// somebody does. The vmm gives what to call before the ring runs, or after.

@@ -191,7 +191,16 @@ impl<B: Block> Shared<B> {
         });
     }
 
+    /// Takes what waits in the ring, while its memory is the machine's: in
+    /// what the storage server puts there once the vmm is gone, a ring that
+    /// went on to the end of its indexes has a request that nobody made, and
+    /// the region would keep it as one to do again.
     fn take(self: &Arc<Self>) -> Result<bool, Broken> {
+        let taken = self.serving.mapped.while_mapped(|| self.take_mapped());
+        taken.unwrap_or(Ok(false))
+    }
+
+    fn take_mapped(self: &Arc<Self>) -> Result<bool, Broken> {
         let memory = self.serving.memory.as_ref();
         let mut taken: Vec<(u16, Vec<Descriptor>)> = Vec::new();
         let more = {
