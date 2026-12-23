@@ -389,6 +389,7 @@ headers_base() { # a copy of headers.sh with a planted package in a folder of th
   : > "$h/package/usr/src/linux-headers-planted-1/Makefile"
   dpkg-deb --root-owner-group --build "$h/package" "$h/from/planted.deb" > /dev/null
   printf 'release planted-1\npackage planted.deb %s\n' "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
+  cp "$here/fetch.sh" "$h/"
   sed "s|https://launchpad.net/ubuntu/+archive/primary/+files|file://$h/from|" "$here/headers.sh" > "$h/headers.sh"
   get=(env "AYW_KERNEL_CACHE=$h/cache" bash "$h/headers.sh")
   at=$h
@@ -425,7 +426,51 @@ headers_group() {
   want 0 - 'headers: and it is not left in the folder' test ! -e "$at/cache/planted.deb"
 }
 
+tools_group() { # a download from one of several places, without the network
+  local d="$work/from" sum port server
+  mkdir -p "$d"
+  echo 'the file' > "$d/right"
+  echo 'another file' > "$d/wrong"
+  sum=$(sha256sum "$d/right" | cut -d' ' -f1)
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local any=(bash -c '. "$1"; shift; fetch_any "$@"' - "$here/fetch.sh" "$sum" "$d/got")
+  want 0 'not from' 'tools: a missing place and a wrong file are passed over' \
+    "${any[@]}" "file://$d/none" "file://$d/wrong" "file://$d/right"
+  want 0 - 'tools: and the file taken is the right one' cmp "$d/got" "$d/right"
+  rm "$d/got"
+  want 1 'FAILED' 'tools: a wrong file is refused' "${any[@]}" "file://$d/wrong"
+  want 0 - 'tools: and it is not left behind' test ! -e "$d/got"
+
+  # A server that sends its first bytes and then nothing: the download ends and the next place is asked.
+  python3 - "$work/port" <<'PY' &
+import socket, sys, time
+s = socket.socket()
+s.bind(('127.0.0.1', 0))
+s.listen()
+open(sys.argv[1], 'w').write(str(s.getsockname()[1]))
+held = []
+while True:
+    c, _ = s.accept()
+    c.recv(4096)
+    c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nstart')
+    held.append(c)
+PY
+  server=$!
+  for _ in $(seq 1 100); do
+    [ -s "$work/port" ] && break
+    sleep 0.1
+  done
+  port=$(cat "$work/port")
+  want 0 'not from http' 'tools: a stalled transfer is given up and the next place asked' \
+    env AYW_STALL_SECONDS=2 timeout 60 "${any[@]}" "http://127.0.0.1:$port/file" "file://$d/right"
+  kill "$server"
+}
+
 case $group in
+  tools)
+    planned=5
+    tools_group
+    ;;
   headers)
     planned=7
     headers_group

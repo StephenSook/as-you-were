@@ -27,6 +27,7 @@ jobs:
       - run: bash tests/ci/tools.sh shellcheck actionlint
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
+      - run: bash tests/ci/selftest.sh tools
 
   history:
     runs-on: ubuntu-24.04
