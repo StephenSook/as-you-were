@@ -1,4 +1,5 @@
 """Take whole rounds and change one fact at a time."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
@@ -325,6 +326,25 @@ def test_a_start_that_is_not_on_the_disk(seeded, case, counts):
         first = next(e["data"] for e in rows if e["step"] == "open")
         next(e["data"] for e in rows if e["step"] == "inspection")["starts"] = first["starts"]
     change(path, "events.jsonl", back)
+    assert observed(path, trial) == counts
+
+
+@pytest.mark.parametrize("case,lost,counts", [
+    ("restart", True, False), ("panic", True, True), ("panic", False, False)])
+def test_a_marker_that_is_not_on_the_disk(seeded, case, lost, counts):
+    """A crash soon after the first start takes the marker of the disk back too, and the guest writes
+    a new one. With the later numbers still there it would be another disk."""
+    from run import observed
+    path = seeded / f"1-{case}"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    def another(rows):
+        new = next(e["data"] for e in rows if e["step"] == "inspection")
+        new["disk"] = "9" * 64
+        if lost:
+            new["devices"]["kept"] = [0, sha256(b"").hexdigest()]
+    change(path, "events.jsonl", another)
+    meta = json.loads((path / "meta.json").read_text())
+    (path / "meta.json").write_text(json.dumps(dict(meta, disk_survived=False)) + "\n")
     assert observed(path, trial) == counts
 
 

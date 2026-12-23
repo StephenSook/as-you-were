@@ -183,21 +183,23 @@ def coverage(path, trial):
             return False
         judges.crash(r)
         judges.requests(r)
-    return reason != "guest_restarted" or started_anew(r, trial["case"])
+    return reason != "guest_restarted" or started_anew(r, trial["case"], found["reasons"])
 
 
-def started_anew(r, case):
+def started_anew(r, case, reasons):
     """The guest that answers now is another start of the same machine, with the same disk."""
     first, new, meta = r.open, r.steps["inspection"], r.meta
     # Probe the new start too, but never credit it as progress of the old one.
     progress(new["devices"], new["challenge"], cpus=first["cpus"])
     if (new["printed"] is not True or new["word_ok"] is not False or not BOOT.fullmatch(new["boot"])
             or any(new[k] == first[k] for k in ("boot", "ram_hash", "shell_hash"))
-            or first["disk"] != new["disk"] or not meta["disk_survived"] or meta["before"] != meta["after"]):
+            or meta["before"] != meta["after"]):
         return False
-    # An orderly restart is counted on the disk. A crash of the server can take that number with it,
-    # see docs/LIMITS.md. There the other marks have to do.
-    if case == "restart" and new["starts"] != first["starts"] + 1:
+    # An orderly restart keeps the disk's marker and is counted there. A crash of the server can take
+    # both back, see docs/LIMITS.md, but then the numbers that came later are gone too.
+    kept = first["disk"] == new["disk"] and meta["disk_survived"] is True
+    if (not kept and (case == "restart" or "disk_lost_writes" not in reasons)
+            or case == "restart" and new["starts"] != first["starts"] + 1):
         return False
     # A quiet socket gives no reset evidence. Only count the independent console and boot
     # observations in that case, never infer a reset.
