@@ -20,7 +20,7 @@ echo "$1 $2" >> "$AYW_STATE/asked"
 case $1 in show) echo pid= ;; up) exit 9 ;; esac
 """
 IMAGE = """#!/usr/bin/env bash
-echo "$AYW_CACHE"
+echo "$AYW_CACHE/virtax-0.1.18"
 """
 
 

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Three servers on a private bridge. The storage box stays up during a crash.
-#   cluster.sh up 3       install the release and read the same change on all controls
+#   cluster.sh up 3 [options]   install the release and read the same change on all controls
+#       --virtax release|<dir>      virtax as its makers publish it, or our build: see image.sh for what <dir> holds
+#       --worker-mem <MiB>          memory of a server with a worker (5120)
+#       --control-mem <MiB>         memory of server 1, which has none (2048)
 #   cluster.sh check      show local services, pool, leader and each member
 #   cluster.sh crash 1 2 3   plant three panics and record the guest resets
 #   cluster.sh down       stop all four computers, keeping their disks for the next run
@@ -90,12 +93,12 @@ tidy() {
 trap tidy EXIT
 
 boot() {
-  local n=$1 mem=5120 tree=$work/files-$1
+  local n=$1 mem=$worker_mem tree=$work/files-$1
   if [ "$n" = 63 ]; then
     srv up 63 --virtax none --mem 1536 --cpus 2 --qemu "-drive file=$work/pool.img,if=virtio,format=raw,discard=unmap"
     return
   fi
-  if [ "$n" = 60 ]; then mem=2048; fi
+  if [ "$n" = 60 ]; then mem=$control_mem; fi
   mkdir -p "$tree/etc/netplan" "$tree/etc/sysctl.d"
   # The main address carries the overlay. Each control listens on its own second address.
   cat > "$tree/etc/netplan/60-cluster.yaml" <<NET
@@ -151,7 +154,7 @@ spec() {
   cat <<TOML
 [release]
 url = "http://10.0.2.2:$port"
-version = "0.1.18"
+version = "$version"
 [cluster]
 name_servers = ["1.1.1.1"]
 [[cluster.ranges]]
@@ -209,11 +212,11 @@ install_cluster() {
   cat "$AYW_STATE"/ayw"$AYW_NET"-6[012]/known_hosts | helper 'umask 077; cat > .ssh/known_hosts'
   serve "$release" "$work/http.log" 6>&- || die 'cannot serve the verified release'
   spec | helper 'umask 077; cat > cluster/cluster.toml'
-  helper "bash -s -- http://10.0.2.2:$port $subnet.120" <<'SHELL'
+  helper "bash -s -- http://10.0.2.2:$port $subnet.120 $version" <<'SHELL'
 set -euo pipefail
 umask 077
 cd cluster
-url=$1/releases/0.1.18
+url=$1/releases/$3
 curl -fsS -o SHA256SUMS "$url/SHA256SUMS"
 for f in virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz; do
   curl -fsS -o "$f" "$url/$f"
@@ -264,8 +267,19 @@ vx node list
 SHELL
 }
 
+worker_mem=5120 control_mem=2048
 up() {
-  local release path
+  local release path virtax=release version
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || die "what follows after $1?"
+    case $1 in
+      --virtax) virtax=$2 ;;
+      --worker-mem) worker_mem=$2 ;;
+      --control-mem) control_mem=$2 ;;
+      *) die "up 3 has no $1" ;;
+    esac
+    shift 2
+  done
   only_ours
   if [ ! -f "$work/owner" ]; then
     for n in 60 61 62 63; do
@@ -279,7 +293,8 @@ up() {
   for path in "$cache" "$cache/virtax-0.1.18" "$cache/virtax-0.1.18/releases" "$cache/virtax-0.1.18/releases/0.1.18"; do
     own_folder "$path"
   done
-  release=$("$here/image.sh" virtax release)
+  release=$("$here/image.sh" virtax "$virtax")
+  version=$(ls "$release/releases")
   starting=yes
   lay_bridge
   # Installed workers open the shared pool before they accept logins.
@@ -360,7 +375,7 @@ SHELL
 }
 
 case "$*" in
-  'up 3') up ;;
+  'up 3' | 'up 3 '*) up "${@:3}" ;;
   check) check ;;
   'crash 1 2 3')
     check >&2
