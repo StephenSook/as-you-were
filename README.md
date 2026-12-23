@@ -4,6 +4,22 @@ When a virtax server crashes, the machines on it should carry on where they were
 
 **State: in work since 23 December 2026.** What runs so far is the other half of the proof: a real virtax server that crashes for real, and a caller outside who sees what is lost today. That a machine goes on after the crash does not run yet. Results appear on this page only when a file in `results/` shows them.
 
+## What a crash does
+
+<!-- made by tests/rounds/arms.py readme -->
+
+| When the server's Linux crashes           | with virtax alone | with As You Were        |
+|-------------------------------------------|-------------------|-------------------------|
+| The open connection is                    | reset             | not in this release yet |
+| The machine                               | starts anew       | not in this release yet |
+| What was only in its memory is            | gone              | not in this release yet |
+| Seconds until it answers a new connection | 19.6 to 25.0      | not in this release yet |
+| Rounds counted                            | 5                 | not in this release yet |
+
+<!-- end of what arms.py made -->
+
+Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept everything: so it is the crash that takes it.
+
 ## Try it
 
 On an x86-64 Linux computer with KVM:
@@ -17,18 +33,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 3. It starts a machine there, and a caller outside talks to it over one connection.
 4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 
-It needs 5 GB of free memory and 7 GB of disk, and loads about 1 GB. On a boxd machine with 8 processors and without QEMU and jq it took 4 min 40 s: `results/try-boxd/screen.txt` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
-
-## What a crash does today
-
-This is virtax v0.1.18 without any change of ours, the control that everything here is measured against:
-
-| Round | Open connection | Value in the machine's memory | Raw files |
-|---|---|---|---|
-| Server crashes, 3 of 3 rounds | reset | gone, the machine starts from zero | `results/plain-1`, `plain-2`, `plain-3` |
-| Nothing planted, 1 round | kept | kept | `results/plain-calm` |
-
-`./try check results/plain-1 results/plain-2 results/plain-3` counts them again from the raw files.
+It needs 5 GB of free memory and 8 GB of disk, and loads 1.1 GB. On a boxd machine with 8 processors its steps took 274 seconds together, and 533 seconds in another run, in which making the server's disk took three times as long: `screen.txt` in `results/try-boxd` and `results/try-boxd-2` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
 
 ## What is new
 
