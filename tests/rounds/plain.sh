@@ -27,11 +27,13 @@ console() { # console <n> <from byte> <file>
 
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
   local code=0
+  # First of all the server, or a full disk would leave it running.
+  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true
+  server down "$1" --hard || true
   console "$1" "$3" "$2/console-1.txt" || true
   server faults "$1" --from "$3" > "$2/faults.txt" || true
   echo '{"broke_off": true}' > "$2/meta.json"
   (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
-  server down "$1" --hard || true
   check "$2" || code=$?
   exit "$code"
 }
@@ -70,6 +72,7 @@ run() {
   else
     planted=1 said=$(server crash "$n" --restart 2)
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
+    sleep 2 # for a moment it still answers, see plain.py
   fi
   python3 -I "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
   wait "$caller"
