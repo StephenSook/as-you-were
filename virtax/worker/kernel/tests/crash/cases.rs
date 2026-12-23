@@ -39,6 +39,33 @@ pub(crate) fn all() -> Vec<Case> {
             found: names_found,
         },
         Case {
+            name: "ten",
+            made: crate::ten::made,
+            before: || {},
+            found: crate::ten::found,
+        },
+        Case {
+            name: "full",
+            made: crate::full::made,
+            before: || {},
+            found: crate::full::found,
+        },
+        Case {
+            name: "busy",
+            made: crate::busy::made,
+            before: || {
+                let doubled = Kept::open().doubled();
+                assert_eq!(doubled, [], "notes that two pages have");
+            },
+            found: crate::busy::found,
+        },
+        Case {
+            name: "merges",
+            made: crate::merges::made,
+            before: || {},
+            found: crate::merges::found,
+        },
+        Case {
             name: "load",
             made: load_again,
             before: || Kept::open().write_room(),
@@ -53,6 +80,12 @@ pub(crate) fn all() -> Vec<Case> {
         Case {
             name: "steps",
             made: crate::steps::made,
+            before: || {},
+            found: crate::steps::found,
+        },
+        Case {
+            name: "steps-laid-twice",
+            made: laid_twice,
             before: || {},
             found: crate::steps::found,
         },
@@ -93,6 +126,15 @@ pub(crate) fn armed() {
     let step = std::env::var("VIRTAX_CRASH_AT").unwrap_or_default();
     let step = if step.is_empty() { "0" } else { &step };
     std::fs::write(parameter("crash_at"), step).expect("the module has its test hooks");
+}
+
+/// Each page that a kept layer takes is noted, taken out again for want of
+/// memory and noted a second time.
+fn laid_twice() -> Box<dyn Any> {
+    std::fs::write(parameter("lay_twice"), "1").expect("the module has its test hooks");
+    let made = crate::steps::made();
+    agrees();
+    made
 }
 
 /// How many steps the module passed since `armed`.

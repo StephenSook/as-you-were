@@ -85,26 +85,25 @@ pub(crate) fn cases() -> Vec<Case> {
                 kept.no_struct_page(FIRST[0]);
                 kept.note(FIRST[0], |_| 0);
             },
-            || {
-                let state = state();
-                assert!(
-                    state.ends_with("a page in it is lost, and nothing says whose it was"),
-                    "{state}"
-                );
-                assert_eq!(status(&control()).pages.0, 0, "the region is not used");
-                "none of the machines, since any could have had the page".to_owned()
-            },
+            || none_found("a page in it is lost, and nothing says whose it was"),
         ),
         case(
             // Another kernel crashed after it had begun to make its own struct pages.
             "notes-alone",
             || {
-                let kept = Kept::open();
-                assert_eq!(kept.is_used(), 1);
-                kept.used(NOTES_ALONE);
-                kept.no_struct_pages();
+                settled().no_struct_pages();
             },
             || found(&[]),
+        ),
+        case(
+            "note-gone-once-settled",
+            || settled().note(FIRST[0], |_| 0),
+            || none_found(NOTES_DIFFER),
+        ),
+        case(
+            "note-moved-once-settled",
+            || settled().note(FIRST[0], |note| note + 9),
+            || none_found(NOTES_DIFFER),
         ),
         case(
             "map-fails-once",
@@ -128,6 +127,11 @@ pub(crate) fn cases() -> Vec<Case> {
             // With a second crash after the machines were found.
             "lost-and-crashed-again",
             || Kept::open().note(3, |_| 0),
+            lost_and_crashed_again,
+        ),
+        case(
+            "struct-page-lost-and-crashed-again",
+            || Kept::open().no_struct_page(3),
             lost_and_crashed_again,
         ),
         Case {
@@ -165,6 +169,24 @@ fn made() -> Box<dyn Any> {
     Box::new((first, second, alone))
 }
 
+const NOTES_DIFFER: &str = "the notes of its pages are not what they were when they were settled";
+
+fn none_found(why: &str) -> String {
+    let state = state();
+    assert!(state.ends_with(why), "{state}");
+    assert_eq!(status(&control()).pages.0, 0, "the region is not used");
+    "none of the machines, since any could have had the page".to_owned()
+}
+
+/// The region after a kernel that stopped, or gave up, once the notes alone counted.
+fn settled() -> Kept {
+    assert_eq!(Kept::open().is_used(), 1);
+    refused_once("keep_fail_map=1", "the kernel does not map it");
+    let kept = Kept::open();
+    assert_eq!(kept.is_used(), NOTES_ALONE);
+    kept
+}
+
 /// A load that fails to find the machines, for a reason that may be gone at the next.
 fn refused_once(fail: &str, why: &str) {
     load_with(&format!(" {fail}"));
@@ -173,40 +195,57 @@ fn refused_once(fail: &str, why: &str) {
     unload();
 }
 
-/// Loads that fail at the first request for memory while the machines are
-/// found again, at the second and so on, and at last after all of them. What
-/// says which page is whose must be the same after each, byte for byte.
+/// Loads that lack memory from the first request on while the machines are
+/// found again, from the second on and so on to the last, and at last one that
+/// has all of it and fails after that. What says which page is whose, and what
+/// counts, must be the same after each, byte for byte.
 pub(crate) fn memory_fails_at_each_request() {
     // What this first one takes out is lost already.
     refused_once("keep_fail_map=1", "the kernel does not map it");
     let before = Kept::open().said();
-    let mut fail_at = 0;
     let mut changed = Vec::new();
-    loop {
-        fail_at += 1;
-        load_with(&format!(" keep_fail_at={fail_at}"));
+    let mut fails_at = |request: u32| {
+        load_with(&format!(" keep_fail_at={request}"));
         let state = state();
         assert!(
             state.ends_with("there is too little memory to find the machines in it again"),
-            "request {fail_at}: {state}"
+            "request {request}: {state}"
         );
         let asked = asked_for_memory();
+        // One made now has the kernel's own pages: nothing of it goes into the region.
+        assert!(!status(&control()).armed, "the region is not used");
+        let other = Machine::made(&control(), "other", 4, &[]);
+        other.write(1, "other", 1);
+        other.gone(&control());
         unload();
         let kept = Kept::open();
-        if kept.said() != before {
-            changed.push(fail_at);
+        let used = kept.is_used();
+        if kept.said() != before || used != NOTES_ALONE {
+            changed.push((request, used));
             kept.say(&before);
+            kept.used(NOTES_ALONE);
         }
-        if asked < fail_at {
-            break;
-        }
-    }
-    println!(
-        "virtax-try: each of {} requests for memory failed once",
-        fail_at - 1
+        asked
+    };
+    let requests = fails_at(u32::MAX);
+    let noted = Kept::open().all_noted();
+    assert!(
+        requests as usize > noted && noted > 0,
+        "each of {noted} pages asks once, and more is asked for beside: {requests}"
     );
-    assert!(fail_at > 10, "memory was asked for");
-    assert_eq!(changed, [], "failures that changed notes or tables");
+    for request in 1..=requests {
+        let asked = fails_at(request);
+        assert!(
+            asked >= request,
+            "request {request} of {asked} did not fail"
+        );
+    }
+    println!("virtax-try: memory ran out at each of {requests} requests, and after the last");
+    assert_eq!(
+        changed,
+        [],
+        "failures that changed notes, tables or what counts"
+    );
 }
 
 /// Steps of the module's start that come after the machines are found: its
@@ -411,6 +450,8 @@ const ROOM: usize = 64;
 const ROOM_SIZE: usize = 72;
 const STRUCTS: usize = 80;
 const STRUCTS_SIZE: usize = 88;
+const PAGES_AT: usize = 96;
+const LAYERS_AT: usize = 120;
 const PAGE_STRUCT: usize = 108;
 const USED: usize = 124;
 /// What the head says there while a page's note alone says whose it is.
@@ -491,6 +532,33 @@ impl Kept {
             .collect();
         assert_eq!(found.len(), 1, "one page is noted as page {index}");
         found[0]
+    }
+
+    /// How many pages of the region are noted.
+    fn all_noted(&self) -> usize {
+        let notes = self.part(NOTES);
+        (0..self.size / PAGE as usize)
+            .filter(|at| self.read(notes + at * 8) >> INDEX_BITS != 0)
+            .count()
+    }
+
+    /// The notes that two pages have which layers have, both of them.
+    pub(crate) fn doubled(&self) -> Vec<u64> {
+        let notes = self.part(NOTES);
+        let structs = self.part(STRUCTS);
+        let size = usize::try_from(self.read(PAGE_STRUCT - 4) >> 32).expect("a size");
+        let layers_at =
+            usize::try_from(self.read(LAYERS_AT) & u64::from(u32::MAX)).expect("a place");
+        let mut had: Vec<u64> = (self.part(PAGES_AT) / PAGE as usize..self.size / PAGE as usize)
+            .filter(|page| self.read(structs + page * size + layers_at) != 0)
+            .map(|page| self.read(notes + page * 8))
+            .collect();
+        assert!(!had.is_empty(), "layers had pages");
+        had.sort_unstable();
+        had.windows(2)
+            .filter(|two| two[0] == two[1])
+            .map(|two| two[0])
+            .collect()
     }
 
     fn said_at(&self) -> [std::ops::Range<usize>; 2] {
