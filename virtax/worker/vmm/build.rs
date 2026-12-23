@@ -6,6 +6,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "virtax/vmm/vmm.proto",
             "virtax/vmm/saved.proto",
             "virtax/vmm/gate.proto",
+            "virtax/vmm/kept.proto",
         ],
         ["proto", "../../machine/proto"],
     )?;

@@ -29,8 +29,13 @@ echo "kernel built by:  $built_by"
 echo "module compiler:  $("$compiler" --version | head -n 1)"
 echo "zig:              $(zig version), pinned archive sha256 $(sed -n 's/^ *zig_sha256=//p' virtax/setup | head -n 1)"
 
-check() { # check <module file>: built for the pinned kernel
-  local magic
+# virtax's installer does not load a module that has a parameter marked "for tests", and nor do we ship one.
+check() { # check <module file>: built for the pinned kernel, with no parameter for tests
+  local magic parameters
+  parameters=$(modinfo -F parm "$1") || stop "modinfo cannot read $1"
+  if grep -q ':for tests:' <<< "$parameters"; then
+    stop "$(basename "$1") has parameters for tests: $(grep ':for tests:' <<< "$parameters" | cut -d: -f1 | tr '\n' ' ')"
+  fi
   magic=$(modinfo -F vermagic "$1")
   [ "${magic%% *}" = "$release" ] || stop "$1 is built for '$magic', not for $release"
   echo "built:            $(basename "$1"), vermagic $magic, sha256 $(sha256sum < "$1" | cut -d' ' -f1)"

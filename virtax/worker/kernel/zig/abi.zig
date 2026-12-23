@@ -2,7 +2,7 @@ pub const name_size = 64;
 pub const path_size = 4096;
 pub const most_layers = 64;
 /// The number of this ABI, as abi.h and src/abi.rs say it.
-pub const version: u32 = 2;
+pub const version: u32 = 3;
 
 pub const Name = [name_size]u8;
 pub const Path = [path_size]u8;
@@ -19,6 +19,7 @@ pub const Failure = enum(u32) {
     layer_incomplete = 8,
     not_together = 9,
     no_room = 10,
+    keep_full = 11,
 };
 
 pub const Is = enum(u32) {
@@ -53,6 +54,8 @@ pub const Import = extern struct {
     reserved: u32,
 };
 
+/// `keep_full`: the machine's memory, `size`, is more than what the kept
+/// region has free, which `region.size` then says.
 pub const Create = extern struct {
     size: u64,
     depth: u32,
@@ -194,6 +197,46 @@ pub const Regions = extern struct {
     total: u64,
 };
 
+/// Why a region of a kernel that crashed was not made again.
+pub const Why = enum(u32) {
+    none = 0,
+    /// A page of one of its layers is there, and which one it is, is not known.
+    lost_page = 1,
+    /// What the tables say of it, or of one of its layers, is damaged.
+    damaged = 2,
+    /// One of its layers is not there.
+    no_layer = 3,
+    /// One of its layers comes from a file, whose pages are not all in memory.
+    no_file = 4,
+    _,
+};
+
+/// One region that a kernel that crashed had and that was not made again: no
+/// names where the tables no longer say them.
+pub const Refused = extern struct {
+    region: Name,
+    own: Name,
+    memory: Name,
+    size: u64,
+    why: Why,
+    reserved: u32,
+};
+
+/// The kept region: its bytes, those of the pages it can give out now, the
+/// layers and regions whose pages come from it, and the bytes of all the
+/// pages it gives out: the memory for machines, which the kernel's own count
+/// of its memory leaves out; `found` is 1 where a kernel that crashed had used
+/// it and this one found what was in it again. All 0 where nothing is kept.
+pub const KeepStatus = extern struct {
+    size: u64,
+    free: u64,
+    layers: u64,
+    regions: u64,
+    pages: u64,
+    armed: u32,
+    found: u32,
+};
+
 pub const Open = extern struct {
     layer: Name,
     size: u64,
@@ -241,6 +284,9 @@ pub const control = struct {
     pub const read = readWrite(14, Read);
     pub const write = readWrite(15, Write);
     pub const regions = readWrite(16, Regions);
+    pub const keep_status = readWrite(17, KeepStatus);
+    /// Regions, with Refused for its entries.
+    pub const refused = readWrite(18, Regions);
 };
 
 pub const memory = struct {
@@ -255,7 +301,7 @@ pub const storage = struct {
 };
 
 comptime {
-    for (.{ Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove, Forget, PutAway, Held, Open, Runs, Take }) |T| {
+    for (.{ Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove, Forget, PutAway, Held, KeepStatus, Open, Runs, Take }) |T| {
         if (@sizeOf(T) >= 1 << 14) @compileError("an ioctl argument must stay under 16 KiB");
     }
 }

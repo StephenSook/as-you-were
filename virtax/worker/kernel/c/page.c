@@ -1,10 +1,18 @@
 #include <linux/highmem.h>
 
+#include "keep.h"
 #include "virtax.h"
 
 static struct page *virtax_zero;
 
+/* A page for a machine's memory: from the kept region where there is one, and then from nowhere else. */
 struct page *virtax_page_new(void)
+{
+	return virtax_keeps() ? virtax_keep_new() : virtax_page_spare();
+}
+
+/* A page that no layer ever has, such as one that bytes are read through. */
+struct page *virtax_page_spare(void)
 {
 	return alloc_page(GFP_HIGHUSER | __GFP_ZERO);
 }
@@ -16,6 +24,8 @@ void virtax_page_copy(struct page *to, struct page *from)
 
 void virtax_page_put(struct page *page)
 {
+	if (virtax_keeps())
+		virtax_keep_let_go(page);
 	put_page(page);
 }
 
@@ -87,7 +97,7 @@ bool virtax_insert_near(struct vm_fault *vmf, long offset, struct page *page)
 
 int virtax_pages_init(void)
 {
-	virtax_zero = virtax_page_new();
+	virtax_zero = virtax_page_spare();
 	return virtax_zero ? 0 : -ENOMEM;
 }
 

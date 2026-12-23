@@ -1,0 +1,163 @@
+Every struct page of a kept region held against one that the kernel made, all 64 bytes, over four sizes.
+
+The module of 2fd6f7e, which wrote a mark into the region to find out whether it is memory:
+1024 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 480113c3b60cdd0fe2cc97ad04ea5f5cac770346d81e5e7aacee17acd76c84a3
+virtax-try: the module's source is sha256 5db5d86ceaecbdb2c48fb5857c0298b7f0a45f38cd59b62f756f9b362b19430e
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 1024 MiB: of 249856 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.01s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+4096 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 480113c3b60cdd0fe2cc97ad04ea5f5cac770346d81e5e7aacee17acd76c84a3
+virtax-try: the module's source is sha256 5db5d86ceaecbdb2c48fb5857c0298b7f0a45f38cd59b62f756f9b362b19430e
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 4096 MiB: of 1022464 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.01s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+8192 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 480113c3b60cdd0fe2cc97ad04ea5f5cac770346d81e5e7aacee17acd76c84a3
+virtax-try: the module's source is sha256 5db5d86ceaecbdb2c48fb5857c0298b7f0a45f38cd59b62f756f9b362b19430e
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 8192 MiB: of 2052608 struct pages 1 were wrong once it was made and 1 are now; notes with no layer: 0 and 0
+thread 'kept::every_struct_page_of_the_region_is_as_the_kernel_made_it' (122) panicked at worker/kernel/tests/memory/kept.rs:272:5:
+assertion `left == right` failed
+  left: [1, 0, 1, 0]
+ right: [0, 0, 0, 0]
+virtax-try: the test failed: of what it made, 0 of 0 regions removed and 0 layers forgotten, the put-away off
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.01s
+virtax-try: round 1 of 1 failed after 1 s
+virtax-try: unloaded
+16384 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 480113c3b60cdd0fe2cc97ad04ea5f5cac770346d81e5e7aacee17acd76c84a3
+virtax-try: the module's source is sha256 5db5d86ceaecbdb2c48fb5857c0298b7f0a45f38cd59b62f756f9b362b19430e
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 16384 MiB: of 4112896 struct pages 2 were wrong once it was made and 2 are now; notes with no layer: 0 and 0
+thread 'kept::every_struct_page_of_the_region_is_as_the_kernel_made_it' (122) panicked at worker/kernel/tests/memory/kept.rs:272:5:
+assertion `left == right` failed
+  left: [2, 0, 2, 0]
+ right: [0, 0, 0, 0]
+virtax-try: the test failed: of what it made, 0 of 0 regions removed and 0 layers forgotten, the put-away off
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.04s
+virtax-try: round 1 of 1 failed after 1 s
+virtax-try: unloaded
+
+The module of 859f0b77b86e58e45fa3ea3e4e248bd4927a41bd, which asks the list of the firmware and writes nothing:
+1024 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 cdf0e1e806d8a478d5a32af6b3ed6e8a94c7a20c2622760edbaab5e01c7e2e6a
+virtax-try: the module's source is sha256 90e296ef5ecd3f50d091510bc97634c5dd7ca7722502106c04c28af900d4c178
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 2147483648 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 1024 MiB: of 253952 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+4096 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 cdf0e1e806d8a478d5a32af6b3ed6e8a94c7a20c2622760edbaab5e01c7e2e6a
+virtax-try: the module's source is sha256 90e296ef5ecd3f50d091510bc97634c5dd7ca7722502106c04c28af900d4c178
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 5368709120 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 4096 MiB: of 1038848 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.03s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+8192 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 cdf0e1e806d8a478d5a32af6b3ed6e8a94c7a20c2622760edbaab5e01c7e2e6a
+virtax-try: the module's source is sha256 90e296ef5ecd3f50d091510bc97634c5dd7ca7722502106c04c28af900d4c178
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 9663676416 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 8192 MiB: of 2085376 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.03s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+16384 MiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 cdf0e1e806d8a478d5a32af6b3ed6e8a94c7a20c2622760edbaab5e01c7e2e6a
+virtax-try: the module's source is sha256 90e296ef5ecd3f50d091510bc97634c5dd7ca7722502106c04c28af900d4c178
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 18253611008 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0a00000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 16384 MiB: of 4178432 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.05s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+
+FACT {"id": "module-struct-pages-wrong", "value": 0, "unit": "struct pages of the region not as the kernel made them, at 1, 4, 8 and 16 GiB together", "n": 7556608, "worst": 0, "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd", "run": "VIRTAX_TRY_FILTER=kept::every_struct VIRTAX_TRY_KEEP_MIB=N virtax/worker/kernel/try/stock 7.0.0-56-generic, N 1024, 4096, 8192, 16384"}

@@ -1,0 +1,167 @@
+# What the models check, and what they do not
+
+Two small models stand before the code of the second door. A model is a list of steps that programs can take. A model checker (TLC) tries every order of these steps inside fixed bounds and stops at the first order that breaks a rule.
+
+- `models/Doors.tla`: one machine, its owner, and the two ways to take it over.
+- `models/OneWay2.tla`: the control log of three servers, carried through memories of crashed servers.
+
+**Read this first.** A search is complete only inside its bounds. The bounds are small. Nothing here says that the code is right: the code has tests of its own. The models say which rules the design needs, and they show a short story for each rule that is left out.
+
+## How to run
+
+```
+TLA_JAR=/path/to/tla2tools.jar bash models/check.sh
+TLA_JAR=/path/to/tla2tools.jar bash models/twins.sh
+TLA_JAR=/path/to/tla2tools.jar bash models/loose.sh
+```
+
+- `check.sh` searches the right version to the end and shows the states that must be reachable. It asks for the words `No error has been found`, a positive number of states and an empty queue. A search that is cut off after `LIMIT` seconds (default 900) is `INCOMPLETE`, and the script fails.
+- `twins.sh` runs every broken version. It fails when one of them is NOT caught.
+- `loose.sh` runs the broken versions that are NOT caught, to their end. It keeps this page honest about rules that the models do not show to be needed.
+- All three refuse a TLC jar whose SHA-256 is not the pinned one (`models/lib.sh`).
+- `models/lib.sh` holds the bounds under one name each. All scripts use the same names, so a broken version always runs inside bounds that the right version passed.
+- The last results are in `models/results/`. With 6 threads on a shared server the longest search took 399 s in the last run, all of `check.sh` about 20 minutes, `twins.sh` about 15, `loose.sh` about 20.
+
+## The two doors (`Doors.tla`)
+
+### What is in the model
+
+- Three writers: the first Linux of the server (the owner at the start), the second Linux of the same server (door 1, it exists only after the first one panicked), and a neighbour (door 2).
+- Three memories. Each holds one lane per writer. A writer writes into its own lane and then reads every lane of that memory, also its own. Two of three memories are enough. No program answers for a memory.
+- One receiver that stands before the outside and before the disk. It holds a floor: the lowest owner number that it lets through.
+- A take-over is: `Claim` and the preparation vote (a number higher than all seen), then `Fence` (the receiver raises its floor), then reading the winning state and putting the disk there, then the acceptance vote (the state under the new number). The start of the machine goes through the receiver once more.
+- The owner makes answers and disk rows. `Publish` writes a save and reads the lanes. `Release` sends an answer only when its save was agreed. The receiver knows which places of the queue it passed on, across owner numbers.
+- A keep machine has none of this: its own second Linux takes it at once, and the neighbour never does.
+
+| In the design | In the model |
+|---|---|
+| `Claim(machine, owner, boot, epoch)` | `Claim(c, e)`, then `WritePrep` and `LookPrep`. There is one machine. Owner and boot are the writer `c`: a program that starts again is another writer. |
+| `Fence(epoch)` | `Fence(c)` |
+| reading the winning state | `Restore(c, "save")` or `Restore(c, "exact")` (the crash instant), then `WriteAcc` and `LookAcc` |
+| `Publish(epoch, save, digest)` | `Publish(c)`, then `WritePub` and `LookPub`. The digest is the state itself. |
+| `Release(epoch, save)` | `Release(c)`, one answer per step, and `Note(c)` when the sender writes down that it left |
+
+A crash is a program that takes no more steps. A hang that ends is a program that goes on later. The search tries every order, so it holds a crash and a hang of every program at every point, also between any two steps. Lost power of a server is its programs stopping and its memory lost.
+
+### The rules, and the broken version of each
+
+| Rule | In plain words | Broken versions that TLC catches |
+|---|---|---|
+| `OneOwner` | At most one copy can have an effect outside. | second Linux starts a strict machine without a vote; one vote is enough; an empty memory votes; an old write lands in a lane that is used again |
+| `SafeAnswer` | Every answer that left belongs to the agreed state. Nothing the outside saw is taken back. | an answer leaves after one memory; no acceptance vote; the second Linux trusts its own crash instant over a newer owner |
+| `Once` | An answer with an identity leaves once. | the receiver keeps its record per owner number only |
+| `AtMostTwice` | An answer without identity (UDP, ping) leaves at most twice. | every new owner sends the held ones again |
+| `NoLateEffect` | No effect of an owner number below the floor. | the receiver does not compare the number |
+| `Whole` | A copy that starts has memory, processors and disk of one instant. | winning state read before the fence; crash instant read before its record is complete; no check of the number at the start |
+| `Kept` | A new owner goes on from the whole agreed state. | state taken from the first memory read, not the highest; owner does not read the lanes after writing its save |
+
+`Once` speaks only about answers that the receiver can tell apart. For the others the rule is `AtMostTwice`.
+
+### What the model found in the design
+
+Four things. The first two are rules that the design did not have and the model needs. The third is a limit that the design did not name. The fourth is a line that must be worded with care.
+
+**1. "At most twice" needs a rule.** The design said that an answer without identity may arrive twice. Without a rule it can arrive once per owner:
+
+1. The owner agrees a save that holds the answer, sends it, and stops before it wrote that down.
+2. The neighbour takes the machine from that save (number 2), sends the answer again, and stops.
+3. The second Linux takes the machine (number 3) and sends it a third time.
+
+TLC finds this story when every new owner sends the held answers again (`resend-all`). The smallest rule that repairs it: **a new owner sends an answer without identity again only if it was made under the owner that it took the machine from.** For this the hold keeps, with each held answer, the owner number under which it was made. With the rule the line holds in every search. The price: after two take-overs in a row such an answer can be dropped without ever having left. For UDP and ping that is a lost packet.
+
+**2. The start of a copy must go through the receiver.** A vote can end late. The neighbour wins number 2, raises the floor, reads the state, and writes its acceptance into two memories. It read one of them back. Before it reads the second back, the second Linux wins number 3 without touching that second memory, starts the machine and writes to the disk. Now the neighbour reads its second memory back. That memory shows nothing of number 3, so the vote of number 2 ends well, and the neighbour starts a copy on a disk that is no more the state it read. The receivers refuse every effect of this copy, so the outside sees nothing wrong. But the copy runs on a disk that does not fit its memory. The rule: **the receiver compares the owner number once more when it opens the disk for the new owner. A lower number does not start.** The design already lets the receivers compare the number at every effect. The model shows that the start itself is such an effect. Without it `Whole` breaks (`no-recheck`).
+
+For the same reason an old owner can still end the vote of a save after a newer owner runs. That is safe: the save is part of the agreed state, and its answers are refused at the receiver. The code must not read "my save was agreed" as "I am still the owner".
+
+**3. A neighbour that raises the floor and then stops leaves the machine standing still.** The owner did not crash, it was only slow. The neighbour wins its number, the receiver raises its floor, and the neighbour takes no more steps. The owner is refused and stops its machine, as the design asks. No one runs the machine until some writer wins a higher number. This is not a safety fault. It is a way to lose a healthy machine by one wrong guess and one crash. A repair that is NOT in the model: the refused owner may claim a higher number itself and go on from its own stopped copy, under the same condition as the crash instant (no state under a higher number seen).
+
+**4. "Two of three memories hold the save" is true when the memories are read, not when the answer leaves.** A vote counts a memory that it read before that memory was lost. With one memory lost this is safe, and it is searched. With two lost, an owner can still end one vote and send the answers of a save that now lies in one memory. Then no door can win anyway, so no copy ever goes back behind that save. Do not write that every answer that left lies in two memories at that moment.
+
+### What the searches cover
+
+Every line is one search that ended with an empty queue and no error. The numbers are in `models/results/check.txt`.
+
+| Name | Bounds | States |
+|---|---|---|
+| `doors-two` | both doors race for ONE new owner number; 2 answers, the second without identity; one memory may be lost at any time | 4,340,755 |
+| `doors-three` | TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; one memory may be lost | 13,891,087 |
+| `doors-loss` | one new owner number; 1 answer; up to TWO memories may be lost | 301,625 |
+| `doors-late` | the votes alone, with one write that lands late after its writer went on over a new connection | 40,190 |
+| `doors-keep` | a keep machine: no vote, the neighbour never takes it; 2 answers | 181 |
+
+Inside these bounds the search tries every order of every step of every program.
+
+`check.sh` also asks for states that must be reachable, so that the searches are not empty: door 1 wins; door 2 wins; each of them goes on from the crash instant; both win one after the other; the old owner is refused while the neighbour runs the machine; both doors take the same number and both are refused; two memories are lost and neither door gets two votes; an answer without identity does arrive twice; the two stories of points 3 and 4 above.
+
+**One search did NOT end.** Two new owner numbers together with two answers (no memory lost): cut off after 900 s with 59,105,828 states found and 9,662,115 still waiting. No error up to there. That is INCOMPLETE. It is not in `check.sh` and it is not a result. Both cut-off searches are written down in `models/results/incomplete.txt`.
+
+### What they do not cover
+
+- More than one machine. Disk segments that two machines share.
+- More than two new owner numbers. More than two answers. More than three memories. More than two writers that want the machine.
+- A receiver that loses its floor or its record. The model has one receiver and it never forgets.
+- A save that is torn or has changed bits. In the model a save is one value.
+- A controller that starts again and keeps its owner number. In the model every program that starts is a new writer and needs a new number.
+- A memory that comes back and is taken into the group again.
+- A copy of the crash instant that is read while the second Linux already runs the machine in that memory. The model reads it in one step.
+- A write that lands late is harmless in the right version by the way the model is written (a new connection has a lane of its own), not by search. Only the broken version is searched.
+- For a keep machine: a disk write of the dead first Linux that lands after the second Linux went on.
+- Time. No rule here says that something happens in the end. The model only says what never happens.
+
+## The control log (`OneWay2.tla`)
+
+This model came from the tests before the build. Three control servers keep one log. A writer writes into its own lane in a memory and then reads all lanes there. A crash keeps the memory, lost power empties it.
+
+**The rule of a cut, as the model has it:** only a leader cuts its lane, only back to the part that its lane and its log share, with its new vote in the same head, and never from nothing. A lane is written on only after the part that is there. The flag `cb` says that a cut removed an agreed entry (`CutKeeps`).
+
+| Rule | Broken versions that TLC catches |
+|---|---|
+| `Safe`: one leader per term, no agreed change lost | lane started again from nothing (two stories); restarted server with empty memory votes at once; it hears only one other; no read after the write; the lanes in the own memory not read at a vote; late write into a field that newer data uses |
+| `CutKeeps`: a cut never removes an agreed entry | a leader cuts one entry more than the shared part |
+
+**Four rules are in the model, and their broken version is NOT caught in any finished search.** The model does not show that they are needed. `models/loose.sh` searches each of them to the end and fails if one is caught after all (`models/results/loose.txt`):
+
+- only a leader cuts (`anyone-cuts`);
+- the new vote in the head of a cut (`cut-keeps-old-vote`);
+- a server takes a newer log also out of its own memory (`own-memory-not-read`);
+- a step from before a memory was emptied does not count any more (`old-step-counts`).
+
+They stay in the design as the stricter choice.
+
+**The rule of a cut is searched only without a failure.** In the three stories with failures no lane ever needs a cut (`loose.sh` shows it). A cut happens only in the search where two servers lead in turn through three terms, and that search has no crash in it.
+
+### What the searches cover
+
+| Name | Bounds | States |
+|---|---|---|
+| `log-turns` | 3 terms, 2 entries, NO failure; servers a and c lead in turn, b only lends its memory. A lane must be cut here. | 15,012,221 |
+| `log-story` | 3 terms, 3 entries, 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads | 1,327,368 |
+| `log-allback` | 2 terms, 2 entries, 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power | 602,211 |
+| `log-alone` | 2 terms, 2 entries, 2 failures, ONE story: a leads, a and b crash, c goes on alone | 28,697 |
+
+A story is a narrow search: it allows one course of failures and every order of steps inside it. The full search with three terms has no failure in it. With failures only these narrow stories are complete.
+
+The same search of the earlier model, before the rule of a cut was made exact, had 14,997,929 states. The number here is higher because a cut now also writes the vote.
+
+**One search did NOT end.** Two servers in turn through three terms with ONE failure (no late write): cut off after 900 s with 36,015,426 states found and 8,981,284 still waiting. No error up to there. That is INCOMPLETE. It is not in `check.sh` and it is not a result. So a cut together with a crash is not searched to the end anywhere.
+
+### What they do not cover
+
+- All three servers leading with failures at any time. That search has never ended. Do not write "three terms with crashes, full search".
+- Snapshots and a log that is shortened. Members that change. More than three servers.
+- A disk that holds less than the server's own lane. The model keeps a server's own log over lost power.
+- A head and a body that are written in two steps. In the model a lane changes in one step.
+
+## Beliefs the models rest on
+
+Each line is a belief about the real system that the models take as given. If one is false, the searches say nothing about that case.
+
+- A program that crashed or hangs has no effect outside, except by writes that were already on their way. The models let such a write land at any later time. Test: a round that freezes a worker with writes queued and wakes it after the take-over.
+- Writes of one writer into one lane over one connection land in the order in which they were sent. A new connection writes into a new lane. Test: the card contract with a write held back across a reconnect.
+- A memory that lost its power is known as lost to every reader: a read fails, it is never read as empty. Test: read with the old generation of a region.
+- The receiver keeps its floor and its record of the places it passed on for as long as the machine lives. Test: restart the host of the receivers in a round.
+- The second Linux of a server runs only when the first one is dead. Both never run at once.
+- A writer never uses an owner number twice, also not after it was installed anew.
+- The crash instant holds the disk rows up to that instant, so a copy that starts from it has its disk.
+- A held answer carries the owner number under which it was made, in every save and in the crash instant.
+- Control log: the disk of a server holds every entry that the server counted in its own memory. Test: stop a control server right after it counted an entry and compare its disk.

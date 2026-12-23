@@ -4,6 +4,9 @@
 #   image.sh base                      Ubuntu 24.04 with Linux 7.0 on a disk, without any key or name; prints its path
 #   image.sh virtax release            virtax v0.1.18 as its makers publish it; prints the folder to install from
 #   image.sh virtax <folder>           the same with our own build in it; prints the folder to install from
+#   image.sh virtax ours               the same with our build as release.txt names it, which is loaded once
+#   image.sh ours                      that build alone; prints its folder, see release.sh for what is in it
+#   image.sh there                     which of the two that a server with virtax as published needs are here: base <path>, virtax
 #   image.sh module <folder>           makes virtax's package of the memory module out of virtax/worker/kernel as it lies
 #                                      here now, and puts it into <folder>; needs zig 0.17.1, rpm and dpkg-deb
 #
@@ -35,21 +38,33 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
 umask 022
 
-say() { printf 'image: %s\n' "$*" >&2; }
+say() { printf 'image: %s\n' "$*" >&2 || true; }
 # shellcheck source=/dev/null
 . "$here/common.sh"
 cache=$(whole "$cache")
-own_folder "$cache"
+
+web='' making=''
+reap() { [ -z "$web" ] || kill "$web" 2> /dev/null || true; }
+trap reap EXIT
+# What fails is kept to look at. What somebody stopped is not.
+trap 'reap; [ -z "$making" ] || rm -r -- "$making"; exit 130' INT TERM
 
 same() { # same <file> <sha256> <name>
   [ "$(sha256sum < "$1" | cut -d' ' -f1)" = "$2" ] || die "$3 has another hash than it has to have: look at it, delete it, start again ($1)"
 }
 
 fetch() { # fetch <address> <sha256> <file>: the file is there afterwards, and it is the right one
+  local code
   if [ ! -f "$3" ]; then
     say "downloading ${1##*/}"
-    curl -fsSL --retry 3 -o "$3.part" "$1"
-    same "$3.part" "$2" "${1##*/}"
+    # A connection that has gone silent has to end, or whoever waits for it waits for ever.
+    curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 10000 --speed-time 30 --max-time 3600 -o "$3.part" "$1" || {
+      code=$?
+      [ "$code" != 28 ] || die "${1##*/} stopped coming in (30 s with less than 10 kB each): look at this computer's internet, then start again"
+      die "${1##*/} could not be loaded, curl ended with $code"
+    }
+    # A wrong one does not stay: it would only be loaded over again.
+    [ "$(sha256sum < "$3.part" | cut -d' ' -f1)" = "$2" ] || { rm -- "$3.part"; die "what came from $1 has another hash than it has to have"; }
     mv "$3.part" "$3"
   else
     same "$3" "$2" "${1##*/}"
@@ -128,33 +143,50 @@ poweroff
 RECIPE
 }
 
+script() { recipe | sed "s/@PACKAGES_OF@/$packages_of/g; s/@KERNEL@/$kernel/g"; }
+finished() {
+  local id
+  id=$(printf '%s %s' "$ubuntu_sha" "$(script)" | sha256sum | cut -c1-12)
+  echo "$cache/base-$id.qcow2"
+}
+
+there() { # by their exact names: what an older version of this file left behind is of no use
+  local out
+  out=$(finished)
+  [ ! -f "$out" ] || echo "base $out"
+  [ ! -f "$cache/virtax-$virtax/releases/$virtax/vx-linux-x86_64.tar.gz" ] || echo virtax # the last one that is loaded
+}
+
 base() {
-  local text id out work web port log
-  text=$(recipe | sed "s/@PACKAGES_OF@/$packages_of/g; s/@KERNEL@/$kernel/g")
-  id=$(printf '%s %s' "$ubuntu_sha" "$text" | sha256sum | cut -c1-12)
-  out=$cache/base-$id.qcow2
+  local out work port log
+  out=$(finished)
   if [ ! -f "$out" ]; then
     need qemu-system-x86_64 qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need curl curl
     may_kvm
     fetch "$ubuntu" "$ubuntu_sha" "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img"
     work=$(mktemp -d "$cache/making.XXXXXX")
+    making=$work
     mkdir "$work/seed"
-    printf '%s\n' "$text" > "$work/seed/user-data"
+    script > "$work/seed/user-data"
     printf 'instance-id: ayw-image\n' > "$work/seed/meta-data"
     : > "$work/seed/vendor-data"
     qemu-img create -q -f qcow2 -F qcow2 -b "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img" "$work/disk.qcow2" 40G
     serve "$work/seed" "$work/web.txt" || die "the folder for the new server is not handed out, see $work/web.txt"
     # 10.0.2.2 is this computer's own loopback as the new server sees it, so nothing is open to a network.
     say "making the disk, a few minutes (log: $work/console.txt)"
-    timeout 1200 qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
+    # In the foreground: else it has a process group of its own, and Ctrl+C does not reach it.
+    timeout --foreground 1200 qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
       -serial "file:$work/console.txt" -smbios "type=1,serial=ds=nocloud;s=http://10.0.2.2:$port/" \
       -drive "file=$work/disk.qcow2,if=virtio,discard=unmap" -nic user,model=virtio-net-pci || true
     kill "$web"
+    web=''
     log=$(tr -d '\r' < "$work/console.txt" | grep -aoE 'AYW-IMAGE-OK [0-9a-f]{64}' || true)
     [ -n "$log" ] || die "the disk was not finished, see $work/console.txt"
     [ "${log#* }" = "$packages_sha" ] || die "the packages on the disk are ${log#* }, this file wants $packages_sha"
     qemu-img convert -O qcow2 "$work/disk.qcow2" "$out.part"
     sha256sum < "$out.part" | cut -d' ' -f1 > "$out.sha256"
+    # On the disk before it gets its name, or a power cut leaves a finished name without what belongs to it.
+    sync "$out.part" "$out.sha256"
     mv "$out.part" "$out"
     rm -r -- "$work"
   else
@@ -251,6 +283,40 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   echo "$to"
 }
 
+complete() { # complete <folder>: is each file there that the manifest of our build names, as it names it?
+  python3 -I - "$1" << 'PY'
+import hashlib, json, pathlib, sys
+at = pathlib.Path(sys.argv[1])
+files = json.loads((at / "manifest.json").read_text())["files"]
+for name, wanted in files.items():
+    if not (at / name).is_file() or hashlib.sha256((at / name).read_bytes()).hexdigest() != wanted["sha256"]:
+        sys.exit(f"image: {name} is not there, or not as the manifest has it")
+sys.exit(not files)
+PY
+}
+
+ours() { # our build, as release.sh made it
+  local list=$here/release.txt from='' sum='' name='' to work now
+  [ -f "$list" ] || die 'no release of our build yet: make one with release.sh, or name a folder with your own'
+  from=$(sed -n 's/^from //p' "$list")
+  read -r sum name < <(sed -n 's/^file \([0-9a-f]\{64\}\) [0-9]* \(as-you-were-[0-9a-f]*-x86_64\.tar\.xz\)$/\1 \2/p' "$list") || die "$list names no build"
+  # Somebody who changed virtax/ here and tries it does not want the build of before.
+  now=$(git -C "$here" rev-parse --verify --quiet HEAD:virtax 2> /dev/null) || now=''
+  [ -z "$now" ] || grep -qx "virtax $now" "$list" || say 'virtax/ here is not what our build was made from. It is taken all the same: name a folder with your own build to try that'
+  to=$cache/ours-${sum:0:12}
+  if [ ! -d "$to" ]; then
+    fetch "$from/$name" "$sum" "$cache/$name"
+    work=$(mktemp -d "$cache/making.XXXXXX")
+    tar -xJf "$cache/$name" -C "$work" --no-same-owner || die "$name could not be unpacked, see $work"
+    complete "$work" || die "$name is not whole, see $work"
+    (cd "$work" && find . -type f -exec sha256sum -- {} + > "$cache/ours-${sum:0:12}.sha256")
+    mv "$work" "$to"
+  fi
+  (cd "$to" && sha256sum --check --quiet --strict "$to.sha256" >&2) ||
+    die "a file in it has another hash than it has to have: delete it and start again ($to)"
+  echo "$to"
+}
+
 module() { # module <folder>
   local to repo source version
   mkdir -p "$1"
@@ -275,18 +341,32 @@ module() { # module <folder>
 }
 
 virtax() {
+  local folder
   case $1 in
     release) release ;;
+    ours)
+      folder=$(ours) # by itself: as a word of own it could fail, and own would go on with no folder
+      own "$folder"
+      ;;
     *) [ -d "$1" ] || die "$1 is not a folder"; own "$1" ;;
   esac
 }
 
+if [ "${1:-}:$#" = there:1 ]; then
+  there
+  exit
+fi
+own_folder "$cache"
 exec 9> "$cache/lock"
-flock 9
+flock -n 9 || {
+  say 'somebody else is making or checking something in there, waiting for that'
+  flock -w 1800 9 || die 'after half an hour still not'
+}
 case "${1:-}:$#" in
   base:1) base ;;
   virtax:2) virtax "$2" ;;
   module:2) module "$2" ;;
+  ours:1) ours ;;
   *)
     sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/image.sh" >&2
     exit 2

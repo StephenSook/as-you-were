@@ -1,0 +1,20 @@
+{
+  "reason": "A pipeline of 1000 writes has just one send. Pair shorter runs and collect more independent sends. Keep the original run and the same threshold.",
+  "batches": {
+    "redis_serial": 8,
+    "redis_pipeline": 24,
+    "redis_clients": 4,
+    "pgbench": 4,
+    "fsync": 2
+  },
+  "per_batch": {
+    "redis_serial": 250,
+    "redis_pipeline": 1000,
+    "redis_clients": 100,
+    "pgbench": 50,
+    "fsync": 100
+  },
+  "order": "Reverse order within successive paired batches. No other replication. Keep all samples, including slow ones. Pool only within each run.",
+  "affinity": "One physical core for the outside caller and four separate physical cores for the QEMU process. Shared, no reservation.",
+  "comparison": "Same pooled median and tolerance as bench-rules.json. Report both runs separately."
+}

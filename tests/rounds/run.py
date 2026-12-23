@@ -1,0 +1,291 @@
+"""Run the plain controls against an explicitly selected, isolated QEMU server."""
+import argparse
+from datetime import datetime, timezone
+from hashlib import sha256
+from contextlib import contextmanager
+import fcntl
+import os
+from pathlib import Path
+import re
+import secrets
+import stat
+import subprocess
+import time
+
+if __package__:
+    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
+    from . import judge as judges
+    from .judge import SCHEMA, Round, read, report, totals
+    from .virtax import NoImage, Rig, SERVER, recovery, session, startup
+    from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
+else:
+    from faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
+    import judge as judges
+    from judge import SCHEMA, Round, read, report, totals
+    from virtax import NoImage, Rig, SERVER, recovery, session, startup
+    from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
+
+
+def target(rig):
+    net = os.environ.get("AYW_NET", "")
+    state = Path(os.environ.get("AYW_STATE", ""))
+    if (not state.is_absolute() or state.resolve() != state or not net.isdecimal()
+            or not 1 <= int(net) <= 255 or not 1 <= int(rig.number) <= 99):
+        raise ValueError("AYW_STATE, AYW_NET or server")
+    if os.path.samefile("/proc/self/ns/net", "/proc/1/ns/net"):
+        raise ValueError("run inside the dedicated network namespace")
+    name = f"ayw{net}-{rig.number}"
+    folder = state / name
+    master = Path("/sys/class/net") / name / "master"
+    if folder.resolve() != folder or master.resolve(strict=True).name != "ayw" + net:
+        raise ValueError("server tap or state")
+    for p in (state, folder):
+        st = p.stat()
+        if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o700:
+            raise ValueError("private server state")
+    info = dict(line.split("=", 1) for line in rig.call("show", timeout=5).splitlines())
+    pid = int(info["pid"])
+    proc = Path("/proc") / str(pid)
+    args = (proc / "cmdline").read_bytes().decode().split("\0")
+    if (info["folder"] != str(folder) or info["bridge"] != "ayw" + net or
+            (proc / "exe").resolve().name != "qemu-system-x86_64" or
+            args[args.index("-name") + 1] != name or
+            args[args.index("-pidfile") + 1] != str(folder / "qemu.pid")):
+        raise ValueError("wrong QEMU process")
+    return folder, pid, int((proc / "stat").read_text().rsplit(")", 1)[1].split()[19])
+
+
+@contextmanager
+def locked_server(rig):
+    bound = target(rig)
+    fd = os.open(bound[0] / "lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as lock:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != os.geteuid():
+            raise ValueError("server lock")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if target(rig) != bound:
+            raise ValueError("server changed")
+        yield bound
+
+
+def provenance(rig):
+    values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
+                      "sha256sum /root/cluster/SHA256SUMS; cat /proc/cmdline", timeout=10).splitlines()
+    kernel, cpu, release, arguments = values
+    if "nousershstk" not in arguments.split():
+        # Without it a server inside a server dies now and then by itself, see docs/ASSUMPTIONS.md.
+        raise ValueError("the server runs with shadow stacks")
+    digest = release.split()[0]
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("release manifest")
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
+    revision = commit.stdout.strip() if not commit.returncode else os.getenv("AYW_COMMIT")
+    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("commit")
+    source = {p.name: sha256(p.read_bytes()).hexdigest()
+              for p in sorted(Path(__file__).parent.glob("*.py"))}
+    return dict(commit=revision, source_sha256=source, release_sha256=digest,
+                date_utc=datetime.now(timezone.utc).isoformat(), kernel=kernel,
+                cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image, nousershstk=True)
+
+
+def run_trial(rig, bound, trial, out, by_hand=()):
+    """`by_hand`: what a person or a script did to help a comeback, one line each. With any the round
+    is shown and does not count."""
+    case = trial["case"]
+    prior = boot(rig)
+    build = provenance(rig)
+    before = rig.state()
+    ident = secrets.token_hex(16)
+    if target(rig) != bound:
+        raise ValueError("server changed")
+    w = rig.witness(out, trial["first"])
+    stopped = None
+    try:
+        # Keep the boundary in the caller's clock domain.
+        delay = trial["delay_ms"] / 1000
+        time.sleep(delay)
+        w.mark("boundary", dict(case=case, event_id=ident, seed=trial["seed"]))
+        diagnostic = None
+        if case == "restart":
+            diagnostic = rig.restart()
+        elif case == "panic":
+            if target(rig) != bound:
+                raise ValueError("server changed before dispatch")
+            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident) or rig.inspection
+        elif case in ("stopped", "cut"):
+            stopped = rig.stop_guest() if case == "stopped" else w.cut()
+            w.mark("silenced", dict(what="guest" if stopped else "connection", event_id=ident,
+                   server=int(rig.number)))
+            diagnostic = rig.inspection
+        elif case != "live":
+            raise ValueError("unsupported case")
+        result = w.check(diagnostic=diagnostic, recovery=case == "panic")
+        diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
+        now = target(rig)
+        after = rig.state(after=True)
+        steps = {e["step"]: e["data"] for e in w.steps}
+        if "panic" in steps:
+            excerpt(rig, w, steps["panic"]["console_from"])  # Did it crash once more since?
+        save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=SCHEMA,
+             event_id=ident, provenance=build, virtax=rig.version, before=before, after=after,
+             server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
+             server=int(rig.number), start_ns=w.start,
+             qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],
+             stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
+             disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
+        if now != bound:
+            raise ValueError("server changed")
+        return result["reason"], steps["stream"]["result"]
+    finally:
+        w.close()
+        if stopped:
+            rig.go_on(stopped)
+
+
+def observed(path, trial):
+    """Did the event of this trial reach the guest? Another question than what became of it."""
+    try:
+        return coverage(path, trial)
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError, OSError, Missing):
+        return False
+
+
+def coverage(path, trial):
+    r = Round(path)
+    judges.files(r)
+    judges.events(r)
+    meta, steps = r.meta, r.steps
+    found = report(path)
+    verdict, reason = found["verdict"], found["reasons"][0]
+    if (meta["trial"] != trial or r.events[-1]["step"] != "close" or r.events[-1]["data"] != r.result
+            or meta["by_hand"] != [] or meta["before"]["phase"] != "running"):
+        return False
+    # Up to the event everything has to be well, and what was said on the old connection is true.
+    # What a new connection found says what became of the guest. That is not asked here.
+    r.looked = []
+    for check in (judges.server, judges.same_guest, judges.numbers, judges.replies,
+                  judges.proofs, judges.word, judges.order):
+        check(r)
+    progress(r.probes[0][1], r.chains[0], written=r.chains[:1], cpus=steps["open"]["cpus"],
+             starts=steps["open"]["starts"])
+    if trial["case"] != "panic":
+        if (verdict, reason) != (trial["expected"], trial["reason"]) or "panic" in steps:
+            return False
+        # An orderly restart keeps the disk. So a loss after a crash comes from the crash and not from
+        # the way in which it is measured.
+        if trial["case"] == "restart" and "disk_lost_writes" in found["reasons"]:
+            return False
+    else:
+        if verdict not in ("PASS", "FAIL"):
+            return False
+        judges.crash(r)
+        judges.requests(r)
+    return reason != "guest_restarted" or started_anew(r, trial["case"], found["reasons"])
+
+
+def started_anew(r, case, reasons):
+    """The guest that answers now is another start of the same machine, with the same disk."""
+    first, new, meta = r.open, r.steps["inspection"], r.meta
+    # Probe the new start too, but never credit it as progress of the old one.
+    progress(new["devices"], new["challenge"], cpus=first["cpus"])
+    if (new["printed"] is not True or new["word_ok"] is not False or not BOOT.fullmatch(new["boot"])
+            or any(new[k] == first[k] for k in ("boot", "ram_hash", "shell_hash"))
+            or meta["before"] != meta["after"]):
+        return False
+    # An orderly restart keeps the disk's marker and is counted there. A crash of the server can take
+    # both back, see docs/LIMITS.md, but then the numbers that came later are gone too.
+    kept = first["disk"] == new["disk"] and meta["disk_survived"] is True
+    if (not kept and (case == "restart" or "disk_lost_writes" not in reasons)
+            or case == "restart" and new["starts"] != first["starts"] + 1):
+        return False
+    # A quiet socket gives no reset evidence. Only count the independent console and boot
+    # observations in that case, never infer a reset.
+    stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
+    waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
+              and (r.silence or 0) >= RECOVERY * 1000)
+    return stream == "original_connection_lost" or (
+        case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
+
+
+def rounds(rig, bound, trials, root, answers=None):
+    """Every trial that reached the guest counts. One that missed it ends the run."""
+    ok, answers = True, [] if answers is None else answers
+    for trial in trials:
+        out = root / f"{trial['round']}-{trial['case']}"
+        offset, stream, error = -1, None, None
+        try:
+            offset = int(rig.call("console", "--size", timeout=5))
+            with recovery():
+                _, stream = run_trial(rig, bound, trial, out)
+        except (Exception, KeyboardInterrupt) as e:
+            error = e
+        scan = rig.scan(out, offset)
+        found = report(out)
+        verdict, reason = found["verdict"], found["reasons"][0]
+        if scan == "INVALID":
+            verdict, reason = "INVALID", "server_fault"
+        elif error and verdict != "INVALID":
+            reason = type(error).__name__
+            verdict = "INCOMPLETE" if verdict == "PASS" else verdict
+        answers.append(verdict)
+        hit = not error and scan == "checked" and observed(out, trial)
+        rows, _ = read(out / "meta.json")
+        beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
+        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")})
+        save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
+             hits=int(hit), stream=stream, console_scan=scan))
+        if error:
+            raise error
+        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms"
+        print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
+        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
+        if not hit:
+            break
+        if reason in SILENT:
+            with recovery():
+                rig.revive()
+    return ok, answers
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--run", required=True)
+    p.add_argument("--rig", choices=["qemu", "metal"], required=True)
+    p.add_argument("--suite", choices=["A", "B", "D", "S", "all"], required=True)
+    p.add_argument("--rounds", required=True, type=int)
+    p.add_argument("--takeover", action="store_true",
+                   help="the server holds a second Linux of ours, so a crash has to be survived")
+    p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
+    args = p.parse_args()
+    cases, seeds = catalog()
+    if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= len(seeds):
+        p.error("run ID or rounds")
+    if args.rig != "qemu" or args.suite not in SUITES or not args.server:
+        print("INCOMPLETE: these controls require --rig qemu, --suite A or S and an explicit server")
+        return 2
+    root = Path("results") / args.run
+    root.mkdir(parents=True)
+    trials = list(schedule(cases, seeds, args.rounds, args.takeover, args.suite))
+    save(root / "cases.json", trials, "x")
+    rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
+    rig.takeover = args.takeover
+    answers = []
+    try:
+        with locked_server(rig) as bound, session(args.run) as owner:
+            with startup():
+                rig.create(owner)
+            ok, _ = rounds(rig, bound, trials, root, answers)
+    except (Exception, KeyboardInterrupt) as e:
+        save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__), "x")
+        print("INCOMPLETE", e if isinstance(e, NoImage) else type(e).__name__,
+              "check the session journal", flush=True)
+        return 2
+    finally:
+        save(root / "totals.json", totals(answers), "x")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,410 @@
+------------------------------- MODULE Doors -------------------------------
+(* One virtual machine in strict mode, its owner, and the two ways to take it.
+
+   Door 1: the server's own second Linux ("l2"). It exists only after the first
+   Linux ("old") has panicked. Door 2: a neighbour ("nb").
+   Three memories hold one lane per writer. A writer writes into its own lane
+   and then reads every lane of that memory, its own too. Two of three
+   memories are enough. No program answers for a memory.
+
+   A take-over has two votes and a fence between them:
+     Claim, WritePrep, LookPrep   preparation: a number, higher than all seen
+     Fence                        the receivers refuse every lower number
+     Restore                      read the winning state, put the disk there
+     WriteAcc, LookAcc            acceptance: the state under the new number
+   The owner then runs the machine. Publish writes a save, an answer leaves
+   (Release) only when its save lies in two memories.
+
+   A program that crashes or hangs is a program that takes no more steps, so
+   every search holds a crash and a hang at every point of every program.
+   A hang that ends is a program that goes on later. A server that loses its
+   power is its programs taking no more steps, and its memory lost. What needs
+   steps of its own: the panic that starts the second Linux, a lost memory, a
+   write that lands late.
+
+   Mode "keep" is the other kind of machine: no vote, no held answers, only
+   its own server takes it.
+
+   V names one broken rule. V = "ours" is the design. *)
+EXTENDS Naturals, Sequences, FiniteSets, TLC
+
+CONSTANTS Mem, MaxEpoch, MaxAns, Raw, MaxFail, MaxLate, Mode, V
+
+VARIABLES pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct,
+          lane, valid, fly, floor, disk, seen, img,
+          times, passed, chain, effects, restored, bad, fails, lates
+
+mems  == <<lane, valid, fly>>
+recv  == <<floor, disk, seen>>
+count == <<fails, lates>>
+vars  == <<pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct,
+           mems, recv, img, times, passed, chain, effects, restored, bad, count>>
+
+W   == {"old", "l2", "nb"}
+Con == {"l2", "nb"}
+Q   == IF V = "one-vote" THEN 1 ELSE 2
+
+(* A machine state is the list of its answers so far. Each entry is the owner
+   number under which that answer was made, so two branches never look alike. *)
+NoHead == [e |-> 0, s |-> <<>>, r |-> 0]
+NoLane == [b |-> 0, h |-> NoHead]
+NoDq   == [on |-> FALSE, s |-> <<>>]
+NoImg  == [k |-> "none", e |-> 0, s |-> <<>>, r |-> 0]
+NoBase == [e |-> 0, s |-> <<>>, r |-> 0, ram |-> <<>>, cpu |-> <<>>]
+Blank  == [m \in Mem |-> "-"]
+
+Pre(a, b) == Len(a) <= Len(b) /\ SubSeq(b, 1, Len(a)) = a
+(* owner number first, then how far the machine came, then how much was sent *)
+Newer(a, b) == \/ a.e > b.e
+               \/ a.e = b.e /\ Len(a.s) > Len(b.s)
+               \/ a.e = b.e /\ Len(a.s) = Len(b.s) /\ a.r > b.r
+Top(S) == CHOOSE h \in S : \A g \in S : ~Newer(g, h)
+OkCount(c) == Cardinality({m \in Mem : ph[c][m] = "ok"})
+MyHead(c) == [e |-> ep[c], s |-> sv[c].s, r |-> sv[c].r]
+NoNewer(c, m) == \A w \in W \ {c} : lane[m][w].b <= ep[c] /\ lane[m][w].h.e <= ep[c]
+
+(* Ghost: the agreed line of the machine and the owner number that last
+   moved it. A newer owner must go on from the whole agreed state. An older
+   owner may still finish a vote that was true before the newer one came, but
+   only for a state that the agreed line already holds. *)
+Agree(e, s) ==
+  IF e >= chain.e
+  THEN /\ chain' = [e |-> e, s |-> s]
+       /\ bad' = IF Pre(chain.s, s) THEN bad ELSE "an agreed save was dropped"
+  ELSE /\ chain' = chain
+       /\ bad' = IF Pre(s, chain.s) THEN bad ELSE "an old owner agreed a state off the agreed line"
+
+(* Ghost sets hold only what breaks their rule. To store every good effect
+   and every good start as well would make the same search many times larger
+   and say no more. *)
+Effect(e) == IF e = floor THEN effects ELSE effects \cup {[epoch |-> e, acceptedEpoch |-> floor]}
+Started(b, d) == IF b.ram = b.cpu /\ b.cpu = d THEN restored
+                 ELSE restored \cup {[ram |-> b.ram, cpu |-> b.cpu, disk |-> d]}
+(* a writer that gives up a claim forgets what it read *)
+Forget(c) == /\ hi' = [hi EXCEPT ![c] = NoHead] /\ bs' = [bs EXCEPT ![c] = NoBase]
+             /\ src' = [src EXCEPT ![c] = ""]
+
+Init ==
+  /\ pc = [c \in W |-> IF c = "old" THEN "run" ELSE IF c = "l2" THEN "off" ELSE "idle"]
+  /\ ep = [c \in W |-> 1] /\ st = [c \in W |-> <<>>] /\ rr = [c \in W |-> 0]
+  /\ xs = [c \in W |-> 0] /\ kn = [c \in W |-> 0] /\ be = [c \in W |-> 1]
+  /\ src = [c \in W |-> ""] /\ pb = [c \in W |-> FALSE]
+  /\ sv = [c \in W |-> [s |-> <<>>, r |-> 0]] /\ ph = [c \in W |-> Blank]
+  /\ hi = [c \in W |-> NoHead] /\ bs = [c \in W |-> NoBase] /\ dq = [c \in W |-> NoDq]
+  /\ direct = [c \in W |-> c = "old" /\ Mode = "keep"]
+  /\ lane = [m \in Mem |-> [w \in W |-> IF w = "old" THEN [b |-> 1, h |-> [e |-> 1, s |-> <<>>, r |-> 0]] ELSE NoLane]]
+  /\ valid = Mem /\ fly = {} /\ floor = 1 /\ disk = <<>> /\ seen = {}
+  /\ img = NoImg
+  /\ times = [k \in 1..MaxAns |-> 0] /\ passed = {} /\ chain = [e |-> 1, s |-> <<>>] /\ effects = {}
+  /\ restored = {} /\ bad = "" /\ fails = 0 /\ lates = 0
+
+(* ---- the machine runs: an answer is made, and a row goes to the disk ---- *)
+Step(c) ==
+  /\ pc[c] = "run" /\ Len(st[c]) < MaxAns /\ ~dq[c].on
+  /\ st' = [st EXCEPT ![c] = Append(@, ep[c])]
+  /\ dq' = [dq EXCEPT ![c] = [on |-> TRUE, s |-> Append(st[c], ep[c])]]
+  /\ UNCHANGED <<pc, ep, rr, xs, kn, be, src, pb, sv, ph, hi, bs, direct, mems, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* The write may land long after its sender stopped. The receiver compares the
+   owner number with its floor right before the write lands. *)
+DiskLand(c) ==
+  /\ dq[c].on
+  /\ dq' = [dq EXCEPT ![c] = NoDq]
+  /\ IF direct[c] \/ V = "no-floor" \/ ep[c] >= floor
+     THEN /\ disk' = dq[c].s
+          /\ effects' = Effect(ep[c])
+          /\ pc' = pc
+     ELSE /\ pc' = [pc EXCEPT ![c] = IF @ = "run" THEN "closed" ELSE @]
+          /\ UNCHANGED <<disk, effects>>
+  /\ UNCHANGED <<ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, direct, mems, floor, seen, img,
+                 times, passed, chain, restored, bad, count>>
+
+(* ---- Publish(epoch, save, digest): the owner writes a save, then looks ---- *)
+Publish(c) ==
+  /\ pc[c] = "run" /\ ~direct[c] /\ ~pb[c] /\ ~dq[c].on /\ Len(st[c]) > Len(sv[c].s)
+  /\ sv' = [sv EXCEPT ![c] = [s |-> st[c], r |-> rr[c]]]
+  /\ pb' = [pb EXCEPT ![c] = TRUE] /\ ph' = [ph EXCEPT ![c] = Blank]
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, hi, bs, dq, direct, mems, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+WritePub(c, m) ==
+  /\ pc[c] = "run" /\ pb[c] /\ ph[c][m] = "-" /\ m \in valid
+  /\ lane' = [lane EXCEPT ![m][c].h = MyHead(c)]
+  /\ ph' = [ph EXCEPT ![c][m] = "w"]
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, hi, bs, dq, direct, valid, fly, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* A higher number in any lane stops the owner: its output stays closed. *)
+LookPub(c, m) ==
+  /\ pc[c] = "run" /\ pb[c] /\ ph[c][m] = "w" /\ m \in valid
+  /\ LET ok == V = "no-look" \/ (lane[m][c].h = MyHead(c) /\ NoNewer(c, m)) IN
+     IF ~ok
+     THEN /\ pc' = [pc EXCEPT ![c] = "closed"] /\ pb' = [pb EXCEPT ![c] = FALSE]
+          /\ UNCHANGED <<kn, ph, chain, bad>>
+     ELSE IF OkCount(c) + 1 >= Q
+     THEN /\ pb' = [pb EXCEPT ![c] = FALSE] /\ kn' = [kn EXCEPT ![c] = Len(sv[c].s)]
+          /\ ph' = [ph EXCEPT ![c] = Blank] /\ pc' = pc
+          /\ Agree(ep[c], sv[c].s)
+     ELSE /\ ph' = [ph EXCEPT ![c][m] = "ok"] /\ UNCHANGED <<pc, pb, kn, chain, bad>>
+  /\ UNCHANGED <<ep, st, rr, xs, be, src, sv, hi, bs, dq, direct, mems, recv, img,
+                 times, passed, effects, restored, count>>
+
+(* ---- Release(epoch, save): one answer goes to the receiver ----
+   Each answer is an event with a number of its own, its place in the queue.
+   The receiver knows the places it passed on, across owner numbers, for the
+   answers that it can tell apart. Those in Raw it cannot tell apart.
+   The sender writes down that an answer left in a later step (Note). *)
+CanSend(c) ==
+  IF direct[c] THEN Len(st[c])
+  ELSE IF V = "early" /\ pb[c] /\ \E m \in Mem : ph[c][m] # "-" THEN Len(sv[c].s)
+  ELSE kn[c]
+Release(c) ==
+  /\ pc[c] = "run" /\ xs[c] = 0 /\ rr[c] < CanSend(c)
+  /\ LET k == rr[c] + 1
+         (* an answer without identity is sent again only by the owner that
+            made it and by the owner that took the machine from that one *)
+         skip == k \in Raw /\ ~direct[c] /\ V # "resend-all" /\ st[c][k] \notin {ep[c], be[c]}
+         pass == direct[c] \/ V = "no-floor" \/ ep[c] >= floor
+         dup  == ~direct[c] /\ k \notin Raw /\ k \in seen IN
+     IF skip
+     THEN /\ rr' = [rr EXCEPT ![c] = k] /\ UNCHANGED <<pc, xs, seen, times, passed, effects>>
+     ELSE IF ~pass
+     THEN /\ pc' = [pc EXCEPT ![c] = "closed"] /\ UNCHANGED <<rr, xs, seen, times, passed, effects>>
+     ELSE IF dup
+     THEN /\ xs' = [xs EXCEPT ![c] = 1] /\ UNCHANGED <<pc, rr, seen, times, passed, effects>>
+     ELSE /\ xs' = [xs EXCEPT ![c] = 1]
+          /\ times' = [times EXCEPT ![k] = @ + 1]
+          /\ passed' = passed \cup {[k |-> k, g |-> st[c][k]]}
+          /\ seen' = IF k \in Raw \/ direct[c] THEN seen ELSE seen \cup {k}
+          /\ effects' = Effect(ep[c])
+          /\ UNCHANGED <<pc, rr>>
+  /\ UNCHANGED <<ep, st, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, floor, disk, img,
+                 chain, restored, bad, count>>
+Note(c) ==
+  /\ pc[c] = "run" /\ xs[c] = 1
+  /\ rr' = [rr EXCEPT ![c] = @ + 1] /\ xs' = [xs EXCEPT ![c] = 0]
+  /\ UNCHANGED <<pc, ep, st, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* ---- Claim(machine, owner, boot, epoch): the preparation vote ----
+   There is one machine. The owner and its boot are the writer c: a program
+   that starts again is another writer. The number is any higher one. *)
+Claim(c, e) ==
+  /\ Mode = "strict" /\ c \in Con /\ pc[c] = "idle" /\ e \in (ep[c] + 1)..MaxEpoch
+  /\ ep' = [ep EXCEPT ![c] = e] /\ pc' = [pc EXCEPT ![c] = "prep"]
+  /\ ph' = [ph EXCEPT ![c] = Blank] /\ hi' = [hi EXCEPT ![c] = NoHead]
+  /\ UNCHANGED <<st, rr, xs, kn, be, src, pb, sv, bs, dq, direct, mems, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+WritePrep(c, m) ==
+  /\ pc[c] = "prep" /\ ph[c][m] = "-" /\ m \in valid
+  /\ lane' = [lane EXCEPT ![m][c].b = ep[c]]
+  /\ ph' = [ph EXCEPT ![c][m] = "w"]
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, hi, bs, dq, direct, valid, fly, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* The highest state in any lane of the memories it looked at is carried forward. *)
+LookPrep(c, m) ==
+  /\ pc[c] = "prep" /\ ph[c][m] = "w" /\ m \in valid
+  /\ LET ok  == lane[m][c].b = ep[c] /\ \A w \in W \ {c} : lane[m][w].b < ep[c] /\ lane[m][w].h.e < ep[c]
+         top == Top({lane[m][w].h : w \in W})
+         h2  == IF V = "no-carry" THEN (IF OkCount(c) = 0 THEN top ELSE hi[c])
+                ELSE IF Newer(top, hi[c]) THEN top ELSE hi[c] IN
+     IF ~ok
+     THEN /\ pc' = [pc EXCEPT ![c] = "idle"] /\ ph' = [ph EXCEPT ![c] = Blank]
+          /\ hi' = [hi EXCEPT ![c] = NoHead]
+     ELSE /\ hi' = [hi EXCEPT ![c] = h2]
+          /\ IF OkCount(c) + 1 >= Q
+             THEN pc' = [pc EXCEPT ![c] = "won"] /\ ph' = [ph EXCEPT ![c] = Blank]
+             ELSE pc' = pc /\ ph' = [ph EXCEPT ![c][m] = "ok"]
+  /\ UNCHANGED <<ep, st, rr, xs, kn, be, src, pb, sv, bs, dq, direct, mems, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* ---- Fence(epoch): the receivers refuse every lower number from now on ---- *)
+Fence(c) ==
+  /\ pc[c] = (IF V = "read-first" THEN "read" ELSE "won")
+  /\ IF floor > ep[c]
+     THEN pc' = [pc EXCEPT ![c] = "idle"] /\ Forget(c) /\ UNCHANGED <<floor, seen>>
+     ELSE /\ floor' = ep[c]
+          /\ seen' = IF V = "forgets" /\ ep[c] > floor THEN {} ELSE seen
+          /\ pc' = [pc EXCEPT ![c] = IF V = "read-first" THEN "acc" ELSE "fenced"]
+          /\ UNCHANGED <<hi, bs, src>>
+  /\ UNCHANGED <<ep, st, rr, xs, kn, be, pb, sv, ph, dq, direct, mems, disk, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* What becoming the owner does to a writer. b is the state it starts from. *)
+OpenAs(c, b, x, d) ==
+  /\ pc' = [pc EXCEPT ![c] = "run"] /\ st' = [st EXCEPT ![c] = b.s]
+  /\ rr' = [rr EXCEPT ![c] = b.r] /\ kn' = [kn EXCEPT ![c] = Len(b.s)]
+  /\ be' = [be EXCEPT ![c] = b.e] /\ sv' = [sv EXCEPT ![c] = [s |-> b.s, r |-> b.r]]
+  /\ pb' = [pb EXCEPT ![c] = FALSE] /\ ph' = [ph EXCEPT ![c] = Blank]
+  /\ Agree(ep[c], b.s)
+  /\ restored' = Started(b, d)
+  /\ hi' = [hi EXCEPT ![c] = NoHead] /\ bs' = [bs EXCEPT ![c] = NoBase] /\ src' = [src EXCEPT ![c] = x]
+  (* the second Linux runs the machine in the server's own memory: the record
+     of the crash instant does not stand for that memory any more *)
+  /\ img' = IF c = "l2" /\ img.k # "none" THEN [img EXCEPT !.k = "used"] ELSE img
+
+(* The crash instant can be read when its record is complete and no state
+   under a higher owner number was seen. A neighbour that cannot read it (the
+   card of that server was reset, the server lost its power) takes the save:
+   every search holds that choice, so it needs no step of its own. *)
+ImgOk == img.k = "ready" \/ (V = "no-record" /\ img.k = "taking")
+CanExact(c) == ImgOk /\ (V = "image-first" \/ img.e >= hi[c].e)
+
+(* ---- read the winning state, and put the disk there ---- *)
+Restore(c, x) ==
+  /\ pc[c] = (IF V = "read-first" THEN "won" ELSE "fenced")
+  /\ x = "exact" => CanExact(c)
+  /\ LET b == IF x = "exact"
+              THEN [e |-> img.e, s |-> img.s, r |-> img.r, cpu |-> img.s,
+                    ram |-> IF img.k = "taking" THEN Append(img.s, 0) ELSE img.s]
+              ELSE [e |-> hi[c].e, s |-> hi[c].s, r |-> hi[c].r, cpu |-> hi[c].s, ram |-> hi[c].s] IN
+     IF ~(V = "no-floor" \/ ep[c] >= floor)
+     THEN /\ pc' = [pc EXCEPT ![c] = "idle"] /\ Forget(c)
+          /\ UNCHANGED <<st, rr, kn, be, pb, sv, ph, disk, effects, chain, bad, restored, img>>
+     ELSE /\ disk' = b.s
+          /\ effects' = Effect(ep[c])
+          /\ IF V = "no-accept"
+             THEN OpenAs(c, b, x, b.s)
+             ELSE /\ pc' = [pc EXCEPT ![c] = IF V = "read-first" THEN "read" ELSE "acc"]
+                  /\ ph' = [ph EXCEPT ![c] = Blank] /\ hi' = [hi EXCEPT ![c] = NoHead]
+                  /\ bs' = [bs EXCEPT ![c] = b] /\ src' = [src EXCEPT ![c] = x]
+                  /\ UNCHANGED <<st, rr, kn, be, pb, sv, chain, bad, restored, img>>
+  /\ UNCHANGED <<ep, xs, dq, direct, mems, floor, seen, times, passed, count>>
+
+(* ---- the acceptance vote: the state under the new number, in two memories ---- *)
+AccHead(c) == [e |-> ep[c], s |-> bs[c].s, r |-> bs[c].r]
+WriteAcc(c, m) ==
+  /\ pc[c] = "acc" /\ ph[c][m] = "-" /\ m \in valid
+  /\ lane' = [lane EXCEPT ![m][c].h = AccHead(c)]
+  /\ ph' = [ph EXCEPT ![c][m] = "w"]
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, hi, bs, dq, direct, valid, fly, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+LookAcc(c, m) ==
+  /\ pc[c] = "acc" /\ ph[c][m] = "w" /\ m \in valid
+  /\ LET ok == lane[m][c] = [b |-> ep[c], h |-> AccHead(c)] /\ NoNewer(c, m) IN
+     IF ~ok
+     THEN /\ pc' = [pc EXCEPT ![c] = "idle"] /\ ph' = [ph EXCEPT ![c] = Blank] /\ Forget(c)
+          /\ UNCHANGED <<st, rr, kn, be, pb, sv, chain, bad, restored, img>>
+     ELSE IF OkCount(c) + 1 < Q
+     THEN /\ ph' = [ph EXCEPT ![c][m] = "ok"]
+          /\ UNCHANGED <<pc, st, rr, kn, be, pb, sv, hi, bs, src, chain, bad, restored, img>>
+     (* The start is the first effect: the receiver compares the number once
+        more when it opens the disk for the new owner. A writer whose second
+        vote ends late, after a higher number came, does not start a copy. *)
+     ELSE IF V \in {"no-recheck", "no-floor"} \/ ep[c] >= floor
+     THEN OpenAs(c, bs[c], src[c], disk)
+     ELSE /\ pc' = [pc EXCEPT ![c] = "idle"] /\ ph' = [ph EXCEPT ![c] = Blank] /\ Forget(c)
+          /\ UNCHANGED <<st, rr, kn, be, pb, sv, chain, bad, restored, img>>
+  /\ UNCHANGED <<ep, xs, dq, direct, mems, recv, times, passed, effects, count>>
+
+(* ---- the local door of a keep machine: no vote, no fence, no receiver ---- *)
+OpenLocal ==
+  /\ (Mode = "keep" \/ V = "local-start") /\ pc["l2"] = "idle" /\ img.k = "ready"
+  /\ pc' = [pc EXCEPT !["l2"] = "run"] /\ st' = [st EXCEPT !["l2"] = img.s]
+  /\ rr' = [rr EXCEPT !["l2"] = img.r] /\ ep' = [ep EXCEPT !["l2"] = img.e]
+  /\ be' = [be EXCEPT !["l2"] = img.e] /\ direct' = [direct EXCEPT !["l2"] = TRUE]
+  /\ src' = [src EXCEPT !["l2"] = "local"] /\ img' = [img EXCEPT !.k = "used"]
+  /\ UNCHANGED <<xs, kn, pb, sv, ph, hi, bs, dq, mems, recv,
+                 times, passed, chain, effects, restored, bad, count>>
+
+(* ---- faults ---- *)
+(* The first Linux dies and the second starts. The processors are caught at
+   once, the record that the instant is complete comes later, or never. *)
+Panic ==
+  /\ pc["old"] \in {"run", "closed"}
+  /\ pc' = [pc EXCEPT !["old"] = "dead", !["l2"] = "idle"]
+  /\ img' = [k |-> "taking", e |-> ep["old"], s |-> st["old"], r |-> rr["old"]]
+  /\ UNCHANGED <<ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, recv,
+                 times, passed, chain, effects, restored, bad, count>>
+Settle ==
+  /\ img.k = "taking" /\ img' = [img EXCEPT !.k = "ready"]
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, recv,
+                 times, passed, chain, effects, restored, bad, count>>
+(* A memory loses its power or its server starts again. It is empty then. In
+   the design it never counts again. The model lets any memory go at any time,
+   also while the programs of its server go on: more than can really happen. *)
+LoseMem(m) ==
+  /\ m \in valid /\ fails < MaxFail /\ fails' = fails + 1
+  /\ lane' = [lane EXCEPT ![m] = [w \in W |-> NoLane]]
+  /\ valid' = IF V = "empty-votes" THEN valid ELSE valid \ {m}
+  /\ fly' = {f \in fly : f.m # m}
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, recv, img,
+                 times, passed, chain, effects, restored, bad, lates>>
+(* A connection breaks while a write is on its way, and the writer goes on
+   over a new connection. In the design the new connection has a lane of its
+   own and readers take the newest of both, so the old write changes nothing
+   that is read: Land is empty by the way the model is written, not by search.
+   The broken version writes on into the same lane. *)
+Reconnect(c, m) ==
+  /\ pc[c] \notin {"off", "dead"} /\ lates < MaxLate /\ fly = {} /\ m \in valid
+  /\ fly' = {[m |-> m, w |-> c, rec |-> lane[m][c]]} /\ lates' = lates + 1
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, lane, valid, recv, img,
+                 times, passed, chain, effects, restored, bad, fails>>
+Land ==
+  /\ \E f \in fly :
+       /\ f.m \in valid
+       /\ lane' = IF V = "reused-lane" THEN [lane EXCEPT ![f.m][f.w] = f.rec] ELSE lane
+  /\ fly' = {}
+  /\ UNCHANGED <<pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, valid, recv, img,
+                 times, passed, chain, effects, restored, bad, count>>
+
+Next ==
+  \/ \E c \in W : Step(c) \/ DiskLand(c) \/ Publish(c) \/ Release(c) \/ Note(c)
+  \/ \E c \in W, m \in Mem : WritePub(c, m) \/ LookPub(c, m) \/ Reconnect(c, m)
+  \/ \E c \in Con, e \in 2..MaxEpoch : Claim(c, e)
+  \/ \E c \in Con, m \in Mem : WritePrep(c, m) \/ LookPrep(c, m) \/ WriteAcc(c, m) \/ LookAcc(c, m)
+  \/ \E c \in Con : Fence(c) \/ Restore(c, "save") \/ Restore(c, "exact")
+  \/ \E m \in Mem : LoseMem(m)
+  \/ OpenLocal \/ Panic \/ Settle \/ Land
+Spec == Init /\ [][Next]_vars
+
+(* ---- what must always hold ---- *)
+(* the copies that could have an effect outside right now *)
+Authorized == {c \in W : pc[c] = "run" /\ (direct[c] \/ ep[c] >= floor)}
+OneOwner == Cardinality(Authorized) <= 1
+(* every answer that left belongs to the agreed state: nothing that the
+   outside saw is ever taken back *)
+SafeAnswer == \A a \in passed : a.k <= Len(chain.s) /\ chain.s[a.k] = a.g
+Once == \A k \in (1..MaxAns) \ Raw : times[k] <= 1
+AtMostTwice == \A k \in Raw : times[k] <= 2
+NoLateEffect == \A e \in effects : e.epoch = e.acceptedEpoch
+Whole == \A s \in restored : s.ram = s.cpu /\ s.cpu = s.disk
+Kept == bad = ""
+
+(* for the keep machine *)
+KeepLocal == pc["nb"] = "idle"
+AllTwice == \A k \in 1..MaxAns : times[k] <= 2
+
+(* ---- states that must be reachable: each is checked as a rule that must break ---- *)
+NeverDoor1 == ~(pc["l2"] = "run" /\ ~direct["l2"])
+NeverDoor2 == pc["nb"] # "run"
+NeverDoor1Exact == ~(pc["l2"] = "run" /\ src["l2"] = "exact")
+NeverDoor2Exact == ~(pc["nb"] = "run" /\ src["nb"] = "exact")
+NeverBothInTurn == ~(pc["l2"] = "run" /\ pc["nb"] = "run")
+NeverOldRefused == ~(pc["old"] = "closed" /\ pc["nb"] = "run")
+NeverTie == ~(valid = Mem /\ pc["l2"] = "idle" /\ pc["nb"] = "idle" /\ ep["l2"] = MaxEpoch /\ ep["nb"] = MaxEpoch /\ floor = 1)
+NeverNoQuorum == ~(Cardinality(valid) < 2 /\ pc["l2"] = "idle" /\ pc["nb"] = "idle")
+(* a neighbour raised the floor against an owner that was not dead, and then
+   took no more steps: the machine stands still though no server crashed *)
+NeverStoppedHealthy == ~(pc["old"] = "closed" /\ pc["nb"] = "fenced" /\ pc["l2"] = "off")
+(* Not a rule either: a vote counts a memory that it read before that memory
+   was lost. So with two memories lost an owner can still end one vote. *)
+NeverAfterTwoLost ==
+  [][Cardinality(valid) < 2 => (chain' = chain /\ kn' = kn /\ \A c \in W : pc'[c] = "run" => pc[c] = "run")]_vars
+NeverLocal == pc["l2"] # "run"
+NeverTwiceRaw == \A k \in Raw : times[k] < 2
+NeverTwiceAny == \A k \in 1..MaxAns : times[k] < 2
+
+(* What a search tells states apart by. A writer that is dead, or was refused
+   for good, keeps only what can still happen to it: a write on its way, and
+   for the first Linux the state that a later panic catches. *)
+Seen(c) ==
+  IF pc[c] = "dead" \/ (pc[c] = "closed" /\ c # "old") THEN <<pc[c], ep[c], dq[c], direct[c]>>
+  ELSE IF pc[c] = "closed" THEN <<pc[c], ep[c], dq[c], direct[c], st[c], rr[c]>>
+  ELSE <<pc[c], ep[c], dq[c], direct[c], st[c], rr[c], xs[c], kn[c], be[c], src[c], pb[c], sv[c], ph[c], hi[c], bs[c]>>
+View == <<[c \in W |-> Seen(c)], mems, recv, img, times, passed, chain, effects, restored, bad, count>>
+Symm == Permutations(Mem)
+=============================================================================
