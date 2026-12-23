@@ -80,7 +80,7 @@
   :root {
     --look: var(--time-look-phone);
     --tilt: var(--time-tilt-phone);
-    --lens: 1100px;
+    --lens: max(1100px, 282 * var(--u));
     --u: 1vw;
     --pitch-u: 27.3;
     --w: calc(var(--u) * 19.6);
@@ -102,7 +102,7 @@
 
   :root:has(.stage[data-servers='1']) {
     --look: var(--time-look-phone);
-    --lens: 1100px;
+    --lens: max(1100px, 282 * var(--u));
     --pitch-u: 60;
     --round: 39;
     --w: calc(var(--u) * 44);
@@ -474,6 +474,11 @@ html:not(.js) .crash,
 
 /* A tablet, upright. */
 @media (min-width: 641px) and (max-width: 900px) and (orientation: portrait) {
+  /* The headline has one line here, and the servers get the room of the second one. */
+  :root {
+    --flat: 300px;
+  }
+
   :root {
     --type-number-size: 21;
   }

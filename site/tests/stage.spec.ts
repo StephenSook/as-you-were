@@ -217,6 +217,27 @@ test('the cracks and the words of the panic are in the picture, at their own pla
     }
 })
 
+test('the beam and the number keep clear of the edges of every screen', async ({ page }) => {
+  test.slow()
+  for (const path of ['/', '/?run=sample-one'])
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+      for (const what of ['.beam .front', '.beam .top', '.count']) {
+        // The digits themselves: their line is as wide as the beam.
+        const box = await page.locator(what).evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const { x, width } = (el.textContent ? range : el).getBoundingClientRect()
+          return { x, width }
+        })
+        expect.soft(box.x, `${path} at ${width}: ${what} on the left`).toBeGreaterThanOrEqual(width * 0.008)
+        expect.soft(box.x + box.width, `${path} at ${width}: ${what} on the right`).toBeLessThanOrEqual(width * 0.992)
+      }
+    }
+})
+
 // The words of the panic lie on the side of the fallen server. Its upper part is lit by the memory, and there they cannot be read.
 test('the words of the panic stay on their server and clear of the glow, on every screen', async ({ page }) => {
   await page.clock.install({ time: 0 })
