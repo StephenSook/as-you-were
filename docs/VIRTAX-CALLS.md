@@ -13,3 +13,4 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/vmm/src/vm/mod.rs`, `Prepared::restore`: a machine that comes back is not told, its processors' open accesses are carried out before one of them runs, each queue is called once, and a disk whose storage server is missing does not stop it.
 - `worker/vmm/src/vm/virtio/vhost_user.rs`, `VhostUserBlock::start`: the table of a kept machine's disk goes to the storage server with an answer asked for, before any queue. Without the answer a refusal would only be in the storage server's log, and requests could be made twice.
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
+- `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.

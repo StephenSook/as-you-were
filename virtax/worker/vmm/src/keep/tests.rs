@@ -193,6 +193,42 @@ fn a_machine_that_cannot_go_on_is_refused_by_name() {
     assert_eq!(why(refused(&|_| {}, After::Panic)), NOT_KEPT);
 }
 
+/// A machine whose processors nothing writes down in a crash is protected
+/// from the end of its vmm and not from that of the host's kernel. What the
+/// kernel before lacked is no reason in this one.
+#[test]
+fn processors_that_a_crash_loses_are_a_reason_after_a_crash_alone() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    let why = |keep: &Keep| {
+        let mut why = Vec::new();
+        keep.order(|order| why.clone_from(&order.unprotected));
+        why.retain(|known| known.why != NOT_KEPT);
+        why.iter()
+            .map(|known| (known.why.clone(), known.by_panic))
+            .collect::<Vec<_>>()
+    };
+    let null = [File::open("/dev/null").unwrap()];
+    keep.processors_in_a_crash(Path::new("/dev/null"), &null);
+    let other = std::io::Error::from_raw_os_error(libc::ENOTTY);
+    assert_eq!(
+        why(&keep),
+        [(format!("{NOT_WRITTEN}: processor 0: {other}"), true)]
+    );
+    keep.processors_in_a_crash(&directory.path().join("none"), &null);
+    assert_eq!(
+        why(&keep),
+        [(
+            format!("{NOT_WRITTEN}: the host module has no device for it"),
+            true
+        )]
+    );
+    let read = load(directory.path(), After::Vmm).unwrap();
+    assert_eq!(read.crash, 0);
+    let refused = load(directory.path(), After::Panic).unwrap_err();
+    assert!(refused.to_string().contains(NOT_WRITTEN), "{refused}");
+}
+
 /// Every write of a record is torn in turn, as a crash in it leaves it: what
 /// is read is the machine before the write or after it, never between.
 #[test]

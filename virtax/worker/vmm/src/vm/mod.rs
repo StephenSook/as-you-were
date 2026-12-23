@@ -11,6 +11,7 @@ pub mod vcpu;
 pub mod virtio;
 
 use std::fs::OpenOptions;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Context;
@@ -23,6 +24,7 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 use crate::assets::Mapping;
 use crate::fitting::{Fittings, Tap};
 use crate::keep::access::Word;
+use crate::keep::crash::CRASH;
 use crate::keep::{Keep, Part};
 use crate::proto::saved;
 use crate::storage::Storage;
@@ -1104,7 +1106,7 @@ impl Built {
             irqchip,
             room,
             giver,
-            keep: _,
+            keep,
             mut steps,
         } = self;
         giver.seal()?;
@@ -1116,6 +1118,9 @@ impl Built {
         }
         if matches!(wanted, Wanted::Pause) {
             maker.joins.hold();
+        }
+        if let Some(keep) = &keep {
+            keep.processors_in_a_crash(Path::new(CRASH), &vcpus);
         }
         gate.set(wanted);
         let processors = Processors::start(gate, vcpus, buses.clone(), endings)?;
