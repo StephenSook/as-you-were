@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The one program of the machine in tests/rounds/cpu.sh, run by its kernel straight from the machine's assets.
 // On every processor a program and a timer of their own count up, and the disk, the console and one connection each
 // have a number of their own. Every number lies in one page of memory: so it can be read out of a machine that stands
