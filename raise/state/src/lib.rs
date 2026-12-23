@@ -7,6 +7,7 @@ mod kernels;
 mod msrs;
 pub mod names;
 pub mod record;
+pub mod room;
 pub mod state;
 mod xsave;
 

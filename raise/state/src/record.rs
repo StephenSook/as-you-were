@@ -183,15 +183,34 @@ pub struct Record<'a> {
     raw: &'a [u8],
 }
 
+fn head(raw: &[u8]) -> Result<Head, String> {
+    let (head, _) = Head::read_from_prefix(raw).map_err(|_| "the record of the crash is too short")?;
+    if head.magic != MAGIC {
+        return Err("nothing in kept memory says what the machines' processors were doing".into());
+    }
+    if head.version != VERSION {
+        return Err(format!("the record of the crash has version {}, and not {VERSION}", head.version));
+    }
+    Ok(head)
+}
+
+/// How many bytes a record takes that begins with these.
+pub fn size(raw: &[u8]) -> Result<usize, String> {
+    let head = head(raw)?;
+    let table = |at: u64, count: u32, size: u32| at.checked_add(u64::from(count) * u64::from(size));
+    let ends = [
+        head.names.checked_add(head.names_size),
+        table(head.hosts, head.hosts_count, head.host_size),
+        table(head.machines, head.machines_count, head.machine_size),
+        table(head.processors, head.processors_count, head.processor_size),
+    ];
+    let end = ends.into_iter().collect::<Option<Vec<_>>>().and_then(|ends| ends.into_iter().max());
+    end.and_then(|end| usize::try_from(end).ok()).ok_or("the record of the crash has no end".into())
+}
+
 impl<'a> Record<'a> {
     pub fn read(raw: &'a [u8]) -> Result<Self, String> {
-        let (head, _) = Head::read_from_prefix(raw).map_err(|_| "the record of the crash is too short")?;
-        if head.magic != MAGIC {
-            return Err("nothing in kept memory says what the machines' processors were doing".into());
-        }
-        if head.version != VERSION {
-            return Err(format!("the record of the crash has version {}, and not {VERSION}", head.version));
-        }
+        let head = head(raw)?;
         match head.state {
             WHOLE | LOOK => {}
             1 => return Err("the kernel that crashed wrote nothing down about its machines".into()),
@@ -402,6 +421,13 @@ mod tests {
         put(&mut raw, offset_of!(Head, processor_size), 4096);
         raw[4096..].copy_from_slice(names.as_bytes());
         assert!(Record::read(&raw).is_ok());
+        assert_eq!(size(&raw[..size_of::<Head>()]), Ok(raw.len()));
+        let mut longer = raw.clone();
+        put(&mut longer, offset_of!(Head, processors_count), 3);
+        assert_eq!(size(&longer), Ok(raw.len() + 3 * 4096));
+        put(&mut longer, offset_of!(Head, processors) + 4, u32::MAX);
+        put(&mut longer, offset_of!(Head, processors), u32::MAX);
+        assert!(size(&longer).is_err_and(|why| why.contains("no end")));
         let refused = |at: usize, value: u32| {
             let mut raw = raw.clone();
             put(&mut raw, at, value);
