@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+# Three servers on a private bridge. The storage box stays up during a crash.
+#   cluster.sh up 3       install the release and read the same change on all controls
+#   cluster.sh down       stop all four computers, keeping their disks for the next run
+# Use a private AYW_STATE and an unused AYW_NET. Numbers 60 to 63 belong to this cluster.
+set -euo pipefail
+umask 077
+here=$(cd "$(dirname "$0")" && pwd)
+server=$here/server.sh
+say() { echo "cluster: $*" >&2; }
+# shellcheck source=/dev/null
+. "$here/common.sh"
+export AYW_NET=${AYW_NET:-160}
+export AYW_STATE=${AYW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/as-you-were}
+[[ $AYW_NET =~ ^[1-9][0-9]{0,2}$ ]] || die 'bad network number'
+(( AYW_NET <= 255 )) || die 'bad network number'
+own_folder "$AYW_STATE"
+work=$(whole "$AYW_STATE")/cluster-$AYW_NET
+own_folder "$work"
+exec 6>"$work/lock"
+flock -n 6 || die 'another cluster command is busy'
+subnet=192.168.$AYW_NET
+pool=nqn.2026-12.test.ayw:pool
+nguid=ab109dc8-2c73-48cc-ac10-04ee257ef320
+
+# Do not pass the cluster lock to a daemon.
+srv() { "$server" "$@" 6>&-; }
+helper() { srv ssh 63 "$@"; }
+parallel() {
+  local job=$1 tasks=() pid rc=0
+  shift
+  for n in "$@"; do "$job" "$n" < /dev/null & tasks+=("$!"); done
+  for pid in "${tasks[@]}"; do wait "$pid" || rc=$?; done
+  return "$rc"
+}
+
+stop_one() { srv down "$1"; }
+down() {
+  [ -f "$work/owner" ] || return 0
+  local rc=0
+  parallel stop_one 60 61 62 || rc=1
+  stop_one 63 || rc=1
+  return "$rc"
+}
+web='' starting='' port=''
+tidy() {
+  if [ -n "$web" ]; then kill "$web" 2>/dev/null || true; wait "$web" || true; fi
+  if [ -n "$starting" ]; then down; fi
+}
+trap tidy EXIT
+
+boot() {
+  local n=$1 mem=5120 tree=$work/files-$1
+  if [ "$n" = 63 ]; then
+    srv up 63 --virtax none --mem 1536 --cpus 2 --qemu "-drive file=$work/pool.img,if=virtio,format=raw,discard=unmap"
+    return
+  fi
+  if [ "$n" = 60 ]; then mem=2048; fi
+  mkdir -p "$tree/etc/netplan" "$tree/etc/sysctl.d"
+  # The main address carries the overlay. Each control listens on its own second address.
+  cat > "$tree/etc/netplan/60-cluster.yaml" <<NET
+network:
+  version: 2
+  ethernets:
+    outside:
+      addresses: [$subnet.$((n+60))/24]
+NET
+  echo 'net.ipv4.conf.all.rp_filter = 2' > "$tree/etc/sysctl.d/90-virtax.conf"
+  srv up "$n" --virtax none --mem "$mem" --cpus 2 --files "$tree"
+}
+
+storage() {
+  helper "bash -s -- $subnet.73 $pool $nguid" <<'SHELL'
+set -euo pipefail
+umask 077
+# The two earlier virtio disks are Ubuntu and its settings. Refuse any other layout.
+device=/dev/vdc
+test -b "$device"
+test "$(blockdev --getsize64 "$device")" = "$((192<<30))" || exit 1
+if findmnt -rn -S "$device"; then exit 1; fi
+if ! modinfo nvmet-tcp > /dev/null 2>&1; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get -qq update
+  apt-get -qq install --no-install-recommends "linux-modules-extra-$(uname -r)" > /dev/null
+fi
+modprobe nvmet-tcp
+cd /sys/kernel/config/nvmet
+ns=subsystems/$2/namespaces/1
+if [ ! -L "ports/1/subsystems/$2" ]; then
+  mkdir -p "$ns" ports/1
+  echo 1 > "subsystems/$2/attr_allow_any_host"
+  echo -n "$device" > "$ns/device_path"
+  echo "$3" > "$ns/device_nguid"
+  echo 1 > "$ns/enable"
+  echo tcp > ports/1/addr_trtype
+  echo ipv4 > ports/1/addr_adrfam
+  echo "$1" > ports/1/addr_traddr
+  echo 4420 > ports/1/addr_trsvcid
+  ln -s "$PWD/subsystems/$2" "ports/1/subsystems/$2"
+fi
+test "$(cat "$ns/enable")" = 1
+ss -Hltn | grep -F "$1:4420 "
+SHELL
+}
+
+spec() {
+  local i card
+  # Only this bridge leads back to a caller on the lab computer.
+  card=$(srv ssh 60 "ip -o -4 address show to $subnet.70/32" | awk '{print $2}')
+  [[ $card =~ ^[a-z0-9]+$ ]] || die 'no outside card'
+  cat <<TOML
+[release]
+url = "http://10.0.2.2:$port"
+version = "0.1.18"
+[cluster]
+name_servers = ["1.1.1.1"]
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["$subnet.70/32"]
+only = [{ from = 10000, to = 32000 }]
+[cluster.worker]
+outside = "$card"
+[cluster.worker.storage]
+local = "/var/lib/virtax/storage"
+[cluster.worker.storage.target]
+paths = ["$subnet.73:4420"]
+subsystem = "$pool"
+[cluster.worker.storage.pools.shared]
+nguid = "$nguid"
+TOML
+  for i in 1 2 3; do
+    cat <<TOML
+[[control]]
+name = "ctl-$i"
+ssh = "root@$subnet.$((69+i))"
+at = "$subnet.$((119+i))"
+TOML
+  done
+  for i in 2 3; do
+    cat <<TOML
+[[worker]]
+name = "worker-$i"
+ssh = "root@$subnet.$((69+i))"
+at = "$subnet.$((69+i))"
+[worker.storage.target]
+host_nqn = "nqn.2026-12.test.ayw:worker-$i"
+host_id = "7df855ad-03b3-4869-b16a-c504ca41161$i"
+TOML
+  done
+  cat <<TOML
+[[ingress]]
+name = "ingress-1"
+ssh = "root@$subnet.70"
+at = "$subnet.70"
+addresses = ["$subnet.70"]
+edge = ["$card"]
+TOML
+}
+
+install_cluster() {
+  local release=$1 n pub
+  # This key belongs to the helper only. The lab's login key never enters a guest.
+  pub=$(helper 'set -e; umask 077; mkdir -p cluster; test -f .ssh/id_ed25519 || ssh-keygen -q -N "" -t ed25519 -f .ssh/id_ed25519; cat .ssh/id_ed25519.pub')
+  for n in 60 61 62; do
+    # shellcheck disable=SC2016 # read by the guest
+    srv ssh "$n" 'read -r pub; grep -qxF "$pub" .ssh/authorized_keys || echo "$pub" >> .ssh/authorized_keys' <<< "$pub"
+  done
+  cat "$AYW_STATE"/ayw"$AYW_NET"-6[012]/known_hosts | helper 'umask 077; cat > .ssh/known_hosts'
+  serve "$release" "$work/http.log" 6>&- || die 'cannot serve the verified release'
+  spec | helper 'umask 077; cat > cluster/cluster.toml'
+  helper "bash -s -- http://10.0.2.2:$port $subnet.120" <<'SHELL'
+set -euo pipefail
+umask 077
+cd cluster
+url=$1/releases/0.1.18
+curl -fsS -o SHA256SUMS "$url/SHA256SUMS"
+for f in virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz; do
+  curl -fsS -o "$f" "$url/$f"
+  grep " $f$" SHA256SUMS | sha256sum --check --quiet
+done
+chmod 700 virtax-install-linux-x86_64
+tar xzf vx-linux-x86_64.tar.gz vx
+cat > /usr/local/bin/vx <<VX
+#!/bin/bash
+export VIRTAX_API=\${VIRTAX_API:-$2}
+VIRTAX_API_KEY=\$(cat /root/cluster/.virtax-state/api-key) exec /root/cluster/vx "\$@"
+VX
+chmod 700 /usr/local/bin/vx
+./vx version
+./virtax-install-linux-x86_64 up cluster.toml >install.txt 2>&1 || {
+  grep -Ei 'failed|refused|error:|missing|requires|cannot|not found' install.txt | cut -c1-240 >&2
+  exit 1
+}
+grep -E 'running preflight|already up to date|connected to control plane' install.txt
+SHELL
+}
+
+proof() {
+  helper "bash -s -- $subnet" <<'SHELL'
+set -euo pipefail
+umask 077
+cd cluster
+if [ ! -s proof ]; then
+  vx network create --name proof --json | jq -er .id > proof
+fi
+id=$(cat proof)
+for j in 120 121 122; do
+  end=$((SECONDS+60))
+  until VIRTAX_API=$1.$j timeout 5 vx network get "$id" --json | jq -e --arg id "$id" '.id == $id' >/dev/null; do
+    (( SECONDS < end )) || exit 1
+    sleep 1
+  done
+  echo "control $((j-119)) applied $id"
+done
+end=$((SECONDS+120))
+until timeout 5 vx node list --json > nodes && jq -e '
+  [.members[] | select(.health=="alive" and .membership=="serving") | .name] |
+  sort == ["ingress-1","worker-2","worker-3"]' nodes >/dev/null; do
+  (( SECONDS < end )) || { cat nodes; exit 1; }
+  sleep 1
+done
+vx node list
+SHELL
+}
+
+up() {
+  local release path
+  if [ ! -f "$work/owner" ]; then
+    [ ! -e "/sys/class/net/ayw$AYW_NET" ] || die 'network already in use'
+    for n in 60 61 62 63; do
+      [ ! -e "$AYW_STATE/ayw$AYW_NET-$n" ] && [ ! -e "/sys/class/net/ayw$AYW_NET-$n" ] || die "server $n already in use"
+    done
+    truncate -s 192G "$work/pool.img"
+    touch "$work/owner"
+  fi
+  [ "$(stat -c %s "$work/pool.img")" = "$((192<<30))" ] || die 'wrong pool size'
+  local cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
+  for path in "$cache" "$cache/virtax-0.1.18" "$cache/virtax-0.1.18/releases" "$cache/virtax-0.1.18/releases/0.1.18"; do
+    own_folder "$path"
+  done
+  release=$("$here/image.sh" virtax release)
+  starting=yes
+  # Installed workers open the shared pool before they accept logins.
+  boot 63
+  storage
+  parallel boot 60 61 62
+  for n in 61 62; do
+    srv ssh "$n" 'if test -f /etc/virtax/storage.toml; then systemctl is-active virtax-storage || journalctl -b -u virtax-storage --no-pager --grep "ERROR" -n 2; fi'
+  done
+  install_cluster "$release"
+  proof
+  starting=''
+}
+
+case "$*" in
+  'up 3') up ;;
+  down) down ;;
+  *) die 'use up 3 or down' ;;
+esac
