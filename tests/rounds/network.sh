@@ -18,6 +18,9 @@ left_out=''
 [ "${1:-}" != --leave-out ] || left_out=${2:?all or net}
 server=${SERVER:-$here/../qemu/server.sh}
 program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
+for file in "$server" "$program"; do
+  [ -f "$file" ] || { echo "$file is not there"; exit 2; }
+done
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
 # shellcheck source=/dev/null
