@@ -4,6 +4,7 @@ secrets
 history
 papers
 claims
+site
 rust
 zig
 module
