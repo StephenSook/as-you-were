@@ -35,6 +35,10 @@ for file in virtax-server-linux-x86_64.tar.gz manifest.json SHA256SUMS; do
 done
 takes 'the published release with the bytes put back' image virtax release
 
+cd "$dir"
+AYW_CACHE=cache says 'a cache that is not named from the root on' "$dir/cache/virtax-0.1.18" image virtax release
+cd "$here"
+
 # What was made.
 mkdir "$dir/ours"
 echo 'not a real program' > "$dir/ours/virtax-vmm"
@@ -42,7 +46,7 @@ takes 'our own build' image virtax "$dir/ours"
 takes 'our own build from the cache' image virtax "$dir/ours"
 cp -R "$dir/ours" "$dir/ours2"
 echo 'another one' > "$dir/ours2/virtax-worker"
-change "$(echo "$dir"/cache/virtax-ours-*/releases/0.1.18/virtax-server-linux-x86_64.tar.gz)"
+change "$(echo "$dir"/cache/virtax-ours-*/releases/*/virtax-server-linux-x86_64.tar.gz)"
 stops 'one byte changed in our own build' 'another hash' image virtax "$dir/ours"
 
 copy=$dir/cache/$(basename "$disk")
@@ -82,7 +86,7 @@ say() { echo "$*"; }
 . "$here/common.sh"
 web='' port=''
 cd "$served"
-serve "$served" "$dir/web.txt" || true
+serve . "$dir/web.txt" || true
 takes 'the served folder is handed out' curl -fsS -o /dev/null "http://127.0.0.1:${port:-1}/file.txt"
 if [ -z "$web" ] || ! kill "$web" 2> /dev/null; then no 'the server for the folder did not run'; else ok 'the server for the folder ran until it was stopped'; fi
 takes 'our own build, asked for from there' image virtax "$dir/ours2"
@@ -98,4 +102,4 @@ else
   no "Python without -I, $(grep -c . <<< "$open") of $(wc -l <<< "$calls"): $(head -1 <<< "${open#"$here"/}" | cut -c1-90)"
 fi
 
-finish selftest 20
+finish selftest 21

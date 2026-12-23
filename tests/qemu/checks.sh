@@ -8,7 +8,7 @@ no() { count=$((count + 1)); bad=$((bad + 1)); echo "FAIL  $1"; }
 takes() { # takes <what> <command...>: it has to end well
   local what=$1 said
   shift
-  if said=$("$@" 2>&1); then ok "$what"; else no "$what: $(tail -1 <<< "$said")"; fi
+  if said=$("$@" 2>&1); then ok "$what"; else no "$what: $(tail -5 <<< "$said")"; fi
 }
 stops() { # stops <what> <word in the reason> <command...>: it has to end with an error, and say why
   local what=$1 word=$2 said

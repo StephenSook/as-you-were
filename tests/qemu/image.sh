@@ -9,9 +9,11 @@
 #
 # What may lie in <folder>, as much of it as was changed (cargo's target/release fits as it is):
 #   virtax-control virtax-console virtax-worker virtax-vmm virtax-ingress      programs; the storage server is virtax-worker
-#   virtax-host-dkms_0.1.18_all.deb    the memory module, made by: image.sh module <folder>
+#   virtax-host-dkms_*_all.deb         the memory module, made by: image.sh module <folder>
 #   virtax-*.service                   units
 #   virtax-install vx                  the installer and the command line tool
+# It becomes a release of its own, with a version that is made from its bytes (0.1.18+ayw.<hash>). virtax's installer goes by
+# the version alone: a changed program under a version that is there already would be left out without a word.
 #
 # AYW_CACHE   where all of it is kept (default: ~/.cache/as-you-were). No keys are in it. It has to be ours alone.
 #
@@ -36,6 +38,7 @@ umask 022
 say() { printf 'image: %s\n' "$*" >&2; }
 # shellcheck source=/dev/null
 . "$here/common.sh"
+cache=$(whole "$cache")
 own_folder "$cache"
 
 same() { # same <file> <sha256> <name>
@@ -82,7 +85,8 @@ if [ -n "$ayw_disk" ]; then source ($ayw_disk)/args.cfg; fi
 MENU
 GRUB
 chmod 755 /etc/grub.d/01_ayw
-echo 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX \$ayw_args"' > /etc/default/grub.d/90-ayw.cfg
+# At the very end of the line, where Linux takes the last of two crashkernel=. The package kdump-tools adds one of its own.
+echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT \$ayw_args"' > /etc/default/grub.d/zz-ayw.cfg
 cat > /etc/initramfs-tools/scripts/local-bottom/ayw << 'EARLY'
 #!/bin/sh
 [ "$1" != prereqs ] || exit 0
@@ -173,8 +177,19 @@ release() {
   echo "$cache/virtax-$virtax"
 }
 
-own() { # own <folder>: the makers' release with our programs in the place of theirs
-  local from to work file name id deb files=()
+manifest() { # manifest <field> <value>: in the manifest of the present folder
+  python3 -I - "$@" << 'PY'
+import json, sys
+manifest = json.load(open("manifest.json"))
+if sys.argv[1] not in manifest:
+    sys.exit(f"the manifest has no field {sys.argv[1]}")
+manifest[sys.argv[1]] = sys.argv[2]
+json.dump(manifest, open("manifest.json", "w"), indent=2)
+PY
+}
+
+own() { # own <folder>: a release of our own, the makers' one with our programs in the place of theirs
+  local from to work file name id deb version files=()
   from=$(cd "$1" && pwd)
   for name in virtax-control virtax-console virtax-worker virtax-vmm virtax-ingress virtax-install vx; do
     [ ! -f "$from/$name" ] || files+=("$name")
@@ -185,14 +200,17 @@ own() { # own <folder>: the makers' release with our programs in the place of th
   [ "${#files[@]}" -gt 0 ] || die "nothing in $from belongs to virtax"
   work=$(mktemp -d "$cache/making.XXXXXX")
   (cd "$from" && sha256sum -- "${files[@]}") > "$work/ours.txt"
-  id=$(sha256sum < "$work/ours.txt" | cut -c1-12)
+  # Also how it is put together, which is this file: or a release of an earlier way of doing it would be taken.
+  id=$({ cat "$work/ours.txt"; declare -f own manifest; } | sha256sum | cut -c1-12)
   to=$cache/virtax-ours-$id
+  # virtax-install goes by the version alone: with the makers' number it says "already up to date" and leaves theirs there.
+  version=$virtax+ayw.$id
   if [ ! -d "$to" ]; then
     release > /dev/null
     say "putting ${files[*]} into virtax $virtax"
-    mkdir -p "$work/releases/$virtax" "$work/server" "$work/vx"
-    cp "$cache/virtax-$virtax/releases/$virtax/"* "$work/releases/$virtax/"
-    cd "$work/releases/$virtax"
+    mkdir -p "$work/releases/$version" "$work/server" "$work/vx"
+    cp "$cache/virtax-$virtax/releases/$virtax/"* "$work/releases/$version/"
+    cd "$work/releases/$version"
     tar -xzf virtax-server-linux-x86_64.tar.gz -C "$work/server"
     tar -xzf vx-linux-x86_64.tar.gz -C "$work/vx"
     for name in "${files[@]}"; do
@@ -201,21 +219,21 @@ own() { # own <folder>: the makers' release with our programs in the place of th
         virtax-install) install -m 755 "$from/virtax-install" virtax-install-linux-x86_64 ;;
         *.service) install -m 644 "$from/$name" "$work/server/systemd/$name" ;;
         *.deb)
-          [ "$name" = "virtax-host-dkms_${virtax}_all.deb" ] || die "$name: exactly one, and of version $virtax"
           need dpkg-deb dpkg
+          # The version of the package decides too, whether the module is built and loaded.
+          [ "$name" != "virtax-host-dkms_${virtax}_all.deb" ] || die "$name has the makers' version: make it with image.sh module"
+          [ "$(printf '%s\n' "${files[@]}" | grep -c '\.deb$')" = 1 ] || die "more than one package of the module in $from"
+          rm -- "virtax-host-dkms_${virtax}_all.deb"
           cp "$from/$name" "$name"
           # The installer looks up what the module was built from, and loads it only when that fits.
-          deb=$(dpkg-deb --fsys-tarfile "$name" | tar -xO "./usr/src/virtax-host-$virtax/source.sha256" | sha256sum | cut -d' ' -f1)
-          python3 -I - "$deb" << 'PY'
-import json, sys
-manifest = json.load(open("manifest.json"))
-manifest["host_module_source"] = sys.argv[1]
-json.dump(manifest, open("manifest.json", "w"), indent=2)
-PY
+          deb=$(dpkg-deb --fsys-tarfile "$name" | tar -xO --wildcards --no-wildcards-match-slash './usr/src/virtax-host-*/source.sha256' | sha256sum | cut -d' ' -f1)
+          manifest host_module_source "$deb"
+          manifest host_module_deb "$name"
           ;;
         *) install -m 755 "$from/$name" "$work/server/bin/$name" ;;
       esac
     done
+    manifest version "$version"
     tar -C "$work/server" -czf virtax-server-linux-x86_64.tar.gz .
     tar -C "$work/vx" -czf vx-linux-x86_64.tar.gz vx LICENSE LICENSES NOTICE
     sha256sum -- manifest.json virtax-* vx-* > SHA256SUMS
@@ -234,7 +252,7 @@ PY
 }
 
 module() { # module <folder>
-  local to repo
+  local to repo source version
   mkdir -p "$1"
   to=$(cd "$1" && pwd)
   need zig 'zig 0.17.1 from ziglang.org'; need rpmbuild rpm; need dpkg-deb dpkg; need git git
@@ -245,10 +263,15 @@ module() { # module <folder>
   git -C "$repo" add -A
   GIT_AUTHOR_DATE='2026-12-01T00:00:00Z' GIT_COMMITTER_DATE='2026-12-01T00:00:00Z' \
     git -C "$repo" -c user.name=ayw -c user.email=ayw@localhost -c core.hooksPath=/dev/null commit -q -m virtax
-  say "the module's source is $("$repo/release/build-host-dkms" "$virtax" "$repo/made")"
-  cp "$repo/made/virtax-host-dkms_${virtax}_all.deb" "$to/"
+  source=$("$repo/release/build-host-dkms" "$virtax" "$repo/once")
+  say "the module's source is $source"
+  # Another source is another version, or the installer would keep the module that is there.
+  version=$virtax+ayw.${source:0:12}
+  "$repo/release/build-host-dkms" "$version" "$repo/made" > /dev/null
+  find "$to" -maxdepth 1 -name 'virtax-host-dkms_*_all.deb' -delete
+  cp "$repo/made/virtax-host-dkms_${version}_all.deb" "$to/"
   rm -rf -- "$repo"
-  echo "$to/virtax-host-dkms_${virtax}_all.deb"
+  echo "$to/virtax-host-dkms_${version}_all.deb"
 }
 
 virtax() {
