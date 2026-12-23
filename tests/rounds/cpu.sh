@@ -153,9 +153,10 @@ round() { # round <kind> <number>
     > /dev/null 2>&1 < /dev/null || true
   back "$boot"
   kill "$far" 2> /dev/null || true
-  # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
+  # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
+  # profile of their own says nothing here. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
-    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
+    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
   printf '{"kind":"%s","processors":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
