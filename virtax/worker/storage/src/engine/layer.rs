@@ -3099,7 +3099,11 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                 if shared.is_stopped() || layer.is_removed() {
                     return;
                 }
-                if (log.held || shared.waits_for_word(&layer.name)) && !log.dropped {
+                if log.held || shared.waits_for_word(&layer.name) {
+                    // Its places are another server's by now, or can be.
+                    if log.dropped {
+                        return;
+                    }
                     if !log.quiet {
                         log.quiet = true;
                         layer.changed.notify_all();

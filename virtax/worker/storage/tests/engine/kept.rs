@@ -257,6 +257,37 @@ fn a_disk_whose_opening_was_refused_writes_nothing_into_the_pool() {
     second.ends();
 }
 
+/// It was served here since the crash, with writes that wait for the worker's
+/// word to go to the pool. The word is that another server has it, which
+/// writes on in the same places, and the worker orders it given up here.
+#[test]
+fn a_disk_given_up_after_a_crash_writes_nothing_into_its_old_places() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    let disk = first.engine.warm(&volume).expect("a volume warms");
+    disk.write(0, &pattern(1, 4096)).expect("a write");
+    assert!(first.engine.settle(Duration::from_secs(60)));
+    first.ends();
+
+    let second = Server::boots(&place, "b", Some("a"));
+    let disk = second.engine.warm(&volume).expect("served as it was kept");
+    disk.write(4096, &pattern(2, 4096)).expect("a write");
+    disk.flush().expect("a flush");
+    second.keep.worker_is_back().unwrap();
+    opened_by(&place, Some("worker-1"));
+    let before = place.pool_snapshot();
+    assert!(second.engine.agree(&volume).is_err(), "it is another's");
+    // As the orders do it.
+    disk.end_waiting();
+    drop(disk);
+    second.engine.give_up_volume(&volume).expect("given up");
+    thread::sleep(Duration::from_millis(1500));
+    assert!(place.pool_snapshot() == before, "the pool is written");
+    second.ends();
+}
+
 /// Zeroes the last `blocks` written of the log in `layer`.
 fn cut_log(layer: &Path, blocks: usize) {
     let path = layer.join("0");
