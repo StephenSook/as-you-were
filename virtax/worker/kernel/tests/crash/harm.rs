@@ -212,6 +212,11 @@ pub(crate) fn memory_fails_at_each_request() {
             "request {request}: {state}"
         );
         let asked = asked_for_memory();
+        // One made now has the kernel's own pages: nothing of it goes into the region.
+        assert!(!status(&control()).armed, "the region is not used");
+        let other = Machine::made(&control(), "other", 4, &[]);
+        other.write(1, "other", 1);
+        other.gone(&control());
         unload();
         let kept = Kept::open();
         let used = kept.is_used();
