@@ -7,6 +7,7 @@ use std::ops::RangeInclusive;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use raise_dead::{Dead, Memory};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use virtax_network_maps::{Config, PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names, place};
@@ -15,12 +16,16 @@ use crate::flows;
 use crate::ground;
 use crate::hash::{self, Map};
 use crate::nat;
-use crate::shape::Shape;
+use crate::shape::{Shape, Wanted};
 use crate::tables::{self, Pinned, Table};
 
 /// Where the ingress node of a single server pins its own network.
 pub const INGRESS_PINS: &str = "/sys/fs/bpf/virtax-ingress";
 const SETTINGS: &str = "/etc/virtax";
+const BOOT: &str = "/proc/sys/kernel/random/boot_id";
+/// The same number in the kernel's memory, as sixteen bytes.
+const BOOT_ID: &str = "sysctl_bootid";
+const WANTED: Wanted = Wanted { module: None, variables: &[BOOT_ID], members: &[] };
 pub(crate) const CARDS: &str = "/sys/class/net";
 pub(crate) const MOST_CONNECTIONS: &str = "/proc/sys/net/netfilter/nf_conntrack_max";
 pub(crate) const CONNECTION_ROWS: &str = "/proc/sys/net/netfilter/nf_conntrack_buckets";
@@ -36,6 +41,9 @@ const PUBLIC: [&str; 3] = [names::PUBLIC, names::FROM_WORKER, names::SEGMENTS];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Known {
+    /// The start of the server that this is about, and the how many-th list of that start it is.
+    pub boot: String,
+    pub number: u64,
     pub cards: Vec<Card>,
     /// The words after `virtax-ingress single-node up`.
     pub single_node: Vec<String>,
@@ -100,7 +108,7 @@ pub struct Tap {
 impl Known {
     /// Reads the network of the running server. What this cannot make again is an error, because a server with it
     /// would come back with less than it had.
-    pub fn take() -> Result<Self, String> {
+    pub fn now(kernel: Shape) -> Result<Self, String> {
         let single_node = words(&setting("single-node.env", "VIRTAX_SINGLE_NODE_ARGS")?);
         let outside = outside(&words(&setting("worker.env", "VIRTAX_WORKER_ARGS")?))?;
         let cards = cards()?;
@@ -129,6 +137,8 @@ impl Known {
         let mut worker = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
         worker.keep_only(&taps);
         Ok(Self {
+            boot: read(BOOT)?,
+            number: 0,
             settings: ground::settings(cards.iter().map(|card| card.name.as_str()))?,
             cards,
             namespace: flag(&single_node, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
@@ -143,13 +153,53 @@ impl Known {
             taps,
             ports: Table::read(Path::new(SINGLE_NODE_PIN_DIRECTORY), names::SINGLE_NODE_PORTS)?,
             connections: [number_in(MOST_CONNECTIONS)?, number_in(CONNECTION_ROWS)?],
-            kernel: Shape::take(&[&nat::WANTED[..], &[hash::WANTED, flows::WANTED]].concat())?,
+            kernel,
         })
+    }
+
+    /// What of `now` this list does not have, for a person to read.
+    pub fn lacks(&self, now: &Self) -> Vec<String> {
+        if self.boot != now.boot {
+            return vec!["the list of the network is of an earlier start of this server".to_owned()];
+        }
+        let mut found = Vec::new();
+        for tap in now.taps.iter().filter(|tap| !self.taps.contains(tap)) {
+            found
+                .push(format!("the machine at {} came after the last list, and its network is not in it", tap.address));
+        }
+        let had = self.ingress.entries_in(names::PUBLIC);
+        for (key, entry) in now.ingress.entries_in(names::PUBLIC) {
+            match had.iter().find(|(known, _)| known == key) {
+                Some((_, known)) if known == entry => {}
+                Some(_) => found.push(format!("the public port {} leads elsewhere since the last list", port(key))),
+                None => found.push(format!("the public port {} came after the last list", port(key))),
+            }
+        }
+        // Whatever else is another matter: a net that went away, a route, a setting.
+        if found.is_empty() && *self != (Self { number: self.number, ..now.clone() }) {
+            found.push("the network has changed since the last list".to_owned());
+        }
+        found
     }
 
     /// The ports that callers from outside can have been given.
     pub(crate) fn public_ports(&self) -> Result<Vec<RangeInclusive<u16>>, String> {
         spans(&self.single_node)
+    }
+
+    /// Refuses a list of another start than the one that crashed: machines and ports came and went since. `dead` is that
+    /// start's memory. Where it cannot be read, `told` counts, the boot id that whoever began this Linux knows.
+    pub fn is_of(&self, dead: Result<&Dead<impl Memory>, String>, told: Option<&str>) -> Result<(), String> {
+        let from_memory = dead.and_then(|dead| {
+            let mut bytes = [0; 16];
+            dead.read(self.kernel.address(BOOT_ID)?, &mut bytes).map(|()| written(bytes))
+        });
+        match (from_memory.ok(), told.filter(|told| !told.is_empty())) {
+            (Some(crashed), _) if crashed != self.boot => Err(crashed),
+            (None, Some(crashed)) if crashed != self.boot => Err(crashed.to_owned()),
+            _ => Ok(()),
+        }
+        .map_err(|crashed| format!("the list is of start {} of this server, and start {crashed} crashed", self.boot))
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
@@ -212,6 +262,10 @@ impl Node {
         }
     }
 
+    fn entries_in(&self, name: &str) -> &[(Vec<u8>, Vec<u8>)] {
+        self.tables.iter().find(|table| table.name == name).map_or(&[], |table| &table.entries)
+    }
+
     /// The addresses that are the keys of a table.
     pub(crate) fn addresses_in(&self, name: &str) -> Result<Vec<Ipv4Addr>, String> {
         let entries = self.tables.iter().filter(|table| table.name == name).flat_map(|table| &table.entries);
@@ -219,6 +273,21 @@ impl Node {
         found.sort();
         Ok(found)
     }
+}
+
+/// Where things lie in the memory of the kernel that runs now.
+pub fn kernel() -> Result<Shape, String> {
+    Shape::take(&[&nat::WANTED[..], &[hash::WANTED, flows::WANTED, WANTED]].concat())
+}
+
+/// Everything of virtax' tables that goes into the list, in a fraction of a millisecond.
+pub fn look() -> Result<Vec<Table>, String> {
+    let (worker, ingress) = (Path::new(PIN_DIRECTORY), Path::new(INGRESS_PINS));
+    let of = |pins, names: &[&str]| names.iter().map(|name| Table::read(pins, name)).collect::<Vec<_>>();
+    let mut found = of(worker, &[&STATE[..], &[names::TAPS, names::SCOPED_TAPS, names::FABRIC]].concat());
+    found.extend(of(ingress, &[&STATE[..], &PUBLIC].concat()));
+    found.extend(of(Path::new(SINGLE_NODE_PIN_DIRECTORY), &[names::SINGLE_NODE_PORTS]));
+    found.into_iter().collect()
 }
 
 /// These maps, if packets go through the ones that are pinned under their names. While virtax is replaced by another
@@ -250,9 +319,34 @@ fn number(bytes: &[u8]) -> Result<u32, String> {
     <[u8; 4]>::try_from(bytes).map(u32::from_ne_bytes).map_err(|_| format!("{bytes:?} is no number of a device"))
 }
 
+/// A boot id as Linux writes it.
+fn written(id: [u8; 16]) -> String {
+    let digits: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+    [&digits[..8], &digits[8..12], &digits[12..16], &digits[16..20], &digits[20..]].join("-")
+}
+
+/// The address, the port and the protocol that are the key of a public port.
+fn port(key: &[u8]) -> String {
+    match *key {
+        [a, b, c, d, high, low, protocol, _] => {
+            let protocol = match i32::from(protocol) {
+                libc::IPPROTO_TCP => "tcp".to_owned(),
+                libc::IPPROTO_UDP => "udp".to_owned(),
+                other => other.to_string(),
+            };
+            format!("{}:{}/{protocol}", Ipv4Addr::new(a, b, c, d), u16::from_be_bytes([high, low]))
+        }
+        _ => format!("{key:?}"),
+    }
+}
+
+fn read(path: &str) -> Result<String, String> {
+    fs::read_to_string(path).map(|text| text.trim().to_owned()).map_err(|error| format!("{path}: {error}"))
+}
+
 fn number_in(path: &str) -> Result<u32, String> {
-    let text = fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
-    text.trim().parse().map_err(|_| format!("{path}: {text:?} is no number"))
+    let text = read(path)?;
+    text.parse().map_err(|_| format!("{path}: {text:?} is no number"))
 }
 
 fn setting(file: &str, name: &str) -> Result<String, String> {
@@ -395,6 +489,86 @@ fn routes_of(text: &str, card: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ID: [u8; 16] =
+        [0x22, 0x72, 0xff, 0xb9, 0xc3, 0x10, 0x48, 0x1c, 0xae, 0x79, 0x45, 0xc2, 0x87, 0x55, 0x95, 0x61];
+
+    fn table(name: &str, entries: &[(&[u8], &[u8])]) -> Table {
+        let entries = entries.iter().map(|(key, value)| (key.to_vec(), value.to_vec())).collect();
+        Table { name: name.to_owned(), key: 8, value: 1, entries }
+    }
+
+    fn a_list(kernel: Shape) -> Known {
+        let here = Ipv4Addr::new(192, 0, 2, 7);
+        let node = |tables| Node {
+            addresses: "10.64.0.0/10".to_owned(),
+            gateway: here,
+            this: here,
+            underlay: here,
+            mtu: 1450,
+            name_servers: Vec::new(),
+            outside: None,
+            edges: Vec::new(),
+            tables,
+            flows: Vec::new(),
+        };
+        Known {
+            boot: written(ID),
+            number: 3,
+            cards: Vec::new(),
+            single_node: Vec::new(),
+            namespace: "vx-ingress".to_owned(),
+            worker: node(Vec::new()),
+            ingress: node(vec![table(names::PUBLIC, &[(&[192, 0, 2, 7, 0x78, 0xa8, 6, 0], &[1])])]),
+            taps: vec![Tap { name: "virtax-x1".to_owned(), address: Ipv4Addr::new(10, 64, 0, 2) }],
+            ports: table(names::SINGLE_NODE_PORTS, &[]),
+            settings: Vec::new(),
+            connections: [1, 1],
+            kernel,
+        }
+    }
+
+    #[test]
+    fn what_came_after_the_list_is_named() {
+        let list = a_list(Shape::of(&[], &[]));
+        assert_eq!(list.lacks(&Known { number: 0, ..list.clone() }), [""; 0]);
+        let mut now = list.clone();
+        now.taps.push(Tap { name: "virtax-x2".to_owned(), address: Ipv4Addr::new(10, 64, 0, 3) });
+        now.ingress.tables[0].entries =
+            vec![(vec![192, 0, 2, 7, 0x78, 0xa8, 6, 0], vec![2]), (vec![192, 0, 2, 7, 0x78, 0xa8, 17, 0], vec![1])];
+        let found = list.lacks(&now);
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(found[0].contains("10.64.0.3 came after"), "{found:?}");
+        assert!(found[1].contains("192.0.2.7:30888/tcp leads elsewhere"), "{found:?}");
+        assert!(found[2].contains("192.0.2.7:30888/udp came after"), "{found:?}");
+        // Less than before is a change as well.
+        assert_eq!(now.lacks(&list), ["the public port 192.0.2.7:30888/tcp leads elsewhere since the last list"]);
+        let gone = Known { taps: Vec::new(), ..list.clone() };
+        assert_eq!(list.lacks(&gone), ["the network has changed since the last list"]);
+        let earlier = Known { boot: "another".to_owned(), ..list.clone() };
+        assert_eq!(earlier.lacks(&list), ["the list of the network is of an earlier start of this server"]);
+    }
+
+    #[test]
+    fn only_the_list_of_the_start_that_crashed_is_taken() {
+        use raise_dead::made_up::{self, BEGINS, BUILD, SMALL, SMALL_AT, TOLD, pages};
+        let list = a_list(Shape::of(&[(BOOT_ID, SMALL + 8)], &[]));
+        assert_eq!(list.boot, "2272ffb9-c310-481c-ae79-45c287559561");
+        let pages = pages();
+        pages.write(SMALL_AT + 8, &ID);
+        let dead = || Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
+        // The memory itself counts more than what somebody was told.
+        assert_eq!(list.is_of(Ok(&dead()), Some("another")), Ok(()));
+        pages.write(SMALL_AT + 8, &[0; 16]);
+        let why = list.is_of(Ok(&dead()), Some(&list.boot)).expect_err("another start");
+        assert!(why.ends_with("and start 00000000-0000-0000-0000-000000000000 crashed"), "{why}");
+        let unread = || Err::<&Dead<&made_up::Pages>, _>("encrypted".to_owned());
+        assert_eq!(list.is_of(unread(), Some(&list.boot)), Ok(()));
+        assert!(list.is_of(unread(), Some("another")).is_err());
+        // Then nothing is known about it, and the answer of `put` says that no connection was found.
+        assert_eq!(list.is_of(unread(), None), Ok(()));
+        assert_eq!(list.is_of(unread(), Some("")), Ok(()));
+    }
 
     #[test]
     fn a_setting_is_read_as_the_unit_reads_it() {

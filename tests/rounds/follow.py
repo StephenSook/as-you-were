@@ -1,0 +1,195 @@
+"""Runs in the server for follow.sh. Each line is one check, and the last one counts them."""
+import json
+import os
+import random
+import re
+import signal
+import statistics
+import subprocess
+import sys
+import threading
+import time
+
+LIST = "/keep/raise/net.json"
+PROGRAM = "/usr/lib/raise/raise-net"
+CHECKS = 12
+checks = []
+
+
+def check(name, good, found):
+    checks.append(good)
+    print("ok   " if good else "FAIL ", name + ":", found, flush=True)
+
+
+def run(*command):
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def vx(*words):
+    done = run("vx", *words, "--json")
+    if done.returncode:
+        raise SystemExit(f"vx {' '.join(words)}: {done.stderr.strip()}")
+    return json.loads(done.stdout) if done.stdout.strip() else {}
+
+
+def read():
+    with open(LIST) as file:
+        return json.load(file)
+
+
+def ports():
+    """The public ports in the list, each as address:port/protocol."""
+    table = next(t for t in read()["ingress"]["tables"] if t["name"] == "VIRTAX_PUBLIC")
+    found = set()
+    for entry in table["entries"]:
+        key = bytes.fromhex(entry.split()[0])
+        protocol = {6: "tcp", 17: "udp"}[key[6]]
+        found.add(f"{'.'.join(map(str, key[:4]))}:{int.from_bytes(key[4:6], 'big')}/{protocol}")
+    return found
+
+
+def nets():
+    return {tap["name"] for tap in read()["taps"]}
+
+
+def taps():
+    """Those that virtax has now. It takes one away some seconds after its net."""
+    return set(os.listdir("/sys/fs/bpf/virtax-net/taps"))
+
+
+def until(there, most=10):
+    """How long it takes from now on, or None."""
+    start = time.monotonic()
+    while time.monotonic() - start < most:
+        if there():
+            return time.monotonic() - start
+        time.sleep(0.002)
+    return None
+
+
+def allocate(machine, net):
+    made = vx("port", "allocate", RANGE, "tcp", "--to", f"{machine}:{net}:8080")
+    return made["id"], f"{made['address']}:{made['port']}/tcp"
+
+
+def status():
+    done = run(PROGRAM, "status", LIST)
+    return done.returncode, done.stdout.strip()
+
+
+def told(name, times, after="vx was done"):
+    """Every one was seen, and how late the latest was."""
+    seen = [t for t in times if t is not None]
+    text = f"{len(seen)} of {len(times)}"
+    if seen:
+        text += f", {statistics.median(seen) * 1000:.0f} ms after {after} (median), {max(seen) * 1000:.0f} ms at most"
+    check(name, len(seen) == len(times), text)
+
+
+many = int(sys.argv[1])
+machine = next(m for m in vx("machine", "list")["machines"] if m["phase"] == "running")
+net = next(d for d in machine["shape"]["devices"] if d["kind"] == "net")
+machine, network, net = machine["id"], net["network"], net["name"]
+RANGE = vx("range", "list")["ranges"][0]["name"]
+
+run("rm", "-f", LIST)
+code, text = status()
+check("no list, no program", code == 1 and "no program follows" in text and "there is no list" in text, repr(text))
+run("systemctl", "start", "raise-net")
+check("the first list", until(lambda: status()[0] == 0) is not None, status())
+
+came, went = [], []
+for _ in range(many):
+    port, name = allocate(machine, net)
+    came.append(until(lambda: name in ports()))
+    vx("port", "release", port)
+    went.append(until(lambda: name not in ports()))
+told("new public ports in the list", came)
+told("public ports given back", went)
+
+came, went = [], []
+for _ in range(max(many // 4, 1)):
+    before = taps()
+    vx("machine", "plug", machine, "net", "more", network)
+    came.append(until(lambda: len(nets() - before) == 1))
+    vx("machine", "unplug", machine, "more")
+    gone = until(lambda: taps() == before) is not None
+    went.append(until(lambda: nets() == before) if gone else None)
+told("new nets of a machine in the list", came)
+told("nets taken away", went, "their tap was gone")
+
+
+# Nothing happens now. virtax counts the states of its cluster beside each net, and that number goes on by itself.
+def used():
+    return int(run("systemctl", "show", "-p", "CPUUsageNSec", "--value", "raise-net").stdout)
+
+
+number, before = read()["number"], used()
+time.sleep(30)
+lists = read()["number"] - number
+check("30 s without a change", lists <= 4, f"{lists} lists, {(used() - before) / 30e9:.2%} of a processor")
+
+# Without the program a new port is not in the list, and that has to be said with its name.
+run("systemctl", "stop", "raise-net")
+port, name = allocate(machine, net)
+named = until(lambda: f"{name} came after" in status()[1])
+code, text = status()
+check("a port while nobody looks", named is not None and code == 1 and "no program follows" in text, repr(text))
+run("systemctl", "start", "raise-net")
+check("and when somebody does again", until(lambda: status()[0] == 0) is not None, status())
+vx("port", "release", port)
+
+
+# Whole or not at all: the program is killed again and again while ports come and go, and a reader never finds half a list.
+def reader(file, reads, over):
+    while not over.is_set():
+        try:
+            with open(file) as opened:
+                json.load(opened)
+            reads["whole"] += 1
+        except (ValueError, FileNotFoundError):
+            reads["broken"] += 1
+
+
+def killer(kills, over):
+    while not over.is_set():
+        pid = int(run("systemctl", "show", "-p", "MainPID", "--value", "raise-net").stdout)
+        if pid:
+            os.kill(pid, signal.SIGKILL)
+            kills.add(pid)
+        time.sleep(random.uniform(0.6, 1.4))
+
+
+reads, kills, over = {"whole": 0, "broken": 0}, set(), threading.Event()
+threads = [threading.Thread(target=reader, args=(LIST, reads, over)), threading.Thread(target=killer, args=(kills, over))]
+for thread in threads:
+    thread.start()
+for _ in range(many):
+    vx("port", "release", allocate(machine, net)[0])
+    time.sleep(0.2)
+over.set()
+for thread in threads:
+    thread.join()
+check("killed while it writes", len(kills) >= 3 and reads["whole"] > 0 and not reads["broken"], f"{len(kills)} times, {reads}")
+check("it comes back by itself", until(lambda: status()[0] == 0) is not None, status())
+
+# The reader has to be able to find half a list: here the same text is written in place.
+with open(LIST) as file:
+    text = file.read()
+reads, over = {"whole": 0, "broken": 0}, threading.Event()
+thread = threading.Thread(target=reader, args=("/root/in-place.json", reads, over))
+thread.start()
+for _ in range(300):
+    with open("/root/in-place.json", "w") as file:
+        file.write(text[: len(text) // 2])
+        file.flush()
+        file.write(text[len(text) // 2:])
+over.set()
+thread.join()
+check("CONTROL, a list written in place", reads["broken"] > 0, f"{reads}")
+
+journal = run("journalctl", "-u", "raise-net", "-o", "cat", "--no-pager", "--since", "-10min").stdout
+print("reasons in the journal:", sorted(set(re.findall(r"NOT PROTECTED: .*", journal))))
+good = all(checks) and len(checks) == CHECKS
+print(f"{'PASS' if good else 'FAIL'} {sum(checks)} of {CHECKS} checks, {many} ports")
+sys.exit(0 if good else 1)

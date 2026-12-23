@@ -8,9 +8,17 @@ Read from the source (paths below `virtax/`) and from a running installation of 
 connection of its own to the outside. After a comeback, `objects.py compare` between "before the crash" and "after the
 comeback" is the check that nothing of this list is missing.
 
-One program puts all of it back: `raise-net put <file>`, with the file that `raise-net take <file>` wrote while the server
-was well. It ends with 0, or with 1 and one line that begins with the step that failed. `raise/net/image.sh` gathers what
-it needs in the small root of the second Linux.
+One program puts all of it back: `raise-net put <file>`. It ends with 0, or with 1 and one line that begins with the step
+that failed. `raise/net/image.sh` gathers what it needs in the small root of the second Linux. The file is the list of the
+network, which `raise-net follow <file>` keeps up to date while the server is well (`raise/net/raise-net.service`):
+
+- It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
+  are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s).
+- The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
+  number in that start. `put` refuses the list of another start than the one that crashed.
+- `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
+  list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
+  when everything is in the list. `raise-net take <file>` writes the list once, for a server where the unit does not run.
 
 "Settings" means that the object follows from files that outlive the crash. "Crash" means that its content is lost with the
 Linux and has to come from the kept memory.

@@ -22,13 +22,22 @@ Network after a crash:
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
   counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
-- A caller's connection through a public port that was given out after the last `raise-net take` is not put back: nothing
-  that is known says where it may lead.
+- A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
+  connections: nothing that is known says where they may lead. In the running server a new one was in the list 253 ms after
+  `vx` was done at the latest (`tests/rounds/follow.sh`, 20 ports and 5 nets, on a test server). While it is not,
+  `raise-net status` says `NOT PROTECTED` with its name. It looks twice, 400 ms apart, and tells what is missing both times.
+- A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before.
+- To keep the list takes about 1 % of one processor.
 - Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
   a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
   (`no_room`), and which ones they are is chance.
-- virtax' packet programs have tables of 537 MB together, for the worker and once more for the ingress node, and the second
-  Linux needs them as well. One with 1 GiB had 185 MB left after `raise-net put`, with nothing else in it.
+- virtax' packet programs have tables of 537 MB together, and the second Linux needs them as well. One with 1 GiB had
+  185 MB left after `raise-net put`, with nothing else in it. They are that large however few machines there are, because
+  the kernel takes the memory of such a table when it is made, for as many entries as it may ever have: 1,048,576 for the
+  connections of nodes (92 MB), and 262,144 each for the nets (25 MB), for three kinds of connections (23 MB each) and for
+  when a machine was last heard (21 MB). The worker has these and the ingress node has them once more, because each has a
+  network of its own; the ingress node also has a fourth kind of connections (23 MB). Smaller tables would not do: when
+  virtax starts, it takes over only tables of its own size, and makes the others anew without what was in them.
 - The programs, modules and settings in the image are those of the moment when it was made. After an update of virtax, of
   the kernel or of the server's cards the image has to be made again.
 - The dead Linux' memory has to be read before the second one takes any of it for itself. After that `raise-net put` still

@@ -224,7 +224,9 @@ impl Table {
     pub fn read(folder: &Path, name: &str) -> Result<Self, String> {
         let path = folder.join(name);
         let map = Pinned::open(&path)?;
-        let entries = map.entries().map_err(|error| format!("{}: {error}", path.display()))?;
+        let mut entries = map.entries().map_err(|error| format!("{}: {error}", path.display()))?;
+        // The kernel gives them in an order that changes when one is written again.
+        entries.sort();
         Ok(Self { name: name.to_owned(), key: map.key, value: map.value, entries })
     }
 

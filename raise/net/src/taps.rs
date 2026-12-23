@@ -66,6 +66,9 @@ impl Watch {
 /// was given away already is refused, and then the machines come back without those connections.
 pub fn put(known: &Known) -> Result<Done, String> {
     let mut watch = Watch::new("");
+    let dead = known.kernel.dead();
+    let dead = || dead.as_ref().map_err(String::clone);
+    watch.step("the right list", || known.is_of(dead(), std::env::var("RAISE_BOOT").ok().as_deref()))?;
     watch.step("modules", ground::prepare)?;
     watch.step("silence", || run("nft", &["-f", "-"], &silence(known)?))?;
     watch.step("cards named", || name(&known.cards))?;
@@ -79,8 +82,6 @@ pub fn put(known: &Known) -> Result<Done, String> {
         }
         nat::make_room(known)
     })?;
-    let dead = known.kernel.dead();
-    let dead = || dead.as_ref().map_err(String::clone);
     let opened = watch.step("connections of machines to the outside", || {
         nat::carry(dead()?, known, |from| known.taps.iter().any(|tap| tap.address == from))
     });
