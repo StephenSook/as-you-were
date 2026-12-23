@@ -12,6 +12,8 @@ publish.workspace = true
 control-go-on-anyway = []
 # It lets the cards write on.
 control-leave-cards = []
+# It goes over into the server's own system alone, and the programs that run stay behind in the image.
+control-move-root = []
 
 [dependencies]
 libc.workspace = true

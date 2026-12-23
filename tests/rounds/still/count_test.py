@@ -51,7 +51,21 @@ leave for the disks of boot b1
 """
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old=""):
+STEPS = ["start", "later", "reload", "reexec", "service-start", "service-restart", "service-stop"]
+GROUPS = [("placed", "/system.slice/still-monitors.service"), ("loose", "/init.scope")]
+MONITORS = "running\n" + "".join(
+    f"{step} {name} beats {10 + 10 * number} file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group {group}\n"
+    for number, step in enumerate(STEPS)
+    for name, group in GROUPS
+)
+ENDS = "".join(
+    f"look: monitor {name} ends by signal 15 after 90 beats, not opened: file 0 socket 0 kvm 0 tun 0 kept 0\n"
+    for name, _ in GROUPS
+)
+GONE = ENDS.replace("file 0 socket 0 kvm 0 tun 0 kept 0", "file 80 socket 80 kvm 80 tun 80 kept 80")
+
+
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors=""):
     """The word that count.py has for this round."""
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
@@ -62,6 +76,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old=""):
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
         (to / "old.txt").write_text(old)
+        (to / "monitors.txt").write_text(monitors)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -112,6 +127,29 @@ CASES += [("what is still in use", "as it has to be", ("old", PANIC + LOOK, WAKE
         ("disks of boot b1", "disks of boot b2"),
         ("old: whole", "NOTHING MAY BE GIVEN AWAY"),
     ]
+]
+
+
+def beside(kind="monitors", text=MONITORS, ends=ENDS):
+    return kind, PANIC + LOOK + OWN + ends, WAKE, "", "", "", text
+
+
+CASES += [("two monitors", "as it has to be", beside())] + [
+    (f"with: {other!r}", "WRONG", beside(text=MONITORS.replace(line, other)))
+    for line, other in [
+        ("reexec placed beats 40", "reexec placed beats 30"),
+        ("30 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0", "30 file 0 socket 0 kvm 0 tun 0 kept 0 signals 1"),
+        ("signals 0 group /system.slice/still-monitors.service\nlater", "signals 0 group /init.scope\nlater"),
+        ("service-stop placed beats 70", "service-stop placed is gone"),
+    ]
+] + [
+    ("monitors beside nothing", "INCOMPLETE", ("monitors", PANIC + LOOK + ENDS, WAKE, "", "", "", MONITORS)),
+    ("monitors that do not end", "WRONG", beside(ends="")),
+    ("a monitor without the tunnel once", "WRONG", beside(ends=ENDS.replace("tun 0", "tun 1", 1))),
+    ("the old change of root", "as it has to be", beside("CONTROL-monitors", ends=GONE)),
+    ("the old change of root that takes nothing away", "WRONG", beside("CONTROL-monitors")),
+    ("one that takes only one name away", "WRONG", beside("CONTROL-monitors", ends=GONE.replace("kvm 80", "kvm 0"))),
+    ("one where a name was never there", "WRONG", beside("CONTROL-monitors", ends=GONE.replace("tun 80", "tun 90"))),
 ]
 
 

@@ -104,6 +104,31 @@ PY
     echo "leave for the disks of boot $(cat /run/virtax/storage/raised)"
     dmesg | grep -i 'AMD-Vi' || true
     ;;
+  monitors) # how the two stand-ins for monitors are, while the server's own system does what it does every day
+    show() {
+      local name beats file socket kvm tun kept signals number
+      sleep 1
+      for name in placed loose; do
+        read -r beats file socket kvm tun kept signals number < "/run/still/$name" || { echo "$1 $name is gone"; continue; }
+        echo "$1 $name beats $((10#$beats)) file $((10#$file)) socket $((10#$socket)) kvm $((10#$kvm)) tun $((10#$tun))" \
+          "kept $((10#$kept)) signals $((10#$signals)) group $(sed -n 's/^0:://p' "/proc/$((10#$number))/cgroup" || true)"
+      done
+    }
+    systemctl is-system-running --wait || true
+    show start
+    show later
+    systemctl daemon-reload
+    show reload
+    systemctl daemon-reexec
+    show reexec
+    # The service whose group one of them is in, set as virtax sets its worker.
+    printf '[Service]\nExecStart=/bin/sleep infinity\nKillMode=process\n' > /run/systemd/system/still-monitors.service
+    systemctl daemon-reload
+    for what in start restart stop; do
+      systemctl "$what" still-monitors.service
+      show "service-$what"
+    done
+    ;;
   dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux
     systemctl unmask kdump-tools.service
     systemctl enable kdump-tools.service

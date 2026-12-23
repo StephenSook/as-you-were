@@ -9,18 +9,21 @@
  * whatever changes there was written by somebody else.
  *
  * /look.how can have it stay for some time after that, or have the server's own
- * system start.
+ * system start, with two stand-ins for the monitors of machines beside it.
  *
  * Its lines on the console are read by tests/rounds/still.sh.
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #include "plant.h"
@@ -75,6 +78,93 @@ static void put(const char *path, const char *text)
 		close(file);
 }
 
+static volatile sig_atomic_t signals, last;
+
+static void count_signal(int number)
+{
+	last = number;
+	signals++;
+}
+
+/* What the monitor of a machine opens by its name at any time. */
+enum { OWN_FILE, OWN_SOCKET, KVM, TUN, KEPT, NAMES };
+
+static int opens(const char *path, int how)
+{
+	int file = open(path, how | O_CLOEXEC);
+
+	if (file >= 0)
+		close(file);
+	return file >= 0;
+}
+
+static int reaches(int server, const struct sockaddr_un *name)
+{
+	int other = -1, client = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+
+	if (!connect(client, (const struct sockaddr *)name, sizeof(*name)))
+		other = accept(server, NULL, NULL);
+	close(client);
+	if (other >= 0)
+		close(other);
+	return other >= 0;
+}
+
+/*
+ * Runs on beside the server's own system, as the monitor of a machine has to.
+ * All the time it opens by name what a monitor does, and writes down how it is:
+ * beats, how often each name could not be opened, signals, its own number. Only
+ * the signal to end ends it.
+ */
+static void monitor(const char *name, const char *group)
+{
+	struct sockaddr_un socket_name = { .sun_family = AF_UNIX };
+	unsigned long failed[NAMES] = { 0 };
+	char path[96];
+	int server;
+
+	mkdir("/run/still", 0755);
+	if (fork())
+		return;
+	setsid();
+	for (int number = 1; number < NSIG; number++)
+		if (number != SIGSEGV && number != SIGBUS)
+			signal(number, count_signal);
+	if (group) {
+		snprintf(path, sizeof(path), "/sys/fs/cgroup/%s", group);
+		mkdir("/sys/fs/cgroup/system.slice", 0755);
+		mkdir(path, 0755);
+		strcat(path, "/cgroup.procs");
+		put(path, "0");
+	}
+	snprintf(path, sizeof(path), "/run/still/%s", name);
+	snprintf(socket_name.sun_path, sizeof(socket_name.sun_path), "/run/still/%s.sock", name);
+	server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	if (bind(server, (const struct sockaddr *)&socket_name, sizeof(socket_name)) || listen(server, 8))
+		printf("look: FAILED %s: %s\n", socket_name.sun_path, strerror(errno));
+	for (unsigned long beats = 1;; beats++) {
+		int file = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+
+		failed[OWN_FILE] += file < 0;
+		failed[OWN_SOCKET] += !reaches(server, &socket_name);
+		failed[KVM] += !opens("/dev/kvm", O_RDWR);
+		failed[TUN] += !opens("/dev/net/tun", O_RDWR);
+		failed[KEPT] += !opens("/keep/raise/wakes.jsonl", O_RDONLY);
+		if (file >= 0) {
+			dprintf(file, "%010lu %010lu %010lu %010lu %010lu %010lu %010d %010d\n", beats, failed[OWN_FILE],
+				failed[OWN_SOCKET], failed[KVM], failed[TUN], failed[KEPT], (int)signals, getpid());
+			close(file);
+		}
+		if (last == SIGTERM) {
+			printf("look: monitor %s ends by signal %d after %lu beats, not opened: file %lu socket %lu kvm %lu tun %lu kept %lu\n",
+			       name, (int)last, beats, failed[OWN_FILE], failed[OWN_SOCKET], failed[KVM], failed[TUN],
+			       failed[KEPT]);
+			_exit(0);
+		}
+		usleep(5000);
+	}
+}
+
 /*
  * Has the server's own system start: every card is found anew, because its
  * leave to use the bus is gone, and the root file system is mounted at /real.
@@ -110,13 +200,15 @@ int main(void)
 	char kind[8];
 	word *mine, beats;
 	char device[64] = "", leave[32] = "";
-	int stay = 0;
+	int stay = 0, monitors = 0;
 	FILE *how = fopen("/look.how", "r");
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	printf("look: the machines would go on now\n");
 	while (how && fscanf(how, "%7s", kind) == 1)
-		if (!strcmp(kind, "stay")    ? fscanf(how, "%d", &stay) != 1
+		if (!strcmp(kind, "monitor"))
+			monitors = 1;
+		else if (!strcmp(kind, "stay")    ? fscanf(how, "%d", &stay) != 1
 		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
 					     : fscanf(how, "%63s", device) != 1)
 			return 1;
@@ -170,6 +262,10 @@ int main(void)
 	for (int now = 10; now <= stay; now += 10) {
 		sleep(10);
 		printf("look: still here after %d s\n", now);
+	}
+	if (monitors) {
+		monitor("placed", "system.slice/still-monitors.service");
+		monitor("loose", NULL);
 	}
 	return *device ? real(device, leave) : 0;
 }

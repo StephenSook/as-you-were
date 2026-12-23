@@ -91,11 +91,15 @@ fn main() {
 
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
 fn begin(wake: &mut Wake) -> Result<(), String> {
+    sys::own_root()?;
     for (kind, to, options) in [
         ("devtmpfs", "/dev", "mode=0755"),
         ("proc", "/proc", ""),
         ("sysfs", "/sys", ""),
         ("tmpfs", "/run", "mode=0755"),
+        // With the words that systemd would use. A monitor belongs into a group before the server's own system starts:
+        // systemd takes along whatever it finds in none.
+        ("cgroup2", "/sys/fs/cgroup", "nsdelegate,memory_recursiveprot"),
     ] {
         fs::create_dir_all(to).map_err(|error| format!("{to}: {error}"))?;
         sys::mount(kind, to, kind, 0, options)?;

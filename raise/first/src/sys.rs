@@ -20,16 +20,45 @@ pub fn mount(from: &str, to: &str, kind: &str, flags: libc::c_ulong, options: &s
     if failed { Err(format!("{from} cannot be mounted on {to}: {}", io::Error::last_os_error())) } else { Ok(()) }
 }
 
-/// Goes over into the system that is mounted at `root` and takes the mounts at `along` with it. This program becomes
-/// that system's first one, so it only comes back from here with an error.
+/// Puts the image's files, as a mount of their own, over the root that the kernel gave this program. That first root
+/// can never be exchanged, and `switch` has to do so under the feet of programs that run.
+pub fn own_root() -> Result<(), String> {
+    const ASIDE: &str = "/image";
+    std::fs::create_dir_all(ASIDE).map_err(|error| format!("{ASIDE}: {error}"))?;
+    mount("/", ASIDE, "", libc::MS_BIND, "")?;
+    std::env::set_current_dir(ASIDE).map_err(|error| format!("{ASIDE}: {error}"))?;
+    mount(".", "/", "", libc::MS_MOVE, "")?;
+    std::os::unix::fs::chroot(".").map_err(|error| format!("{ASIDE} cannot be the root: {error}"))?;
+    std::env::set_current_dir("/").map_err(|error| format!("/: {error}"))
+}
+
+/// Goes over into the system that is mounted at `root` and takes the mounts at `along` with it. Every program that
+/// runs goes over too, so a monitor finds its files by the same names before and after. This program becomes that
+/// system's first one, so it only comes back from here with an error.
 pub fn switch(root: &str, along: &[&str], first: &str) -> String {
+    /// Set only in a control of tests/rounds/still.sh.
+    const ALONE: bool = cfg!(feature = "control-move-root");
     let go = || {
         for from in along {
-            mount(from, &format!("{root}{from}"), "", libc::MS_MOVE, "")?;
+            // Both roots have them until the old one is gone, so there is no moment without.
+            let how = if ALONE { libc::MS_MOVE } else { libc::MS_BIND | libc::MS_REC };
+            mount(from, &format!("{root}{from}"), "", how, "")?;
         }
         std::env::set_current_dir(root).map_err(|error| format!("{root}: {error}"))?;
-        mount(".", "/", "", libc::MS_MOVE, "")?;
-        std::os::unix::fs::chroot(".").map_err(|error| format!("{root} cannot be the root: {error}"))?;
+        if ALONE {
+            println!("raise-first: CONTROL BUILD: the programs that run stay behind in the image");
+            mount(".", "/", "", libc::MS_MOVE, "")?;
+            return std::os::unix::fs::chroot(".").map_err(|error| format!("{root} cannot be the root: {error}"));
+        }
+        // The old root lands on top of the new one, in the same place, and is taken off there.
+        // SAFETY: two strings that end with a zero.
+        if unsafe { libc::syscall(libc::SYS_pivot_root, c".".as_ptr(), c".".as_ptr()) } != 0 {
+            return Err(format!("{root} cannot be the root: {}", io::Error::last_os_error()));
+        }
+        // SAFETY: a string that ends with a zero.
+        if unsafe { libc::umount2(c".".as_ptr(), libc::MNT_DETACH) } != 0 {
+            return Err(format!("the image's root does not go away: {}", io::Error::last_os_error()));
+        }
         std::env::set_current_dir("/").map_err(|error| format!("/: {error}"))
     };
     match go() {
