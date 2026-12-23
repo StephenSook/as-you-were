@@ -504,6 +504,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/virtax-skips.txt"
   : > "$repo/tests/ci/left-out.txt"
   : > "$repo/tests/ci/alone.txt"
+  : > "$repo/tests/ci/as-root.txt"
 }
 
 workflow_group() {
@@ -647,6 +648,28 @@ suite_group() {
     bash "$suite" part worker-alone "$repo"
   want 0 '1 tests in this part' 'suite: and the thirds do not run them' bash "$suite" part worker-1 "$repo"
 
+  suite_base early
+  printf 'fn is_root() -> bool { std::env::var_os("PLANT").is_some() }\n#[test]\nfn quiet() {\n    if !is_root() {\n        return;\n    }\n    panic!("planted");\n}\n' \
+    >> "$repo/virtax/newplace/src/lib.rs"
+  local py=("$python" tests/ci/ignored.py check)
+  want 1 'returns early unless it is root' 'suite: a test that checks nothing unless root, and no list names it' \
+    bash -c 'cd "$1" && shift && "$@"' - "$repo" "${py[@]}"
+  printf 'planted-new\t--lib\tquiet\n' >> "$repo/tests/ci/as-root.txt"
+  want 0 - 'suite: the list names it' bash -c 'cd "$1" && shift && "$@"' - "$repo" "${py[@]}"
+  want 1 'planted' 'suite: a test named there runs as root' \
+    env AYW_ROOT_TESTS=1 AYW_SUDO='env PLANT=1' bash "$suite" part rest-3 "$repo"
+  want 0 '1 listed ignored tests not run' 'suite: without root it is counted as not run' \
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base tools
+  mkdir -p "$repo/virtax/fabric/src"
+  printf '[package]\nname = "virtax-fabric"\nedition = "2024"\n' > "$repo/virtax/fabric/Cargo.toml"
+  printf '#[test]\nfn a() {}\n' > "$repo/virtax/fabric/src/lib.rs"
+  sed -i 's/"newplace"]/"newplace", "fabric"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  want 1 'no-such-tool is not here' 'suite: a tool without which tests of fabric return at once' \
+    env AYW_FABRIC_TOOLS=no-such-tool bash "$suite" part net "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -664,7 +687,7 @@ suite_group() {
   printf 'virtax-network\tvirtax/worker/network/src/lib.rs\tgone\troot\tplanted\n' >> "$repo/tests/ci/virtax-ignored.txt"
   want 1 'did not run: gone' 'suite: a listed test that did not run' "${root[@]}" bash "$suite" part net "$repo"
 
-  suite_base silent
+  suite_base rootonly
   printf '#[test]\n#[ignore = "later"]\nfn quiet() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'out of date' 'suite: a new ignored test that the list does not name' \
     bash -c 'cd "$1" && "$2" tests/ci/ignored.py check' - "$repo" "$python"
@@ -858,7 +881,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=40
+    planned=45
     suite_group
     ;;
   workflow)

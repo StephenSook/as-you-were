@@ -35,6 +35,9 @@ left=$PWD/tests/ci/left-out.txt
 alone=$PWD/tests/ci/alone.txt
 [ -f "$alone" ] || stop 'a list beside virtax-ignored.txt is missing'
 left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
+as_root_file=$PWD/tests/ci/as-root.txt
+[ -f "$as_root_file" ] || stop 'a list beside virtax-ignored.txt is missing'
+rooted_rows() { grep -v -e '^#' -e '^$' "$as_root_file" || true; }
 alone_rows() { grep -v -e '^#' -e '^$' "$alone" || true; }
 # Neither of the two lists' tests runs beside the others of its crate.
 apart() { { left_rows; alone_rows; } | cut -f3; }
@@ -253,6 +256,25 @@ run_alone() { # run_alone <package>: its tests of alone.txt, one at a time
   done <<< "$(alone_rows)"
 }
 
+run_rooted() { # run_rooted <package>: its tests of as-root.txt, each as root by its name
+  local package words test program out sudo
+  out=$(mktemp)
+  read -r -a sudo <<< "${AYW_SUDO:-sudo -n}"
+  while IFS=$'\t' read -r package words test; do
+    [ "$package" = "$1" ] || continue
+    # shellcheck disable=SC2086 # two words name a program
+    program=$(programs --package "$package" $words)
+    [ "$(grep -c . <<< "$program")" = 1 ] || stop "suite $part: not one test program for $package $words"
+    if "${sudo[@]}" "$program" --exact "$test" > "$out" 2>&1 && grep -q '^test result: ok\. 1 passed' "$out"; then
+      echo "suite $part: run as root: $package $test: ok"
+    else
+      cat "$out"
+      echo "suite $part: run as root: $package $test: FAILED"
+      broke=1
+    fi
+  done <<< "$(rooted_rows)"
+}
+
 programs() { # programs <cargo test words...>: the test programs that these words build
   local built
   built=$(cargo test --locked "$@" --no-run --message-format=json) || stop "suite $part: does not build: $*"
@@ -356,6 +378,12 @@ for line in "${selected[@]}"; do
   else
     export TMPDIR=$first_tmp
   fi
+  # Tests of fabric return at once, and say ok, where one of these programs is missing.
+  if [ "$name" = virtax-fabric ]; then
+    for program in ${AYW_FABRIC_TOOLS:-unshare nsenter ip}; do
+      "$program" --version > /dev/null 2>&1 || stop "suite $part: $program is not here, and tests of $name return at once without it"
+    done
+  fi
   case $what in
     all)
       # A test may load a shared library that cargo test does not make, so such a crate is built first, as
@@ -408,10 +436,12 @@ for line in "${selected[@]}"; do
   # What the usual run of this part holds, run or ignored: over all parts the sum is every test there is.
   echo "suite $part: $(($(counted) - before)) tests of $name in this part"
   tests=$((tests + $(counted) - before))
+  rooted=$(rooted_rows | awk -F '\t' -v p="$name" '$1 == p' | wc -l)
   root=$(listed "$name" root)
   kvm=$(listed "$name" kvm)
   # A crate that runs in halves has no place for rows with root or /dev/kvm: say so, do not drop them.
   if [ "$what" != all ] && [ "$what" != root ]; then
+    [ "$rooted" = 0 ] || stop "suite $part: $name has tests in as-root.txt and runs in parts"
     # Only the worker has a part for its tests with root; another cut crate with such a test would lose it.
     [ "$root$kvm" = 00 ] || [ "$name" = virtax-worker ] ||
       stop "suite $part: $name has tests for root or /dev/kvm and runs in parts"
@@ -420,13 +450,14 @@ for line in "${selected[@]}"; do
   fi
   if [ "$what" = all ]; then not_run=$((not_run + $(listed "$name" 'not run'))); fi
   if [ "${AYW_ROOT_TESTS:-}" != 1 ]; then
-    not_run=$((not_run + root + kvm))
+    not_run=$((not_run + root + kvm + rooted))
     continue
   fi
   if [ "$root" -gt 0 ]; then
     root_rows "$name"
     if [ "$broke" = 0 ]; then seen_ok "$name" root; fi
   fi
+  if [ "$rooted" -gt 0 ]; then run_rooted "$name"; fi
   if [ "$kvm" -gt 0 ]; then
     kvm_rows "$name"
     seen_ok "$name" kvm
