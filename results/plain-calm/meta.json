@@ -1,0 +1,13 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "virtax": "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.",
+  "processor": "AMD EPYC 4345P 8-Core Processor",
+  "phase_after": "running",
+  "utc": "2026-12-23T18:23:35Z",
+  "tree": "8099d32bf3aca62ddd307230b3a308256bc364de",
+  "planted": 0,
+  "crash_ns": 57742518594723,
+  "value": "5a4ab95ca308dbb6942391d684b9a3e5",
+  "server_boot_before": "40d15e48-d392-4a5d-8150-63174e30ac45",
+  "server_boot_after": "40d15e48-d392-4a5d-8150-63174e30ac45"
+}
