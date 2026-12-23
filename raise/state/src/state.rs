@@ -104,6 +104,7 @@ pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
     whole.state.chips = Some(saved::Chips {
         clock: bytes(&clock),
         irqchips: vec![machine.old_chip(0)?, machine.old_chip(1)?, machine.io_chip()],
+        crashed_at: record.head.counter,
         ..Default::default()
     });
     record.names.all_found()?;

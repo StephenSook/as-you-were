@@ -183,6 +183,7 @@ pub fn restore_processor(
     vcpu: &VcpuFd,
     saved: &saved::Processor,
     host: &Host,
+    _crash: Option<&Crash>,
 ) -> anyhow::Result<()> {
     anyhow::ensure!(
         !saved.registers.is_empty(),
@@ -218,6 +219,7 @@ pub fn processor_as(
     _first: &saved::Processor,
     _id: u8,
     _count: u8,
+    _crash: Option<&Crash>,
 ) -> anyhow::Result<()> {
     Ok(())
 }
@@ -248,7 +250,22 @@ fn named(controller: saved::InterruptController) -> &'static str {
     }
 }
 
-pub fn restore_chips(_vm: &VmFd, irqchip: &Irqchip, saved: &saved::Chips) -> anyhow::Result<()> {
+/// A crash of the server under a machine. No arm64 machine comes back from one.
+#[derive(Debug)]
+pub enum Crash {}
+
+impl Crash {
+    pub fn of(_state: &saved::State, _vcpus: &[VcpuFd]) -> anyhow::Result<Option<Self>> {
+        Ok(None)
+    }
+}
+
+pub fn restore_chips(
+    _vm: &VmFd,
+    irqchip: &Irqchip,
+    saved: &saved::Chips,
+    _crash: Option<&Crash>,
+) -> anyhow::Result<()> {
     let was = saved.interrupt_controller();
     anyhow::ensure!(
         was == irqchip.controller(),

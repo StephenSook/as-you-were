@@ -5,6 +5,9 @@
 #[path = "../../../../virtax/worker/vmm/src/vm/arch/x86_64/cpu.rs"]
 pub mod cpu;
 #[rustfmt::skip]
+#[path = "../../../../virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs"]
+pub mod crashed;
+#[rustfmt::skip]
 #[path = "../../../../virtax/worker/vmm/src/vm/arch/x86_64/layout.rs"]
 pub mod layout;
 #[rustfmt::skip]

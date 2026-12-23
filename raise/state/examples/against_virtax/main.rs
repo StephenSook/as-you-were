@@ -441,7 +441,7 @@ impl Machine {
         let mut saved = self.save(host)?;
         for (vcpu, processor) in self.vcpus.iter().zip(&mut saved.processors) {
             scatter(random, processor)?;
-            virtax::state::restore_processor(vcpu, processor, host)?;
+            virtax::state::restore_processor(vcpu, processor, host, None)?;
         }
         for chip in &mut saved.chips.irqchips {
             let mut whole = kvm_irqchip::read_from_bytes(chip).map_err(|_| anyhow::anyhow!("a controller"))?;
@@ -467,7 +467,7 @@ impl Machine {
             }
             *chip = whole.as_bytes().to_vec();
         }
-        virtax::state::restore_chips(&self.vm, &Irqchip, &saved.chips)?;
+        virtax::state::restore_chips(&self.vm, &Irqchip, &saved.chips, None)?;
         Ok(())
     }
 }

@@ -8,6 +8,7 @@ use kvm_ioctls::{Cap, Kvm, VcpuFd, VmFd};
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 use super::cpu;
+use super::crashed::Crash;
 use super::shown::Shown;
 use crate::proto::saved;
 
@@ -176,7 +177,7 @@ pub fn save_processor(vcpu: &VcpuFd, host: &Host) -> anyhow::Result<saved::Proce
     })
 }
 
-fn entries(saved: &saved::Processor) -> anyhow::Result<Vec<kvm_cpuid_entry2>> {
+pub(super) fn entries(saved: &saved::Processor) -> anyhow::Result<Vec<kvm_cpuid_entry2>> {
     saved
         .cpuid
         .iter()
@@ -220,11 +221,15 @@ pub fn processor_as(
     first: &saved::Processor,
     id: u8,
     count: u8,
+    crash: Option<&Crash>,
 ) -> anyhow::Result<()> {
     vcpu.set_cpuid2(&placed_as(first, id, count)?)
         .context("this host does not take the machine's CPUID")?;
     count_as(vcpu, first)?;
     cpu::msrs(vcpu)?;
+    if let Some(crash) = crash {
+        crash.count_on(vcpu, first)?;
+    }
     cpu::local_interrupts(vcpu)
 }
 
@@ -259,6 +264,7 @@ pub fn restore_processor(
     vcpu: &VcpuFd,
     saved: &saved::Processor,
     host: &Host,
+    crash: Option<&Crash>,
 ) -> anyhow::Result<()> {
     let entries = entries(saved)?;
     check_features(&entries, &host.cpuid)?;
@@ -266,6 +272,10 @@ pub fn restore_processor(
     vcpu.set_cpuid2(&cpuid)
         .context("this host does not take the machine's CPUID")?;
     count_as(vcpu, saved)?;
+    // Before the MSRs: a timer that was due in the pause has to find that it is.
+    if let Some(crash) = crash {
+        crash.count_on(vcpu, saved)?;
+    }
     vcpu.set_mp_state(read(&saved.mp_state, "processor state")?)?;
     vcpu.set_regs(&read(&saved.regs, "registers")?)?;
     vcpu.set_sregs(&read(&saved.sregs, "special registers")?)?;
@@ -279,6 +289,7 @@ pub fn restore_processor(
     let mut msrs: Vec<_> = saved
         .msrs
         .iter()
+        .filter(|msr| crash.is_none() || msr.index != TSC)
         .map(|msr| kvm_msr_entry {
             index: msr.index,
             data: msr.data,
@@ -301,6 +312,17 @@ pub fn restore_processor(
         }
     }
     vcpu.set_vcpu_events(&read(&saved.events, "pending events")?)?;
+    if crash.is_some() {
+        // A kernel that knows KVM's clock is told that it stood, and takes
+        // the pause for none of its own faults. KVM refuses for one that does
+        // not know it.
+        match vcpu.kvmclock_ctrl() {
+            Err(error) if error.errno() != libc::EINVAL => {
+                return Err(error).context("cannot tell the machine that it stood");
+            }
+            _ => {}
+        }
+    }
     Ok(())
 }
 
@@ -322,6 +344,7 @@ pub fn save_chips(vm: &VmFd, _irqchip: &super::Irqchip) -> anyhow::Result<saved:
         irqchips,
         gic: Vec::new(),
         interrupt_controller: saved::InterruptController::GicV3.into(),
+        crashed_at: 0,
     })
 }
 
@@ -329,6 +352,7 @@ pub fn restore_chips(
     vm: &VmFd,
     _irqchip: &super::Irqchip,
     saved: &saved::Chips,
+    crash: Option<&Crash>,
 ) -> anyhow::Result<()> {
     anyhow::ensure!(
         saved.irqchips.len() == CHIPS.len(),
@@ -346,6 +370,9 @@ pub fn restore_chips(
     }
     let mut clock: kvm_clock_data = read(&saved.clock, "clock")?;
     clock.flags = 0;
+    if let Some(crash) = crash {
+        clock.clock = crash.clock(clock.clock);
+    }
     vm.set_clock(&clock)?;
     Ok(())
 }
@@ -503,8 +530,9 @@ mod tests {
         let restoring = made();
         let zero = restoring.create_vcpu(0).expect("processor 0");
         let one = restoring.create_vcpu(1).expect("processor 1");
-        restore_processor(&zero, &saved, &host).expect("processor 0 is restored");
-        processor_as(&one, &saved, 1, 2).expect("KVM takes processor 0's set for processor 1");
+        restore_processor(&zero, &saved, &host, None).expect("processor 0 is restored");
+        processor_as(&one, &saved, 1, 2, None)
+            .expect("KVM takes processor 0's set for processor 1");
 
         let given = one
             .get_cpuid2(KVM_MAX_CPUID_ENTRIES)
