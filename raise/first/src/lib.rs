@@ -2,6 +2,7 @@
 
 pub mod dead;
 pub mod devices;
+pub mod disks;
 pub mod iommu;
 pub mod order;
 pub mod processor;

@@ -20,6 +20,7 @@
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
 #                   what KVM offers to machines: the second Linux offers the very same
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
+#   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
@@ -41,7 +42,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
+kinds=(whole oops less deaf late stranger switches other disks watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
@@ -152,6 +153,11 @@ round() { # round <kind> <number>
   server ssh "$n" 'cat > /dev/null' < /dev/zero > /dev/null 2>&1 &
   flood=$!
   sleep 2
+  # A stand-in for the storage server, which writes there in which boot it runs.
+  case $kind in
+    old) on 'bash /root/still/server.sh kept this' ;;
+    disks) on 'bash /root/still/server.sh kept another-boot' ;;
+  esac
   if [ "$kind" = old ]; then
     on 'bash /root/still/server.sh table' > "$to/old.txt"
     # For the second Linux only: this one has its driver already.
@@ -179,6 +185,7 @@ round() { # round <kind> <number>
     "$kind" "$running" "$crash" "$deaf" "$boot" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
+    disks | old) on 'bash /root/still/server.sh kept' ;;
     switches) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
   esac

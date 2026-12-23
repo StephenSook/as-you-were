@@ -11,7 +11,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use raise_first::order::Order;
-use raise_first::{devices, processor, still, watchdogs};
+use raise_first::{devices, disks, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -61,7 +61,13 @@ fn main() {
     let wound = take_watchdogs();
     let kept = keep_disk();
     let same = same_processor(&mut wake);
-    wake.reasons.extend([begun, wound, kept.clone(), same].into_iter().filter_map(Result::err));
+    // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
+    let leave = if kept.is_ok() && !wake.boot.is_empty() {
+        disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot).map(drop)
+    } else {
+        Ok(())
+    };
+    wake.reasons.extend([begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
     wake.utc = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     wake.went_on = wake.reasons.is_empty() || ANYWAY;
     for reason in &wake.reasons {

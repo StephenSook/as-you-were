@@ -59,6 +59,10 @@ while True:
     sleep 1
     grep -H . /sys/class/watchdog/watchdog*/{identity,state,timeout}
     ;;
+  kept) # [<boot id>|this]: a folder for the disks of machines in /keep that is of that boot, or none any more
+    find /keep/storage -delete 2> /dev/null || true
+    [ $# -lt 2 ] || { mkdir -m 700 /keep/storage; echo "${2/#this/$(cat /proc/sys/kernel/random/boot_id)}" > /keep/storage/life; sync; }
+    ;;
   table) # where the IOMMU of this server finds its table of devices, read from its own register
     python3 -I - << 'PY'
 import mmap, struct
@@ -97,6 +101,7 @@ right = [struct.unpack_from("<512Q", area, at * 4096) == tuple(word(1007 - at, n
 print(f"area: {sum(right)} of {len(area) // 4096} pages as they were marked")
 PY
     ./raise read "$2" $((8 * 4096 + 1)) > past || true
+    echo "leave for the disks of boot $(cat /run/virtax/storage/raised)"
     dmesg | grep -i 'AMD-Vi' || true
     ;;
   dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux

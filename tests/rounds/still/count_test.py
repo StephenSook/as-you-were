@@ -27,6 +27,7 @@ STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": []}
 
 
+OTHER_BOOT = "the disks in /keep/storage were kept by boot another-boot, and boot b1 crashed"
 OLD = """table before the crash 0x1f000000
 card 0000:00:04.0 driver none
 bus after the first program: 0
@@ -46,6 +47,7 @@ old: whole
 bus after raise old: 0
 area: 8 of 8 pages as they were marked
 the dead Linux had nothing at 0xffffc90000008000
+leave for the disks of boot b1
 """
 
 
@@ -54,7 +56,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old=""):
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
-        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "processors": 4}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "processors": 4, "boot": "b1"}))
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
@@ -86,6 +88,8 @@ CASES = [
     ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
+    ("disks of another boot", "as it has to be", ("disks", PANIC, {**WAKE, "went_on": False, "reasons": [OTHER_BOOT]})),
+    ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]
 
@@ -105,6 +109,7 @@ CASES += [("what is still in use", "as it has to be", ("old", PANIC + LOOK, WAKE
         ("card 0000:00:04.0 (8086", "card 0000:00:05.0 (8086"),
         ("area: 8 of 8", "area: 7 of 8"),
         ("had nothing at", "had"),
+        ("disks of boot b1", "disks of boot b2"),
         ("old: whole", "NOTHING MAY BE GIVEN AWAY"),
     ]
 ]

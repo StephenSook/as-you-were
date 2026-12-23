@@ -101,6 +101,8 @@ def judge(folder):
     if kind == "old":
         text = (folder / "old.txt").read_text()
         missing = old_memory(text)
+        if f"leave for the disks of boot {meta['boot']}\n" not in text:
+            missing.append("the storage server has no leave to use what this boot kept")
         total = re.search(r"^\d+ areas with \d+ bytes$", text, re.M)
         seen += f", {total[0] if total else 'no areas'} still in use, {'; '.join(missing) or 'each as it has to be'}"
 
@@ -125,6 +127,8 @@ def judge(folder):
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "old": lambda: whole and not missing,
+        "disks": lambda: refused
+        and wake["reasons"] == [f"the disks in /keep/storage were kept by boot another-boot, and boot {meta['boot']} crashed"],
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
