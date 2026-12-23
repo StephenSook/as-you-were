@@ -104,6 +104,8 @@ jobs:
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: go version && gcc --version | head -n 1
       - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      # The worker is built with virtax's image library, which is in Go and may not download at its build.
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
       - run: python3 tests/ci/ignored.py check
       - run: bash tests/ci/rust.sh
       - run: bash tests/ci/selftest.sh rust

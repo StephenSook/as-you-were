@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# What virtax's worker does with its machines when it starts under another Linux than the one it ran in last. The worker is
+# real, and so are its monitors and four machines made with vx.
+#
+# THIS IS NOT A CRASH. The server's Linux goes on. The worker is killed, some monitors are killed, and for the worker the
+# boot id of the server is changed by laying a file over /proc/sys/kernel/random/boot_id. So a machine that "came back" here
+# is one whose monitor never ended. Nothing in this round shows that a machine survives the end of a Linux.
+#
+#   worker.sh run <n> <folder> <build>   one round on server n of tests/qemu/server.sh with our build (see image.sh), raw
+#                                        output into the new folder. The server's disk starts from the installed state.
+#   worker.sh check <folder>...          what the raw output of these rounds shows, counted again from the files
+#
+# Exit code: 0 all is as it has to be, 1 it is not, 2 a round is not complete, 3 the server died of the computer under it.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+server() { bash "$here/../qemu/server.sh" "$@"; }
+usage() { sed -n '3,/^set -/s/^# \{0,1\}//p' "$here/worker.sh" >&2; exit 2; }
+
+end() { # end <n> <folder> <from byte>: whatever happened, the server does not go on and what was seen is kept
+  local code=$? sums
+  trap - EXIT
+  if [ -n "${caller:-}" ]; then
+    kill "$caller" 2> /dev/null || true
+    wait "$caller" || true # so that its file is whole before it is counted
+  fi
+  server ssh "$1" 'journalctl -b -u virtax-worker -o short-monotonic --no-hostname' > "$2/worker.txt" 2> /dev/null || true
+  server down "$1" --hard || true
+  server faults "$1" --from "$3" > "$2/faults.txt" || true
+  [ "$code" = 0 ] || echo "the round broke off with $code" > "$2/broke_off.txt"
+  sums=$(cd "$2" && find . -type f -print0 | sort -z | xargs -0 sha256sum --)
+  printf '%s\n' "$sums" > "$2/SHA256SUMS"
+  code=0
+  check "$2" || code=$?
+  exit "$code"
+}
+
+run() {
+  local n=$1 out=$2 build=$3 files start address value machines at port tree
+  mkdir "$out"
+  # What this server has beyond virtax's own settings. It stays with the output.
+  files=$out/laid-over
+  mkdir -p "$files/etc/systemd/system/virtax-worker.service.d" "$files/etc/tmpfiles.d"
+  cat > "$files/etc/systemd/system/virtax-worker.service.d/90-machines.conf" << 'UNIT'
+[Service]
+Environment=VIRTAX_RAISED_MACHINES=/run/raised/worker VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_KEEP_MACHINES=/run/raised/kept
+UNIT
+  printf 'd %s 0700 root root\n' /run/raised /run/raised/worker /run/raised/kept /var/lib/virtax/raised > "$files/etc/tmpfiles.d/raised.conf"
+  server down "$n"
+  start=$(server console "$n" --size 2> /dev/null || echo 0)
+  # shellcheck disable=SC2064 # these very values
+  trap "end $n '$out' $start" EXIT
+  tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
+  [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
+  (cd "$build" && find . -maxdepth 1 -type f \( -name 'virtax-*' -o -name vx \) -print0 | sort -z | xargs -0 sha256sum --) > "$out/build.txt"
+  server up "$n" --fresh --virtax "$build" --files "$files"
+  address=$(server show "$n" | sed -n 's/^address=//p')
+
+  # Everything that is done in the server is in worker.py. It is not left there.
+  inside() { server ssh "$n" "python3 -I - $*" < "$here/worker.py"; }
+  look() { inside look "$machines" > "$out/$1.json"; }
+  server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
+  machines=$(inside make)
+  read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '${machines%%,*}:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
+  [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
+  value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+  python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
+  python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
+  caller=$!
+  look before
+  inside end "$machines" > "$out/end.json"     # the worker, three monitors, and the boot id for whoever reads it from now on
+  look after
+  inside again "$machines" > "$out/again.json" # the worker and the control start once more
+  look after-again
+  inside use "$machines" > "$out/use.json"     # a point of the one that went on; what a person does with two of the others
+  look at-the-end
+  kill "$caller" 2> /dev/null || true
+  wait "$caller" || true
+  caller=
+  jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" \
+    '{utc: $utc, tree: $tree, value: $value, machines: ($machines | split(","))}' > "$out/meta.json"
+}
+
+check() {
+  local folder worst=0 code
+  for folder in "$@"; do
+    code=0
+    if (cd "$folder" && sha256sum --check --quiet SHA256SUMS); then
+      python3 -I "$here/worker.py" check "$folder" || code=$?
+    else
+      echo "INCOMPLETE ${folder##*/}: a file was changed"
+      code=2
+    fi
+    [ "$code" -le "$worst" ] || worst=$code
+  done
+  return "$worst"
+}
+
+case ${1:-}:$# in
+  run:4) shift; run "$@" ;;
+  check:1) usage ;;
+  check:*) shift; check "$@" ;;
+  *) usage ;;
+esac
