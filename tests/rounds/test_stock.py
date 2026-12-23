@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+import stock
 from stock import assess
 
 
@@ -23,6 +24,61 @@ def test_confirmations_must_be_ordered():
     assert assess({"postgres": [2, 1]}, 2) == "FAIL"
     assert assess({"redis": [1, 1]}, 2) == "FAIL"
     assert assess({}, 0) != "PASS"
+
+
+class Reached(Exception):
+    """The test has seen what it wanted."""
+
+
+def test_no_client_ends_itself_before_the_round():
+    """Else a slow comeback looks like a connection that the crash broke."""
+    from session import ROUND
+    asked = []
+
+    class Client:
+        def __init__(self, stack, args):
+            asked.append(args)
+
+        def ask(self, *_):
+            raise Reached
+
+    class Database:
+        redis = ("localhost", "1")
+
+        def command(self, tool):
+            return [tool]
+
+    with pytest.MonkeyPatch.context() as patch, pytest.raises(Reached):
+        patch.setattr(stock, "Stream", Client)
+        stock.before(Database(), None, None, "x")
+    curl, = [args for args in asked if args[0] == "curl"]
+    assert "--max-time" not in curl or float(curl[curl.index("--max-time") + 1]) > ROUND
+
+
+@pytest.mark.parametrize("found,verdict", [
+    (dict(curl=0, redis_session=False, postgres_session=False, transaction=False), "FAIL"),
+    (dict(curl=2, redis_session=True, postgres_session=True, transaction=True), "INCOMPLETE")])
+def test_a_later_look_that_breaks_off(tmp_path, monkeypatch, found, verdict):
+    """The sessions were asked before it. What they showed stays, and a look that is missing is no
+    failure."""
+    def after(db, streams, name, readings):
+        readings.update(found)
+        raise TimeoutError("the database does not come")
+
+    class Server:
+        def call(self, *_, **__):
+            return "0"
+
+        def scan(self, *_):
+            return "checked"
+
+    for name, fake in dict(before=lambda *_: None, run_trial=lambda *_: None, after=after,
+                           observed=lambda *_: True, judge=lambda _: "FAIL").items():
+        monkeypatch.setattr(stock, name, fake)
+    with pytest.raises(TimeoutError):
+        stock.exercise(Server(), None, None, tmp_path / "round", dict(case="panic", expected="FAIL"))
+    said = json.loads((tmp_path / "round/clients.json").read_text())
+    assert (said["verdict"], said["clients"]) == (verdict, verdict)
 
 
 def test_stock_receipts():

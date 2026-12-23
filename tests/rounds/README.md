@@ -1,5 +1,13 @@
 # One round, and who decides about it
 
+To ask both judges about one folder yourself, from the root of the repository:
+
+    python3 tests/rounds/record.py results/witness-checks/1-panic
+
+It needs Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
+reasons. The folder can be one that was recorded (like this one) or a packed one (results/run-plain).
+It is only read.
+
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of
 the whole server (`panic`). Two more rounds have no crash and a guest that does not answer: all its
@@ -22,7 +30,7 @@ not measured, or its file missing or empty: INCOMPLETE with its name. No switch 
 | | What has to be shown | Checks | Names of a violation | Names of a gap |
 |---|---|---|---|---|
 | 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was. | `crash` `taken_over` | `server_crashed_again` `same_kernel` | `missing_crash` `missing_crash_record` `missing_second_linux` |
-| 2 | A request was on its way when the server stopped, and it was answered when the machine went on. The caller asked without a pause from the order to crash until another Linux was there. | `requests` | | `no_request_met_the_crash` `missing_crash_times` |
+| 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` | | `no_request_met_the_crash` `missing_crash_times` |
 | 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. | `numbers` `replies` `proofs` `word` `stream` `carried` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` | `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
 | 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
@@ -37,6 +45,8 @@ whole, of this form, from one server and one planned round, and in order? Their 
 `server_replaced` `server_restarted` `missing_meta` `missing_server` `missing_trial`
 `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` and
 `missing_` with the name of a file or check. A folder whose checksums do not fit is `wrong_checksum`.
+`recheck.go` alone reads packed folders only, and calls one without checksums `not_packed`. That is no
+sign of a change: `record.py` packs it.
 
 All checks run, in the order of the list `CHECKS`, and every violation is named: after a crash of a
 plain server `guest_restarted` and `disk_lost_writes` stand side by side. The one that is found
@@ -46,7 +56,7 @@ A PASS has two names, so that one is not taken for the other. `crash_survived`: 
 shown. `no_crash_continuous`: a `live` round, where nothing happened to the server and nothing is
 shown about a crash. `restart`, `stopped` and `cut` can never be PASS.
 
-Five things need a word more:
+Six things need a word more:
 
 - **Memory does not vouch for the disk.** After a takeover the guest's memory lives, and with it the
   copy that Linux keeps of each file. So the guest reads its file of numbers and its count of starts
@@ -64,6 +74,10 @@ Five things need a word more:
   nothing once a request has waited longer than 500 ms and past the last line of the old Linux.
   tests/rounds/recorded holds three real rounds of a caller that stopped at that line: one met no
   request and has to be INCOMPLETE, though all was well afterwards. The other two met one.
+- **The guest's own word has to be new.** The caller asks for it (`arm`) and the guest sends it 200 ms
+  later, 20 ms while the server crashes. In a round in which the guest speaks first one was asked for
+  before the event. A slow caller can begin to listen after that one was sent, and then it shows
+  nothing about the time after the event. So the caller always asks for one more afterwards.
 - **What a plain server loses is counted.** `confirmed` is how many numbers were answered to the caller
   in this round, and `on_disk` how many of them a new connection found on the guest's disk after the
   event. An orderly restart has to keep them all, or the round does not count (`hits` 0).
@@ -120,6 +134,9 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `kernel_changed` | The server answers with another boot ID. |
 | `kernel_changed.before` `kernel_changed.after` | Both boot IDs. |
 | `kernel_changed.server` `kernel_changed.event_id` | The server and the round. |
+| `unfinished` | A request got only a part of its answer, or one that is wrong in its form. Without this step nothing came, or the whole answer is in guest.jsonl. |
+| `unfinished.count` | The number of the request. |
+| `unfinished.from_caller` `unfinished.from_guest` | What was heard on the connection that the caller opened, and on the one that the guest opened. null: nothing. Of a line that broke off only its length is given. The guest's answer about the word is left out. |
 | `traffic_stopped` | The numbered requests around the crash ended: another Linux was there and answered one more of them, or the connections were lost. |
 | `traffic_stopped.reason` | `answered`, `new_start` if another start of the guest was found, or the kind of error. |
 | `stream` | How the two connections ended. |
@@ -232,7 +249,7 @@ there holds what the two judges say, see below.
 ## rounds.jsonl
 
 One line for each round of a series, written by `run.py`. The verdict.json of a run folder has the
-fields `reasons`, `confirmed`, `on_disk`, `waited_ms` and `silence_ms` too, and in place of `verdict` what each judge says:
+fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms` and `met_by` too, and in place of `verdict` what each judge says:
 `python` and `go`.
 
 | Field | Meaning |
@@ -246,6 +263,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms` and `silence_ms` too, and 
 | `hits` | 1: the event reached the guest, and the round counts. |
 | `stream` | How the two old connections ended. |
 | `waited_ms` | How long the request waited that met the crash, worked out by both judges from the times when it was sent and answered. Without an answer it waited until the connections were given up. Null: no crash, or nothing shows that one met it. |
+| `met_by` | What it was. `request`: numbers of the caller were on their way. `guest_line`: a line that the guest had been asked for before and sent by itself, and nothing of the caller was under way. The two are never counted as one. |
 | `silence_ms` | The same from the last answer before it: the whole time in which the caller heard nothing. The stop of the machine lies in it. |
 | `stage` `by_hand` | As in meta.json. |
 | `console_scan` | `checked`, or what the search for a server that died by itself said. |

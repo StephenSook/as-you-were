@@ -11,16 +11,18 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .judge import OUTCOMES, read, report
+    from .judge import OUTCOMES, SAID, read, report
     from .faults import catalog, schedule
+    from .run import observed
     from .witness import SILENT
 else:
-    from judge import OUTCOMES, read, report
+    from judge import OUTCOMES, SAID, read, report
     from faults import catalog, schedule
+    from run import observed
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
-SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")  # What the judges say besides the verdict.
+NEWER = {"waited_ms", "met_by"}  # The lines of the first recorded rounds do not have these.
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
 
@@ -102,6 +104,11 @@ def derived(path):
                             file=file, line=number))
     return {"events.jsonl": b"".join(map(line, visible)), "count.csv": csv.encode(),
             "cases.json": line([meta["trial"]])}
+
+
+def fits(row, said):
+    """Does the line of a round say what the judges say today?"""
+    return all(row[k] == said[k] for k in SAID if k in row or k not in NEWER)
 
 
 def go(checker, path):
@@ -205,18 +212,19 @@ def controls(root, checker):
             pack(base / name, dest, checker)
             said, = rows(dest / "verdict.json")
             answer = said["python"]
-            if (answer != row["verdict"] or any(row.get(k, said[k]) != said[k] for k in SAID)
-                    or not set(SAID) - {"waited_ms"} <= row.keys()  # The first rounds did not say it.
+            if (answer != row["verdict"] or not fits(row, said) or not observed(base / name, case)
                     or any(row[k] != v for k, v in case.items())
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):
                 raise ValueError("unsupported result " + name)
             commits.add(json.loads((dest / "meta.json").read_text())["commit"])
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[], confirmed=[], on_disk=[],
-                                                          disk_lost_writes=0))
+                                                          met_by=Counter(), disk_lost_writes=0))
             group["answers"].append(answer)
             group["confirmed"].append(said["confirmed"])
             group["on_disk"].append(said["on_disk"])
+            if said["met_by"]:
+                group["met_by"][said["met_by"]] += 1
             group["disk_lost_writes"] += "disk_lost_writes" in said["reasons"]
             group["lines"].append(i)
     for group in grouped.values():
@@ -257,10 +265,23 @@ def facts(root, checker, other=None, verify=False):
     print(f"facts: {len(found)} facts, as the result files say")
 
 
+def ask(folder, checker):
+    """Both judges on one folder, as it was recorded or packed. The folder stays as it is."""
+    if (folder / "SHA256SUMS").exists():
+        return replays(folder, checker)
+    with tempfile.TemporaryDirectory() as d:
+        pack(folder, Path(d) / "run-asked", checker)
+        return replays(Path(d) / "run-asked", checker)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("output", type=Path)
+    parser = argparse.ArgumentParser(description="Ask both judges about the folder of one round.")
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("output", type=Path, nargs="?", help="pack the round into this new folder too, named run-...")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
-        print(pack(args.source, args.output, build(Path(d) / "recheck")))
+        checker = build(Path(d) / "recheck")
+        if args.output:
+            pack(args.folder, args.output, checker)
+        for name, answer in zip(("judge.py", "recheck.go"), ask(args.output or args.folder, checker)):
+            print(json.dumps(dict(judge=name, **answer)))

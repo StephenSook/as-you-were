@@ -15,13 +15,13 @@ import time
 if __package__:
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
     from . import judge as judges
-    from .judge import SCHEMA, Round, read, report, totals
+    from .judge import SAID, SCHEMA, Round, read, report, totals
     from .virtax import NoImage, Rig, SERVER, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
     import judge as judges
-    from judge import SCHEMA, Round, read, report, totals
+    from judge import SAID, SCHEMA, Round, read, report, totals
     from virtax import NoImage, Rig, SERVER, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
@@ -229,7 +229,7 @@ def counted(rig, bound, trial, out, limit=recovery):
     hit = not error and scan == "checked" and observed(out, trial)
     rows, _ = read(out / "meta.json")
     beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
-    beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")})
+    beside.update({k: found[k] for k in SAID})
     return dict(**trial, **beside, verdict=verdict, observed=reason, hits=int(hit), stream=stream,
                 console_scan=scan), error
 
@@ -245,7 +245,7 @@ def rounds(rig, bound, trials, root, answers=None):
         save(root / "rounds.jsonl", row)
         if error:
             raise error
-        silent = "" if row["silence_ms"] is None else f"silent for {row['silence_ms']} ms"
+        silent = "" if row["silence_ms"] is None else f"silent for {row['silence_ms']} ms, met a {row['met_by']}"
         print(out.name, verdict, reason, silent, "hits", hit, flush=True)
         ok &= hit == 1 and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
