@@ -1,0 +1,70 @@
+name: models
+
+# Searches the two models again when one of them, or a script that runs them, changes.
+# It takes about a quarter of an hour, so it is no required check: see tests/ci/jobs.txt.
+on:
+  pull_request:
+    paths: ['models/**', '.github/workflows/models.yml']
+  push:
+    branches: [main]
+    paths: ['models/**', '.github/workflows/models.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: models-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Every search is in exactly one part, else a part could pass with nothing in it.
+      - run: bash models/parts.sh check
+      - id: list
+        run: echo "list=$(bash models/parts.sh json)" >> "$GITHUB_OUTPUT"
+
+  search:
+    needs: parts
+    runs-on: ubuntu-24.04
+    # A search that is cut off is INCOMPLETE and fails its part. This limit is only the last net.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.list) }}
+    name: ${{ matrix.part.script }} ${{ matrix.part.word }}
+    env:
+      WORKERS: 4
+      HEAP: 12g
+      SCRIPT: ${{ matrix.part.script }}
+      WORD: ${{ matrix.part.word }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          {
+            echo "TLA_JAR=$RUNNER_TEMP/tla2tools.jar"
+            echo "STATES=$RUNNER_TEMP/states"
+            echo "RESULT=$RUNNER_TEMP/result.txt"
+          } >> "$GITHUB_ENV"
+      # The model checker by its hash, from its makers. The scripts check the hash once more.
+      - run: |
+          . tests/ci/fetch.sh
+          fetch_any "$(sed -n 's/^JAR_SHA256=//p' models/lib.sh)" "$TLA_JAR" \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
+            https://nightly.tlapl.us/dist/tla2tools.jar
+      - run: echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: java -version
+      - run: bash "models/$SCRIPT.sh" "$WORD"
+      - if: always()
+        run: cat "$RESULT"
