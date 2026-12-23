@@ -10,6 +10,8 @@ StartLimitIntervalSec=0
 ExecStart=/usr/lib/raise/raise-net follow /keep/raise/net.json
 Restart=always
 RestartSec=200ms
+# The list says where things lie in the kernel's memory.
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

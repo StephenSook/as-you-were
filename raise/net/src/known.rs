@@ -4,6 +4,7 @@ use std::fs;
 use std::io::Write as _;
 use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -21,6 +22,8 @@ use crate::tables::{self, Pinned, Table};
 
 /// Where the ingress node of a single server pins its own network.
 pub const INGRESS_PINS: &str = "/sys/fs/bpf/virtax-ingress";
+/// The mode of every file about this server: for its owner alone.
+pub(crate) const OWNERS: u32 = 0o600;
 const SETTINGS: &str = "/etc/virtax";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 /// The same number in the kernel's memory, as sixteen bytes.
@@ -207,13 +210,19 @@ impl Known {
         serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
-    /// Whenever a crash comes, either the old file is there or the whole new one.
+    /// Whenever a crash comes, either the old file is there or the whole new one. Only the owner can read it: it says
+    /// where things lie in the kernel's memory.
     pub fn write(&self, path: &Path) -> Result<(), String> {
         let failed = |error: std::io::Error| format!("{}: {error}", path.display());
         let text = serde_json::to_string(self).map_err(|error| format!("{}: {error}", path.display()))?;
         let new = path.with_extension("new");
-        fs::write(&new, text).map_err(failed)?;
-        fs::File::open(&new).and_then(|file| file.sync_all()).map_err(failed)?;
+        // One that a crash left half written goes, with whatever mode it has.
+        match fs::remove_file(&new) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(failed(error)),
+            _ => {}
+        }
+        let mut file = fs::File::options().write(true).create_new(true).mode(OWNERS).open(&new).map_err(failed)?;
+        file.write_all(text.as_bytes()).and_then(|()| file.sync_all()).map_err(failed)?;
         fs::rename(&new, path).map_err(failed)?;
         let folder = path.parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or(Path::new("."));
         fs::File::open(folder).and_then(|folder| folder.sync_all()).map_err(failed)
@@ -526,6 +535,23 @@ mod tests {
             connections: [1, 1],
             kernel,
         }
+    }
+
+    #[test]
+    fn only_the_owner_can_read_the_list() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("raise-net-known-{}", std::process::id()));
+        fs::create_dir_all(&folder).expect("a folder");
+        let (file, new) = (folder.join("net.json"), folder.join("net.new"));
+        // What was left half written, for everybody to read.
+        fs::write(&new, "{").expect("a file");
+        fs::set_permissions(&new, fs::Permissions::from_mode(0o666)).expect("a mode");
+        let list = a_list(Shape::of(&[], &[]));
+        list.write(&file).expect("it is written");
+        assert_eq!(Known::read(&file), Ok(list));
+        assert_eq!(fs::metadata(&file).expect("it is there").permissions().mode() & 0o777, 0o600);
+        assert!(!new.exists());
+        fs::remove_dir_all(&folder).expect("the folder goes away");
     }
 
     #[test]

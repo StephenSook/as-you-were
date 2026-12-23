@@ -1,4 +1,5 @@
 """Runs in the server for follow.sh. Each line is one check, and the last one counts them."""
+import fcntl
 import json
 import os
 import random
@@ -11,8 +12,9 @@ import threading
 import time
 
 LIST = "/keep/raise/net.json"
+LOCK = "/keep/raise/net.lock"
 PROGRAM = "/usr/lib/raise/raise-net"
-CHECKS = 12
+CHECKS = 15
 checks = []
 
 
@@ -92,11 +94,21 @@ net = next(d for d in machine["shape"]["devices"] if d["kind"] == "net")
 machine, network, net = machine["id"], net["network"], net["name"]
 RANGE = vx("range", "list")["ranges"][0]["name"]
 
+# Files as an earlier build left them: everybody could read them.
+run("systemctl", "stop", "raise-net")
 run("rm", "-f", LIST)
+os.makedirs(os.path.dirname(LIST), exist_ok=True)
+open(LOCK, "a").close()
+os.chmod(LOCK, 0o644)
 code, text = status()
 check("no list, no program", code == 1 and "no program follows" in text and "there is no list" in text, repr(text))
 run("systemctl", "start", "raise-net")
 check("the first list", until(lambda: status()[0] == 0) is not None, status())
+modes = {path: oct(os.stat(path).st_mode & 0o777) for path in (LIST, LOCK)}
+check("only root can read it and what stands beside it", set(modes.values()) == {"0o600"}, modes)
+asked = run("setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", PROGRAM, "status", LIST)
+check("who may not read it is not told that all is well", asked.returncode == 1 and "NOT PROTECTED" in asked.stdout,
+      repr(asked.stdout.strip()))
 
 came, went = [], []
 for _ in range(many):
@@ -134,9 +146,13 @@ run("systemctl", "stop", "raise-net")
 port, name = allocate(machine, net)
 named = until(lambda: f"{name} came after" in status()[1])
 code, text = status()
-check("a port while nobody looks", named is not None and code == 1 and "no program follows" in text, repr(text))
+check("a port while the program is away", named is not None and code == 1 and "no program follows" in text, repr(text))
+with open(LOCK) as held:
+    fcntl.lockf(held, fcntl.LOCK_SH)
+    code, text = status()
+check("another one holds the file for reading", code == 1 and "no program follows" in text, repr(text))
 run("systemctl", "start", "raise-net")
-check("and when somebody does again", until(lambda: status()[0] == 0) is not None, status())
+check("and when it is back", until(lambda: status()[0] == 0) is not None, status())
 vx("port", "release", port)
 
 

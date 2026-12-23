@@ -18,7 +18,9 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   number in that start. `put` refuses the list of another start than the one that crashed.
 - `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
   list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
-  when everything is in the list. `raise-net take <file>` writes the list once, for a server where the unit does not run.
+  when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
+  the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
+  lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for a server where the unit does not run.
 
 "Settings" means that the object follows from files that outlive the crash. "Crash" means that its content is lost with the
 Linux and has to come from the kept memory.

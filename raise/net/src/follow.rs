@@ -6,6 +6,7 @@
 use std::convert::Infallible;
 use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{fs, io, thread};
@@ -45,7 +46,10 @@ impl Keeper {
                 _ => format!("{}: {error}", file.display()),
             });
         }
-        Ok(Self { file: file.to_owned(), _alone: alone, kernel: None })
+        match fs::set_permissions(file, fs::Permissions::from_mode(known::OWNERS)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", file.display())),
+            _ => Ok(Self { file: file.to_owned(), _alone: alone, kernel: None }),
+        }
     }
 
     /// Writes the list if it is not what the file says, and gives it then.
@@ -128,28 +132,47 @@ pub fn reasons(file: &Path) -> Vec<String> {
     found
 }
 
+/// Whether a program that may write the list is there. To ask makes nothing, and what cannot be asked is not kept.
 fn is_kept(file: &Path) -> Result<bool, String> {
-    let mut asked = whole(libc::F_WRLCK);
+    let beside = file.with_extension("lock");
+    let failed = |error: io::Error| format!("{}: {error}", beside.display());
+    let lock = match File::open(&beside) {
+        Ok(lock) => lock,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(failed(error)),
+    };
+    // Whoever can only read the file can lock it as well, but only for reading. Against such a question no lock stands
+    // but that of the one who writes.
+    let mut asked = whole(libc::F_RDLCK);
     // SAFETY: the file is open, and the kernel writes one such structure.
-    if unsafe { libc::fcntl(beside(file)?.as_raw_fd(), libc::F_OFD_GETLK, &raw mut asked) } != 0 {
-        return Err(format!("{}: {}", file.display(), io::Error::last_os_error()));
+    if unsafe { libc::fcntl(lock.as_raw_fd(), libc::F_OFD_GETLK, &raw mut asked) } != 0 {
+        return Err(failed(io::Error::last_os_error()));
     }
-    Ok(i32::from(asked.l_type) != libc::F_UNLCK)
+    Ok(i32::from(asked.l_type) == libc::F_WRLCK)
 }
 
 /// The list itself is exchanged each time, so what stands for the right to write it is a file beside it.
 fn beside(file: &Path) -> Result<File, String> {
     let beside = file.with_extension("lock");
     if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(folder)
+            .map_err(|error| format!("{}: {error}", folder.display()))?;
     }
-    File::options()
+    let failed = |error: io::Error| format!("{}: {error}", beside.display());
+    let lock = File::options()
         .create(true)
         .truncate(false)
         .write(true)
         .read(true)
+        .mode(known::OWNERS)
         .open(&beside)
-        .map_err(|error| format!("{}: {error}", beside.display()))
+        .map_err(failed)?;
+    // One that was there already keeps its mode.
+    lock.set_permissions(fs::Permissions::from_mode(known::OWNERS)).map_err(failed)?;
+    Ok(lock)
 }
 
 fn whole(kind: i32) -> libc::flock {
@@ -238,12 +261,43 @@ mod tests {
     }
 
     #[test]
+    fn who_only_reads_is_not_taken_for_the_one_who_writes() {
+        let folder = std::env::temp_dir().join(format!("raise-net-reader-{}", std::process::id()));
+        let file = folder.join("net.json");
+        drop(Keeper::new(&file, false).expect("it makes the file beside the list"));
+        let reader = File::open(file.with_extension("lock")).expect("the file is there");
+        let mut asked = whole(libc::F_RDLCK);
+        // SAFETY: the file is open, and the kernel reads one such structure.
+        assert_eq!(unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_OFD_SETLK, &raw mut asked) }, 0);
+        assert_eq!(is_kept(&file), Ok(false));
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
+    fn only_the_owner_can_read_what_is_written() {
+        let folder = std::env::temp_dir().join(format!("raise-net-modes-{}", std::process::id()));
+        let file = folder.join("net.json");
+        let mode = |path: &Path| fs::metadata(path).expect("it is there").permissions().mode() & 0o777;
+        drop(Keeper::new(&file, false).expect("it makes the file beside the list"));
+        let beside = file.with_extension("lock");
+        assert_eq!((mode(&folder), mode(&beside)), (0o700, 0o600));
+        // Those that were made before this was so.
+        fs::write(&file, "{}").expect("a file");
+        for one in [&beside, &file] {
+            fs::set_permissions(one, fs::Permissions::from_mode(0o644)).expect("a mode");
+        }
+        drop(Keeper::new(&file, false).expect("it is free"));
+        assert_eq!((mode(&beside), mode(&file)), (0o600, 0o600));
+        fs::remove_dir_all(&folder).expect("the folder goes away");
+    }
+
+    #[test]
     fn a_server_without_a_list_is_told_so() {
         let folder = std::env::temp_dir().join(format!("raise-net-reasons-{}", std::process::id()));
         let found = reasons(&folder.join("net.json"));
         assert!(found[0].contains("no program follows"), "{found:?}");
         assert!(found[1].contains("there is no list"), "{found:?}");
-        fs::remove_dir_all(&folder).expect("the folder goes away");
+        assert!(!folder.exists(), "to ask makes nothing");
     }
 
     #[test]
