@@ -9,7 +9,8 @@ use std::io;
 use std::net::Ipv4Addr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
-use crate::dead::{Dead, Memory, Vmcore};
+use raise_dead::{Dead, Memory, Vmcore};
+
 use crate::known::{CONNECTION_ROWS, Known, MOST_CONNECTIONS};
 use crate::rows::{self, Broken};
 use crate::shape::{Shape, Wanted};
@@ -447,8 +448,7 @@ fn answers(bytes: &[u8]) -> Vec<(u32, i32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dead::made_up::*;
-    use crate::shape::BEGINNING;
+    use raise_dead::made_up::*;
 
     fn one() -> Connection {
         let end = |address: [u8; 4], port: u16| End { address, port: port.to_be_bytes() };
@@ -504,9 +504,7 @@ mod tests {
             pages.write(at + 0xa0, &[0, 0, 7, 0x27, 0, 0, 8, 0x23, 3]);
         }
         let shape = Shape::of(
-            "ab",
             &[
-                (BEGINNING, 0xffff_ffff_8100_0000),
                 ("nf_conntrack_htable_size", SMALL),
                 ("nf_conntrack_hash", SMALL + 8),
                 ("jiffies_64", SMALL + 16),
@@ -539,7 +537,7 @@ mod tests {
     }
 
     fn found(pages: &Pages, shape: &Shape) -> Found {
-        let dead = Dead::new(pages, TOLD, shape).expect("it is the kernel that was asked");
+        let dead = Dead::new(pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
         find(&dead, shape, 8).expect("it has a table")
     }
 
@@ -590,7 +588,7 @@ mod tests {
         let (pages, shape) = table([end(0), end(1), end(2), end(3)], &[]);
         for rows in [0, u32::MAX] {
             pages.write(SMALL_AT, &rows.to_ne_bytes());
-            let dead = Dead::new(&pages, TOLD, &shape).expect("it is the kernel that was asked");
+            let dead = Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
             assert!(find(&dead, &shape, 8).expect_err("no table").contains("rows"));
         }
     }

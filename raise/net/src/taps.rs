@@ -14,8 +14,8 @@ use std::{io, thread};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
-use crate::dead::Dead;
 use crate::flows::{self, Flows, REMEMBERED};
+use crate::ground;
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
 use crate::nat;
 use crate::tables::{Pinned, Table, write};
@@ -32,6 +32,8 @@ pub type Steps = Vec<(String, u128)>;
 #[derive(Debug)]
 pub struct Done {
     pub steps: Steps,
+    /// Settings of the kernel that this one does not take.
+    pub refused: Vec<String>,
     /// What became of the connections that machines had opened to the outside. If they cannot be had, that is no reason
     /// to give up the machines: their far ends are told, and everything else goes on.
     pub opened: Result<nat::Counted, String>,
@@ -39,20 +41,24 @@ pub struct Done {
     pub led: Result<Vec<flows::Counted>, String>,
 }
 
+/// Says which step failed, and how long each one took.
 struct Watch {
     of: &'static str,
-    last: Instant,
     steps: Steps,
 }
 
 impl Watch {
     fn new(of: &'static str) -> Self {
-        Self { of, last: Instant::now(), steps: Steps::new() }
+        Self { of, steps: Steps::new() }
     }
 
-    fn done(&mut self, what: &str) {
-        self.steps.push((format!("{}{what}", self.of), self.last.elapsed().as_micros()));
-        self.last = Instant::now();
+    fn step<T>(&mut self, name: &str, make: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let from = Instant::now();
+        let made = make();
+        let name = format!("{}{name}", self.of);
+        let made = made.map_err(|why| format!("{name}: {why}"));
+        self.steps.push((name, from.elapsed().as_micros()));
+        made
     }
 }
 
@@ -60,62 +66,59 @@ impl Watch {
 /// was given away already is refused, and then the machines come back without those connections.
 pub fn put(known: &Known) -> Result<Done, String> {
     let mut watch = Watch::new("");
-    run("nft", &["-f", "-"], &silence(known)?)?;
-    watch.done("silent");
-    name(&known.cards)?;
-    watch.done("cards named");
-    let words: Vec<&str> =
-        ["single-node", "up"].into_iter().chain(known.single_node.iter().map(String::as_str)).collect();
-    run("virtax-ingress", &words, "")?;
-    if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
-        return Err("forwarding is off".to_owned());
-    }
-    watch.done("host and namespace");
-    nat::make_room(known)?;
-    let dead = Dead::open(&known.kernel);
-    let opened = dead
-        .as_ref()
-        .map_err(String::clone)
-        .and_then(|dead| nat::carry(dead, known, |from| known.taps.iter().any(|tap| tap.address == from)));
-    watch.done("connections of machines to the outside");
-    let found = dead.as_ref().map_err(String::clone).and_then(|dead| {
-        let found = flows::find(dead, known)?;
-        dead.is_untouched().map(|()| found)
+    watch.step("modules", ground::prepare)?;
+    watch.step("silence", || run("nft", &["-f", "-"], &silence(known)?))?;
+    watch.step("cards named", || name(&known.cards))?;
+    let refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
+    watch.step("host and namespace", || {
+        let words: Vec<&str> =
+            ["single-node", "up"].into_iter().chain(known.single_node.iter().map(String::as_str)).collect();
+        run("virtax-ingress", &words, "")?;
+        if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
+            return Err("forwarding is off".to_owned());
+        }
+        nat::make_room(known)
+    })?;
+    let dead = known.kernel.dead();
+    let dead = || dead.as_ref().map_err(String::clone);
+    let opened = watch.step("connections of machines to the outside", || {
+        nat::carry(dead()?, known, |from| known.taps.iter().any(|tap| tap.address == from))
+    });
+    let found = watch.step("connections of callers read", || {
+        let found = flows::find(dead()?, known)?;
+        dead()?.is_untouched().map(|()| found)
     });
     let ([of_worker, of_ingress], led) = match found {
         Ok((flows, counted)) => (flows, Ok(counted)),
         Err(why) => (<[Flows; 2]>::default(), Err(why)),
     };
-    watch.done("connections of callers read");
-    let (parts, led) = thread::scope(|both| {
-        let ingress = both.spawn(|| {
-            enter(&known.namespace)?;
-            node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[], of_ingress)
-        });
-        let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps, of_worker);
-        let ingress = ingress.join().unwrap_or_else(|_| Err("it stopped by itself".to_owned()));
-        let (mut parts, carried) = worker.map_err(|error| format!("the worker's network: {error}"))?;
-        let (more, entered) = ingress.map_err(|error| format!("the ingress node's network: {error}"))?;
-        parts.extend(more);
-        let led = led.and_then(|mut led| {
-            for (whose, no_room) in [("worker: ", carried?), ("ingress: ", entered?)] {
-                for (map, entries) in no_room {
-                    let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
-                    of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(entries);
+    let (parts, led) = watch.step("taps, programs and tables", || {
+        let made = thread::scope(|both| {
+            let ingress = both.spawn(|| {
+                enter(&known.namespace)?;
+                node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[], of_ingress)
+            });
+            let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps, of_worker);
+            let ingress = ingress.join().unwrap_or_else(|_| Err("ingress: it stopped by itself".to_owned()));
+            let ((mut parts, carried), (more, entered)) = (worker?, ingress?);
+            parts.extend(more);
+            let led = led.and_then(|mut led| {
+                for (whose, no_room) in [("worker: ", carried?), ("ingress: ", entered?)] {
+                    for (map, entries) in no_room {
+                        let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
+                        of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(entries);
+                    }
                 }
-            }
-            Ok(led)
-        });
-        Ok::<_, String>((parts, led))
+                Ok(led)
+            });
+            Ok::<_, String>((parts, led))
+        })?;
+        known.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY)).map(|()| made)
     })?;
-    known.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY))?;
-    watch.done("taps, programs and tables");
-    known.cards.iter().try_for_each(raise)?;
-    watch.done("cards up");
-    run("nft", &["delete", "table", "ip", SILENCE], "")?;
-    watch.done("heard again");
+    watch.step("cards up", || known.cards.iter().try_for_each(raise))?;
+    watch.step("silence ended", || run("nft", &["delete", "table", "ip", SILENCE], ""))?;
     watch.steps.extend(parts);
-    Ok(Done { steps: watch.steps, opened, led })
+    Ok(Done { steps: watch.steps, refused, opened, led })
 }
 
 /// While a connection of a machine is not known here, this Linux would answer its packets with a reset, and that ends
@@ -146,15 +149,11 @@ fn silence(known: &Known) -> Result<String, String> {
 /// Gives every card its name and addresses. A card is found by its hardware address, because the kernel numbers cards in
 /// the order in which it meets them. They stay down.
 fn name(cards: &[Card]) -> Result<(), String> {
-    let failed = |error: io::Error| format!("{CARDS}: {error}");
     let mut there = Vec::new();
-    for device in fs::read_dir(CARDS).map_err(failed)? {
-        let path = device.map_err(failed)?.path();
-        if let (true, Some(name)) = (path.join("device").exists(), path.file_name()) {
-            let hardware = fs::read_to_string(path.join("address")).map_err(failed)?;
-            there.push((name.to_string_lossy().into_owned(), hardware.trim().to_owned()));
-        }
-    }
+    ground::wait(|| {
+        there = here()?;
+        Ok(cards.iter().all(|card| there.iter().any(|(_, hardware)| *hardware == card.hardware)))
+    })?;
     // Two cards can have changed names with each other, so each one that has a wrong name gets one of ours first.
     let (mut first, mut then) = (Vec::new(), Vec::new());
     for (at, card) in cards.iter().enumerate() {
@@ -175,6 +174,20 @@ fn name(cards: &[Card]) -> Result<(), String> {
     }
     first.append(&mut then);
     batch(&first)
+}
+
+/// The cards that this Linux has found by now, each with its hardware address.
+fn here() -> Result<Vec<(String, String)>, String> {
+    let failed = |error: io::Error| format!("{CARDS}: {error}");
+    let mut there = Vec::new();
+    for device in fs::read_dir(CARDS).map_err(failed)? {
+        let path = device.map_err(failed)?.path();
+        if let (true, Some(name)) = (path.join("device").exists(), path.file_name()) {
+            let hardware = fs::read_to_string(path.join("address")).map_err(failed)?;
+            there.push((name.to_string_lossy().into_owned(), hardware.trim().to_owned()));
+        }
+    }
+    Ok(there)
 }
 
 /// What else a card is called: udev gives such names, and one of them can be the name that a card is to get.
@@ -223,45 +236,55 @@ fn node(
     mut flows: Flows,
 ) -> Result<(Steps, Result<NoRoom, String>), String> {
     let mut watch = Watch::new(name);
-    let mut network = Network::open(settings(node, pins)?).map_err(|error| error.to_string())?;
-    watch.done("opened");
-    let mut numbers = Vec::new();
-    for tap in taps {
-        let failed = |error: virtax_network::Error| format!("{}: {error}", tap.name);
-        let index = network.tap(&tap.name.parse().map_err(failed)?, Scope::Cluster, tap.address).map_err(failed)?;
-        numbers.push((tap.address, index));
-    }
-    watch.done("taps");
-    let carried = flows.fit(|map| Ok(Pinned::open(&pins.join(map))?.most)).and_then(|no_room| {
+    let mut network =
+        watch.step("opened", || Network::open_in_haste(settings(node, pins)?).map_err(|error| error.to_string()))?;
+    let numbers = watch.step("taps", || {
+        let mut numbers = Vec::new();
+        for tap in taps {
+            let failed = |error: virtax_network::Error| format!("{}: {error}", tap.name);
+            let index = network.tap(&tap.name.parse().map_err(failed)?, Scope::Cluster, tap.address).map_err(failed)?;
+            numbers.push((tap.address, index));
+        }
+        Ok(numbers)
+    })?;
+    let carried = watch.step("connections", || {
+        let no_room = flows.fit(|map| Ok(Pinned::open(&pins.join(map))?.most))?;
         let carried = network.carry(&flows.connections, REMEMBERED).map_err(|error| error.to_string());
         write(&pins.join(names::ENTERED), &flows.entered).and(carried).map(|()| no_room)
     });
-    watch.done("connections");
     let machines = node.addresses_in(names::NETS)?;
-    let mut lines: Vec<String> = Vec::new();
-    for service in node.addresses_in(names::SERVICES)?.iter().filter(|at| **at != node.gateway) {
-        lines.push(format!("address replace {service}/32 dev {DEVICE}"));
-    }
-    for machine in &machines {
-        lines.push(format!("route replace {machine} dev {DEVICE} proto {PROTOCOL} scope link src {}", node.this));
-    }
-    thread::scope(|both| {
-        // The network follows the host's addresses in a thread of its own and writes the nodes' map after each change.
-        // So that map is filled last, when the thread is gone; the changes made here meanwhile wake it for its end.
-        let closed = both.spawn(|| drop(network));
-        let made = batch(&lines);
-        let closed = closed.join().map_err(|_| "it did not close".to_owned());
-        made.and(closed)
+    watch.step("routes, and closed", || {
+        let mut lines: Vec<String> = Vec::new();
+        for service in node.addresses_in(names::SERVICES)?.iter().filter(|at| **at != node.gateway) {
+            lines.push(format!("address replace {service}/32 dev {DEVICE}"));
+        }
+        for machine in &machines {
+            lines.push(format!("route replace {machine} dev {DEVICE} proto {PROTOCOL} scope link src {}", node.this));
+        }
+        thread::scope(|both| {
+            // The network follows the host's addresses in a thread of its own and writes the nodes' map after each
+            // change. So that map is filled last, when the thread is gone; the changes made here meanwhile wake it for
+            // its end.
+            let closed = both.spawn(|| drop(network));
+            let made = batch(&lines);
+            let closed = closed.join().map_err(|_| "it did not close".to_owned());
+            made.and(closed)
+        })
     })?;
-    watch.done("routes, and closed");
-    if node.outside.is_some() && !machines.is_empty() {
-        let machines: Vec<String> = machines.iter().map(Ipv4Addr::to_string).collect();
-        run("nft", &["-f", "-"], &format!("add element ip virtax-net nets {{ {} }}\n", machines.join(", ")))?;
-    }
-    for table in &node.tables {
-        if table.name == names::NETS { with_numbers(table, &numbers)?.write(pins)? } else { table.write(pins)? }
-    }
-    watch.done("tables");
+    watch.step("tables", || {
+        if node.outside.is_some() && !machines.is_empty() {
+            let machines: Vec<String> = machines.iter().map(Ipv4Addr::to_string).collect();
+            run("nft", &["-f", "-"], &format!("add element ip virtax-net nets {{ {} }}\n", machines.join(", ")))?;
+        }
+        for table in &node.tables {
+            if table.name == names::NETS {
+                with_numbers(table, &numbers)?.write(pins)?;
+            } else {
+                table.write(pins)?;
+            }
+        }
+        Ok(())
+    })?;
     Ok((watch.steps, carried))
 }
 
