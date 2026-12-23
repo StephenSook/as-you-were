@@ -183,6 +183,7 @@ pub struct Device<B> {
     /// The vmm's region of what is in flight, for this session: none for a
     /// vmm that gives none, which is served as before.
     inflight: Option<Arc<inflight::Region>>,
+    kept: Option<std::path::PathBuf>,
 }
 
 fn queue_error(error: impl std::fmt::Display) -> Error {
@@ -199,7 +200,7 @@ impl<B: Block> Device<B> {
         volume: String,
     ) -> std::io::Result<Self> {
         Ok(Self {
-            volume,
+            volume: volume.clone(),
             disk,
             id,
             workers: Arc::new(Workers::new(IO_THREADS)?),
@@ -211,6 +212,8 @@ impl<B: Block> Device<B> {
             slots: (0..queues).map(|_| Slot::default()).collect(),
             landed: false,
             inflight: None,
+            kept: std::env::var_os("VIRTAX_KEEP_STORAGE")
+                .map(|root| crate::kept_disk(std::path::Path::new(&root), &volume)),
         })
     }
 
@@ -277,12 +280,13 @@ impl<B: Block> Device<B> {
             .inflight
             .as_ref()
             .and_then(|region| region.queue(index, slot.size));
-        if self.inflight.is_some() && tracked.is_none() {
+        if (self.kept.is_some() || self.inflight.is_some()) && tracked.is_none() {
             tracing::error!(
                 queue = index,
                 size = slot.size,
-                "the vmm's region of what is in flight does not track this ring (another number of queues or ring size): what this ring has in flight is not kept across a reconnect"
+                "no request table covers this queue"
             );
+            return Err(Error::InvalidParam);
         }
         let mut queue = Queue::new(QUEUE_SIZE).map_err(queue_error)?;
         queue.set_size(slot.size);
@@ -546,6 +550,17 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
 
     fn set_vring_enable(&mut self, index: u32, enable: bool) -> Result<()> {
         let at = usize::try_from(index).map_err(|_| Error::InvalidParam)?;
+        if enable && (self.kept.is_some() || self.inflight.is_some()) {
+            let size = self.slot(index)?.size;
+            if self
+                .inflight
+                .as_ref()
+                .and_then(|region| region.queue(at, size))
+                .is_none()
+            {
+                return Err(Error::InvalidParam);
+            }
+        }
         self.slot(index)?.enabled = enable;
         match enable {
             true => self.reconsider(at),
@@ -594,35 +609,33 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
 
     fn get_inflight_fd(&mut self, asked: &VhostUserInflight) -> Result<(VhostUserInflight, File)> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        inflight::make(asked.num_queues, asked.queue_size, most).map_err(|refused| {
-            tracing::error!(%refused, "no region of what is in flight is made for the vmm; its sessions go on without one");
-            Error::InvalidParam
-        })
+        if let Some(dir) = &self.kept {
+            if std::env::var_os("VIRTAX_RAISED").is_some() {
+                return Err(Error::InvalidParam);
+            }
+            return inflight::create(dir, asked.num_queues, asked.queue_size, most)
+                .map_err(queue_error);
+        }
+        inflight::make(asked.num_queues, asked.queue_size, most).map_err(queue_error)
     }
 
     fn set_inflight_fd(&mut self, given: &VhostUserInflight, file: File) -> Result<()> {
-        if let (Some(held), Ok(identity)) = (&self.inflight, inflight::identity(&file))
-            && held.identity() == identity
+        if self
+            .inflight
+            .as_ref()
+            .is_some_and(|region| region.matches(given, &file))
         {
             return Ok(());
         }
-        let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        match inflight::Region::take(given, file, most) {
-            Ok(region) => {
-                tracing::info!(
-                    queues = given.num_queues,
-                    size = given.queue_size,
-                    "the vmm's region of what is in flight is taken"
-                );
-                self.inflight = Some(Arc::new(region));
-                Ok(())
-            }
-            Err(refused) => {
-                tracing::error!(%refused, "the storage server refuses the vmm's region of what is in flight; this session goes on without it");
-                self.inflight = None;
-                Err(Error::InvalidParam)
-            }
+        if self.slots.iter().any(|slot| slot.running.is_some()) {
+            return Err(Error::InvalidParam);
         }
+        self.inflight = None;
+        let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
+        let region = inflight::Region::take_for(given, file, most, self.kept.as_deref())
+            .map_err(queue_error)?;
+        self.inflight = Some(Arc::new(region));
+        Ok(())
     }
 
     fn get_max_mem_slots(&mut self) -> Result<u64> {
