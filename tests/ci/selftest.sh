@@ -501,7 +501,7 @@ suite_group() {
   printf '#[test]\nfn a() {}\n#[test]\nfn b() { panic!("planted"); }\n' > "$repo/virtax/worker/storage/tests/engine.rs"
   want 1 'planted' 'suite: a failing test in the large program is in one half of it' \
     bash "$suite" part storage-engine-2 "$repo"
-  want 0 '0 tests passed' 'suite: and storage-rest does not run that program' bash "$suite" part storage-rest "$repo"
+  want 0 ' 0 tests in this part' 'suite: and storage-rest does not run that program' bash "$suite" part storage-rest "$repo"
 
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
@@ -529,7 +529,7 @@ suite_group() {
   : > "$repo/virtax/newplace/src/lib.rs"
   want 1 'has no test' 'suite: a crate without tests that the list does not name' bash "$suite" part rest-2 "$repo"
   echo planted-new >> "$repo/tests/ci/virtax-no-tests.txt"
-  want 0 '0 tests passed' 'suite: and one that it names' bash "$suite" part rest-2 "$repo"
+  want 0 ' 0 tests in this part' 'suite: and one that it names' bash "$suite" part rest-2 "$repo"
   printf '#[test]\nfn appeared() {}\n' > "$repo/virtax/newplace/src/lib.rs"
   want 1 'but has tests' 'suite: a crate on that list that has tests' bash "$suite" part rest-2 "$repo"
 

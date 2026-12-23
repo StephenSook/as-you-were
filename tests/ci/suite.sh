@@ -232,7 +232,7 @@ has_its_tests() { # has_its_tests <package> <what ran> <count before>
   fi
 }
 
-not_run=0
+not_run=0 tests=0
 for line in "${selected[@]}"; do
   read -r name what <<< "$line"
   before=$(counted)
@@ -262,6 +262,9 @@ for line in "${selected[@]}"; do
       ;;
   esac
   has_its_tests "$name" "$what" "$before"
+  # What the usual run of this part holds, run or ignored: over all parts the sum is every test there is.
+  echo "suite $part: $(($(counted) - before)) tests of $name in this part"
+  tests=$((tests + $(counted) - before))
   root=$(listed "$name" root)
   kvm=$(listed "$name" kvm)
   # A crate that runs in halves has no place for rows with root or /dev/kvm: say so, do not drop them.
@@ -297,4 +300,4 @@ while read -r word name why; do
   awk -F '\t' -v t="$name" '$1 == t && $2 != "" { found = 1 } END { exit !found }' "$skips" || bad=$((bad + 1))
 done < "$skipped"
 [ "$bad" = 0 ] || stop "suite $part: $bad tests skipped themselves and virtax-skips.txt does not allow it"
-echo "suite $part: ${#selected[@]} changed crates of virtax, $((passed - self)) tests passed, $self skipped themselves, $not_run listed ignored tests not run here"
+echo "suite $part: ${#selected[@]} changed crates of virtax, $tests tests in this part, $((passed - self)) passed, $self skipped themselves, $not_run listed ignored tests not run here"
