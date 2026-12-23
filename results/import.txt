@@ -1,0 +1,4 @@
+Command: bash tests/import.sh
+Commit: 8ea22b4aefb8b37d4a8b23d7d2342426e95d7624
+virtax v0.1.18: 2395 files, 0 different
+FACT {"id": "import-files", "value": 2395, "unit": "files of virtax compared", "n": 2395, "worst": 0, "commit": "8ea22b4aefb8b37d4a8b23d7d2342426e95d7624", "run": "bash tests/import.sh"}
