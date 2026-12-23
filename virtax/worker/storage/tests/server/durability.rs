@@ -20,10 +20,10 @@ use vmm_sys_util::eventfd::EventFd;
 
 use super::*;
 
-const NAME: &str = "round";
+pub(super) const NAME: &str = "round";
 const BLOCK: u64 = 4096;
 const READ: u32 = 0;
-const WRITE: u32 = 1;
+pub(super) const WRITE: u32 = 1;
 const FLUSH: u32 = 4;
 
 /// A machine's memory: for each ring its descriptors, its two sides, and for
@@ -48,14 +48,14 @@ const CONFIRMED: u64 = RINGS * RING;
 const BLOCKS: u64 = 1024;
 const MEMORY: u64 = CONFIRMED + BLOCKS * 8;
 
-struct Machine {
+pub(super) struct Machine {
     memory: GuestMemoryMmap,
     file: File,
     front: Frontend,
     kicks: Vec<EventFd>,
 }
 
-fn front(socket: &Path) -> Frontend {
+pub(super) fn front(socket: &Path) -> Frontend {
     let mut front = Frontend::from_stream(UnixStream::connect(socket).unwrap(), RINGS);
     front.set_owner().unwrap();
     let want = (1 << 32) | (1 << 9) | VhostUserVirtioFeatures::PROTOCOL_FEATURES.bits();
@@ -72,7 +72,7 @@ fn front(socket: &Path) -> Frontend {
 
 /// The table of open requests: the one kept, for a disk a crash left open, or
 /// a new one.
-fn table(front: &mut Frontend, kept: Option<&Path>) {
+pub(super) fn table(front: &mut Frontend, kept: Option<&Path>) {
     let (given, file) = match kept {
         Some(path) => {
             let file = File::options().read(true).write(true).open(path).unwrap();
@@ -87,8 +87,10 @@ fn table(front: &mut Frontend, kept: Option<&Path>) {
 }
 
 impl Machine {
+    pub(super) const BYTES: u64 = MEMORY;
+
     /// A machine with its memory in `file`, as it is there.
-    fn of(file: File, mut front: Frontend) -> Self {
+    pub(super) fn of(file: File, mut front: Frontend) -> Self {
         let memory = GuestMemoryMmap::<()>::from_ranges_with_files([(
             At(0),
             MEMORY as usize,
@@ -263,7 +265,7 @@ impl Machine {
 
     /// One request, answered: how long it took, and whether what a read
     /// brought is not `turn`'s.
-    fn one(&self, kind: u32, block: u64, turn: u64) -> (Duration, bool) {
+    pub(super) fn one(&self, kind: u32, block: u64, turn: u64) -> (Duration, bool) {
         let start = Instant::now();
         self.hand(0, 0, kind, block, turn);
         let seen = self.get(SEEN);
@@ -286,9 +288,8 @@ impl Machine {
             .map(|(slot, asked)| (slot, self.get(asked + 8)))
     }
 
-    /// Writes and reads single blocks at random, as many at once as the rings
-    /// take but never two of one block. Some time after `count` writes are
-    /// confirmed this Linux crashes, wherever the server is then.
+    /// Writes and reads single blocks at random. Some time after `count`
+    /// writes are confirmed this Linux crashes, wherever the server is then.
     fn storm(&self, count: u64) -> ! {
         let mut bytes = [0; 8];
         File::open("/dev/urandom")
@@ -297,40 +298,70 @@ impl Machine {
         let mut seed = u64::from_le_bytes(bytes) | 1;
         let mut confirmed = 0;
         loop {
-            for ring in 0..RINGS {
-                let (written, wrong) = self.answers(ring);
-                assert_eq!(wrong, 0, "a read brought what was never confirmed");
-                if confirmed < count && confirmed + written >= count {
-                    let within = Duration::from_micros(seed % 3000);
-                    std::thread::spawn(move || {
-                        std::thread::sleep(within);
-                        crash();
-                    });
-                }
-                confirmed += written;
-                let Some(slot) = (0..OPEN).find(|slot| self.get(Self::asked(ring, *slot)) == 0)
-                else {
-                    continue;
-                };
-                seed ^= seed << 13;
-                seed ^= seed >> 7;
-                seed ^= seed << 17;
-                let block = seed % BLOCKS;
-                if (0..RINGS).any(|ring| self.open(ring).any(|(_, open)| open == block)) {
-                    continue;
-                }
-                let last = self.get(CONFIRMED + block * 8);
-                match seed >> 63 {
-                    0 if last > 0 => self.hand(ring, slot, READ, block, last),
-                    _ => self.hand(ring, slot, WRITE, block, last + 1),
-                }
+            let written = self.turn(&mut seed);
+            if confirmed < count && confirmed + written >= count {
+                let within = Duration::from_micros(seed % 3000);
+                std::thread::spawn(move || {
+                    std::thread::sleep(within);
+                    crash();
+                });
             }
+            confirmed += written;
         }
     }
 
+    /// Takes the answers that are there and hands one more request over on
+    /// each ring, a write or a read of a block at random: as many at once as
+    /// the rings take, but never two of one block. Answers the writes confirmed.
+    pub(super) fn turn(&self, seed: &mut u64) -> u64 {
+        let mut confirmed = 0;
+        for ring in 0..RINGS {
+            let (written, wrong) = self.answers(ring);
+            assert_eq!(wrong, 0, "a read brought what was never confirmed");
+            confirmed += written;
+            let Some(slot) = (0..OPEN).find(|slot| self.get(Self::asked(ring, *slot)) == 0) else {
+                continue;
+            };
+            *seed ^= *seed << 13;
+            *seed ^= *seed >> 7;
+            *seed ^= *seed << 17;
+            let block = *seed % BLOCKS;
+            if (0..RINGS).any(|ring| self.open(ring).any(|(_, open)| open == block)) {
+                continue;
+            }
+            let last = self.get(CONFIRMED + block * 8);
+            match *seed >> 63 {
+                0 if last > 0 => self.hand(ring, slot, READ, block, last),
+                _ => self.hand(ring, slot, WRITE, block, last + 1),
+            }
+        }
+        confirmed
+    }
+
+    pub(super) fn all_open(&self) -> usize {
+        (0..RINGS).map(|ring| self.open(ring).count()).sum()
+    }
+
+    /// Whether the server has let go of the disk's connection.
+    pub(super) fn is_cut_off(&self) -> bool {
+        let mut fd = libc::pollfd {
+            fd: self.front.as_raw_fd(),
+            events: libc::POLLRDHUP,
+            revents: 0,
+        };
+        // SAFETY: it is given one descriptor's record and does not wait.
+        unsafe { libc::poll(&raw mut fd, 1, 0) == 1 }
+    }
+
+    /// The machine on another connection, with the memory it has.
+    pub(super) fn on(self, front: Frontend) -> Self {
+        Self::of(self.file, front)
+    }
+
     /// Goes on after a crash until every open request is answered, and reads
-    /// every confirmed block.
-    fn settle(&self) {
+    /// every confirmed block. Answers how many requests have no answer or one
+    /// too many, and the blocks lost.
+    pub(super) fn settle(&self) -> (usize, i64, u64) {
         for ring in 0..RINGS {
             let handed = self.get(ring * RING + HANDED);
             for (slot, _) in self.open(ring).collect::<Vec<_>>() {
@@ -340,18 +371,13 @@ impl Machine {
                 }
             }
         }
-        let open = || {
-            (0..RINGS)
-                .map(|ring| self.open(ring).count())
-                .sum::<usize>()
-        };
-        let before = open();
+        let before = self.all_open();
         let start = Instant::now();
         let mut wrong = 0;
         for ring in 0..RINGS {
             self.offer(ring);
         }
-        while open() > 0 && start.elapsed() < PATIENCE {
+        while self.all_open() > 0 && start.elapsed() < PATIENCE {
             wrong += (0..RINGS).map(|ring| self.answers(ring).1).sum::<u64>();
         }
         // One more answer than was asked for is a request done twice.
@@ -360,10 +386,11 @@ impl Machine {
         let more: i64 = (0..RINGS)
             .map(|ring| self.get(ring * RING + SEEN) as i64 - self.get(ring * RING + HANDED) as i64)
             .sum();
-        let (left, twice) = (open(), more + open() as i64);
+        let left = self.all_open();
+        let twice = more + left as i64;
         println!("SETTLE open={before} unanswered={left} twice={twice}");
         if left > 0 || twice > 0 {
-            return;
+            return (left, twice, wrong);
         }
         let (mut blocks, mut lost) = (0, wrong);
         for block in 0..BLOCKS {
@@ -374,6 +401,7 @@ impl Machine {
             }
         }
         println!("CHECK blocks={blocks} lost={lost}");
+        (left, twice, lost)
     }
 }
 
@@ -586,13 +614,13 @@ impl Cluster {
 }
 
 /// A worker, as long as it has the link.
-struct AtWork {
+pub(super) struct AtWork {
     cluster: Arc<Mutex<Cluster>>,
     orders: UnboundedSender<TalkRequest>,
 }
 
 impl AtWork {
-    async fn at(server: &Server, root: &Path) -> Self {
+    pub(super) async fn at(server: &Server, root: &Path) -> Self {
         let mut worker = server.talk().await;
         let orders = worker.send.clone();
         let cluster = Arc::new(Mutex::new(Cluster::of(root)));
@@ -665,7 +693,7 @@ fn copy_unsynced(from: &Path, to: &Path) {
 }
 
 /// Attaches the disk; answers why not, and whether that word is final.
-async fn attach(server: &Server) -> Result<(), (bool, String)> {
+pub(super) async fn attach(server: &Server) -> Result<(), (bool, String)> {
     let attaching = AttachRequest {
         volume: NAME.into(),
         r#as: "data".into(),
@@ -842,7 +870,9 @@ async fn disk_round() {
                 announce(&format!("after {count} confirmed writes"));
                 machine.as_ref().unwrap().storm(count);
             }
-            "settle" => machine.as_ref().unwrap().settle(),
+            "settle" => {
+                machine.as_ref().unwrap().settle();
+            }
             // The control: only the used index says what was open.
             "forget-open" => {
                 let mut bytes = fs::read(kept.as_ref().unwrap()).unwrap();

@@ -73,3 +73,5 @@ The crash and the kept memory:
 - `virtax/worker/kernel/zig/write.zig`, `pages`: zeros laid over a page of a layer below are a page of their own, since the shared page of zeros has no note.
 - `virtax/worker/kernel/c/fault.c`, `virtax_answer`: a page fault that finds the region full fails (SIGBUS). virtax's own answer would let the fault come again without end.
 - `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.
+
+- `storage/src/lib.rs` `serve` takes the local store by `alone.rs` before anything else, and its last push does not wait after a crash while no worker came. Without the first, the storage server of the comeback and the one of the unit write to the same disks; without the second, the change from one to the other takes up to `push_before_stop_seconds`.

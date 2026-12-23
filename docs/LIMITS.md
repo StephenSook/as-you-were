@@ -41,12 +41,11 @@ In work. What this does not do, and what it costs.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them. With them, on QEMU 8.2 and an AMD EPYC 4345P, 3 of 3 idle test servers died by themselves within an hour; without them, 0 of 3 did in 2 h 7 min.
 - `./try` was run on Ubuntu 24.04 on two computers, both with AMD processors. Intel, another Linux and the desktop version of Ubuntu are not tried. It can install what is missing only where `apt-get` is.
 - `./try` shows the control so far: what a crash does to a machine on virtax without our parts.
+- The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
 - Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
-
 - A disk that was on its way to another server when the Linux crashed is refused. So is one whose kept answer is missing, damaged, or of another server, local store or boot.
-
 - Between the crash and the worker's word a disk is served on trust. If an operator gave it to another server meanwhile, what its machine here answered is out, and what it wrote stays on this server's drive alone. A second crash while that word is being written down is the same as one a moment before it came: the disk is served again until the worker repeats it.
-
 - After a crash and until a worker is back, writes stay on the server's own drive alone. Past the bound of what the log may have outside the pool, virtax slows each write.
 - The kept areas and the place of the second Linux are taken from the server for good: nothing else can use that memory. `/keep` is memory too, so it is empty after lost power and is then made again.
 - A kept disk that a crash has damaged beyond a simple repair is never made anew by itself, because it may hold the only copy of machines. The server starts, but it is not protected until a person has repaired the disk or thrown it away (`raise/install/keep.sh new`).
@@ -130,3 +129,5 @@ The crash and the second Linux:
 - Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
 - The image of the second Linux holds virtax's module, and it has to be the very build that runs. After an update of the module the server is not protected until the image is made again and loaded; `raise arm` says so.
 - When no machine goes on, the reason is left for the server's own system in `/var/lib/virtax/raised/last.json` (`boot`, the Linux that died, `utc`, `why`), but only when all processors of the dead Linux stopped and no card of its can write any more. A processor that does not answer is therefore named on the console and in `/keep` only, and `/keep` may be gone after a restart. The restart waits 10 s at most for the drive. The file is about the last restart only when its `boot` is the one that ran before.
+- After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.
+- On a server set up to keep disks through a crash the storage server does not start while `/keep` is not mounted, so virtax runs no machine there until it is.

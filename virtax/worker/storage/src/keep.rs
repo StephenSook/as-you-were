@@ -24,6 +24,7 @@ use crate::engine::{
     NoSuchLayer, NoSuchPoint, NoSuchVolume, NodeName, PointId, PoolFull, PoolName, Segment, Told,
     Use, Volume,
 };
+use crate::vhost::Owed;
 
 /// The boot id of the Linux whose answers the folder holds.
 const LIFE: &str = "life";
@@ -385,8 +386,7 @@ struct Question {
     of: VolumeName,
     /// What changed since it was asked: its answer can be older than that.
     since: Vec<Change>,
-    /// Whether the worker has said meanwhile that the volume is not this
-    /// server's: an answer that says it is can be older than that word.
+    /// Whether the worker has said since that the volume is not open here.
     void: bool,
 }
 
@@ -414,6 +414,13 @@ impl Records {
     }
 }
 
+/// The vmm that had a disk last, and what a crash left open in the disk's
+/// request table.
+struct LastOf {
+    pid: i32,
+    owed: Arc<Mutex<Owed>>,
+}
+
 pub struct Keep {
     root: PathBuf,
     node: String,
@@ -433,8 +440,7 @@ pub struct Keep {
     /// The layers of disks opened from what was kept, whose places in the pool
     /// are not touched until the worker agrees that they are still ours.
     unagreed: Mutex<HashSet<LayerName>>,
-    /// Whether each disk's vmm may ask for a new request table.
-    may_make: Mutex<HashMap<VolumeName, Arc<AtomicBool>>>,
+    tables: Mutex<HashMap<VolumeName, LastOf>>,
     /// Runs before a drop is tried again, for a test.
     #[cfg(test)]
     before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
@@ -518,7 +524,7 @@ impl Keep {
             other_life,
             records: Mutex::default(),
             unagreed: Mutex::default(),
-            may_make: Mutex::default(),
+            tables: Mutex::default(),
             #[cfg(test)]
             before_again: Mutex::default(),
         })
@@ -565,21 +571,27 @@ impl Keep {
         crate::kept_disk(&self.root, volume.as_str())
     }
 
-    /// Where the open requests of `volume` are kept.
-    pub fn table(&self, volume: &VolumeName) -> crate::vhost::Table {
+    /// Where the open requests of `volume` are kept, for the vmm `pid`.
+    pub fn table(&self, volume: &VolumeName, pid: i32) -> crate::vhost::Table {
         let dir = self.disk(volume);
-        let may_make = self
-            .may_make
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(volume.clone())
-            .or_insert_with(|| {
-                Arc::new(AtomicBool::new(
-                    !(self.adopted && dir.join("inflight").exists()),
-                ))
-            })
-            .clone();
-        crate::vhost::Table { dir, may_make }
+        let mut all = self.tables.lock().unwrap_or_else(PoisonError::into_inner);
+        let owed = match all.get(volume) {
+            // Only a worker starts a machine anew.
+            Some(last) if last.pid == pid || self.raised() => last.owed.clone(),
+            _ => Arc::new(Mutex::new(
+                match self.adopted && dir.join("inflight").exists() {
+                    true if self.raised() => Owed::Open,
+                    true => Owed::Unsaid,
+                    false => Owed::Nothing,
+                },
+            )),
+        };
+        let last = LastOf {
+            pid,
+            owed: owed.clone(),
+        };
+        all.insert(volume.clone(), last);
+        crate::vhost::Table { dir, owed }
     }
 
     /// What the disk was open with when the Linux before this one crashed; none
@@ -845,7 +857,7 @@ impl Keep {
         if let Some(held) = records.held.remove(volume) {
             self.no_longer_wait(held.record.layers());
         }
-        self.may_make
+        self.tables
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(volume);
@@ -937,36 +949,31 @@ impl Keep {
     }
 
     /// The answer to `question`: kept as the worker's word on whose the
-    /// volume is, and as what an opening goes by.
+    /// volume is, and as what an opening goes by. Whether it counts: one that
+    /// lets this server have the volume does not when another word came since
+    /// it was asked for, as it can be older than that, whichever of the two
+    /// was asked for first.
     fn heard(
         &self,
         question: u64,
         volume: &VolumeName,
         answer: &Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>>,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
         let mut records = self.records();
         let records = &mut *records;
         let question = records.asking.remove(&question).expect("asked");
         let word = match answer {
             Ok((found, _)) => Some(found),
             Err(Asking::No(_)) => None,
-            Err(Asking::Unanswered(_)) => return Ok(()),
+            Err(Asking::Unanswered(_)) => return Ok(true),
         };
-        if question.void {
-            return Err(io::Error::other(
-                "it is older than the word that the disk is not this server's",
-            ));
+        let on = word.map(|found| found.open.as_ref().map(NodeName::as_str));
+        let ours = on == Some(Some(&self.node));
+        // A word against this server counts at once, however old it is.
+        if question.void && (ours || on == Some(None)) {
+            return Ok(false);
         }
-        let against = match word.map(|found| &found.open) {
-            // A move asks about a disk that another server still has.
-            Some(Some(on)) if on.as_str() != self.node => records
-                .held
-                .get(volume)
-                .is_some_and(|held| !held.record.moving),
-            Some(_) => false,
-            None => true,
-        };
-        if against {
+        if !ours {
             for other in records.asking.values_mut() {
                 other.void |= other.of == *volume;
             }
@@ -982,7 +989,7 @@ impl Keep {
             }
             records.asked.insert(volume.clone(), record);
         }
-        Ok(())
+        Ok(true)
     }
 
     /// The worker's word on whose `volume` is, or that there is `None`. One
@@ -1208,13 +1215,18 @@ impl Kept {
 
 impl Cluster for Kept {
     fn volume(&self, volume: &VolumeName) -> Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>> {
-        let question = self.keep.asks(volume);
-        let answer = self.link.volume(volume);
-        match self.keep.heard(question, volume, &answer) {
-            Ok(()) => answer,
-            Err(error) => Err(Asking::Unanswered(format!(
-                "what it says cannot be kept: {error}"
-            ))),
+        loop {
+            let question = self.keep.asks(volume);
+            let answer = self.link.volume(volume);
+            match self.keep.heard(question, volume, &answer) {
+                Ok(true) => return answer,
+                Ok(false) => {}
+                Err(error) => {
+                    return Err(Asking::Unanswered(format!(
+                        "what it says cannot be kept: {error}"
+                    )));
+                }
+            }
         }
     }
 
