@@ -138,6 +138,71 @@ fn a_machine_is_read_as_its_devices_wrote_it() {
     assert_eq!((built.blocks.len(), built.blocks[0].queues), (1, 2));
 }
 
+/// Every field is named here, none by `..`: one that a device gains later
+/// does not go past this test.
+#[test]
+fn a_device_comes_back_with_everything_it_had() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    let queue = saved::Queue {
+        size: 256,
+        vector: 1,
+        enabled: true,
+        desc: 0x1000,
+        avail: 0x2000,
+        used: 0x3000,
+        position: Some(saved::Position {
+            next_avail: 7,
+            next_used: 6,
+        }),
+    };
+    let net = saved::Device {
+        kind: saved::Kind::Net.into(),
+        name: String::from("eth0"),
+        config: vec![1, 2, 3],
+        transport: Some(saved::Transport {
+            device_feature_select: 1,
+            driver_feature_select: 1,
+            driver_features: 1 << 32,
+            config_vector: 0,
+            status: 15,
+            generation: 3,
+            queue_select: 1,
+            queues: vec![queue; 2],
+            started_again: true,
+        }),
+        msix: Some(saved::Msix {
+            enabled: true,
+            masked: true,
+            vectors: vec![saved::Vector {
+                address_lo: 0xfee0_0000,
+                address_hi: 1,
+                data: 33,
+                control: 1,
+                pending: true,
+            }],
+        }),
+        slot: 4,
+        device_config: vec![9; 64],
+        plugged: Some(saved::Plugged {
+            requested: 1,
+            blocks: vec![1],
+        }),
+        next_port: 1024,
+    };
+    let mut devices = keep.answers(Part::Devices).unwrap();
+    devices.changed(
+        &kept::Devices {
+            devices: vec![net.clone()],
+            ..Default::default()
+        },
+        None,
+    );
+    std::mem::forget(keep);
+    let read = load(directory.path(), After::Vmm).unwrap();
+    assert_eq!(read.state.devices, [net]);
+}
+
 #[test]
 fn a_machine_that_cannot_go_on_is_refused_by_name() {
     let refused = |change: &dyn Fn(&Keep), after| {
