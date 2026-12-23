@@ -12,7 +12,7 @@
 # Cases, in this order: the monitor frozen and let go on; the monitor killed; the machine stopped by virtax with
 # --force; and LAST the machine's server switched off (server.sh down --hard): after it the cluster is not whole.
 # For each: silence, a reset or an answer on a connection made before and on a new one, at once and 20 s later, and
-# which computer sent each reset (its hardware address, from tcpdump here).
+# each reset that came from the public port with the hardware address of the computer that sent it (tcpdump here).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -23,7 +23,7 @@ export AYW_NET=${AYW_NET:-160}
 bridge=ayw$AYW_NET
 
 run() {
-  local out=$1 case machine port address worker n disk net sums watcher
+  local out=$1 case machine port address worker n disk net sums watcher own
   [ -x "$asker" ] || { echo "the asker is not built: $asker" >&2; exit 2; }
   mkdir "$out"
   # shellcheck disable=SC2016 # the server puts these in
@@ -35,23 +35,29 @@ run() {
     echo "$n $(server show "$n" | sed -n 's/^address=//p') $(server ssh "$n" 'cat /sys/class/net/$(ip -o route get 1.1.1.1 | sed -n "s/.* dev \([^ ]*\).*/\1/p")/address')"
   done > "$out/servers.txt"
   for case in stopped killed ended off; do
+    # Each machine has a copy of the disk for itself: the machine before can still be on its way out.
+    own=$(server ssh 63 "vx disk copy $disk --name silence-$case --json 2> /dev/null | jq -r '.id // empty'" || true)
+    echo "$case: ${own:+a copy of the disk}${own:-the disk itself, no copy could be made}" >> "$out/rounds.txt"
     read -r machine address port worker <<< "$(server ssh 63 "set -e
       program=\$(cat)
-      machine=\$(vx machine create $disk --name silence-$case --cpus 1 --memory 512M --net eth0=$net --on worker-2 --wait --json -- python -I -c \"\$program\" | jq -r .id)
+      machine=\$(vx machine create ${own:-$disk} --name silence-$case --cpus 1 --memory 512M --net eth0=$net --on worker-2 --wait --json -- python -I -c \"\$program\" | jq -r .id)
       vx port allocate ports tcp --to \"\$machine:eth0:8080\" --json | jq -r \"\\\"\$machine \\(.address) \\(.port)\\\"\" | tr '\n' ' '
       vx machine get \"\$machine\" --json | jq -r .on" < "$here/hold_guest.py")"
     case $worker in worker-2) n=61 ;; worker-3) n=62 ;; *) echo "the machine is on $worker, which is no worker of this cluster" >&2; exit 2 ;; esac
     echo "$case: machine on $worker (server $n), public port at the ingress" | tee -a "$out/rounds.txt"
     server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$asker"
-    tcpdump -e -n -l -i "$bridge" "tcp port $port and (tcp[tcpflags] & tcp-rst != 0)" > "$out/resets-$case.txt" 2> /dev/null &
+    # Resets that come FROM the public port: those the caller's own computer sends when it gives up are left out.
+    tcpdump -e -n -l -i "$bridge" "tcp src port $port and (tcp[tcpflags] & tcp-rst != 0)" > "$out/resets-$case.txt" 2> /dev/null &
     watcher=$!
     SILENCE_OFF="bash '$server_sh' down $n --hard" python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" \
       -- bash "$server_sh" ssh "$n" -- bash "$server_sh" ssh 63 | tee -a "$out/steps.txt" || true
     sleep 1
     kill "$watcher" 2> /dev/null || true
     wait "$watcher" 2> /dev/null || true
-    echo "$case: $(wc -l < "$out/resets-$case.txt") resets seen on the wire" | tee -a "$out/rounds.txt"
-    server ssh 63 "vx machine stop $machine --force > /dev/null 2>&1; vx machine remove $machine > /dev/null 2>&1; vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true
+    echo "$case: $(wc -l < "$out/resets-$case.txt") resets came from the public port" | tee -a "$out/rounds.txt"
+    server ssh 63 "vx machine stop $machine --force > /dev/null 2>&1
+      for i in \$(seq 1 30); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
+      vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true
     [ "$case" = off ] || server ssh "$n" 'rm -f /root/save-cost' || true
   done
   server ssh 63 "vx network remove $net > /dev/null 2>&1" || true
