@@ -540,6 +540,16 @@ suite_group() {
   sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
   want 1 'planted' 'suite: a failing test of the worker for root' "${root[@]}" bash "$suite" part worker-root "$repo"
 
+  suite_base tmp
+  mkdir -p "$repo/virtax/worker/vmm/src"
+  printf '[package]\nname = "virtax-vmm"\nedition = "2024"\n' > "$repo/virtax/worker/vmm/Cargo.toml"
+  printf '#[test]\nfn temporary_files_are_in_memory() {\n    assert!(std::env::temp_dir().starts_with("/dev/shm"), "planted: {:?}", std::env::temp_dir());\n}\n' \
+    > "$repo/virtax/worker/vmm/src/lib.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/vmm"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  want 0 '1 tests in this part' 'suite: virtax-vmm is tested with temporary files in memory' \
+    bash "$suite" part vm "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -751,7 +761,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=26
+    planned=27
     suite_group
     ;;
   tools)

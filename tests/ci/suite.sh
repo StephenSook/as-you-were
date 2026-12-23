@@ -123,11 +123,12 @@ export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-0}
 
 cd virtax
 log=$(mktemp)
+trap '[ -z "$memory_tmp" ] || rm -rf -- "$memory_tmp"' EXIT
 # A test of virtax that cannot run on a machine writes a line "SKIPPED <test>: why" here and says ok.
 skipped=$(mktemp)
 export VIRTAX_CHECK_SKIPPED=$skipped
 # A failure does not end the part at once: the crates after it are tested too, so one run shows all.
-broke=0 failed=()
+broke=0 failed=() memory_tmp='' first_tmp=${TMPDIR:-/tmp}
 ran() { # ran <command...>: runs it, keeps what it said
   "$@" 2>&1 | tee -a "$log" || broke=1
 }
@@ -264,6 +265,16 @@ not_run=0 tests=0
 for line in "${selected[@]}"; do
   read -r name what <<< "$line"
   before=$(counted) broke=0
+  # virtax-vmm's test of the requests kept in flight tells two memory regions apart by their inode
+  # numbers (worker/vmm/src/vm/virtio/vhost_user.rs, set_region). ext4 gives a freed number out again at
+  # once, tmpfs does not: on ext4 the test fails every time, so this crate's temporary files are in memory.
+  if [ "$name" = virtax-vmm ]; then
+    [ "$(findmnt -T /dev/shm -no FSTYPE)" = tmpfs ] || stop "suite $part: /dev/shm is not tmpfs, and virtax-vmm's tests need one"
+    memory_tmp=$(mktemp -d /dev/shm/ayw-suite.XXXXXX)
+    export TMPDIR=$memory_tmp
+  else
+    export TMPDIR=$first_tmp
+  fi
   case $what in
     all)
       # A test may load a shared library that cargo test does not make, so such a crate is built first, as
