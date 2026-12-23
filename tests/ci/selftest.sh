@@ -607,6 +607,17 @@ suite_group() {
   want 0 '0 tests of virtax-cluster in this part' 'suite: and no other part runs it' \
     bash "$suite" part cluster-rest-1 "$repo"
 
+  suite_base slowpart
+  mkdir -p "$repo/virtax/worker/bin/src"
+  printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
+  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn heavy() { panic!("planted"); }\n' > "$repo/virtax/worker/bin/src/main.rs"
+  sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  printf 'virtax-worker\t--bin virtax-worker\theavy\n' >> "$repo/tests/ci/alone.txt"
+  want 1 'run alone: virtax-worker heavy: FAILED' 'suite: the worker tests that run alone have a part of their own' \
+    bash "$suite" part worker-alone "$repo"
+  want 0 '1 tests in this part' 'suite: and the thirds do not run them' bash "$suite" part worker-1 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -818,7 +829,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=38
+    planned=40
     suite_group
     ;;
   tools)

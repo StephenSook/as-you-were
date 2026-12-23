@@ -12,6 +12,7 @@ use serde_json::Value;
 use virtax_network_maps::{Config, PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names, place};
 
 use crate::flows;
+use crate::ground;
 use crate::hash::{self, Map};
 use crate::nat;
 use crate::shape::Shape;
@@ -45,6 +46,8 @@ pub struct Known {
     pub taps: Vec<Tap>,
     /// The public ports that the host hands to the ingress node.
     pub ports: Table,
+    /// The kernel's settings for networks, by their place in /proc/sys/net.
+    pub settings: Vec<(String, String)>,
     /// How many connections the kernel's table may hold, and in how many rows. The second Linux has less memory and
     /// would take fewer than there can be.
     pub connections: [u32; 2],
@@ -126,6 +129,7 @@ impl Known {
         let mut worker = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
         worker.keep_only(&taps);
         Ok(Self {
+            settings: ground::settings(cards.iter().map(|card| card.name.as_str()))?,
             cards,
             namespace: flag(&single_node, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
             single_node,

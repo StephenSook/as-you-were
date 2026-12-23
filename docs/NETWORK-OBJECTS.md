@@ -8,6 +8,10 @@ Read from the source (paths below `virtax/`) and from a running installation of 
 connection of its own to the outside. After a comeback, `objects.py compare` between "before the crash" and "after the
 comeback" is the check that nothing of this list is missing.
 
+One program puts all of it back: `raise-net put <file>`, with the file that `raise-net take <file>` wrote while the server
+was well. It ends with 0, or with 1 and one line that begins with the step that failed. `raise/net/image.sh` gathers what
+it needs in the small root of the second Linux.
+
 "Settings" means that the object follows from files that outlive the crash. "Crash" means that its content is lost with the
 Linux and has to come from the kept memory.
 
@@ -15,10 +19,13 @@ Linux and has to come from the kept memory.
 
 | Object | Made by | Content from | Put back by |
 |---|---|---|---|
-| Modules geneve, dummy, veth, vhost_net, tun, nf_tables, nft_masq, nft_chain_nat, nf_conntrack, nf_conntrack_netlink | the kernel, when asked for | nothing | raise-first loads them (they must be in the small root) |
-| The card's name | udev | the name before | raise-first names it, by its hardware address |
-| The card's addresses, routes, up | systemd-networkd | settings | raise-first, as they were when it was armed |
-| `net.ipv4.ip_forward=1` on the host | `ingress/bin/src/single_node.rs:353` | settings | raise-first, before the card is up |
+| Modules geneve, dummy, veth, vhost_net, tun, nf_tables, nft_masq, nft_chain_nat, nf_conntrack, nf_conntrack_netlink | the kernel, when asked for | nothing | `put` loads those that `image.sh` listed; vhost_net is for the machines and comes with `raise/image` |
+| The cards' drivers and their firmware | udev | nothing | the same way |
+| `/sys/fs/bpf` | systemd | nothing | `put` mounts it |
+| The host's settings for networks: `net.core.default_qdisc`, `net.ipv4.conf` of all, default, lo and the cards, `net.netfilter` | sysctl.d, udev, systemd-networkd | what they were | `put`, before it makes a device |
+| The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it |
+| The card's addresses, routes, up | systemd-networkd | what they were | `put`, as they were when `take` ran; the card goes up last |
+| `net.ipv4.ip_forward=1` on the host | `ingress/bin/src/single_node.rs:353` | settings | `single-node up`, which `put` calls before a card is up |
 | `ip_local_reserved_ports` = the range's ports | `single_node.rs:369` | settings | `single-node up` |
 
 Nothing under `/etc` turns forwarding on in this installation, only `single-node up` does, at every start. The installer has

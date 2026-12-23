@@ -207,7 +207,8 @@ NOT_YET = [
     (r"neighbour .* learned$", "asked for again when it is needed"),
     (r"module ", "which ones are loaded shows in what works"),
     (r"map \S+ \S+ \(moving\) ", "connections, counted in rounds of their own"),
-    (r"sysctl .*\.(tcp_ehash_entries|tcp_max_syn_backlog|tcp_max_tw_buckets|udp_hash_entries|nf_conntrack_expect_max) ",
+    (r"sysctl .*\.(tcp_ehash_entries|tcp_max_syn_backlog|tcp_max_tw_buckets|udp_hash_entries|nf_conntrack_expect_max|"
+     r"inet_peer_threshold) ",
      "Linux takes them from the size of its memory"),
     (r"sysctl .*\.en\w+\.(promote_secondaries|accept_ra) ", "the server's own network service sets them"),
     (r"address host en\w+ \S*:|route host 6 .* dev en", "IPv6 of a card; virtax' packets are IPv4 alone"),

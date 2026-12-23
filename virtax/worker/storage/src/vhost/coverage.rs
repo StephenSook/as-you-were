@@ -33,10 +33,16 @@ fn an_enabled_queue_requires_its_own_row() {
     device.set_vring_enable(1, true).unwrap();
     assert!(device.set_vring_enable(2, true).is_err());
     assert!(!device.slots[2].enabled);
+    // Once a new table was asked for, the one before is in no crash's reach.
+    let asked = vhost::vhost_user::message::VhostUserInflight::new(0, 0, 2, 256);
+    let (given, file) = device.get_inflight_fd(&asked).unwrap();
+    assert!(device.set_vring_enable(0, true).is_err());
+    device.set_inflight_fd(&given, file).unwrap();
+    device.set_vring_enable(0, true).unwrap();
 }
 
 /// A machine asks again after each reset of its disk; the open requests of a
-/// crash are not thrown away for one that asks instead of giving them back.
+/// crash are not thrown away for one that asks before they are done again.
 #[test]
 fn a_new_table_is_made_each_time_one_is_asked_for_but_not_over_a_crash_s() {
     let root = tempfile::tempdir().unwrap();
@@ -67,10 +73,23 @@ fn a_new_table_is_made_each_time_one_is_asked_for_but_not_over_a_crash_s() {
         .write(true)
         .open(crashed.dir.join("inflight"))
         .unwrap();
-    after.set_inflight_fd(&given, kept).unwrap();
+    after
+        .set_inflight_fd(&given, kept.try_clone().unwrap())
+        .unwrap();
     assert_eq!(ring(&after).recover(0).heads, [5]);
+    // Another crash now has to find it.
+    assert!(after.get_inflight_fd(&asked).is_err());
     drop(after);
-    // It was given back, whichever connection asks then.
+    let mut again = kept_device(&crashed);
+    assert!(again.get_inflight_fd(&asked).is_err());
+    let there = crate::vhost::inflight::identity(&kept).unwrap();
+    let path = File::open(crashed.dir.join("inflight")).unwrap();
+    assert_eq!(crate::vhost::inflight::identity(&path).unwrap(), there);
+    again.set_inflight_fd(&given, kept).unwrap();
+    ring(&again).answering(5);
+    ring(&again).answered(5, 1);
+    drop(again);
+    // It was done, whichever connection asks then.
     let mut again = kept_device(&crashed);
     let (given, file) = again.get_inflight_fd(&asked).unwrap();
     again.set_inflight_fd(&given, file).unwrap();

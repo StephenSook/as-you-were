@@ -9,14 +9,15 @@
 //! last_batch_head: u16, used_idx: u16) and `desc_num` entries of 16 bytes
 //! (inflight: u8, padding: [u8; 5], next: u16, counter: u64).
 
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Write as _;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use vhost::vhost_user::message::VhostUserInflight;
 
@@ -147,6 +148,15 @@ pub struct Region {
     /// taken as nothing.
     identity: (u64, u64),
     _file: File,
+    left: Option<Left>,
+}
+
+/// The requests that were open in a kept table when it was taken, and are not
+/// answered yet. No new table takes its place before they are: another crash
+/// has to find them.
+struct Left {
+    heads: Mutex<BTreeSet<(u16, u16)>>,
+    may_make: Arc<AtomicBool>,
 }
 
 // SAFETY: the mapping is shared memory the region owns until dropped; every
@@ -181,7 +191,7 @@ impl Region {
         given: &VhostUserInflight,
         file: File,
         most: u16,
-        kept: Option<&Path>,
+        kept: Option<&super::Table>,
     ) -> Result<Self, Refused> {
         let (queues, size) = (given.num_queues, given.queue_size);
         if queues == 0 || queues > most || size == 0 || !size.is_power_of_two() {
@@ -198,8 +208,8 @@ impl Region {
             });
         }
         let identity = identity(&file)?;
-        if let Some(dir) = kept {
-            let expected = fs::symlink_metadata(dir.join("inflight"))?;
+        if let Some(table) = kept {
+            let expected = fs::symlink_metadata(table.dir.join("inflight"))?;
             if !expected.is_file()
                 || expected.len() != bytes as u64
                 || identity != (expected.dev(), expected.ino())
@@ -227,13 +237,14 @@ impl Region {
         if base == libc::MAP_FAILED {
             return Err(std::io::Error::last_os_error().into());
         }
-        let region = Self {
+        let mut region = Self {
             base: base.cast(),
             bytes,
             queues,
             size,
             identity,
             _file: file,
+            left: None,
         };
         for queue in 0..queues {
             let at = region.queue_at(queue);
@@ -252,7 +263,40 @@ impl Region {
                 version => return Err(Refused::Version { queue, version }),
             }
         }
+        if let Some(table) = kept
+            && !table.may_make.load(Ordering::Acquire)
+        {
+            let heads: BTreeSet<_> = (0..queues)
+                .flat_map(|queue| (0..size).map(move |head| (queue, head)))
+                .filter(|(queue, head)| region.marks(*queue, *head))
+                .collect();
+            if heads.is_empty() {
+                table.may_make.store(true, Ordering::Release);
+            } else {
+                region.left = Some(Left {
+                    heads: Mutex::new(heads),
+                    may_make: table.may_make.clone(),
+                });
+            }
+        }
         Ok(region)
+    }
+
+    fn marks(&self, queue: u16, head: u16) -> bool {
+        self.queue_at(queue).inflight(head).load(Ordering::Acquire) != 0
+    }
+
+    /// Request `head` of `queue` is in the used ring.
+    fn answered(&self, queue: u16, head: u16) {
+        if let Some(left) = &self.left
+            && !left.may_make.load(Ordering::Relaxed)
+        {
+            let mut heads = left.heads.lock().unwrap_or_else(PoisonError::into_inner);
+            heads.remove(&(queue, head));
+            if heads.is_empty() {
+                left.may_make.store(true, Ordering::Release);
+            }
+        }
     }
 
     pub fn matches(&self, given: &VhostUserInflight, file: &File) -> bool {
@@ -274,10 +318,7 @@ impl Region {
     /// The queues with requests marked in flight.
     pub fn left_open(&self) -> impl Iterator<Item = usize> {
         (0..self.queues)
-            .filter(|queue| {
-                let at = self.queue_at(*queue);
-                (0..self.size).any(|head| at.inflight(head).load(Ordering::Acquire) != 0)
-            })
+            .filter(|queue| (0..self.size).any(|head| self.marks(*queue, head)))
             .map(usize::from)
     }
 
@@ -289,11 +330,12 @@ impl Region {
             return None;
         }
         let at = self.queue_at(queue);
-        if (size..self.size).any(|head| at.inflight(head).load(Ordering::Acquire) != 0) {
+        if (size..self.size).any(|head| self.marks(queue, head)) {
             return None;
         }
         Some(Tracked {
-            _region: Arc::clone(self),
+            region: Arc::clone(self),
+            queue,
             at,
             size,
         })
@@ -370,7 +412,8 @@ impl QueueAt {
 /// One queue's part of a region a session holds.
 pub struct Tracked {
     /// Keeps the region mapped while the ring uses it.
-    _region: Arc<Region>,
+    region: Arc<Region>,
+    queue: u16,
     at: QueueAt,
     size: u16,
 }
@@ -397,6 +440,7 @@ impl Tracked {
             let head = at.last_batch_head().load(Ordering::Acquire);
             if head < self.size {
                 at.inflight(head).store(0, Ordering::Release);
+                self.region.answered(self.queue, head);
             }
             at.used_idx().store(ring_used, Ordering::Release);
         }
@@ -434,6 +478,7 @@ impl Tracked {
             self.at.inflight(head).store(0, Ordering::Release);
         }
         self.at.used_idx().store(used, Ordering::Release);
+        self.region.answered(self.queue, head);
     }
 }
 
@@ -470,7 +515,11 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("volume");
         let (given, file) = create(&dir, 2, 256, 2).unwrap();
-        let region = Arc::new(Region::take_for(&given, file, 2, Some(&dir)).unwrap());
+        let table = super::super::Table {
+            dir: dir.clone(),
+            may_make: Arc::new(true.into()),
+        };
+        let region = Arc::new(Region::take_for(&given, file, 2, Some(&table)).unwrap());
         let queue = region.queue(1, 128).unwrap();
         queue.taken(5, 1);
         queue.taken(6, 2);
@@ -482,16 +531,16 @@ mod tests {
             .write(true)
             .open(dir.join("inflight"))
             .unwrap();
-        let again = Arc::new(Region::take_for(&given, reopened, 2, Some(&dir)).unwrap());
+        let again = Arc::new(Region::take_for(&given, reopened, 2, Some(&table)).unwrap());
         assert_eq!(again.queue(1, 128).unwrap().recover(1).heads, [5]);
         let (_, other) = make(2, 256, 2).unwrap();
         assert!(matches!(
-            Region::take_for(&given, other, 2, Some(&dir)),
+            Region::take_for(&given, other, 2, Some(&table)),
             Err(Refused::Foreign)
         ));
         let (_, other) = create(&root.path().join("other"), 2, 256, 2).unwrap();
         assert!(matches!(
-            Region::take_for(&given, other, 2, Some(&dir)),
+            Region::take_for(&given, other, 2, Some(&table)),
             Err(Refused::Foreign)
         ));
     }

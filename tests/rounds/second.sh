@@ -9,10 +9,32 @@ say() { printf '%s server %s: %s\n' "$(date -u +%T)" "$n" "$*" >&2; }
 
 # The program that a round wants to run in the second Linux comes on standard input. CPUS is how many processors that one
 # gets. ROOM is for a round with one more crash: what the second Linux sets aside, as words for its kernel line.
+# SMALL names the program raise-net: the second Linux then starts from raise's own image, and `raise-net put` runs in it
+# before anything of the server's own system does (small.sh). `bash /root/second.put` in the round says what came of that.
 second_ready() {
+  local repo=${BASH_SOURCE[0]%/*}/../.. image='' file
   on 'cat > /root/second.round && cat /sys/kernel/kexec_crash_size' | grep -qv '^0$' ||
     { say 'its Linux has no memory set aside: start it with --append "crashkernel=2G"'; return 1; }
-  on "CPUS=${CPUS:-1} ROOM='${ROOM:-}' bash -s" << 'SETUP'
+  if [ -n "${SMALL:-}" ]; then
+    image=/root/small/second.img
+    on 'rm -rf /root/small; mkdir /root/small'
+    for file in "$SMALL" "$repo"/raise/{net/image.sh,image/build.sh,image/devices} "$repo/tests/rounds/small.sh"; do
+      on "cat > '/root/small/${file##*/}'" < "$file"
+    done
+    on 'bash -s' << 'IMAGE' || return 1
+set -euo pipefail
+cd /root/small
+bash image.sh --program raise-net --out net
+for name in bash mount chroot switch_root mkdir cat sleep; do
+  install -m 755 "$(command -v "$name")" "net/bin/$name"
+  ldd "net/bin/$name" | grep -o '/[^ ]*' | while read -r library; do
+    [ -e "net$library" ] || install -D -m 755 "$library" "net$library"
+  done
+done
+bash build.sh --first small.sh --add net --out second.img
+IMAGE
+  fi
+  on "CPUS=${CPUS:-1} ROOM='${ROOM:-}' IMAGE='$image' bash -s" << 'SETUP'
 set -euo pipefail
 cat > /etc/systemd/system/ayw-second.service << 'UNIT'
 [Unit]
@@ -26,6 +48,12 @@ ExecStart=/bin/bash -c 'bash /root/second.round > /root/second.txt 2>&1; echo "e
 [Install]
 WantedBy=sysinit.target
 UNIT
+cat > /root/second.put << 'PUT'
+if [ ! -e /run/put.exit ]; then exec raise-net put /root/known.json; fi
+echo "in the image: $(grep MemAvailable /run/put.memory)"
+cat /run/put.txt
+exit "$(cat /run/put.exit)"
+PUT
 # When the round did not bring the card up, this does, so that the results can be fetched. It says so.
 address=$(ip -4 -j address show dev enp0s1 | jq -r '.[0].addr_info[0] | "\(.local)/\(.prefixlen)"')
 cat > /root/second.way-in << WAY
@@ -41,7 +69,7 @@ for unit in $(systemctl list-unit-files --no-legend 'virtax-*' | cut -d' ' -f1) 
   masked+=" systemd.mask=$unit"
 done
 # net.ifnames=0: the cards come up under other names than before, as they can in a Linux without the server's own rules.
-kexec -p "/boot/vmlinuz-$(uname -r)" --initrd="/boot/initrd.img-$(uname -r)" --append="$(
+kexec -p "/boot/vmlinuz-$(uname -r)" --initrd="${IMAGE:-/boot/initrd.img-$(uname -r)}" --append="$(
   sed -E 's/^BOOT_IMAGE=[^ ]* //; s/crashkernel=[^ ]*//' /proc/cmdline) nr_cpus=$CPUS${ROOM:+ $ROOM} net.ifnames=0 ayw_second panic=10$masked"
 [ "$(cat /sys/kernel/kexec_crash_loaded)" = 1 ]
 sync

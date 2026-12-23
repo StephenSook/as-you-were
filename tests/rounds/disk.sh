@@ -49,6 +49,9 @@ server,attach,check:0:22000:1" ;;
     elsewhere) echo "server,worker,attach,write:0:2000:1,panic
 server,attach,check:0:2000:1,elsewhere,worker,cut-off,panic
 server,attach" ;;
+    # The pool's file is gone, as where its drive is not mounted; it lost its end; another is there.
+    no-pool | short-pool | other-pool) echo "server,worker,attach,write:0:20000:1,panic
+$1,server,attach,check:0:20000:1" ;;
     # Many requests at once on two rings; the crash comes in the middle of them, twice.
     storm) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,attach-again,settle,storm:$((1000 + RANDOM % 2000))
@@ -57,6 +60,16 @@ server,attach-again,settle" ;;
     storm-used-index) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,forget-open,attach-again,settle" ;;
     *) echo "no scenario $1" >&2; exit 2 ;;
+  esac
+}
+# The words of the refusal that such a round has to end in, and nothing where none may come.
+refusal() {
+  local before="NOT STARTED .* is not what it was before this server's Linux crashed: .*"
+  case $1 in
+    elsewhere) echo 'REFUSED .*: server w2 has it open' ;;
+    no-pool) echo "$before is not there" ;;
+    short-pool) echo "$before has [0-9]+ bytes of [0-9]+" ;;
+    other-pool) echo "$before is another file" ;;
   esac
 }
 [[ $1 == latency ]] || for scenario; do lives "$scenario" > /dev/null; done
@@ -190,8 +203,9 @@ for scenario; do
   unanswered=$(sum "$dir/said" unanswered) || unanswered=0
   twice=$(sum "$dir/said" twice) || twice=0
   rm "$dir/data.raw" "$dir/memory"
-  if [[ -z $verdict && $scenario == elsewhere ]]; then
-    if grep -aq '^REFUSED ' "$dir/$number"; then verdict='refused, as it must be'; else verdict='SERVED beside its new owner'; fi
+  wanted=$(refusal "$scenario")
+  if [[ -z $verdict && -n $wanted ]]; then
+    if grep -aqE "^$wanted" "$dir/$number"; then verdict='refused, as it must be'; else verdict='SERVED, and must not be'; fi
   fi
   if [[ -z $verdict ]] && grep -aq 'REFUSED ' "$dir/said"; then verdict=refused; fi
   if [[ -z $verdict ]] && grep -aq 'NOT SERVED ' "$dir/said"; then verdict='LOST, the whole disk'; fi

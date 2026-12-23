@@ -28,6 +28,8 @@ use crate::engine::{
 /// The boot id of the Linux whose answers the folder holds.
 const LIFE: &str = "life";
 const ANSWER: &str = "answer";
+/// What the pool volumes were.
+const POOLS: &str = "pools";
 /// Where what another life of the server left is put aside, until the next is.
 const BEFORE: &str = "before";
 const MAGIC: [u8; 8] = *b"ayw-ans1";
@@ -378,14 +380,22 @@ struct Held {
     lost: bool,
 }
 
+/// A question about a volume that the worker has not answered yet.
+struct Question {
+    of: VolumeName,
+    /// What changed since it was asked: its answer can be older than that.
+    since: Vec<Change>,
+    /// Whether the worker has said meanwhile that the volume is not this
+    /// server's: an answer that says it is can be older than that word.
+    void: bool,
+}
+
 #[derive(Default)]
 struct Records {
     /// The last answer about each volume asked for.
     asked: HashMap<VolumeName, Record>,
     held: HashMap<VolumeName, Held>,
-    /// What changed since each question under way was asked: its answer can
-    /// be older than that.
-    asking: BTreeMap<u64, Vec<Change>>,
+    asking: BTreeMap<u64, Question>,
     questions: u64,
     /// Whether a worker opened the link since this server started.
     back: bool,
@@ -434,7 +444,7 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
 }
 
-fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let aside = path.with_extension("next");
     let mut file = File::create(&aside)?;
     file.write_all(bytes)?;
@@ -543,6 +553,11 @@ impl Keep {
     /// Whether disks are served from what was kept.
     pub fn raised(&self) -> bool {
         self.raised.load(Ordering::Acquire)
+    }
+
+    /// What the pool volumes were when this server had them last.
+    pub fn pools(&self) -> io::Result<crate::pools::Known> {
+        crate::pools::Known::of(self.root.join(POOLS))
     }
 
     /// The folder of `volume`.
@@ -889,8 +904,8 @@ impl Keep {
         {
             return Ok(());
         }
-        for since in records.asking.values_mut() {
-            since.push(change.clone());
+        for question in records.asking.values_mut() {
+            question.since.push(change.clone());
         }
         for record in records.asked.values_mut() {
             record.apply(change);
@@ -907,6 +922,20 @@ impl Keep {
         Ok(())
     }
 
+    /// The number of a question about `volume` that goes to the worker now.
+    fn asks(&self, volume: &VolumeName) -> u64 {
+        let mut records = self.records();
+        records.questions += 1;
+        let number = records.questions;
+        let question = Question {
+            of: volume.clone(),
+            since: Vec::new(),
+            void: false,
+        };
+        records.asking.insert(number, question);
+        number
+    }
+
     /// The answer to `question`: kept as the worker's word on whose the
     /// volume is, and as what an opening goes by.
     fn heard(
@@ -916,20 +945,44 @@ impl Keep {
         answer: &Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>>,
     ) -> io::Result<()> {
         let mut records = self.records();
-        let since = records.asking.remove(&question).unwrap_or_default();
-        match answer {
-            Ok((found, segments)) => {
-                self.word(&mut records, volume, Some(found))?;
-                let mut record = Record::of(found.clone(), segments.clone());
-                for change in &since {
-                    record.apply(change);
-                }
-                records.asked.insert(volume.clone(), record);
-                Ok(())
-            }
-            Err(Asking::No(_)) => self.word(&mut records, volume, None),
-            Err(Asking::Unanswered(_)) => Ok(()),
+        let records = &mut *records;
+        let question = records.asking.remove(&question).expect("asked");
+        let word = match answer {
+            Ok((found, _)) => Some(found),
+            Err(Asking::No(_)) => None,
+            Err(Asking::Unanswered(_)) => return Ok(()),
+        };
+        if question.void {
+            return Err(io::Error::other(
+                "it is older than the word that the disk is not this server's",
+            ));
         }
+        let against = match word.map(|found| &found.open) {
+            // A move asks about a disk that another server still has.
+            Some(Some(on)) if on.as_str() != self.node => records
+                .held
+                .get(volume)
+                .is_some_and(|held| !held.record.moving),
+            Some(_) => false,
+            None => true,
+        };
+        if against {
+            for other in records.asking.values_mut() {
+                other.void |= other.of == *volume;
+            }
+        }
+        // Nothing is opened by the answer before this one, also when this one
+        // cannot be kept.
+        records.asked.remove(volume);
+        self.word(records, volume, word)?;
+        if let Ok((found, segments)) = answer {
+            let mut record = Record::of(found.clone(), segments.clone());
+            for change in &question.since {
+                record.apply(change);
+            }
+            records.asked.insert(volume.clone(), record);
+        }
+        Ok(())
     }
 
     /// The worker's word on whose `volume` is, or that there is `None`. One
@@ -1011,21 +1064,26 @@ impl Keep {
     /// A worker opened the link: the disks opened next are asked of it.
     /// Answers each disk that is unsure, open here or not, for the worker to
     /// be asked whose it is by now; none when a worker had opened the link
-    /// before.
-    pub fn worker_is_back(&self) -> Vec<VolumeName> {
+    /// before. An error, and disks are still served from what was kept, while
+    /// the file that allows it cannot be removed.
+    pub fn worker_is_back(&self) -> io::Result<Vec<VolumeName>> {
         // With the records held, so that a disk is opened wholly before or after.
         let mut records = self.records();
-        if self.raised.swap(false, Ordering::AcqRel)
-            && let Err(error) = fs::remove_file(&self.permission)
-        {
-            tracing::error!(path = %self.permission.display(), %error, "what allows the kept answers cannot be removed");
+        if self.raised() {
+            // First: a server that starts later in this Linux takes the kept
+            // answers as long as this is there.
+            match fs::remove_file(&self.permission) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => self.permission.parent().map_or(Ok(()), sync_dir)?,
+            }
+            self.raised.store(false, Ordering::Release);
         }
         if std::mem::replace(&mut records.back, true) {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let unsure = records.held.iter().filter(|(_, held)| held.unsure);
         let volumes: BTreeSet<VolumeName> = unsure.map(|(volume, _)| volume.clone()).collect();
-        volumes.into_iter().collect()
+        Ok(volumes.into_iter().collect())
     }
 
     /// Each disk of which an answer is in the folder.
@@ -1150,13 +1208,7 @@ impl Kept {
 
 impl Cluster for Kept {
     fn volume(&self, volume: &VolumeName) -> Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>> {
-        let question = {
-            let mut records = self.keep.records();
-            records.questions += 1;
-            let question = records.questions;
-            records.asking.insert(question, Vec::new());
-            question
-        };
+        let question = self.keep.asks(volume);
         let answer = self.link.volume(volume);
         match self.keep.heard(question, volume, &answer) {
             Ok(()) => answer,

@@ -616,7 +616,7 @@ impl Engine {
                 ..record
             };
             if let Err(refused) = keep.opened(&found, by, until_resumed) {
-                self.put_down(&disk);
+                self.put_down(volume, &disk);
                 return Err(refused);
             }
         }

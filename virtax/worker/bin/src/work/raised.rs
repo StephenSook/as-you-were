@@ -22,9 +22,9 @@ use crate::waiting;
 
 /// The environment variable that names the folder of the files.
 pub const FOLDER: &str = "VIRTAX_RAISED_MACHINES";
-/// The environment variable that names the folder in which whoever could not
-/// go on with the machines of a Linux says why, in a file named by that
-/// Linux' boot id. It outlives a reset, unlike [`FOLDER`].
+/// The environment variable that names the file in which whoever could not go
+/// on with the machines of a Linux says why. It outlives a reset, unlike
+/// [`FOLDER`].
 pub const ENDED: &str = "VIRTAX_RAISED_ENDED";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 /// Which loader started this Linux; only x86 tells.
@@ -112,10 +112,10 @@ impl Records {
         }
     }
 
-    /// Has why the machines of a Linux are gone read in this folder.
+    /// Has why the machines of a Linux are gone read in this file.
     #[must_use]
-    pub fn with_ended(mut self, folder: Option<PathBuf>) -> Self {
-        self.ended = folder;
+    pub fn with_ended(mut self, file: Option<PathBuf>) -> Self {
+        self.ended = file;
         self
     }
 
@@ -320,10 +320,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return Vec::new();
         };
         self.look_back(&records);
+        let all = records.all();
         let awaited = std::mem::take(&mut self.raised.awaited);
-        if !awaited.is_empty() {
+        let mut look_at: BTreeSet<PathBuf> = awaited.into_keys().collect();
+        look_at.extend(self.brought_back_since(all.as_ref()));
+        if !look_at.is_empty() {
             self.found_running.get_or_insert_with(Vec::new);
-            for socket in awaited.into_keys() {
+            for socket in look_at {
                 self.take_in(socket).await;
             }
         }
@@ -338,7 +341,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         };
         let stopping =
             |id: &MachineId| here(id).is_none_or(|machine| machine.wanted == Phase::Stopped);
-        let all = records.all().unwrap_or_else(|why| {
+        let all = all.unwrap_or_else(|why| {
             for (id, machine) in state.here(&node) {
                 let slot = self.slots.get(id);
                 if (machine.wanted, machine.phase) != (Phase::Stopped, Phase::Stopped)
@@ -472,6 +475,36 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.raised.alone = alone;
         self.raised.untold = untold;
         back
+    }
+
+    /// The vmms the files name that listen by now and that this worker does not
+    /// know: they were started after it looked for the ones there are.
+    fn brought_back_since(
+        &self,
+        all: Result<&BTreeMap<MachineId, Entry>, &String>,
+    ) -> BTreeSet<PathBuf> {
+        let known = self.shared.parts.sockets.read();
+        let known = known.expect("the sockets are not poisoned");
+        let spares = lock(&self.shared.spares);
+        all.into_iter()
+            .flatten()
+            .filter(|(id, _)| {
+                let slot = self.slots.get(id);
+                slot.is_none_or(|slot| slot.busy.is_none() && slot.running.is_none())
+            })
+            .filter_map(|(_, entry)| match entry {
+                Entry::Read(record) => record.socket.as_ref(),
+                Entry::Unreadable(_) => None,
+            })
+            .filter(|socket| {
+                socket.parent() == Some(&self.shared.parts.paths.vmms)
+                    && !known.values().any(|known| known == *socket)
+                    && !self.unanswered.contains(*socket)
+                    && !spares.contains(socket)
+                    && crate::vmm::listened(socket)
+            })
+            .cloned()
+            .collect()
     }
 
     fn take_away(&self, records: &Records, id: &MachineId) -> Result<(), String> {

@@ -13,7 +13,7 @@ lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
 parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
-  worker-1 worker-2 worker-3 worker-root rest-1 rest-2 rest-3)
+  worker-1 worker-2 worker-3 worker-alone worker-root rest-1 rest-2 rest-3)
 
 case ${1:-} in
   parts)
@@ -121,6 +121,7 @@ takes() { # takes <package> <crate folder>
     worker-[123])
       if [ "$home" = worker ]; then echo "$name bins${part##*-}"; fi
       ;;
+    worker-alone) if [ "$home" = worker ]; then echo "$name alone"; fi ;;
     worker-root) if [ "$home" = worker ]; then echo "$name root"; fi ;;
     *) if [ "$home" = "$part" ]; then echo "$name all"; fi ;;
   esac
@@ -387,7 +388,7 @@ for line in "${selected[@]}"; do
       found=$(programs_of "$name")
       run_programs "$name" "$(grep -xF -- "--example $long" <<< "$found" || true)"
       ;;
-    root) ;;
+    root | alone) ;;
     others)
       found=$(programs_of "$name")
       run_programs "$name" "$(grep -vxF -- "--test $large" <<< "$found" || true)"
@@ -395,7 +396,8 @@ for line in "${selected[@]}"; do
       ;;
   esac
   # One part of a cut crate runs its tests that run alone.
-  if [[ $what == all || $what == lib1 || $what == bins1 ]]; then run_alone "$name"; fi
+  # The worker's take minutes each, so they have a part.
+  if [[ $what == all || $what == lib1 || $what == alone ]]; then run_alone "$name"; fi
   if [ "$broke" = 1 ]; then
     failed+=("$name")
     continue

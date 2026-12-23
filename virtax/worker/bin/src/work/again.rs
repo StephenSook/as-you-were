@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
-use super::{Cluster, Processes, Shared, Worker, durable, lock};
+use super::{Cluster, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::MachineId;
 use crate::state::{Phase, State};
 use crate::waiting;
@@ -66,6 +66,14 @@ pub(super) struct Before {
     told: BTreeMap<MachineId, Phase>,
 }
 
+/// What the last who could not go on with the machines of a Linux left: the
+/// boot id of that Linux, and why.
+#[derive(Deserialize)]
+struct Last {
+    boot: String,
+    why: String,
+}
+
 fn path(held: &Path) -> PathBuf {
     held.with_file_name("ended.json")
 }
@@ -79,12 +87,10 @@ fn now() -> String {
 impl Records {
     /// Why the machines of the Linux with the boot id `boot` are gone.
     fn why_ended(&self, boot: &str) -> String {
-        let said = self
-            .ended
-            .as_ref()
-            .filter(|_| !boot.is_empty() && boot.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
-            .and_then(|folder| std::fs::read(folder.join(boot)).ok());
-        let said = said.as_deref().map(String::from_utf8_lossy);
+        let said = self.ended.as_ref().and_then(|file| {
+            let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+            (last.boot == boot).then_some(last.why)
+        });
         let said = said.iter().flat_map(|said| said.lines()).next();
         match said.map(str::trim).filter(|said| !said.is_empty()) {
             Some(said) => format!(
@@ -117,6 +123,25 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 ended.why
             )
         })
+    }
+
+    /// Waits until this worker's view of the cluster follows it, for a machine
+    /// that ended with a Linux before this one: as long as its storage server
+    /// would wait to open its disks, and saying so.
+    pub(super) async fn view_follows(&self, id: &MachineId) -> anyhow::Result<()> {
+        let cluster = &self.parts.cluster;
+        if !lock(&self.ended).contains_key(id) || cluster.follows_now() {
+            return Ok(());
+        }
+        let what = "this worker's view of the cluster to catch up";
+        waiting::says(
+            id,
+            waiting::Source::View,
+            format!("its disks wait for {what}"),
+        );
+        let followed = tokio::time::timeout(WARMING, cluster.follows()).await;
+        waiting::over(id, waiting::Source::View);
+        followed.map_err(|_| anyhow::anyhow!("waited {WARMING:?} for {what}"))
     }
 }
 

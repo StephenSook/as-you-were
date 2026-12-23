@@ -39,7 +39,7 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.
 - `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.
 - `worker/bin/src/work.rs`, `pass`: calls `take_back` before it hands out work and before the worker answers whether it runs a machine, and hands out none for a machine that is left alone. Without it a machine that did not come back is started from its disks at once.
-- `worker/bin/src/work.rs`, `start_now`: reads the machine's file and its label once more, at the start and again when the disks are open. Without it any other way to a start would pass it by.
+- `worker/bin/src/work.rs`, `start_now`: reads the machine's file and its label once more, at the start and again when the disks are open and the worker's view of the cluster follows. Without it any other way to a start would pass it by.
 - `worker/bin/src/work.rs`, `take_in`: a monitor that waits for its machine's state is not ended, and one that was started for a machine is not taken as a spare one, while the machine has its file. Without it a worker that starts too early ends the machine that is about to come back.
 - `worker/bin/src/work.rs`, `in_use`: the disks of a machine that is left alone stay held here. Without it they are let go as idle.
 - `worker/bin/src/cluster.rs`, `Cluster::kept_strictly`, and `worker/bin/src/real.rs`: the worker reads a machine's label `recovery` from the cluster's record. Without it a machine that is to stand still is started from its disks after a reset.
@@ -47,15 +47,29 @@ In work. One line per virtax function that is called or changed on the path of a
 - `control/bin/src/channels.rs`, `Channels::to`: the connection to a worker is one with pings (`virtax_program::watched_tcp_channel`). Without them an open exec or console of a machine waits for ever for a worker whose server's Linux ended.
 - `client/src/route.rs`, `endpoint`: a connection to a control node has pings while a call is open. Without them `vx` itself waits for ever when the server it asked stops; with one server that is always the case.
 - `cli/src/inside.rs`, `broken`, and `cli/src/machine.rs`: what `vx` says when an exec or a console that was open breaks off. Without it a person reads only that the connection broke, and may start again what still runs.
+Network after a crash (`raise/net`), changed:
+
+- `Network::open_in_haste`, `worker/network/src/network.rs:343`, is new. It does what `Network::open` does: it makes the devices,
+  loads the maps and the packet programs and pins them, once for the worker and once for the ingress node. Only the kernel's
+  check of each program waits until something attaches that program. Without it the machines stand still while programs are
+  checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
+
 Network after a crash (`raise/net`), called and not changed:
 
 - `virtax-ingress single-node up`, `ingress/bin/src/single_node.rs:255`: makes namespace, veth, addresses, forwarding, rules
   and the hand-over of public ports. Without it nothing from outside reaches the ingress node.
-- `Network::open`, `worker/network/src/network.rs:316`: makes the devices, loads the packet programs and pins them with their
-  maps, once for the worker and once for the ingress node. Without it a tap has no program and no map.
-- `Network::tap`, `worker/network/src/network.rs:872`: makes a machine's tap under its name, with its program and its entry.
+- `Network::tap`, `worker/network/src/network.rs:904`: makes a machine's tap under its name, with its program and its entry.
   Without it the monitor has no card to give the machine.
-- `Network::carry`, `worker/network/src/network.rs:1817`: puts the connections of machines back into the maps of the packet
+- `Network::carry`, `worker/network/src/network.rs:1849`: puts the connections of machines back into the maps of the packet
   programs, as virtax does when a machine moves to another server. It works out times again for the clock of this Linux.
 - `port_span` and `masquerade_span`, `worker/network/src/single_node.rs:344` and `:357`: the ports for connections to the
   outside, worked out as the worker does. With other ports an answer could arrive on a port that belongs to a caller.
+
+The crash and the kept memory:
+
+- `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_still_start` and `virtax_still_end`. Without them the crash path writes down nothing and the server counts as not protected.
+- `virtax/worker/kernel/c/page.c`, `virtax_page_new` and `virtax_page_put`: every page of a machine comes from the kept region and goes back to it. Without this a second Linux finds no machine's memory.
+- `virtax/worker/kernel/c/store.c`, `virtax_store_offer`, `_lay`, `_set`, `_unzero`, `_take` and `_free`: a page gets its note before it can be found in its layer, and loses it when no layer has it. Without this a page is there and its place is not known.
+- `virtax/worker/kernel/zig/write.zig`, `pages`: zeros laid over a page of a layer below are a page of their own, since the shared page of zeros has no note.
+- `virtax/worker/kernel/c/fault.c`, `virtax_answer`: a page fault that finds the region full fails (SIGBUS). virtax's own answer would let the fault come again without end.
+- `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.

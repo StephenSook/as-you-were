@@ -3,9 +3,9 @@
 //! What the programs keep about each connection is written with every packet, so only the memory of the dead Linux has it
 //! as it was at the end.
 
+use raise_dead::{Dead, Memory};
 use serde::{Deserialize, Serialize};
 
-use crate::dead::{Dead, Memory};
 use crate::rows::{self, Broken};
 use crate::shape::{Shape, Wanted};
 
@@ -177,8 +177,7 @@ fn mixed(key: &[u8], seed: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dead::made_up::*;
-    use crate::shape::BEGINNING;
+    use raise_dead::made_up::*;
 
     #[test]
     fn a_key_is_mixed_as_the_kernel_does_it() {
@@ -245,8 +244,7 @@ mod tests {
             pages.write(link, &(row << 1 | 1).to_ne_bytes());
         }
         let shape = Shape::of(
-            "ab",
-            &[(BEGINNING, 0xffff_ffff_8100_0000), ("map_idr", SMALL)],
+            &[("map_idr", SMALL)],
             &[
                 ("idr.idr_rt.xa_head", 8),
                 ("xa_node.shift", 0),
@@ -273,7 +271,7 @@ mod tests {
     }
 
     fn read_from(pages: &Pages, shape: &Shape, map: &Map) -> Result<(Vec<Entry>, Broken), String> {
-        read(&Dead::new(pages, TOLD, shape).expect("it is the kernel that was asked"), shape, map)
+        read(&Dead::new(pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked"), shape, map)
     }
 
     #[test]

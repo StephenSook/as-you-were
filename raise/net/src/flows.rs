@@ -8,10 +8,10 @@ use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
+use raise_dead::{Dead, Memory};
 use virtax_network::{Connections, Flow, OutsideFlow, PublicFlow, Transport};
 use virtax_network_maps::{host, names, protocol};
 
-use crate::dead::{Dead, Memory};
 use crate::hash::{self, Entry};
 use crate::known::{Known, Node};
 use crate::shape::{Shape, Wanted};
@@ -66,7 +66,7 @@ pub struct Counted {
 
 impl Flows {
     /// Leaves out what the maps of this Linux have no place for, and says how many of which map. A full map takes an entry
-    /// more all the same and forgets another one, and nobody would know of it.
+    /// more all the same and forgets another one without a word.
     pub fn fit(&mut self, room: impl Fn(&str) -> Result<u32, String>) -> Result<Vec<(&'static str, usize)>, String> {
         let mut beyond = Vec::new();
         let mut places = |map: &'static str, have: usize| {
@@ -363,7 +363,7 @@ mod tests {
         half[13] = 1;
         for (what, map, key, value) in [
             ("no machine here", names::FLOWS, key([10, 64, 0, 3], 8080, protocol::TCP), ingress.clone()),
-            ("a port that nobody can reach", names::FLOWS, key(MACHINE, 22, protocol::TCP), ingress.clone()),
+            ("a port that is not public", names::FLOWS, key(MACHINE, 22, protocol::TCP), ingress.clone()),
             ("the same port of another protocol", names::FLOWS, key(MACHINE, 8080, protocol::UDP), ingress.clone()),
             ("no connection", names::FLOWS, key(MACHINE, 8080, protocol::ICMP), ingress.clone()),
             ("bytes that are never set", names::FLOWS, half, ingress.clone()),
