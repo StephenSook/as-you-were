@@ -1,0 +1,45 @@
+name: try
+
+# What somebody does who has read the README, on a computer that was made for this run and lacks what it lacks. It says
+# nothing about a change, so no merge waits for it.
+on:
+  push:
+    branches: ['try/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Runs are only alike on the same processor, and which one it is changes from run to run.
+      - name: This computer
+        run: |
+          processor=$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l /dev/kvm
+      - name: ./try --yes
+        run: |
+          code=0
+          ./try --yes || code=$?
+          case $code in
+            0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.' ;;
+            1) said='error title=1, the control failed::The machine on plain virtax did not lose what it has to lose.' ;;
+            2) said='warning title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
+            3) said='warning title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
+            *) said="error title=$code::./try ended in a way that it does not know itself." ;;
+          esac
+          echo "::$said"
+          echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
+          case $code in 0 | 2 | 3) ;; *) exit 1 ;; esac
