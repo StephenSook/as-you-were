@@ -4,6 +4,7 @@
     "n": 2395,
     "run": "bash tests/import.sh",
     "source_line": "results/import.txt:4",
+    "source_sha256": "3f5c3c08a6bc85e927e08b15d2514a9e756001c06bcd263e514a5c53ce427c58",
     "unit": "files of virtax compared",
     "value": 2395,
     "worst": 0

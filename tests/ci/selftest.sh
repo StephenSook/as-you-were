@@ -268,6 +268,11 @@ papers_group() {
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
+  # A diff that breaks prints no difference, which is not the same as none.
+  mkdir "$work/broken-diff"
+  printf '#!/bin/sh\nexit 2\n' > "$work/broken-diff/diff"
+  chmod +x "$work/broken-diff/diff"
+  want 1 'diff could not compare' 'import: a comparison that failed' env PATH="$work/broken-diff:$PATH" bash "$repo/tests/import.sh"
 }
 
 plant_ebpf() { # an eBPF program as virtax has them: a workspace of its own whose program has no tests
@@ -441,6 +446,10 @@ claims_group() {
   claims_base stale
   sed -i 's/"value": 1.5/"value": 1.4/' "$repo/results/pause.txt"
   want 1 'differs from the result files' 'claims: a result file changed, the facts did not' \
+    bash -c 'cd "$1" && "$2" tests/facts.py check' - "$repo" "$python"
+  claims_base sample
+  printf 'sample 9.9\n' >> "$repo/results/pause.txt"
+  want 1 'differs from the result files' 'claims: a sample changed, its FACT line did not' \
     bash -c 'cd "$1" && "$2" tests/facts.py check' - "$repo" "$python"
 
   claims_base none
@@ -977,7 +986,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=14
+    planned=15
     claims_group
     ;;
   suite)
@@ -1009,7 +1018,7 @@ case $group in
     module_group
     ;;
   papers)
-    planned=14
+    planned=15
     papers_group
     ;;
   text)

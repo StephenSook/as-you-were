@@ -25,6 +25,9 @@ git ls-tree -r "$ours:virtax" > "$dir/ours.txt"
 
 count=$(wc -l < "$dir/theirs.txt")
 [ "$count" = "$planned" ] || { echo "virtax $version has $count files, not $planned"; exit 1; }
-different=$(diff "$dir/theirs.txt" "$dir/ours.txt" | grep -c '^[<>]' || true)
+rc=0
+diff "$dir/theirs.txt" "$dir/ours.txt" > "$dir/diff.txt" || rc=$?
+[ "$rc" = 0 ] || [ "$rc" = 1 ] || { echo "diff could not compare the two lists (exit $rc)"; exit 1; }
+different=$(grep -c '^[<>]' "$dir/diff.txt" || true)
 echo "virtax $version: $count files, $different different"
 [ "$different" = 0 ]

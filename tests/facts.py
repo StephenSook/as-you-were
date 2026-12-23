@@ -4,7 +4,7 @@
 # which holds what throwaway programs gave).
 #   facts.py          writes results/facts.json again
 #   facts.py check    fails when the file differs from what the result files say
-import json, sys
+import hashlib, json, sys
 from pathlib import Path
 
 WANTED = ('id', 'value', 'unit', 'n', 'worst', 'commit', 'run')
@@ -15,7 +15,10 @@ def read():
     for path in sorted(Path('results').rglob('*')):
         if not path.is_file() or path.name == 'facts.json' or 'early' in path.parts:
             continue
-        for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+        text = path.read_text(encoding='utf-8', errors='replace')
+        # The whole file, so that a sample that changes under an unchanged FACT line is seen too.
+        digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        for number, line in enumerate(text.splitlines(), 1):
             if not line.startswith('FACT '):
                 continue
             where = f'{path.as_posix()}:{number}'
@@ -28,7 +31,7 @@ def read():
             name = fact.pop('id')
             if name in found:
                 sys.exit(f'{where}: the fact {name} is already at {found[name]["source_line"]}')
-            found[name] = dict(fact, source_line=where)
+            found[name] = dict(fact, source_line=where, source_sha256=digest)
     return found
 
 
