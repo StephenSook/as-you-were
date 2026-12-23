@@ -14,7 +14,7 @@
 
 use std::io::Write;
 use std::os::fd::{AsRawFd, RawFd};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
@@ -55,6 +55,7 @@ pub struct Lane {
     skip: AtomicU64,
     began: AtomicU64,
     skipped: AtomicU64,
+    refused: Arc<AtomicBool>,
     wake: EventFd,
 }
 
@@ -186,7 +187,7 @@ impl Lane {
     /// The place of the next frame, if it may leave now.
     pub fn may_send(&self) -> Option<u64> {
         let next = self.next();
-        (next < self.open_to()).then_some(next)
+        (next < self.open_to() && !self.refused.load(Ordering::Acquire)).then_some(next)
     }
 
     /// The frame at the next place was taken from the ring.
@@ -253,6 +254,26 @@ pub enum Unopened {
     NotTheOwner { has: u64, asked: u64 },
     #[error("the machine has no transmit queue {queue} of a net {net}")]
     NoSuchLane { net: String, queue: u16 },
+    #[error(
+        "owner {seen} was seen, above this gate's owner {has}: the gate is refused from now on"
+    )]
+    NewerOwner { has: u64, seen: u64 },
+    #[error("the gate is refused and stays so: {0}")]
+    Refused(String),
+}
+
+/// The calls into a strict machine that stay open; every other one is
+/// refused, because its answer would carry bytes of the machine's programs
+/// out before a save holds them (a program run inside it, its console). These
+/// two are answered by virtax's own first program in the machine, to the
+/// worker of the same server, about the machine's start and its end.
+pub const CALLS: [&str; 2] = ["/virtax.init.Init/Begin", "/virtax.init.Init/Stop"];
+
+/// Why a strict machine does not take a call, a console or a file.
+pub fn not_for_a_strict_machine(what: &str) -> String {
+    format!(
+        "the machine is strict, and {what} is a way out of it that its gate does not hold: refused"
+    )
 }
 
 /// The name of the setting by which a monitor is told, where its worker
@@ -293,6 +314,19 @@ pub struct Gate {
     owner: u64,
     before: AtomicU64,
     lanes: Mutex<Vec<Arc<Lane>>>,
+    refused: Arc<AtomicBool>,
+    why: Mutex<Why>,
+}
+
+/// Why nothing leaves, in words. The two are kept apart: a gate that waits
+/// leaves the machine running, and its full queue brakes it; a refused gate
+/// never opens again, and its machine is paused at once and kept whole.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Why {
+    /// Why no save is agreed yet, as the saver last said; empty when it said nothing.
+    pub waiting: String,
+    /// Why the gate is refused; none while it is not.
+    pub refused: Option<String>,
 }
 
 impl Gate {
@@ -301,7 +335,57 @@ impl Gate {
             owner,
             before: AtomicU64::new(0),
             lanes: Mutex::default(),
+            refused: Arc::default(),
+            why: Mutex::default(),
         })
+    }
+
+    pub fn why(&self) -> Why {
+        self.why
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The saver's word why nothing is agreed yet: only words, the gate
+    /// stays as it is.
+    pub fn wait(&self, owner: u64, why: &str) -> Result<(), Unopened> {
+        if owner != self.owner {
+            return Err(Unopened::NotTheOwner {
+                has: self.owner,
+                asked: owner,
+            });
+        }
+        why.clone_into(
+            &mut self
+                .why
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .waiting,
+        );
+        Ok(())
+    }
+
+    /// Refuses the gate for good: nothing leaves through it any more, and no
+    /// order opens it. Asked by whoever saw owner `seen`, the gate's own
+    /// number or a higher one; a lower number refuses nothing.
+    pub fn refuse(&self, seen: u64, why: &str) -> Result<(), Unopened> {
+        if seen < self.owner {
+            return Err(Unopened::NotTheOwner {
+                has: self.owner,
+                asked: seen,
+            });
+        }
+        self.refused.store(true, Ordering::Release);
+        let mut said = self.why.lock().unwrap_or_else(PoisonError::into_inner);
+        if said.refused.is_none() {
+            said.refused = Some(why.to_owned());
+        }
+        Ok(())
+    }
+
+    pub fn refused(&self) -> bool {
+        self.refused.load(Ordering::Acquire)
     }
 
     pub fn owner(&self) -> u64 {
@@ -386,6 +470,7 @@ impl Gate {
             skip: AtomicU64::new(0),
             began: AtomicU64::new(0),
             skipped: AtomicU64::new(0),
+            refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
         lanes.push(lane.clone());
@@ -403,6 +488,17 @@ impl Gate {
     /// taken back, and it reaches no frame that comes to wait after the
     /// queue's thread has looked at the ring for it.
     pub fn open(&self, owner: u64, net: &str, queue: u16, place: u64) -> Result<(), Unopened> {
+        if let Some(why) = self.why().refused {
+            return Err(Unopened::Refused(why));
+        }
+        if owner > self.owner {
+            // A word of a newer owner reached this gate: this monitor is not the owner any more.
+            let _ = self.refuse(owner, &format!("owner {owner} was seen"));
+            return Err(Unopened::NewerOwner {
+                has: self.owner,
+                seen: owner,
+            });
+        }
         if owner != self.owner {
             return Err(Unopened::NotTheOwner {
                 has: self.owner,
@@ -421,6 +517,12 @@ impl Gate {
         };
         lane.open_to.fetch_max(place, Ordering::AcqRel);
         let _ = lane.wake.write(1);
+        drop(lanes);
+        self.why
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .waiting
+            .clear();
         Ok(())
     }
 }
@@ -436,10 +538,10 @@ mod tests {
         lane.seen(5);
         assert_eq!(lane.may_send(), None, "a new gate lets nothing leave");
         assert_eq!(
-            gate.open(8, "eth0", 0, 5),
-            Err(Unopened::NotTheOwner { has: 7, asked: 8 })
+            gate.open(6, "eth0", 0, 5),
+            Err(Unopened::NotTheOwner { has: 7, asked: 6 })
         );
-        assert_eq!(lane.may_send(), None, "another owner opens nothing");
+        assert_eq!(lane.may_send(), None, "an older owner opens nothing");
         assert_eq!(
             gate.open(7, "eth1", 0, 5),
             Err(Unopened::NoSuchLane {
@@ -681,6 +783,75 @@ mod tests {
         gate.open(2, "eth0", 0, 3)
             .expect("the owner's own word opens it");
         assert_eq!(lane.may_send(), Some(0));
+    }
+
+    #[test]
+    fn a_gate_that_waits_says_why_and_a_refused_gate_never_opens_again() {
+        let gate = Gate::closed(2);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        lane.seen(3);
+        assert_eq!(
+            gate.wait(1, "x"),
+            Err(Unopened::NotTheOwner { has: 2, asked: 1 })
+        );
+        gate.wait(2, "the neighbour does not answer")
+            .expect("the saver's word");
+        assert_eq!(gate.why().waiting, "the neighbour does not answer");
+        assert!(!gate.refused(), "a gate that waits is not refused");
+        gate.open(2, "eth0", 0, 1).expect("it still opens");
+        assert_eq!(gate.why().waiting, "", "an opening ends the waiting");
+        assert_eq!(lane.may_send(), Some(0));
+
+        assert_eq!(
+            gate.refuse(1, "an old owner's word"),
+            Err(Unopened::NotTheOwner { has: 2, asked: 1 }),
+            "a lower number refuses nothing"
+        );
+        gate.refuse(2, "the receiver said no").expect("refused");
+        assert_eq!(
+            lane.may_send(),
+            None,
+            "what was opened before leaves no more"
+        );
+        assert_eq!(
+            gate.open(2, "eth0", 0, 3),
+            Err(Unopened::Refused("the receiver said no".into())),
+            "and no order opens it again"
+        );
+        gate.refuse(5, "later").expect("refused again");
+        assert_eq!(
+            gate.why().refused.as_deref(),
+            Some("the receiver said no"),
+            "the first reason stays"
+        );
+    }
+
+    #[test]
+    fn a_word_under_a_higher_owner_number_refuses_the_gate() {
+        let gate = Gate::closed(2);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        lane.seen(1);
+        assert_eq!(
+            gate.open(3, "eth0", 0, 1),
+            Err(Unopened::NewerOwner { has: 2, seen: 3 })
+        );
+        assert!(gate.refused());
+        assert_eq!(lane.may_send(), None);
+        assert!(matches!(
+            gate.open(2, "eth0", 0, 1),
+            Err(Unopened::Refused(_))
+        ));
+    }
+
+    #[test]
+    fn only_the_start_and_the_end_of_a_strict_machine_are_called_into_it() {
+        assert!(CALLS.contains(&"/virtax.init.Init/Begin"));
+        assert!(CALLS.contains(&"/virtax.init.Init/Stop"));
+        assert!(
+            !CALLS.contains(&"/virtax.init.Init/Call"),
+            "no program is run in it from outside"
+        );
+        assert!(not_for_a_strict_machine("its console").contains("its console"));
     }
 
     #[test]

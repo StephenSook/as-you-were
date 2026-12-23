@@ -30,9 +30,12 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
     {
         std::thread::sleep(std::time::Duration::from_micros(200));
     }
+    let why = gate.why();
     proto::Standing {
         owner: gate.owner(),
         before: gate.before(),
+        waiting: why.waiting,
+        refused: why.refused.unwrap_or_default(),
         lanes: lanes
             .iter()
             .map(|lane| proto::Lane {
@@ -46,6 +49,26 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
                 skipped: lane.skipped(),
             })
             .collect(),
+    }
+}
+
+/// Pauses the machine of a gate that is refused, at once, and keeps it as it
+/// stood: nothing is taken down. A gate that only waits changes nothing here.
+fn stand_still(shared: &Arc<super::Shared>, gate: &hold::Gate) {
+    if !gate.refused() {
+        return;
+    }
+    let mut holding = lock(&shared.holding);
+    if let Holding::Busy(held) = &mut *holding
+        && let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm)
+    {
+        vm.pause();
+        held.phase = super::Phase::Paused;
+        tracing::error!(
+            why = gate.why().refused.unwrap_or_default(),
+            "the machine's gate is refused: the machine is paused and kept as it stood"
+        );
+        shared.publish(&holding);
     }
 }
 
@@ -96,9 +119,44 @@ impl proto::gate_server::Gate for Orders {
             for upto in upto {
                 let queue = u16::try_from(upto.queue)
                     .map_err(|_| Status::invalid_argument("a net has no such queue"))?;
-                gate.open(owner, &upto.net, queue, upto.place)
-                    .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
+                if let Err(unopened) = gate.open(owner, &upto.net, queue, upto.place) {
+                    stand_still(shared, &gate);
+                    return Err(Status::failed_precondition(unopened.to_string()));
+                }
             }
+            Ok(Response::new(standing(&gate)))
+        })
+        .await
+    }
+
+    async fn wait(
+        &self,
+        request: Request<proto::WaitRequest>,
+    ) -> Result<Response<proto::Standing>, Status> {
+        let proto::WaitRequest { owner, why } = request.into_inner();
+        self.blocking(move |shared| {
+            let Some(gate) = lock(&shared.gate).clone() else {
+                return Err(not_strict());
+            };
+            gate.wait(owner, &why)
+                .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
+            Ok(Response::new(standing(&gate)))
+        })
+        .await
+    }
+
+    async fn refuse(
+        &self,
+        request: Request<proto::RefuseRequest>,
+    ) -> Result<Response<proto::Standing>, Status> {
+        let proto::RefuseRequest { seen, why } = request.into_inner();
+        self.blocking(move |shared| {
+            let Some(gate) = lock(&shared.gate).clone() else {
+                return Err(not_strict());
+            };
+            gate.refuse(seen, &why)
+                .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
+            stand_still(shared, &gate);
             Ok(Response::new(standing(&gate)))
         })
         .await

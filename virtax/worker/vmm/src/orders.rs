@@ -1382,6 +1382,14 @@ impl vmm_server::Vmm for Orders {
             let (Phase::Paused, Some(vm)) = (held.phase, &held.vm) else {
                 return Err(wrong_phase(held.phase));
             };
+            if lock(&shared.gate)
+                .as_ref()
+                .is_some_and(|gate| gate.refused())
+            {
+                return Err(Status::failed_precondition(
+                    "the machine's gate is refused: the machine stays as it stood",
+                ));
+            }
             if let Err(lost) = vm.resume() {
                 shared.publish(&holding);
                 return Err(blocks_lost(&lost));
@@ -1483,6 +1491,11 @@ impl vmm_server::Vmm for Orders {
         &self,
         request: Request<Streaming<proto::ConsoleRequest>>,
     ) -> Result<Response<Answers<proto::Characters>>, Status> {
+        if lock(&self.shared.gate).is_some() {
+            return Err(Status::failed_precondition(
+                crate::hold::not_for_a_strict_machine("its console"),
+            ));
+        }
         let mut typed = request.into_inner();
         let shared = self.shared.clone();
         let stopping = self.stopping.clone();
@@ -1550,7 +1563,22 @@ impl vmm_server::Vmm for Orders {
             .extensions()
             .get::<virtax_program::telemetry::grpc::ExtractedContext>()
             .map(|cx| cx.0.clone());
-        let called = crate::call::call_with_parent(channel, request.into_inner(), parent).await;
+        let called = if lock(&self.shared.gate).is_some() {
+            // Only the calls about the machine's own start and end go into a strict machine.
+            let mut said = request.into_inner();
+            let first = said.message().await?.ok_or_else(|| {
+                Status::invalid_argument("a call names its method in its first message")
+            })?;
+            if !crate::hold::CALLS.contains(&first.method.as_str()) {
+                return Err(Status::failed_precondition(
+                    crate::hold::not_for_a_strict_machine(&format!("the call {}", first.method)),
+                ));
+            }
+            let said = tokio_stream::once(Ok(first)).chain(said);
+            crate::call::call_with_parent(channel, said, parent).await
+        } else {
+            crate::call::call_with_parent(channel, request.into_inner(), parent).await
+        };
         if let Err(status) = &called
             && broken(status)
         {
@@ -1600,6 +1628,11 @@ impl vmm_server::Vmm for Orders {
         &self,
         request: Request<proto::GainRequest>,
     ) -> Result<Response<proto::Busy>, Status> {
+        if lock(&self.shared.gate).is_some() {
+            return Err(Status::failed_precondition(
+                crate::hold::not_for_a_strict_machine("a file shared with it"),
+            ));
+        }
         let proto::GainRequest { file, at } = request.into_inner();
         let within: Within = at
             .parse()

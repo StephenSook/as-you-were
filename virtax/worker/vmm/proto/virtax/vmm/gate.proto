@@ -13,6 +13,23 @@ service Gate {
   // and never a frame that came to wait after this was asked.
   rpc Open(OpenRequest) returns (Standing);
   rpc Look(LookRequest) returns (Standing);
+  // The saver's word why no save is agreed yet. Only words: the machine
+  // runs on, and its full queue brakes it.
+  rpc Wait(WaitRequest) returns (Standing);
+  // Refuses the gate for good and pauses the machine at once; the machine
+  // is kept whole as it stood. Asked by whoever saw the owner number named,
+  // the gate's own or a higher one.
+  rpc Refuse(RefuseRequest) returns (Standing);
+}
+
+message WaitRequest {
+  uint64 owner = 1;
+  string why = 2;
+}
+
+message RefuseRequest {
+  uint64 seen = 1;
+  string why = 2;
 }
 
 message CloseRequest {
@@ -41,6 +58,10 @@ message Standing {
   repeated Lane lanes = 2;
   // The owner this one took the machine from; 0 when there was none.
   uint64 before = 3;
+  // Why no save is agreed yet, as the saver last said.
+  string waiting = 4;
+  // Why the gate is refused for good; empty while it is not.
+  string refused = 5;
 }
 
 // One transmit queue. A place counts the frames of this queue since the

@@ -62,6 +62,23 @@ A monitor that is not told `Close` builds and runs its machine as virtax does, w
 
 **A strict machine without a worker that knows of it.** Until virtax's worker passes a machine's recovery mode, a monitor reads `VIRTAX_STRICT_OWNER=<owner number>` from its environment and closes the gate of each machine it is given. A value that is empty, 0 or not a number stops the monitor at its start. This setting is marked in the code as to be removed.
 
+## Closed for two reasons
+
+- **It waits.** No save is agreed yet, a neighbour does not answer, a vote has no end. The machine runs on; what it sends waits, and its full queue brakes it. The saver may say why (`Wait{owner, why}`), and `Look` shows that word. The next opening ends it.
+- **It is refused.** A higher owner number was seen, or the receiver said no (`Refuse{seen, why}`, or a word that reaches the gate under a higher owner number). The gate never opens again, the machine is paused at once and kept whole as it stood: nothing is taken down, and an order to let it run on is refused. What becomes of that stopped copy is for whoever owns the machine now.
+
+## The other ways out of a machine
+
+A strict machine has no way out that the gate does not hold, except two. Its console, a call that runs a program inside it or reaches a service of it, and a file shared with it later are refused by name ("the machine is strict, and ... is a way out of it that its gate does not hold").
+
+Two calls stay open, because without them virtax cannot start or end the machine at all: `/virtax.init.Init/Begin` and `/virtax.init.Init/Stop`. They are answered by virtax's own first program in the machine, to the worker of the same server. Their answers do leave the machine before any save holds them. What can be read from them is that the machine has begun or has stopped; a machine that goes on from an older save may contradict that for a moment and begin again. The other calls of the worker into a machine (`Told`, `Root/Which`, `Root/Replace`) are refused; virtax starts the machine without them and logs a warning.
+
+**Not looked at yet:** connections that the machine itself opens over vsock to its server.
+
+## A take-over from a save is a step back
+
+A machine that comes back in its own server's memory after a crash of Linux goes on at the instruction where it stood: nothing went back. A machine that a new owner takes over from a save went back, by the time since that save, to a state that no caller outside has seen: every answer that left is in the save, and what the machine did after it left no trace outside. Inside, the step back can be seen: the clock, and random values. **Not built yet:** after such a take-over the machine has to be told that it is a new life of itself, so that it renews what must differ between two lives (virtax has a way for this after a move); until that is built, a take-over from a save is not offered.
+
 ## The way out, and the receiver that is not built yet
 
 Every frame leaves through one call, `Way::send(owner, queue, place, frame)`. Today there is one form of it: it writes the frame to the machine's tap. There the owner number and the place end, and virtax's own programs at the tap see the frame as they always did.
