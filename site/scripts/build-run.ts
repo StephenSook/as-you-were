@@ -137,7 +137,7 @@ function answered(raw: Raw, sample: boolean, knownCommit: (commit: string) => bo
   if (firstRow[1] === null) throw new Refused(`the run starts in a silence: no count at ${firstRow[0]} ms`)
   if (new Set(samples.map(([, count]) => count)).size < 2) throw new Refused('the count never changes')
   raw.counts.forEach(([t], i) => {
-    if (i > 0 && t <= raw.counts[i - 1]![0]) throw new Refused(`count.csv goes back in time at ${t} ms`)
+    if (i > 0 && t < raw.counts[i - 1]![0]) throw new Refused(`count.csv goes back in time at ${t} ms`)
   })
   return { id: raw.id, commit, date_utc, servers, real, virtax, clock: 'caller', events, samples, sample_lines, sample, panics }
 }

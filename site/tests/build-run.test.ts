@@ -117,6 +117,7 @@ test('a folder that is not a checked run is refused and nothing is written', () 
     ['one checker that says FAIL', /verdict/, (dir) => edit(dir, 'verdict.json', (t) => t.replace('"go": "PASS"', '"go": "FAIL"'))],
     ['an event whose line does not hold its text', /does not hold/, (dir) => edit(dir, 'console-2.log', (t) => t.replace('Kernel panic', 'Kernel picnic'))],
     ['a count that goes on with the wrong number', /goes on/, (dir) => edit(dir, 'count.csv', (t) => t.replace('5200,2681', '5200,2682'))],
+    ['a count that goes back in time', /back in time/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^900,/m, '700,'))],
     ['a silence without a crash', /without a crash/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(8[1-4]00),\d+$/gm, '$1,'))],
     ['a silence at the end of the run, after a good comeback', /ends in a silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(9[5-9]00|10000),\d+$/gm, '$1,'))],
     ['no answer at the start of the run', /starts in a silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^0,\d+$/m, '0,'))],
@@ -153,6 +154,18 @@ test('a folder that is not a checked run is refused and nothing is written', () 
     expect(bytes(out), name).toEqual(before)
   }
   console.log(`facts refusals checked: ${wrong.length}`)
+})
+
+// Answers wait for each other on the way: a caller in another town gets some of them in one millisecond.
+test('two answers in the same millisecond are taken as they came', () => {
+  const results = mkdtempSync(join(tmpdir(), 'results-'))
+  const out = mkdtempSync(join(tmpdir(), 'data-'))
+  asRun(results, 'run-1', (dir) => edit(dir, 'count.csv', (t) => t.replace(/^900,/m, '800,')))
+  factsFor(results, ['run-1'])
+  const made = build('--results', results, '--out', out)
+  expect(made.stderr).toBe('')
+  const run = JSON.parse(readFileSync(join(out, 'run-1.json'), 'utf8')) as Run
+  expect(run.samples.filter(([t]) => t === 800).length).toBe(2)
 })
 
 test('a run is held to its own pace, and to a panic that was asked for shortly before the silence', () => {
