@@ -22,6 +22,7 @@ use super::*;
 
 pub(super) const NAME: &str = "round";
 const BLOCK: u64 = 4096;
+const GIB: u64 = 1 << 30;
 const READ: u32 = 0;
 pub(super) const WRITE: u32 = 1;
 const FLUSH: u32 = 4;
@@ -496,7 +497,7 @@ impl Cluster {
         let path = root.join("cluster");
         let mut cluster = Self {
             path,
-            size: 1 << 30,
+            size: GIB,
             chain: vec![format!("{NAME}-live")],
             places: Vec::new(),
             open: "worker-test".to_owned(),
@@ -952,7 +953,7 @@ async fn disk_round() {
                 let machine = machine.as_ref().unwrap();
                 println!("PACED");
                 let mut said = Instant::now();
-                for block in 0.. {
+                for block in 0..GIB / BLOCK {
                     machine.one(WRITE, block, 1);
                     machine.one(FLUSH, 0, 0);
                     if said.elapsed() > Duration::from_millis(50) {
@@ -962,6 +963,7 @@ async fn disk_round() {
                     }
                     std::thread::sleep(pause);
                 }
+                panic!("the disk is full, and the power is still on");
             }
             "latency" => latency(machine.as_ref().unwrap(), number()),
             "panic" => {
