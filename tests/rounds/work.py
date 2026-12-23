@@ -96,7 +96,7 @@ def serve(conn, shell, identity, counters):
         pulse = None
         while True:
             if pulse:
-                time.sleep(0.2)
+                time.sleep(wait)
                 op, nonce, pulse = "pulse", pulse, None
             else:
                 line = stream.readline(1024)
@@ -106,6 +106,10 @@ def serve(conn, shell, identity, counters):
                 op, nonce = req["op"], req["nonce"]
                 if req["count"] != count + 1 or len(bytes.fromhex(nonce)) != 32:
                     raise ValueError("bad message")
+                if op == "arm":
+                    wait = req["wait_ms"] / 1000
+                    if not 0 <= wait <= 1:
+                        raise ValueError("wait")
             count += 1
             chain = advance(chain, count, nonce)
             if op != "pulse" and reverse.recv(32, socket.MSG_WAITALL) != bytes.fromhex(nonce):

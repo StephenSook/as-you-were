@@ -16,12 +16,12 @@ if __package__:
     from .faults import BARRIERS, boot, catalog, crash_matches, schedule
     from .judge import judge, read, server_record, totals
     from .virtax import Rig, SERVER, recovery, session, startup
-    from .witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save
+    from .witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save, struck
 else:
     from faults import BARRIERS, boot, catalog, crash_matches, schedule
     from judge import judge, read, server_record, totals
     from virtax import Rig, SERVER, recovery, session, startup
-    from witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save
+    from witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save, struck
 
 
 def target(rig):
@@ -204,6 +204,7 @@ def coverage(path, trial):
     return (type(server) is int and 1 <= server <= 99 and not console.is_symlink()
             and console.is_file() and panic["console"] == console.name
             and panic["planted"] == "sysrq"
+            and struck(caller, panic["offset_ms"], stamps["panic"])
             and stamps["dispatch"] <= panic["offset_ms"] <= stamps["panic"] <= stamps["kernel_changed"]
             and panic["offset_ms"] == (panic["asked_ns"] - meta["start_ns"]) // 1_000_000
             and all(events[k]["server"] == server for k in ("dispatch", "panic", "kernel_changed"))

@@ -317,3 +317,16 @@ def test_silence_given_up_too_early(seeded, reason, silence, counts):
         stop["data"].update(reason=reason, silence_ms=silence)
     change(path, "events.jsonl", wait)
     assert observed(path, trial) == counts
+
+
+def test_crash_on_a_silent_connection(seeded):
+    from run import observed
+    path = seeded / "1-panic"
+    meta = json.loads((path / "meta.json").read_text())
+    assert observed(path, meta["trial"])
+    last = json.loads((path / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
+    def later(rows):
+        panic = next(e for e in rows if e["step"] == "panic")["data"]
+        panic.update(offset_ms=last, asked_ns=meta["start_ns"] + last * 1_000_000)
+    change(path, "events.jsonl", later)
+    assert not observed(path, meta["trial"])

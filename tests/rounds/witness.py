@@ -160,6 +160,20 @@ def fresh_pulse(arm_sent_ms, listened_ms, arm, pulse):
     return pulse["clock"] - arm["clock"] > (listened_ms + 1 - arm_sent_ms) * 1_000_000
 
 
+def guest_spoke(records, seen_ms=None):
+    """Did the guest speak on its own after the event? A crash is over when it was seen. Without
+    one the caller's own event is over when it begins to listen for the last word."""
+    pairs = [(records[i-1], records[i]) for i in range(1, len(records)) if records[i][1]["op"] == "pulse"]
+    return any(fresh_pulse(sent["t_ms"], row["t_ms"] if seen_ms is None else seen_ms, arm, pulse)
+               for (sent, arm), (row, pulse) in (pairs[-1:] if seen_ms is None else pairs))
+
+
+def struck(messages, asked_ms, seen_ms):
+    """Was a request of ours sent between the order to crash and the sight of it? If not, the
+    crash met a silent connection and the round says nothing about running ones."""
+    return any(m["sender"] == "caller" and asked_ms < m["t_ms"] <= seen_ms for m in messages)
+
+
 class Witness:
     @classmethod
     def open(cls, target: str, output: Path, *, first="caller", timeout=120, console=None, cpus=None):
@@ -173,6 +187,7 @@ class Witness:
         self.count = self.last_clock = self.events = 0
         self.boundary = False
         self.broken = None
+        self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
         self.sock = connect(target, min(timeout, 5))
@@ -227,6 +242,7 @@ class Witness:
         talk.start()
         try:
             yield talk
+            self.enough.set()
         except BaseException:
             self.over.set()
             raise
@@ -236,8 +252,9 @@ class Witness:
     def talk(self):
         begun = len(self.records)
         reason = "answered"
+        self.wait = 20  # A guest that speaks seldom leaves gaps in which a crash meets silence.
         try:
-            for _ in range(64):
+            while True:
                 last = self.enough.is_set()
                 for op in ("pulse", "arm") if self.first == "guest" else ("work",):
                     self.exchange(op, RECOVERY)
@@ -271,6 +288,8 @@ class Witness:
         count = self.count + 1
         nonce = self.pulse if op == "pulse" else secrets.token_hex(32)
         msg = dict(op=op, count=count, nonce=nonce)
+        if op == "arm":
+            msg["wait_ms"] = self.wait
         caller = dict(**msg, session=self.session, t_ms=self.elapsed(),
                       sender="guest" if op == "pulse" else "caller")
         chain = advance(self.chain, count, nonce)
@@ -310,6 +329,13 @@ class Witness:
         if op == "arm":
             self.pulse = sha(bytes.fromhex(nonce))
 
+    def crash(self):
+        """When it was asked for and when it was seen, on the caller's clock."""
+        steps = {e["step"]: e for e in self.steps}
+        panic = steps.get("panic")
+        asked = panic and panic["data"].get("offset_ms") or steps.get("dispatch", {}).get("t_ms")
+        return asked, panic and panic["t_ms"]
+
     def complete(self):
         for name, expected in (("caller.jsonl", [pair[0] for pair in self.records]),
                                ("guest.jsonl", [pair[1] for pair in self.records]),
@@ -344,10 +370,8 @@ class Witness:
                     stream.shutdown(socket.SHUT_WR)
                     if stream.recv(1):
                         raise ValueError("extra_reply")
-                if self.first == "guest":
-                    (sent, arm), (listened, pulse) = self.records[1:3]
-                    if not fresh_pulse(sent["t_ms"], listened["t_ms"], arm, pulse):
-                        raise Missing("unproven_pulse")
+                if self.first == "guest" and not guest_spoke(self.records, self.crash()[1]):
+                    raise Missing("unproven_pulse")
                 if len(self.probes) != 2:
                     raise Missing("missing_devices")
                 if self.console:
@@ -397,7 +421,10 @@ class Witness:
         recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
                         or e["data"].get("case") == "panic" for e in self.steps)
         if recovery and result["verdict"] == "PASS":
-            result = dict(verdict="INCOMPLETE", reason="recovery_checks_pending")
+            asked, seen = self.crash()
+            running = None not in (asked, seen) and struck([m for m, _ in self.records], asked, seen)
+            result = dict(verdict="INCOMPLETE", reason="recovery_checks_pending" if running
+                          else "no_request_in_crash")
         self.mark("close", result)
         save(self.path / "verdict.json", result, "x")
         return result
