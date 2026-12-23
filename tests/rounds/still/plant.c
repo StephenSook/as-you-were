@@ -77,12 +77,15 @@ static void plant_oops(struct irq_work *work)
 	WRITE_ONCE(*READ_ONCE(nowhere), 1);
 }
 
-/* `used` of struct virtax_keep_head (virtax/worker/kernel/c/keep.h). It has to be 1 before, or this is not the place. */
+/*
+ * `used` of struct virtax_keep_head (virtax/worker/kernel/c/keep.h). It has to
+ * be 1 or 2 before (2: the notes alone count), or this is not the place.
+ */
 static int plant_unused(void)
 {
 	u32 *head = memremap(region, PAGE_SIZE, MEMREMAP_WB);
 
-	if (!head || head[31] != 1)
+	if (!head || (head[31] != 1 && head[31] != 2))
 		return -EINVAL;
 	head[31] = 0;
 	pr_emerg("planted: the kept memory says that nothing is in it\n");

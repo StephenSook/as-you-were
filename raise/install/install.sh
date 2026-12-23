@@ -32,6 +32,11 @@ done
 for file in "$storage" ${programs:+"$network" "$programs/raise-net" "$programs/release"}; do
   [ -f "$file" ] || { echo "$file is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
 done
+# A list from another day would say that all is right, or that nothing is. It has the module too, which is no file here.
+if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore-missing release > /dev/null 2>&1); then
+  echo "$programs/release is not the list of what is in that folder (list.sh). Nothing was changed."
+  exit 1
+fi
 bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install || { echo 'Nothing was changed.'; exit 1; }
 
 # The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux

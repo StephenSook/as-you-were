@@ -95,6 +95,9 @@ out=$(install "--region 1 --keep 1 --second $((second - 1))"); rc=$?
 check 'also by one MiB' '1 1' "$rc $(grep -c "^FAIL  second Linux .*at least $second MiB" <<< "$out")"
 out=$(install "$sizes --programs tree/none"); rc=$?
 check 'a folder without the program for the network is refused' '1 1' "$rc $(grep -c '^tree/none/raise-net is missing' <<< "$out")"
+on 'cp -r tree/programs tree/newer; echo >> tree/newer/raise-net'
+out=$(install "$sizes --programs tree/newer"); rc=$?
+check 'and so is one with a list of other programs' '1 1' "$rc $(grep -c '^tree/newer/release is not the list' <<< "$out")"
 out=$(install "--region 1 --keep x --second $second"); rc=$?
 check 'a size that is no number is refused' '1 1' "$rc $(grep -c '^usage' <<< "$out")"
 check 'the refusals wrote nothing' "$before" "$(state)"
@@ -177,7 +180,7 @@ check 'and nothing is changed' "$two" "$(state)"
 
 echo '== a newer program for the network'
 # The same one with a byte behind its end, which changes nothing in what it does.
-on 'echo >> tree/programs/raise-net'
+on 'cd tree/programs; echo >> raise-net; sha256sum raise-net > release'
 newer=$(on 'sha256sum < tree/programs/raise-net')
 check 'it is another file' yes "$([ "$newer" != "$(sha256sum < "$program")" ] && echo yes)"
 out=$(install "$sizes --programs tree/programs"); rc=$?
