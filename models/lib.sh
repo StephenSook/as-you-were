@@ -11,6 +11,8 @@
 # BEFORE    a command that runs before every search, for a server that is
 #           shared: it can hold a search back until the server is free
 #
+# LIST      when set, a script only prints the names of its searches
+#
 # Every search runs with the lowest priority, so that it yields to other work.
 
 set -uo pipefail
@@ -21,6 +23,31 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WORKERS=${WORKERS:-4}
 HEAP=${HEAP:-8g}
 LIMIT=${LIMIT:-900}
+
+# start <word given or empty> <result file>: opens a run of a script
+start() {
+  only=$1
+  ran=0
+  bad=0
+  if [ -n "${LIST:-}" ]; then out=/dev/null; return; fi
+  setup
+  out=${RESULT:-$STATES/$2}
+  : > "$out"
+}
+say() { [ -n "${LIST:-}" ] || echo "$*" | tee -a "$out"; }
+# wanted <name>: is this search asked for? In a listing it is only named.
+wanted() {
+  [[ $1 == *"$only"* ]] || return 1
+  ran=$((ran + 1))
+  [ -z "${LIST:-}" ] || { echo "$1"; return 1; }
+}
+# finish <good words> <bad words>: a word that names no search is a fault, not a pass
+finish() {
+  [ -z "${LIST:-}" ] || exit 0
+  [ "$ran" -gt 0 ] || { say "# NOT GREEN: no search has the word $only in its name"; exit 2; }
+  if [ "$bad" = 0 ]; then say "# $1"; else say "# NOT GREEN: $2"; fi
+  exit "$bad"
+}
 
 setup() {
   [ -n "${TLA_JAR:-}" ] || { echo "set TLA_JAR to tla2tools.jar"; exit 2; }
@@ -34,19 +61,26 @@ setup() {
 
 # The bounds. One name, one set of numbers, used by both scripts, so that a
 # broken version is always tried inside bounds that the right version passed.
-#   Doors:   MaxEpoch MaxAns Raw MaxFail MaxLate Mode
+#   Doors:   MaxEpoch MaxAns Raw MaxFail MaxLate Mode Who Back
 #   OneWay2: MaxTerm MaxLog MaxFail Late Constraint
 bounds() {
+  local both='{"l2","nb"}'
   case $1 in
-    doors-two)     echo '2 2 {2} 1 0 strict' ;;
-    doors-three)   echo '3 1 {1} 1 0 strict' ;;
-    doors-late)    echo '2 0 {} 0 1 strict' ;;
-    doors-loss)    echo '2 1 {1} 2 0 strict' ;;
-    doors-keep)    echo '2 2 {} 0 0 keep' ;;
+    doors-two)     echo "2 2 {2} 1 0 strict $both {}" ;;
+    doors-three)   echo "3 1 {1} 1 0 strict $both {}" ;;
+    doors-ident)   echo "3 1 {} 0 0 strict $both {}" ;;
+    doors-late)    echo "2 0 {} 0 1 strict $both {}" ;;
+    doors-loss)    echo "2 1 {1} 2 0 strict $both {}" ;;
+    doors-back)    echo '3 1 {1} 0 0 strict {"nb"} {"old"}' ;;
+    doors-all3)    echo "3 0 {} 0 0 strict $both {\"old\"}" ;;
+    doors-keep)    echo "2 2 {} 0 0 keep $both {}" ;;
     log-turns)     echo '3 2 0 TRUE Turns' ;;
     log-story)     echo '3 3 2 TRUE Story' ;;
     log-allback)   echo '2 2 4 TRUE AllBack' ;;
     log-alone)     echo '2 2 2 FALSE Alone' ;;
+    # the two below do not end in a quarter of an hour: long.sh runs them
+    doors-deep)    echo "3 2 {2} 0 0 strict $both {}" ;;
+    log-turns-fail) echo '3 2 1 FALSE Turns' ;;
     *) echo "no bounds named $1" >&2; exit 2 ;;
   esac
 }
@@ -54,13 +88,18 @@ bounds() {
 covers() {
   case $1 in
     doors-two)   echo 'one machine, the first Linux, both doors racing for ONE new owner number; 2 answers (the second without identity); one memory may be lost at any time; every order of every step, a crash or hang at every point' ;;
-    doors-three) echo 'the same with TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity; one memory may be lost at any time' ;;
+    doors-three) echo 'the same with TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity, so Once has nothing to look at here; one memory may be lost at any time' ;;
+    doors-ident) echo 'two new owner numbers with 1 answer that HAS an identity, so here Once is at work and AtMostTwice has nothing to look at; no memory lost' ;;
     doors-late)  echo 'the votes alone (no answer, no save) with one write that lands late after its writer went on over a new connection; no memory lost' ;;
     doors-loss)  echo 'both doors racing for one new owner number while up to TWO memories are lost at any time; 1 answer, without identity' ;;
+    doors-back)  echo 'the owner that was refused may come back: it claims a higher number and goes on from its own stopped copy. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers, 1 answer, without identity; no memory lost' ;;
+    doors-all3)  echo 'the votes alone (no answer, no save, no disk row) with all three writers: both doors and the refused owner that comes back; two new owner numbers; no memory lost' ;;
     doors-keep)  echo 'a keep machine: its own second Linux takes it without a vote, the neighbour never does; 2 answers' ;;
     log-turns)   echo 'control log, 3 terms, 2 entries, NO failure, servers a and c lead in turn, b only lends its memory; here a lane must be cut' ;;
     log-story)   echo 'control log, 3 terms, 3 entries, 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads' ;;
     log-allback) echo 'control log, 2 terms, 2 entries, 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power' ;;
+    doors-deep)  echo 'two new owner numbers together with 2 answers (the second without identity); no memory lost' ;;
+    log-turns-fail) echo 'control log, 3 terms, 2 entries, ONE failure of any kind at any time (no late write), servers a and c lead in turn: a cut together with a crash' ;;
     log-alone)   echo 'control log, 2 terms, 2 entries, 2 failures, ONE story: a leads, a and b crash, c goes on alone' ;;
   esac
 }
@@ -78,9 +117,9 @@ cfg() {
     case $b in
       doors-*)
         printf ' m1 = m1\n m2 = m2\n m3 = m3\n Mem = {m1, m2, m3}\n'
-        printf ' MaxEpoch = %s\n MaxAns = %s\n Raw = %s\n MaxFail = %s\n MaxLate = %s\n Mode = "%s"\n' "$1" "$2" "$3" "$4" "$5" "$6"
+        printf ' MaxEpoch = %s\n MaxAns = %s\n Raw = %s\n MaxFail = %s\n MaxLate = %s\n Mode = "%s"\n Who = %s\n Back = %s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8"
         printf ' V = "%s"\nSYMMETRY Symm\nVIEW View\n' "$v"
-        shift 7 ;;
+        shift 9 ;;
       log-*)
         printf ' None = None\n Server = {"a", "b", "c"}\n'
         printf ' MaxTerm = %s\n MaxLog = %s\n MaxFail = %s\n Late = %s\n V = "%s"\nCONSTRAINT %s\n' "$1" "$2" "$3" "$4" "$v" "$5"
@@ -111,12 +150,20 @@ run() {
   depth=$(grep -oE 'depth of the complete state graph search is [0-9]+' "$STATES/$name/out.txt" | grep -oE '[0-9]+$' || true)
 }
 
-# The right version: no error, a positive number of states, an empty queue.
+# A search to the end: no error, an empty queue, and the bounds and the number
+# of states that pins.txt holds under this name. A finished search finds the
+# same number of states on every run. So a search that ran inside other bounds,
+# or over another model, does not pass with the old words.
+#   verdict_clean <name of the run> <bounds name>
 verdict_clean() {
-  local name=$1
+  local name=$1 b=$2 want
   if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then echo INCOMPLETE; return; fi
   if [ "$rc" = 0 ] && grep -q '^Model checking completed. No error has been found.$' "$STATES/$name/out.txt" \
-     && [ "${distinct:-0}" -gt 0 ] && [ "${left:-1}" = 0 ]; then echo PASS; return; fi
+     && [ "${distinct:-0}" -gt 0 ] && [ "${left:-1}" = 0 ]; then
+    want=$(grep -F -x "$name | $(bounds "$b") | $distinct" "$here/pins.txt" || true)
+    if [ -n "$want" ]; then echo PASS; else echo UNPINNED; fi
+    return
+  fi
   echo FAIL
 }
 
