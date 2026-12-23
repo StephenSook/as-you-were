@@ -1,1 +1,1 @@
-{"go":"FAIL","python":"FAIL"}
+{"confirmed":62,"go":"FAIL","on_disk":0,"python":"FAIL","reasons":["guest_restarted","wrong_word","original_connection_lost","disk_lost_writes"]}
