@@ -67,12 +67,13 @@ bounds() {
   local both='{"l2","nb"}'
   case $1 in
     doors-two)     echo "2 2 {2} 1 0 strict $both {}" ;;
-    doors-three)   echo "3 1 {1} 1 0 strict $both {}" ;;
+    doors-three)   echo "3 1 {1} 0 0 strict $both {}" ;;
+    doors-3loss)   echo "3 1 {1} 1 0 strict $both {}" ;;
     doors-ident)   echo "3 1 {} 0 0 strict $both {}" ;;
     doors-late)    echo "2 0 {} 0 1 strict $both {}" ;;
     doors-loss)    echo "2 1 {1} 2 0 strict $both {}" ;;
     doors-back)    echo '3 1 {1} 0 0 strict {"nb"} {"old"}' ;;
-    doors-all3)    echo "3 0 {} 0 0 strict $both {\"old\"}" ;;
+    doors-all3)    echo "3 1 {1} 0 0 strict $both {\"old\"}" ;;
     doors-keep)    echo "2 2 {} 0 0 keep $both {}" ;;
     log-turns)     echo '3 2 0 TRUE Turns' ;;
     log-story)     echo '3 3 2 TRUE Story' ;;
@@ -88,12 +89,13 @@ bounds() {
 covers() {
   case $1 in
     doors-two)   echo 'one machine, the first Linux, both doors racing for ONE new owner number; 2 answers (the second without identity); one memory may be lost at any time; every order of every step, a crash or hang at every point' ;;
-    doors-three) echo 'the same with TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity, so Once has nothing to look at here; one memory may be lost at any time' ;;
+    doors-three) echo 'the same with TWO new owner numbers, so one door after the other, and a door that was refused tries again; 1 answer, without identity, so Once has nothing to look at here; no memory lost' ;;
+    doors-3loss) echo 'the same, and one memory may be lost at any time' ;;
     doors-ident) echo 'two new owner numbers with 1 answer that HAS an identity, so here Once is at work and AtMostTwice has nothing to look at; no memory lost' ;;
     doors-late)  echo 'the votes alone (no answer, no save) with one write that lands late after its writer went on over a new connection; no memory lost' ;;
     doors-loss)  echo 'both doors racing for one new owner number while up to TWO memories are lost at any time; 1 answer, without identity' ;;
     doors-back)  echo 'the owner that was refused may come back: it claims a higher number and goes on from its own stopped copy. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers, 1 answer, without identity; no memory lost' ;;
-    doors-all3)  echo 'the votes alone (no answer, no save, no disk row) with all three writers: both doors and the refused owner that comes back; two new owner numbers; no memory lost' ;;
+    doors-all3)  echo 'all three writers: both doors, and the refused owner that may come back; two new owner numbers, 1 answer, without identity; no memory lost' ;;
     doors-keep)  echo 'a keep machine: its own second Linux takes it without a vote, the neighbour never does; 2 answers' ;;
     log-turns)   echo 'control log, 3 terms, 2 entries, NO failure, servers a and c lead in turn, b only lends its memory; here a lane must be cut' ;;
     log-story)   echo 'control log, 3 terms, 3 entries, 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads' ;;

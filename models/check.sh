@@ -46,6 +46,7 @@ reach() {
 say "# right version, every search to its end (TLC jar $JAR_SHA256)"
 whole doors-two Doors "$doors_rules"
 whole doors-three Doors "$doors_rules"
+whole doors-3loss Doors "$doors_rules"
 whole doors-ident Doors "$doors_rules"
 whole doors-late Doors "$doors_rules"
 whole doors-loss Doors "$doors_rules"
@@ -68,6 +69,7 @@ reach doors-loss Doors NeverNoQuorum 'two memories are lost: each door claimed, 
 reach doors-loss Doors NeverAfterTwoLost 'a vote ends with a memory that was lost after it was read: the last save of an owner can lie in one memory' PROPERTY
 reach doors-two Doors NeverStoppedHealthy 'a neighbour raised the floor against an owner that had not crashed, and stopped there: the machine stands still'
 reach doors-back Doors NeverBackAgain 'the way out of that: the refused owner claims a higher number and runs the machine again from its own copy'
+reach doors-all3 Doors NeverBackAgain 'the same with both doors there'
 reach doors-two Doors NeverTwiceRaw 'an answer without identity does arrive twice'
 reach doors-three Doors NeverBothInTurn 'both doors won, one after the other'
 reach doors-keep Doors NeverLocal 'the keep machine goes on in its own second Linux without a vote'

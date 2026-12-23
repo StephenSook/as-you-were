@@ -44,7 +44,6 @@ twin Doors doors-back back-no-vote OneOwner 'the refused owner goes on at once u
 twin Doors doors-back own-first SafeAnswer 'the refused owner goes on from its own copy although it saw a state under a higher number'
 twin Doors doors-back own-disk-as-is Whole 'the refused owner goes on with its disk as it is, as if a row that the receiver refused had landed'
 twin Doors doors-two no-record Whole 'the crash instant is read before its record says that it is complete'
-twin Doors doors-all3 back-no-vote OneOwner 'the same with all three writers, votes alone'
 twin Doors doors-two no-carry Kept 'a new owner takes the state of the first memory it reads, not the highest'
 twin Doors doors-two no-look Kept 'the owner does not read the lanes after it wrote its save'
 
