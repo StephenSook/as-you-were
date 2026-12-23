@@ -243,6 +243,7 @@ impl Gate {
     pub fn left_open(&self, rings: impl Iterator<Item = usize>, last: u64) {
         let mut holding = locked(&self.holding);
         holding.behind = rings.collect();
+        holding.wakes.clear();
         holding.turns = holding.turns.max(last);
     }
 
@@ -273,9 +274,9 @@ impl Gate {
         if holding.behind.is_empty() {
             return Ok(true);
         }
-        if !holding.wakes.contains_key(&ring) {
+        // Each time: a ring that was stopped since can have another one now.
+        if holding.wakes.insert(ring, wake.try_clone()?).is_none() {
             tracing::info!(volume = %self.name, ring, behind = ?holding.behind, "the ring's new requests wait until those behind have taken again what a former session left open");
-            holding.wakes.insert(ring, wake.try_clone()?);
         }
         Ok(false)
     }
