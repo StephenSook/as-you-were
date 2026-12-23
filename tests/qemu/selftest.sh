@@ -258,19 +258,20 @@ chmod 755 "$dir/shim/tail"
 faults() { AYW_STATE=$dir/state AYW_NET=252 PATH=$1 bash "$here/server.sh" faults 1; }
 takes 'a console without faults' faults "$PATH"
 # Whose server it is. The number in the file is that of another program by now, first of one with the same name from another
-# folder, then of one that was even told our file, but was started at another time than ours.
+# folder, then of one that was even told our file, but does not have it open as QEMU has it.
 mine=$dir/state/ayw252-1
 hand() { AYW_STATE=$dir/state AYW_NET=252 bash "$here/server.sh" "$@"; }
-for words in "-name ayw252-1" "-name ayw252-1 -pidfile $mine/qemu.pid"; do
-  # shellcheck disable=SC2086 # they are words
-  python3 -I -c 'import time; time.sleep(30)' $words &
-  strange=$!
-  echo "$strange" > "$mine/qemu.pid"
-  echo 1 > "$mine/qemu.began"
-  hand down 1 --hard > /dev/null 2>&1 || true
-  if kill "$strange" 2> /dev/null; then ok "a program with ${words%% /*} that is not our server lives on"; else no "a program with $words was stopped"; fi
-done
-rm -- "$mine/qemu.pid" "$mine/qemu.began"
+python3 -I -c 'import time; time.sleep(30)' -name ayw252-1 &
+strange=$!
+echo "$strange" > "$mine/qemu.pid"
+takes 'a server whose number another program has by now is down' hand down 1 --hard
+if kill "$strange" 2> /dev/null; then ok 'and that program lives on'; else no 'that program was stopped'; fi
+python3 -I -c 'import time; time.sleep(30)' -name ayw252-1 -pidfile "$mine/qemu.pid" &
+strange=$!
+stops 'a program with the words of our server, and not its file' 'whether it runs cannot be said' hand forget 1
+if kill "$strange" 2> /dev/null && [ -f "$mine/console.txt" ]; then ok 'it lives on, and nothing is deleted'; else no 'it was stopped, or the folder is gone'; fi
+wait "$strange" 2> /dev/null || true
+rm -- "$mine/qemu.pid"
 AYW_SESSION=$mine stops 'the name of a session that is over opens nothing' 'does not have ayw252-1 any more' hand down 1
 stops 'a console that cannot be read' 'could not be read' faults "$dir/shim:$PATH"
 
@@ -281,4 +282,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 69
+finish selftest 71

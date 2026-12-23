@@ -568,14 +568,84 @@ class Cards(unittest.TestCase):
             self.assertRegex(lines[1], "left: .*its network card ayw-[0-9a-f]{10}, half made", words)
             self.assertEqual(lines[2:], ["forget 0"], f"{words}: something is left\n{errors}")
 
+    def test_what_cannot_be_read_is_not_taken_for_gone(self):
+        # There is a card of that name, and in the place of its mark is something that does not open as a file.
+        look = "import importlib, sys; sys.path.insert(0, sys.argv[1]); print(importlib.import_module('try').Server(251).left())"
+        said, errors = self.alone(f"""
+            mkdir -m 700 {self.folder}/state {self.folder}/state/ayw251-1
+            mount -t tmpfs none /sys; mkdir -p /sys/class/net/ayw251-1/ifalias
+            {self.server} forget 1; echo "forget $?"
+            ls -d {self.folder}/state/ayw251-1
+            AYW_STATE={self.folder}/state AYW_RANGE=192.168 python3 -I -B -c "{look}" {HERE}""")
+        self.assertEqual(said.splitlines()[:2], ["forget 1", f"{self.folder}/state/ayw251-1"], errors)
+        self.assertIn("whose the network card ayw251-1 is cannot be read", errors)
+        self.assertIn("perhaps all of it, because /sys/class/net/ayw251-1/ifalias cannot be read", said, errors)
+
     def test_a_half_made_card_with_a_strange_mark_stays(self):
         said, errors = self.alone(f"""
-            mkdir -m 700 -p {self.folder}/state/ayw251-1
+            mkdir -m 700 {self.folder}/state {self.folder}/state/ayw251-1
             echo ayw-0123456789 > {self.folder}/state/ayw251-1/half-made
             ip link add ayw-0123456789 type dummy; ip link set ayw-0123456789 alias theirs
             {self.server} forget 1; echo "forget $?"
             cards; ls -d {self.folder}/state/ayw251-1""")
         self.assertEqual(said.splitlines(), ["forget 1", f"ayw-0123456789 {self.folder}/state/ayw251-1"], errors)
+        self.assertIn("has a mark that is not ours", errors)
+
+
+class Alive(unittest.TestCase):
+    """Whether a server runs has three answers. These are with a real QEMU, which has no computer in it and needs no KVM."""
+
+    def setUp(self):
+        self.state = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.state)
+        self.folder = self.state / "ayw252-1"
+        self.folder.mkdir(mode=0o700)
+        (self.folder / "disk.qcow2").touch()
+        self.file = self.folder / "qemu.pid"
+        subprocess.run(["qemu-system-x86_64", "-name", "ayw252-1", "-machine", "none", "-nodefaults", "-display", "none", "-daemonize",
+                        "-pidfile", self.file, "-qmp", f"unix:{self.folder}/qmp,server=on,wait=off"], check=True)
+        self.process = int(self.file.read_text())
+        self.addCleanup(lambda: self.lives() and os.kill(self.process, signal.SIGKILL))
+
+    def lives(self):
+        return os.path.exists(f"/proc/{self.process}")
+
+    def server(self, *words, **more):
+        return subprocess.run(["bash", HERE / "server.sh", *words], env={**os.environ, "AYW_STATE": str(self.state), "AYW_NET": "252", **more},
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    def test_a_server_that_runs_is_stopped_before_its_disk_goes(self):
+        # Whatever an earlier start wrote down or did not get to write down: the file is empty, and there is one of an older version.
+        self.file.write_text("")
+        (self.folder / "qemu.began").touch()
+        run = self.server("forget", "1")
+        self.assertEqual((run.returncode, self.lives(), self.folder.exists()), (0, False, False), run.stderr)
+
+    def test_when_it_cannot_be_said_nothing_is_deleted(self):
+        shim = self.state / "bin"
+        shim.mkdir()
+        for name in ("python3", "grep"):
+            (shim / name).write_text("#!/bin/sh\nexit 2\n")
+            (shim / name).chmod(0o755)
+        run = self.server("forget", "1", PATH=f"{shim}:{os.environ['PATH']}")
+        self.assertEqual((run.returncode, self.lives(), (self.folder / "disk.qcow2").exists()), (1, True, True), run.stderr)
+        self.assertIn("whether it runs cannot be said", run.stderr)
+
+    def test_a_program_with_its_words_and_without_its_file(self):
+        os.kill(self.process, signal.SIGKILL)
+        other = subprocess.Popen(["python3", "-I", "-c", "import time; time.sleep(30)", "-pidfile", str(self.file)])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        self.file.write_text(str(other.pid))
+        run = self.server("forget", "1")
+        self.assertEqual((run.returncode, other.poll(), self.folder.exists()), (1, None, True), run.stderr)
+        self.assertRegex(run.stderr, f"process {other.pid} was started with .*, and does not have it open")
+        # With the number of a program that has nothing to do with it, it is known that the server is gone.
+        other.kill()
+        other.wait()
+        self.file.write_text(str(os.getpid()))
+        run = self.server("forget", "1")
+        self.assertEqual((run.returncode, self.folder.exists()), (0, False), run.stderr)
 
 
 class Forget(unittest.TestCase):

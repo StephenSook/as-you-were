@@ -85,19 +85,15 @@ dir=$state/$name
 if [ -e "$state" ] || [ -L "$state" ]; then own_folder "$state"; fi
 [ ! -L "$dir" ] || die "$dir is a link"
 
-began() { # began <process>: when it was started, in ticks since the start of this computer
-  local stat
-  stat=$(cat "/proc/$1/stat" 2> /dev/null) || return 1
-  # The name in brackets may have blanks in it. The start is the 20th word after it.
-  cut -d' ' -f20 <<< "${stat##*) }"
-}
-
-running() { # Is the process in our file still our server? A number alone can belong to another program by now.
-  local pid
-  pid=$(cat "$dir/qemu.pid" 2> /dev/null) || return 1
-  # Only our server was told to write this file. A server of the same name from another state folder was told another one.
-  grep -qszxF -- "$dir/qemu.pid" "/proc/$pid/cmdline" || return 1
-  [ ! -f "$dir/qemu.began" ] || [ "$(began "$pid")" = "$(cat "$dir/qemu.began")" ]
+alive=''
+running() { # Does our server run, and as which process (alive)? When nobody can say that, all ends here, and nothing is stopped or deleted.
+  local code=0
+  alive=$(python3 -I "$here/alive.py" "$dir") || code=$?
+  case $code in
+    0) return 0 ;;
+    3) return 1 ;;
+    *) die 'whether it runs cannot be said, so nothing was stopped or deleted' ;;
+  esac
 }
 
 qmp() { # qmp <command> [arguments as JSON]
@@ -173,7 +169,13 @@ ready() { # ready [bare]: wait until it answers; with virtax on its disk that me
 
 # What we make in the network carries our name, with the folder of its server. Whatever does not is left as it is.
 mark=as-you-were
-made_by() { cat "/sys/class/net/$1/ifalias" 2> /dev/null || true; }
+by=''
+made_by() { # made_by <network card>: sets by to the mark that is on it, and to nothing if there is none, or no such card
+  by=''
+  [ -e "/sys/class/net/$1" ] || return 0
+  by=$(cat "/sys/class/net/$1/ifalias" 2> /dev/null) || [ ! -e "/sys/class/net/$1" ] ||
+    die "whose the network card $1 is cannot be read, so nothing was stopped or deleted"
+}
 
 cables() { # One at a time on this computer: or one server takes the bridge away while another puts its cable on it.
   exec 8< /sys/class/net
@@ -182,7 +184,8 @@ cables() { # One at a time on this computer: or one server takes the bridge away
 
 room() { # Nobody else here has these addresses. Or a bridge of ours cuts this computer off from its router, or from a VPN.
   local ours='' who
-  [ "$(made_by "$bridge")" != "$mark" ] || ours=$bridge
+  made_by "$bridge"
+  [ "$by" != "$mark" ] || ours=$bridge
   [ -n "$ours" ] || [ ! -e "/sys/class/net/$bridge" ] || die "the bridge $bridge is there, and it is not one of ours: take another AYW_NET"
   who=$(python3 -I "$here/free.py" "$range.$net.0/24" ${ours:+"$ours"}) ||
     die "the addresses $range.$net.0/24 are not free on this computer (${who:-it cannot say why}): take another AYW_NET"
@@ -209,7 +212,8 @@ half_made() { # takes away the card that a start left behind which broke off bet
   [ -f "$dir/half-made" ] || return 0
   new=$(cat "$dir/half-made")
   if [[ $new =~ ^ayw-[0-9a-f]{10}$ ]] && [ -e "/sys/class/net/$new" ]; then
-    case $(made_by "$new") in
+    made_by "$new"
+    case $by in
       '' | "$mark" | "$mark $dir") admin ip link delete "$new" ;;
       *) die "the network card $new has a mark that is not ours: look at it. Nothing was changed" ;;
     esac
@@ -227,8 +231,9 @@ network() { # the bridge and this server's cable, in the network that we stand i
   admin ip link set "$bridge" up
   if [ ! -e "/sys/class/net/$name" ]; then
     card "$name" "$mark $dir" cable
-  elif [ "$(made_by "$name")" != "$mark $dir" ]; then
-    die "the cable $name belongs to somebody else ($(made_by "$name")): take another number or another AYW_NET"
+  else
+    made_by "$name"
+    [ "$by" = "$mark $dir" ] || die "the cable $name belongs to somebody else ($by): take another number or another AYW_NET"
   fi
   # Also when it was there before: a cable falls off a bridge that was removed in between.
   admin ip link set "$name" master "$bridge"
@@ -239,10 +244,12 @@ network() { # the bridge and this server's cable, in the network that we stand i
 unplug() { # the cable, and the bridge after the last one: only what has our mark on it
   cables
   half_made
-  if [ "$(made_by "$name")" = "$mark $dir" ]; then
+  made_by "$name"
+  if [ "$by" = "$mark $dir" ]; then
     admin ip link delete "$name"
   fi
-  if [ "$(made_by "$bridge")" = "$mark" ] && [ -z "$(ls "/sys/class/net/$bridge/brif")" ]; then
+  made_by "$bridge"
+  if [ "$by" = "$mark" ] && [ -z "$(ls "/sys/class/net/$bridge/brif")" ]; then
     admin ip link delete "$bridge"
   fi
   exec 8<&-
@@ -289,7 +296,6 @@ mac() { printf '52:54:%02x:%02x:00:%02x' "$1" "$net" "$n"; }
 start() { # start <disk>
   stat -c %s "$dir/console.txt" > "$dir/begun" 2> /dev/null || echo 0 > "$dir/begun"
   : > "$dir/qemu.txt"
-  [ ! -f "$dir/qemu.began" ] || rm -- "$dir/qemu.began"
   # logappend: what an earlier Linux said last stays in the file. The clock runs through a restart into a second Linux.
   # shellcheck disable=SC2086 # more_qemu is a list of words
   "$qemu" -name "$name" -machine q35,accel=kvm -cpu "$cpu" -smp "$cpus" -m "$mem" -nodefaults -display none \
@@ -298,7 +304,6 @@ start() { # start <disk>
     -drive "file=$1,if=virtio,discard=unmap" -drive "file=$dir/settings.img,if=virtio,format=raw,readonly=on" \
     -netdev "tap,id=outside,ifname=$name,script=no,downscript=no" -device "virtio-net-pci,netdev=outside,mac=$(mac 0)" \
     -netdev user,id=internet -device "virtio-net-pci,netdev=internet,mac=$(mac 1)" $more_qemu 6>&- 9>&-
-  began "$(cat "$dir/qemu.pid")" > "$dir/qemu.began"
 }
 
 stopped() { # stopped <seconds>: did it end by itself in this time?
@@ -359,7 +364,7 @@ pair() { # pair <file> <name>: a key with its public half. Both are whole when t
 stop() { # stop [--hard]
   if running; then
     if [ "${1:-}" = --hard ] || ! qmp system_powerdown || ! stopped 40; then
-      qmp quit || { running && kill "$(cat "$dir/qemu.pid")"; } || true
+      qmp quit || { running && kill "$alive"; } || true
       stopped 10 || die 'it does not stop'
     fi
   fi
@@ -651,7 +656,7 @@ show() {
   echo "bridge=$bridge"
   echo "folder=$dir"
   echo "console=$dir/console.txt"
-  if running; then echo "pid=$(cat "$dir/qemu.pid")"; else echo 'pid='; fi
+  if running; then echo "pid=$alive"; else echo 'pid='; fi
   echo "virtax=$(cat "$dir/virtax" 2> /dev/null || echo none)"
   echo "disk_from=$(basename "$(cat "$dir/disk.from" 2> /dev/null || echo none)" .qcow2)"
 }

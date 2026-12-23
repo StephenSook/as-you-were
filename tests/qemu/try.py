@@ -39,6 +39,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
+import alive  # noqa: E402
 import doctor  # noqa: E402
 import free  # noqa: E402
 
@@ -139,10 +140,14 @@ def made_up(ask=lambda: socket.gethostbyname("github.com")):
 
 
 def alias(interface):
+    """The mark on a network card, None if there is no card of that name. One that is there and cannot be read is an error."""
+    at = pathlib.Path(f"/sys/class/net/{interface}")
     try:
-        return pathlib.Path(f"/sys/class/net/{interface}/ifalias").read_text().strip()
+        return (at / "ifalias").read_text().strip()
     except OSError:
-        return None  # there is none of that name
+        if at.exists():
+            raise
+        return None
 
 
 class Server:
@@ -228,8 +233,14 @@ class Server:
         return {line.split()[0] for line in said.stdout.splitlines() if line}, said.stderr.strip()[-300:] if said.returncode else ""
 
     def left(self):
-        """What of it is on this computer now, for a person."""
-        bridge, ours = f"{BRIDGE}{self.network}", str(self.folder / "qemu.pid").encode()
+        """What of it is on this computer now, for a person. What cannot be looked at counts as left."""
+        try:
+            return self.seen()
+        except OSError as error:
+            return [f"perhaps all of it, because {error.filename} cannot be read ({error.strerror})"]
+
+    def seen(self):
+        bridge = f"{BRIDGE}{self.network}"
         found = [f"its cable {self.name}"] if alias(self.name) == f"{MARK} {self.folder}" else []
         half = self.folder / "half-made"  # see card in server.sh
         if half.exists() and alias(half.read_text().strip()) is not None:
@@ -237,14 +248,7 @@ class Server:
         # With the cable of another server on it, the bridge is that one's too.
         if alias(bridge) == MARK and set(os.listdir(f"/sys/class/net/{bridge}/brif")) <= {self.name}:
             found.append(f"its bridge {bridge}")
-        for process in pathlib.Path("/proc").glob("[0-9]*/cmdline"):
-            try:
-                # Only our server was told to write this file, whatever another one is called.
-                if ours in process.read_bytes().split(b"\0"):
-                    found.append(f"its process {process.parent.name}")
-            except (FileNotFoundError, ProcessLookupError):
-                continue  # it has just ended
-        return found
+        return found + [f"its process {process}" for process in alive.told(self.folder / "qemu.pid")]
 
     def say_where_it_is(self):
         left = self.left()
