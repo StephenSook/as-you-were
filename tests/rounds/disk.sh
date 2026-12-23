@@ -205,7 +205,8 @@ if [[ -n ${RESULTS:-} ]]; then
   cp "$out/meta" "$out/verdicts" "$RESULTS/"
   for dir in "$out"/[0-9]*-*/; do
     mkdir "$RESULTS/$(basename "$dir")"
-    cp "$dir"lives "$dir"[0-9]* "$RESULTS/$(basename "$dir")/"
+    # Without the second line end that the console adds.
+    for file in "$dir"lives "$dir"[0-9]*; do tr -d '\r' < "$file" > "$RESULTS/$(basename "$dir")/${file##*/}"; done
   done
   (cd "$RESULTS" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > "$out/sums"
   cp "$out/sums" "$RESULTS/SHA256SUMS"
