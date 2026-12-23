@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # long.sh [name...]: the searches of the right version that do not end in a
-# quarter of an hour (default: both). One after the other, each for at most
+# quarter of an hour (default: all three). One after the other, each for at most
 # LIMIT_LONG seconds (default 8 hours). The model checker saves where it is
 # every CHECKPOINT minutes (default 15). A run that finds such a save under
 # $STATES/<name>/meta goes on from there, so a search can take several runs.
@@ -77,7 +77,7 @@ long() {
   echo "$word $b | $(module "$b"), right version, bounds $(bounds "$b") | $why | this run ${secs}s, $WORKERS threads${saved:+, went on from a save} | $last" | tee -a "$out"
 }
 
-[ $# -gt 0 ] || set -- log-turns-fail doors-deep
+[ $# -gt 0 ] || set -- log-turns-fail doors-deep doors-all3
 for name in "$@"; do
   long "$name"
 done

@@ -73,13 +73,13 @@ bounds() {
     doors-late)    echo "2 0 {} 0 1 strict $both {}" ;;
     doors-loss)    echo "2 1 {1} 2 0 strict $both {}" ;;
     doors-back)    echo '3 1 {1} 0 0 strict {"nb"} {"old"}' ;;
-    doors-all3)    echo "3 1 {1} 0 0 strict $both {\"old\"}" ;;
     doors-keep)    echo "2 2 {} 0 0 keep $both {}" ;;
     log-turns)     echo '3 2 0 TRUE Turns' ;;
     log-story)     echo '3 3 2 TRUE Story' ;;
     log-allback)   echo '2 2 4 TRUE AllBack' ;;
     log-alone)     echo '2 2 2 FALSE Alone' ;;
-    # the two below do not end in a quarter of an hour: long.sh runs them
+    # the three below do not end in a quarter of an hour: long.sh runs them
+    doors-all3)    echo "3 1 {1} 0 0 strict $both {\"old\"}" ;;
     doors-deep)    echo "3 2 {2} 0 0 strict $both {}" ;;
     log-turns-fail) echo '3 2 1 FALSE Turns' ;;
     *) echo "no bounds named $1" >&2; exit 2 ;;
@@ -132,7 +132,7 @@ cfg() {
   } > "$STATES/$name/run.cfg"
 }
 
-# run <name> <module>: one search. Sets rc, secs, made, distinct, left, depth.
+# run <name> <module>: one search. Sets rc, secs, made, distinct, left, depth, sofar.
 # shellcheck disable=SC2034 # read by the scripts that source this file
 run() {
   local name=$1 module=$2 t0 line
@@ -150,6 +150,8 @@ run() {
   distinct=$(cut -d' ' -f4 <<< "$line")
   left=$(cut -d' ' -f8 <<< "$line")
   depth=$(grep -oE 'depth of the complete state graph search is [0-9]+' "$STATES/$name/out.txt" | grep -oE '[0-9]+$' || true)
+  # where a search stood when it was cut off
+  sofar=$(grep 'distinct states found' "$STATES/$name/out.txt" | tail -1 | sed 's/^Progress([0-9]*) at [^:]*:[0-9]*:[0-9]*: //')
 }
 
 # A search to the end: no error, an empty queue, and the bounds and the number

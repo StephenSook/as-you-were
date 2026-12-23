@@ -2,7 +2,7 @@ name: models
 
 # Searches the two models again when one of them, or a script that runs them, changes.
 # It takes about a quarter of an hour, so it is no required check: see tests/ci/jobs.txt.
-# The two searches that take hours start only by hand.
+# The three searches that take hours start only by hand.
 on:
   pull_request:
     paths: ['models/**', '.github/workflows/models.yml']
@@ -15,7 +15,7 @@ on:
         description: A search that takes hours
         type: choice
         default: none
-        options: [none, log-turns-fail, doors-deep]
+        options: [none, log-turns-fail, doors-deep, doors-all3]
       resume:
         description: Number of the run whose save this one goes on from (empty for a new search)
         type: string
@@ -92,7 +92,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    name: long ${{ inputs.long }}
+    name: long search, started by hand
     env:
       WORKERS: 4
       HEAP: 11g

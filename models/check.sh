@@ -27,7 +27,11 @@ whole() {
   run "$b" "$module"
   v=$(verdict_clean "$b" "$b")
   [ "$v" = PASS ] || bad=1
-  say "$v $b | $module, right version, bounds $(bounds "$b") | ${distinct:-?} states, ${made:-?} made, ${left:-?} left on queue, depth ${depth:-?}, ${secs}s, $WORKERS threads | covers: $(covers "$b")"
+  if [ "$v" = INCOMPLETE ]; then
+    say "$v $b | $module, right version, bounds $(bounds "$b") | cut off after ${secs}s, $WORKERS threads, no error up to there: $sofar"
+  else
+    say "$v $b | $module, right version, bounds $(bounds "$b") | ${distinct:-?} states, ${made:-?} made, ${left:-?} left on queue, depth ${depth:-?}, ${secs}s, $WORKERS threads | covers: $(covers "$b")"
+  fi
 }
 
 # reach <bounds name> <module> <rule> <what the steps show>: the rule says that a
@@ -51,7 +55,6 @@ whole doors-ident Doors "$doors_rules"
 whole doors-late Doors "$doors_rules"
 whole doors-loss Doors "$doors_rules"
 whole doors-back Doors "$doors_rules"
-whole doors-all3 Doors "$doors_rules"
 whole doors-keep Doors "$keep_rules"
 whole log-turns OneWay2 "$log_rules"
 whole log-story OneWay2 "$log_rules"
@@ -69,7 +72,7 @@ reach doors-loss Doors NeverNoQuorum 'two memories are lost: each door claimed, 
 reach doors-loss Doors NeverAfterTwoLost 'a vote ends with a memory that was lost after it was read: the last save of an owner can lie in one memory' PROPERTY
 reach doors-two Doors NeverStoppedHealthy 'a neighbour raised the floor against an owner that had not crashed, and stopped there: the machine stands still'
 reach doors-back Doors NeverBackAgain 'the way out of that: the refused owner claims a higher number and runs the machine again from its own copy'
-reach doors-all3 Doors NeverBackAgain 'the same with both doors there'
+reach doors-all3 Doors NeverBackAgain 'the same with both doors there (the whole search of these bounds is one of the long ones)'
 reach doors-two Doors NeverTwiceRaw 'an answer without identity does arrive twice'
 reach doors-three Doors NeverBothInTurn 'both doors won, one after the other'
 reach doors-keep Doors NeverLocal 'the keep machine goes on in its own second Linux without a vote'

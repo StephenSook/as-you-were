@@ -16,3 +16,5 @@ nocut-log-allback | 2 2 4 TRUE AllBack | 602211
 nocut-log-alone | 2 2 2 FALSE Alone | 28697
 doors-back | 3 1 {1} 0 0 strict {"nb"} {"old"} | 2698456
 doors-ident | 3 1 {} 0 0 strict {"l2","nb"} {} | 8934439
+doors-three | 3 1 {1} 0 0 strict {"l2","nb"} {} | 8981026
+doors-3loss | 3 1 {1} 1 0 strict {"l2","nb"} {} | 16028523
