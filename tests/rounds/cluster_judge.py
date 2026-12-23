@@ -8,6 +8,7 @@ and says what it said before, and every machine runs exactly once.
 from collections import Counter
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -39,6 +40,7 @@ class Run:
         self.servers, _ = read(root / "servers.jsonl")
         self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
+        self.ready = {row["id"]: row["ready_ns"] for row in read(root / "machines.jsonl")[0]}
         self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan if trial["case"] == "panic"}
 
     def machine(self, trial):
@@ -47,7 +49,9 @@ class Run:
         before, panic, again = r.meta.get("before", {}), r.steps.get("panic", {}), None
         if "guest_restarted" in found["reasons"] and "inspection" in r.steps:
             again = r.stamps["inspection"] - panic["asked_ms"]
-        return dict(id=before.get("id"), on=before.get("on"), asked_ns=panic.get("asked_ns"),
+        ready, asked = self.ready.get(before.get("id")), panic.get("asked_ns")
+        return dict(id=before.get("id"), on=before.get("on"), asked_ns=asked,
+                    age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
                     seen_ms=panic.get("seen_ms"), start_ns=r.meta.get("start_ns"), **found,
                     counts=observed(path, trial), silence_ms=r.meta.get("silence_ms"), again_ms=again,
                     disk_survived=r.meta.get("disk_survived"))
@@ -141,8 +145,15 @@ def judge(root, checks=CHECKS):
                 takeover=c.takeover, kept=said["PASS"], of=len(c.machines), machines=c.machines,
                 second_linux={str(s["server"]): s["second_linux"] for s in c.servers},
                 back={str(row["server"]): row["back"] for row in c.crashes},
+                up_s={str(row["server"]): uptime(row["panic"]) for row in c.crashes},
                 leader={when: (row["said"]["ctl-1"] or {}).get("leader") for when, row in c.control.items()},
                 times=when(c))
+
+
+def uptime(line):
+    """For how long that Linux ran when it wrote this line, by its own clock."""
+    found = re.match(r"\[ *([0-9]+\.[0-9]+)\]", line)
+    return found and round(float(found[1]), 1)
 
 
 def when(c):
@@ -186,10 +197,10 @@ def words(found):
     for i, m in found["machines"].items():
         # A comeback is over when the caller hears something again, and a new start when it finds the new one.
         time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]
-        lines.append(f"machine {i} on {m['on']}: {m['verdict']} {', '.join(m['reasons'])}; confirmed {m['confirmed']}, "
-                     f"on its disk {m['on_disk']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
+        lines.append(f"machine {i} on {m['on']}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
+                     f"{m['confirmed']}, on its disk {m['on_disk']}; marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
                      f"{'?' if time is None else round(time / 1000, 1)} s")
-    lines += [f"server {n}: came back by {how}" for n, how in found["back"].items()]
+    lines += [f"server {n}: crashed after {found['up_s'][n]} s, came back by {how}" for n, how in found["back"].items()]
     lines.append(", ".join(f"{name} {s} s" for name, s in found["times"].items()))
     lines.append(f"leader: {found['leader'].get('before')} before, {found['leader'].get('after')} after")
     lines.append(f"{found['verdict']}: {found['kept']} of {found['of']} machines went on"

@@ -201,6 +201,12 @@ vx disk get "$(cat python.disk)" --json | jq -e --arg source '{rig.image}' '
     print("the machines' disk is there", flush=True)
 
 
+def up_for(seconds):
+    """Waits until every one of the servers that crash runs for so long."""
+    while (least := min(float(Rig(n).call("ssh", "cat /proc/uptime").split()[0]) for n in SERVERS)) < seconds:
+        time.sleep(min(seconds - least, 5))
+
+
 def ready(root, args):
     """Is a second Linux ready on each server? `--normal N` takes the one of server N away before the crash: that is a
     server whose second Linux does not come up."""
@@ -229,16 +235,19 @@ def crash_all(root, args, stack):
     rigs = [Machine(i, crash) for i in range(MACHINES)]
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
-    time.sleep(args.before)
+    up_for(args.create_at)
 
     def create(rig, owner):
         rig.takeover = args.takeover
         rig.create(owner)
+        return dict(id=rig.machine, on=rig.worker, ready_ns=clock())
 
     with startup(), ThreadPoolExecutor(4) as some:
-        list(some.map(create, rigs, owners))
+        for row in list(some.map(create, rigs, owners)):
+            save(root / "machines.jsonl", row)
     print("eight machines run", flush=True)
     time.sleep(args.wait)
+    up_for(args.crash_at)
     ready(root, args)
     control_plane(root, "before")
 
@@ -304,8 +313,9 @@ def main():
     p.add_argument("folder", type=Path, nargs="?")
     p.add_argument("--takeover", action="store_true")
     p.add_argument("--normal", type=int, choices=[1, 2, 3], help="this server starts again in the normal way")
-    p.add_argument("--before", type=float, default=0, help="seconds from the start to the machines")
-    p.add_argument("--wait", type=float, default=45, help="seconds from the machines to the crash")
+    p.add_argument("--wait", type=float, default=45, help="seconds in which the machines only run, before their rounds")
+    p.add_argument("--create-at", type=float, default=0, help="no machine before the servers are up for so many seconds")
+    p.add_argument("--crash-at", type=float, default=0, help="no round before the servers are up for so many seconds")
     p.add_argument("--write-out", action="store_true",
                    help="Linux on the workers writes changed files out after 1 s, not after 30 s")
     args = p.parse_args()

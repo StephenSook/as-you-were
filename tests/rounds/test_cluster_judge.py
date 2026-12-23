@@ -81,6 +81,8 @@ def play_all(folder, **kind):
     for when, at in (("before", seen - 9 * SEC), ("after", seen + 40 * SEC)):
         save(root / "control.jsonl", dict(when=when, at_ns=at, said={f"ctl-{i}": state for i in (1, 2, 3)},
              guests=dict.fromkeys(WORKERS, 4)))
+    for rig in rigs:
+        save(root / "machines.jsonl", dict(id=rig.machine, on=rig.on, ready_ns=seen - 60 * SEC))
     for n in (1, 2, 3):
         save(root / "servers.jsonl", dict(server=n, second_linux=rigs[0].takeover))
     save(root / "faults.json", dict.fromkeys("1234", 0))
@@ -107,6 +109,7 @@ def test_all_eight_went_on(kept):
     assert (found["verdict"], found["reasons"], found["gaps"]) == ("PASS", [], [])
     assert (found["kept"], found["of"], expected(found)) == (8, 8, True)
     assert "8 of 8 machines went on" in words(found)
+    assert all(55 < m["age_s"] <= 60 for m in found["machines"].values()) and set(found["up_s"].values()) == {12.0}
 
 
 def test_plain_servers_lose_all_eight(lost):
