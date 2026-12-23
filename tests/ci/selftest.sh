@@ -139,6 +139,30 @@ secrets_group() {
   git -C "$repo" commit -qm 'File gone'
   want 0 ', 3 have no text' 'secrets: commits without a line of text' bash "$repo/tests/ci/secrets.sh" "$repo"
 
+  # Keys where git shows no line of text: each must be found all the same.
+  local key
+  key=$(printf 'key = "%s%s"' 'ghp_' 'R7kQ2mX9vB4nT6wY1zL8cJ5hF3sD0gA2pE7u')
+  fresh in-binary
+  printf '\000\001\002\n%s\n' "$key" > "$repo/docs/key.bin"
+  git -C "$repo" add docs/key.bin
+  git -C "$repo" commit -qm 'Binary'
+  want 1 'secret' 'secrets: a key in a file that git takes for binary' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  fresh no-diff
+  printf 'docs/key.md -diff\n' >> "$repo/.gitattributes"
+  printf '%s\n' "$key" > "$repo/docs/key.md"
+  git -C "$repo" add .gitattributes docs/key.md
+  git -C "$repo" commit -qm 'No diff'
+  want 1 'secret' 'secrets: a key in a file marked -diff' bash "$repo/tests/ci/secrets.sh" "$repo"
+
+  fresh utf16
+  { printf '\377\376'; printf '%s\n' "$key" | iconv -f ASCII -t UTF-16LE; } > "$repo/docs/key.txt"
+  git -C "$repo" add docs/key.txt
+  git -C "$repo" commit -qm 'UTF-16'
+  git -C "$repo" rm -q docs/key.txt
+  git -C "$repo" commit -qm 'Gone'
+  want 1 'secret' 'secrets: a key in a UTF-16 file that was deleted again' bash "$repo/tests/ci/secrets.sh" "$repo"
+
   # A gitleaks that is content, but looked at nothing.
   mkdir "$repo/../blind"
   printf '#!/bin/sh\necho "0 commits scanned."\n' > "$repo/../blind/gitleaks"
@@ -927,7 +951,7 @@ case $group in
     history_group
     ;;
   secrets)
-    planned=5
+    planned=8
     secrets_group
     ;;
   *)
