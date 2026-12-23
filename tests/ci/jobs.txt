@@ -6,3 +6,12 @@ papers
 rust
 zig
 module
+suite (cluster-lib)
+suite (cluster-rest)
+suite (storage-1)
+suite (storage-2)
+suite (storage-rest)
+suite (vm)
+suite (net)
+suite (rest)
+virtax-suite
