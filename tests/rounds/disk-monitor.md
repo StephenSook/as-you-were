@@ -30,13 +30,15 @@ A storage server that keeps disks locks the directory of its local store (`flock
 
 The monitor sees its disk's link end, attaches again as after every restart of the storage server, and SETs the same table. What was open is done again, and each request is answered once. The file `raised` stays until a worker opens the link of either server, so the second one, too, serves from `answer` before that.
 
+The guest notices that its disk is slow, and nothing else. Requests that are open at the change, and those that it hands over meanwhile, wait in the ring and get no error. In 20 changes on a busy computer the disk was away for 0.75 to 1.15 seconds: the first server ends its threads, and the second one reads back what the disks have on this server's drive.
+
 A second SIGTERM makes a storage server end at once. No other program may send one during the change.
 
 ## What the monitor does
 
 1. A new machine: require INFLIGHT_SHMFD. GET_INFLIGHT_FD with the negotiated queue count and the largest queue size, then SET_INFLIGHT_FD, before any queue is enabled. Save the exact description, the disk's name, capacity, feature bits, queue indices and sizes.
 2. After a crash: hold kicks and requests until the disk is attached. Open `inflight` for reading and writing and SET it. GET is refused as long as a request that was open there is not done again. Compare capacity, features and each queue with what was saved. Go on without a table never: a queue the table does not cover is refused when it is enabled.
-3. Give each ring its saved addresses and call and kick, and the index of its used ring as base. No ring takes a new request until each ring that had open requests is enabled and has taken them again.
+3. Give each ring its saved addresses and call and kick, and the index of its used ring as base. The open requests of all rings are done again in the order in which the disk took them. So none is done, and no ring takes a new one, until each ring that had open requests is enabled. Enable them all without waiting for an answer in between. If a ring is stopped before that, what was open in the enabled ones is done at once. A ring calls its machine once when it runs again, whether there is an answer or not.
 4. A device reset may ask for a new table by GET once all that the crash left open is done again. No ring may run then, and none can be enabled before the new table is SET.
 
 ## What attach answers

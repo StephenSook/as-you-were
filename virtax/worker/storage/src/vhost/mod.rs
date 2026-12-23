@@ -167,6 +167,20 @@ struct Slot {
     running: Option<Running>,
 }
 
+impl Slot {
+    /// Calls the machine without knowing of an answer it has not seen. A crash
+    /// can have come after an answer and before the call for it, and a machine
+    /// that waits for nothing but that call would wait for ever. One too many
+    /// does nothing.
+    fn call_anyway(&self) {
+        if let Some(call) = locked(&self.call).as_ref()
+            && let Err(error) = call.write(1)
+        {
+            tracing::warn!(%error, "cannot call the frontend");
+        }
+    }
+}
+
 pub struct Device<B> {
     disk: Arc<B>,
     id: [u8; ID_BYTES],
@@ -223,6 +237,9 @@ impl<B: Block> Device<B> {
         volume: String,
         kept: Option<Table>,
     ) -> std::io::Result<Self> {
+        if kept.is_some() {
+            gate.keep_order();
+        }
         Ok(Self {
             volume,
             disk,
@@ -303,13 +320,20 @@ impl<B: Block> Device<B> {
             .inflight
             .as_ref()
             .and_then(|region| region.queue(index, slot.size));
-        if (self.kept.is_some() || self.inflight.is_some()) && tracked.is_none() {
+        if self.kept.is_some() && tracked.is_none() {
             tracing::error!(
                 queue = index,
                 size = slot.size,
                 "no request table covers this queue"
             );
             return Err(Error::InvalidParam);
+        }
+        if self.inflight.is_some() && tracked.is_none() {
+            tracing::error!(
+                queue = index,
+                size = slot.size,
+                "the vmm's region of what is in flight does not track this ring (another number of queues or ring size): what this ring has in flight is not kept across a reconnect"
+            );
         }
         let mut queue = Queue::new(QUEUE_SIZE).map_err(queue_error)?;
         queue.set_size(slot.size);
@@ -382,6 +406,9 @@ impl<B: Block> Device<B> {
                 .map_err(Error::ReqHandlerError)?,
         );
         self.mapped.ring_started();
+        if self.kept.is_some() {
+            slot.call_anyway();
+        }
         tracing::debug!(queue = index, "started");
         Ok(())
     }
@@ -544,8 +571,12 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
     }
 
     fn set_vring_call(&mut self, index: u8, fd: Option<File>) -> Result<()> {
+        let kept = self.kept.is_some();
         let slot = self.slot(u32::from(index))?;
         *slot.call.lock().unwrap_or_else(PoisonError::into_inner) = fd.map(eventfd);
+        if kept && slot.running.is_some() {
+            slot.call_anyway();
+        }
         Ok(())
     }
 
@@ -570,7 +601,7 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
 
     fn set_vring_enable(&mut self, index: u32, enable: bool) -> Result<()> {
         let at = usize::try_from(index).map_err(|_| Error::InvalidParam)?;
-        if enable && (self.kept.is_some() || self.inflight.is_some()) {
+        if enable && self.kept.is_some() {
             let size = self.slot(index)?.size;
             if self
                 .inflight
@@ -645,7 +676,10 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
             *owed = Owed::Nothing;
             return Ok(made);
         }
-        inflight::make(asked.num_queues, asked.queue_size, most).map_err(queue_error)
+        inflight::make(asked.num_queues, asked.queue_size, most).map_err(|refused| {
+            tracing::error!(%refused, "no region of what is in flight is made for the vmm; its sessions go on without one");
+            Error::InvalidParam
+        })
     }
 
     fn set_inflight_fd(&mut self, given: &VhostUserInflight, file: File) -> Result<()> {
@@ -656,16 +690,34 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
         {
             return Ok(());
         }
-        if self.slots.iter().any(|slot| slot.running.is_some()) {
-            return Err(Error::InvalidParam);
-        }
-        self.inflight = None;
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        let region = inflight::Region::take_for(given, file, most, self.kept.as_ref())
-            .map_err(queue_error)?;
-        self.gate.left_open(region.left_open());
-        self.inflight = Some(Arc::new(region));
-        Ok(())
+        if let Some(table) = &self.kept {
+            if self.slots.iter().any(|slot| slot.running.is_some()) {
+                return Err(Error::InvalidParam);
+            }
+            self.inflight = None;
+            let region =
+                inflight::Region::take_for(given, file, most, Some(table)).map_err(queue_error)?;
+            self.gate.left_open(region.left_open(), region.last_taken());
+            self.inflight = Some(Arc::new(region));
+            return Ok(());
+        }
+        match inflight::Region::take(given, file, most) {
+            Ok(region) => {
+                tracing::info!(
+                    queues = given.num_queues,
+                    size = given.queue_size,
+                    "the vmm's region of what is in flight is taken"
+                );
+                self.inflight = Some(Arc::new(region));
+                Ok(())
+            }
+            Err(refused) => {
+                tracing::error!(%refused, "the storage server refuses the vmm's region of what is in flight; this session goes on without it");
+                self.inflight = None;
+                Err(Error::InvalidParam)
+            }
+        }
     }
 
     fn get_max_mem_slots(&mut self) -> Result<u64> {

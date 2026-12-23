@@ -256,3 +256,74 @@ fn a_disk_whose_opening_was_refused_writes_nothing_into_the_pool() {
     assert!(place.pool_snapshot() == before, "the pool is written");
     second.ends();
 }
+
+/// Zeroes the last `blocks` written of the log in `layer`.
+fn cut_log(layer: &Path, blocks: usize) {
+    let path = layer.join("0");
+    let mut log = std::fs::read(&path).expect("the log");
+    let end = log.iter().rposition(|byte| *byte != 0).expect("a batch") / 4096 + 1;
+    assert!(end > blocks + 1);
+    log[(end - blocks) * 4096..end * 4096].fill(0);
+    std::fs::write(&path, log).expect("the log");
+}
+
+/// The pool has nothing yet of what the machine was told is written, or only
+/// the beginning, and a crash leaves this server's drive without the end of
+/// it, or without all.
+#[test]
+fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
+    for (lost, frozen) in [
+        ("nothing", false),
+        ("the end", false),
+        ("all", false),
+        ("all but what the pool has", false),
+        ("nothing", true),
+        ("the end", true),
+        ("all", true),
+    ] {
+        let place = Place::small();
+        let volume = VolumeName::from("v");
+        let mut model = Model::new(SIZE);
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume).expect("a volume warms");
+        let pooled = 3 * u64::from(lost.ends_with("the pool has"));
+        for block in 0..8 {
+            if block == pooled {
+                assert!(first.engine.settle(Duration::from_secs(60)));
+                place.set_broken(true);
+            }
+            model.write(&disk, block * 4096, &pattern(block + 1, 4096));
+        }
+        if frozen {
+            first
+                .engine
+                .freeze(&volume, LayerName::from("v-1"))
+                .expect("frozen");
+            model.write(&disk, 0, &pattern(9, 4096));
+        }
+        disk.flush().expect("a flush");
+        first.ends();
+        let layer = place.dir.path().join(HERE).join("layers").join("v-0");
+        match lost {
+            "nothing" => {}
+            "the end" => cut_log(&layer, 2),
+            _ => std::fs::rename(&layer, place.dir.path().join("lost")).expect("the layer"),
+        }
+        place.set_broken(false);
+
+        let second = Server::boots(&place, "b", Some("a"));
+        match (lost, second.engine.warm(&volume).map_err(|e| e.to_string())) {
+            ("nothing", Ok(disk)) => model.check(&disk),
+            ("the end", Err(why)) if why.contains("and 8 were answered") => {}
+            ("all but what the pool has", Err(why))
+                if why.contains("after 3 batches, and 8 were answered") => {}
+            ("all", Err(why)) if why.contains("after 0 batches, and 8 were answered") => {}
+            (_, other) => panic!(
+                "{lost} lost, frozen {frozen}: {:?}",
+                other.map(|_| "served")
+            ),
+        }
+        second.ends();
+    }
+}

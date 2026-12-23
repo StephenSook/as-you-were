@@ -172,6 +172,8 @@ pub struct Layer {
     /// Every place the layer is made of once it is whole, when this storage
     /// server knows them all.
     whole_places: Mutex<Option<Vec<(PoolName, u64)>>>,
+    /// Where it is kept through a crash how far the log is answered.
+    mark: std::sync::OnceLock<crate::mark::Mark>,
 }
 
 /// A guest's writes that wait for the thread that holds the log to append
@@ -609,7 +611,7 @@ pub struct Replayed {
 
 impl Layer {
     pub fn new(name: LayerName, store: Arc<LayerStore>, mut map: ExtentMap, log: Log) -> Arc<Self> {
-        if log.phase == Phase::Live {
+        if log.phase == Phase::Live && store.writes_through() {
             store.prime();
         }
         map.count_in(store.segment_size());
@@ -662,7 +664,13 @@ impl Layer {
             queued: Mutex::new(Vec::new()),
             knows_all: std::sync::atomic::AtomicBool::new(false),
             whole_places: Mutex::new(None),
+            mark: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Each batch from now on is marked in `mark` before it is answered.
+    pub fn marked_in(&self, mark: crate::mark::Mark) {
+        let _ = self.mark.set(mark);
     }
 
     /// Says that this storage server began the layer, and so knows every
@@ -2113,6 +2121,9 @@ impl Layer {
         log.dirty.insert(self.store.ordinal(at));
         log.end = at + bytes;
         log.seq += 1;
+        if let Some(mark) = self.mark.get() {
+            mark.reached(log.seq);
+        }
         if log.end.is_multiple_of(segment) {
             log.ends.insert(self.store.ordinal(at), log.end);
             log.end += BLOCK_U64;

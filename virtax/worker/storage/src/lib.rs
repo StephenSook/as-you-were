@@ -8,6 +8,7 @@ pub mod identity;
 #[doc(hidden)]
 pub mod keep;
 mod link;
+mod mark;
 pub mod memory;
 mod metered;
 mod orders;
@@ -322,7 +323,9 @@ pub async fn serve(
     stop: CancellationToken,
 ) -> Result<(), Error> {
     // Before anything of the store is read: until then it is another's.
-    if config.keep.is_some() {
+    if let Some(root) = &config.keep {
+        // And before the server that has it is told to stop.
+        keep::fit(root).map_err(Error::Keep)?;
         let within = config.stopping_at_most();
         let taken = alone::take(
             &config.local,

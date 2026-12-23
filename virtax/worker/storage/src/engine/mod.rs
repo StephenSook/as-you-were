@@ -90,6 +90,8 @@ pub enum EngineError {
         volume: VolumeName,
         why: crate::keep::Refusal,
     },
+    #[error("layer {layer} is not as a machine was told: {why}")]
+    NotAsAnswered { layer: LayerName, why: String },
     #[error("volume {0} has no live layer")]
     NoLiveLayer(VolumeName),
     #[error("{0} is not whole in the pool")]

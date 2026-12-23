@@ -186,7 +186,6 @@ impl Region {
     /// Takes the region the vmm gives with SET_INFLIGHT_FD: one whose queues
     /// are of version 0 (never used) is made version 1 and cleared; one of
     /// version 1 is taken as it is, its descriptors as many as `size` says.
-    #[cfg(test)]
     pub fn take(given: &VhostUserInflight, file: File, most: u16) -> Result<Self, Refused> {
         Self::take_for(given, file, most, None)
     }
@@ -327,6 +326,16 @@ impl Region {
         (0..self.queues)
             .filter(|queue| (0..self.size).any(|head| self.marks(*queue, head)))
             .map(usize::from)
+    }
+
+    /// The last turn of the disk that a request marked in flight was taken in.
+    pub fn last_taken(&self) -> u64 {
+        (0..self.queues)
+            .flat_map(|queue| (0..self.size).map(move |head| (queue, head)))
+            .filter(|(queue, head)| self.marks(*queue, *head))
+            .map(|(queue, head)| self.queue_at(queue).counter(head).load(Ordering::Acquire))
+            .max()
+            .unwrap_or(0)
     }
 
     /// Queue `index`'s part of the region, for a ring of `size` descriptors:
@@ -472,6 +481,14 @@ impl Tracked {
         }
         self.at.counter(head).store(counter, Ordering::Relaxed);
         self.at.inflight(head).store(1, Ordering::Release);
+    }
+
+    /// As which of the disk's requests `head` was taken.
+    pub fn when(&self, head: u16) -> u64 {
+        match head < self.size {
+            true => self.at.counter(head).load(Ordering::Acquire),
+            false => u64::MAX,
+        }
     }
 
     /// Before `head`'s answer goes into the used ring.
