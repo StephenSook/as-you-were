@@ -1,0 +1,4 @@
+{"case":"live","delay_ms":34,"expected":"PASS","first":"caller","hits":1,"observed":"continuous","reason":"continuous","round":1,"seed":350397805,"verdict":"PASS"}
+{"case":"restart","delay_ms":36,"expected":"FAIL","first":"caller","hits":1,"observed":"guest_restarted","reason":"guest_restarted","round":1,"seed":350397805,"verdict":"FAIL"}
+{"case":"panic","delay_ms":38,"expected":"FAIL","first":"caller","hits":1,"observed":"guest_restarted","reason":"guest_restarted","round":1,"seed":350397805,"verdict":"FAIL"}
+{"case":"panic","delay_ms":78,"expected":"FAIL","first":"guest","hits":0,"observed":"guest_restarted","reason":"guest_restarted","round":2,"seed":1596285792,"verdict":"FAIL"}
