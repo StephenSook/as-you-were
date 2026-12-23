@@ -176,10 +176,15 @@ static struct virtax_crash_kept *virtax_crash_find(const void *vcpu)
 /*
  * The notes. Each is made before KVM does what it is about, on the thread of
  * the guest's processor, so that a stop at any instruction after it finds it.
+ *
+ * KVM calls most of these places with preemption on. A thread that slept in
+ * one of them could find its entry freed when it wakes up, as the monitor may
+ * let go of the machine meanwhile, so each keeps the processor to its end.
  */
 
 static void virtax_crash_enters(void *data, void *vcpu)
 {
+	guard(preempt_notrace)();
 	struct virtax_crash_kept *kept = virtax_crash_find(vcpu);
 	struct virtax_crash_processor *entry;
 	u32 not_run = VIRTAX_CRASH_NOT_RUN;
@@ -199,6 +204,7 @@ static void virtax_crash_enters(void *data, void *vcpu)
 
 static void virtax_crash_leaves(void *data, void *vcpu)
 {
+	guard(preempt_notrace)();
 	struct virtax_crash_kept *kept = virtax_crash_find(vcpu);
 	struct virtax_crash_processor *entry;
 
@@ -231,6 +237,7 @@ static void virtax_crash_leaves(void *data, void *vcpu)
 static void notrace virtax_crash_hands(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 				       struct ftrace_regs *regs)
 {
+	guard(preempt_notrace)();
 	const void *vcpu = (void *)ftrace_regs_get_argument(regs, 0);
 	struct virtax_crash_kept *kept = virtax_crash_find(vcpu);
 
@@ -251,6 +258,7 @@ static void notrace virtax_crash_hands(unsigned long ip, unsigned long parent, s
 static void notrace virtax_crash_takes_back(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 					    struct ftrace_regs *regs)
 {
+	guard(preempt_notrace)();
 	struct virtax_crash_kept *kept = virtax_crash_find((void *)ftrace_regs_get_argument(regs, 0));
 
 	if (!kept)
@@ -268,6 +276,7 @@ static void notrace virtax_crash_takes_back(unsigned long ip, unsigned long pare
 static void notrace virtax_crash_takes(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 				       struct ftrace_regs *regs)
 {
+	guard(preempt_notrace)();
 	struct virtax_crash_kept *kept = virtax_crash_find((void *)ftrace_regs_get_argument(regs, 0));
 
 	if (!kept)
@@ -302,6 +311,7 @@ static u32 virtax_crash_in_service(const void *vcpu)
 static void notrace virtax_crash_ends(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 				      struct ftrace_regs *regs)
 {
+	guard(preempt_notrace)();
 	void *vcpu = (void *)ftrace_regs_get_argument(regs, 0);
 	struct virtax_crash_kept *kept = virtax_crash_find(vcpu);
 	u8 offer = 0;
@@ -322,6 +332,7 @@ static void notrace virtax_crash_ends(unsigned long ip, unsigned long parent, st
 static void notrace virtax_crash_resets(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 					struct ftrace_regs *regs)
 {
+	guard(preempt_notrace)();
 	struct virtax_crash_kept *kept = virtax_crash_find((void *)ftrace_regs_get_argument(regs, 0));
 
 	if (!kept)
@@ -338,6 +349,7 @@ static void notrace virtax_crash_resets(unsigned long ip, unsigned long parent, 
 static void notrace virtax_crash_takes_old(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
 					   struct ftrace_regs *regs)
 {
+	guard(preempt_notrace)();
 	void *machine = (void *)ftrace_regs_get_argument(regs, 0);
 	struct virtax_crash_kept *kept;
 	int bucket;
@@ -1223,7 +1235,17 @@ MODULE_PARM_DESC(crash_kept, "the machines whose processors a crash would write 
 void virtax_crash_start(void)
 {
 	int error = register_tracepoint_module_notifier(&virtax_crash_modules);
+	void *start;
+	u64 room;
 
+	/*
+	 * What an earlier crash left says nothing of the next one, also when
+	 * nobody ever tells this module where KVM keeps its state. Whoever goes
+	 * on with those machines has read it: until then the room is not ours.
+	 */
+	start = virtax_keep_room(&room);
+	if (start && room > VIRTAX_STILL_ROOM)
+		WRITE_ONCE(((struct virtax_crash_head *)(start + VIRTAX_STILL_ROOM))->magic, 0);
 	if (!error) {
 		error = misc_register(&virtax_crash_device);
 		if (error)
