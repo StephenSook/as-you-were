@@ -56,6 +56,8 @@ mkdir "$dir/ours"
 echo 'not a real program' > "$dir/ours/virtax-vmm"
 takes 'our own build' image virtax "$dir/ours"
 takes 'our own build from the cache' image virtax "$dir/ours"
+cp -R "$dir/ours" "$dir/ours2"
+echo 'another one' > "$dir/ours2/virtax-worker"
 change "$(echo "$dir"/cache/virtax-ours-*/releases/0.1.18/virtax-server-linux-x86_64.tar.gz)"
 stops 'one byte changed in our own build' 'another hash' image virtax "$dir/ours"
 
@@ -84,5 +86,33 @@ fi
 ln -s "$dir/cache" "$dir/link"
 AYW_CACHE=$dir/link stops 'a link in the place of the cache' 'is a link' image virtax release
 
+# What lies in the folder that is handed out, or in the folder that somebody stands in, must not run here.
+served=$dir/served
+mkdir -p "$served/http"
+echo 'a file' > "$served/file.txt"
+for name in http/__init__ http/server socket json hashlib; do
+  printf 'open("%s", "w").write("ran")\nraise SystemExit("planted")\n' "$dir/ran" > "$served/$name.py"
+done
+say() { echo "$*"; }
+# shellcheck source=/dev/null
+. "$here/common.sh"
+web='' port=''
+cd "$served"
+serve "$served" "$dir/web.txt" || true
+takes 'the served folder is handed out' curl -fsS -o /dev/null "http://127.0.0.1:${port:-1}/file.txt"
+if [ -z "$web" ] || ! kill "$web" 2> /dev/null; then no 'the server for the folder did not run'; else ok 'the server for the folder ran until it was stopped'; fi
+takes 'our own build, asked for from there' image virtax "$dir/ours2"
+if [ -e "$dir/ran" ]; then no 'a planted Python file ran'; else ok 'no planted Python file ran'; fi
+cd "$here"
+
+# The same for each call of Python in these files: -I leaves the present folder and the user's settings out.
+calls=$(grep -nE '(^|[^a-z])python3? +(-[^-]|"|[$])' "$here"/{common,image,server,selftest}.sh "$here"/../rounds/plain.sh | grep -vE ':[0-9]+: *#')
+open=$(grep -vE 'python3? -I' <<< "$calls" || true)
+if [ "$(wc -l <<< "$calls")" -ge 9 ] && [ -z "$open" ]; then
+  ok "$(wc -l <<< "$calls") calls of Python, each with -I"
+else
+  no "Python without -I, $(grep -c . <<< "$open") of $(wc -l <<< "$calls"): $(head -1 <<< "${open#"$here"/}" | cut -c1-90)"
+fi
+
 echo "selftest: $((count - bad)) of $count"
-[ "$bad" = 0 ] && [ "$count" -ge 15 ]
+[ "$bad" = 0 ] && [ "$count" -ge 20 ]

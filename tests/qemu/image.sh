@@ -139,14 +139,8 @@ base() {
     printf 'instance-id: ayw-image\n' > "$work/seed/meta-data"
     : > "$work/seed/vendor-data"
     qemu-img create -q -f qcow2 -F qcow2 -b "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img" "$work/disk.qcow2" 40G
-    # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
-    (cd "$work/seed" && exec python3 -u -m http.server 0 --bind 127.0.0.1) > "$work/web.txt" 2>&1 9>&- &
-    web=$!
-    for _ in $(seq 50); do
-      if grep -q ' port ' "$work/web.txt"; then break; fi
-      sleep 0.1
-    done
-    port=$(sed -nE 's/.* port ([0-9]+) .*/\1/p' "$work/web.txt")
+    serve "$work/seed" "$work/web.txt" || die "the folder for the new server is not handed out, see $work/web.txt"
+    # 10.0.2.2 is this computer's own loopback as the new server sees it, so nothing is open to a network.
     say "making the disk, a few minutes (log: $work/console.txt)"
     timeout 1200 qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
       -serial "file:$work/console.txt" -smbios "type=1,serial=ds=nocloud;s=http://10.0.2.2:$port/" \
@@ -212,7 +206,7 @@ own() { # own <folder>: the makers' release with our programs in the place of th
           cp "$from/$name" "$name"
           # The installer looks up what the module was built from, and loads it only when that fits.
           deb=$(dpkg-deb --fsys-tarfile "$name" | tar -xO "./usr/src/virtax-host-$virtax/source.sha256" | sha256sum | cut -d' ' -f1)
-          python3 - "$deb" << 'PY'
+          python3 -I - "$deb" << 'PY'
 import json, sys
 manifest = json.load(open("manifest.json"))
 manifest["host_module_source"] = sys.argv[1]

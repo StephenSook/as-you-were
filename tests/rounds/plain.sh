@@ -13,7 +13,7 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/plain.sh" >&2; exit 2; }
-nanoseconds() { python3 -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
+nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
 run() {
   local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from planted said caller seconds=60 tree
@@ -28,7 +28,7 @@ run() {
     program=$(cat)
     net=$(vx network create --name plain --json | jq -r .id)
     machine=$(vx machine create "$(cat /root/python.disk)" --name plain --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
-      -- python -c "$program" | jq -r .id)
+      -- python -I -c "$program" | jq -r .id)
     vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r "\"$machine \(.address) \(.port)\""' \
     < "$here/plain_guest.py")"
   [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
@@ -36,8 +36,8 @@ run() {
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   before=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
   # Its program needs a moment until it listens. This connection hands no value over.
-  python3 "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
-  python3 "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
+  python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
+  python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
   sleep 4
   if [ -n "$calm" ]; then
@@ -47,7 +47,7 @@ run() {
     planted=1 said=$(server crash "$n" --restart 2)
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
   fi
-  python3 "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
+  python3 -I "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
   wait "$caller"
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
@@ -73,7 +73,7 @@ check() {
   for folder in "$@"; do
     (cd "$folder" && sha256sum --check --quiet SHA256SUMS) || { echo "INCOMPLETE $folder: a file was changed"; exit 2; }
     code=0
-    python3 "$here/plain.py" check "$folder" || code=$?
+    python3 -I "$here/plain.py" check "$folder" || code=$?
     [ "$code" -le "$worst" ] || worst=$code
   done
   return "$worst"

@@ -48,7 +48,7 @@ say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2; }
 . "$here/common.sh"
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/server.sh" >&2; exit 2; }
 admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
-now() { python3 -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
+now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
 [ $# -ge 2 ] || usage
 what=$1 n=$2
@@ -67,7 +67,7 @@ running() { # is the process in our file still our server? A number alone can be
 }
 
 qmp() { # qmp <command> [arguments as JSON]
-  python3 - "$dir/qmp" "$@" << 'PY'
+  python3 -I - "$dir/qmp" "$@" << 'PY'
 import json, socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(10)
@@ -238,20 +238,14 @@ guest=docker.io/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759
 install_virtax() { # install_virtax <folder from image.sh> <disk to make>
   local version web port began=$SECONDS
   version=$(ls "$1/releases")
-  # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
-  (cd "$1" && exec python3 -u -m http.server 0 --bind 127.0.0.1) > "$dir/web.txt" 2>&1 9>&- &
-  web=$!
+  serve "$1" "$dir/web.txt" || die "the release is not handed out, see $dir/web.txt"
   # shellcheck disable=SC2064 # this very process
   trap "kill $web 2> /dev/null || true" EXIT
-  for _ in $(seq 50); do
-    if grep -q ' port ' "$dir/web.txt"; then break; fi
-    sleep 0.1
-  done
-  port=$(sed -nE 's/.* port ([0-9]+) .*/\1/p' "$dir/web.txt")
   say 'installing virtax, a minute or two'
   [ ! -f "$dir/disk.from" ] || rm -- "$dir/disk.from"
   start "$dir/new.qcow2"
   ready
+  # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
   inside | login 5 "bash -s -- $address $version http://10.0.2.2:$port $guest" || die 'virtax was not installed'
   login 5 'systemctl poweroff' 2> /dev/null || true
   stopped 60 || die 'it does not shut down after the installation'
@@ -367,7 +361,7 @@ console() {
     --follow) tail -f "$dir/console.txt" ;;
     --send)
       send=$2
-      python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall((sys.argv[2] + "\n").encode())' "$dir/console" "$send"
+      python3 -I -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall((sys.argv[2] + "\n").encode())' "$dir/console" "$send"
       ;;
     *) usage ;;
   esac
