@@ -4,7 +4,6 @@
 use crate::btf::{Btf, Place};
 use crate::hex;
 use std::cell::Cell;
-use std::fmt::Write;
 
 /// A struct, a member of one, or a constant of an enumeration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -403,14 +402,13 @@ impl Places {
             build.release, build.vmlinux, build.kvm, build.kvm_amd, build.kvm_source, build.kvm_amd_source
         );
         for msr in &self.msrs {
-            // Writing to a string does not fail.
-            let _ = write!(text, " {msr:x}");
+            text.push_str(&format!(" {msr:x}"));
         }
         text.push('\n');
         for ((name, _), place) in ALL.iter().zip(&self.places) {
-            let _ = write!(text, "{name} {} {}", place.at, place.size);
+            text.push_str(&format!("{name} {} {}", place.at, place.size));
             if place.bits != 0 {
-                let _ = write!(text, " {} {}", place.bit, place.bits);
+                text.push_str(&format!(" {} {}", place.bit, place.bits));
             }
             text.push('\n');
         }

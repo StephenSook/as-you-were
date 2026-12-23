@@ -1235,7 +1235,7 @@ mod tests {
                 let value = [0, 1, 0x7fff_ffff, u32::MAX, next(5000) as u32][next(5)];
                 raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
             }
-            // Whatever it says, it says it.
+            // ignored: whatever it says, it comes to an end
             let _ = Record::any(&raw).map(|record| machine(&record, 0));
         }
     }

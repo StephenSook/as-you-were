@@ -1,6 +1,7 @@
 //! Stands where virtax's worker does in tests/rounds/cpu.sh. On the server that will crash it starts one machine with
 //! virtax's own monitor and storage server. As /next of the second Linux it reads what the crash path wrote down and
-//! has a new monitor go on with the machine. Every finding is a line that begins with `round: `.
+//! has a new monitor go on with the machine. Every finding is a line that begins with `round: `. With `plain` the same
+//! machine runs under virtax's programs as their makers publish them, and nothing of it is kept.
 
 mod monitor;
 mod network;
@@ -114,7 +115,7 @@ fn kept_memory() -> Result<String, String> {
 }
 
 const USAGE: &str = "cpu-round start <machine's address> <port> <disk> <processors> <MiB> <busy: 0 or 1> \
-                     <seconds after> <- or a fault> [<word for its kernel>]";
+                     <seconds after> <- or a fault, or plain> [<word for its kernel>]";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -124,9 +125,10 @@ async fn main() -> ExitCode {
     let done = match words[1..] {
         [] if next => second().await,
         ["start", address, port, disk, processors, memory, busy, seconds, plant, ref words @ ..] => {
-            match (processors.parse(), memory.parse::<u64>(), seconds.parse(), Plant::named(plant)) {
+            let plant = (Plant::named(plant).map(Some)).or((plant == "plain").then_some(None));
+            match (processors.parse(), memory.parse::<u64>(), seconds.parse(), plant) {
                 (Ok(processors), Ok(memory), Ok(seconds), Some(plant)) => {
-                    let after = (seconds, plant);
+                    let after = plant.map(|plant| (seconds, plant));
                     let words = format!("{} -- {port} {busy}", words.join(" "));
                     start(address, &words, disk, processors, memory << 20, after).await
                 }
@@ -158,18 +160,21 @@ async fn start(
     disk: &str,
     processors: u32,
     memory: u64,
-    (seconds, plant): (u64, Plant),
+    after: Option<(u64, Plant)>,
 ) -> Result<(), String> {
     let programs = std::env::current_exe().map_err(|error| error.to_string())?;
     let programs = programs.parent().expect("a folder").to_owned();
     let network = Network::find(address)?;
-    let setting = Setting { network, disk: disk.into(), module: kept_memory()?, seconds, plant };
-    write(ORDER, serde_json::to_vec(&setting).expect("plain values"))?;
-    setting.network.up()?;
+    network.up()?;
     let sockets = Path::new(SOCKETS);
-    let mut server = storage::start(&programs, Path::new(STORAGE), sockets, &setting.disk, false).await?;
+    let mut server = storage::start(&programs, Path::new(STORAGE), sockets, Path::new(disk), false).await?;
     let mut monitor = Monitor::start(&programs, sockets, Path::new(ASSETS), "").await?;
-    monitor.keep(Path::new(MACHINE), None).await?;
+    let keeps = after.is_some();
+    if let Some((seconds, plant)) = after {
+        let setting = Setting { network, disk: disk.into(), module: kept_memory()?, seconds, plant };
+        write(ORDER, serde_json::to_vec(&setting).expect("plain values"))?;
+        monitor.keep(Path::new(MACHINE), None).await?;
+    }
 
     let root = sockets.join("root");
     let guest = fs::read(programs.join("guest")).map_err(|error| format!("guest: {error}"))?;
@@ -209,8 +214,21 @@ async fn start(
     monitor.orders.take(take).await.map_err(|status| said(&status))?;
     monitor.orders.start(StartRequest::default()).await.map_err(|status| said(&status))?;
 
-    // The monitor runs its machine also when nothing would be left of it after a crash, and offers it to the module again
-    // until it is taken. So it is asked, and the module too.
+    match keeps {
+        true => protected(&mut monitor, processors).await?,
+        false => println!("round: a plain machine, nothing of it is kept"),
+    }
+    loop {
+        if let Some(status) = monitor.running.exited().or_else(|| server.exited()) {
+            return Err(format!("the monitor or the storage server ended: {status}"));
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+/// The monitor runs its machine also when nothing would be left of it after a crash, and offers it to the module again
+/// until it is taken. So it is asked, and the module too.
+async fn protected(monitor: &mut Monitor, processors: u32) -> Result<(), String> {
     let since = Instant::now();
     let said = loop {
         let said = monitor.protection().await?;
@@ -230,12 +248,7 @@ async fn start(
     }
     println!("round: the monitor says {said:?}");
     println!("round: kept {}", wanted.trim());
-    loop {
-        if let Some(status) = monitor.running.exited().or_else(|| server.exited()) {
-            return Err(format!("the monitor or the storage server ended: {status}"));
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    Ok(())
 }
 
 /// Loads a module; one that is there already is fine.
