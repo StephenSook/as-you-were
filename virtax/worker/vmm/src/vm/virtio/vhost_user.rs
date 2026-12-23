@@ -1009,7 +1009,7 @@ impl VhostUserBlock {
 }
 
 /// Whether every request in the queues of `activation` was answered.
-fn nothing_open(activation: &Activation) -> anyhow::Result<()> {
+pub(crate) fn nothing_open(activation: &Activation) -> anyhow::Result<()> {
     for active in activation.queues.iter().flatten() {
         let asked = active
             .queue
