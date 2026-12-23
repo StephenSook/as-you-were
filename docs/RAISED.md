@@ -9,19 +9,21 @@ When a server's Linux ends and a second one brings its machines back, virtax's w
 `<folder>/<the machine's id>.json`, one JSON object, no other fields:
 
 ```
-{"machine": "<id>", "mode": "keep", "from": "<boot id>", "boot": "<boot id>", "owner": null, "until": "stop", "why": null, "socket": null}
+{"machine": "mch_comes_back", "mode": "keep", "from": "11111111-1111-4111-8111-111111111111", "boot": "22222222-2222-4222-8222-222222222222", "owner": null, "until": "stop", "why": null, "socket": "/run/virtax/vmm/vmm-7f3a.sock"}
 ```
+
+This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is one of a machine that is refused. The worker's own tests read both (`the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant`).
 
 | field | what |
 |---|---|
-| `machine` | the machine's id, the same as in the file's name |
+| `machine` | the machine's id as virtax has it (`vx machine get`, field `id`), the same as in the file's name |
 | `mode` | `keep` or `strict`, see below; one with another word is not taken back |
-| `from` | the boot id of the Linux that ended |
-| `boot` | the boot id of the Linux that brings the machine back |
+| `from` | the boot id of the Linux that ended, as its `/proc/sys/kernel/random/boot_id` said: 36 characters, no line end. Never empty, and never the same as `boot` |
+| `boot` | the boot id of the Linux that brings the machine back, from the same place |
 | `owner` | `null`. A number is an owner's number, which this worker does not know: it does not take that machine back |
 | `until` | what frees the machine for a start from its disks when it did not come back: `stop`, a person stops it; `reset`, a person stops it and the server has gone through its firmware |
 | `why` | why it was not brought back, in words for a person; `null` while that is not known |
-| `socket` | the socket of the monitor it is brought back in, by its whole path, or `null` |
+| `socket` | the socket of the monitor it is brought back in, by its whole path, or `null`. It has to lie in the folder where the worker looks for its monitors, `/run/virtax/vmm`, with a name like `vmm-<any word>.sock`; with `null` the worker ends a monitor there that has no machine yet, or uses it for another one |
 
 ## Who writes it, and when
 
@@ -37,9 +39,9 @@ When a server's Linux ends and a second one brings its machines back, virtax's w
 | the machine runs, and something does not fit | leaves it running and does nothing for it but a stop |
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
+| a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
-| a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most |
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` is `null`, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
 In every row but the first the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
@@ -59,4 +61,4 @@ The label is read when the worker finds that the machine ended. Taking it away l
 
 Right after a crash the worker's view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. So until the view has caught up, no file is taken away, no stop counts as a person's, no machine that runs is ended for what the view says, and a machine with a file or with the label stands still and says that it waits for this view. Of an ordinary machine the worker cannot know in an old view that it is one. virtax's storage server opens a disk only once the view has caught up; for a machine whose disks it kept open, the worker waits by itself (`view_follows`). Then it looks at the file and the label once more.
 
-`VIRTAX_RAISED_ENDED=<folder>` names a folder on the server's own drive, not in what a reset empties. Whoever gives up on the machines of a Linux writes there one file named by that Linux' boot id, with the reason in its first line, before the reset. The worker adds it to both texts. Without the file, the texts say only that the server's Linux ended and the machine was not brought back.
+`VIRTAX_RAISED_ENDED=<file>` names a file on the server's own drive, not in what a reset empties: `/var/lib/virtax/raised/last.json`. Whoever gives up on the machines of a Linux leaves the reason there before the reset, as `{"boot": "<the boot id of the Linux that ended>", "utc": <seconds>, "why": "<the reason>"}`. When `boot` is the Linux that the worker ran in last, it adds the first line of `why` to both texts. Without that, the texts say only that the server's Linux ended and the machine was not brought back.

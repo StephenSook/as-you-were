@@ -22,9 +22,9 @@ use crate::waiting;
 
 /// The environment variable that names the folder of the files.
 pub const FOLDER: &str = "VIRTAX_RAISED_MACHINES";
-/// The environment variable that names the folder in which whoever could not
-/// go on with the machines of a Linux says why, in a file named by that
-/// Linux' boot id. It outlives a reset, unlike [`FOLDER`].
+/// The environment variable that names the file in which whoever could not go
+/// on with the machines of a Linux says why. It outlives a reset, unlike
+/// [`FOLDER`].
 pub const ENDED: &str = "VIRTAX_RAISED_ENDED";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 /// Which loader started this Linux; only x86 tells.
@@ -112,10 +112,10 @@ impl Records {
         }
     }
 
-    /// Has why the machines of a Linux are gone read in this folder.
+    /// Has why the machines of a Linux are gone read in this file.
     #[must_use]
-    pub fn with_ended(mut self, folder: Option<PathBuf>) -> Self {
-        self.ended = folder;
+    pub fn with_ended(mut self, file: Option<PathBuf>) -> Self {
+        self.ended = file;
         self
     }
 

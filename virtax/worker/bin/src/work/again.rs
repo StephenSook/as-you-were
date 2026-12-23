@@ -66,6 +66,14 @@ pub(super) struct Before {
     told: BTreeMap<MachineId, Phase>,
 }
 
+/// What the last who could not go on with the machines of a Linux left: the
+/// boot id of that Linux, and why.
+#[derive(Deserialize)]
+struct Last {
+    boot: String,
+    why: String,
+}
+
 fn path(held: &Path) -> PathBuf {
     held.with_file_name("ended.json")
 }
@@ -79,12 +87,10 @@ fn now() -> String {
 impl Records {
     /// Why the machines of the Linux with the boot id `boot` are gone.
     fn why_ended(&self, boot: &str) -> String {
-        let said = self
-            .ended
-            .as_ref()
-            .filter(|_| !boot.is_empty() && boot.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
-            .and_then(|folder| std::fs::read(folder.join(boot)).ok());
-        let said = said.as_deref().map(String::from_utf8_lossy);
+        let said = self.ended.as_ref().and_then(|file| {
+            let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+            (last.boot == boot).then_some(last.why)
+        });
         let said = said.iter().flat_map(|said| said.lines()).next();
         match said.map(str::trim).filter(|said| !said.is_empty()) {
             Some(said) => format!(

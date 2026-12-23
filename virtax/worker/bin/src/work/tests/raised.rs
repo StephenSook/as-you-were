@@ -382,9 +382,14 @@ fn again(host: &Host) -> String {
 async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
     let host = Host::new("again").await;
     host.lose_the_vmms();
-    let ended = host.directory.path().join("why");
-    std::fs::create_dir(&ended).unwrap();
-    std::fs::write(ended.join(BEFORE), "processor 3 did not stop\nmore\n").unwrap();
+    let ended = host.directory.path().join("last.json");
+    let left = |boot: &str| {
+        let line = format!(
+            "{{\"boot\":\"{boot}\",\"utc\":5,\"why\":\"processor 3 did not stop\\nmore\"}}\n"
+        );
+        std::fs::write(&ended, line).unwrap();
+    };
+    left(BEFORE);
     let records = || host.records(NOW, true).with_ended(Some(ended.clone()));
     let working = host.work_with(Some(records()), &host.local);
     soon("it is started from its disks", || host.starts() == 2).await;
@@ -413,6 +418,14 @@ async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
     soon("it is started", || host.starts() == 3).await;
     working.passes(5, &host).await;
     assert_eq!(again(&host), "", "a person's start is an ordinary one");
+    working.end().await;
+
+    // The next reset left nothing: what is there is of an earlier one.
+    host.lose_the_vmms();
+    let later = host.records(LATER, true).with_ended(Some(ended.clone()));
+    let working = host.work_with(Some(later), &host.local);
+    soon("it says so", || !again(&host).is_empty()).await;
+    assert!(!again(&host).contains("processor 3"), "{}", again(&host));
     working.end().await;
     host.end();
 }
@@ -1437,6 +1450,73 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
         working.passes(5, &host).await;
         assert_eq!((host.told(), again(&host)), Default::default());
         assert_eq!(host.starts(), if strict { 1 } else { 2 });
+        working.end().await;
+        host.end();
+    }
+}
+
+/// The files in docs/raised are what the page docs/RAISED.md shows to whoever
+/// writes them: this worker reads each as it is meant, and the page has a row
+/// for every field and for no other.
+#[tokio::test]
+async fn the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs");
+    let Ok(page) = std::fs::read_to_string(docs.join("RAISED.md")) else {
+        panic!("{} has no RAISED.md", docs.display());
+    };
+    let read = |name: &str| -> Record {
+        let bytes = std::fs::read(docs.join("raised").join(name)).unwrap();
+        serde_json::from_slice(&bytes).unwrap_or_else(|error| panic!("{name}: {error}"))
+    };
+    let comes_back = read("mch_comes_back.json");
+    let meant = Record {
+        machine: "mch_comes_back".into(),
+        mode: "keep".into(),
+        from: BEFORE.into(),
+        boot: NOW.into(),
+        owner: None,
+        until: Until::Stop,
+        why: None,
+        socket: Some("/run/virtax/vmm/vmm-7f3a.sock".into()),
+    };
+    assert_eq!(comes_back, meant);
+    let refused = Record {
+        machine: "mch_refused".into(),
+        mode: "strict".into(),
+        until: Until::Reset,
+        why: Some("processor 3 did not stop".into()),
+        socket: None,
+        ..meant
+    };
+    assert_eq!(read("mch_refused.json"), refused);
+
+    let serde_json::Value::Object(fields) = serde_json::to_value(&refused).unwrap() else {
+        panic!("a file is one object");
+    };
+    let fields: BTreeSet<&str> = fields.keys().map(String::as_str).collect();
+    let rows = page.split("## Who writes it").next().unwrap().lines();
+    let rows = rows.filter_map(|row| row.strip_prefix("| `")?.split('`').next());
+    assert_eq!(rows.collect::<BTreeSet<_>>(), fields);
+    let shown = page.lines().find(|line| line.starts_with("{\"machine\""));
+    let shown: Record = serde_json::from_str(shown.expect("the page shows a file")).unwrap();
+    assert_eq!(shown, comes_back);
+
+    // A worker takes back the machine of such a file, and refuses the other.
+    for (record, back) in [(comes_back, true), (refused, false)] {
+        let host = Host::new(&record.machine).await;
+        host.write(&record);
+        if !back {
+            host.lose_the_vmms();
+        }
+        let working = host.work(NOW);
+        if back {
+            soon("the file is gone", || !host.file().exists()).await;
+        } else {
+            host.is_told(&["did not come back", "processor 3 did not stop"])
+                .await;
+        }
+        working.passes(3, &host).await;
+        assert_eq!((host.starts(), host.file().exists()), (1, !back));
         working.end().await;
         host.end();
     }
