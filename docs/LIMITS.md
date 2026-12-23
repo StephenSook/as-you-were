@@ -23,8 +23,8 @@ Network after a crash:
   counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
 - A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
-  connections: nothing that is known says where they may lead. In the running server a new one was in the list 257 ms after
-  `vx` was done at the latest (`tests/rounds/follow.sh`, 20 ports and 5 nets, on a test server). While it is not,
+  connections: nothing that is known says where they may lead. In the running server a new one was in the list 286 ms after
+  `vx` was done at the latest (`tests/rounds/follow.sh`, twice 20 ports and 5 nets, on a test server). While it is not,
   `raise-net status` says `NOT PROTECTED` with its name. It looks twice, 400 ms apart, and tells what is missing both times.
 - A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before.
 - To keep the list takes about 1 % of one processor.

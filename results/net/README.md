@@ -25,6 +25,36 @@ for which Ubuntu loads a profile are left out as well: they have nothing to do w
 
 No machine goes on in these rounds. They show the network alone.
 
+The same with raise's own small image as the second Linux (`SMALL=1 tests/rounds/network.sh`): nothing of the server's own
+system runs in it before `raise-net put` has ended, and it has 1 GiB of memory. There is no `empty.txt` then. `console.txt`
+begins with the crash here, and every kernel key is replaced by `(hash)`.
+
+| Folder | What was planted | Before | After | Gone | New | Verdict |
+|---|---|---|---|---|---|---|
+| `network-small` | nothing | 2,704 | 2,704 | 0 | 0 | PASS |
+| `network-small-one-missing` | one machine's entry is left out | 2,698 | 2,696 | 3 | 1 | FAIL, as it has to |
+| `network-small-other-card` | a card is looked for by another hardware address than it has | 2,698 | 946 | 2,018 | 266 | FAIL, as it has to: `cards named: no card has the hardware address of enp0s1` |
+| `network-small-other-start` | the list is of another start of the server | 2,704 | 941 | 2,024 | 261 | FAIL, as it has to: `the right list: ...` |
+
+A round without a planted fault ran twice before `network-small` with 1 GiB. The first one failed: a setting of the kernel for
+`lo` was not put back, and the list of objects did not know that one more number depends on the size of the memory. Both were
+mended, and the second one passed. Before those, one round with 2 GiB failed, because in the small image nothing makes
+`/dev/stdin`, and one because the kernel's settings for networks were missing.
+
+## The list is kept while the server runs
+
+`follow.txt` in `follow-1` and `follow-2` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two
+machines. In each, 20 public ports and 5 nets of a machine came and went. A new one was in the list 286 ms after `vx` was done
+at the latest, and one that was given back was out of it after 293 ms. `journal.txt` is what the program said meanwhile.
+
+Between the two, a check of the code found that any user could make `raise-net status` say that the list is kept: a lock for
+reading on the file beside it was enough, and everybody could open that file. `follow-2` has three more checks for this, and
+the same is in the tests of `raise/net/src/follow.rs`, which failed with the program of `follow-1`.
+
+Three runs before `follow-1` do not count, or are not kept. In one the test asked for a net before virtax had taken the old one
+away, and for a port before virtax had it. In the next the test counted its own checks wrongly. The third passed, and was run
+again because the name of one check was changed.
+
 ## Connections that were opened to the outside
 
 A question about Linux 7.0, answered with a rig made by hand that is not part of this repository: does a connection go on
@@ -93,6 +123,14 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
 | `callers-no-entered` | the ingress node's map `VIRTAX_ENTERED` is not read | 1,426 / none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 153 |
 | `callers-nothing` | none of these maps is read | none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 200 |
 
+The same with raise's own small image, in which `raise-net put` runs before anything else, and 1.5 GiB of memory:
+
+| Folder | What was planted | Put back, worker / ingress | Held, machine first | Held, caller first | Opened just before a crash | UDP, machine first |
+|---|---|---|---|---|---|---|
+| `callers-small-1` | nothing | 873 / 873 | 2 of 2 | 2 of 2 | 400 of 400 | 59 of 59 |
+| `callers-small-2` | nothing | 691 / 692 | 2 of 2 | 2 of 2 | 400 of 400 | 68 of 68 |
+| `callers-small-followed` | nothing; the port was made just before, and only `raise-net follow` wrote the list | 664 / 664 | 2 of 2 | 2 of 2 | 400 of 400 | 54 of 54 |
+
 - In every round, numbers ran in one connection both ways through the crash. None is missing, twice or in a wrong place. The
   longest silence was 13.1 to 15.0 s: it is the time that this rig's second Linux needs to start.
 - In all rounds with a second crash the numbers count the connections opened before both crashes.
@@ -105,6 +143,8 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
   twice with the same outcome, and only the second run is kept.
 - Resets and ICMP errors of the server: none, but three in `callers-full`. One came before the program that carries the
   packets was started again. Two came at the end of the test, to the two connections that virtax had dropped.
+  `callers-small-1` has three ICMP errors as well. They answer the program of this rig that carries the packets between
+  the servers (UDP port 7777), which had not started again; the later rounds do not count those.
 - The tap had another number in the second Linux than before the crash in each round (`index of`), but in `callers-1`.
 - Reading took 27 to 128 ms and putting back up to 117 ms with up to 8,596 connections; with the full maps 738 ms, and then
   262 ms (worker) and 173 ms (ingress) at the same time. The computer had much other work.
