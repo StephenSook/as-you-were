@@ -57,6 +57,10 @@ setup() {
   [ "$sum" = "$JAR_SHA256" ] || { echo "the TLC jar is not the pinned one: $sum"; exit 2; }
   STATES=${STATES:-$(mktemp -d)}
   mkdir -p "$STATES"
+  # A search runs inside this folder of the models. Paths that were given from
+  # another place must still hold there.
+  STATES=$(cd "$STATES" && pwd)
+  TLA_JAR=$(cd "$(dirname "$TLA_JAR")" && pwd)/$(basename "$TLA_JAR")
 }
 
 # The bounds. One name, one set of numbers, used by both scripts, so that a
@@ -97,12 +101,12 @@ covers() {
     doors-back)  echo 'the owner that was refused may come back: it claims a higher number and goes on from its own stopped copy. Only the neighbour and that owner claim, the second Linux does not; two new owner numbers, 1 answer, without identity; no memory lost' ;;
     doors-all3)  echo 'all three writers: both doors, and the refused owner that may come back; two new owner numbers, 1 answer, without identity; no memory lost' ;;
     doors-keep)  echo 'a keep machine: its own second Linux takes it without a vote, the neighbour never does; 2 answers' ;;
-    log-turns)   echo 'control log, 3 terms, 2 entries, NO failure, servers a and c lead in turn, b only lends its memory; here a lane must be cut' ;;
-    log-story)   echo 'control log, 3 terms, 3 entries, 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads' ;;
-    log-allback) echo 'control log, 2 terms, 2 entries, 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power' ;;
+    log-turns)   echo 'control log, 3 terms, leaders propose while a log holds fewer than 2 entries (each won term adds one entry on top), NO failure, servers a and c lead in turn, b only lends its memory; here a lane must be cut' ;;
+    log-story)   echo 'control log, 3 terms, leaders propose while a log holds fewer than 3 entries (each won term adds one on top), 2 failures, ONE story: a leads, crashes with a write on its way, comes back, leads again, loses power, then c leads' ;;
+    log-allback) echo 'control log, 2 terms, leaders propose while a log holds fewer than 2 entries (each won term adds one on top), 4 failures, ONE story: a leads, all three crash, only b comes back with an empty memory, c may lose its power' ;;
     doors-deep)  echo 'two new owner numbers together with 2 answers (the second without identity); no memory lost' ;;
-    log-turns-fail) echo 'control log, 3 terms, 2 entries, ONE failure of any kind at any time (no late write), servers a and c lead in turn: a cut together with a crash' ;;
-    log-alone)   echo 'control log, 2 terms, 2 entries, 2 failures, ONE story: a leads, a and b crash, c goes on alone' ;;
+    log-turns-fail) echo 'control log, 3 terms, leaders propose while a log holds fewer than 2 entries (each won term adds one on top), ONE failure of any kind at any time (no late write), servers a and c lead in turn: a cut together with a crash' ;;
+    log-alone)   echo 'control log, 2 terms, leaders propose while a log holds fewer than 2 entries (each won term adds one on top), 2 failures, ONE story: a leads, a and b crash, c goes on alone' ;;
   esac
 }
 
