@@ -1,9 +1,10 @@
 // Wires the stage that the build wrote: one press plays the run once.
+// The stage waits until the caller starts it, so that nothing counts behind the entrance.
 import type { Run, RunEvent } from '../data/run.ts'
 import { replay } from './replay.ts'
 import { shown, span, word } from './render.ts'
 
-export function mount(stage: HTMLElement, run: Run): void {
+export function mount(stage: HTMLElement, run: Run): () => void {
   const count = stage.querySelector<HTMLElement>('.count')!
   const copies = stage.querySelectorAll<HTMLElement>('.deep')
   const button = stage.querySelector<HTMLButtonElement>('.crash')!
@@ -53,8 +54,12 @@ export function mount(stage: HTMLElement, run: Run): void {
   }
 
   // Before the press the count runs as it ran before the crash. Someone who wants no motion sees it standing.
-  const before = still ? undefined : replay(run, () => {}, { from: lead, to: from, count: show })
-  if (still) show(standing)
+  let before: ReturnType<typeof replay> | undefined
+  const start = (): void => {
+    if (still) show(standing)
+    else before = replay(run, () => {}, { from: lead, to: from, count: show })
+    button.disabled = false
+  }
 
   let pressed = false
   button.addEventListener('click', () => {
@@ -73,5 +78,5 @@ export function mount(stage: HTMLElement, run: Run): void {
       },
     })
   })
-  button.disabled = false
+  return start
 }

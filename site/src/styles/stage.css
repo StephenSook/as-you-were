@@ -28,7 +28,8 @@
   --beam-d: calc(var(--d) + var(--u) * 0.4);
   --bar-w: calc(var(--u) * 1.8);
   /* The light plate under a server: the second Linux, asleep. */
-  --plate: calc(var(--u) * 0.8);
+  --plate-part: 0.05;
+  --plate: calc(var(--h) * var(--plate-part) / (1 - var(--plate-part)));
   --rim: calc(var(--u) * 1.5);
   /* Between a server and the beam there is air. Only the memory reaches the beam. */
   --air: calc(var(--u) * 2.4);
@@ -49,14 +50,13 @@
     --lens: 1100px;
     --back: 300px;
     --u: 1vw;
-    --pitch-u: 28.6;
-    --w: calc(var(--u) * 20.5);
+    --pitch-u: 27.3;
+    --w: calc(var(--u) * 19.6);
     /* On a phone only the height gives way when the screen is low. */
     --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - 376px - 34 * var(--u)) / 1.5, 56 * var(--u));
     --d: calc(var(--u) * 8.6);
     --beam-h: 62px;
     --bar-w: calc(var(--u) * 3.6);
-    --plate: calc(var(--u) * 2);
     --rim: calc(var(--u) * 3);
     --air: calc(var(--u) * 5);
     --front: calc(var(--h) * 0.56 + var(--u) * 8);
@@ -151,6 +151,9 @@
 
 /* Shown on every page that was built from the made-up sample folder. */
 .sample-flag {
+  /* What falls into the room comes from behind the band. */
+  position: relative;
+  z-index: 1;
   align-self: stretch;
   margin: calc(-1 * var(--s-24)) calc(-1 * var(--s-24)) 0;
   padding: 2px var(--s-16) 6px;

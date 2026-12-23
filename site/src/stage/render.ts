@@ -61,24 +61,18 @@ export function span(run: Run): { lead: number; from: number; to: number; first:
 const box = (faces: Record<string, string>): string =>
   Object.entries(faces).map(([name, inner]) => `<i class="face ${name}">${inner}</i>`).join('')
 
-// The faces of the second Linux are windows: what is behind them comes up out of the ground.
-const rising = '<b></b>'
-
 // Where the ground breaks under a fallen server, seen from above. The server lies on the empty middle.
 const cracks =
   '<svg class="crack" viewBox="0 0 200 200" preserveAspectRatio="none"><path d="M52 34 38 38 27 31 8 40 26 35 37 43 52 41ZM52 78 41 84 33 81 14 92 0 88 14 95 34 86 40 90 52 87ZM52 118 40 126 36 138 18 148 14 162 21 151 40 142 45 130 58 124ZM66 130 64 146 54 156 58 174 48 192 61 174 58 158 69 149 74 130ZM98 130 101 144 94 154 100 170 97 154 105 145 105 130ZM126 130 128 142 140 153 136 168 150 186 141 168 144 151 134 140 133 130ZM148 124 160 132 164 144 182 150 192 166 185 147 168 141 165 129 148 116ZM148 84 164 90 176 84 198 92 176 80 164 85 148 76ZM148 40 160 34 176 40 190 28 175 36 160 30 148 33Z"/></svg>'
-
-const chips = '<i></i>'.repeat(9)
 
 function server(n: number): string {
   return `<li class="server" data-server="${n}" data-state="running">
 <div class="floor"><i class="shade"></i><i class="pool"></i><i class="under"></i>${cracks}</div>
 <div class="halo"></div>
 <div class="bar"></div>
-<div class="block second">${box({ left: rising, right: rising, front: rising, top: '' })}</div>
+<div class="block second">${box({ left: '', right: '', front: '', top: '' })}</div>
 <div class="next">${box({ top: '', left: '', right: '', front: '' })}</div>
 <div class="block first">${box({ front: '', left: '', right: '', top: '', back: '<span class="panic"></span>' })}</div>
-<div class="chips">${chips}</div>
 <p class="word"><span class="which">Server ${n}</span> <span class="does">${word.start}</span></p>
 </li>`
 }
@@ -93,7 +87,7 @@ export function stageHtml(run: Run, has: { proof: boolean }): string {
   const digits = String(last).length
   return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-ground="running"${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
-<p class="name">As You Were</p>
+<p class="name"><span>As</span> <span>You</span> <span>Were</span></p>
 <h1>${headline(run.servers).replace('. ', '. <br>')}</h1>
 <div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
 <div class="load" style="--digits:${digits};--commas:${Math.floor((digits - 1) / 3)}">

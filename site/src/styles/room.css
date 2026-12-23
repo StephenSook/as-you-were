@@ -18,8 +18,7 @@
 .server,
 .block,
 .next,
-.floor,
-.chips {
+.floor {
   transform-style: preserve-3d;
 }
 
@@ -33,7 +32,7 @@
   --span: var(--n);
   --beam-w: calc(var(--pitch) * var(--span));
   /* What the page tips back, the room turns up again: the servers stay standing. */
-  transform: rotateX(calc(-1 * (var(--look) + var(--tip, 0deg)))) rotateY(var(--yaw, 0deg));
+  transform: translateZ(var(--near, 0px)) rotateX(calc(-1 * (var(--look) + var(--tip, 0deg)))) rotateY(calc(var(--yaw, 0deg) + var(--turn, 0deg)));
 }
 
 [data-servers='1'] {
@@ -341,13 +340,12 @@
   --fd: var(--d);
   bottom: var(--plate);
   transform-origin: 50% 100% calc(var(--d) / 2);
-  transition:
-    transform var(--time-fall) var(--ease-fall),
-    opacity var(--time-ground) var(--ease-ground);
+  transition: transform var(--time-fall) var(--ease-fall);
 }
 
 .first .face {
   background: var(--ink);
+  transition: opacity var(--time-ground) var(--ease-ground);
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--server), var(--line) 30%);
 }
 
@@ -379,7 +377,7 @@
 }
 
 /* When the second Linux is the whole server again, the dead one is gone. */
-.server[data-full] :is(.first, .under, .crack) {
+.server[data-full] :is(.first .face, .under, .crack) {
   opacity: 0;
 }
 
@@ -409,45 +407,48 @@
 
 .second {
   --fh: calc(var(--plate) + var(--h));
-  --up: var(--plate);
+  /* How much of the full height is out of the ground. */
+  --up: var(--plate-part);
 }
 
 .server[data-state='second'] .second {
-  --up: calc(var(--fh) * 0.66);
+  --up: 0.66;
 }
 
 .server[data-state='second'][data-full] .second {
-  --up: var(--fh);
+  --up: 1;
 }
 
 .second .face {
-  overflow: hidden;
-}
-
-.second b,
-.second .top {
+  background: color-mix(in oklab, var(--fog), var(--line) 25%);
   transition: transform var(--time-rise) var(--ease-rise);
 }
 
-.second b {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in oklab, var(--fog), var(--line) 25%);
-  transform: translateY(calc(var(--fh) - var(--up)));
+.second :is(.front, .left, .right) {
+  transform-origin: 50% 100%;
 }
 
-.second .front b {
+.second .front {
   --slot: calc(50% - var(--bar-w) * 0.62);
   background: linear-gradient(color-mix(in oklab, var(--fog), var(--frost) 45%), var(--frost));
+  transform: translateZ(calc(var(--fd) / 2)) scaleY(var(--up));
 }
 
-.server[data-state='second'] .second .front b {
+.second .left {
+  transform: rotateY(-90deg) scaleY(var(--up));
+}
+
+.second .right {
+  transform: rotateY(90deg) scaleY(var(--up));
+}
+
+.server[data-state='second'] .second .front {
   clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - var(--slot)) 100%, calc(100% - var(--slot)) 15%, var(--slot) 15%, var(--slot) 100%, 0 100%);
 }
 
 .second .top {
   background: color-mix(in oklab, var(--frost), white 70%);
-  transform: translateY(calc(var(--fh) - var(--up))) rotateX(90deg);
+  transform: translateY(calc(var(--fh) * (1 - var(--up)))) rotateX(90deg);
 }
 
 /* The next second Linux, asleep under the server again. It is there from the moment the run says "protected". */
@@ -475,29 +476,6 @@
   transform: none;
 }
 
-/* Pieces of the ground that jump at the blow. */
-.chips {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 0;
-  height: 0;
-  transform: translateZ(calc(var(--h) * 0.75));
-}
-
-.chips i {
-  position: absolute;
-  left: calc(var(--u) * -0.4);
-  bottom: 0;
-  width: calc(var(--u) * 0.8);
-  height: calc(var(--u) * 0.6);
-  background: var(--line);
-  opacity: 0;
-  --x: 0;
-  --y: 0;
-  --z: 0;
-}
-
 /* What each server says, written on the beam over its light. */
 .word {
   position: absolute;
@@ -518,6 +496,11 @@
     font-size: 13px;
     line-height: 17px;
     letter-spacing: -0.01em;
+  }
+
+  .does {
+    display: block;
+    text-wrap: balance;
   }
 }
 
