@@ -36,12 +36,50 @@ parallel() {
   return "$rc"
 }
 
-stop_one() { srv down "$1"; }
+# The bridge and the four cables name the folder that they were made for. A number alone, or the word that all test
+# servers use, does not say whose they are: between a `down` and the next `up` somebody else can have taken the number.
+bridge=ayw$AYW_NET
+nets=/sys/class/net
+admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+made_for() { cat "$nets/$1/ifalias" 2> /dev/null || true; }
+is_ours() { # is_ours <bridge or cable>
+  local want="as-you-were $work"
+  if [ "$1" != "$bridge" ]; then want="as-you-were $(whole "$AYW_STATE")/$1"; fi
+  [ "$(made_for "$1")" = "$want" ]
+}
+only_ours() { # stops at anything on this number that is not from this folder
+  local path name
+  for name in "$bridge" "$bridge"-6{0,1,2,3}; do
+    [ ! -e "$nets/$name" ] || is_ours "$name" ||
+      die "$name belongs to somebody else ($(made_for "$name")): take another AYW_NET"
+  done
+  for path in "$nets/$bridge/brif"/*; do
+    name=${path##*/}
+    [ ! -e "$path" ] || [[ $name =~ ^$bridge-6[0-3]$ ]] || die "the cable $name of somebody else is on $bridge"
+  done
+}
+lay_bridge() {
+  if [ ! -e "$nets/$bridge" ]; then
+    # This stops when somebody else was faster.
+    admin ip link add "$bridge" type bridge
+    admin ip link set "$bridge" alias "as-you-were $work"
+  fi
+  admin ip address replace "$subnet.1/24" dev "$bridge"
+  admin ip link set "$bridge" up
+}
+
+stop_one() {
+  # server.sh takes away a bridge that carries the word of all test servers. So it is asked only for a server that is there.
+  if [ -e "$nets/$bridge-$1" ] || srv show "$1" | grep -E '^pid=[0-9]+$' > /dev/null; then srv down "$1"; fi
+}
 down() {
   [ -f "$work/owner" ] || return 0
   local rc=0
   parallel stop_one 60 61 62 || rc=1
   stop_one 63 || rc=1
+  if [ -e "$nets/$bridge" ] && is_ours "$bridge"; then
+    if [ -z "$(ls "$nets/$bridge/brif")" ]; then admin ip link delete "$bridge"; else say "$bridge still has cables"; rc=1; fi
+  fi
   return "$rc"
 }
 web='' starting='' port=''
@@ -228,10 +266,10 @@ SHELL
 
 up() {
   local release path
+  only_ours
   if [ ! -f "$work/owner" ]; then
-    [ ! -e "/sys/class/net/ayw$AYW_NET" ] || die 'network already in use'
     for n in 60 61 62 63; do
-      [ ! -e "$AYW_STATE/ayw$AYW_NET-$n" ] && [ ! -e "/sys/class/net/ayw$AYW_NET-$n" ] || die "server $n already in use"
+      [ ! -e "$AYW_STATE/ayw$AYW_NET-$n" ] || die "server $n is already there"
     done
     truncate -s 192G "$work/pool.img"
     touch "$work/owner"
@@ -243,6 +281,7 @@ up() {
   done
   release=$("$here/image.sh" virtax release)
   starting=yes
+  lay_bridge
   # Installed workers open the shared pool before they accept logins.
   boot 63
   storage
