@@ -1,4 +1,5 @@
-// The run as a list: one item for each event, with its time and a link to its line of the raw file.
+// The run step by step: what happened, said once, and under it one item for each server, with its time and a link to its line
+// of the raw file.
 // Like the stage it is HTML text, written by the build and again by the browser for another run.
 import type { Run, RunEvent, Step } from '../data/run.ts'
 import { shown, word } from '../stage/render.ts'
@@ -21,32 +22,51 @@ const id = (e: RunEvent): string => `at-${e.t_ms}-${e.server}-${e.step}`
 // Where a run's raw files lie in the repository.
 export const folder = (run: Run): string => `${run.sample ? 'site/tests/rounds' : 'results'}/${run.id}`
 
-function item(run: Run, repo: string, e: RunEvent): string {
+// The events of one step, one for each server at most. When a server takes the same step again, that is a new one.
+export function steps(run: Run): RunEvent[][] {
+  const all: RunEvent[][] = []
+  for (const e of run.events) {
+    const open = all.findLast((step) => step[0]!.step === e.step)
+    if (open && !open.some((other) => other.server === e.server)) open.push(e)
+    else all.push([e])
+  }
+  return all
+}
+
+const kind = (e: RunEvent): string => (e.kind === 'recorded' ? '' : ` <span class="kind">${escape(e.kind)}</span>`)
+
+function item(run: Run, repo: string, e: RunEvent, alike: boolean): string {
   const who = e.server === 0 ? 'Caller' : `Server ${e.server}`
-  const kind = e.kind === 'recorded' ? '' : ` <span class="kind">${escape(e.kind)}</span>`
   const count = e.count === null ? '' : ` <span class="at-count">count ${shown(e.count)}</span>`
   return `<li id="${id(e)}" data-step="${e.step}" data-server="${e.server}" data-t="${e.t_ms}">
 <span class="t">${shown(e.t_ms)} ms</span>
-<span class="who">${who}</span>
-<span class="what">${word[e.step]}${count}${kind}</span>
+<span class="who">${who}${count}${alike ? '' : kind(e)}</span>
 <code>${escape(e.text)}</code>
-<a href="${repo}/blob/${run.commit}/${folder(run)}/${escape(e.file)}#L${e.line}">${escape(e.file)}, line ${e.line}</a>
+<a href="${repo}/blob/${run.commit}/${folder(run)}/${escape(e.file)}#L${e.line}">${escape(e.file)}:${e.line}</a>
+</li>`
+}
+
+function step(run: Run, repo: string, events: RunEvent[]): string {
+  const first = events[0]!
+  // What is the same for all of them is said once.
+  const alike = events.every((e) => e.kind === first.kind)
+  return `<li class="step" data-step="${first.step}">
+<h3>${word[first.step]}${alike ? kind(first) : ''}</h3>
+<ol class="events" style="--lanes:${events.length}">
+${events.map((e) => item(run, repo, e, alike)).join('\n')}
+</ol>
 </li>`
 }
 
 export function roadHtml(run: Run, repo: string): string {
-  // The first event of each step: the stops of the rail and the marks of the ruler.
-  const firsts = run.events.filter((e, i) => run.events.findIndex((other) => other.step === e.step) === i)
+  const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
 <h2>The run, event by event</h2>
 <nav class="rail" aria-label="Steps of the run"><ol>
-${firsts.map((e) => `<li><a href="#${id(e)}">${name[e.step]} <span class="t">${shown(e.t_ms)} ms</span></a></li>`).join('\n')}
+${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${name[e!.step]}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
 </ol></nav>
-<ol class="ruler" aria-hidden="true">
-${firsts.map((e) => `<li data-t="${e.t_ms}">${shown(e.t_ms)}</li>`).join('\n')}
-</ol>
-<ol class="events">
-${run.events.map((e) => item(run, repo, e)).join('\n')}
+<ol class="steps">
+${all.map((events) => step(run, repo, events)).join('\n')}
 </ol>
 </section>`
 }

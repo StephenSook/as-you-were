@@ -123,6 +123,6 @@ function build(stage: HTMLElement, scene: Scene): gsap.core.Timeline {
   line.to(all('.word'), { opacity: 1, duration: 0.12, ease: 'none' }, LAND + 0.02)
   line.fromTo('.stage h1', { y: -46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, LAND + 0.24)
   line.fromTo('.stage .act', { y: 120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: 'back.out(1.5)' }, LAND + 0.18)
-  line.to('.stage .label', { opacity: 1, duration: 0.16, ease: 'none' }, LAND + 0.38)
+  line.to('.mark, .stage .label, .down', { opacity: 1, duration: 0.16, ease: 'none' }, LAND + 0.38)
   return line
 }

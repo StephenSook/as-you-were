@@ -23,10 +23,12 @@
   & .shade,
   & .word,
   & .load,
+  & .mark,
   & .name span,
   & h1,
   & .act,
   & .label,
+  & .down,
   & .second,
   & .first {
     opacity: 0;

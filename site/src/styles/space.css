@@ -25,8 +25,7 @@
 .tipped .stage,
 .tipped .view,
 .tipped .road,
-.tipped .events,
-.tipped .ruler {
+.tipped .steps {
   transform-style: preserve-3d;
 }
 
@@ -36,12 +35,12 @@
 }
 
 /* What the servers say stands beside the road now, large enough to be read. */
-.tipped :is(.stage > :is(.name, h1, .act, .label), .word, .panic) {
+.tipped :is(.stage > :is(.name, h1, .act, .label, .down), .word, .panic) {
   opacity: var(--flat);
 }
 
 /* The button that has faded cannot be pressed by a click on the road. */
-.away .act {
+.away :is(.act, .down) {
   pointer-events: none;
 }
 
@@ -52,7 +51,7 @@
   z-index: 2;
   inset: 0 0 auto;
   padding: 2px var(--s-16) 6px;
-  background: var(--amber);
+  background: var(--amber-band);
   color: var(--ink);
   font: 900 clamp(32px, 5vw, 60px) / 1 var(--type-display);
   font-stretch: 78%;
@@ -68,7 +67,7 @@
   visibility: hidden;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   .space[data-sample] .world::before {
     font-size: min(32px, 8.2vw);
     line-height: 32px;
@@ -80,17 +79,29 @@
   opacity: var(--tipped);
 }
 
-.hush {
-  background: var(--deep);
-}
-
 .answers path {
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 5;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+/* All that lies on the ground is dark in the light and light in the dark. */
+.space :is(.marks, .road, .rail) {
+  color: var(--ink);
+}
+
+.space [data-ground='silent'] :is(.marks, .road, .rail) {
+  color: var(--frost);
 }
 
 .space .road {
+  /* tilt.ts sets these: how much smaller something is on the screen than on the ground at the place where it is read,
+     how much longer it must be drawn to look right from the side, and the width of the road and where it begins. */
+  --far: 1;
+  --long: 2;
+  --road: 800px;
+  --row: max(17px, var(--u) * 1.25);
+  --left: 0px;
   position: absolute;
   inset: 0 0 auto;
   height: 0;
@@ -108,111 +119,72 @@
   margin: 0;
 }
 
-/* Words on the ground are drawn long, so that they look right to someone who sees them from the side. */
 .space .road h2,
-.space .events > li {
-  --long: 1.95;
+.space .step {
   position: absolute;
+  left: var(--left);
+  width: var(--road);
   transform-origin: 50% 0;
   transform: scaleY(var(--long));
 }
 
 .space .road h2 {
-  top: calc(var(--stage-h) + 60px);
-  left: 0;
-  right: 0;
-  width: fit-content;
-  margin-inline: auto;
-  padding: 0 24px;
-  background: var(--teal);
-  color: var(--ink);
-  font-size: calc(var(--shoulder) * 0.166);
+  font-size: calc(var(--road) * 0.074);
   font-weight: 900;
-  font-stretch: 66%;
+  font-stretch: 72%;
   line-height: 1;
   text-align: center;
 }
 
+.space .step {
+  padding: 0;
+}
+
+.space .step h3 {
+  padding: 0 0 0.3em calc(14px * var(--far));
+  font-size: calc(var(--road) * 0.072);
+  white-space: nowrap;
+}
+
+/* The rule with its dot lies at the time of its item. */
 .space .events > li {
-  display: block;
-  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.3) 0;
-  border: 0;
-  color: var(--ink);
+  margin-top: var(--later, 0px);
+  padding: calc(12px * var(--far)) calc(8px * var(--far)) 0 calc(14px * var(--far));
 }
 
-.space .events > li:is([data-step='panic'], [data-step='second_linux']) {
-  color: var(--frost);
+.space .events > li::before {
+  left: 0;
+  right: calc(14px * var(--far));
+  height: calc(2px * var(--far));
 }
 
-.space .events :is(.t, .who, .what, .kind, .at-count, code, a) {
-  display: block;
-  margin-left: 0;
-}
-
-.space .events :is(.who, a, .kind, .at-count) {
-  color: inherit;
+.space .events > li::after {
+  width: calc(11px * var(--far));
+  height: calc(11px * var(--far));
+  left: 0;
+  top: calc(-4.5px * var(--far));
 }
 
 .space .events .t {
-  font-weight: 900;
-  font-stretch: 78%;
-  font-size: calc(var(--u) * 3.2);
-  line-height: 1.05;
+  font-size: calc(var(--row) * 1.75 * var(--far));
 }
 
-.space .events .what {
-  font-weight: 600;
-  font-size: clamp(14px, calc(var(--u) * 1.4), 24px);
-  line-height: 1.33;
+.space .step :is(.who, .kind, .at-count, code, a) {
+  font-size: calc(var(--row) * var(--far));
+  color: inherit;
 }
 
-.space .events code {
-  margin-top: 0.3em;
-  font-size: clamp(11px, calc(var(--u) * 1), 17px);
-  line-height: 1.4;
-}
-
-.space .events a {
-  font-size: clamp(11px, calc(var(--u) * 1), 17px);
-  line-height: 1.7;
-}
-
-/* The ruler: the time of each step stands beside the road, like a milestone. */
-.space .ruler {
+.space .events .at-count {
   display: block;
 }
 
-.space .ruler li {
-  position: absolute;
-  right: calc(50% + var(--shoulder) + var(--u) * 1.6);
-  height: 0.7em;
-  margin-top: -0.7em;
-  color: var(--frost);
-  font-family: var(--type-display);
-  font-weight: 900;
-  font-stretch: 50%;
-  font-size: calc(var(--u) * 6.6);
-  line-height: 0.7em;
-  white-space: nowrap;
-  transform-origin: 50% 100%;
-  transform: rotateX(-90deg);
-  text-shadow: 0 -1px var(--line), 0 -2px var(--line), 0 -3px var(--line), 0 -4px var(--line), 0 -5px var(--line), 0 -6px var(--line), 0 -7px var(--line), 0 -8px var(--line);
-}
-
-/* A line of the ruler for every 100 ms of the run, on both sides of the road. */
-.ticks {
-  background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px var(--every));
-}
-
-
-/* The steps of the run, in front of everything. */
+/* The steps of the run, in front of everything: where the reader is, and how to get to another step. */
 .space .rail {
   position: absolute;
   z-index: 3;
   right: var(--s-24);
   top: 50%;
   transform: translateY(-50%);
-  color: var(--frost);
   opacity: var(--late);
   visibility: hidden;
 }
@@ -223,71 +195,103 @@
 
 .space .rail ol {
   flex-direction: column;
-  align-items: flex-end;
   gap: 0;
   margin: 0;
 }
 
 .space .rail a {
-  display: block;
-  padding-block: var(--s-8);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--s-12);
+  align-items: center;
+  padding-block: 7px;
+  color: inherit;
   text-decoration: none;
-  text-align: right;
+}
+
+.space .rail a::before {
+  content: '';
+  grid-row: span 2;
+  width: 12px;
+  height: 12px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.space .rail a[aria-current]::before {
+  background: currentColor;
 }
 
 .space .rail .t {
-  display: block;
+  grid-column: 2;
+  color: inherit;
   line-height: 18px;
 }
 
-.space .rail a[aria-current] {
-  color: var(--teal);
-}
-
-.space .rail a:hover {
+.space .rail a:hover .step-name {
   text-decoration: underline;
 }
 
-/* A phone has no room for lanes. The events lie one after the other over the whole road: dark while a server is silent. */
-@media (max-width: 640px) {
-  .space .ruler {
-    display: none;
-  }
-
+/* A phone has no room for lanes. The items of a step lie one after the other over the whole road. */
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   .space .road h2 {
-    top: calc(var(--stage-h) + 20px);
-    padding: 0;
-    font-size: 11.4vw;
-    text-wrap: balance;
+    font-size: calc(var(--road) * 0.094);
   }
 
+  .space .step h3 {
+    padding-inline: 0;
+    font-size: calc(var(--road) * 0.094);
+  }
+
+  .space .step h3 .kind {
+    display: block;
+    margin: 0;
+  }
+
+  /* Time, server and link in one row where they fit, and the line of the log under them. */
   .space .events > li {
-    left: 0;
-    right: 0;
-    padding: 18px 9vw 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: calc(9px * var(--far));
+    margin-top: 0;
+    padding: calc(8px * var(--far)) 0 calc(10px * var(--far));
   }
 
-  .space .events > li:is([data-step='panic'], [data-step='second_linux']) {
-    background: var(--deep);
+  .space .events > li::before {
+    right: 0;
   }
 
   .space .events .t {
-    font-size: 40px;
+    margin: 0;
+    font-size: calc(19px * var(--far));
   }
 
-  .space .events .what {
-    font-size: 20px;
+  .space .events code {
+    order: 1;
+    flex: 0 0 100%;
+    margin-top: 0.1em;
   }
 
-  .space .events :is(code, a) {
-    font-size: 14px;
+  .space .events a {
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .space .step .events :is(.who, code, a) {
+    font-size: calc(16.5px * var(--far));
+    letter-spacing: -0.03em;
   }
 
   .space .rail {
     inset: auto 0 0;
     padding: 0 var(--s-4) env(safe-area-inset-bottom);
     transform: none;
-    background: var(--ink);
+    background: var(--teal);
+  }
+
+  .space [data-ground='silent'] .rail {
+    background: var(--deep);
   }
 
   .space .rail ol {
@@ -298,13 +302,21 @@
   }
 
   .space .rail a {
-    display: grid;
-    place-content: center;
-    height: 52px;
+    grid-template-columns: 1fr;
+    align-content: center;
+    justify-items: center;
+    row-gap: 4px;
+    height: 58px;
     padding: 0 var(--s-4);
     font-size: 13px;
-    line-height: 16px;
+    line-height: 15px;
     text-align: center;
+  }
+
+  .space .rail a::before {
+    grid-row: auto;
+    width: 10px;
+    height: 10px;
   }
 
   .space .rail .t {

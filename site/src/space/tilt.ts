@@ -12,6 +12,10 @@ const HINT_MS = 1300
 // The part of the first screen of scroll that tips the page.
 const FROM = 0.03
 const TO = 0.52
+// A phone, or a tablet that is held upright: the style sheets ask the same.
+const UPRIGHT = '(max-width: 640px), (max-width: 900px) and (orientation: portrait)'
+// Three lanes of this width together hold the lines of the logs in few rows.
+const ROW = 720
 // How much ground one pixel of scroll moves.
 const SPEED = 1.5
 
@@ -30,9 +34,11 @@ export function space(run: Run, scene: Scene): void {
   const room = stage.querySelector<HTMLElement>('.room')!
   const road = document.querySelector<HTMLElement>('.road')!
   const rail = road.querySelector<HTMLElement>('.rail')!
-  const items = [...road.querySelectorAll<HTMLElement>('.events > li')]
+  const heading = road.querySelector<HTMLElement>('h2')!
+  const steps = [...road.querySelectorAll<HTMLElement>('.step')]
   const links = [...rail.querySelectorAll<HTMLAnchorElement>('a')]
-  const targets = links.map((link) => items.findIndex((item) => `#${item.id}` === link.hash))
+  // The step that an address with a # leads to, and -1 for none.
+  const target = (hash: string): number => steps.findIndex((step) => hash.length > 1 && step.querySelector(`[id="${CSS.escape(hash.slice(1))}"]`))
 
   const marks = document.createElement('div')
   marks.className = 'marks'
@@ -51,7 +57,9 @@ export function space(run: Run, scene: Scene): void {
   let lift = 0
   // How far before the servers the ground lies that is read, a little over the lower edge of the screen.
   let eye = 0
-  let shown = -1
+  // How far before the servers the ground is free: a fallen server reaches to here.
+  let free = 0
+  let shown = -2
   let at = window.scrollY
   let yaw = 0
   let look = 0
@@ -69,8 +77,11 @@ export function space(run: Run, scene: Scene): void {
     return ((in1 * in1) / (2 * span) + Math.max(0, y - to())) * SPEED
   }
   const scrollFor = (ground: number): number => to() + Math.max(0, ground / SPEED - (to() - from()) / 2)
-  // The place of the scroll at which an event has just been read to its end.
-  const place = (i: number): number => scrollFor(way.stops[i]! - line - eye)
+  // The place of the scroll at which a step can be read: from its statement, if it is long, or to its end.
+  const place = (i: number): number => {
+    const { top, last, end } = way.steps[i]!
+    return scrollFor(Math.max(last + 4 - eye, Math.min(end + 36 - eye, top - free - 6)) - line)
+  }
 
   function measure(): void {
     root.classList.add('space')
@@ -87,21 +98,29 @@ export function space(run: Run, scene: Scene): void {
     const high = (name: string): number => stage.querySelector<HTMLElement>(name)!.offsetHeight
 
     // The scene goes into the upper part of the screen, from the feet of the servers to the top of the count.
-    const phone = innerWidth <= 640
+    const phone = matchMedia(UPRIGHT).matches
     const top = parseFloat(css.getPropertyValue('--band')) + (phone ? 14 : 24)
-    const foot = screen * (phone ? 0.42 : 0.44)
+    const foot = screen * (phone ? 0.38 : 0.44)
     const tall = high('.server') + high('.beam') + high('.number')
     const [sin, cos] = [Math.sin(rad(looks[1])), Math.cos(rad(looks[1]))]
     const away = Math.max(lens / 0.86, (tall * cos * lens) / (foot - top) + tall * sin)
     back = away - lens
     lift = foot - line
-    const below = screen - (phone ? 84 : 48) - foot
+    const below = screen - (phone ? 76 : 40) - foot
     eye = (below * away) / (lens * sin + below * cos)
+    free = high('.first') * 1.12 + 26
 
-    way = lay(run, road, marks, stage, { beam: stage.querySelector<HTMLElement>('.beam')!.offsetWidth, unit })
-    const length = Math.max(scrollFor(way.stops.at(-1)! - line - eye), to())
+    // The words of the road are given in the size that they have on the screen, a little before the place that is read.
+    const near = lens / (away - eye * (phone ? 0.6 : 0.66) * cos)
+    road.style.setProperty('--far', (1 / near).toFixed(4))
+    road.style.setProperty('--long', (lens / (near * away * sin)).toFixed(4))
+    const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
+    const pitch = high('.server') && stage.querySelector<HTMLElement>('.server')!.offsetWidth
+    const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, pitch * 3, ROW / near)
+    way = lay(run, road, marks, stage, { line, start: line + gone(to()) + eye, wide, phone })
+    const length = Math.max(scrollFor(way.end - line - eye), to())
     document.body.style.height = `${Math.ceil(length + screen)}px`
-    shown = -1
+    shown = -2
     wake()
   }
 
@@ -122,9 +141,17 @@ export function space(run: Run, scene: Scene): void {
     world.style.setProperty('--tipped', s.toFixed(3))
     world.style.setProperty('--flat', clamp(1 - p * 3.2).toFixed(3))
     world.style.setProperty('--late', clamp(s * 2.4 - 1.4).toFixed(3))
-    const reading = targets.findLastIndex((i) => i >= 0 && at >= place(i) - 60)
+    // The step whose first rule has come up to the place that is read.
+    const read = line + drive + eye
+    const reading = p < 1 ? -1 : way.steps.findLastIndex((step) => read >= step.rule)
+    // What comes to the servers makes room for them.
+    const clear = (top: number): string => clamp((top - line - drive - free) / 90 + 1).toFixed(3)
+    heading.style.opacity = clear(heading.offsetTop)
+    for (const { el, top } of way.parts) el.style.opacity = clear(top)
     if (reading !== shown) {
-      links.forEach((link, i) => (i === reading ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')))
+      steps.forEach((el, i) => el.toggleAttribute('data-now', i === reading))
+      const here = steps[reading]
+      links.forEach((link) => (here && target(link.hash) === reading ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')))
       shown = reading
     }
   }
@@ -138,6 +165,7 @@ export function space(run: Run, scene: Scene): void {
     if (since >= 1) hint = 0
     const raise = since > 0 && since < 1 ? (from() + 0.17 * (to() - from())) * Math.sin(Math.PI * since) ** 2 : 0
     const goal = Math.max(window.scrollY, raise)
+    stage.style.setProperty('--nudge', since > 0 && since < 1 ? Math.sin(Math.PI * since).toFixed(3) : '0')
     const step = 1 - Math.exp(-dt / lag)
     at += (goal - at) * step
     if (Math.abs(goal - at) < 0.3) at = goal
@@ -198,8 +226,11 @@ export function space(run: Run, scene: Scene): void {
   addEventListener('touchstart', () => ((touched = true), halt()), { passive: true })
   for (const name of ['touchend', 'touchcancel'] as const) addEventListener(name, () => ((touched = false), wait()), { passive: true })
 
-  // A link of the rail, a link in the address, or the focus of the keyboard: drive to the event.
-  const target = (hash: string): number => items.findIndex((item) => `#${item.id}` === hash)
+  stage.querySelector('.down')!.addEventListener('click', (click) => {
+    click.preventDefault()
+    go(Math.ceil(to()), 900)
+  })
+  // A link of the rail, a link in the address, or the focus of the keyboard: drive to the step.
   rail.addEventListener('click', (click) => {
     const link = (click.target as Element).closest('a')
     const i = link ? target(link.hash) : -1
@@ -209,7 +240,7 @@ export function space(run: Run, scene: Scene): void {
     go(place(i), 900)
   })
   road.addEventListener('focusin', (focus) => {
-    const i = items.findIndex((item) => item.contains(focus.target as Node))
+    const i = steps.findIndex((step) => step.contains(focus.target as Node))
     if (i >= 0) go(place(i), 500)
   })
   stage.addEventListener('focusin', () => {
@@ -235,10 +266,8 @@ export function space(run: Run, scene: Scene): void {
 
   world.append(rail)
   measure()
-  if (location.hash.length > 1) {
-    const i = target(location.hash)
-    if (i >= 0) window.scrollTo(0, place(i))
-  }
+  const linked = target(location.hash)
+  if (linked >= 0) window.scrollTo(0, place(linked))
   let width = innerWidth
   let height = innerHeight
   addEventListener('resize', () => {

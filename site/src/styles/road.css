@@ -1,4 +1,4 @@
-/* The run as a plain list. This is the whole road for someone without scripts or without motion. */
+/* The run step by step, as a plain page. This is the whole road for someone without scripts or without motion. */
 .road {
   padding: var(--s-64) var(--s-24) var(--s-96);
   background: var(--deep);
@@ -6,8 +6,8 @@
 }
 
 .road > * {
-  /* One column for heading, rail and list, whatever the size of their letters. */
-  max-width: 880px;
+  /* One column for heading, rail and steps, whatever the size of their letters. */
+  max-width: 1040px;
   margin-inline: auto;
 }
 
@@ -42,76 +42,108 @@
   color: var(--soft);
 }
 
-/* The ruler belongs to the tilted road. On the plain page the rail already shows the same times. */
-.ruler {
-  display: none;
+.step {
+  padding-block: var(--s-24) var(--s-48);
+}
+
+.step h3 {
+  margin: 0;
+  padding-bottom: var(--s-24);
+  font-family: var(--type-display);
+  font-weight: 850;
+  font-stretch: 72%;
+  font-size: clamp(32px, 4.6vw, 64px);
+  line-height: 1;
+}
+
+.kind {
+  font: var(--type-label) var(--type-text);
+}
+
+.step h3 .kind {
+  margin-left: 0.5em;
+  font-stretch: normal;
+}
+
+/* One lane for each server that took this step. */
+.events {
+  display: grid;
+  grid-template-columns: repeat(var(--lanes), minmax(0, 1fr));
 }
 
 .events > li {
-  display: grid;
-  grid-template-columns: 9ch 1fr;
-  gap: var(--s-4) var(--s-16);
-  padding-block: var(--s-16);
-  border-top: 1px solid var(--line);
-  scroll-margin-top: var(--s-24);
+  position: relative;
+  padding: var(--s-16) var(--s-24) 0 0;
+  scroll-margin-top: var(--s-96);
+}
+
+/* A rule with a dot. */
+.events > li::before,
+.events > li::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+
+.events > li::before {
+  inset: 0 0 auto;
+  height: 1px;
+}
+
+.events > li::after {
+  left: 0;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
 
 .events .t {
-  grid-row: span 3;
+  margin-right: 0.3em;
   font-family: var(--type-display);
-  font-weight: 800;
+  font-weight: 850;
   font-stretch: 72%;
-  font-size: 22px;
-  line-height: 28px;
+  font-size: 30px;
+  line-height: 1.1;
 }
 
 .events .who {
-  color: var(--soft);
   font: var(--type-label) var(--type-text);
+  white-space: nowrap;
 }
 
-.events .what {
-  font: var(--type-body) var(--type-text);
-}
-
-.events .kind,
-.events .at-count {
-  margin-left: var(--s-8);
-  color: var(--soft);
-  font: var(--type-label) var(--type-text);
-}
-
-.events code,
-.events a {
-  grid-column: 2;
+.events :is(code, a) {
+  display: block;
   font: var(--type-log) var(--type-mono);
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
+.events code {
+  margin-top: 0.4em;
+}
+
 .events a {
+  margin-top: 0.35em;
   color: var(--soft);
 }
 
 .road :focus-visible {
-  outline-color: var(--frost);
-  box-shadow: 0 0 0 6px var(--ink);
+  outline-color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .events {
+    grid-template-columns: 1fr;
+  }
+
+  .events > li {
+    padding-bottom: var(--s-24);
+  }
 }
 
 @media (max-width: 480px) {
   .road {
     padding-inline: var(--s-16);
-  }
-
-  .events > li {
-    grid-template-columns: 1fr;
-  }
-
-  .events .t {
-    grid-row: auto;
-  }
-
-  .events code,
-  .events a {
-    grid-column: 1;
   }
 }

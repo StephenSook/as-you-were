@@ -51,7 +51,7 @@
   --ease-ground: cubic-bezier(.22, .8, .2, 1);
   --time-look: 28deg;
   --time-look-phone: 32deg;
-  --time-tilt: 62deg;
-  --time-tilt-phone: 58deg;
+  --time-tilt: 50deg;
+  --time-tilt-phone: 42deg;
   --time-lag: 110ms;
 }

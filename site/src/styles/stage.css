@@ -11,8 +11,10 @@
   /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
   --stage-h: max(100svh, 560px);
   --u: min(0.93vw, (var(--stage-h) - var(--band) - 230px) / 46);
-  /* The height of the band that says "sample". */
+  /* The height of the band that says "sample", and its ground: amber, with the stripes of a warning at both ends. */
   --band: 0px;
+  --stripes: repeating-linear-gradient(-55deg, var(--ink) 0 11px, transparent 11px 22px);
+  --amber-band: var(--stripes) 0 0 / 6% 100% no-repeat, var(--stripes) 100% 0 / 6% 100% no-repeat, var(--amber);
 
   /* How far the camera looks down on the floor, and the angle to which the page tips back until it is that floor. */
   --look: var(--time-look);
@@ -50,9 +52,14 @@
   --band: 68px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   :root[data-sample] {
     --band: 40px;
+  }
+
+  :root {
+    --stripes: repeating-linear-gradient(-55deg, var(--ink) 0 6px, transparent 6px 12px);
+    --amber-band: var(--stripes) 0 0 / 14px 100% no-repeat, var(--stripes) 100% 0 / 14px 100% no-repeat, var(--amber);
   }
 
   :root {
@@ -141,7 +148,7 @@
   align-self: stretch;
   margin: calc(-1 * var(--s-24)) calc(-1 * var(--s-24)) 0;
   padding: 2px var(--s-16) 6px;
-  background: var(--amber);
+  background: var(--amber-band);
   color: var(--ink);
   font-family: var(--type-display);
   font-weight: 900;
@@ -161,6 +168,12 @@
   letter-spacing: -0.01em;
 }
 
+.mark {
+  height: 17px;
+  margin-right: 9px;
+  vertical-align: -1.5px;
+}
+
 .stage:not([data-sample]) .name {
   margin-top: 0;
 }
@@ -168,6 +181,7 @@
 /* Beside the headline where both have room, over it where not. */
 @media (min-width: 1100px) {
   .stage .name {
+    font-size: 17px;
     position: absolute;
     left: var(--s-24);
     top: calc(var(--band) + var(--s-24));
@@ -231,6 +245,17 @@
   cursor: pointer;
   transform-style: preserve-3d;
   transition: transform var(--time-press) var(--ease);
+}
+
+.crash svg {
+  width: 30px;
+  margin: 0 14px 0 -8px;
+  vertical-align: -5px;
+  transition: transform 240ms var(--ease);
+}
+
+.crash:enabled:hover svg {
+  transform: rotate(45deg);
 }
 
 /* Its thickness stays on the ground while the slab goes down on it. */
@@ -298,6 +323,24 @@ html:not(.js) .crash,
   text-wrap: balance;
 }
 
+/* The way down to the run. */
+.down {
+  position: absolute;
+  right: var(--s-24);
+  bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid;
+  border-radius: 50%;
+  transform: translateY(calc(var(--nudge, 0) * 10px));
+}
+
+.down svg {
+  width: 24px;
+}
+
 /* For someone who does not see the number count: the two numbers that matter, said once. */
 .heard,
 .said {
@@ -316,7 +359,7 @@ html:not(.js) .crash,
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
   .stage {
     padding-inline: var(--s-16);
   }
@@ -345,10 +388,54 @@ html:not(.js) .crash,
     bottom: 78px;
   }
 
+  .crash {
+    min-width: 228px;
+    padding-inline: var(--s-16);
+    font-size: 26px;
+  }
+
+  .crash svg {
+    width: 24px;
+    margin: 0 10px 0 0;
+    vertical-align: -3px;
+  }
+
+  .after a {
+    display: block;
+    margin: 6px 0 0;
+  }
+
+  .down {
+    right: 10px;
+    bottom: 10px;
+    width: 44px;
+    height: 44px;
+  }
+
   .label {
+    inset-inline: 58px;
     bottom: 14px;
     font-size: 13px;
     line-height: 18px;
+  }
+}
+
+/* A tablet, upright. */
+@media (min-width: 641px) and (max-width: 900px) and (orientation: portrait) {
+  :root {
+    --type-number-size: 21;
+  }
+
+  .stage h1 {
+    font-size: 5.2vw;
+  }
+
+  .stage h1 br {
+    display: none;
+  }
+
+  .sample-flag {
+    font-size: 40px;
   }
 }
 
