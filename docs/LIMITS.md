@@ -107,3 +107,4 @@ Network after a crash:
 - After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
+- A machine without any disk is started as soon as the worker sees it, also when the worker's view of the cluster is still an older one. If it got the label `recovery=strict` in the last moments before the server's Linux ended, and this server had not seen the label yet, it is started again without what it had in its memory.

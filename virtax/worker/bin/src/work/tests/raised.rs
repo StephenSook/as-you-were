@@ -382,9 +382,14 @@ fn again(host: &Host) -> String {
 async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
     let host = Host::new("again").await;
     host.lose_the_vmms();
-    let ended = host.directory.path().join("why");
-    std::fs::create_dir(&ended).unwrap();
-    std::fs::write(ended.join(BEFORE), "processor 3 did not stop\nmore\n").unwrap();
+    let ended = host.directory.path().join("last.json");
+    let left = |boot: &str| {
+        let line = format!(
+            "{{\"boot\":\"{boot}\",\"utc\":5,\"why\":\"processor 3 did not stop\\nmore\"}}\n"
+        );
+        std::fs::write(&ended, line).unwrap();
+    };
+    left(BEFORE);
     let records = || host.records(NOW, true).with_ended(Some(ended.clone()));
     let working = host.work_with(Some(records()), &host.local);
     soon("it is started from its disks", || host.starts() == 2).await;
@@ -413,6 +418,14 @@ async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
     soon("it is started", || host.starts() == 3).await;
     working.passes(5, &host).await;
     assert_eq!(again(&host), "", "a person's start is an ordinary one");
+    working.end().await;
+
+    // The next reset left nothing: what is there is of an earlier one.
+    host.lose_the_vmms();
+    let later = host.records(LATER, true).with_ended(Some(ended.clone()));
+    let working = host.work_with(Some(later), &host.local);
+    soon("it says so", || !again(&host).is_empty()).await;
+    assert!(!again(&host).contains("processor 3"), "{}", again(&host));
     working.end().await;
     host.end();
 }
@@ -1262,44 +1275,67 @@ async fn a_strict_machine_waits_for_a_view_that_follows() {
     host.end();
 }
 
-/// The label is not in the older view. The storage server opens a disk only
-/// once the view follows, so the start that began before that looks at the
-/// label once more when its disks are open.
+/// The label is not in the older view: the start that began without it waits
+/// until the view follows, whether the storage server opens the machine's
+/// disk only then or has it open already, and looks at the label once more.
 #[tokio::test]
 async fn a_label_that_an_older_view_lacks_stops_the_start_that_began_without_it() {
-    let host = Host::new("older-label").await;
-    host.lose_the_vmms();
-    host.local.behind(true);
-    let disk = String::from("older-label.root");
-    {
-        let mut here = host.here.lock().unwrap();
-        here.warmed.clear();
-        here.warming_slowly.insert(disk.clone());
-    }
-    let working = host.work_with(Some(host.records(NOW, true)), &host.local);
-    working.passes(5, &host).await;
-    assert_eq!(host.starts(), 1, "its disk is not open");
-    host.local.label_strict(&host.machine, true);
-    host.local.behind(false);
-    host.here.lock().unwrap().warming_slowly.clear();
-    host.is_told(&["recovery=strict", "not started from its disks"])
-        .await;
-    working.passes(10, &host).await;
-    assert_eq!(host.starts(), 1);
-    working.end().await;
-    host.end();
-}
-
-/// An ordinary machine is not held for a view that never follows: whether it
-/// starts is the storage server's to say, as it is without a folder.
-#[tokio::test]
-async fn an_ordinary_machine_is_not_held_for_a_view_that_never_follows() {
-    for knows in [true, false] {
-        let host = Host::new(&format!("never-follows-{knows}")).await;
+    for open in [false, true] {
+        let name = format!("older-label-{open}");
+        let host = Host::new(&name).await;
         host.lose_the_vmms();
         host.local.behind(true);
+        if !open {
+            let mut here = host.here.lock().unwrap();
+            here.warmed.clear();
+            here.warming_slowly.insert(format!("{name}.root"));
+        }
+        let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+        working.passes(10, &host).await;
+        assert_eq!(host.starts(), 1, "{name}: the view does not follow yet");
+        host.local.label_strict(&host.machine, true);
+        host.local.behind(false);
+        host.here.lock().unwrap().warming_slowly.clear();
+        host.is_told(&["recovery=strict", "not started from its disks"])
+            .await;
+        working.passes(10, &host).await;
+        assert_eq!(host.starts(), 1, "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// An ordinary machine whose disk is open already waits for the view as it
+/// would for its storage server to open it, says so, can be stopped meanwhile
+/// and starts once the view follows. One without a disk waits for nothing, and
+/// on a host without the folder nothing is asked of the view.
+#[tokio::test]
+async fn an_ordinary_machine_waits_for_the_view_no_longer_than_its_disks_do() {
+    for (knows, disk) in [(true, true), (true, false), (false, true)] {
+        let host = Host::new(&format!("never-follows-{knows}-{disk}")).await;
+        host.lose_the_vmms();
+        host.local.behind(true);
+        if !disk {
+            host.local
+                .change(|state| {
+                    let machine = state.machines.get_mut(&host.machine).unwrap();
+                    machine.disks.clear();
+                })
+                .unwrap();
+        }
         let records = knows.then(|| host.records(NOW, true));
         let working = host.work_with(records, &host.local);
+        if knows && disk {
+            let waits = || crate::waiting::reason(&host.machine, Source::View).unwrap_or_default();
+            soon("it says that it waits", || {
+                waits().contains("view of the cluster to catch up")
+            })
+            .await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1);
+            host.local.behind(false);
+            soon("it waits no more", || waits().is_empty()).await;
+        }
         soon("it is started from its disks", || host.starts() == 2).await;
         soon("it says so", || again(&host).is_empty() != knows).await;
         assert_eq!(host.told(), "");
@@ -1417,4 +1453,112 @@ async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
         working.end().await;
         host.end();
     }
+}
+
+/// The files in docs/raised are what the page docs/RAISED.md shows to whoever
+/// writes them: this worker reads each as it is meant, and the page has a row
+/// for every field and for no other.
+#[tokio::test]
+async fn the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs");
+    let Ok(page) = std::fs::read_to_string(docs.join("RAISED.md")) else {
+        panic!("{} has no RAISED.md", docs.display());
+    };
+    let read = |name: &str| -> Record {
+        let bytes = std::fs::read(docs.join("raised").join(name)).unwrap();
+        serde_json::from_slice(&bytes).unwrap_or_else(|error| panic!("{name}: {error}"))
+    };
+    let comes_back = read("mch_comes_back.json");
+    let meant = Record {
+        machine: "mch_comes_back".into(),
+        mode: "keep".into(),
+        from: BEFORE.into(),
+        boot: NOW.into(),
+        owner: None,
+        until: Until::Stop,
+        why: None,
+        socket: Some("/run/virtax/vmm/vmm-7f3a.sock".into()),
+    };
+    assert_eq!(comes_back, meant);
+    let refused = Record {
+        machine: "mch_refused".into(),
+        mode: "strict".into(),
+        until: Until::Reset,
+        why: Some("processor 3 did not stop".into()),
+        socket: None,
+        ..meant
+    };
+    assert_eq!(read("mch_refused.json"), refused);
+
+    let serde_json::Value::Object(fields) = serde_json::to_value(&refused).unwrap() else {
+        panic!("a file is one object");
+    };
+    let fields: BTreeSet<&str> = fields.keys().map(String::as_str).collect();
+    let rows = page.split("## Who writes it").next().unwrap().lines();
+    let rows = rows.filter_map(|row| row.strip_prefix("| `")?.split('`').next());
+    assert_eq!(rows.collect::<BTreeSet<_>>(), fields);
+    let shown = page.lines().find(|line| line.starts_with("{\"machine\""));
+    let shown: Record = serde_json::from_str(shown.expect("the page shows a file")).unwrap();
+    assert_eq!(shown, comes_back);
+
+    // A worker takes back the machine of such a file, and refuses the other.
+    for (record, back) in [(comes_back, true), (refused, false)] {
+        let host = Host::new(&record.machine).await;
+        host.write(&record);
+        if !back {
+            host.lose_the_vmms();
+        }
+        let working = host.work(NOW);
+        if back {
+            soon("the file is gone", || !host.file().exists()).await;
+        } else {
+            host.is_told(&["did not come back", "processor 3 did not stop"])
+                .await;
+        }
+        working.passes(3, &host).await;
+        assert_eq!((host.starts(), host.file().exists()), (1, !back));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// The machine is brought back only after the worker has started: its vmm is
+/// looked for at the socket its file names, for as long as the file is there.
+#[tokio::test]
+async fn a_machine_brought_back_after_the_worker_started_is_taken_back() {
+    let host = Host::new("late").await;
+    let machine = built_there(&host);
+    host.lose_the_vmms();
+    let socket = host.directory.path().join("vmm").join("brought-back.sock");
+    host.write(&Record {
+        socket: Some(socket.clone()),
+        ..host.record()
+    });
+    let working = host.work(NOW);
+    host.is_told(&["did not come back"]).await;
+    working.passes(3, &host).await;
+    host.processes.spawn(&socket).unwrap();
+    soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+    working.passes(3, &host).await;
+    assert_eq!(host.processes.count(), 1, "it is left alone");
+    let mut orders = crate::vmm::orders(&socket);
+    orders
+        .prepare(vmm::PrepareRequest {
+            machine: Some(machine),
+            ..vmm::PrepareRequest::default()
+        })
+        .await
+        .unwrap();
+    host.is_told(&["being brought back"]).await;
+    orders
+        .restore(vmm::RestoreRequest::default())
+        .await
+        .unwrap();
+    working.passes(1, &host).await;
+    soon("the file is gone", || !host.file().exists()).await;
+    assert_eq!(working.sockets.read().unwrap()[&host.machine], socket);
+    assert_eq!((host.starts(), host.processes.count()), (1, 1));
+    assert_eq!(host.told(), "");
+    working.end().await;
+    host.end();
 }
