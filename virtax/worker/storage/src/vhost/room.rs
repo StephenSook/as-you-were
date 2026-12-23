@@ -106,6 +106,8 @@ pub trait Waiting: Send {
     fn changes(&self) -> bool {
         true
     }
+    /// It is the `turn`th request the disk takes, where the order is kept.
+    fn taken(&self, _turn: u64) {}
     /// Carries the request out and answers it, then calls `done`.
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>);
     /// Lets the request go without answering it or touching the machine's memory.
@@ -141,22 +143,26 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// What a request does, and its turn among the disk's requests.
 struct Work {
     turn: u64,
+    /// The turn it was first taken in, which is one of a former session if
+    /// that left it open.
+    first: u64,
     span: std::ops::Range<u64>,
     changes: bool,
     flush: bool,
 }
 
 impl Work {
-    /// Whether `later` waits until this one's answer is in the used ring. A
-    /// crash leaves this one open and it is done again: a later change of the
-    /// same place that was answered by then would be undone. A flush waits
-    /// for every change before it, and doing it again harms nothing.
+    /// Whether `later`, still held, waits until the answer of this one, held
+    /// before it or on its way, is in the used ring. A crash leaves this one
+    /// open and it is done again: a later change of the same place that was
+    /// answered by then would be undone. A flush waits for every change
+    /// before it, and doing it again harms nothing.
     fn holds(&self, later: &Work) -> bool {
-        if self.turn >= later.turn || self.flush {
+        if self.flush {
             return false;
         }
         if later.flush {
-            return self.changes;
+            return self.changes && (self.first, self.turn) < (later.first, later.turn);
         }
         (self.changes || later.changes)
             && self.span.start < later.span.end
@@ -194,8 +200,13 @@ impl Holding {
         (!self.waits_for_room(work) && (!work.flush || self.going.is_empty())).then_some(0)
     }
 
-    /// The first held request that need not wait any more.
+    /// The first held request that need not wait any more. What a former
+    /// session left open goes once each ring's is here, unless a ring is
+    /// stopped before that.
     fn ready(&self) -> Option<usize> {
+        if !self.behind.is_empty() && !self.forced {
+            return None;
+        }
         (0..self.held.len()).find(|at| {
             let (work, _) = &self.held[*at];
             !self.waits_for_room(work)
@@ -227,13 +238,16 @@ impl Gate {
         self.ordered.load(Ordering::Relaxed)
     }
 
-    /// Rings `rings` have requests a former session left open.
-    pub fn left_open(&self, rings: impl Iterator<Item = usize>) {
-        locked(&self.holding).behind = rings.collect();
+    /// Rings `rings` have requests a former session left open, the last of
+    /// them taken in turn `last`.
+    pub fn left_open(&self, rings: impl Iterator<Item = usize>, last: u64) {
+        let mut holding = locked(&self.holding);
+        holding.behind = rings.collect();
+        holding.turns = holding.turns.max(last);
     }
 
     /// Ring `ring` has taken again all that was left open in it.
-    pub fn taken_again(&self, ring: usize) {
+    pub fn taken_again(self: &Arc<Self>, ring: usize) {
         let wakes = {
             let mut holding = locked(&self.holding);
             holding.behind.remove(&ring);
@@ -242,6 +256,7 @@ impl Gate {
                 false => return,
             }
         };
+        self.release();
         for wake in wakes.into_values() {
             if let Err(error) = wake.write(1) {
                 tracing::error!(volume = %self.name, %error, "a ring that waited for another cannot be woken");
@@ -271,6 +286,21 @@ impl Gate {
     /// in the used ring; else it is, to be carried out at once, unless it waits
     /// for room.
     pub fn admit(self: &Arc<Self>, request: Box<dyn Waiting>) -> Option<Box<dyn Waiting>> {
+        self.admit_as(request, None)
+    }
+
+    /// Takes a request again that a former session took in turn `first` and
+    /// left open: all of those go in the order they had, whichever ring is
+    /// there again before the others. For a disk whose order is kept.
+    pub fn admit_again(self: &Arc<Self>, request: Box<dyn Waiting>, first: u64) {
+        self.admit_as(request, Some(first));
+    }
+
+    fn admit_as(
+        self: &Arc<Self>,
+        request: Box<dyn Waiting>,
+        first: Option<u64>,
+    ) -> Option<Box<dyn Waiting>> {
         {
             let mut holding = locked(&self.holding);
             if holding.abandoned {
@@ -282,8 +312,13 @@ impl Gate {
                 return Some(request);
             }
             holding.turns += 1;
+            let turn = holding.turns;
+            if first.is_none() && self.keeps_order() {
+                request.taken(turn);
+            }
             let work = Work {
-                turn: holding.turns,
+                turn,
+                first: first.unwrap_or(turn),
                 span: request.span(),
                 changes: request.changes(),
                 flush: request.flush(),
@@ -292,7 +327,13 @@ impl Gate {
                 holding.said = true;
                 tracing::info!(volume = %self.name, why = %holding.short.map(|short| short.to_string()).unwrap_or_default(), "the disk's writes wait for room");
             }
-            holding.held.push_back((work, request));
+            let at = match first {
+                Some(first) => holding
+                    .held
+                    .partition_point(|(held, _)| held.first <= first),
+                None => holding.held.len(),
+            };
+            holding.held.insert(at, (work, request));
         }
         self.release();
         None

@@ -698,7 +698,7 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
             self.inflight = None;
             let region =
                 inflight::Region::take_for(given, file, most, Some(table)).map_err(queue_error)?;
-            self.gate.left_open(region.left_open());
+            self.gate.left_open(region.left_open(), region.last_taken());
             self.inflight = Some(Arc::new(region));
             return Ok(());
         }

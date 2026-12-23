@@ -212,22 +212,21 @@ impl<B: Block> Shared<B> {
             }
             queue.enable_notification(memory)?
         };
-        if let Some(tracked) = &self.tracked {
+        if let Some(tracked) = &self.tracked
+            && !self.serving.gate.keeps_order()
+        {
             for (head, _) in &taken {
                 tracked.taken(*head, self.counter.fetch_add(1, Ordering::Relaxed));
             }
         }
-        self.dispatch(taken);
+        self.dispatch(taken, false);
         Ok(more)
     }
 
     /// Takes again what the vmm's region marks in flight, in the order it was
     /// first taken, before anything new: marked still, it is carried out as
-    /// when it was taken. Between two rings there is no such order, and none
-    /// is owed: requests marked in both were open at the same time and neither
-    /// was answered, so either may come last. No read saw one of them and is
-    /// then contradicted, as the gate holds a read of a place until the change
-    /// before it is answered (see [`super::room::Gate`]).
+    /// when it was taken. Where the disk keeps the order of its requests, the
+    /// gate has those of all its rings in one order.
     fn take_again(self: &Arc<Self>, heads: &[u16]) {
         let memory = self.serving.memory.as_ref();
         let (table, size) = {
@@ -247,10 +246,10 @@ impl<B: Block> Shared<B> {
                 }
             }
         }
-        self.dispatch(again);
+        self.dispatch(again, true);
     }
 
-    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>) {
+    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>, again: bool) {
         let memory = self.serving.memory.as_ref();
         *locked(&self.in_flight) += taken.len();
         for (head, descriptors) in taken {
@@ -267,6 +266,13 @@ impl<B: Block> Shared<B> {
                 asked,
                 span,
             });
+            if let Some(tracked) = &self.tracked
+                && again
+                && self.serving.gate.keeps_order()
+            {
+                self.serving.gate.admit_again(waiting, tracked.when(head));
+                continue;
+            }
             if let Some(now) = self.serving.gate.admit(waiting) {
                 now.go(Box::new(|| {}));
             }
@@ -303,6 +309,12 @@ impl<B: Block> Waiting for Held<B> {
 
     fn changes(&self) -> bool {
         self.asked.order() != Order::Goes
+    }
+
+    fn taken(&self, turn: u64) {
+        if let Some(tracked) = &self.shared.tracked {
+            tracked.taken(self.head, turn);
+        }
     }
 
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>) {
