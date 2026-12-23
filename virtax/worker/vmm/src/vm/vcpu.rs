@@ -1,5 +1,8 @@
 use std::cell::Cell;
+use std::fs::File;
+use std::os::fd::RawFd;
 use std::os::unix::thread::JoinHandleExt;
+use std::path::Path;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Once};
@@ -15,6 +18,7 @@ use super::Ending;
 use super::bus::{Bus, lock};
 use crate::keep::Keep;
 use crate::keep::access::{self, Again};
+use crate::keep::crash::{self, Not};
 use crate::proto::kept::{self, Exit};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +35,15 @@ struct GateState {
     /// Whether the processors are held back for a while by a throttle, as a
     /// pause holds them, without the machine being wanted paused.
     throttled: bool,
+    /// The processor that is held back for a moment by itself.
+    aside: Option<usize>,
+}
+
+impl GateState {
+    /// Whether processor `id` stays out of a machine that is wanted to run.
+    fn out(&self, id: usize) -> bool {
+        self.throttled || self.aside == Some(id) || !self.present.get(id).copied().unwrap_or(false)
+    }
 }
 
 pub struct Gate {
@@ -46,6 +59,7 @@ impl Gate {
                 parked: 0,
                 present,
                 throttled: false,
+                aside: None,
             }),
             changed: Condvar::new(),
         }
@@ -72,6 +86,11 @@ impl Gate {
         self.changed.notify_all();
     }
 
+    fn set_aside(&self, id: Option<usize>) {
+        lock(&self.state).aside = id;
+        self.changed.notify_all();
+    }
+
     fn wanted(&self) -> Wanted {
         lock(&self.state).wanted
     }
@@ -79,9 +98,7 @@ impl Gate {
     fn wanted_by(&self, id: usize) -> Wanted {
         let state = lock(&self.state);
         match state.wanted {
-            Wanted::Run if state.throttled || !state.present.get(id).copied().unwrap_or(false) => {
-                Wanted::Pause
-            }
+            Wanted::Run if state.out(id) => Wanted::Pause,
             wanted => wanted,
         }
     }
@@ -90,10 +107,7 @@ impl Gate {
         let mut state = lock(&self.state);
         state.parked += 1;
         self.changed.notify_all();
-        while state.wanted == Wanted::Pause
-            || (state.wanted == Wanted::Run
-                && (state.throttled || !state.present.get(id).copied().unwrap_or(false)))
-        {
+        while state.wanted == Wanted::Pause || (state.wanted == Wanted::Run && state.out(id)) {
             state = self
                 .changed
                 .wait(state)
@@ -348,11 +362,15 @@ pub struct Processors {
     vcpus: Vec<Vcpu>,
     share: Arc<std::sync::atomic::AtomicU64>,
     throttler: Mutex<Option<JoinHandle<()>>>,
+    asker: Mutex<Option<JoinHandle<()>>>,
 }
 
 /// How long one turn of a throttle is: the processors run its share of it
 /// and are held back the rest.
 const TURN: Duration = Duration::from_millis(10);
+
+/// How long after a refusal the host module is asked again.
+const ASK_AGAIN: Duration = Duration::from_secs(2);
 
 impl Processors {
     pub fn start(
@@ -383,7 +401,49 @@ impl Processors {
             vcpus,
             share: Arc::new(std::sync::atomic::AtomicU64::new(1.0f64.to_bits())),
             throttler: Mutex::new(None),
+            asker: Mutex::new(None),
         })
+    }
+
+    /// Asks the host module again and again, while the machine runs, to
+    /// write its processors down in a crash (`Keep::write_down`), until it
+    /// takes them all: it can come, or be made ready, after the machine.
+    /// `files` are KVM's of the processors.
+    pub fn ask_to_write_down(&self, keep: Arc<Keep>, files: Vec<RawFd>) -> std::io::Result<()> {
+        let (gate, vcpus) = (self.gate.clone(), self.vcpus.clone());
+        let threads: Vec<libc::pthread_t> = self
+            .running
+            .iter()
+            .map(|processor| processor.thread.as_pthread_t())
+            .collect();
+        let one = move |device: &File, name: u64, id: usize| {
+            let mut given = crash::keep(device, name, files[id]);
+            if given == Err(Not::Runs) {
+                // It is held back alone, and only for the one call.
+                gate.set_aside(Some(id));
+                kick_thread(threads[id]);
+                let vcpu = lock(&vcpus[id]);
+                given = crash::keep(device, name, files[id]);
+                drop(vcpu);
+                gate.set_aside(None);
+            }
+            given.map_err(|not| not.to_string())
+        };
+        let (gate, count) = (self.gate.clone(), self.vcpus.len());
+        let asker = std::thread::Builder::new()
+            .name("virtax-crash".into())
+            .spawn(move || {
+                while gate.wanted() != Wanted::Stop {
+                    std::thread::park_timeout(ASK_AGAIN);
+                    if gate.wanted() == Wanted::Stop
+                        || keep.write_down(Path::new(crash::CRASH), count, &one)
+                    {
+                        return;
+                    }
+                }
+            })?;
+        *lock(&self.asker) = Some(asker);
+        Ok(())
     }
 
     /// Lets the processors run only `share` of the time, from just above 0
@@ -475,6 +535,11 @@ impl Drop for Processors {
     fn drop(&mut self) {
         self.throttle(1.0);
         self.gate.set(Wanted::Stop);
+        let asker = lock(&self.asker).take();
+        if let Some(asker) = asker {
+            asker.thread().unpark();
+            let _ = asker.join();
+        }
         for processor in std::mem::take(&mut self.running) {
             while !processor.thread.is_finished() {
                 // SAFETY: the thread has not been joined, so its pthread_t is valid; the signal's handler is installed.

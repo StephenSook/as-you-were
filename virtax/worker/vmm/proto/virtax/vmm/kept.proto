@@ -11,6 +11,21 @@ import "virtax/vmm/saved.proto";
 // Served beside the service Vmm, by a vmm that holds no machine yet.
 service Keeping {
   rpc Keep(KeepRequest) returns (virtax.vmm.Spare);
+  // Whether the machine this vmm has could go on in a new one, should the
+  // host's kernel end now. It is asked while the machine runs, and answered
+  // from what is written of it.
+  rpc Protection(ProtectionRequest) returns (Protection);
+}
+
+message ProtectionRequest {}
+
+message Protection {
+  // Why it could not; none in a machine that is protected.
+  repeated string lacks = 1;
+  // The machine's processors, those that are off among them, and how many of
+  // them the host module writes down as the host's kernel ends.
+  uint32 processors = 2;
+  uint32 written = 3;
 }
 
 // The next machine this vmm takes or prepares is kept: what a new vmm needs
@@ -71,6 +86,9 @@ message Order {
   // processors as the host's kernel ends (worker/kernel/c/crash.h); 0 while
   // it does not.
   uint64 crash = 6;
+  // The machine's processors, and how many of them it writes down so.
+  uint32 processors = 7;
+  uint32 written = 8;
 }
 
 enum Phase {

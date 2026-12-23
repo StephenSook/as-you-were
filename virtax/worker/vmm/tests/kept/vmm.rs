@@ -28,19 +28,17 @@ pub struct Vmm {
 }
 
 impl Vmm {
-    /// A vmm with its socket and its assets in `directory` and its storage
-    /// server at `blocks`, that keeps each machine under `each`, or keeps
-    /// those it is told to.
-    pub async fn new(directory: &Path, blocks: &Path, each: Option<&Path>) -> Self {
-        Self::of(&program(), directory, blocks, each).await
-    }
-
-    /// The same of another build.
-    pub async fn of(program: &str, directory: &Path, blocks: &Path, each: Option<&Path>) -> Self {
+    /// A vmm of the build `program`, with its socket and its assets in
+    /// `directory` and its storage server at `blocks`.
+    pub async fn of(
+        program: &str,
+        directory: &Path,
+        blocks: &Path,
+        environment: &[(&str, &str)],
+    ) -> Self {
         let orders = directory.join("vmm.sock");
         let _ = std::fs::remove_file(&orders);
         let assets = directory.join("assets");
-        let each = each.map(|each| ("VIRTAX_KEEP_MACHINES", each.to_str().unwrap()));
         let mut running = Running::start_with(
             program,
             &[
@@ -51,7 +49,7 @@ impl Vmm {
                 "--assets",
                 assets.to_str().unwrap(),
             ],
-            each.as_slice(),
+            environment,
         );
         let channel = unix(&mut running, &orders).await;
         let mut orders = VmmClient::new(channel.clone());
