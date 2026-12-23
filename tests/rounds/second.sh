@@ -7,11 +7,12 @@
 on() { bash "$server" ssh "$n" "$@"; }
 say() { printf '%s server %s: %s\n' "$(date -u +%T)" "$n" "$*" >&2; }
 
-# The program that a round wants to run in the second Linux comes on standard input.
+# The program that a round wants to run in the second Linux comes on standard input. CPUS is how many processors that one
+# gets. ROOM is for a round with one more crash: what the second Linux sets aside, as words for its kernel line.
 second_ready() {
   on 'cat > /root/second.round && cat /sys/kernel/kexec_crash_size' | grep -qv '^0$' ||
     { say 'its Linux has no memory set aside: start it with --append "crashkernel=2G"'; return 1; }
-  on 'bash -s' << 'SETUP'
+  on "CPUS=${CPUS:-1} ROOM='${ROOM:-}' bash -s" << 'SETUP'
 set -euo pipefail
 cat > /etc/systemd/system/ayw-second.service << 'UNIT'
 [Unit]
@@ -41,7 +42,7 @@ for unit in $(systemctl list-unit-files --no-legend 'virtax-*' | cut -d' ' -f1) 
 done
 # net.ifnames=0: the cards come up under other names than before, as they can in a Linux without the server's own rules.
 kexec -p "/boot/vmlinuz-$(uname -r)" --initrd="/boot/initrd.img-$(uname -r)" --append="$(
-  sed -E 's/^BOOT_IMAGE=[^ ]* //; s/crashkernel=[^ ]*//' /proc/cmdline) nr_cpus=${CPUS:-1} net.ifnames=0 ayw_second panic=10$masked"
+  sed -E 's/^BOOT_IMAGE=[^ ]* //; s/crashkernel=[^ ]*//' /proc/cmdline) nr_cpus=$CPUS${ROOM:+ $ROOM} net.ifnames=0 ayw_second panic=10$masked"
 [ "$(cat /sys/kernel/kexec_crash_loaded)" = 1 ]
 sync
 SETUP
