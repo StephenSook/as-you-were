@@ -48,6 +48,8 @@ mod attach_again;
 mod carry;
 #[path = "server/deleted.rs"]
 mod deleted;
+#[path = "server/durability.rs"]
+mod durability;
 #[path = "server/known_store.rs"]
 mod known_store;
 #[path = "server/pin.rs"]
