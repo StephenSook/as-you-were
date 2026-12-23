@@ -385,6 +385,13 @@ claims_group() {
   printf 'fn f() {\n    // ignored: the count was read before\n    let _ = keeps_the_count();\n}\n' >> "$repo/raise/count.rs"
   want 0 '1 PROVEN' 'claims: thrown away with its reason' "${claims[@]}" "$repo" "$python"
 
+  claims_base allowed
+  printf '// the mock in the name of the old disk\n' >> "$repo/raise/count.rs"
+  printf 'raise/count.rs\tthe mock in the name\tplanted reason\n' > "$repo/tests/claims-allowed.txt"
+  want 0 '1 PROVEN' 'claims: a line that the list allows' "${claims[@]}" "$repo" "$python"
+  printf 'raise/count.rs\tno such line\tplanted reason\n' >> "$repo/tests/claims-allowed.txt"
+  want 1 'allows nothing' 'claims: an allowance that fits no line' "${claims[@]}" "$repo" "$python"
+
   claims_base stale
   sed -i 's/"value": 1.5/"value": 1.4/' "$repo/results/pause.txt"
   want 1 'differs from the result files' 'claims: a result file changed, the facts did not' \
@@ -419,6 +426,32 @@ merge_group() {
   : > "$some"
   want 1 'missing: text' 'merge: no checks at all' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
   want 1 '40 hex digits' 'merge: a short commit id' env "AYW_CHECK_RUNS=$all" bash "$ok" 0123456
+}
+
+site_base() { # a copy of the repository with the page as it is
+  at="$work/site-$1"
+  cp -a "$here/../.." "$at"
+}
+
+site_group() {
+  local at run="$here/site.sh"
+
+  site_base number
+  sed -i 's|</main>|<p>It took 987654 ms.</p></main>|' "$at/site/index.html"
+  want 1 'no run file holds' 'site: a number that no run holds' bash "$run" "$at"
+
+  site_base types
+  echo 'const planted: number = "x"' >> "$at/site/src/main.ts"
+  want 1 'error TS' 'site: a type error' bash "$run" "$at"
+
+  site_base skipped
+  printf "import { test } from '@playwright/test'\ntest.skip('planted', () => {})\n" > "$at/site/tests/planted.test.ts"
+  want 1 'was skipped' 'site: a test that is skipped' bash "$run" "$at"
+
+  site_base none
+  find "$at/site/tests" -name '*.test.ts' -delete
+  find "$at/site/tests" -name '*.spec.ts' -delete
+  want 1 'there is no test' 'site: an empty list of tests' bash "$run" "$at"
 }
 
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
@@ -657,12 +690,20 @@ PY
 }
 
 case $group in
+  site)
+    if [ ! -d "$here/../../site" ]; then
+      echo 'site: no site/ folder here yet, so there is nothing to plant'
+      exit 0
+    fi
+    planned=4
+    site_group
+    ;;
   merge)
     planned=9
     merge_group
     ;;
   claims)
-    planned=12
+    planned=14
     claims_group
     ;;
   suite)

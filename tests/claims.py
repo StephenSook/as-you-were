@@ -4,6 +4,7 @@
 #   the texts   a measured number must be in results/facts.json, and a sentence of a claim that is
 #               not PROVEN stays out of them
 #   our code    no stand-in on the path of a real run, no result of a command thrown away without why
+# tests/claims-allowed.txt names lines with such a word that are right: path, part of the line, why.
 import json, re, subprocess, sys
 from pathlib import Path
 
@@ -108,14 +109,30 @@ for row in rows:
 ours = [p for p in everything if not p.startswith('virtax/')
         and (p.endswith(CODE) or ('.' not in Path(p).name and read(p).startswith('#!')))
         and not re.search(r'(^|/)tests?/|\.(test|spec)\.[tj]s$', p)]
+ALLOWED = Path('tests/claims-allowed.txt')
+allowed = []
+for line in ALLOWED.read_text(encoding='utf-8').splitlines() if ALLOWED.is_file() else []:
+    if line and not line.startswith('#'):
+        cells = line.split('\t')
+        if len(cells) != 3 or not all(cells):
+            sys.exit(f'{ALLOWED.as_posix()}: a line is path, part of the line and why, with tabs: {line}')
+        allowed.append(cells)
+used = set()
 for path in ours:
     before = ''
     for number, line in enumerate(read(path).splitlines(), 1):
-        if STAND_IN.search(line):
+        fits = [i for i, (where, part, _) in enumerate(allowed) if where == path and part in line]
+        if STAND_IN.search(line) and fits:
+            used.update(fits)
+        elif STAND_IN.search(line):
             bad.append(f'{path}:{number}: a stand-in on the path of a real run: {line.strip()}')
         if THROWN.search(line) and not (WHY.search(line) or WHY.search(before)):
             bad.append(f'{path}:{number}: a result is thrown away without "ignored: why": {line.strip()}')
         before = line
+
+# A file that is not here yet (another part of the work) may be named already.
+bad += [f'{ALLOWED.as_posix()}: "{part}" of {where} allows nothing' for i, (where, part, _) in enumerate(allowed)
+        if i not in used and Path(where).is_file()]
 
 if bad:
     print('\n'.join(bad))
