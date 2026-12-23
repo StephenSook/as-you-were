@@ -9,8 +9,10 @@
 #
 # It needs root, KVM, virtax's kernel module, a C compiler that links statically, and what builds virtax's worker.
 # KERNEL    the machine's kernel (/usr/share/virtax/guest/bzImage, as virtax installs it)
-# BUILT     a folder with virtax-worker and virtax-vmm; they are built from here otherwise, as they are shipped.
-#           The storage server has to keep its tables of open requests (VIRTAX_KEEP_STORAGE), or no disk is kept.
+# BUILT     a folder with virtax-worker and virtax-vmm; they are built from here otherwise. The monitor is the one
+#           that is shipped. The storage server has to keep its tables of open requests (VIRTAX_KEEP_STORAGE), or no
+#           disk is kept, and it is built for tests: the shipped one refuses to keep them on a drive, where this puts
+#           them. No Linux crashes here, so a drive holds them.
 # OUT       where the logs go; a new folder otherwise. results.txt in it is what is counted.
 # ONLY      a word of the names of the tests to run; all otherwise
 # A crash of the server's Linux is not what happens here: both programs are stopped by a debugger or a signal.
@@ -32,7 +34,10 @@ cc -static -O2 -pthread -Wall -Wextra -Werror -o "$out/guest" "$here/monitor_gue
 cd "$here/../../virtax"
 target=${CARGO_TARGET_DIR:-$PWD/target}
 if [ -z "${BUILT:-}" ]; then
-  cargo build --locked --release -p virtax-worker -p virtax-vmm > "$out/build.log" 2>&1 || { tail -20 "$out/build.log" >&2; exit 1; }
+  {
+    cargo build --locked --release -p virtax-vmm &&
+      cargo build --locked --release -p virtax-worker -p virtax-storage --features virtax-storage/testing
+  } > "$out/build.log" 2>&1 || { tail -20 "$out/build.log" >&2; exit 1; }
   BUILT=$target/release
 fi
 sha256sum "$BUILT/virtax-worker" "$BUILT/virtax-vmm" "$kernel" "$out/guest" > "$out/SHA256SUMS"

@@ -131,7 +131,12 @@ impl Storage {
         for old in [&blocks, &link] {
             let _ = std::fs::remove_file(old);
         }
-        let environment = [("VIRTAX_KEEP_STORAGE", tables.to_str().unwrap())];
+        // The tables are on a drive here, which is right while no Linux
+        // crashes: only a storage server built for tests takes that.
+        let environment = [
+            ("VIRTAX_KEEP_STORAGE", tables.to_str().unwrap()),
+            ("VIRTAX_TEST_KEEP_ON_A_DRIVE", "1"),
+        ];
         if again {
             // The boot whose Linux crashed: here it is the one that runs.
             let boot = std::fs::read("/proc/sys/kernel/random/boot_id").unwrap();
