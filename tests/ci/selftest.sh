@@ -195,6 +195,21 @@ papers_group() {
   sed -i 's/^## Limits/## Other/' "$repo/README.md"
   want 1 'Limits' 'papers: the front page names no limits' bash "$repo/tests/ci/papers.sh" "$repo"
 
+  # A workspace of its own keeps its own lock file: the one of the workspace above does not stand for it.
+  base inner
+  mkdir -p "$repo/virtax/worker/ebpf"
+  printf '[workspace]\n\n[package]\nname = "planted"\n' > "$repo/virtax/worker/ebpf/Cargo.toml"
+  want 1 'virtax/worker/ebpf/Cargo.toml has no lock file' 'papers: the lock file of an inner workspace is missing' \
+    bash "$repo/tests/ci/papers.sh" "$repo"
+
+  base gomod
+  mkdir -p "$repo/tool/inner"
+  printf 'module a\n' > "$repo/tool/go.mod"
+  : > "$repo/tool/go.sum"
+  printf 'module b\n\nrequire x v1.0.0\n' > "$repo/tool/inner/go.mod"
+  want 1 'tool/inner/go.mod has no lock file' 'papers: a Go module without its own checksum file' \
+    bash "$repo/tests/ci/papers.sh" "$repo"
+
   # The import test must see one changed byte of virtax.
   repo="$work/import"
   git -c advice.detachedHead=false clone -q --no-local "$here/../.." "$repo"
@@ -380,7 +395,7 @@ case $group in
     module_group
     ;;
   papers)
-    planned=12
+    planned=14
     papers_group
     ;;
   text)

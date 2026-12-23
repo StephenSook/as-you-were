@@ -10,7 +10,9 @@ mapfile -t known < <(git ls-files --cached --others --exclude-standard)
 declare -A tracked=()
 for f in "${known[@]}"; do tracked[$f]=1; done
 
-locked() { # locked <manifest> <lock file names...>: one of them in its folder or above
+# locked <manifest> <lock file names...>: one of them in its folder or above. A Cargo workspace is a
+# border (the lock file of a workspace above does not pin it), and a Go module keeps its own.
+locked() {
   local manifest=$1 dir lock
   shift
   dir=$(dirname "$manifest")
@@ -19,6 +21,10 @@ locked() { # locked <manifest> <lock file names...>: one of them in its folder o
       [ "$dir" = . ] || lock=$dir/$lock
       [ -z "${tracked[$lock]:-}" ] || return 0
     done
+    case $manifest in
+      *go.mod) return 1 ;;
+      *Cargo.toml) ! grep -q '^\[workspace\]' "$dir/Cargo.toml" 2> /dev/null || return 1 ;;
+    esac
     [ "$dir" != . ] || return 1
     dir=$(dirname "$dir")
   done
@@ -40,7 +46,8 @@ while read -r manifest; do
   locked "$manifest" "${locks[@]}" || fault "$manifest has no lock file"
 done < <(
   # Of virtax the builds we run; all of ours, wherever it is.
-  printf '%s\n' virtax/Cargo.toml virtax/worker/ebpf/Cargo.toml virtax/ingress/ebpf/Cargo.toml
+  printf '%s\n' virtax/Cargo.toml virtax/worker/ebpf/Cargo.toml virtax/ingress/ebpf/Cargo.toml \
+    virtax/ingress/ebpf/single-node/Cargo.toml
   printf '%s\n' "${known[@]}" | grep -v '^virtax/' | grep -E '(^|/)(Cargo\.toml|pyproject\.toml|package\.json|go\.mod)$' || true
 )
 [ "$seen" -ge 1 ] || { echo 'no build file seen, the check would prove nothing'; exit 1; }
