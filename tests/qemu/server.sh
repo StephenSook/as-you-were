@@ -16,7 +16,7 @@
 #       --fresh                       throw the disk away and start from the state right after the installation
 #       --cpu <model>                 processor for qemu (host,+invtsc)
 #       --shadow-stacks               leave nousershstk out. It is on the kernel line because a QEMU that does not know shadow
-#                                     stacks can hand them on by half: then one program that uses them kills all the others
+#                                     stacks can hand them on by half: then the server dies, also one that has nothing to do
 #       --qemu "<arguments>"          more arguments for qemu
 #   server.sh virtax <n> release|<dir>  virtax-install up once more in the running server, with this virtax. This is the way for
 #                                     a changed program, unit or module, as an owner would do it; nothing is copied in by hand
@@ -70,6 +70,8 @@ shift 2
 bridge=ayw$net name=ayw$net-$n
 address=192.168.$net.$((10 + n))
 dir=$state/$name
+if [ -e "$state" ] || [ -L "$state" ]; then own_folder "$state"; fi
+[ ! -L "$dir" ] || die "$dir is a link"
 
 running() { # is the process in our file still our server? A number alone can belong to another program by now.
   local pid
@@ -131,12 +133,22 @@ ready() { # ready [bare]: wait until it answers; with virtax on its disk that me
     [ "$SECONDS" -lt "$end" ] || lost 'no login after 180 s'
     sleep 0.5
   done
-  [ -z "${1:-}" ] && [[ $(cat "$dir/disk.from") == */installed-* ]] || return 0
+  [ -z "${1:-}" ] || return 0
+  # Linux says that it does not know the word nousershstk, and still does what it says: it looks for it before it reads
+  # the rest of the line. So it is not asked, but the processors are.
+  if [ -n "$(cat "$dir/shadow" 2> /dev/null)" ]; then
+    login 5 '! grep -qw user_shstk /proc/cpuinfo' || die 'it has shadow stacks, although it was told to have none (or it does not answer any more)'
+  fi
+  [[ $(cat "$dir/disk.from") == */installed-* ]] || return 0
   # shellcheck disable=SC2016 # the server puts these in
   login 5 'end=$((SECONDS + 120))
     until [ "$(timeout 5 vx node list 2> /dev/null | grep -c alive)" -ge 2 ]; do [ "$SECONDS" -lt "$end" ] || exit 1; sleep 0.5; done' ||
     lost 'virtax did not get both nodes alive in 120 s'
 }
+
+# What we make in the network carries our name, with the folder of its server. Whatever does not is left as it is.
+mark=as-you-were
+made_by() { cat "/sys/class/net/$1/ifalias" 2> /dev/null || true; }
 
 cables() { # One at a time on this computer: or one server takes the bridge away while another puts its cable on it.
   exec 8< /sys/class/net
@@ -145,22 +157,34 @@ cables() { # One at a time on this computer: or one server takes the bridge away
 
 network() { # the bridge and this server's cable, in the network that we stand in
   cables
-  if ! ip link show "$bridge" > /dev/null 2>&1; then
+  if [ ! -e "/sys/class/net/$bridge" ]; then
     admin ip link add "$bridge" type bridge
-    admin ip address add "192.168.$net.1/24" dev "$bridge"
+    admin ip link set "$bridge" alias "$mark"
+  fi
+  if [ "$(made_by "$bridge")" = "$mark" ]; then
+    admin ip address replace "192.168.$net.1/24" dev "$bridge"
+  elif [[ $(ip -4 -o address show dev "$bridge") != *" 192.168.$net.1/24 "* ]]; then
+    die "the bridge $bridge is there, and it is not one of ours: take another AYW_NET"
   fi
   admin ip link set "$bridge" up
-  ip link show "$name" > /dev/null 2>&1 || admin ip tuntap add dev "$name" mode tap user "$(id -un)"
+  if [ ! -e "/sys/class/net/$name" ]; then
+    admin ip tuntap add dev "$name" mode tap user "$(id -un)"
+    admin ip link set "$name" alias "$mark $dir"
+  elif [ "$(made_by "$name")" != "$mark $dir" ]; then
+    die "the cable $name belongs to somebody else ($(made_by "$name")): take another number or another AYW_NET"
+  fi
   # Also when it was there before: a cable falls off a bridge that was removed in between.
   admin ip link set "$name" master "$bridge"
   admin ip link set "$name" up
   exec 8<&-
 }
 
-unplug() {
+unplug() { # unplug [ours]: with ours the cable has no name of ours on it, but our own server had it
   cables
-  ! ip link show "$name" > /dev/null 2>&1 || admin ip link delete "$name"
-  if [ -d "/sys/class/net/$bridge/brif" ] && [ -z "$(ls "/sys/class/net/$bridge/brif")" ]; then
+  if [ -e "/sys/class/net/$name" ] && { [ -n "${1:-}" ] || [ "$(made_by "$name")" = "$mark $dir" ]; }; then
+    admin ip link delete "$name"
+  fi
+  if [ "$(made_by "$bridge")" = "$mark" ] && [ -z "$(ls "/sys/class/net/$bridge/brif")" ]; then
     admin ip link delete "$bridge"
   fi
   exec 8<&-
@@ -225,19 +249,21 @@ stopped() { # stopped <seconds>: did it end by itself in this time?
 }
 
 stop() { # stop [--hard]
+  local ours=''
   if running; then
+    ours=ours
     if [ "${1:-}" = --hard ] || ! qmp system_powerdown || ! stopped 40; then
       qmp quit || kill "$(cat "$dir/qemu.pid")"
       stopped 10 || die 'it does not stop'
     fi
   fi
-  unplug
+  unplug $ours
 }
 
 inside() { # what is done in the server to install virtax: https://docs.virtax.dev/setup/install/one-server
   cat << 'INSIDE'
 set -euo pipefail
-address=$2 version=$3 from=$4 guest=$5 packages=${6:-}
+address=$2 version=$3 from=$4 guest=$5 script=$6 packages=${7:-}
 installer() { # from the release that is handed out, checked as the docs say
 curl -fsS -o SHA256SUMS "$from/releases/$version/SHA256SUMS"
 curl -fsS -o virtax-install-linux-x86_64 "$from/releases/$version/virtax-install-linux-x86_64"
@@ -248,7 +274,9 @@ chmod 755 virtax-install
 up() {
 sed -i "s,^url = .*,url = \"$from\",; s/^version = .*/version = \"$version\"/" cluster.toml
 ./virtax-install up cluster.toml > install.txt 2>&1 || { tail -5 install.txt | cut -c1-300 >&2; exit 1; }
-curl -fsS "$from/install-vx.sh" | VIRTAX_BASE_URL=$from VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=/usr/local/lib/vx sh > /dev/null
+curl -fsS -o install-vx.sh "$from/install-vx.sh"
+echo "$script  install-vx.sh" | sha256sum --check --quiet
+VIRTAX_BASE_URL=$from VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=/usr/local/lib/vx sh install-vx.sh > /dev/null
 }
 again() {
 cd /root/cluster
@@ -305,13 +333,14 @@ tidy() { # at every end: no web server is left, and no server that is not finish
 trap tidy EXIT
 
 run_inside() { # run_inside new|again <folder from image.sh, or none> [packages]
-  local version=none port=0
+  local version=none port=0 script
   if [ "$2" != none ]; then
     version=$(ls "$2/releases")
     serve "$2" "$dir/web.txt" || die "the release is not handed out, see $dir/web.txt"
   fi
   # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
-  inside | login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest '${3:-}'" || lost 'the installation failed'
+  script=$(sha256sum < "$here/../../virtax/release/install-vx.sh" | cut -d' ' -f1)
+  inside | login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest $script '${3:-}'" || lost 'the installation failed'
   if [ -n "$web" ]; then
     kill "$web"
     web=''
@@ -321,13 +350,11 @@ run_inside() { # run_inside new|again <folder from image.sh, or none> [packages]
 lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
   local began=$SECONDS
   say 'installing, a minute or two'
-  unfinished=1
   start "$dir/new.qcow2"
   ready bare
   run_inside new "$1" "$2"
   login 5 'systemctl poweroff' 2> /dev/null || true
   stopped 60 || die 'it does not shut down after the installation'
-  unfinished=''
   mv "$dir/new.qcow2" "$3"
   say "installed, after $((SECONDS - began)) s"
 }
@@ -394,6 +421,8 @@ up() {
   below=$base
   # A disk only fits the very bytes that it was laid over. The same recipe made again gives other bytes.
   made=$(cat "$base.sha256")
+  # From here on a start that breaks off, also by Ctrl+C, takes down again what it put up.
+  unfinished=1
   network
   if [ "$virtax" != none ]; then
     from=$(bash "$here/image.sh" virtax "$virtax")
@@ -420,14 +449,16 @@ up() {
     echo "$id" > "$dir/virtax"
   fi
   settings "$shadow $append" "${folders[@]}"
+  echo "$shadow" > "$dir/shadow"
   start "$dir/disk.qcow2"
   ready
   printf '%s\n' "$options" > "$dir/options"
+  unfinished=''
   say "it is up at $address, virtax: $(cat "$dir/virtax")"
 }
 
 crash() {
-  local by=sysrq restart='' from boot at end line
+  local by=sysrq restart='' from boot at end line planted
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
@@ -448,17 +479,19 @@ crash() {
     nmi) qmp inject-nmi ;;
     *) usage ;;
   esac
+  case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; esac
   end=$((SECONDS + 20))
   until line=$(grep -am1 'Kernel panic' <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r')); do
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
+  [[ $line == *"Kernel panic - not syncing: $planted"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
   printf 'planted=%s\nasked_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$from" "$boot" "$line"
 }
 
 console() {
-  local from=0 send
+  local from=0
   [ -f "$dir/console.txt" ] || die 'it never ran'
   case ${1:-} in
     '') cat "$dir/console.txt" ;;
@@ -466,8 +499,17 @@ console() {
     --from) from=$2; if [ "${3:-}" = --follow ]; then tail -f -c "+$((from + 1))" "$dir/console.txt"; else tail -c "+$((from + 1))" "$dir/console.txt"; fi ;;
     --follow) tail -f "$dir/console.txt" ;;
     --send)
-      send=$2
-      python3 -I -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall((sys.argv[2] + "\n").encode())' "$dir/console" "$send"
+      # Bit by bit, as a serial line takes it. What is on the way when we hang up would be lost.
+      python3 -I - "$dir/console" "$2" << 'PY'
+import socket, sys, time
+line = (sys.argv[2] + "\n").encode()
+with socket.socket(socket.AF_UNIX) as s:
+    s.connect(sys.argv[1])
+    for i in range(0, len(line), 8):
+        s.sendall(line[i:i + 8])
+        time.sleep(0.02)
+    time.sleep(0.5)
+PY
       ;;
     *) usage ;;
   esac

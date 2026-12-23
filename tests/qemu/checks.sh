@@ -13,6 +13,7 @@ takes() { # takes <what> <command...>: it has to end well
 stops() { # stops <what> <word in the reason> <command...>: it has to end with an error, and say why
   local what=$1 word=$2 said
   shift 2
+  [ -n "$word" ] || { no "$what: the test names no reason"; return; }
   if said=$("$@" 2>&1); then no "$what: it went on"; return; fi
   if grep -q -- "$word" <<< "$said"; then
     ok "$what: $(tail -1 <<< "$said" | sed "s,${dir:-^$},(folder),g" | cut -c1-120)"

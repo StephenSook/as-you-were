@@ -201,7 +201,7 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   work=$(mktemp -d "$cache/making.XXXXXX")
   (cd "$from" && sha256sum -- "${files[@]}") > "$work/ours.txt"
   # Also how it is put together, which is this file: or a release of an earlier way of doing it would be taken.
-  id=$({ cat "$work/ours.txt"; declare -f own manifest; } | sha256sum | cut -c1-12)
+  id=$({ cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; } | sha256sum | cut -c1-12)
   to=$cache/virtax-ours-$id
   # virtax-install goes by the version alone: with the makers' number it says "already up to date" and leaves theirs there.
   version=$virtax+ayw.$id
