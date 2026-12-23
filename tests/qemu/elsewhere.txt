@@ -1,0 +1,10 @@
+This needs an x86-64 Linux computer with KVM, and this is none. boxd, by the makers of virtax, rents one by the hour:
+
+  boxd machine new as-you-were --vcpu 8 --delete-after 5h --auto-suspend-timeout 0
+  boxd machine connect as-you-were
+
+and there:
+
+  git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
+
+The machine deletes itself after five hours. What it costs: boxd machine usage as-you-were
