@@ -18,6 +18,8 @@ The machine is not trusted. A frame outside the machine's memory, one that has a
 
 What a machine does while its gate is closed (seen in `results/hold-1`): it puts only a few frames into the ring and keeps the others in its own queues, so `Look` counts a few waiting frames, not all. After more than five seconds its driver prints that the transmit queue timed out, and goes on. When the gate opens, the frames leave in the order in which the machine made them.
 
+What a burst costs (`results/burst-1/sum.txt`, a machine two levels deep on a shared lab, no save yet: an asker lets what waits leave 2,000 us or 330 us later): one answer needs one opening. Up to about twenty echoes of one frame each leave with one opening; a hundred need 4 to 5 openings, a thousand 27 to 44, that is 20 to 37 frames an opening. Answers on one TCP connection need 2 openings whether they are 5 or 1,000, because the machine packs what waits into few frames. The time of a burst is the time of the same burst on a machine that is not strict plus the openings it needs. The limit of frames in the ring is the guest kernel's own (its byte limit per transmit queue); the host cannot set it, and it grows by itself when frames are taken quickly.
+
 ## Places
 
 A place counts the frames of one transmit queue since the machine was made. It is a 64-bit number and never goes back; the ring's own index has 16 bits and wraps. The gate knows for each queue: the place of the next frame, the place up to which frames wait, and the place below which frames may leave.

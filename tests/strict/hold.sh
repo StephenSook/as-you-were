@@ -38,7 +38,7 @@ run() {
   server ssh "$n" 'cat > /root/save-cost && chmod 700 /root/save-cost' < "$target/release/save-cost"
   # The stand-in for a saver while the machine starts: each monitor's gate is opened to wherever frames wait.
   # shellcheck disable=SC2016 # the server puts these in
-  server ssh "$n" 'for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 50 > /dev/null 2>&1 & done; sleep 0.3
+  server ssh "$n" 'for s in /run/virtax/vmm/*.sock; do nohup /root/save-cost pump "$s" 1 1000 > /dev/null 2>&1 & done; sleep 0.3
     systemctl show virtax-worker -p Environment' > "$out/worker-environment.txt"
   # shellcheck disable=SC2016
   read -r machine tcp udp <<< "$(server ssh "$n" 'set -e

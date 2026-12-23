@@ -10,9 +10,10 @@
 //!                                         pauses the machine, empties the module's list of written pages, copies
 //!                                         the memory, opens the gate to where frames wait, copies the memory again
 //!                                         and asks the list: every page that differs has to be in it
-//!   save-cost pump <vmm socket> <owner> <milliseconds>
-//!                                         opens the gate to wherever frames wait, again and again: what a saver
-//!                                         will do after each agreed save, here without any save, for tests
+//!   save-cost pump <vmm socket> <owner> <microseconds> [file]
+//!                                         the stand-in for a saver, without any save: whenever frames wait it lets
+//!                                         exactly those leave, that many microseconds later (the time of a save),
+//!                                         and writes one line per opening into the file: microseconds, frames
 //!
 //! With a file, `run` also listens to the vmm's own log and writes there what the vmm says each step of a state took
 //! (its `steps_us`): the vmm's log goes nowhere else on a single server.
@@ -239,12 +240,27 @@ async fn main() -> anyhow::Result<()> {
             gate.open(OpenRequest { owner, upto }).await?;
             return Ok(());
         }
-        ["pump", socket, owner, pause] => {
+        ["pump", socket, owner, save, rest @ ..] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
             let owner = owner.parse()?;
-            let pause = std::time::Duration::from_millis(pause.parse()?);
+            let save = std::time::Duration::from_micros(save.parse()?);
+            let mut rounds = match rest {
+                [] => None,
+                [file] => Some(std::fs::File::create(file)?),
+                _ => anyhow::bail!("pump <vmm socket> <owner> <microseconds> [file]"),
+            };
+            let started = Instant::now();
             loop {
                 let standing = gate.look(LookRequest {}).await?.into_inner();
+                let frames: u64 = standing
+                    .lanes
+                    .iter()
+                    .map(|lane| lane.waiting_to.saturating_sub(lane.open_to))
+                    .sum();
+                if frames == 0 {
+                    tokio::time::sleep(std::time::Duration::from_micros(200)).await;
+                    continue;
+                }
                 let upto: Vec<Upto> = standing
                     .lanes
                     .into_iter()
@@ -255,10 +271,13 @@ async fn main() -> anyhow::Result<()> {
                         place: lane.waiting_to,
                     })
                     .collect();
-                if !upto.is_empty() {
-                    gate.open(OpenRequest { owner, upto }).await?;
+                // What waits now leaves one save later, and nothing that comes to wait meanwhile.
+                tokio::time::sleep(save).await;
+                gate.open(OpenRequest { owner, upto }).await?;
+                if let Some(rounds) = &mut rounds {
+                    writeln!(rounds, "{} {frames}", us(started))?;
+                    rounds.flush()?;
                 }
-                tokio::time::sleep(pause).await;
             }
         }
         ["shown", socket, region, size, owner] => {
@@ -270,7 +289,7 @@ async fn main() -> anyhow::Result<()> {
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <milliseconds>"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <microseconds> [file]"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;

@@ -6,6 +6,11 @@ import threading
 
 count = 0
 udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for option in (32, 33):  # SO_SNDBUFFORCE, SO_RCVBUFFORCE: room for a burst of a thousand datagrams
+    try:
+        udp.setsockopt(socket.SOL_SOCKET, option, 16 << 20)
+    except OSError:
+        pass
 udp.bind(("0.0.0.0", 8081))
 
 
