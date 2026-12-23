@@ -1,12 +1,25 @@
 #!/usr/bin/env bash
 # Installs a pinned tool on the build machine and refuses a file with another checksum.
+# zig takes its version and checksum from virtax/setup, where virtax pins them.
 set -euo pipefail
+setup=$(dirname "${BASH_SOURCE[0]}")/../../virtax/setup
+
+pinned() { # pinned <name in virtax/setup>: its first value, which is the one for x86-64
+  local value
+  value=$(sed -n "s/^ *$1=//p" "$setup" | head -n 1)
+  [ -n "$value" ] || { echo "virtax/setup names no $1" >&2; return 1; }
+  echo "$value"
+}
+
+fetch() { # fetch <address> <sha256> <file to write>
+  curl -fsSL --retry 3 -o "$3" "$1"
+  echo "$2  $3" | sha256sum -c -
+}
 
 get() { # get <address> <sha256> <program in the archive>
   local dir
   dir=$(mktemp -d)
-  curl -fsSL --retry 3 -o "$dir/tool.tar.gz" "$1"
-  echo "$2  $dir/tool.tar.gz" | sha256sum -c -
+  fetch "$1" "$2" "$dir/tool.tar.gz"
   tar -xzf "$dir/tool.tar.gz" -C "$dir" "$3"
   sudo install -m 0755 "$dir/$3" "/usr/local/bin/$3"
 }
@@ -31,6 +44,15 @@ for tool in "$@"; do
         -r "$(dirname "${BASH_SOURCE[0]}")/reuse-requirements.txt"
       sudo ln -sfn "$HOME/.local/reuse/bin/reuse" /usr/local/bin/reuse
       reuse --version | head -1
+      ;;
+    zig)
+      version=$(pinned zig_version)
+      sum=$(pinned zig_sha256)
+      dir=$(mktemp -d)
+      fetch "https://ziglang.org/download/$version/zig-x86_64-linux-$version.tar.xz" "$sum" "$dir/zig.tar.xz"
+      sudo tar -xJf "$dir/zig.tar.xz" -C /usr/local/lib
+      sudo ln -sfn "/usr/local/lib/zig-x86_64-linux-$version/zig" /usr/local/bin/zig
+      echo "zig $(zig version), archive sha256 $sum"
       ;;
     *) echo "no tool called $tool"; exit 1 ;;
   esac

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
 # selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
-# run side by side. The groups rust, zig and module need those tools and are run by their jobs.
+# run side by side. The group zig needs Zig and is run by its job.
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
@@ -208,7 +208,42 @@ papers_group() {
   want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
 }
 
+zig_base() {
+  fresh "$1"
+  mkdir -p "$repo/virtax/worker/kernel/zig"
+  cp "$here/../../virtax/setup" "$repo/virtax/"
+  cp "$here/../../virtax/worker/kernel/build.rs" "$repo/virtax/worker/kernel/"
+  printf 'test "works" {}\n' > "$repo/virtax/worker/kernel/zig/a.zig"
+}
+
+zig_group() {
+  local zig="$here/zig.sh"
+
+  zig_base clean
+  want 0 - 'zig: clean tree' bash "$zig" "$repo"
+
+  zig_base format
+  printf 'const  a = 1;\n' >> "$repo/virtax/worker/kernel/zig/a.zig"
+  want 1 'zig fmt' 'zig: a file that is not formatted' bash "$zig" "$repo"
+
+  zig_base failing
+  printf '\ntest "broken" {\n    return error.Planted;\n}\n' >> "$repo/virtax/worker/kernel/zig/a.zig"
+  want 1 'Planted' 'zig: a failing test' bash "$zig" "$repo"
+
+  zig_base empty
+  printf 'const a = 1;\n' > "$repo/virtax/worker/kernel/zig/a.zig"
+  want 1 'no Zig test ran' 'zig: nothing to test' bash "$zig" "$repo"
+
+  zig_base version
+  sed -i 's/^zig_version=.*/zig_version=0.0.1/' "$repo/virtax/setup"
+  want 1 'pins Zig 0.0.1' 'zig: another version than the pinned one' bash "$zig" "$repo"
+}
+
 case $group in
+  zig)
+    planned=5
+    zig_group
+    ;;
   papers)
     planned=12
     papers_group
