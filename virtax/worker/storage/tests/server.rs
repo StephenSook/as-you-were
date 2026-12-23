@@ -48,6 +48,7 @@ mod attach_again;
 mod carry;
 #[path = "server/deleted.rs"]
 mod deleted;
+#[cfg(test)]
 #[path = "server/durability.rs"]
 mod durability;
 #[path = "server/known_store.rs"]
