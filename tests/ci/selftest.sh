@@ -6,7 +6,7 @@
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
-  for g in text history secrets papers claims; do
+  for g in text history secrets papers claims merge; do
     bash "$0" "$g" & pids+=("$!")
   done
   rc=0
@@ -395,6 +395,32 @@ claims_group() {
   want 1 'holds no claim' 'claims: an empty table' "${claims[@]}" "$repo" "$python"
 }
 
+merge_group() {
+  local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 job
+  local all="$work/all.tsv" some="$work/some.tsv"
+  while IFS= read -r job; do
+    case $job in '' | '#'*) continue ;; esac
+    printf '%s\tcompleted\tsuccess\tgithub-actions\n' "$job"
+  done < "$here/jobs.txt" > "$all"
+
+  want 0 'none failed' 'merge: every job green' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  grep -v '^virtax-suite' "$all" > "$some"
+  want 1 'missing: virtax-suite' 'merge: a job that did not run' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  sed 's/^zig\tcompleted\tsuccess/zig\tcompleted\tfailure/' "$all" > "$some"
+  want 1 'not green: zig' 'merge: a red job' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  sed 's/^zig\tcompleted\tsuccess/zig\tin_progress\tnone/' "$all" > "$some"
+  want 1 'not green: zig' 'merge: a job still running' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  sed 's/^zig\tcompleted\tsuccess/zig\tcompleted\tskipped/' "$all" > "$some"
+  want 1 'not green: zig' 'merge: a skipped job' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  { cat "$all"; printf 'scan\tcompleted\tfailure\tother\n'; } > "$some"
+  want 1 'not green: scan' 'merge: a failed check of another service' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  { cat "$all"; printf 'scan\tin_progress\tnone\tother\n'; } > "$some"
+  want 0 'has not finished' 'merge: an unfinished check of another service is named' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  : > "$some"
+  want 1 'missing: text' 'merge: no checks at all' env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha"
+  want 1 '40 hex digits' 'merge: a short commit id' env "AYW_CHECK_RUNS=$all" bash "$ok" 0123456
+}
+
 suite_crate() { # suite_crate <folder> <package> <text of lib.rs>
   local c="$repo/virtax/$1"
   mkdir -p "$c/src"
@@ -566,6 +592,10 @@ headers_group() {
 }
 
 case $group in
+  merge)
+    planned=9
+    merge_group
+    ;;
   claims)
     planned=12
     claims_group

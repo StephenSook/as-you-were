@@ -39,6 +39,7 @@ jobs:
           ref: ${{ env.COMMIT }}
       - run: bash tests/ci/history.sh
       - run: env -u COMMIT bash tests/ci/selftest.sh history
+      - run: bash tests/ci/selftest.sh merge
 
   secrets:
     runs-on: ubuntu-24.04
