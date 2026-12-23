@@ -20,7 +20,7 @@ server=${SERVER:-$here/../qemu/server.sh}
 program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
-# shellcheck source=tests/rounds/second.sh
+# shellcheck source=/dev/null
 . "$here/second.sh"
 
 on 'cat > /root/objects.py' < "$here/objects.py"
