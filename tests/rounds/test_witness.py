@@ -151,3 +151,13 @@ def test_buffered_pulse(service, tmp_path):
         assert ready.select(2)  # The whole pulse can already be waiting.
     w.mark("boundary", {"case": "live"})
     assert w.check()["verdict"] == "INCOMPLETE"
+
+
+def test_event_after_the_mark(service, tmp_path):
+    """Without run.py the mark can come first and the event later. The mark proves no order."""
+    w = Witness.open(service(), tmp_path / "early-mark", first="guest")
+    w.mark("boundary", {"case": "live"})
+    with selectors.DefaultSelector() as ready:
+        ready.register(w.sock, selectors.EVENT_READ)
+        assert ready.select(2)  # The guest spoke. What the caller does now comes after it.
+    assert w.check() == {"verdict": "INCOMPLETE", "reason": "unproven_pulse"}

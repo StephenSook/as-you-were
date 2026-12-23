@@ -145,10 +145,12 @@ def inspect(target, timeout=15):
     raise TimeoutError("inspection")
 
 
-def fresh_pulse(arm_sent_ms, boundary_ms, arm, pulse):
-    # The arm could not reach the guest before we sent it. Allow for rounding
-    # both caller stamps. A paused guest clock can only weaken this evidence.
-    return pulse["clock"] - arm["clock"] > (boundary_ms + 1 - arm_sent_ms) * 1_000_000
+def fresh_pulse(arm_sent_ms, listened_ms, arm, pulse):
+    # Did the guest speak after we began to listen? A mark may be set before its event, so a
+    # mark is no proof; whoever listens has the event behind them. The arm could not reach the
+    # guest before we sent it. The 1 is for the rounding of both our stamps. A guest clock that
+    # stood still can only weaken this evidence.
+    return pulse["clock"] - arm["clock"] > (listened_ms + 1 - arm_sent_ms) * 1_000_000
 
 
 class Witness:
@@ -291,9 +293,8 @@ class Witness:
                     if stream.recv(1):
                         raise ValueError("extra_reply")
                 if self.first == "guest":
-                    sent, arm = self.records[1]
-                    boundary = next(e["t_ms"] for e in self.steps if e["step"] == "boundary")
-                    if not fresh_pulse(sent["t_ms"], boundary, arm, self.records[2][1]):
+                    (sent, arm), (listened, pulse) = self.records[1:3]
+                    if not fresh_pulse(sent["t_ms"], listened["t_ms"], arm, pulse):
                         raise Missing("unproven_pulse")
                 if len(self.probes) != 2:
                     raise Missing("missing_devices")

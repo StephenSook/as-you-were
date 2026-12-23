@@ -291,3 +291,15 @@ def test_pulse_predates_boundary(good):
         rows[2]["clock"] = rows[1]["clock"] + 1
     change(good, "guest.jsonl", earlier)
     assert judge(good) == "INCOMPLETE"
+
+
+def test_pulse_waited_in_the_buffer(good):
+    """The caller began to listen for it long after the guest had sent it."""
+    def late(rows):
+        for row in rows[2:]:
+            row["t_ms"] += 3000
+    assert judge(good) == "PASS"
+    change(good, "caller.jsonl", late)
+    change(good, "guest.jsonl", late)
+    change(good, "events.jsonl", late)
+    assert judge(good) == "INCOMPLETE"

@@ -269,7 +269,7 @@ func replay(dir string) string {
 	}
 	verify(times["open"] <= number(messages[0]["t_ms"]) && number(answers[1]["t_ms"]) <= times["boundary"] && times["boundary"] <= number(messages[2]["t_ms"]) && received <= times["stream"])
 	if initial["first"] == "guest" {
-		require(number(answers[2]["clock"])-number(answers[1]["clock"]) > (times["boundary"]+1-number(messages[1]["t_ms"]))*1000000)
+		require(number(answers[2]["clock"])-number(answers[1]["clock"]) > (number(messages[2]["t_ms"])+1-number(messages[1]["t_ms"]))*1000000)
 	}
 	require(number(events[1]["count"]) == 2 && number(steps["stream"]["count"]) == int64(len(answers)) && steps["stream"]["result"] == "continuous")
 	verify(reflect.DeepEqual(meta["before"], meta["after"]) && meta["before"].(row)["phase"] == "running" && meta["disk_survived"] == true)

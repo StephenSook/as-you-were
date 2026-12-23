@@ -251,6 +251,6 @@ def evaluate(path):
             or meta.get("disk_survived") is not True or events[1]["count"] != 2):
         return "FAIL"
     if first == "guest" and not fresh_pulse(
-            messages[1]["t_ms"], events[1]["t_ms"], answers[1], answers[2]):
+            messages[1]["t_ms"], messages[2]["t_ms"], answers[1], answers[2]):
         return "INCOMPLETE"
     return check_trial(meta, steps["boundary"], messages)

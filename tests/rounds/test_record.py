@@ -38,6 +38,18 @@ def test_tamper(tmp_path, checker):
     assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
 
 
+def test_stale_pulse(tmp_path, checker):
+    run = tmp_path / "run-live"
+    record.pack(RAW / "2-live", run, checker)
+    for name in ("caller.jsonl", "guest.jsonl", "witness.jsonl"):
+        rows = [json.loads(s) for s in (run / name).read_text().splitlines()]
+        for row in rows[2:]:
+            row["t_ms"] += 3000
+        (run / name).write_bytes(b"".join(map(record.line, rows)))
+    record.seal(run)
+    assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
+
+
 def test_negative(tmp_path, checker):
     run = tmp_path / "run-plain"
     record.pack(RAW / "2-panic", run, checker)
