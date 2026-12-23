@@ -30,12 +30,14 @@ export async function enter(stage: HTMLElement): Promise<void> {
   await new Promise<void>((done) => {
     const own = new Map([...document.querySelectorAll<HTMLElement>('.world [style]')].map((el) => [el, el.style.cssText]))
     const line = build(stage)
+    const hands = new AbortController()
     const end = (): void => {
       // The stage stands as it is before its parts may move by themselves again.
       root.dataset.entrance = 'still'
       for (const part of line.getChildren())
         for (const el of (part as gsap.core.Tween).targets<HTMLElement>()) el.style.cssText = own.get(el) ?? ''
       line.kill()
+      hands.abort()
       void stage.offsetWidth
       root.dataset.loader = 'done'
       delete root.dataset.entrance
@@ -52,7 +54,7 @@ export async function enter(stage: HTMLElement): Promise<void> {
     line.eventCallback('onComplete', end)
     line.timeScale(line.duration() / (left / 1000)).play()
     if (window.entrance.hurry) hurry()
-    for (const name of ['keydown', 'pointerdown', 'wheel'] as const) addEventListener(name, hurry, { once: true, passive: true })
+    for (const name of ['keydown', 'pointerdown', 'wheel'] as const) addEventListener(name, hurry, { passive: true, signal: hands.signal })
   })
 }
 
