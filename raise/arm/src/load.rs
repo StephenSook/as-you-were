@@ -18,6 +18,11 @@ use crate::kernel::{Memory, Types, address};
 pub const RECORD: &str = "/run/raise/load.json";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 const STILL: &str = "/sys/module/virtax_host/parameters/still";
+/// How many processors would have to answer.
+const WATCHED: &str = "/sys/module/virtax_host/parameters/still_watched";
+const ONLINE: &str = "/sys/devices/system/cpu/online";
+/// "armed", or why the machines' pages do not lie in kept memory.
+const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -63,13 +68,33 @@ pub fn boot() -> Result<String, String> {
 
 /// Which answers of the processors will count, from the module that watches them.
 pub fn order() -> Result<Order, String> {
+    match fs::read_to_string(KEPT) {
+        Ok(state) if state.trim() == "armed" => {}
+        Ok(state) => return Err(format!("the module has no kept region: {}", state.trim())),
+        Err(error) => return Err(format!("the module has no kept region: {KEPT}: {error}")),
+    }
     let text = fs::read_to_string(STILL)
         .map_err(|error| format!("the kernel module does not say whether it watches the stop: {STILL}: {error}"))?;
     let (number, at) = text
         .trim()
         .split_once(' ')
         .ok_or("the kernel module does not watch the stop of the processors, its reason is in the kernel's log")?;
-    Order::read(&format!("raise.still={number}@{at} raise.boot={}", boot()?))
+    let order = Order::read(&format!("raise.still={number}@{at} raise.boot={}", boot()?))?;
+    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+    let (watched, online) = (read(WATCHED)?, read(ONLINE)?);
+    if watched.trim().parse() != Ok(count(&online)) {
+        return Err(format!("the stop of {} processors is watched, and running are {}", watched.trim(), online.trim()));
+    }
+    Ok(order)
+}
+
+/// How many processors a list as `0-3,6` has.
+fn count(list: &str) -> usize {
+    let spans = list.trim().split(',').filter_map(|span| {
+        let (first, last) = span.split_once('-').unwrap_or((span, span));
+        Some(last.parse::<usize>().ok()? + 1 - first.parse::<usize>().ok()?)
+    });
+    spans.sum()
 }
 
 pub fn sha256(bytes: &[u8]) -> String {
@@ -329,6 +354,13 @@ mod tests {
             vec![],
         ] {
             assert!(compare(&written, held.iter()).is_some(), "{held:?}");
+        }
+    }
+
+    #[test]
+    fn processors_are_counted() {
+        for (list, wanted) in [("0\n", 1), ("0-3\n", 4), ("0-3,6,8-9\n", 7), ("\n", 0)] {
+            assert_eq!(count(list), wanted, "{list}");
         }
     }
 

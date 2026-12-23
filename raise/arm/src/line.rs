@@ -142,6 +142,10 @@ pub fn line(running: &str, areas: &Areas, order: &Order) -> Result<String, Strin
             return Err(format!("the {what} at {at:#x} does not start and end on a border of 128 MiB"));
         }
     }
+    let (at, size) = areas.region;
+    if !(at..at + size).contains(&order.at) {
+        return Err(format!("the module's kept region is not the one of {size} bytes at {at:#x} that was set aside"));
+    }
     let same = running
         .split_whitespace()
         .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()))
@@ -193,6 +197,14 @@ mod tests {
         }
         let both = RUNNING.replace(" memmap=1024M!0x140000000", ",1G!0x140000000");
         assert!(line(&both, &areas(), &order()).is_ok(), "one word may name two areas");
+    }
+
+    #[test]
+    fn another_region_of_the_module_is_refused() {
+        for at in [0xff_ffff_f000, 0x1_4000_0000, 0] {
+            let error = line(RUNNING, &areas(), &Order { at, ..order() }).expect_err("another place");
+            assert!(error.contains("not the one of 1073741824 bytes at 0x100000000"), "{at:#x}: {error}");
+        }
     }
 
     #[test]

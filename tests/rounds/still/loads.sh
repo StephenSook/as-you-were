@@ -87,6 +87,11 @@ good
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh
+umount /keep
+refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
+systemctl start keep.mount
+./raise loaded > /dev/null
+check 'and is again' 0 $?
 
 echo '== something that came only after the load'
 good
@@ -112,7 +117,15 @@ good
 ./raise disarm
 check 'disarm takes it out' '0 0' "$? $(kernel)"
 rmmod virtax_host
-refused 'without our kernel module' 0 'does not say whether it watches the stop' "${arm[@]}"
+refused 'without our kernel module' 0 'the module has no kept region' "${arm[@]}"
+insmod virtax_host.ko
+refused 'with a module that was given no region' 0 'the module has no kept region: off' "${arm[@]}"
+rmmod virtax_host
+# shellcheck source=/dev/null
+. /var/lib/raise/areas
+insmod virtax_host.ko keep_at="$KEEP_AT" keep_size="$KEEP_SIZE" 2> /dev/null
+refused 'with a module that was given a region that others have' 0 'the module has no kept region: .* are not used' "${arm[@]}"
+rmmod virtax_host
 sysctl -q kernel.ftrace_enabled=0
 bash server.sh module
 refused 'with a module that cannot watch the stop' 0 'does not watch the stop' "${arm[@]}"

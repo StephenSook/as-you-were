@@ -86,8 +86,7 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 for script in apic dumps keep; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
-# still_at is for a module without a kept region of its own. Linux passes over a word that a module does not know.
-write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE still_at=$REGION_AT"
+write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
 write /etc/systemd/system/raise-keep.service 644 < "$here/raise-keep.service"
 write /etc/systemd/system/keep.mount 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount")
 if [ "$changed" = 1 ]; then

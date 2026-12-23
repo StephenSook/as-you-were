@@ -10,8 +10,14 @@ const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
 const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
 
+/// Where the second Linux finds what was written down for it, and writes down what it did.
+const KEEP: &str = "/keep";
+
 pub fn reasons() -> Vec<String> {
     let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| run(check)).collect();
+    if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
+        reasons.push(format!("no kept disk is mounted on {KEEP}: journalctl -u raise-keep.service"));
+    }
     match fs::read_to_string(LATE) {
         Ok(text) if text.trim() == "N" => {}
         Ok(_) => {
@@ -24,6 +30,15 @@ pub fn reasons() -> Vec<String> {
         reasons.push("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into());
     }
     reasons
+}
+
+fn kept(mounts: &str) -> bool {
+    mounts.lines().any(|line| {
+        let mut words = line.split(' ');
+        words.next().is_some_and(|device| device.starts_with("/dev/pmem"))
+            && words.next() == Some(KEEP)
+            && words.next() == Some("ext4")
+    })
 }
 
 fn run(check: &str) -> Vec<String> {
@@ -45,6 +60,13 @@ fn said(check: &str, output: &[u8], status: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_kept_disk_counts() {
+        assert!(kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 rw,sync,dax=always 0 0\n"));
+        assert!(!kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n"));
+        assert!(!kept(""));
+    }
 
     #[test]
     fn no_failure_without_a_reason() {
