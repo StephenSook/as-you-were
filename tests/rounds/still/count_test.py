@@ -18,6 +18,7 @@ LOOK = (
     "look: the machines would go on now\n"
     "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
     "look: 6 devices of machines work\n"
+    "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
@@ -26,8 +27,8 @@ DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
-NONE_LOST = {"regions": 0, "layers": 0, "bytes": 0}
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": NONE_LOST}
+FOUND = {"regions": 1, "layers": 1, "bytes": 278528}
+WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
@@ -140,9 +141,11 @@ CASES = [
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
     ("disks of another boot", "as it has to be", ("disks", PANIC, no(OTHER_BOOT))),
-    ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": NONE_LOST})),
+    ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": FOUND})),
     ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
     ("a copy that is of another crash", "WRONG", ("whole", PANIC + LOOK.replace("crash: 1", "crash: 0"))),
+    ("a region with a page that is not as it was", "WRONG", ("whole", PANIC + LOOK.replace("64 of", "63 of"))),
+    ("a module that found no region", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": {**FOUND, "regions": 0}})),
     ("a module that did not find all", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": None})),
     ("another layout of the kept memory", "as it has to be", ("layout", PANIC + TAKEN, no(LAYOUT))),
     ("where the copy stays", "WRONG", ("layout", PANIC, no(LAYOUT))),

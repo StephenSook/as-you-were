@@ -10,7 +10,8 @@
 #   still.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds, and what has to come out:
-#   whole           everything as it should be, under full load: it goes on, and no page is written by anybody else
+#   whole           everything as it should be, under full load: it goes on, no page is written by anybody else, and
+#                   virtax's module finds the region of kept memory again that it had given out before the crash
 #   oops            it dies of a wrong write in an interrupt, which goes into the crash path without a word of a panic:
 #                   as whole
 #   less            one processor was switched off before: it goes on with the others
@@ -63,7 +64,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   local to=$1 cargo=${CARGO:-cargo} release control
   mkdir -p "$to/plant" "$to/image" "$to/install" "$to/kernel"
   cp "$here"/still/* "$to/plant/"
-  "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c"
+  "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
   ln -s next "$to/image/mount"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
   cp "$repo"/raise/install/* "$to/install/"
@@ -158,7 +159,7 @@ round() { # round <kind> <number>
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
   case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
-  on "bash /root/still/server.sh module && bash /root/still/server.sh image $first $over"
+  on "bash /root/still/server.sh module && /root/still/image/next region && bash /root/still/server.sh image $first $over"
   on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
   [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
   # Another card may write from now on, and the loader has not seen it.

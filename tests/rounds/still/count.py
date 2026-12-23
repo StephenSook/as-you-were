@@ -63,6 +63,7 @@ NAMES = "file", "socket", "kvm", "tun", "kept"
 
 # The copy of what the crash path wrote is of this crash, and the module has written over the place itself since.
 COPY = "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0"
+REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
 TAKEN = "raise-first: the copy of the crash path's room is taken away"
 
 
@@ -183,7 +184,9 @@ def judge(folder):
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
-        whole = whole and wake["found"] == {"regions": 0, "layers": 0, "bytes": 0} and console.count(COPY) == 1
+        found = wake["found"] or {"regions": 0, "layers": 0, "bytes": 0}
+        whole = whole and (found["regions"], found["layers"]) == (1, 1) and found["bytes"] >= 64 * 4096
+        whole = whole and REGION in console and console.count(COPY) == 1
         whole = whole and "look: 6 devices of machines work\n" in console
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {

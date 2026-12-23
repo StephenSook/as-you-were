@@ -29,6 +29,7 @@
 #include <linux/vhost.h>
 
 #include "plant.h"
+#include "region.h"
 
 typedef unsigned long long word;
 #define PAGE 4096UL
@@ -263,6 +264,8 @@ int main(int count, char **words)
 		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
 					     : fscanf(how, "%63s", device) != 1)
 			return 1;
+	if (count > 1 && !strcmp(words[1], "region"))
+		return region_make();
 	/* As /mount it does nothing but that, for a server on which no machine goes on. */
 	if (count && !strcmp(words[0], "/mount"))
 		return real("/dev/vda1", "");
@@ -286,6 +289,7 @@ int main(int count, char **words)
 	}
 	room();
 	devices();
+	region_look();
 
 	lists = (const volatile word *)head + WORDS;
 	marks = lists + WORDS * PLANT_LISTS;
