@@ -104,8 +104,9 @@ ready() { # wait until it answers; with virtax on its disk that means virtax too
   done
   [[ $(cat "$dir/disk.from" 2> /dev/null) == */installed-* ]] || return 0
   # shellcheck disable=SC2016 # the server puts these in
-  login 5 'for _ in $(seq 180); do [ "$(vx node list 2> /dev/null | grep -c alive)" -lt 2 ] || exit 0; sleep 0.5; done
-    exit 1' || die 'virtax did not get both nodes alive'
+  login 5 'end=$((SECONDS + 120))
+    until [ "$(timeout 5 vx node list 2> /dev/null | grep -c alive)" -ge 2 ]; do [ "$SECONDS" -lt "$end" ] || exit 1; sleep 0.5; done' ||
+    die "virtax did not get both nodes alive in 120 s, see $dir/console.txt"
 }
 
 network() { # the bridge and this server's cable, in the network that we stand in
