@@ -87,6 +87,7 @@ jobs:
       - run: bash tests/import.sh
       - run: bash tests/licences.sh
       - run: bash tests/ci/papers.sh
+      - run: python3 tests/ci/named.py
       - run: bash tests/ci/selftest.sh papers
 
   rust:

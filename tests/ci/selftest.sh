@@ -165,6 +165,28 @@ base() { # a repository that stands for ours right after virtax came in
   git -C "$repo" commit -qm 'Note'
 }
 
+named_tree() { # named_tree <name>: a repository whose two papers name what is there, and one word more than that each
+  local at
+  fresh "$1"
+  mkdir -p "$repo/code" "$repo/results/round-1"
+  printf 'raw\n' > "$repo/results/round-1/raw.txt"
+  {
+    printf '// fn only_in_a_comment() {}\n'
+    for at in $(seq 200); do printf '#[test]\nfn case_%s() {}\n' "$at"; done
+  } > "$repo/code/a.rs"
+  # shellcheck disable=SC2016 # the backticks are part of the papers
+  for at in $(seq 200); do printf -- '- `code/a.rs::case_%s`\n' "$at"; done > "$repo/docs/DESIGN.md"
+  # shellcheck disable=SC2016
+  printf 'See `results/round-1`, `case_7` and [the limits](LIMITS.md).\n' >> "$repo/docs/DESIGN.md"
+  cp "$repo/docs/DESIGN.md" "$repo/docs/SECURITY.md"
+}
+
+named() { # named <text of docs/DESIGN.md that is planted> <what has to be said of it> <name>
+  named_tree "named-$ran"
+  printf '%s\n' "$1" >> "$repo/docs/DESIGN.md"
+  want 1 "$2" "named: $3" python3 "$repo/tests/ci/named.py" "$repo"
+}
+
 papers_group() {
   local lic="$here/../licences.sh"
 
@@ -225,6 +247,25 @@ papers_group() {
   printf 'module b\n\nrequire x v1.0.0\n' > "$repo/tool/inner/go.mod"
   want 1 'tool/inner/go.mod has no lock file' 'papers: a Go module without its own checksum file' \
     bash "$repo/tests/ci/papers.sh" "$repo"
+
+  # shellcheck disable=SC2016 # the backticks are part of the papers
+  {
+    named_tree named
+    want 0 '0 wrong' 'named: papers that name what is there' python3 "$repo/tests/ci/named.py" "$repo"
+    named 'Red without it: `code/a.rs::a_test_that_is_gone`' 'DESIGN.md:202: code/a.rs does not define a_test_that_is_gone' \
+      'a test that is not there'
+    named '`code/a.rs::only_in_a_comment`' 'does not define only_in_a_comment' 'a function that only a comment has'
+    named '`code/gone.rs::case_1`' 'there is no code/gone.rs' 'a file that is not there'
+    named 'Result: `results/round-2`' 'there is no results/round-2' 'a folder of results that is not there'
+    # Made of parts, because this script is code in that repository too.
+    named "\`case_$((200 + 1))\`" 'no file of code has the word case_2' 'a word that no code has'
+    named 'See [this](GONE.md).' 'the link GONE.md leads to nothing' 'a link that leads to nothing'
+    named_tree named-few
+    tail -50 "$repo/docs/DESIGN.md" > "$repo/docs/few"
+    mv "$repo/docs/few" "$repo/docs/DESIGN.md"
+    want 1 'names found, there were at least' 'named: a paper that has lost its names' \
+      python3 "$repo/tests/ci/named.py" "$repo"
+  }
 
   # The import test must see one changed byte of virtax.
   repo="$work/import"
@@ -853,7 +894,7 @@ case $group in
     module_group
     ;;
   papers)
-    planned=14
+    planned=22
     papers_group
     ;;
   text)
