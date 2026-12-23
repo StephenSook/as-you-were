@@ -14,7 +14,7 @@ case ${1:-} in '' | new) ;; *) echo 'usage: keep.sh [new]'; exit 2 ;; esac
 if mountpoint -q /keep; then
   chmod 0700 /keep
   echo '/keep is mounted already'
-  [ "${1:-}" != new ] || { echo 'umount /keep first. Nothing was changed.'; exit 1; }
+  [ "${1:-}" != new ] || { echo '/keep is in use: systemctl stop keep.mount first, which stops virtax here too. Nothing was changed.'; exit 1; }
   exit 0
 fi
 
@@ -38,7 +38,7 @@ format() {
 damaged() { # damaged <how that was seen>
   echo "$device is our kept disk and it is damaged: $1. It may hold the only copy of machines, so it stays as it is."
   echo "To look at it and repair it: e2fsck $device"
-  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl start virtax-storage virtax-worker'
+  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl start multi-user.target'
   exit 1
 }
 # The second copy of the file system's own record, 128 MiB behind the start: does it have our id?

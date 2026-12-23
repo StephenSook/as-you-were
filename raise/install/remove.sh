@@ -28,8 +28,9 @@ rm -f "$units/virtax-storage.service.d/keep.conf" "$units/virtax-worker.service.
 # Somebody else may have a file there too.
 # ignored: a folder that is not there is what we want.
 rmdir --ignore-fail-on-non-empty "$units/virtax-storage.service.d" "$units/virtax-worker.service.d" 2> /dev/null || true
+[ ! -e "$units/raise-net.service" ] || systemctl disable --quiet --now raise-net.service
 [ ! -e "$units/keep.mount" ] || systemctl disable --quiet keep.mount
-rm -f "$units/keep.mount" "$units/raise-keep.service" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
+rm -f "$units/raise-net.service" "$units/keep.mount" "$units/raise-keep.service" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
 bash "$here/apic.sh" on
 bash "$here/dumps.sh" on
 systemctl daemon-reload

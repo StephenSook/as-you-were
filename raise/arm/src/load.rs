@@ -64,6 +64,8 @@ pub struct Record {
     pub reach: Vec<String>,
     /// The drivers of the watchdogs that were there then: these it will take over.
     pub watchdogs: Vec<String>,
+    /// Whether the image can put the network of the machines back.
+    pub network: bool,
     /// The boot id of the Linux that loaded it.
     pub boot: String,
 }
@@ -234,6 +236,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         cards,
         reach,
         watchdogs,
+        network: archive::find(&initramfs_bytes, "bin/raise-net").is_some(),
         boot: boot()?,
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;

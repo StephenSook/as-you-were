@@ -13,7 +13,7 @@ check() { # check <what> <wanted> <got>: two empty answers are no agreement
 }
 kernel() { cat /sys/kernel/kexec_crash_loaded; }
 arm=(./raise arm --image second.img)
-good() { "${arm[@]}" > /dev/null || { echo 'the usual load failed'; exit 1; }; }
+good() { "${arm[@]}" > good || { echo 'the usual load failed:'; cat good; exit 1; }; }
 calm() { # that card may not write any more
   local card
   for card in /sys/bus/pci/devices/*; do
@@ -67,6 +67,15 @@ echo 1 > /sys/devices/system/cpu/cpu1/online
 check 'and when it comes back' 0 $?
 lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
 check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
+
+echo '== an image that can put the network back, and one that cannot'
+check 'without the program a note says so' 1 "$(./raise loaded | grep -c '^note: the image has no bin/raise-net')"
+mkdir -p with/bin
+echo '#!/bin/sh' > with/bin/raise-net
+{ cat second.img; (cd with && find . -mindepth 1 | cpio -o -H newc --quiet); } > with.img
+./raise arm --image with.img > said
+check 'with it there is no such note' '0 0' "$? $(grep -c raise-net said)"
+good
 
 echo '== a load that is no longer ours, although the kernel says that one is there'
 kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
@@ -182,7 +191,7 @@ sysctl -q kernel.panic_on_oops=1
 # The last case: only a restart gives the kernel the place back.
 ./raise disarm
 echo $((256 << 20)) > /sys/kernel/kexec_crash_size
-refused 'with a smaller place than was asked for' 0 '256 MiB, and 512 MiB were asked for' "${arm[@]}"
+refused 'with a smaller place than was asked for' 0 '256 MiB, and 976 MiB were asked for' "${arm[@]}"
 
 echo "loads: $passed ok, $failed failed"
 [ "$failed" = 0 ]

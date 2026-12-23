@@ -102,7 +102,8 @@ else
   want=$(((region + keep) * 1024 + second + 2048 - 512))
   need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"
 fi
-least=$((384 + 16 * keep))
+# 576 of them for virtax's network: its tables have their full size however few machines there are.
+least=$((960 + 16 * keep))
 need 'second Linux' "$second MiB (at least $least MiB beside a kept disk of $keep GiB)" test "$second" -ge "$least"
 
 if [ "$strict" = 1 ]; then

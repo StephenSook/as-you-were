@@ -141,6 +141,9 @@ fn notes(record: &load::Record) {
         let why = processor::rate().err().unwrap_or("its own words for the processor leave no room for ours".into());
         println!("note: after a crash the clocks of machines run a little too fast or too slow: {why}");
     }
+    if !record.network {
+        println!("note: the image has no bin/raise-net, so after a crash machines come back without their network");
+    }
     for note in record.reach.iter().chain(&server::notes()) {
         println!("note: {note}");
     }

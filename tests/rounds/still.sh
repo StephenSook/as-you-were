@@ -124,14 +124,14 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
+  server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
     first-leave-cards first-move-root raise-measure-again | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
-  on "bash /root/still/tree/raise/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
+  on "bash /root/still/tree/raise/install/install.sh --region $region --keep 1 --second 976" > "$out/install.txt"
   # What this test loads has to be the only thing that uses the module and the kept memory.
   on 'bash /root/still/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
