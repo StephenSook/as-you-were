@@ -1,0 +1,815 @@
+//! A machine with a Linux of its own, at work on its memory, its disk, its
+//! connection, its serial port and vsock, goes on in a new vmm and on a new
+//! storage server although both ended without a word, at any moment. It is
+//! looked at from outside, and what it says of itself is worked out again.
+//! `tests/rounds/monitor.sh` runs these with all they need.
+#![cfg(target_arch = "x86_64")]
+#![allow(clippy::unwrap_used)]
+
+#[path = "kept/crash.rs"]
+mod crash;
+#[path = "kept/far.rs"]
+mod far;
+#[path = "kept/storage.rs"]
+mod storage;
+#[path = "kept/vmm.rs"]
+mod vmm;
+
+use std::os::unix::fs::FileExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use prost::Message;
+use virtax_machine::proto as machine;
+use virtax_vmm::keep::record::{Record, newest};
+use virtax_vmm::keep::{After, load};
+use virtax_vmm::proto::{kept, saved};
+use virtax_vmm::*;
+
+use far::{Says, Seen};
+use storage::{Cluster, Storage};
+use vmm::Vmm;
+
+const MEMORY: u64 = 512 << 20;
+const DRIVER_OK: u32 = 4;
+const FEATURES_OK: u32 = 8;
+/// What is typed counts up to this and begins again, as the guest knows.
+const TYPED: u64 = 251;
+/// How long a machine that goes on may take to say so, and a disk that is
+/// there to answer.
+const PATIENCE: Duration = Duration::from_secs(8);
+
+fn wanted(name: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"))
+}
+
+fn number(name: &str, otherwise: u64) -> u64 {
+    std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"))
+}
+
+fn random() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    std::hash::RandomState::new().build_hasher().finish()
+}
+
+/// Says a line of what came out, also in the file that is counted from.
+fn result(line: &str) {
+    use std::io::Write;
+    println!("round: {line}");
+    if let Ok(file) = std::env::var("VIRTAX_TRY_RESULTS") {
+        let file = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(file);
+        writeln!(file.unwrap(), "{line}").unwrap();
+    }
+}
+
+async fn until(limit: Duration, mut what: impl FnMut() -> bool) -> bool {
+    let since = Instant::now();
+    while !what() {
+        if since.elapsed() > limit {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    true
+}
+
+/// What a control gives the new vmm instead of what was kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Control {
+    None,
+    /// The storage server's table marks no request: what is open is what the
+    /// used ring's index says.
+    IndexAlone,
+    /// The devices as they were before the disk's driver took its features.
+    BeforeFeatures,
+    /// The devices as they were before the disk's driver started it.
+    BeforeStart,
+}
+
+/// Every record of the devices that could be seen from the start on.
+#[derive(Default)]
+struct Before {
+    each: Arc<Mutex<Vec<kept::Devices>>>,
+}
+
+impl Before {
+    fn watch(record: PathBuf) -> Self {
+        let each: Arc<Mutex<Vec<kept::Devices>>> = Arc::default();
+        let seen = Arc::downgrade(&each);
+        std::thread::spawn(move || {
+            let mut last = 0;
+            while let Some(each) = seen.upgrade() {
+                if let Ok(Some((number, body))) = newest(&record)
+                    && number != last
+                {
+                    last = number;
+                    each.lock()
+                        .unwrap()
+                        .push(kept::Devices::decode(&body[..]).unwrap());
+                }
+            }
+        });
+        Self { each }
+    }
+
+    /// The last of them in which the disk was not yet as far as `status`.
+    fn last_without(&self, status: u32) -> kept::Devices {
+        let each = self.each.lock().unwrap();
+        let without = |devices: &&kept::Devices| {
+            disk(&devices.devices)
+                .and_then(|disk| disk.transport.as_ref())
+                .is_some_and(|transport| transport.status & status == 0 && transport.status != 0)
+        };
+        let found = each.iter().rev().find(without);
+        found.expect("the disk was seen on its way").clone()
+    }
+}
+
+fn disk(devices: &[saved::Device]) -> Option<&saved::Device> {
+    devices
+        .iter()
+        .find(|device| device.kind() == saved::Kind::Block)
+}
+
+/// The requests of the disk that were open when all ended.
+struct Open {
+    /// As the storage server marked them, and what it had not taken yet.
+    marked: usize,
+    waiting: u16,
+    /// Whether the used ring's index names other ones.
+    differs: bool,
+}
+
+/// Reads the disk's rings in the machine's memory and the storage server's
+/// table (the layout of both is virtio's and vhost-user's).
+fn open(keep: &Path) -> Open {
+    let (_, body) = newest(&keep.join("devices")).unwrap().unwrap();
+    let devices = kept::Devices::decode(&body[..]).unwrap();
+    let table = devices.disks[0]
+        .table
+        .as_ref()
+        .expect("the disk has a table");
+    let marks = std::fs::read(&table.file).unwrap();
+    let memory = std::fs::File::open(keep.join("memory")).unwrap();
+    let read = |at: u64, length: usize| {
+        let mut bytes = vec![0; length];
+        memory.read_exact_at(&mut bytes, at).unwrap();
+        bytes
+    };
+    let half = |bytes: &[u8], at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+    let row = (16 + 16 * table.size as usize).next_multiple_of(64);
+    let mut open = Open {
+        marked: 0,
+        waiting: 0,
+        differs: false,
+    };
+    let transport = disk(&devices.devices).unwrap().transport.as_ref().unwrap();
+    for (index, queue) in transport.queues.iter().enumerate() {
+        if !queue.enabled {
+            continue;
+        }
+        let size = u16::try_from(queue.size).unwrap();
+        let avail = read(queue.avail, 4 + 2 * usize::from(size));
+        let used = half(&read(queue.used, 4), 2);
+        let head = |at: u16| half(&avail, 4 + 2 * usize::from(at % size));
+        let mut marked: Vec<u16> = (0..size)
+            .filter(|head| marks[index * row + 16 + 16 * usize::from(*head)] == 1)
+            .collect();
+        let taken = used.wrapping_add(u16::try_from(marked.len()).unwrap());
+        let mut by_index: Vec<u16> = (0..taken.wrapping_sub(used))
+            .map(|at| head(used.wrapping_add(at)))
+            .collect();
+        marked.sort_unstable();
+        by_index.sort_unstable();
+        open.marked += marked.len();
+        open.waiting += half(&avail, 2).wrapping_sub(taken);
+        open.differs |= marked != by_index;
+    }
+    open
+}
+
+/// Takes the marks out of the storage server's table.
+fn unmark(keep: &Path) {
+    let (_, body) = newest(&keep.join("devices")).unwrap().unwrap();
+    let devices = kept::Devices::decode(&body[..]).unwrap();
+    let table = devices.disks[0].table.as_ref().unwrap();
+    let row = (16 + 16 * u64::from(table.size)).next_multiple_of(64);
+    let file = std::fs::File::options()
+        .write(true)
+        .open(&table.file)
+        .unwrap();
+    for queue in 0..u64::from(table.queues) {
+        for head in 0..u64::from(table.size) {
+            file.write_all_at(&[0], queue * row + 16 + 16 * head)
+                .unwrap();
+        }
+    }
+}
+
+/// One machine through as many vmms and storage servers as end under it.
+struct Round {
+    directory: tempfile::TempDir,
+    keep: PathBuf,
+    cluster: Arc<Mutex<Cluster>>,
+    storage: Option<Storage>,
+    vmm: Option<Vmm>,
+    msrs: Vec<u32>,
+    seen: Arc<Seen>,
+    before: Option<Before>,
+    /// What the machine said of itself when it was up.
+    first: Says,
+    typed: u64,
+    ends: u64,
+    /// Whether the used ring's index named other requests than were open at
+    /// the last end.
+    differs: bool,
+    console: Vec<Arc<Mutex<Vec<u8>>>>,
+}
+
+/// What came of an end.
+struct Went {
+    /// From the end to the machine's next word, and to its disk's next answer.
+    word: Duration,
+    answer: Duration,
+}
+
+impl Round {
+    fn tables(directory: &Path) -> PathBuf {
+        directory.join("keep/storage")
+    }
+
+    async fn start(cpus: u32) -> Self {
+        let directory = tempfile::tempdir().unwrap();
+        let at = directory.path();
+        let keep = at.join("keep/machines/worker");
+        let cluster = Arc::default();
+        let storage = Storage::start(at, &Self::tables(at), &cluster, false).await;
+        let init = at.join("from/init");
+        std::fs::create_dir_all(&init).unwrap();
+        std::fs::create_dir_all(at.join("from/services")).unwrap();
+        std::fs::copy(wanted("VIRTAX_TRY_GUEST"), init.join("root")).unwrap();
+        let address = wanted("VIRTAX_TRY_ADDRESS");
+        let (port, seen) = far::listen(&address);
+        let machines = wanted("VIRTAX_TRY_MACHINES");
+        let mut vmm = Vmm::of(&vmm::program(), &at.join("keep"), &storage.blocks, &[]).await;
+        vmm.keep(&keep, None).await.unwrap();
+        let before = Before::watch(keep.join("devices"));
+        let command_line = format!(
+            "console=ttyS0 panic=-1 root=/dev/pmem0 rootfstype=erofs rootflags=dax ro init=/init/root ip={machines}::{address}:255.255.255.0::eth0:off -- {address} {port} {} {}",
+            number("VIRTAX_TRY_DISK_THREADS", 24),
+            number("VIRTAX_TRY_PAUSE_US", 400),
+        );
+        let taken = vmm
+            .orders
+            .take(TakeRequest {
+                machine: Some(machine::Machine {
+                    id: "worker".into(),
+                    cpus,
+                    memory: MEMORY,
+                    most: Some(machine::Most {
+                        cpus: cpus + 2,
+                        memory: MEMORY * 2,
+                    }),
+                    blocks: vec![machine::Block {
+                        name: storage::VOLUME.into(),
+                        volume: storage::VOLUME.into(),
+                    }],
+                    boot: Some(machine::Boot {
+                        by: machine::boot::By::Kernel.into(),
+                        block: storage::VOLUME.into(),
+                    }),
+                    nets: vec![machine::Net {
+                        name: "eth0".into(),
+                        address: machines.clone(),
+                    }],
+                }),
+                fittings: Some(Fittings {
+                    boot: Some(fittings::Boot::Kernel(KernelBoot {
+                        kernel: wanted("VIRTAX_TRY_KERNEL"),
+                        command_line,
+                        initramfs: None,
+                    })),
+                    taps: vec![Tap {
+                        net: "eth0".into(),
+                        tap: wanted("VIRTAX_TRY_TAP"),
+                        largest: None,
+                    }],
+                    assets: Some(Assets {
+                        from: vec![at.join("from").display().to_string()],
+                    }),
+                    ..Default::default()
+                }),
+            })
+            .await;
+        taken.expect("the vmm takes the machine");
+        let started = vmm.orders.start(StartRequest::default()).await;
+        started.expect("the machine starts");
+        let up = until(Duration::from_secs(60), || {
+            seen.says().number("writes") > 100
+        })
+        .await;
+        let msrs = vmm.msrs().await;
+        let round = Self {
+            keep,
+            cluster,
+            storage: Some(storage),
+            console: vec![vmm.written.clone()],
+            vmm: Some(vmm),
+            msrs,
+            first: seen.says(),
+            seen,
+            before: Some(before),
+            typed: 0,
+            ends: 0,
+            differs: false,
+            directory,
+        };
+        assert!(up, "the machine comes up:\n{}", round.said());
+        round.call();
+        round
+    }
+
+    fn vmm(&self) -> &Vmm {
+        self.vmm.as_ref().expect("a vmm runs")
+    }
+
+    fn said(&self) -> String {
+        let said = self.console.iter().map(|said| said.lock().unwrap().clone());
+        String::from_utf8_lossy(&said.collect::<Vec<_>>().concat()).into_owned()
+    }
+
+    /// Calls the machine through vsock, and holds on.
+    fn call(&self) {
+        let mut orders = self.vmm().orders.clone();
+        tokio::spawn(async move {
+            let request = CallRequest {
+                method: "/virtax.init.Init/Which".into(),
+                said: Some(Characters::default()),
+            };
+            let _ = orders.call(tokio_stream::iter([request])).await;
+        });
+    }
+
+    /// Lets the machine work for `time`, and types meanwhile.
+    async fn work(&mut self, time: Duration) {
+        let since = Instant::now();
+        while since.elapsed() < time {
+            if self.typed < self.seen.says().number("typed") + 40 {
+                let bytes = (self.typed..self.typed + 8).map(|at| (at % TYPED) as u8);
+                self.vmm().type_in(bytes.collect()).await;
+                self.typed += 8;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    }
+
+    /// How many of the bytes typed the serial port had taken, as far as it
+    /// still knows: the last that waits in it, or whose reader was cut off.
+    fn taken(&self, exits: &[kept::Exit]) -> u64 {
+        let (_, body) = newest(&self.keep.join("serial")).unwrap().unwrap();
+        let port = kept::SerialPort::decode(&body[..]).unwrap();
+        let owed = port.answered.iter().find(|access| {
+            let exit = &exits[access.processor as usize];
+            access.port && !access.write && access.place == 0x3f8 && exit.open
+        });
+        let waiting = port.serial.unwrap().in_buffer;
+        let last = waiting
+            .last()
+            .or_else(|| owed.and_then(|access| access.value.last()));
+        last.map_or(0, |last| {
+            let from = self.typed.saturating_sub(TYPED);
+            (from..=self.typed)
+                .rev()
+                .find(|taken| *taken > 0 && (taken - 1) % TYPED == u64::from(*last))
+                .expect("what waits was typed")
+        })
+    }
+
+    /// Ends the vmm and the storage server where they are, and has new ones
+    /// go on, the storage server's `held` later.
+    async fn end(&mut self, control: Control, held: Duration) -> Result<Went, String> {
+        self.ends += 1;
+        let storage = self.storage.take().expect("a storage server runs");
+        let vmm = self.vmm.take().expect("a vmm runs");
+        // Requests are open only when the storage server ends no later.
+        let order = match control {
+            Control::IndexAlone => "storage first",
+            _ => ["storage first", "vmm first", "both at once"][random() as usize % 3],
+        };
+        let ended = Instant::now();
+        if order == "storage first" {
+            storage.freeze();
+        }
+        let frozen = std::thread::scope(|both| {
+            if order == "both at once" {
+                both.spawn(|| storage.freeze());
+            }
+            vmm.freeze()
+        });
+        if order == "vmm first" {
+            storage.freeze();
+        }
+        let left = frozen.end(&self.msrs);
+        drop(storage);
+        drop(vmm);
+        // What it had sent is here by now.
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let before = self.seen.says();
+        let open = open(&self.keep);
+        self.differs = open.differs;
+        let taken = self.taken(&left.exits);
+        let owed = left
+            .exits
+            .iter()
+            .filter(|exit| matches!(exit.reason & 0xffff, 2 | 6))
+            .count();
+        result(&format!(
+            "end {} {order}, {} marked, {} waiting, differs {}, {owed} processors in an access, {} typed and {taken} known",
+            self.ends, open.marked, open.waiting, open.differs, self.typed,
+        ));
+        let old = self.before.take();
+        let instead = |status| old.as_ref().map(|old| old.last_without(status));
+        let devices = match control {
+            Control::BeforeFeatures => instead(FEATURES_OK),
+            Control::BeforeStart => instead(DRIVER_OK),
+            Control::IndexAlone => {
+                unmark(&self.keep);
+                None
+            }
+            Control::None => None,
+        };
+        if let Some(devices) = devices {
+            let (mut record, _) = Record::open(&self.keep.join("devices")).unwrap();
+            assert!(record.put(&devices.encode_to_vec()));
+        }
+        let at = self.directory.path().to_owned();
+        let (tables, cluster) = (Self::tables(&at), self.cluster.clone());
+        let blocks = at.join("blocks.sock");
+        let next = tokio::spawn(async move {
+            tokio::time::sleep(held).await;
+            Storage::start(&at, &tables, &cluster, true).await
+        });
+        let mut read = load(&self.keep, After::Vmm).map_err(|why| format!("refused: {why}"))?;
+        let present = read.state.present.clone();
+        read.state.processors = left
+            .processors
+            .into_iter()
+            .zip(0u32..)
+            .filter(|(_, id)| present.contains(id))
+            .map(|(processor, _)| processor)
+            .collect();
+        read.state.chips = Some(left.chips);
+        let mut vmm = Vmm::of(
+            &vmm::program(),
+            &self.directory.path().join("keep"),
+            &blocks,
+            &[],
+        )
+        .await;
+        self.console.push(vmm.written.clone());
+        vmm.keep(&self.keep, Some(left.exits)).await?;
+        let refused = |status: tonic::Status| format!("refused: {}", status.message());
+        vmm.orders.prepare(read.prepare).await.map_err(refused)?;
+        let restore = RestoreRequest {
+            state: virtax_vmm::saved::encode(&read.state),
+            paused: Some(read.paused),
+        };
+        vmm.orders.restore(restore).await.map_err(refused)?;
+        self.vmm = Some(vmm);
+        let seen = self.seen.clone();
+        let after = |says: Says| {
+            let (seen, at) = (seen.clone(), says.number("at_us"));
+            async move { until(PATIENCE, || seen.says().number("at_us") > at).await }
+        };
+        if !after(before).await {
+            return Err("the machine says no more".to_owned());
+        }
+        let word = ended.elapsed();
+        // The word may be from before the end, the next one is not. What
+        // the disk had answered until then lets each thread go on once.
+        let first = seen.says();
+        if !after(first).await {
+            return Err("the machine says one word and no more".to_owned());
+        }
+        let done = |says: &Says| says.number("writes") + says.number("reads");
+        let enough = if held.is_zero() {
+            done(&seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24)
+        } else {
+            // Words from before the end can come late, more than one of them.
+            // Half way nothing old is left, and nobody can have answered yet.
+            tokio::time::sleep_until((ended + held / 2).into()).await;
+            done(&seen.says())
+        };
+        if !until(held + PATIENCE, || done(&seen.says()) > enough).await {
+            return Err("the disk answers no more".to_owned());
+        }
+        let answer = ended.elapsed();
+        self.storage = Some(next.await.unwrap());
+        // What is typed next is what the machine lacks: bytes that the vmm
+        // had not put into the port yet are gone, and none of the others.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let given = self.seen.says().number("typed");
+        if given < taken || given > self.typed {
+            return Err(format!("the machine was given {given} of {taken} bytes"));
+        }
+        self.typed = given;
+        self.call();
+        Ok(Went { word, answer })
+    }
+
+    /// Has the machine read all it has again, and works out what it says.
+    async fn check(&self) -> Result<(), String> {
+        self.seen.ask();
+        let checked = || self.seen.checked.lock().unwrap().clone();
+        if !until(Duration::from_secs(30), || checked().is_some()).await {
+            return Err("the machine does not answer the check".to_owned());
+        }
+        let says = checked().unwrap();
+        let slots = number("VIRTAX_TRY_DISK_THREADS", 24) * 64;
+        let chain = std::process::Command::new(wanted("VIRTAX_TRY_GUEST"))
+            .args(["chain", says.text("steps")])
+            .output()
+            .unwrap();
+        let chain = String::from_utf8(chain.stdout).unwrap();
+        let is = |name: &str| (name.to_owned(), says.text(name).to_owned());
+        let mut wrong = Vec::new();
+        for (name, right) in [
+            ("me", self.first.text("me").to_owned()),
+            ("checked", slots.to_string()),
+            ("chain", chain.trim().to_owned()),
+            ("calls", (self.ends + 1).to_string()),
+            ("calls_ended", self.ends.to_string()),
+        ]
+        .into_iter()
+        .chain(
+            [
+                "still",
+                "bad_blocks",
+                "disk_errors",
+                "bad_memory",
+                "bad_frames",
+                "bad_typed",
+            ]
+            .map(|name| (name, "0".to_owned())),
+        ) {
+            let (name, is) = is(name);
+            if is != right {
+                wrong.push(format!("{name} is {is} and not {right}"));
+            }
+        }
+        for (name, count, right) in [
+            ("connections", &self.seen.connections, 1),
+            ("frames of the machine that are wrong", &self.seen.wrong, 0),
+        ] {
+            let count = count.load(Ordering::Relaxed);
+            if count != right {
+                wrong.push(format!("{name}: {count}"));
+            }
+        }
+        let said = self.said();
+        let bad = [
+            "guest: DISK",
+            "guest: NET",
+            "guest: SERIAL",
+            "guest: NO",
+            "guest: VSOCK",
+        ];
+        let kernel = [
+            "I/O error",
+            "is not a head",
+            "BUG:",
+            "WARNING:",
+            "Oops",
+            "Kernel panic",
+            "rcu: INFO",
+        ];
+        for word in bad.iter().chain(&kernel) {
+            if let Some(line) = said.lines().find(|line| line.contains(word)) {
+                wrong.push(format!("it says: {}", line.trim()));
+            }
+        }
+        match wrong.is_empty() {
+            true => Ok(()),
+            false => Err(wrong.join("; ")),
+        }
+    }
+}
+
+/// A machine that is started, ended and gone on with `ends` times, and then
+/// checked.
+async fn round(ends: u64, control: Control, held: Duration) -> Result<Vec<Went>, String> {
+    let mut round = Round::start(2).await;
+    go(&mut round, ends, control, held).await
+}
+
+async fn go(
+    round: &mut Round,
+    ends: u64,
+    control: Control,
+    held: Duration,
+) -> Result<Vec<Went>, String> {
+    let mut went = Vec::new();
+    for _ in 0..ends {
+        round
+            .work(Duration::from_millis(200 + random() % 1500))
+            .await;
+        went.push(round.end(control, held).await?);
+    }
+    round.work(Duration::from_millis(300)).await;
+    let checked = round.check().await;
+    if checked.is_err() && control == Control::None {
+        println!("{}", round.said());
+    }
+    checked.map(|()| went)
+}
+
+/// Whatever moment both end at, the machine has lost nothing and made
+/// nothing twice.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end() {
+    let (rounds, ends) = (number("VIRTAX_TRY_ROUNDS", 5), number("VIRTAX_TRY_ENDS", 3));
+    let mut wrong = 0;
+    for at in 0..rounds {
+        let went = round(ends, Control::None, Duration::ZERO).await;
+        match went {
+            Ok(went) => {
+                for Went { word, answer } in went {
+                    result(&format!(
+                        "went on after {} ms, its disk after {} ms",
+                        word.as_millis(),
+                        answer.as_millis()
+                    ));
+                }
+                result(&format!("round {at} right"));
+            }
+            Err(why) => {
+                wrong += 1;
+                result(&format!("round {at} WRONG: {why}"));
+            }
+        }
+    }
+    assert_eq!(wrong, 0, "of {rounds} rounds");
+}
+
+/// The same checks find each machine that goes on from less than is kept.
+/// The index alone names the right requests when they were answered in the
+/// order they came: such an end says nothing, and is made again.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn the_checks_find_a_machine_that_goes_on_from_less() {
+    let rounds = number("VIRTAX_TRY_CONTROLS", 3);
+    for control in [
+        Control::BeforeFeatures,
+        Control::BeforeStart,
+        Control::IndexAlone,
+    ] {
+        let (mut said, mut tries) = (0, 0);
+        while said < rounds {
+            tries += 1;
+            assert!(tries < 20 + 10 * rounds, "{control:?}: the index was right");
+            let mut round = Round::start(2).await;
+            let went = go(&mut round, 1, control, Duration::ZERO).await;
+            let less = control != Control::IndexAlone || round.differs;
+            match went {
+                Ok(_) if !less => continue,
+                Ok(_) => result(&format!("control {control:?} {said} RIGHT")),
+                Err(why) => result(&format!("control {control:?} {said} wrong: {why}")),
+            }
+            said += 1;
+        }
+    }
+    let lines = std::fs::read_to_string(wanted("VIRTAX_TRY_RESULTS")).unwrap();
+    let passed = |line: &&str| line.starts_with("control ") && line.ends_with(" RIGHT");
+    assert_eq!(
+        lines.lines().find(passed),
+        None,
+        "a control went on rightly"
+    );
+}
+
+/// The machine runs on while its storage server is not there, and its disk
+/// answers when it is.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_does_not_wait_for_its_storage_server() {
+    let held = Duration::from_secs(5);
+    let mut round = Round::start(2).await;
+    let went = go(&mut round, 1, Control::None, held).await.unwrap();
+    let longest = round.seen.says().number("longest_us") / 1000;
+    let (word, answer) = (went[0].word, went[0].answer);
+    result(&format!(
+        "held back 5000 ms: went on after {} ms, its disk after {} ms, one of its requests took {longest} ms",
+        word.as_millis(),
+        answer.as_millis()
+    ));
+    assert!(word < held / 2 && answer > held && longest > 4900);
+}
+
+/// Where two states of a machine differ, by device.
+fn differences(kept: &saved::State, saved: &saved::State) -> Vec<String> {
+    let mut found = Vec::new();
+    for (kept, saved) in kept.devices.iter().zip(&saved.devices) {
+        if kept != saved {
+            found.push(format!("{}: {kept:?} and {saved:?}", saved.name));
+        }
+    }
+    let rest = |state: &saved::State| saved::State {
+        devices: Vec::new(),
+        ..state.clone()
+    };
+    if rest(kept) != rest(saved) || kept.devices.len() != saved.devices.len() {
+        found.push(format!("{:?} and {:?}", rest(kept), rest(saved)));
+    }
+    found
+}
+
+/// What is kept of a machine at every moment is what its vmm says of it when
+/// it is stopped and asked, without what only KVM and the rings know.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn what_is_kept_is_what_a_save_gives() {
+    let mut round = Round::start(2).await;
+    let more = round.directory.path().join("more");
+    std::fs::File::create(&more)
+        .and_then(|file| file.set_len(64 << 20))
+        .unwrap();
+    let mut different = Vec::new();
+    for step in [
+        "at work",
+        "with a disk more",
+        "without it",
+        "with more memory",
+        "with a processor more",
+        "with less memory",
+        "at work again",
+    ] {
+        let mut orders = round.vmm().orders.clone();
+        let resize = |cpus, memory| ResizeRequest { cpus, memory };
+        match step {
+            "with a disk more" => {
+                let block = Some(machine::Block {
+                    name: "more".into(),
+                    volume: "more".into(),
+                });
+                let file = Some(more.display().to_string());
+                let plug = Some(plug_request::Plug::Block(PlugBlock { block, file }));
+                orders.plug(PlugRequest { plug }).await.map(drop)
+            }
+            "without it" => {
+                let unplug = Some(unplug_request::Unplug::Block("more".into()));
+                orders.unplug(UnplugRequest { unplug }).await.map(drop)
+            }
+            "with more memory" => {
+                let more = orders.resize(resize(None, Some(MEMORY + (256 << 20))));
+                more.await.map(drop)
+            }
+            "with a processor more" => orders.resize(resize(Some(3), None)).await.map(drop),
+            "with less memory" => orders.resize(resize(None, Some(MEMORY))).await.map(drop),
+            _ => Ok(()),
+        }
+        .unwrap_or_else(|status| panic!("{step}: {}", status.message()));
+        round.work(Duration::from_millis(700)).await;
+        orders.pause(PauseRequest {}).await.unwrap();
+        let kept = load(&round.keep, After::Vmm).expect("the machine could go on");
+        let saved = orders.save(SaveRequest {}).await.unwrap().into_inner();
+        let mut saved = virtax_vmm::saved::decode(&saved.bytes).unwrap();
+        orders.resume(ResumeRequest {}).await.unwrap();
+        saved.processors.clear();
+        saved.chips = None;
+        let queues = |device: &mut saved::Device| {
+            let transport = device.transport.as_mut();
+            transport.map_or(Vec::new(), |transport| {
+                std::mem::take(&mut transport.queues)
+            })
+        };
+        let mut started = 0;
+        let mut kept = kept.state;
+        for (kept, saved) in kept.devices.iter_mut().zip(&mut saved.devices) {
+            let (of_kept, mut of_saved) = (queues(kept), queues(saved));
+            for queue in &mut of_saved {
+                started += usize::from(queue.position.take().is_some());
+            }
+            assert_eq!(of_kept, of_saved, "{step}: the queues of {}", saved.name);
+        }
+        let differs = differences(&kept, &saved);
+        result(&format!(
+            "kept is what is saved {step}: {} of {} devices, {started} queues at work",
+            saved.devices.len() - differs.len().min(saved.devices.len()),
+            saved.devices.len(),
+        ));
+        different.extend(
+            differs
+                .into_iter()
+                .map(|differs| format!("{step}: {differs}")),
+        );
+    }
+    round.work(Duration::from_millis(300)).await;
+    round.check().await.unwrap();
+    assert!(different.is_empty(), "{}", different.join("\n"));
+}

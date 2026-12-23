@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,6 +17,8 @@ use virtax_program::failure;
 
 use crate::assets::{SeenName, Shown, Ungained, Unmade, Unseen, Within};
 use crate::fitting::{Fittings, Largest, Mismatch, Saved, Tap, TapName};
+use crate::keep::Keep;
+use crate::proto::kept::{self, Exit, keeping_server};
 use crate::proto::{self, vmm_server};
 use crate::storage::Storage;
 use crate::vm::bus::lock;
@@ -40,6 +42,219 @@ struct Held {
     /// The machine ended itself and its disks are being let go: it is not
     /// yet stopped, and nothing more may be done with it until it is.
     ending: bool,
+    kept: Option<Keeping>,
+}
+
+/// Where a machine is kept while it runs.
+struct Keeping {
+    directory: PathBuf,
+    /// The machine runs also when it cannot be kept.
+    or_unprotected: bool,
+    /// Why it is not kept in the run it is in.
+    lack: Option<String>,
+    /// How its processors left KVM last, until it has come back.
+    back: Option<Vec<Exit>>,
+    /// The fittings as they were asked for.
+    fittings: proto::Fittings,
+    /// The file of the assets it sees.
+    seen: Option<proto::Seen>,
+    /// Its state was handed out, and it has not run since.
+    handed_out: bool,
+    /// This vmm took it up from the one before.
+    came_back: bool,
+    /// What is kept of the run it is in.
+    keep: Option<Arc<Keep>>,
+}
+
+impl Keeping {
+    fn new(asked: kept::KeepRequest, fittings: proto::Fittings) -> Self {
+        Self {
+            directory: asked.directory.into(),
+            or_unprotected: asked.or_unprotected,
+            lack: None,
+            back: asked.back.map(|back| back.exits),
+            fittings,
+            seen: None,
+            handed_out: false,
+            came_back: false,
+            keep: None,
+        }
+    }
+
+    /// Has the machine's kernel and the assets it sees beside what `keep`
+    /// keeps of it. One that cannot be there stays where it is, and the
+    /// machine is not protected: what is there, and why not all.
+    fn keep_assets(
+        &mut self,
+        keep: &Keep,
+        seen: Option<(SeenName, PathBuf)>,
+    ) -> (Vec<kept::Asset>, Option<String>) {
+        let (mut assets, mut lack) = (Vec::new(), None);
+        let mut beside =
+            |file: &mut String, name: Option<&SeenName>| match crate::keep::assets::keep(
+                keep.directory(),
+                Path::new(file),
+                name,
+            ) {
+                Ok(asset) => {
+                    file.clone_from(&asset.file);
+                    assets.push(asset);
+                }
+                Err(error) => lack = Some(format!("{error:#}")),
+            };
+        if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.fittings.boot {
+            beside(&mut boot.kernel, None);
+            if let Some(initramfs) = &mut boot.initramfs {
+                beside(initramfs, None);
+            }
+        }
+        self.seen = seen.map(|(name, file)| {
+            let mut file = file.display().to_string();
+            beside(&mut file, Some(&name));
+            proto::Seen {
+                assets: name.to_string(),
+                file,
+            }
+        });
+        (assets, lack)
+    }
+
+    /// What `machine` is to be started with again.
+    fn order(&self, machine: &Machine, fittings: &Fittings) -> proto::PrepareRequest {
+        proto::PrepareRequest {
+            machine: Some(machine.clone().into()),
+            fittings: Some(proto::Fittings {
+                state: None,
+                seen: self.seen.clone(),
+                taps: fittings
+                    .taps
+                    .iter()
+                    .map(|(net, tap)| proto::Tap {
+                        net: net.to_string(),
+                        tap: tap.tap.as_str().to_owned(),
+                        largest: Some(u32::from(tap.largest.bytes())),
+                    })
+                    .collect(),
+                files: fittings
+                    .files
+                    .iter()
+                    .map(|(block, file)| proto::File {
+                        block: block.to_string(),
+                        file: file.to_string(),
+                    })
+                    .collect(),
+                ..self.fittings.clone()
+            }),
+            built: None,
+        }
+    }
+}
+
+impl Held {
+    /// Begins to keep the run the machine is started for, if it is kept.
+    fn begin_keeping(&mut self, cache: &Path) -> anyhow::Result<Option<Arc<Keep>>> {
+        let Some(kept) = &mut self.kept else {
+            return Ok(None);
+        };
+        anyhow::ensure!(
+            kept.back.is_none(),
+            "a machine that comes back is prepared and restored, not started"
+        );
+        let memory = match self.fittings.memory {
+            Some(_) => None,
+            None => {
+                let shape = Shape::of_machine(&self.machine)?;
+                Some(shape.size + shape.room.memory)
+            }
+        };
+        let seen = match &mut self.assets {
+            Some(shown) => Some(shown.seen(cache)?),
+            None => None,
+        };
+        kept.handed_out = false;
+        kept.seen = None;
+        kept.lack = None;
+        let order = kept.order(&self.machine, &self.fittings);
+        let keep = match Keep::begin(&kept.directory, order, memory) {
+            Ok(keep) => Arc::new(keep),
+            Err(error) => {
+                let why = format!("{error:#}");
+                if !kept.or_unprotected {
+                    return Err(NotKept(why).into());
+                }
+                tracing::warn!(why, "the machine is not protected");
+                kept.lack = Some(why);
+                return Ok(None);
+            }
+        };
+        let (assets, lack) = kept.keep_assets(&keep, seen);
+        keep.assets(kept.order(&self.machine, &self.fittings), assets, lack);
+        kept.keep = Some(keep.clone());
+        Ok(Some(keep))
+    }
+
+    /// Takes up what the vmm before kept, for the machine to come back on it.
+    fn take_up(&mut self, exits: Vec<Exit>) -> anyhow::Result<Option<Arc<Keep>>> {
+        let Some(kept) = &mut self.kept else {
+            return Ok(None);
+        };
+        let keep = Arc::new(Keep::take_up(&kept.directory, exits)?);
+        kept.seen.clone_from(&kept.fittings.seen);
+        kept.came_back = true;
+        kept.keep = Some(keep.clone());
+        Ok(Some(keep))
+    }
+
+    /// Writes down what the machine is to be started with again, as it is.
+    fn write_order(&self) {
+        self.write_order_with(&self.machine, &self.fittings);
+    }
+
+    fn write_order_with(&self, machine: &Machine, fittings: &Fittings) {
+        let Some(kept) = &self.kept else {
+            return;
+        };
+        let Some(keep) = &kept.keep else {
+            return;
+        };
+        let phase = match self.phase {
+            Phase::Running => kept::Phase::Running,
+            Phase::Paused if kept.handed_out => kept::Phase::HandedOut,
+            Phase::Paused => kept::Phase::Paused,
+            Phase::Stopped | Phase::Hibernated => return,
+        };
+        let prepare = self.order_as_built(kept, machine, fittings);
+        keep.order(|order| {
+            order.prepare = Some(prepare);
+            order.set_phase(phase);
+        });
+    }
+
+    /// What `kept` is to be started with again, in the shape it has now.
+    fn order_as_built(
+        &self,
+        kept: &Keeping,
+        machine: &Machine,
+        fittings: &Fittings,
+    ) -> proto::PrepareRequest {
+        proto::PrepareRequest {
+            built: busy(self).built.map(|built| *built),
+            ..kept.order(machine, fittings)
+        }
+    }
+
+    /// The machine ended: nothing of it is kept any more, but the files one
+    /// that came back has nowhere else, which this vmm starts it again from.
+    fn forget_kept(&mut self) {
+        if let Some(kept) = &mut self.kept
+            && let Some(keep) = kept.keep.take()
+        {
+            keep.end();
+            if !kept.came_back {
+                crate::keep::assets::let_go(&kept.directory, &[]);
+            }
+        }
+    }
 }
 
 enum Holding {
@@ -58,6 +273,26 @@ struct Shared {
     out: mpsc::UnboundedSender<Vec<u8>>,
     runs: std::sync::atomic::AtomicU64,
     telemetry: Option<virtax_program::telemetry::VmmSink>,
+    /// How the next machine taken is kept.
+    keeping: Mutex<Option<kept::KeepRequest>>,
+    /// Where a machine is kept that nobody asked to keep.
+    keep_each: std::sync::OnceLock<PathBuf>,
+}
+
+impl Shared {
+    fn keeping(&self, machine: &Machine, fittings: proto::Fittings) -> Option<Keeping> {
+        let asked = lock(&self.keeping).take();
+        if let Some(asked) = asked {
+            return Some(Keeping::new(asked, fittings));
+        }
+        let directory = self.keep_each.get()?.join(machine.id.as_str());
+        let each = kept::KeepRequest {
+            directory: directory.display().to_string(),
+            back: None,
+            or_unprotected: true,
+        };
+        Some(Keeping::new(each, fittings))
+    }
 }
 
 #[derive(Clone)]
@@ -252,6 +487,23 @@ fn blocks_lost(lost: &[String]) -> Status {
         if lost.len() == 1 { "" } else { "s" },
         lost.join(", ")
     ))
+}
+
+/// The machine would start, but it is to be kept and cannot be.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+struct NotKept(String);
+
+fn not_started(error: &anyhow::Error) -> Status {
+    match error.downcast_ref() {
+        Some(NotKept(why)) => failure(
+            Code::FailedPrecondition,
+            why,
+            "virtax.vmm.kept.NotKept",
+            &kept::NotKept { why: why.clone() },
+        ),
+        None => cannot_start(format!("{error:#}")),
+    }
 }
 
 fn cannot_start(why: String) -> Status {
@@ -540,6 +792,12 @@ impl Orders {
         Self::with_telemetry(storage, assets, stopping, None)
     }
 
+    /// Keeps each machine in a directory of its own in `directory`, by its
+    /// id, unless it is told to keep it somewhere else.
+    pub fn keep_each_in(&self, directory: PathBuf) {
+        let _ = self.shared.keep_each.set(directory);
+    }
+
     pub fn with_telemetry(
         storage: Storage,
         assets: PathBuf,
@@ -569,6 +827,8 @@ impl Orders {
                 out,
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
+                keeping: Mutex::new(None),
+                keep_each: std::sync::OnceLock::new(),
             }),
             console,
             stopping,
@@ -632,10 +892,14 @@ impl Orders {
     pub async fn finish(&self) {
         let _ = self
             .blocking(|shared| {
-                if let Holding::Busy(held) = &mut *lock(&shared.holding)
-                    && held.vm.take().is_some()
-                {
-                    tracing::info!(machine = %held.machine.id, "the vmm ends, and its machine with it");
+                if let Holding::Busy(held) = &mut *lock(&shared.holding) {
+                    if held.vm.take().is_some() {
+                        held.forget_kept();
+                        tracing::info!(machine = %held.machine.id, "the vmm ends, and its machine with it");
+                    }
+                    if let Some(kept) = held.kept.as_ref().filter(|kept| kept.keep.is_none()) {
+                        crate::keep::assets::let_go(&kept.directory, &[]);
+                    }
                 }
                 Ok(())
             })
@@ -660,6 +924,9 @@ impl Shared {
     }
 
     fn publish(&self, holding: &Holding) {
+        if let Holding::Busy(held) = holding {
+            held.write_order();
+        }
         let current = answer(holding);
         self.changes.send_if_modified(|seen| {
             let changed = *seen != current;
@@ -688,11 +955,8 @@ impl Shared {
             .context("cannot make the machine's assets")?
             .map(|shown| shown.mapping());
         let shown_us = began.elapsed().as_micros();
-        let memory = held
-            .fittings
-            .memory
-            .clone()
-            .map_or(Backing::Plain, Backing::Module);
+        let keep = held.begin_keeping(&self.assets)?;
+        let memory = memory(held, keep.as_deref());
         let setup = Setup {
             machine: &held.machine,
             fittings: &held.fittings,
@@ -702,7 +966,11 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let start = if paused { Vm::start_paused } else { Vm::start };
+        let start = |setup: Setup<'_>, beginning: Beginning<'_>| match keep {
+            Some(keep) => Vm::start_kept(setup, beginning, paused, keep),
+            None if paused => Vm::start_paused(setup, beginning),
+            None => Vm::start(setup, beginning),
+        };
         let vm = match state {
             None => start(setup, Beginning::Boot)?,
             Some(saved) => {
@@ -737,11 +1005,12 @@ impl Shared {
             .shown(&self.assets)
             .context("cannot make the machine's assets")?
             .map(|shown| shown.mapping());
-        let memory = held
-            .fittings
-            .memory
-            .clone()
-            .map_or(Backing::Plain, Backing::Module);
+        let keep = match held.kept.as_ref().map(|kept| kept.back.clone()) {
+            None => None,
+            Some(None) => held.begin_keeping(&self.assets)?,
+            Some(Some(exits)) => held.take_up(exits)?,
+        };
+        let memory = memory(held, keep.as_deref());
         let setup = Setup {
             machine: &held.machine,
             fittings: &held.fittings,
@@ -751,7 +1020,10 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let prepared = Vm::prepare(setup, shape)?;
+        let prepared = match keep {
+            Some(keep) => Vm::prepare_kept(setup, shape, keep)?,
+            None => Vm::prepare(setup, shape)?,
+        };
         held.prepared = Some((prepared, ended));
         Ok(())
     }
@@ -788,6 +1060,9 @@ impl Shared {
         }
         match prepared.restore(&state, paused) {
             Ok(vm) => {
+                if let Some(kept) = &mut held.kept {
+                    kept.back = None;
+                }
                 self.install(held, vm, ended);
                 Ok(())
             }
@@ -902,6 +1177,9 @@ impl Shared {
                 tracing::error!(machine = %held.machine.id, %reason, "the machine crashed");
                 held.phase = Phase::Stopped;
             }
+        }
+        if held.phase == Phase::Stopped {
+            held.forget_kept();
         }
         self.publish(&holding);
         self.ended.notify_all();
@@ -1051,6 +1329,10 @@ impl vmm_server::Vmm for Orders {
         let request = request.into_inner();
         let machine = Machine::try_from(request.machine.unwrap_or_default())
             .map_err(|error| Status::invalid_argument(error.to_string()))?;
+        let asked = proto::Fittings {
+            state: None,
+            ..request.fittings.clone().unwrap_or_default()
+        };
         let fittings = Fittings::try_from(request.fittings.unwrap_or_default())
             .map_err(|error| Status::invalid_argument(error.to_string()))?;
         let assets = match taken_on(&fittings)? {
@@ -1110,6 +1392,7 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
+            let kept = shared.keeping(&machine, asked);
             let held = Held {
                 machine,
                 fittings,
@@ -1121,6 +1404,7 @@ impl vmm_server::Vmm for Orders {
                 channel: None,
                 prepared: None,
                 ending: false,
+                kept,
             };
             if let Some(sink) = &shared.telemetry {
                 sink.set_machine(Some(held.machine.id.as_str().to_owned()));
@@ -1155,8 +1439,9 @@ impl vmm_server::Vmm for Orders {
             }
             let state = held.fittings.state.take();
             if let Err(error) = shared.boot(held, state.as_ref(), paused) {
+                held.forget_kept();
                 held.fittings.state = state;
-                return Err(cannot_start(format!("{error:#}")));
+                return Err(not_started(&error));
             }
             held.phase = if paused {
                 Phase::Paused
@@ -1197,9 +1482,17 @@ impl vmm_server::Vmm for Orders {
                 let fittings = Fittings::try_from(request.fittings.clone().unwrap_or_default())
                     .map_err(|error| Status::invalid_argument(error.to_string()))?;
                 let cache = self.shared.assets.clone();
-                let shown = tokio::task::spawn_blocking(move || carried(&fittings, &taken, &cache))
-                    .await
-                    .map_err(|error| Status::internal(format!("an order failed: {error}")))??;
+                let comes_back = lock(&self.shared.keeping)
+                    .as_ref()
+                    .is_some_and(|kept| kept.back.is_some());
+                let shown = tokio::task::spawn_blocking(move || match &fittings.seen {
+                    Some(seen) if comes_back && seen.assets == taken => {
+                        Shown::open_checked(&seen.file, &taken).map_err(unshown)
+                    }
+                    _ => carried(&fittings, &taken, &cache),
+                })
+                .await
+                .map_err(|error| Status::internal(format!("an order failed: {error}")))??;
                 Some(shown)
             }
             None => None,
@@ -1222,7 +1515,7 @@ impl vmm_server::Vmm for Orders {
             if let Err(error) = shared.prepare(held, shape) {
                 *holding = Holding::Spare;
                 shared.publish(&holding);
-                return Err(cannot_start(format!("{error:#}")));
+                return Err(not_started(&error));
             }
             let reply = busy(held);
             shared.publish(&holding);
@@ -1332,6 +1625,7 @@ impl vmm_server::Vmm for Orders {
             }
             held.vm = None;
             held.phase = Phase::Stopped;
+            held.forget_kept();
             let reply = busy(held);
             shared.publish(&holding);
             Ok(Response::new(reply))
@@ -1383,6 +1677,9 @@ impl vmm_server::Vmm for Orders {
                 return Err(blocks_lost(&lost));
             }
             held.phase = Phase::Running;
+            if let Some(kept) = &mut held.kept {
+                kept.handed_out = false;
+            }
             let reply = busy(held);
             shared.publish(&holding);
             Ok(Response::new(reply))
@@ -1429,6 +1726,10 @@ impl vmm_server::Vmm for Orders {
                 steps_us = steps.join(" "),
                 "the machine's state is taken"
             );
+            if let Some(kept) = &mut held.kept {
+                kept.handed_out = true;
+                held.write_order();
+            }
             Ok(Response::new(proto::Saved { bytes }))
         })
         .await
@@ -1619,7 +1920,16 @@ impl vmm_server::Vmm for Orders {
             shown
                 .gain(std::path::Path::new(&file), &within)
                 .map_err(|error| ungained(&at, error))?;
-            shown.seen(&shared.assets).map_err(unseen)?;
+            let (name, file) = shown.seen(&shared.assets).map_err(unseen)?;
+            if let Some(kept) = &mut held.kept
+                && let Some(keep) = kept.keep.clone()
+            {
+                let (assets, lack) = kept.keep_assets(&keep, Some((name, file)));
+                if let Some(kept) = &held.kept {
+                    let order = held.order_as_built(kept, &held.machine, &held.fittings);
+                    keep.assets(order, assets, lack);
+                }
+            }
             Ok(Response::new(busy(held)))
         })
         .await
@@ -1728,6 +2038,17 @@ impl vmm_server::Vmm for Orders {
                     }
                     let file = file.map(virtax_machine::HostFile::from);
                     if let Some(vm) = running {
+                        if held.kept.is_some() {
+                            // Written before the machine has it: a block it
+                            // then does not have is left out.
+                            let (mut machine, mut fittings) =
+                                (held.machine.clone(), held.fittings.clone());
+                            machine.blocks.rest.push(block.clone());
+                            fittings
+                                .files
+                                .extend(file.clone().map(|file| (block.name.clone(), file)));
+                            held.write_order_with(&machine, &fittings);
+                        }
                         vm.plug_block(&block, file.as_ref(), &shared.storage)
                             .map_err(|error| {
                                 Status::unavailable(format!(
@@ -1756,6 +2077,13 @@ impl vmm_server::Vmm for Orders {
                         largest: Largest::USUAL,
                     };
                     if let Some(vm) = running {
+                        if held.kept.is_some() {
+                            let (mut machine, mut fittings) =
+                                (held.machine.clone(), held.fittings.clone());
+                            machine.nets.push(net.clone());
+                            fittings.taps.insert(net.name.clone(), tap.clone());
+                            held.write_order_with(&machine, &fittings);
+                        }
                         vm.plug_net(&net, &tap).map_err(|error| {
                             Status::unavailable(format!(
                                 "cannot plug the net {}: {error:#}",
@@ -1851,6 +2179,78 @@ impl vmm_server::Vmm for Orders {
             let reply = busy(held);
             shared.publish(&holding);
             Ok(Response::new(reply))
+        })
+        .await
+    }
+}
+
+/// The memory `held` runs in: what is kept of it, the host module's, or
+/// memory that is its own.
+fn memory(held: &Held, keep: Option<&Keep>) -> Backing {
+    match (keep.and_then(Keep::memory), &held.fittings.memory) {
+        (Some(file), _) => Backing::Kept(file),
+        (None, Some(name)) => Backing::Module(name.clone()),
+        (None, None) => Backing::Plain,
+    }
+}
+
+#[tonic::async_trait]
+impl keeping_server::Keeping for Orders {
+    async fn keep(
+        &self,
+        request: Request<kept::KeepRequest>,
+    ) -> Result<Response<proto::Spare>, Status> {
+        let request = request.into_inner();
+        if !Path::new(&request.directory).is_absolute() {
+            return Err(Status::invalid_argument(
+                "the directory a machine is kept in is named by its whole path",
+            ));
+        }
+        self.blocking(move |shared| {
+            let holding = lock(&shared.holding);
+            if matches!(*holding, Holding::Busy(_)) {
+                return Err(failure(
+                    Code::FailedPrecondition,
+                    "this vmm already has a machine",
+                    "virtax.vmm.Occupied",
+                    &proto::Occupied {},
+                ));
+            }
+            tracing::info!(
+                directory = request.directory,
+                back = request.back.is_some(),
+                "the next machine is kept"
+            );
+            *lock(&shared.keeping) = Some(request);
+            Ok(Response::new(spare()))
+        })
+        .await
+    }
+
+    async fn protection(
+        &self,
+        _request: Request<kept::ProtectionRequest>,
+    ) -> Result<Response<kept::Protection>, Status> {
+        self.blocking(|shared| {
+            let holding = lock(&shared.holding);
+            let Holding::Busy(held) = &*holding else {
+                return Err(unoccupied());
+            };
+            let keep = held.kept.as_ref().and_then(|kept| kept.keep.as_ref());
+            let protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
+                Some(Ok(protection)) => protection,
+                Some(Err(error)) => return Err(Status::internal(error.to_string())),
+                None => {
+                    let lack = held.kept.as_ref().and_then(|kept| kept.lack.clone());
+                    let why = lack
+                        .unwrap_or_else(|| String::from("nothing is written of it while it runs"));
+                    kept::Protection {
+                        lacks: vec![why],
+                        ..Default::default()
+                    }
+                }
+            };
+            Ok(Response::new(protection))
         })
         .await
     }
