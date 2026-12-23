@@ -588,6 +588,21 @@ pub fn is_of_this_build(root: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// What the pool volumes are opened after, in a Linux that a crash started if
+/// it is `raised`, with the local store `store`.
+pub fn after(root: &Path, raised: bool, store: &str) -> io::Result<crate::pools::After> {
+    use crate::pools::After;
+    let answers = answers(root)?;
+    let ours = |bytes: &Vec<u8>| Saved::checked(bytes).is_ok_and(|answer| answer.store == store);
+    Ok(match raised {
+        true => After::Crash {
+            disks: !answers.is_empty(),
+        },
+        false if answers.iter().any(|(_, bytes)| ours(bytes)) => After::Restart,
+        false => After::Nothing,
+    })
+}
+
 /// The bytes of each answer in `root`.
 fn answers(root: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
     let mut answers = Vec::new();
@@ -717,9 +732,11 @@ impl Keep {
         self.raised.load(Ordering::Acquire)
     }
 
-    /// What the pool volumes were when this server had them last.
-    pub fn pools(&self) -> io::Result<crate::pools::Known> {
-        pools(&self.root)
+    /// What the pool volumes were when this server had them last, and what
+    /// they are opened after.
+    pub fn pools(&self) -> io::Result<(crate::pools::Known, crate::pools::After)> {
+        let after = after(&self.root, self.raised(), self.store())?;
+        Ok((pools(&self.root)?, after))
     }
 
     /// The folder of `volume`.

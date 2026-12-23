@@ -348,6 +348,27 @@ async fn a_storage_server_that_could_not_serve_does_not_stop_the_one_that_does()
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
+/// The worker is back after the crash and nothing says any more that there was
+/// one. The storage server alone starts again, and the pool's drive is not
+/// mounted: an empty pool would be made in its place.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_storage_server_started_again_with_kept_disks_makes_no_new_pool() {
+    let (place, run) = (Place::new(), Place::run());
+    let (raised, machine) = place.after_a_crash(&run).await;
+    let worker = AtWork::at(&run, place.root.path()).await;
+    let start = Instant::now();
+    while virtax_storage::raised_file(&run.link()).exists() {
+        assert!(start.elapsed() < PATIENCE);
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    drop((raised, machine, worker));
+    let pool = place.root.path().join("pool");
+    fs::rename(&pool, place.root.path().join("gone")).unwrap();
+    let why = place.starts(&run, &KEEPS, Stdio::piped()).refused().await;
+    assert!(why.contains("is not there"), "{why}");
+    assert!(!pool.exists());
+}
+
 /// At the socket of the unit listens one that serves another store.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn only_the_storage_server_that_has_the_store_is_told_to_stop() {

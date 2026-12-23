@@ -535,6 +535,25 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
     }
 }
 
+/// What an emptied local store had before is no reason to refuse a new pool.
+#[test]
+fn only_disks_of_this_very_store_bind_a_start_to_its_pools() {
+    use crate::pools::After;
+    let server = Server::new();
+    let after = |raised, store| after(&server.root(), raised, store).unwrap();
+    assert_eq!(after(true, "store"), After::Crash { disks: false });
+    assert_eq!(after(false, "store"), After::Nothing);
+    let one = || Worker::with(volume(&[], "l1"), vec![held(1, "l1")]);
+    let kept = opens(&server.boots("a", None), one());
+    assert_eq!(after(false, "store"), After::Restart);
+    assert_eq!(after(false, "emptied since"), After::Nothing);
+    assert_eq!(after(true, "store"), After::Crash { disks: true });
+    fs::write(server.answer(), b"ayw-ans1 torn").unwrap();
+    assert_eq!(after(true, "store"), After::Crash { disks: true });
+    drops(&kept);
+    assert_eq!(after(false, "store"), After::Nothing);
+}
+
 /// Opens the disk as it was kept, as a vmm that goes on after a crash does.
 fn opens_as_kept(keep: &Keep) {
     let (volume, _) = keep.saved(&name()).unwrap().unwrap();
