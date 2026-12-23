@@ -51,6 +51,7 @@ mod deleted;
 #[cfg(test)]
 #[path = "server/durability.rs"]
 mod durability;
+#[cfg(test)]
 #[path = "server/handover.rs"]
 mod handover;
 #[path = "server/known_store.rs"]

@@ -30,7 +30,7 @@ A storage server that keeps disks locks the directory of its local store (`flock
 
 The monitor sees its disk's link end, attaches again as after every restart of the storage server, and SETs the same table. What was open is done again, and each request is answered once. The file `raised` stays until a worker opens the link of either server, so the second one, too, serves from `answer` before that.
 
-A second SIGTERM makes a storage server end at once. Nobody else may send one during the change.
+A second SIGTERM makes a storage server end at once. No other program may send one during the change.
 
 ## What the monitor does
 

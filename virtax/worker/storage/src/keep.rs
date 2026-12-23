@@ -414,6 +414,13 @@ impl Records {
     }
 }
 
+/// The vmm that had a disk last, and what a crash left open in the disk's
+/// request table.
+struct LastOf {
+    pid: i32,
+    owed: Arc<Mutex<Owed>>,
+}
+
 pub struct Keep {
     root: PathBuf,
     node: String,
@@ -433,9 +440,7 @@ pub struct Keep {
     /// The layers of disks opened from what was kept, whose places in the pool
     /// are not touched until the worker agrees that they are still ours.
     unagreed: Mutex<HashSet<LayerName>>,
-    /// What a crash left open in each disk's request table, and the vmm that
-    /// had the disk last.
-    owed: Mutex<HashMap<VolumeName, (i32, Arc<Mutex<Owed>>)>>,
+    tables: Mutex<HashMap<VolumeName, LastOf>>,
     /// Runs before a drop is tried again, for a test.
     #[cfg(test)]
     before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
@@ -519,7 +524,7 @@ impl Keep {
             other_life,
             records: Mutex::default(),
             unagreed: Mutex::default(),
-            owed: Mutex::default(),
+            tables: Mutex::default(),
             #[cfg(test)]
             before_again: Mutex::default(),
         })
@@ -569,10 +574,10 @@ impl Keep {
     /// Where the open requests of `volume` are kept, for the vmm `pid`.
     pub fn table(&self, volume: &VolumeName, pid: i32) -> crate::vhost::Table {
         let dir = self.disk(volume);
-        let mut all = self.owed.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut all = self.tables.lock().unwrap_or_else(PoisonError::into_inner);
         let owed = match all.get(volume) {
             // Only a worker starts a machine anew.
-            Some((had, owed)) if *had == pid || self.raised() => owed.clone(),
+            Some(last) if last.pid == pid || self.raised() => last.owed.clone(),
             _ => Arc::new(Mutex::new(
                 match self.adopted && dir.join("inflight").exists() {
                     true if self.raised() => Owed::Open,
@@ -581,7 +586,11 @@ impl Keep {
                 },
             )),
         };
-        all.insert(volume.clone(), (pid, owed.clone()));
+        let last = LastOf {
+            pid,
+            owed: owed.clone(),
+        };
+        all.insert(volume.clone(), last);
         crate::vhost::Table { dir, owed }
     }
 
@@ -848,7 +857,7 @@ impl Keep {
         if let Some(held) = records.held.remove(volume) {
             self.no_longer_wait(held.record.layers());
         }
-        self.owed
+        self.tables
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(volume);
