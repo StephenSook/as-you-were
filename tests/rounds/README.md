@@ -56,7 +56,7 @@ A PASS has two names, so that one is not taken for the other. `crash_survived`: 
 shown. `no_crash_continuous`: a `live` round, where nothing happened to the server and nothing is
 shown about a crash. `restart`, `stopped` and `cut` can never be PASS.
 
-Five things need a word more:
+Six things need a word more:
 
 - **Memory does not vouch for the disk.** After a takeover the guest's memory lives, and with it the
   copy that Linux keeps of each file. So the guest reads its file of numbers and its count of starts
@@ -74,6 +74,10 @@ Five things need a word more:
   nothing once a request has waited longer than 500 ms and past the last line of the old Linux.
   tests/rounds/recorded holds three real rounds of a caller that stopped at that line: one met no
   request and has to be INCOMPLETE, though all was well afterwards. The other two met one.
+- **The guest's own word has to be new.** The caller asks for it (`arm`) and the guest sends it 200 ms
+  later, 20 ms while the server crashes. In a round in which the guest speaks first one was asked for
+  before the event. A slow caller can begin to listen after that one was sent, and then it shows
+  nothing about the time after the event. So the caller always asks for one more afterwards.
 - **What a plain server loses is counted.** `confirmed` is how many numbers were answered to the caller
   in this round, and `on_disk` how many of them a new connection found on the guest's disk after the
   event. An orderly restart has to keep them all, or the round does not count (`hits` 0).

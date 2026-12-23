@@ -475,8 +475,9 @@ class Witness:
                 raise self.broken
             if self.boundary:
                 turn = len(self.records)
-                # Whoever speaks first after the event: a word of the guest's own has to come.
-                for op in ([] if self.first == "guest" else ["arm"]) + ["pulse", "challenge", "finish"]:
+                # Whoever speaks first after the event: a word of the guest's own has to come. The one that
+                # it was asked for before can be older than our listening, so one is always asked for here.
+                for op in (["pulse"] if self.first == "guest" else []) + ["arm", "pulse", "challenge", "finish"]:
                     self.exchange(op)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)

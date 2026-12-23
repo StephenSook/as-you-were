@@ -858,7 +858,7 @@ func questions(r *round) {
 	}
 	first, running, last := "ww", "w*", "apcf"
 	if r.open["first"] == "guest" {
-		first, running, last = "wa", "(pa)*", "pcf"
+		first, running, last = "wa", "(pa)*", "p(ap)?cf"
 	}
 	if !r.crash {
 		running = ""

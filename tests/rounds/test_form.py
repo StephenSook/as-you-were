@@ -193,6 +193,19 @@ def test_how_long_the_guest_waits_for_us(stand, tmp_path, pause, answer):
     assert work.IDLE == 150 > witness.RECOVERY
 
 
+@pytest.mark.parametrize("first", ["caller", "guest"])
+def test_a_slow_caller_still_hears_a_new_word(stand, tmp_path, first):
+    """The guest's first word can be over before a slow computer listens for it. Then that word shows
+    nothing, and the caller asks for one that has to be made afterwards."""
+    w = stand().witness(tmp_path / "slow", first)
+    time.sleep(0.5)
+    assert finish(w) == ("PASS", "continuous")
+    asked = rows(tmp_path / "slow/caller.jsonl")
+    r = judge.Round(tmp_path / "slow")
+    judge.spoke(r)
+    assert [m["op"] for m in asked][2:] == ["pulse"] * (first == "guest") + ["arm", "pulse", "challenge", "finish"]
+
+
 # When the crash was.
 
 def test_the_times_of_the_crash(played, recovered):

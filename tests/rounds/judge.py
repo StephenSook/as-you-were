@@ -498,7 +498,7 @@ def requests(r):
 def questions(r):
     """The caller asked all that it has to ask, before and after the event."""
     ops = "".join(m["op"][0] for m in r.asked)
-    first, running, last = ("wa", "(pa)*", "pcf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
+    first, running, last = ("wa", "(pa)*", "p(ap)?cf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
     if (not re.fullmatch(first + (running if r.crash else "") + last, ops)
             or len(r.answers) != len(r.asked)):
         raise Missing("missing_questions")

@@ -212,7 +212,7 @@ def test_a_number_used_twice(calm, replay):
 
 def test_a_word_of_the_guest_that_was_not_ordered(calm, replay):
     def other(rows):
-        pulse, = [m for m in rows if m["op"] == "pulse"]
+        pulse = [m for m in rows if m["op"] == "pulse"][-1]
         pulse["nonce"] = "cd" * 32
     change(calm, "caller.jsonl", other)
     signed(calm)
