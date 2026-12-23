@@ -132,7 +132,13 @@ takes() { # takes <package> <crate folder>
   esac
 }
 
-if [ "${AYW_SUITE_ALL:-}" = 1 ]; then
+found=''
+if [ "${AYW_SUITE_ALL:-}" != 1 ]; then
+  found=$("$python" "$lib/changed.py") || stop "$found"
+  unowned=$(awk -F '\t' '$1 == "every" { print $3 }' <<< "$found")
+  [ -z "$unowned" ] || echo "suite $part: $unowned belongs to no crate, so every crate is tested"
+fi
+if [ "${AYW_SUITE_ALL:-}" = 1 ] || [ -n "${unowned:-}" ]; then
   crates=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
 import json, os, sys
 data = json.load(sys.stdin)
@@ -140,7 +146,7 @@ for p in data["packages"]:
     folder = os.path.relpath(os.path.dirname(p["manifest_path"]), data["workspace_root"]).replace(os.sep, "/")
     print("virtax", "virtax", p["name"], 1, "virtax/" + folder, sep="\t")') || stop 'cargo cannot list virtax'
 else
-  crates=$("$python" "$lib/changed.py") || stop "$crates"
+  crates=$found
 fi
 selected=()
 while IFS=$'\t' read -r kind where name _ folder; do

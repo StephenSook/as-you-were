@@ -670,6 +670,12 @@ suite_group() {
   want 1 'no-such-tool is not here' 'suite: a tool without which tests of fabric return at once' \
     env AYW_FABRIC_TOOLS=no-such-tool bash "$suite" part net "$repo"
 
+  suite_base outside
+  mkdir -p "$repo/virtax/release"
+  printf 'planted\n' > "$repo/virtax/release/manifest"
+  want 0 '1 tests in this part' 'suite: a changed file that belongs to no crate runs every crate' \
+    bash "$suite" part rest-3 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -881,7 +887,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=45
+    planned=46
     suite_group
     ;;
   workflow)
