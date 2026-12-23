@@ -121,13 +121,26 @@ static void virtax_keep_fill(void)
 		memset((void *)keep.head + parts[part].at, 0, parts[part].size);
 }
 
+static void virtax_keep_differs(unsigned long at, const struct page *page, const struct page *model)
+{
+	const unsigned long *is = (const unsigned long *)page;
+	const unsigned long *was = (const unsigned long *)model;
+	unsigned int word;
+
+	for (word = 0; word < sizeof(*page) / sizeof(*is) - 1 && is[word] == was[word]; word++)
+		;
+	pr_err("virtax_host: the struct page of page %lu of the kept region is not as the kernel made it: word %u is %#lx, not %#lx\n",
+	       at, word, is[word], was[word]);
+}
+
 /*
  * Every struct page that the kernel made, all its bytes, against the last one
  * of its kind: it makes them all alike, so a stray write to any of them shows.
  * Two kinds, those of what is given out and those of the pages the struct
  * pages lie in; the pages before these have none that anything made. `used`
- * once layers have had pages: `private` then says the last note still. And
- * the notes that are set, by all pages of the region.
+ * once layers have had pages: `private` then says the last note still, and
+ * the flags that a page was read or written. And the notes that are set, by
+ * all pages of the region.
  */
 static struct virtax_keep_look virtax_keep_look(bool used)
 {
@@ -148,14 +161,18 @@ static struct virtax_keep_look virtax_keep_look(bool used)
 			look.notes++;
 		if (at < first)
 			continue;
-		if (used)
+		if (used) {
 			set_page_private(&page, page_private(model));
+			if (PageReserved(keep.structs + at) &&
+			    is_zone_device_page(keep.structs + at) == is_zone_device_page(model))
+				page.flags = model->flags;
+		}
 		/* These have an empty list, which is one that names itself. */
 		if (at < keep.first && list_empty(&keep.structs[at].lru))
 			page.lru = model->lru;
 		if (!right || memcmp(&page, model, sizeof(page)))
 			if (!look.wrong++)
-				pr_err("virtax_host: the struct page of page %lu of the kept region is not as the kernel made it\n", at);
+				virtax_keep_differs(at, &page, model);
 		if (!(at % SZ_64K))
 			cond_resched();
 	}
@@ -540,7 +557,7 @@ static const char *virtax_keep_begin(void)
 	virtax_keep_fill();
 	virtax_keep_made = virtax_keep_look(false);
 #endif
-	/* From here on what is in it counts. */
+	/* The last write of the layout, before anything can ask for a page. */
 	smp_store_release(&keep.head->used, 1);
 	return NULL;
 }
@@ -592,7 +609,11 @@ void virtax_keep_exit(void)
 	if (!virtax_keeps())
 		return;
 	static_branch_disable(&virtax_keep_on);
-	WRITE_ONCE(keep.head->used, 0);
+	/* Its devices are gone and its layers forgotten. A note that is left all the same keeps the region in use. */
+	if (memchr_inv(keep.notes, 0, keep.count * sizeof(*keep.notes)))
+		pr_err("virtax_host: the kept region stays in use: a note still names a layer\n");
+	else
+		smp_store_release(&keep.head->used, 0);
 	ida_destroy(&virtax_keep_layers);
 	for (tries = 0; !virtax_keep_unheld(); tries++) {
 		if (tries == 100) {
