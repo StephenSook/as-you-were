@@ -1,6 +1,7 @@
 """Time a planted cluster reset and require the same storage helper and new server boots."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -67,6 +68,7 @@ def leadership(deadline):
 
 def measured(root, guests):
     helper = boot(Rig(63))
+    load = os.getloadavg()
     result = subprocess.run([CLUSTER, "crash", "1", "2", "3"], text=True,
                             stdout=subprocess.PIPE, timeout=90)
     (root / "panic.jsonl").write_text(result.stdout)
@@ -75,12 +77,15 @@ def measured(root, guests):
     window = rows.pop()
     start = min(r["reset_ns"] for r in rows)
     deadline = time.monotonic() + 120
+    # The old kernel can still answer briefly after printing the panic line.
+    safe = max(r["panic_seen_ns"] for r in rows) + 2_000_000_000
+    time.sleep(max(0, safe - clock()) / 1e9)
     with ThreadPoolExecutor(max_workers=5) as pool:
         answers = pool.submit(guests, deadline) if guests else None
         election = pool.submit(leadership, deadline)
         jobs = [pool.submit(rebooted, row, deadline) for row in rows]
         servers = [job.result() for job in jobs]
-        timing = dict(start_ns=start, servers=servers, **window, **election.result())
+        timing = dict(start_ns=start, servers=servers, load_before=load, **window, **election.result())
         timing["workers_ns"] = max(timing["listed_ns"], *(r.get("worker_ns", 0) for r in servers))
 
         def healthy():
@@ -91,9 +96,11 @@ def measured(root, guests):
             timing.update(answers.result())
     if boot(Rig(63)) != helper:
         raise ValueError("storage helper rebooted")
+    timing["load_after"] = os.getloadavg()
     save(root / "timing.json", timing, "x")
     print("timing", json.dumps(timing), flush=True)
     return timing
+
 
 def reset(root, guests=None):
     try:

@@ -13,3 +13,6 @@ In work. One line per virtax function that is called or changed on the path of a
 - The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
 - `virtax/cli/src/machine.rs:936-964` requests the live move to the requested worker. The caller reads placement and challenges the original sockets after each move.
 - After a guest reset, `virtax/control/bin/src/cluster.rs:328-337` reads the elected leader and members. Check new Linux boot IDs and running workers separately because the member state can predate a reset.
+- The plain cluster control requests two processors per guest and checks placement on each worker. `virtax/cluster/src/apply/place.rs:180-196` checks processor count per machine and free memory per worker.
+- `virtax/sdk/rust/src/machine.rs:576-580,743-751` names the boot disk in the machine shape. The one-disk test records that ID separately from the marker read from the filesystem.
+- After recording all eight outcomes, request the stops together by label and ID. `virtax/worker/bin/src/work.rs:36,11038-11051` waits up to ten seconds per busy region before another attempt. Waiting for one guest can delay the stop of the guest still using that region.
