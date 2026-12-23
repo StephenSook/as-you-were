@@ -1,6 +1,7 @@
 """A run that was killed leaves its journal behind. A later call finishes what is written there."""
 from contextlib import nullcontext
 import os
+import signal
 import subprocess
 import sys
 
@@ -79,7 +80,9 @@ def test_a_lost_login(tmp_path, before, ends):
             "    os.kill(os.getpid(), signal.SIGHUP)\n"
             "    print('went on')\n")
     folder = os.path.join(os.path.dirname(__file__), "../qemu")
+    # These tests may be running under nohup themselves.
     run = subprocess.run([*before, sys.executable, "-c", code, folder], cwd=tmp_path,
+                         preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_DFL),
                          stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
     assert (b"KeyboardInterrupt: SIGHUP" in run.stderr, b"went on" in run.stdout) == (ends, not ends)
     assert not (tmp_path / ".lab/sessions/hung").exists()
