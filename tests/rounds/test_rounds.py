@@ -236,6 +236,21 @@ def test_partial_negative_cannot_count(seeded, field):
     assert not observed(path, trial)
 
 
+@pytest.mark.parametrize("lost", ["verdict.json", "guest.jsonl", "caller.jsonl", "events.jsonl", "meta.json"])
+@pytest.mark.parametrize("name,wrong,reason", [
+    ("meta.json", lambda rows: rows[0]["after"].update(machine="another"), "machine_changed"),
+    ("guest.jsonl", lambda rows: rows[2].update(clock=1), "clock_not_advancing"),
+    ("caller.jsonl", lambda rows: rows[2].update(count=1), "out_of_order"),
+    ("events.jsonl", lambda rows: rows.append(rows[-1]), "step_twice")])
+def test_a_lost_file_hides_no_contradiction(good, replay, lost, name, wrong, reason):
+    change(good, name, wrong)
+    assert reason in replay(good, all=True)["reasons"]
+    if lost != name:
+        (good / lost).unlink()
+        said = replay(good, all=True)
+        assert said["verdict"] == "FAIL" and reason in said["reasons"]
+
+
 def test_missing_panic_setting():
     from faults import boot
 

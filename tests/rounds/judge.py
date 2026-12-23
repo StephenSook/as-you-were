@@ -214,24 +214,27 @@ def replies(r):
     before = dict(t_ms=-1, clock=-1)
     nonces = set()
 
+    def later(a):
+        if a["clock"] <= before["clock"]:
+            raise Violation("clock_not_advancing")
+        before["clock"] = a["clock"]
+
     def check(item):
         n, (m, a) = item
         fields = {k: v for k, v in a.items()
                   if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
         if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
             w.validate(fields, {"clock", "count", "op", "chain"})
-        if a["clock"] <= before["clock"]:
-            raise Violation("clock_not_advancing")
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
             raise Violation("times_disagree")
-        before.update(t_ms=a["t_ms"], clock=a["clock"])
+        before["t_ms"] = a["t_ms"]
         if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
                 or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
             raise Violation("chain_or_challenge")
         nonces.add(m["nonce"])
         if a["reverse"] != a["chain"]:
             raise Violation("reverse_sequence")
-    every(enumerate(r.pairs), check)
+    each(lambda: every(enumerate(r.pairs), check), lambda: every(r.answers, later))
     if not DIGEST.fullmatch(r.open["session"]):
         raise Missing("")
 

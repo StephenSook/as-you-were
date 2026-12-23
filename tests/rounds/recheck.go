@@ -416,48 +416,56 @@ func numbers(r *round) {
 func replies(r *round) {
 	heard, tick := int64(-1), int64(-1)
 	nonces := map[any]bool{}
-	every(r.pairs(), func(i int) {
-		m, a := r.asked[i], r.answers[i]
-		fields, whole := 0, true
-		for _, k := range append([]string{"proof", "clock", "count", "op", "chain"}, identity...) {
-			_, ok := a[k]
-			whole = whole && ok
-			fields++
-		}
-		for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
-			if _, ok := a[k]; ok {
-				fields++
-			}
-		}
-		if whole {
-			violate(len(a) != fields, "guest_fields")
-			for _, k := range []string{"pid", "start_ticks", "clock", "count"} {
-				violate(!positive(a[k]), "guest_fields")
-			}
-			for _, k := range []string{"build", "disk", "shell_hash", "ram_hash", "proof", "chain"} {
-				violate(!isDigest(a[k]), "guest_fields")
-			}
-			op, _ := a["op"].(string)
-			violate(!isBoot(a["boot"]) || !regexp.MustCompile("^(work|arm|pulse|challenge|finish)$").MatchString(op),
-				"guest_fields")
-		}
-		clock := number(a["clock"])
-		violate(clock <= tick, "clock_not_advancing")
-		sent, got := number(m["t_ms"]), number(a["t_ms"])
-		violate(sent < heard || got < sent, "times_disagree")
-		heard, tick = got, clock
-		sender := "caller"
-		if m["op"] == "pulse" {
-			sender = "guest"
-		}
-		need(a["chain"] != nil && m["op"] != nil && a["op"] != nil && m["session"] != nil && m["sender"] != nil, "")
-		violate(a["chain"] != r.chains[i] || m["op"] != a["op"] || m["session"] != r.open["session"] ||
-			m["sender"] != sender || nonces[m["nonce"]], "chain_or_challenge")
-		nonces[m["nonce"]] = true
-		need(a["reverse"] != nil, "")
-		violate(a["reverse"] != a["chain"], "reverse_sequence")
+	each(func() {
+		every(r.pairs(), func(i int) { r.reply(i, &heard, nonces) })
+	}, func() {
+		every(len(r.answers), func(i int) {
+			clock := number(r.answers[i]["clock"])
+			violate(clock <= tick, "clock_not_advancing")
+			tick = clock
+		})
 	})
 	digest(r.open["session"])
+}
+
+func (r *round) reply(i int, heard *int64, nonces map[any]bool) {
+	m, a := r.asked[i], r.answers[i]
+	fields, whole := 0, true
+	for _, k := range append([]string{"proof", "clock", "count", "op", "chain"}, identity...) {
+		_, ok := a[k]
+		whole = whole && ok
+		fields++
+	}
+	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
+		if _, ok := a[k]; ok {
+			fields++
+		}
+	}
+	if whole {
+		violate(len(a) != fields, "guest_fields")
+		for _, k := range []string{"pid", "start_ticks", "clock", "count"} {
+			violate(!positive(a[k]), "guest_fields")
+		}
+		for _, k := range []string{"build", "disk", "shell_hash", "ram_hash", "proof", "chain"} {
+			violate(!isDigest(a[k]), "guest_fields")
+		}
+		op, _ := a["op"].(string)
+		violate(!isBoot(a["boot"]) || !regexp.MustCompile("^(work|arm|pulse|challenge|finish)$").MatchString(op),
+			"guest_fields")
+	}
+	sent, got := number(m["t_ms"]), number(a["t_ms"])
+	violate(sent < *heard || got < sent, "times_disagree")
+	*heard = got
+	sender := "caller"
+	if m["op"] == "pulse" {
+		sender = "guest"
+	}
+	need(a["chain"] != nil && m["op"] != nil && a["op"] != nil && m["session"] != nil && m["sender"] != nil, "")
+	violate(a["chain"] != r.chains[i] || m["op"] != a["op"] || m["session"] != r.open["session"] ||
+		m["sender"] != sender || nonces[m["nonce"]], "chain_or_challenge")
+	nonces[m["nonce"]] = true
+	need(a["reverse"] != nil, "")
+	violate(a["reverse"] != a["chain"], "reverse_sequence")
 }
 
 func proofs(r *round) {
