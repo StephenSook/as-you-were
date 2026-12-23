@@ -51,10 +51,10 @@ ready() {
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
   tools "$work"
-  mkdir -p "$work/tree/raise" "$work/tree/virtax/worker/storage/systemd"
+  mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
   cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
   cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
-  cp "$repo/raise/net/image.sh" "$work/net-image.sh"
+  cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
   server up "$n" --fresh --virtax "$2" --mem $((6144 + region * 1024)) --cpus 4
