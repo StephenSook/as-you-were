@@ -85,26 +85,25 @@ pub(crate) fn cases() -> Vec<Case> {
                 kept.no_struct_page(FIRST[0]);
                 kept.note(FIRST[0], |_| 0);
             },
-            || {
-                let state = state();
-                assert!(
-                    state.ends_with("a page in it is lost, and nothing says whose it was"),
-                    "{state}"
-                );
-                assert_eq!(status(&control()).pages.0, 0, "the region is not used");
-                "none of the machines, since any could have had the page".to_owned()
-            },
+            || none_found("a page in it is lost, and nothing says whose it was"),
         ),
         case(
             // Another kernel crashed after it had begun to make its own struct pages.
             "notes-alone",
             || {
-                let kept = Kept::open();
-                assert_eq!(kept.is_used(), 1);
-                kept.used(NOTES_ALONE);
-                kept.no_struct_pages();
+                settled().no_struct_pages();
             },
             || found(&[]),
+        ),
+        case(
+            "note-gone-once-settled",
+            || settled().note(FIRST[0], |_| 0),
+            || none_found(NOTES_DIFFER),
+        ),
+        case(
+            "note-moved-once-settled",
+            || settled().note(FIRST[0], |note| note + 9),
+            || none_found(NOTES_DIFFER),
         ),
         case(
             "map-fails-once",
@@ -128,6 +127,11 @@ pub(crate) fn cases() -> Vec<Case> {
             // With a second crash after the machines were found.
             "lost-and-crashed-again",
             || Kept::open().note(3, |_| 0),
+            lost_and_crashed_again,
+        ),
+        case(
+            "struct-page-lost-and-crashed-again",
+            || Kept::open().no_struct_page(3),
             lost_and_crashed_again,
         ),
         Case {
@@ -163,6 +167,24 @@ fn made() -> Box<dyn Any> {
     second.write(SECOND, "second", 1);
     alone.write(ALONE, "alone", 1);
     Box::new((first, second, alone))
+}
+
+const NOTES_DIFFER: &str = "the notes of its pages are not what they were when they were settled";
+
+fn none_found(why: &str) -> String {
+    let state = state();
+    assert!(state.ends_with(why), "{state}");
+    assert_eq!(status(&control()).pages.0, 0, "the region is not used");
+    "none of the machines, since any could have had the page".to_owned()
+}
+
+/// The region after a kernel that stopped, or gave up, once the notes alone counted.
+fn settled() -> Kept {
+    assert_eq!(Kept::open().is_used(), 1);
+    refused_once("keep_fail_map=1", "the kernel does not map it");
+    let kept = Kept::open();
+    assert_eq!(kept.is_used(), NOTES_ALONE);
+    kept
 }
 
 /// A load that fails to find the machines, for a reason that may be gone at the next.

@@ -387,6 +387,7 @@ static u32 virtax_keep_head_check(const struct virtax_keep_head *head)
 
 	whole.check = 0;
 	whole.used = 0;
+	whole.settled = 0;
 	return crc32c(~0U, &whole, sizeof(whole));
 }
 
@@ -518,13 +519,19 @@ static bool virtax_keep_structs_lie(const struct virtax_keep_head *head)
 	return true;
 }
 
+/* The note names a layer that there can be. */
+static bool virtax_keep_names(u64 note)
+{
+	u64 layer = note >> VIRTAX_KEEP_INDEX_BITS;
+
+	return layer && layer < VIRTAX_KEEP_LAYERS;
+}
+
 static bool virtax_keep_lost(u64 note)
 {
-	u32 layer = note >> VIRTAX_KEEP_INDEX_BITS;
-
-	if (!layer || layer >= VIRTAX_KEEP_LAYERS)
+	if (!virtax_keep_names(note))
 		return false;
-	__set_bit(layer, virtax_keep_lost_of);
+	__set_bit(note >> VIRTAX_KEEP_INDEX_BITS, virtax_keep_lost_of);
 	return true;
 }
 
@@ -537,11 +544,10 @@ static bool virtax_keep_lost(u64 note)
 static bool virtax_keep_agrees(const struct page *page, u64 note)
 {
 	long count = atomic_long_read(virtax_keep_count(page));
-	u32 layer = note >> VIRTAX_KEEP_INDEX_BITS;
 
 	if (count < 0 || page_ref_count(page) < 1 + count)
 		return false;
-	return note ? note == page_private(page) && layer && layer < VIRTAX_KEEP_LAYERS : !count;
+	return note ? note == page_private(page) && virtax_keep_names(note) : !count;
 }
 
 /*
@@ -581,9 +587,28 @@ static bool virtax_keep_compare(const struct page *pages, const u64 *notes)
 	return named;
 }
 
-/* Writes into the region what the comparison found: then the notes alone say which page is which. */
+static u32 virtax_keep_notes_check(const u64 *notes)
+{
+	u32 check = ~0U;
+	unsigned long at;
+
+	for (at = 0; at < keep.count; at += SZ_64K) {
+		check = crc32c(check, notes + at, min(keep.count - at, SZ_64K) * sizeof(*notes));
+		cond_resched();
+	}
+	return check;
+}
+
+/*
+ * Writes into the region what the comparison found: then the notes alone say
+ * which page is which. Until the last write here a kernel that starts after
+ * this one compares again and must find the same. So a lost page keeps its
+ * note, whose layer is written down as one that lost a page: no layer takes
+ * it, and it goes with all that say nothing.
+ */
 static void virtax_keep_settle(struct virtax_keep_head *region)
 {
+	const struct page *pages = (void *)region + region->structs;
 	u64 *notes = (void *)region + region->notes;
 	unsigned long at;
 	unsigned int layer;
@@ -591,12 +616,17 @@ static void virtax_keep_settle(struct virtax_keep_head *region)
 	virtax_keep_tables_begin((void *)region + region->tables);
 	for_each_set_bit(layer, virtax_keep_lost_of, VIRTAX_KEEP_LAYERS)
 		virtax_keep_lose(layer);
-	/* Before the notes: a lost page's says still that it is lost. */
 	smp_wmb();
 	VIRTAX_STEP("losses-written");
-	for_each_set_bit(at, keep.idle, keep.count)
-		if (notes[at])
+	for_each_set_bit(at, keep.idle, keep.count) {
+		if (!notes[at])
+			continue;
+		if (virtax_keep_names(notes[at]) && !virtax_keep_agrees(pages + at, notes[at]))
+			__clear_bit(at, keep.idle);
+		else
 			notes[at] = 0;
+	}
+	WRITE_ONCE(region->settled, virtax_keep_notes_check(notes));
 	VIRTAX_STEP("notes-settled");
 	smp_store_release(&region->used, VIRTAX_KEEP_NOTES_ALONE);
 	VIRTAX_STEP("notes-alone");
@@ -617,7 +647,9 @@ static const char *virtax_keep_read(const struct virtax_keep_head *head)
 	if (!region)
 		return "the kernel does not map it";
 	notes = (void *)region + head->notes;
-	if (region->used == VIRTAX_KEEP_NOTES_ALONE) {
+	if (region->used == VIRTAX_KEEP_NOTES_ALONE && region->settled != virtax_keep_notes_check(notes)) {
+		refused = "the notes of its pages are not what they were when they were settled";
+	} else if (region->used == VIRTAX_KEEP_NOTES_ALONE) {
 		for (at = keep.first; at < keep.count; at++)
 			if (!notes[at])
 				__set_bit(at, keep.idle);
@@ -840,9 +872,11 @@ void virtax_keep_say_refused(const char *region, const char *own, u32 why)
 
 /*
  * All that the kernel that crashed had is found, and nothing of the module can
- * fail to start any more: notes and tables are this kernel's from now on. The
- * notes that say nothing go first, while the notes alone count still: this
- * kernel's struct pages do not know them. Under the module's lock.
+ * fail to start any more: notes and tables are this kernel's from now on, and
+ * its own struct pages say which page has a layer. The notes stay as they were
+ * settled as long as they count alone. So what says nothing goes after that,
+ * and its struct page is made to agree first: one whose layer let go of it.
+ * Under the module's lock.
  */
 void virtax_keep_take_over(void)
 {
@@ -855,6 +889,12 @@ void virtax_keep_take_over(void)
 	virtax_keep_look_left();
 	VIRTAX_STEP("before-found");
 	if (keep.stale)
+		for_each_set_bit(at, keep.idle, keep.count)
+			set_page_private(keep.structs + at, keep.notes[at]);
+	smp_store_release(&keep.head->used, 1);
+	virtax_keep_leave = false;
+	VIRTAX_STEP("found");
+	if (keep.stale)
 		for_each_set_bit(at, keep.idle, keep.count) {
 			if (!keep.notes[at])
 				continue;
@@ -862,10 +902,6 @@ void virtax_keep_take_over(void)
 			VIRTAX_STEP("stale-note-gone");
 		}
 	VIRTAX_STEP("stale-notes-gone");
-	/* This kernel's own struct pages say now which page has a layer. */
-	smp_store_release(&keep.head->used, 1);
-	virtax_keep_leave = false;
-	VIRTAX_STEP("found");
 	virtax_keep_finish(&layers, &regions, &pages, &refused);
 	pr_info("virtax_host: found %u regions, %u layers and %llu pages of the kernel that crashed again in %lld us; %u regions are refused, %lu pages were in no layer any more\n",
 		regions, layers, pages, ktime_us_delta(ktime_get(), keep.began), refused, keep.stale);
