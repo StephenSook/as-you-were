@@ -2,6 +2,20 @@
 
 In work. One line per virtax function that is called or changed on the path of a crash: file, line, and what breaks without it.
 
+- `cluster/src/apply/rescue.rs` checks placement and boot before reserving an owner number. The reservation survives a reload.
+- `cluster/src/apply/switch.rs` checks every disk and carries its live layer and held segments with placement in one change.
+- `cluster/src/apply/order.rs` checks strict reports before advancing a worker's report sequence.
+- `cluster/src/state/machines.rs` counts strict placements on writes and reload. A cluster without one skips rescue lookups.
+- `cluster/src/proposer.rs` checks for a node key on local and forwarded strict proposals. Replay uses only agreed data.
+- The keeper serves `virtax.cluster.Nodes/Card` with `cluster/src/proof.rs` on the storage network. Without that proof a peer gets no card grant.
+
+- The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs:505,619,859,809` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
+- Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:686,748` and `storage.rs:397,412,707,722`.
+- With the prepared guest disk, `virtax/cli/src/storage.rs:653` copies it before the witness writes its marker.
+- The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1242`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
+- The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
+- The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
+- The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
 - `worker/vmm/src/vm/vcpu.rs`, `run`: every access of a processor to a device goes through `Buses::access`, which numbers it. Without the number a new monitor cannot tell an access that was made from one that was not.
 - `worker/vmm/src/vm/pci.rs` (`Root`), `serial.rs` (`Port`), `hotplug.rs`, `processors.rs`, `virtio/mem.rs` (`Plugged`), `arch/x86_64/legacy.rs` (`Clock`), `virtio/vsock/connections.rs`: each writes its state down where it changes, under its own lock. Without one of them its device comes back as it was at the start.
 - `worker/vmm/src/vm/mod.rs`, `Prepared::restore`: a machine that comes back is not told, its processors' open accesses are carried out before one of them runs, each queue is called once, and a disk whose storage server is missing does not stop it.
@@ -10,13 +24,6 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.
-- The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs:505,619,859,809` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
-- Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:686,748` and `storage.rs:397,412,707,722`.
-- With the prepared guest disk, `virtax/cli/src/storage.rs:653` copies it before the witness writes its marker.
-- The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1242`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
-- The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
-- The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
-- The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
 - `worker/bin/src/work.rs`, `pass`: calls `take_back` before it hands out work and before the worker answers whether it runs a machine, and hands out none for a machine that is left alone. Without it a machine that did not come back is started from its disks at once.
 - `worker/bin/src/work.rs`, `start_now`: reads the machine's file and its label once more, at the start and again when the disks are open and the worker's view of the cluster follows. Without it any other way to a start would pass it by.
 - `worker/bin/src/work.rs`, `take_in`: a monitor that waits for its machine's state is not ended, and one that was started for a machine is not taken as a spare one, while the machine has its file. Without it a worker that starts too early ends the machine that is about to come back.

@@ -450,6 +450,8 @@ pub struct Derived {
     /// wanted running or paused, and by those moving to it. Fed by the
     /// machines table; what placement asks of a worker's room.
     pub(super) given: Summed<String>,
+    /// Rebuilt from the machines table on reload. Ordinary clusters skip rescue lookups.
+    pub(crate) strict_machines: usize,
     /// Accounts by directory, fed by the accounts table: the hook's own
     /// proof until a real feeder is converted.
     #[cfg(test)]
@@ -515,6 +517,7 @@ impl Derived {
             layers: Counted::gathering(),
             unpointed: Unpointed::gathering(),
             given: Summed::gathering(),
+            strict_machines: 0,
             #[cfg(test)]
             directories: Counted::gathering(),
             pool_volumes: Counted::gathering(),
@@ -541,6 +544,7 @@ impl Derived {
             layers: self.layers.gathered(),
             unpointed: self.unpointed.gathered(),
             given: self.given.gathered(),
+            strict_machines: self.strict_machines,
             #[cfg(test)]
             directories: self.directories.gathered(),
             pool_volumes: self.pool_volumes.gathered(),

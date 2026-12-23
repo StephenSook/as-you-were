@@ -8,6 +8,7 @@ use proto::reported::Reported;
 /// changes nothing but the reporter's last told sequence; `None` whenever it
 /// might change anything else.
 pub(crate) fn by(state: &State, reported: &proto::Reported) -> Option<Outcome> {
+    super::rescue::check_report(state, reported).ok()?;
     if !reported.by.is_empty() {
         let told = (reported.incarnation, reported.sequence);
         if state

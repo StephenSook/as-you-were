@@ -34,6 +34,7 @@ fn no_such_machine(machine: &str) -> Status {
 
 fn placed() -> Placed {
     Placed {
+        recovery: None,
         needs: None,
         arriving: None,
         id: "m-1".to_owned(),
@@ -387,6 +388,16 @@ impl m::machine_server::Machine for Fake {
             Ok(Response::new(placed))
         } else if machine == "m-1" {
             Ok(Response::new(placed()))
+        } else if machine == "m-strict" {
+            Ok(Response::new(Placed {
+                id: machine,
+                recovery: Some(virtax_cluster_proto::Recovery {
+                    epoch: 8,
+                    save: 13,
+                    ..Default::default()
+                }),
+                ..placed()
+            }))
         } else if machine == "m-hostile" {
             Ok(Response::new(hostile()))
         } else if machine == "m-waiting" {
@@ -1118,6 +1129,25 @@ fn a_config_must_be_json() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn get_shows_agreed_recovery() {
+    let api = serve(68).await;
+    let plain = vx(api, &["machine", "get", "m-strict"], b"").await;
+    assert!(plain.status.success());
+    let display = text(&plain.stdout);
+    assert!(
+        display.contains("Recovery: strict")
+            && display.contains("Owner number: 8")
+            && display.contains("Save number: 13")
+    );
+    let output = vx(api, &["machine", "get", "m-strict", "--json"], b"").await;
+    assert!(output.status.success());
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).expect("machine JSON");
+    assert_eq!(json["recovery"], "strict");
+    assert_eq!(json["ownerNumber"], 8);
+    assert_eq!(json["saveNumber"], 13);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn get_shows_a_machine() {
     let api = serve(1).await;
     let output = vx(api, &["machine", "get", "m-1"], b"").await;
@@ -1127,6 +1157,7 @@ async fn get_shows_a_machine() {
         "          ID: m-1
         Name: web
         Kind: oci
+    Recovery: keep
 Architecture: x86-64
        Phase: stopped → running
       Worker: worker-1

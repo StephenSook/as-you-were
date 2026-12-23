@@ -1,0 +1,25 @@
+[package]
+name = "door2"
+edition = "2024"
+version = "0.1.0"
+license = "Apache-2.0"
+publish = false
+
+[features]
+rig = ["verbs"]
+verbs = ["dep:virtax-cluster", "dep:tonic", "dep:tokio", "dep:toml", "dep:serde"]
+
+[dependencies]
+sha2 = "0.10"
+virtax-cluster = { path = "../virtax/cluster", optional = true }
+tonic = { version = "0.14", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time"], optional = true }
+toml = { version = "1", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[[bin]]
+name = "door2-keeper"
+path = "src/main.rs"
+required-features = ["verbs"]
+
+[workspace]

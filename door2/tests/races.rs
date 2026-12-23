@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: Apache-2.0
+use door2::card::{Card, Fault, Lane, Local, Played};
+use door2::vote::*;
+use std::array;
+
+const ROOT: Head = Head {
+    owner: 1,
+    save: 1,
+    sent: 0,
+    digest: [1; 32],
+};
+const STOP: Head = Head {
+    save: 2,
+    digest: [2; 32],
+    ..ROOT
+};
+const LANES: [Lane; 4] = [
+    Lane {
+        writer: 1,
+        boot: 11,
+    },
+    Lane {
+        writer: 2,
+        boot: 12,
+    },
+    Lane {
+        writer: 1,
+        boot: 13,
+    },
+    Lane {
+        writer: 3,
+        boot: 14,
+    },
+];
+
+fn request(i: usize, expected_epoch: u64) -> Request {
+    Request {
+        machine: 1,
+        expected_epoch,
+        destination: LANES[i].writer,
+        boot: LANES[i].boot,
+        slot: i,
+        copy: Source::Save,
+        empty: None,
+    }
+}
+
+#[derive(Default)]
+struct Pool {
+    floor: u64,
+    hush: u64,
+    disk: Option<Head>,
+    active: Option<Owner>,
+    starts: Vec<Owner>,
+}
+impl Receiver for Pool {
+    fn hush(&mut self, g: &Grant) -> Result<(), Refused> {
+        assert_eq!(g.votes().0.count_ones(), 2, "prepare quorum");
+        self.hush = self.hush.max(g.owner().epoch);
+        Ok(())
+    }
+    fn fence(&mut self, g: &Grant) -> Result<(), Refused> {
+        let e = g.owner().epoch;
+        if e < self.floor {
+            return Err(Refused::Lost(self.floor));
+        }
+        assert!(self.hush >= e, "reset window");
+        self.active = None;
+        self.floor = e;
+        Ok(())
+    }
+    fn restore(&mut self, g: &Grant, _: Source, _: Head) -> Result<(), Refused> {
+        assert!(self.floor >= g.owner().epoch, "read before fence");
+        Ok(())
+    }
+    fn put_disk(&mut self, g: &Grant, h: Head) -> Result<(), Refused> {
+        if self.floor != g.owner().epoch {
+            return Err(Refused::Lost(self.floor));
+        }
+        self.disk = Some(h);
+        Ok(())
+    }
+    fn start(&mut self, g: &Grant, h: Head) -> Result<(), Refused> {
+        let o = g.owner();
+        if self.floor != o.epoch {
+            return Err(Refused::Lost(self.floor));
+        }
+        assert_eq!(g.votes().1.count_ones(), 2, "accept quorum");
+        assert_eq!(self.disk, Some(h), "disk not restored");
+        assert!(
+            self.active.is_none() && self.starts.iter().all(|p| p.epoch < o.epoch),
+            "two owners"
+        );
+        self.active = Some(o);
+        self.starts.push(o);
+        if self.hush <= o.epoch {
+            self.hush = 0
+        }
+        Ok(())
+    }
+}
+fn cards(book: &Book) -> [Played; 3] {
+    array::from_fn(|i| {
+        let mut c = Played::new(Local::new(1, 1, LANES, &[], &[], book.bytes()).unwrap());
+        book.initialize(i, &mut c, LANES[0]).unwrap();
+        c
+    })
+}
+fn refs(c: &mut [Played; 3]) -> [Option<&mut dyn Card>; 3] {
+    c.each_mut().map(|x| Some(x as &mut dyn Card))
+}
+
+fn advance_to(a: &mut Attempt<'_>, c: &mut [Played; 3], pool: &mut Pool, until: Action) {
+    for _ in 0..24 {
+        if a.action() == until {
+            return;
+        }
+        assert!(a.step(&mut refs(c), pool).is_none(), "unexpected end");
+    }
+    panic!("did not reach {until:?}")
+}
+
+fn control(case: u64, book: &Book, c: &mut [Played; 3], p: &mut Pool) {
+    match case {
+        0 => {
+            let mut old = Attempt::new(book, request(0, 1), [0, 1, 2]).unwrap();
+            advance_to(&mut old, c, p, Action::Start);
+            let mut new = Attempt::new(book, request(1, 2), [1, 2, 0]).unwrap();
+            advance_to(&mut new, c, p, Action::Restore);
+            let result = old.step(&mut refs(c), p);
+            assert_eq!(result, Some(Err(Refused::Lost(3))), "late Start");
+            assert!(p.active.is_none());
+        }
+        1 | 2 => {
+            let mut nb = Attempt::new(book, request(1, 1), [0, 1, 2]).unwrap();
+            advance_to(
+                &mut nb,
+                c,
+                p,
+                if case == 1 {
+                    Action::Restore
+                } else {
+                    Action::Start
+                },
+            );
+            let mut back = request(2, 2);
+            back.copy = Source::Own(STOP);
+            let w = claim(book, back, &mut refs(c), p).unwrap();
+            if case == 1 {
+                assert_eq!(w.from, STOP, "lost own copy")
+            } else {
+                assert_eq!(w.from, Head { owner: 2, ..ROOT }, "reused old copy")
+            }
+        }
+        3 => {
+            let mut req = request(2, 2);
+            req.empty = Some(2);
+            let mut a = Attempt::new(book, req, [0, 1, 2]).unwrap();
+            a.step(&mut refs(c), p);
+            assert_eq!(a.action(), Action::Hear, "heard only one");
+            let mut m = refs(c);
+            m[1] = None;
+            assert_eq!(a.step(&mut m, p), Some(Err(Refused::CannotSay)));
+            assert!(p.starts.is_empty());
+        }
+        4 => {
+            let w = claim(book, request(0, 1), &mut refs(c), p).unwrap();
+            let w2 = claim(book, request(1, 2), &mut refs(c), p).unwrap();
+            let raw = Held {
+                made: 1,
+                identifiable: false,
+            };
+            assert!(raw.may_release(2, w.from.owner));
+            assert!(!raw.may_release(3, w2.from.owner), "third raw send");
+        }
+        5 => {
+            let mut m = refs(c);
+            m[1] = None;
+            m[2] = None;
+            assert_eq!(
+                claim(book, request(0, 1), &mut m, p),
+                Err(Refused::CannotSay)
+            );
+            assert!(p.starts.is_empty());
+        }
+        _ => unreachable!(),
+    }
+}
+
+struct Draw(u64);
+impl Draw {
+    fn pick(&mut self, n: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 32) as usize % n
+    }
+    fn order(&mut self) -> [usize; 3] {
+        let mut v = [0, 1, 2];
+        v.swap(2, self.pick(3));
+        v.swap(1, self.pick(2));
+        v
+    }
+}
+
+#[derive(Default, Debug)]
+struct Counts {
+    wins: [usize; 2],
+    crashes: usize,
+    delayed: usize,
+    loss: usize,
+    restart: usize,
+    clean: usize,
+    cuts: u32,
+}
+
+fn run(seed: u64, count: &mut Counts) {
+    let mut rng = Draw(seed);
+    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut pool = Pool::default();
+    let case = seed % 32;
+    if case < 6 {
+        control(case, &book, &mut c, &mut pool);
+        c = cards(&book);
+        pool = Pool::default();
+    }
+    let mut l2 = request(0, 1);
+    if rng.pick(2) == 1 {
+        l2.copy = Source::Exact(STOP)
+    }
+    let same = rng.pick(2) == 1;
+    let mut a = [
+        Attempt::new(&book, l2, rng.order()).unwrap(),
+        Attempt::new(&book, request(1, if same { 1 } else { 2 }), rng.order()).unwrap(),
+    ];
+    let mut alive = [true, true];
+    let mut pending: Option<usize> = None;
+    let mut step = [0, 0];
+    let cut = rng.pick(14);
+    let doomed = rng.pick(2);
+    let mut lost = None;
+    for _ in 0..64 {
+        if !alive[0] && !alive[1] {
+            break;
+        }
+        let mut i = rng.pick(2);
+        if !alive[i] {
+            i = 1 - i
+        }
+        if i == doomed && step[i] == cut {
+            count.cuts |= 1 << cut;
+            alive[i] = false;
+            count.crashes += 1;
+            continue;
+        }
+        if let Some(n) = pending
+            && rng.pick(4) == 0
+        {
+            c[n].release().unwrap();
+            count.delayed += 1;
+            pending = None;
+        }
+        let missing = (rng.pick(12) == 0).then(|| rng.pick(3));
+        if let Some(n) = a[i].voter()
+            && lost != Some(n)
+            && missing != Some(n)
+        {
+            let read = matches!(a[i].action(), Action::LookPrep | Action::LookAcc);
+            match rng.pick(32) {
+                0 if lost.is_none() => {
+                    lost = Some(n);
+                    count.loss += 1;
+                }
+                1 if read => c[n].inject(Fault::TornRead),
+                2 if read => c[n].inject(Fault::WrongGeneration),
+                3 if read => c[n].inject(Fault::LostCompletion),
+                _ => {}
+            }
+        }
+        let mut m = refs(&mut c);
+        if let Some(n) = lost {
+            m[n] = None
+        }
+        if let Some(n) = missing {
+            m[n] = None;
+        }
+        if pending.is_none()
+            && matches!(a[i].action(), Action::WritePrep | Action::WriteAcc)
+            && let Some(n) = a[i].voter()
+            && m[n].is_some()
+            && rng.pick(9) == 0
+        {
+            c[n].inject(Fault::LateWrite);
+            pending = Some(n);
+            m = refs(&mut c);
+            if let Some(k) = lost {
+                m[k] = None
+            }
+        }
+        let outcome = a[i].step(&mut m, &mut pool);
+        step[i] += 1;
+        if let Some(outcome) = outcome {
+            alive[i] = false;
+            if let Ok(w) = outcome {
+                assert_eq!(pool.active, Some(w.grant.owner()), "start bypassed");
+                count.wins[i] += 1;
+            }
+        }
+        if same {
+            assert!(pool.starts.len() <= 1, "same number won twice")
+        }
+        if pool.floor > 0 && pool.active.is_none() {
+            assert!(pool.hush >= pool.floor)
+        }
+    }
+    assert_eq!(alive, [false, false]);
+    // Reconnect, Land: replay a real delayed write after the fresh ballot.
+    let mut next = request(2, 3);
+    next.empty = lost;
+    if lost.is_some() {
+        count.restart += 1
+    }
+    let w =
+        claim(&book, next, &mut refs(&mut c), &mut pool).expect("no winner after faults stopped");
+    assert_eq!(pool.active, Some(w.grant.owner()));
+    if let Some(n) = pending {
+        c[n].release().unwrap();
+        count.delayed += 1;
+    }
+    let mut m = refs(&mut c);
+    if let Some(n) = lost {
+        m[n] = None
+    }
+    let w = claim(&book, request(3, 4), &mut m, &mut pool).unwrap();
+    assert_eq!(w.from.owner, 4, "lost accepted state");
+    count.clean += 1;
+}
+
+#[test]
+fn races() {
+    let seed = std::env::var("VOTE_SEED")
+        .ok()
+        .map(|s| s.parse::<u64>().unwrap())
+        .unwrap_or(71_732_096);
+    let runs = std::env::var("VOTE_RUNS")
+        .ok()
+        .map(|s| s.parse::<u64>().unwrap())
+        .unwrap_or(100_000);
+    assert!(runs > 0);
+    println!("seed={seed} runs={runs} played network card");
+    let mut count = Counts::default();
+    for i in 0..runs {
+        let s = seed.wrapping_add(i);
+        if let Err(err) =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(s, &mut count)))
+        {
+            eprintln!("caught run={} seed={s}", i + 1);
+            std::panic::resume_unwind(err)
+        }
+    }
+    println!("runs={runs} {count:?}");
+    assert_eq!(count.clean as u64, runs);
+    if runs >= 100_000 {
+        assert!(
+            count.wins.iter().all(|n| *n > 0)
+                && count.restart > 0
+                && count.loss > 0
+                && count.delayed > 0
+        );
+        assert_eq!(count.cuts & 0x1fff, 0x1fff);
+    }
+}
+
+#[test]
+fn a_bad_read_is_no_vote() {
+    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    for fault in [
+        Fault::TornRead,
+        Fault::WrongGeneration,
+        Fault::LostCompletion,
+        Fault::Reset,
+    ] {
+        let mut c = cards(&book);
+        let mut p = Pool::default();
+        let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
+        advance_to(&mut a, &mut c, &mut p, Action::LookPrep);
+        c[0].inject(fault);
+        let mut m = refs(&mut c);
+        m[2] = None;
+        let result = (0..18).find_map(|_| a.step(&mut m, &mut p));
+        assert_eq!(result, Some(Err(Refused::CannotSay)));
+        assert_eq!(p.floor, 0);
+    }
+    let mut c = cards(&book);
+    c[0] = Played::new(Local::new(1, 1, LANES, &[], &[], book.bytes()).unwrap());
+    let mut m = refs(&mut c);
+    m[2] = None;
+    let mut p = Pool::default();
+    assert_eq!(
+        claim(&book, request(0, 1), &mut m, &mut p),
+        Err(Refused::CannotSay)
+    );
+    assert_eq!(p.floor, 0);
+}

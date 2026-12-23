@@ -127,6 +127,7 @@ fn inside_of_everything() -> model::Inside {
 
 fn machines() -> Vec<cluster::Placed> {
     let everything = cluster::Placed {
+        recovery: None,
         needs: Some(model::Needs {
             architecture: model::Architecture::X8664.into(),
             interrupt_controller: None,

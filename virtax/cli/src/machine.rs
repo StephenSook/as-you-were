@@ -313,6 +313,27 @@ pub fn machine_item(machine: &Placed) -> View {
             ("Name", present(machine.name.clone())),
             ("Kind", shape.kind.as_str().into()),
             (
+                "Recovery",
+                if machine.owner_number.is_some() {
+                    "strict"
+                } else {
+                    "keep"
+                }
+                .into(),
+            ),
+            (
+                "Owner number",
+                machine
+                    .owner_number
+                    .map_or(Shown::None, |n| n.to_string().into()),
+            ),
+            (
+                "Save number",
+                machine
+                    .save_number
+                    .map_or(Shown::None, |n| n.to_string().into()),
+            ),
+            (
                 "Architecture",
                 machine.needs.architecture.to_string().into(),
             ),
@@ -439,7 +460,13 @@ fn becomes(doing: &str, wanted: &Wanted) -> View {
 }
 
 fn placed_answer(cx: &Cx, machine: &Placed, view: View) -> Ran {
-    cx.out.answer(answer(machine), view);
+    let mut json = answer(machine).value();
+    if let (Some(epoch), Some(save)) = (machine.owner_number, machine.save_number) {
+        json["recovery"] = "strict".into();
+        json["ownerNumber"] = epoch.into();
+        json["saveNumber"] = save.into();
+    }
+    cx.out.answer(json, view);
     Ok(0)
 }
 

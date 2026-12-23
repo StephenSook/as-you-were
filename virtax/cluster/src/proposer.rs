@@ -209,6 +209,7 @@ type Up = NodesClient<InterceptedService<crate::traced::Up, Carry>>;
 
 pub struct Proposer {
     from: NodeName,
+    keyed: bool,
     raft: Option<Raft>,
     /// The state as this node applied it, to see whether the cluster is a
     /// new one that its founding raise has not raised yet.
@@ -252,6 +253,16 @@ impl Lane {
 mod lane_tests;
 
 impl Proposer {
+    // Check the local configuration before proposal, never during log replay.
+    fn allow_recovery(&self, change: &Change) -> Result<(), NotProposed> {
+        if !self.keyed && crate::apply::rescue::needs_key(change) {
+            return Err(NotProposed::Unknown(
+                "recovery=strict requires a node key".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn new(
         from: NodeName,
         common: &Common,
@@ -282,6 +293,7 @@ impl Proposer {
             from,
             raft,
             shared,
+            keyed: proof.configured(),
             founding: tokio::sync::Mutex::new(()),
             applies,
             heard,
@@ -381,6 +393,7 @@ impl Proposer {
         change: Change,
         trace: Option<virtax_program::TraceContext>,
     ) -> Result<(Position, Option<Outcome>), NotProposed> {
+        self.allow_recovery(&change)?;
         let change = stamped(change);
         if let Err(refused) = fits(&change) {
             tracing::warn!(%refused, from, "a change too large for the cluster is refused");
@@ -1143,6 +1156,9 @@ impl nodes_server::Nodes for Nodes {
         let change = request
             .change
             .ok_or_else(|| Status::invalid_argument("a proposal carries a change"))?;
+        self.proposer
+            .allow_recovery(&change)
+            .map_err(|e| e.status())?;
         fits(&change).map_err(|refused| {
             tracing::warn!(%refused, from = request.from, "a change too large for the cluster is refused");
             refused.status()

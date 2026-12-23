@@ -129,6 +129,7 @@ fn health(member: &model::Member) -> Option<&'static str> {
     match Health::try_from(member.health).ok()? {
         Health::Alive => Some("alive"),
         Health::Dead => Some("dead"),
+        Health::Crashed => Some("crashed, memory counts"),
     }
 }
 

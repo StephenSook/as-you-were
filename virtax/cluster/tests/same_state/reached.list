@@ -57,6 +57,7 @@ virtax.cluster.Ended
 virtax.cluster.EndpointSaid
 virtax.cluster.EndpointSeen
 virtax.cluster.ExcludeNode
+virtax.cluster.FinishRescue
 virtax.cluster.FoundHealth
 virtax.cluster.Gateway
 virtax.cluster.Gateway.HostKey
@@ -140,6 +141,7 @@ virtax.cluster.Range.Held
 virtax.cluster.RangeConfig
 virtax.cluster.RangeHeld
 virtax.cluster.ReadyDisk
+virtax.cluster.Recovery
 virtax.cluster.Regions
 virtax.cluster.ReleasePort
 virtax.cluster.RemoveCertificate
@@ -173,6 +175,7 @@ virtax.cluster.Reported.Unreadable
 virtax.cluster.Reported.Waiting
 virtax.cluster.ReportedMany
 virtax.cluster.ReportsUpTo
+virtax.cluster.ReserveRescue
 virtax.cluster.ResizeMachine
 virtax.cluster.ResumeMachine
 virtax.cluster.RevokeKey
@@ -214,6 +217,7 @@ virtax.cluster.StoredLayer
 virtax.cluster.StoredLayerName
 virtax.cluster.Switch
 virtax.cluster.Switch.Volume
+virtax.cluster.TakeOverMachine
 virtax.cluster.TakePairing
 virtax.cluster.TakeSignIn
 virtax.cluster.Taken

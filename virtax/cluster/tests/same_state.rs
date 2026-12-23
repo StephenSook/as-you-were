@@ -89,6 +89,9 @@ const NEVER_TAKEN_AT_FIVE: &[&str] = &[
     "virtax.cluster.Change.change=has_said",
     "virtax.cluster.Change.change=pin",
     "virtax.cluster.Change.change=pinned_said",
+    "virtax.cluster.Change.change=reserve_rescue",
+    "virtax.cluster.Change.change=take_over_machine",
+    "virtax.cluster.Change.change=finish_rescue",
     "virtax.cluster.Pin.thing=disk",
     "virtax.cluster.Pin.thing=point",
 ];

@@ -64,6 +64,7 @@ message UndrainNode {
 enum Found {
   FOUND_ALIVE = 0;
   FOUND_DEAD = 1;
+  FOUND_CRASHED = 2;
 }
 
 message FoundHealth {
