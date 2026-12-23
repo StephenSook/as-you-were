@@ -1170,6 +1170,8 @@ struct Shared<C, P> {
     /// The machines that ended with the Linux before and were neither started
     /// nor given up since.
     ended: Mutex<BTreeMap<MachineId, again::Ended>>,
+    /// Where each vmm keeps its machine, on such a host.
+    keeps: Option<protection::Keeps>,
     /// held.json, written one state at a time, the newest last.
     held_file: Arc<durable::Kept>,
     /// The record of the regions left over, written as held.json is.
@@ -1228,6 +1230,9 @@ pub struct Worker<C, P> {
     unanswered: BTreeSet<PathBuf>,
     raised: raised::Raised,
     before: again::Before,
+    /// The phase in which each machine that shows a text for as long as it
+    /// runs was told it last.
+    told: BTreeMap<MachineId, Phase>,
     /// The nets of the machines found running at start, whose taps take this
     /// worker's program once the first pass has applied the routes.
     found_running: Option<Vec<(MachineId, Vec<crate::state::Net>)>>,
@@ -2843,6 +2848,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 steps: Arc::new(durable::Disk),
                 raised: None,
                 ended: Mutex::default(),
+                keeps: None,
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
                     "the regions left over",
@@ -2877,6 +2883,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             unanswered: BTreeSet::new(),
             raised,
             before: again::Before::default(),
+            told: BTreeMap::new(),
             found_running: Some(Vec::new()),
             copies: BTreeMap::new(),
             send_again: BTreeMap::new(),
@@ -2972,6 +2979,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     #[must_use]
     pub fn with_raised(mut self, records: Option<raised::Records>) -> Self {
         self.shared_mut().raised = records;
+        self
+    }
+
+    pub fn with_keeps(mut self, keeps: Option<protection::Keeps>) -> Self {
+        self.shared_mut().keeps = keeps;
         self
     }
 
@@ -4172,6 +4184,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let seen = self.shared.parts.cluster.generation();
         let position = self.shared.parts.cluster.position();
         let state = Arc::new(self.shared.parts.cluster.state());
+        self.tell_again(&state);
         let node = self.shared.node();
         let present: BTreeSet<MachineId> = self
             .slots
@@ -7079,6 +7092,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     Ok(()) => self.reconcile(state, id, &wanted).await,
                     Err(error) => Err(error),
                 };
+                self.say_protection(id).await;
                 match reconciled {
                     Ok(()) => {
                         if self
@@ -9277,6 +9291,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         };
         let mut begin_started_at = None;
         let started = async {
+            let strictly = self.keep_strictly(id, wanted, socket.socket()).await?;
             let took = orders.take(request.clone()).await;
             let took = match (took, point.filter(|_| carried_on)) {
                 (Err(status), Some(point)) => {
@@ -9315,7 +9330,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             let start_res = orders
                 .start(vmm::StartRequest {
-                    paused: (wanted.wanted == Phase::Paused).then_some(true),
+                    paused: (strictly.is_some() || wanted.wanted == Phase::Paused).then_some(true),
                 })
                 .await;
             let outcome = crate::metered::Outcome::of(&start_res);
@@ -9324,8 +9339,19 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 crate::metered::begun(vmm_start_at, outcome);
             }
             let busy = start_res
-                .map_err(refused("start the machine"))?
+                .map_err(|status| {
+                    protection::not_kept(&status)
+                        .unwrap_or_else(|| refused("start the machine")(status))
+                })?
                 .into_inner();
+            let busy = match &strictly {
+                Some(keeps) => {
+                    let at = socket.socket();
+                    let runs = self.run_protected(keeps, wanted, carried_on, at, &mut orders);
+                    runs.await?.unwrap_or(busy)
+                }
+                None => busy,
+            };
             Ok::<_, anyhow::Error>((
                 phase(busy.phase)?,
                 busy.holding
@@ -11676,6 +11702,7 @@ mod guard;
 mod laying;
 mod left_over;
 mod module_calls;
+pub(crate) mod protection;
 pub(crate) mod raised;
 mod redirect;
 pub mod runs;

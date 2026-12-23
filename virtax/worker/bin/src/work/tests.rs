@@ -11,6 +11,10 @@ use tonic::{Request, Response, Status, Streaming};
 use virtax_init_proto::init;
 use virtax_storage as wire;
 use virtax_storage::storage_link_server::{StorageLink, StorageLinkServer};
+use virtax_vmm::proto::kept::{
+    self,
+    keeping_server::{Keeping, KeepingServer},
+};
 use virtax_vmm::vmm_server::{Vmm, VmmServer};
 
 use super::*;
@@ -432,6 +436,7 @@ mod machines;
 mod overtaken;
 mod pages;
 mod pool;
+mod protection;
 mod raised;
 mod reaching;
 mod rebooted;
@@ -975,6 +980,9 @@ struct Held {
     refuses_freeing: bool,
     /// How many times it was ordered to pause its machine.
     pauses: usize,
+    /// What its next machine is kept as, and why its machine is not kept.
+    keep: Option<kept::KeepRequest>,
+    not_kept: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1162,6 +1170,25 @@ struct StartsOf {
     holding_fails: std::sync::atomic::AtomicUsize,
     /// How many times any vmm was asked what it holds.
     holdings: std::sync::atomic::AtomicUsize,
+    keeping: Mutex<FakeKeeping>,
+}
+
+/// What the stand-in vmms say of how they keep their machines.
+#[derive(Default)]
+struct FakeKeeping {
+    /// Why no machine can be kept that starts now.
+    full: Option<String>,
+    /// What each machine lacks, and what it lacks only once it ran.
+    lacks: Vec<String>,
+    lacks_once_it_ran: Vec<String>,
+    /// The vmms are of a build that keeps no machine.
+    old: bool,
+    /// What the worker asked for, in order.
+    asked: Vec<kept::KeepRequest>,
+    /// How many times a vmm was asked whether its machine is protected.
+    questions: usize,
+    /// How many guests ran, each once in its vmm.
+    ran: usize,
 }
 
 type Starts = Arc<StartsOf>;
@@ -1198,6 +1225,30 @@ impl FakeVmm {
         }))
     }
 
+    fn it_runs(&self) {
+        if !std::mem::replace(&mut self.0.lock().unwrap().ran, true) {
+            self.6.keeping.lock().unwrap().ran += 1;
+        }
+        self.ran_strictly();
+    }
+
+    /// Begins to keep the machine at its start, as a vmm does.
+    fn keep_it(&self) -> Result<(), Status> {
+        let mut held = self.0.lock().unwrap();
+        held.not_kept
+            .clone_from(&self.6.keeping.lock().unwrap().full);
+        let strictly = held.keep.take().is_some_and(|keep| !keep.or_unprotected);
+        match held.not_kept.clone() {
+            Some(why) if strictly => Err(virtax_program::failure(
+                tonic::Code::FailedPrecondition,
+                "the machine cannot be kept",
+                "virtax.vmm.kept.NotKept",
+                &kept::NotKept { why },
+            )),
+            _ => Ok(()),
+        }
+    }
+
     fn ran_strictly(&self) {
         let machine = self
             .0
@@ -1216,6 +1267,37 @@ impl FakeVmm {
             *now = phase.into();
         }
         self.busy()
+    }
+}
+
+#[tonic::async_trait]
+impl Keeping for FakeVmm {
+    async fn keep(
+        &self,
+        request: Request<kept::KeepRequest>,
+    ) -> Result<Response<vmm::Spare>, Status> {
+        let request = request.into_inner();
+        self.6.keeping.lock().unwrap().asked.push(request.clone());
+        self.0.lock().unwrap().keep = Some(request);
+        Ok(Response::new(vmm::Spare::default()))
+    }
+
+    async fn protection(
+        &self,
+        _: Request<kept::ProtectionRequest>,
+    ) -> Result<Response<kept::Protection>, Status> {
+        let held = self.0.lock().unwrap();
+        let mut keeping = self.6.keeping.lock().unwrap();
+        keeping.questions += 1;
+        if keeping.old {
+            return Err(Status::unimplemented("no such call"));
+        }
+        let once_it_ran = keeping.lacks_once_it_ran.iter().filter(|_| held.ran);
+        let lacks = held.not_kept.iter().chain(&keeping.lacks);
+        Ok(Response::new(kept::Protection {
+            lacks: lacks.chain(once_it_ran).cloned().collect(),
+            ..Default::default()
+        }))
     }
 }
 
@@ -1449,8 +1531,7 @@ impl Vmm for FakeVmm {
         match request.paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
-                self.0.lock().unwrap().ran = true;
-                self.ran_strictly();
+                self.it_runs();
                 self.to(machine::Phase::Running)
             }
         }
@@ -1469,11 +1550,11 @@ impl Vmm for FakeVmm {
                 "the state cannot be read: it is not a state a vmm saved",
             ));
         }
+        self.keep_it()?;
         match request.into_inner().paused {
             Some(true) => self.to(machine::Phase::Paused),
             Some(false) | None => {
-                self.0.lock().unwrap().ran = true;
-                self.ran_strictly();
+                self.it_runs();
                 self.to(machine::Phase::Running)
             }
         }
@@ -1529,8 +1610,7 @@ impl Vmm for FakeVmm {
                 return Err(Status::failed_precondition("the machine is not paused"));
             }
         }
-        self.0.lock().unwrap().ran = true;
-        self.ran_strictly();
+        self.it_runs();
         let resumed = self.to(machine::Phase::Running);
         let lost = self
             .0
@@ -1981,7 +2061,9 @@ impl Processes for FakeProcesses {
             .unwrap_or_else(tokio::runtime::Handle::current);
         serving.spawn(async move {
             virtax_program::serve_unix(
-                tonic::transport::Server::builder().add_service(VmmServer::new(vmm)),
+                tonic::transport::Server::builder()
+                    .add_service(KeepingServer::new(vmm.clone()))
+                    .add_service(VmmServer::new(vmm)),
                 &at,
                 stop,
             )

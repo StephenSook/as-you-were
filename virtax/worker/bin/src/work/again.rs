@@ -35,6 +35,8 @@ struct Past {
     ended: BTreeMap<MachineId, Ended>,
     /// The machines started again from their disks after that.
     again: BTreeMap<MachineId, Again>,
+    /// What each machine that runs unprotected shows of it.
+    unprotected: BTreeMap<MachineId, String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -61,9 +63,6 @@ pub(super) struct Before {
     past: Option<Past>,
     /// Whether the file has yet to be written as `past` is.
     unwritten: bool,
-    /// The phase in which each machine started again was last told so: the
-    /// cluster forgets what a machine waits for as its phase changes.
-    told: BTreeMap<MachineId, Phase>,
 }
 
 /// What the last who could not go on with the machines of a Linux left: the
@@ -164,8 +163,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 let why = records.why_ended(&past.boot);
                 for id in self.raised.had_memory() {
                     if !self.runs_still(&id) {
+                        let why = match past.unprotected.get(&id) {
+                            Some(unprotected) => format!("{why}; it was {unprotected}"),
+                            None => why.clone(),
+                        };
                         past.ended.entry(id).or_insert_with(|| Ended {
-                            why: why.clone(),
+                            why,
                             ..Ended::default()
                         });
                     }
@@ -207,6 +210,20 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             })?;
         self.before.unwritten = false;
         Ok(())
+    }
+
+    /// Keeps what the machines that run unprotected show of it, for when this
+    /// host's Linux ends.
+    pub(super) fn keep_unprotected(&mut self, unprotected: BTreeMap<MachineId, String>) {
+        let Some(past) = &mut self.before.past else {
+            return;
+        };
+        if past.unprotected != unprotected {
+            past.unprotected = unprotected;
+            if let Err(why) = self.keep_past() {
+                tracing::error!("{why}");
+            }
+        }
     }
 
     /// `id` came back, or a person gave it up: it did not end with the Linux
@@ -323,19 +340,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 || (!state.machines.contains_key(&id) && !follows);
             if same == Some(false) || (same.is_none() && !looking) {
                 waiting::over(&id, waiting::Source::Again);
-                self.before.told.remove(&id);
                 changed = true;
                 continue;
             }
-            if let Some(phase) = state.machines.get(&id).map(|machine| machine.phase)
-                && same == Some(true)
-                && self.before.told.get(&id) != Some(&phase)
-            {
-                match waiting::reason(&id, waiting::Source::Again) {
-                    Some(_) => waiting::found(&id),
-                    None => waiting::says(&id, waiting::Source::Again, again.says.clone()),
-                }
-                self.before.told.insert(id.clone(), phase);
+            if same == Some(true) {
+                waiting::says(&id, waiting::Source::Again, again.says.clone());
             }
             past.again.insert(id, again);
         }
