@@ -7,9 +7,9 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 region=0 keep=0 second=0 strict=0 install=0
 while [ $# -gt 0 ]; do
   case $1 in
-    --region) region=${2:-}; shift 2 ;;
-    --keep) keep=${2:-}; shift 2 ;;
-    --second) second=${2:-}; shift 2 ;;
+    --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --strict) strict=1; shift ;;
     --install) install=1; shift ;;
     *) echo "unknown word $1"; exit 2 ;;

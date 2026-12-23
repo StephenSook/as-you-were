@@ -54,6 +54,11 @@ check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*u
 echo '== refusals before anything is written'
 before=$(state)
 check 'the comparison sees the files' yes "$([ "${before%% *}" -ge 10 ] && echo yes || echo "$before")"
+for script in preflight install; do
+  out=$(on "sudo timeout 10 bash raise-install/$script.sh --region 1 --keep 1 --second 2>&1"); rc=$?
+  check "$script: a size without its number is refused" "$([ $script = preflight ] && echo 2 || echo 1) 1" \
+    "$rc $(grep -c '^usage: preflight.sh' <<< "$out")"
+done
 out=$(install '--region 900 --keep 1 --second 512'); rc=$?
 check 'too little memory is refused' 1 $rc
 check 'the refusal names both numbers' 1 "$(grep -c 'wants 901 GiB .* has [0-9]* GiB' <<< "$out")"

@@ -10,15 +10,10 @@ case $1 in
       [ "$state" != enabled ] || systemctl disable --quiet "$unit"
     done
     ;;
-  module) # our kernel module in the place of virtax's own, with its answers in the kept region
-    # shellcheck source=/dev/null
-    . /var/lib/raise/areas
+  module) # our kernel module in the place of virtax's own, with the words that the installer wrote for it
     [ ! -d /sys/module/virtax_host ] || rmmod virtax_host
-    words=("still_at=$REGION_AT")
-    if grep -q '^keep_at:' <<< "$(modinfo -p virtax_host.ko)"; then
-      words=("keep_at=$REGION_AT" "keep_size=$REGION_SIZE")
-    fi
-    insmod virtax_host.ko "${words[@]}"
+    # shellcheck disable=SC2046 # the line is a list of words
+    insmod virtax_host.ko $(sed -n 's/^options virtax_host //p' /etc/modprobe.d/raise.conf)
     ;;
   image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
     # shellcheck source=/dev/null
@@ -85,9 +80,9 @@ while True:
       ip link set "$(basename "$card")" up
     done
     ;;
-  crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever>
+  crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1]
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
-    exec taskset -c "$2" insmod plant/plant.ko at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4"
+    exec taskset -c "$2" insmod plant/plant.ko at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4" "${@:5}"
     ;;
 esac

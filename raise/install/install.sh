@@ -13,9 +13,10 @@ border=$((128 << 20))
 region=0 keep=0 second=0
 while [ $# -gt 0 ]; do
   case $1 in
-    --region) region=${2:-}; shift 2 ;;
-    --keep) keep=${2:-}; shift 2 ;;
-    --second) second=${2:-}; shift 2 ;;
+    # A size that is missing stays empty, and the preflight says what is wanted.
+    --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     *) echo "unknown word $1"; exit 1 ;;
   esac
 done
@@ -85,7 +86,8 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 for script in apic dumps keep; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
-write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
+# still_at is for a module without a kept region of its own. Linux passes over a word that a module does not know.
+write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE still_at=$REGION_AT"
 write /etc/systemd/system/raise-keep.service 644 < "$here/raise-keep.service"
 write /etc/systemd/system/keep.mount 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount")
 if [ "$changed" = 1 ]; then
