@@ -6,12 +6,15 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 import time
 
 from witness import Witness, inspect, save
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
+sys.path.insert(0, str(SERVER.parent))
+from session import session, startup
 
 
 class Rig:
@@ -20,8 +23,13 @@ class Rig:
             raise ValueError("server number")
         self.number = str(number)
         self.script = str(script)
+        self.deadline = None
 
     def call(self, action, *args, timeout=120):
+        if self.deadline:
+            timeout = min(timeout, self.deadline - time.monotonic())
+            if timeout <= 0:
+                raise TimeoutError("shutdown")
         result = subprocess.run(["bash", self.script, action, self.number, *args],
                                 capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
         if result.returncode:
@@ -37,18 +45,35 @@ class Rig:
         except RuntimeError as exc:
             raise RuntimeError("vx " + " ".join(args[:2])) from exc
 
-    def create(self, label):
-        tags = ["--label", "witness=" + label, "--json"]
-        disk = json.loads(self.vx("disk", "from-image", "docker.io/library/python:3.12-alpine",
-                                  *tags))["id"]
+    def labeled(self, kind, label):
+        page = json.loads(self.vx(kind, "list", "--label", "witness=" + label, "--json"))
+        if page.keys() != {kind + "s"}:
+            raise ValueError("unexpected list fields")
+        return page[kind + "s"]
+
+    def remove(self, kind, row, end):
+        ident = row["id"]
+        if kind == "machine" and row["phase"] != "stopped":
+            self.vx("machine", "stop", ident, "--wait", "--force")
+        self.vx(kind, "release" if kind == "port" else "remove", ident)
+
+    def create(self, owner):
+        owner.provider = self
+
+        def make(kind, *args, command=()):
+            def send(label):
+                return json.loads(self.vx(kind, *args, "--label", "witness=" + label,
+                                          "--json", *command))
+            return owner.provision(kind, send)
+
+        disk = make("disk", "from-image", "docker.io/library/python:3.12-alpine")["id"]
         self.vx("disk", "wait", disk, timeout=300)
-        net = json.loads(self.vx("network", "create", *tags))["id"]
-        machine = json.loads(self.vx(
-            "machine", "create", disk, "--name", label, "--cpus", "2", "--memory", "512M",
-            "--net", "eth0=" + net, "--wait", *tags, "--", "python", "-c",
+        net = make("network", "create")["id"]
+        machine = make(
+            "machine", "create", disk, "--name", owner.run, "--cpus", "2", "--memory", "512M",
+            "--net", "eth0=" + net, "--wait", command=("--", "python", "-c",
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text()))["id"]
-        port = json.loads(self.vx("port", "allocate", "ports", "tcp",
-                                  "--to", machine + ":eth0:8080", *tags))
+        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
         self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
         if not re.fullmatch(r"vx 0\.1\.18, built from 0f4ed9dc[0-9a-f]{32}\.", self.version):
@@ -102,7 +127,13 @@ def main():
     root = Path("results") / args.run
     root.mkdir(parents=True)
     rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
-    rig.create(args.run)
+    with session(args.run) as owner:
+        with startup():
+            rig.create(owner)
+        return controls(args, rig, root)
+
+
+def controls(args, rig, root):
     good = True
     for i in range(args.rounds):
         first = ("guest", "caller")[i % 2]
