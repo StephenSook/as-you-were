@@ -61,6 +61,9 @@ pub enum LetGo {
     /// Given up: it was released at a move's switch and another worker has
     /// it now; the vmm here is the one of a machine that left.
     GivenUp,
+    /// Open on another server by the record: it was served here since a crash
+    /// of this server's Linux, before the worker could be asked.
+    Elsewhere,
 }
 
 impl LetGo {
@@ -76,6 +79,10 @@ impl LetGo {
             Self::GivenUp => (
                 tracing::Level::INFO,
                 "the volume another worker has now is given up while the vmm of the machine that moved from here still has it; it is no longer served here",
+            ),
+            Self::Elsewhere => (
+                tracing::Level::WARN,
+                "the volume was opened on another server while this one had crashed; it is no longer served here",
             ),
         }
     }
@@ -191,6 +198,9 @@ enum Refused {
     NoSuchVolume,
     #[error("the volume cannot be served now")]
     CannotServe(#[source] Cause),
+    /// Trying again changes nothing.
+    #[error(transparent)]
+    NotServed(EngineError),
     #[error("the caller cannot be told apart from other programs on the worker")]
     UnknownCaller,
 }
@@ -221,6 +231,15 @@ impl Refused {
                     tonic::Code::Unavailable,
                     self,
                     "virtax.storage.CannotServe",
+                    &crate::CannotServe { volume },
+                )
+            }
+            Self::NotServed(why) => {
+                tracing::error!(%why, "a volume is refused");
+                virtax_program::failure(
+                    tonic::Code::FailedPrecondition,
+                    self,
+                    "virtax.storage.NotServed",
                     &crate::CannotServe { volume },
                 )
             }
@@ -361,6 +380,7 @@ impl Blocks {
             .map_err(|error| match error {
                 EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
                 EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
+                refused @ EngineError::Refused { .. } => Refused::NotServed(refused),
                 other => Cause::Engine(other).into(),
             })?;
         let _changing = self.inner.changing.lock().await;
@@ -527,7 +547,8 @@ impl Serving {
         if let Some(stream) = self.accept() {
             tracing::info!(volume = %self.volume, pid = %self.pid, "the vmm connected");
             let id = vhost::id(self.block.as_str());
-            match vhost::serve(
+            let table = self.inner.engine.kept();
+            match vhost::serve_kept(
                 stream,
                 self.disk.clone(),
                 id,
@@ -538,6 +559,7 @@ impl Serving {
                     volume: self.volume.as_str(),
                     mapped: &self.ending.mapped,
                 },
+                table.map(|keep| keep.table(&self.volume)),
             ) {
                 Ok(()) => tracing::info!(volume = %self.volume, "the vmm disconnected"),
                 Err(error) => {

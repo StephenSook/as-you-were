@@ -608,6 +608,9 @@ impl Engine {
             following.size,
             Chain::new(Some(live), frozen),
         ));
+        if let Some(keep) = self.kept() {
+            keep.opened(volume, &record.chain, following.size, until_resumed)?;
+        }
         drop(guard);
         self.followers().remove(volume);
         *slot = Some(Arc::clone(&disk));
@@ -651,6 +654,12 @@ impl Engine {
                 within.as_millis()
             ))
         })?;
+        if let Some(keep) = self.kept()
+            && let Err(error) = keep.released(volume)
+        {
+            live.resume();
+            return Err(error);
+        }
         tracing::info!(%volume, live = %live.name, end, seq, unpushed, ?newest, took = ?started.elapsed(), "a volume's live layer is let go for a switch, still live and all of it in the pool");
         // Another worker writes it from here: what this worker keeps of its
         // places is let go of, so that if the layer comes back it reads them
@@ -681,6 +690,9 @@ impl Engine {
             tracing::info!(%volume, "a volume not open here is taken back: nothing of it was let go here");
             return Ok(());
         };
+        if let Some(keep) = self.kept() {
+            keep.resumed(volume)?;
+        }
         if let Some(live) = disk.chain().live.clone() {
             // Taken back by the worker it came from, with no one having
             // written it since: what lies past its end is no one's.

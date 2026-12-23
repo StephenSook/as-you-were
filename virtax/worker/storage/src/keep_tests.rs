@@ -1,0 +1,469 @@
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use super::*;
+
+const DISK: &str = "vm/data";
+
+fn disk(name: &str) -> AnyLayer {
+    AnyLayer::Disk(LayerName::from(name))
+}
+
+fn held(at: u64, layer: &str) -> Segment {
+    Segment {
+        on: PoolName::from("pool"),
+        at,
+        usage: Use::Held {
+            by: NodeName::from("here"),
+            layer: disk(layer),
+        },
+    }
+}
+
+fn sealed(at: u64, layer: &str) -> Segment {
+    Segment {
+        on: PoolName::from("pool"),
+        at,
+        usage: Use::Sealed { layer: disk(layer) },
+    }
+}
+
+fn volume(frozen: &[&str], live: &str) -> Volume {
+    Volume {
+        name: VolumeName::from(DISK),
+        size: 1 << 30,
+        chain: Chain {
+            frozen: frozen.iter().map(|name| LayerName::from(*name)).collect(),
+            live: Some(LayerName::from(live)),
+        },
+        open: Some(NodeName::from("here")),
+        left: None,
+    }
+}
+
+type Waits = (Mutex<Sender<()>>, Mutex<Receiver<()>>);
+
+/// A worker that has one disk and grants the places from 100 on; it says when
+/// it is asked about the disk and waits to answer, if `asked` is there.
+struct Worker {
+    answer: Mutex<(Volume, Vec<Segment>)>,
+    next: Mutex<u64>,
+    told: Mutex<Vec<Told>>,
+    asked: Option<Waits>,
+}
+
+impl Worker {
+    fn with(volume: Volume, segments: Vec<Segment>) -> Self {
+        Self {
+            answer: Mutex::new((volume, segments)),
+            next: Mutex::new(100),
+            told: Mutex::default(),
+            asked: None,
+        }
+    }
+}
+
+impl Cluster for Worker {
+    fn volume(&self, _: &VolumeName) -> Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>> {
+        let answer = self.answer.lock().unwrap().clone();
+        if let Some((asked, go)) = &self.asked {
+            asked.lock().unwrap().send(()).unwrap();
+            go.lock().unwrap().recv().unwrap();
+        }
+        Ok(answer)
+    }
+    fn segment(&self, layer: AnyLayer) -> Result<Segment, Asking<PoolFull>> {
+        let mut next = self.next.lock().unwrap();
+        *next += 1;
+        Ok(held(*next - 1, layer.as_str()))
+    }
+    fn layer(&self, _: &MemoryLayerName) -> Result<Vec<Segment>, Asking<NoSuchLayer>> {
+        unreachable!()
+    }
+    fn state(&self, _: &PointId) -> Result<Vec<Segment>, Asking<NoSuchPoint>> {
+        unreachable!()
+    }
+    fn place(&self, _: &PoolName, _: u64) -> Result<Vec<Segment>, String> {
+        unreachable!()
+    }
+    fn tell(&self, told: Told) {
+        self.told.lock().unwrap().push(told);
+    }
+}
+
+struct Server {
+    dir: tempfile::TempDir,
+}
+
+impl Server {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("kept")).unwrap();
+        Self { dir }
+    }
+
+    fn root(&self) -> PathBuf {
+        self.dir.path().join("kept")
+    }
+
+    /// Starts the storage server in the Linux of boot `now`, which `crashed`
+    /// started if it says so.
+    fn boots(&self, now: &str, crashed: Option<&str>) -> Arc<Keep> {
+        self.boots_as(now, crashed, "here", "store")
+    }
+
+    fn boots_as(&self, now: &str, crashed: Option<&str>, node: &str, store: &str) -> Arc<Keep> {
+        let raised = self.dir.path().join("raised");
+        let _ = fs::remove_file(&raised);
+        if let Some(crashed) = crashed {
+            fs::write(&raised, format!("{crashed}\n")).unwrap();
+        }
+        let keep = Keep::open(&self.root(), &raised, node, now).unwrap();
+        keep.with_store(store.into());
+        Arc::new(keep)
+    }
+
+    fn answer(&self) -> PathBuf {
+        crate::kept_disk(&self.root(), DISK).join(ANSWER)
+    }
+}
+
+fn name() -> VolumeName {
+    VolumeName::from(DISK)
+}
+
+/// Opens the disk with a worker's answer, as a normal life of the server does.
+fn opens(keep: &Arc<Keep>, worker: Worker) -> Kept {
+    let kept = Kept {
+        keep: keep.clone(),
+        link: Arc::new(worker),
+    };
+    let (volume, _) = kept.volume(&name()).unwrap();
+    keep.opened(&name(), &volume.chain, volume.size, false)
+        .unwrap();
+    kept
+}
+
+fn why(answer: Result<(Volume, Vec<Segment>), EngineError>) -> Refusal {
+    match answer {
+        Err(EngineError::Refused { why, .. }) => why,
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+#[test]
+fn a_crash_finds_the_disk_as_it_was_last_open_and_so_does_the_next_crash() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    let kept = opens(
+        &first,
+        Worker::with(volume(&["l0"], "l1"), vec![sealed(1, "l0"), held(2, "l1")]),
+    );
+    let live = disk("l1");
+    let granted = kept.segment(live.clone()).unwrap();
+    kept.tell(Told::GivenBack {
+        layer: live,
+        segments: vec![(PoolName::from("pool"), 2)],
+    });
+    first.grows(&name(), 2 << 30).unwrap();
+    first.freezes(&name(), &"l2".into()).unwrap();
+    let next = kept.segment(disk("l2")).unwrap();
+    // Another disk's places are none of this one's.
+    kept.segment(disk("other")).unwrap();
+    let mut wanted = volume(&["l0", "l1"], "l2");
+    wanted.size = 2 << 30;
+    let wanted = (wanted, vec![sealed(1, "l0"), granted, next]);
+    drop(first);
+
+    let second = server.boots("b", Some("a"));
+    assert_eq!(second.saved(&name()).expect("raised").unwrap(), wanted);
+    let (volume, _) = &wanted;
+    second
+        .opened(&name(), &volume.chain, volume.size, false)
+        .unwrap();
+    assert_eq!(second.unheard_freeze(&name()), Some("l2".into()));
+    drop(second);
+    let third = server.boots("c", Some("b"));
+    assert_eq!(third.saved(&name()).expect("raised").unwrap(), wanted);
+}
+
+#[test]
+fn a_whole_layer_keeps_the_places_it_is_made_of_alone() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let kept = opens(
+        &keep,
+        Worker::with(
+            volume(&["l0"], "l1"),
+            vec![held(1, "l0"), held(2, "l0"), held(3, "l1")],
+        ),
+    );
+    kept.tell(Told::Whole {
+        layer: disk("l0"),
+        of: Some(vec![(PoolName::from("pool"), 2)]),
+    });
+    let after = server.boots("b", Some("a"));
+    assert_eq!(
+        after.saved(&name()).expect("raised").unwrap().1,
+        [held(2, "l0"), held(3, "l1")]
+    );
+}
+
+/// The answer was written down before the grant, and comes after it.
+#[test]
+fn a_place_granted_while_the_answer_is_on_its_way_is_kept() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let (asked, was_asked) = channel();
+    let (go, may_go) = channel();
+    let mut worker = Worker::with(volume(&[], "l1"), vec![held(1, "l1")]);
+    worker.asked = Some((Mutex::new(asked), Mutex::new(may_go)));
+    let kept = Arc::new(Kept {
+        keep: keep.clone(),
+        link: Arc::new(worker),
+    });
+    let asking = {
+        let kept = kept.clone();
+        std::thread::spawn(move || kept.volume(&name()).unwrap())
+    };
+    was_asked.recv().unwrap();
+    let granted = kept.segment(disk("l1")).unwrap();
+    go.send(()).unwrap();
+    let (volume, segments) = asking.join().unwrap();
+    assert_eq!(segments, [held(1, "l1")]);
+    keep.opened(&name(), &volume.chain, volume.size, false)
+        .unwrap();
+    let after = server.boots("b", Some("a"));
+    assert_eq!(
+        after.saved(&name()).expect("raised").unwrap().1,
+        [held(1, "l1"), granted]
+    );
+}
+
+#[test]
+fn what_is_not_of_this_crash_this_server_and_this_store_is_refused() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    opens(&keep, Worker::with(volume(&[], "l1"), Vec::new()));
+    let other = |node, store| {
+        why(server
+            .boots_as("a", Some("a"), node, store)
+            .saved(&name())
+            .expect("raised"))
+    };
+    assert_eq!(other("there", "store"), Refusal::OtherNode("here".into()));
+    assert_eq!(other("here", "new"), Refusal::OtherStore("store".into()));
+    assert_eq!(
+        why(server
+            .boots("a", Some("a"))
+            .saved(&"none".into())
+            .expect("raised")),
+        Refusal::Missing
+    );
+    let whole = fs::read(server.answer()).unwrap();
+    for at in [0, 20, whole.len() - 1] {
+        let mut damaged = whole.clone();
+        damaged[at] ^= 1;
+        fs::write(server.answer(), damaged).unwrap();
+        assert_eq!(
+            why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
+            Refusal::Damaged
+        );
+    }
+    fs::write(server.answer(), &whole[..whole.len() - 1]).unwrap();
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
+        Refusal::Damaged
+    );
+    fs::write(server.answer(), &whole).unwrap();
+    server
+        .boots("a", Some("a"))
+        .saved(&name())
+        .expect("raised")
+        .unwrap();
+    // Another boot crashed than the one that kept this.
+    assert_eq!(
+        why(server.boots("c", Some("b")).saved(&name()).expect("raised")),
+        Refusal::OtherLife {
+            kept: "a".into(),
+            crashed: "b".into()
+        }
+    );
+    assert!(!server.answer().exists());
+}
+
+#[test]
+fn a_start_without_a_crash_uses_nothing_and_puts_it_aside() {
+    let server = Server::new();
+    opens(
+        &server.boots("a", None),
+        Worker::with(volume(&[], "l1"), Vec::new()),
+    );
+    // The storage server alone started again: what it kept stays.
+    assert!(!server.boots("a", None).raised());
+    assert!(server.answer().exists());
+    assert!(!server.boots("b", None).raised());
+    assert!(!server.answer().exists());
+    assert_eq!(
+        why(server.boots("c", Some("b")).saved(&name()).expect("raised")),
+        Refusal::Missing
+    );
+    let aside = crate::kept_disk(&server.root().join(BEFORE), DISK);
+    assert!(aside.join(ANSWER).exists());
+}
+
+#[test]
+fn a_disk_on_its_way_to_another_server_is_refused_until_it_goes_on_here() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    opens(&keep, Worker::with(volume(&[], "l1"), vec![held(1, "l1")]));
+    keep.released(&name()).unwrap();
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
+        Refusal::Moving
+    );
+    keep.resumed(&name()).unwrap();
+    server
+        .boots("a", Some("a"))
+        .saved(&name())
+        .expect("raised")
+        .unwrap();
+    // Taken over from another server: it is this one's once it is resumed.
+    let mut theirs = volume(&[], "l1");
+    theirs.open = Some("there".into());
+    let mut place = held(1, "l1");
+    place.usage = Use::Held {
+        by: "there".into(),
+        layer: disk("l1"),
+    };
+    let kept = Kept {
+        keep: keep.clone(),
+        link: Arc::new(Worker::with(theirs.clone(), vec![place])),
+    };
+    kept.volume(&name()).unwrap();
+    keep.opened(&name(), &theirs.chain, theirs.size, true)
+        .unwrap();
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
+        Refusal::Moving
+    );
+    keep.resumed(&name()).unwrap();
+    assert_eq!(
+        server
+            .boots("a", Some("a"))
+            .saved(&name())
+            .expect("raised")
+            .unwrap(),
+        (volume(&[], "l1"), vec![held(1, "l1")])
+    );
+}
+
+#[test]
+fn a_dropped_disk_leaves_nothing() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let kept = opens(&keep, Worker::with(volume(&[], "l1"), Vec::new()));
+    kept.tell(Told::Dropped(name()));
+    assert!(!server.answer().parent().unwrap().exists());
+    assert_eq!(
+        why(server.boots("b", Some("a")).saved(&name()).expect("raised")),
+        Refusal::Missing
+    );
+}
+
+/// The file cannot be written any more: a stale answer names a place that is
+/// another disk's by the time of the crash.
+#[test]
+fn an_answer_that_cannot_be_kept_up_is_forgotten() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let kept = opens(&keep, Worker::with(volume(&[], "l1"), vec![held(1, "l1")]));
+    let blocker = server.answer().with_extension("next");
+    fs::create_dir(&blocker).unwrap();
+    assert!(keep.grows(&name(), 2 << 30).is_err());
+    assert_eq!(
+        server
+            .boots("a", Some("a"))
+            .saved(&name())
+            .expect("raised")
+            .unwrap()
+            .0
+            .size,
+        1 << 30
+    );
+    kept.segment(disk("l1")).unwrap();
+    assert_eq!(
+        why(server.boots("a", Some("a")).saved(&name()).expect("raised")),
+        Refusal::Missing
+    );
+    // The next change that can be written keeps all of it again.
+    fs::remove_dir(&blocker).unwrap();
+    kept.segment(disk("l1")).unwrap();
+    assert_eq!(
+        server
+            .boots("a", Some("a"))
+            .saved(&name())
+            .expect("raised")
+            .unwrap()
+            .1,
+        [held(1, "l1"), held(100, "l1"), held(101, "l1")]
+    );
+}
+
+#[test]
+fn a_disk_is_refused_when_the_folder_has_no_room_for_it() {
+    let server = Server::new();
+    let raised = server.dir.path().join("raised");
+    let mut keep = Keep::open(&server.root(), &raised, "here", "a").unwrap();
+    keep.reserve = u64::MAX;
+    let kept = Kept {
+        keep: Arc::new(keep),
+        link: Arc::new(Worker::with(volume(&[], "l1"), Vec::new())),
+    };
+    let (volume, _) = kept.volume(&name()).unwrap();
+    let opened = kept.keep.opened(&name(), &volume.chain, volume.size, false);
+    assert!(matches!(
+        opened,
+        Err(EngineError::Refused {
+            why: Refusal::NoRoom { .. },
+            ..
+        })
+    ));
+}
+
+#[test]
+fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
+    let server = Server::new();
+    let layers = ["l0", "l1"].map(LayerName::from);
+    let waits = |keep: &Keep| layers.clone().map(|layer| keep.waits_for_word(&layer));
+    let first = server.boots("a", None);
+    opens(
+        &first,
+        Worker::with(volume(&["l0"], "l1"), vec![held(1, "l1")]),
+    );
+    assert_eq!(waits(&first), [false, false]);
+    let second = server.boots("b", Some("a"));
+    let (volume, _) = second.saved(&name()).unwrap().unwrap();
+    assert_eq!(waits(&second), [true, true]);
+    second
+        .opened(&name(), &volume.chain, volume.size, false)
+        .unwrap();
+    assert_eq!(second.worker_is_back(), [name()]);
+    assert!(second.saved(&name()).is_none());
+    assert!(!server.dir.path().join("raised").exists());
+    assert_eq!(waits(&second), [true, true]);
+    second.agreed(&name());
+    assert_eq!(waits(&second), [false, false]);
+    assert_eq!(second.worker_is_back(), []);
+    // The next crash has it all again.
+    let third = server.boots("c", Some("b"));
+    assert_eq!(third.saved(&name()).unwrap().unwrap().1, [held(1, "l1")]);
+}
+
+#[test]
+fn the_word_in_the_environment_stands_for_the_boot_whose_things_were_kept() {
+    let a = || Some("a".to_owned());
+    assert_eq!(crashed(None, false, Some("b")), None);
+    assert_eq!(crashed(a(), true, Some("b")), a());
+    assert_eq!(crashed(None, true, Some("a")), a());
+    assert_eq!(crashed(None, true, None).as_deref(), Some("unknown"));
+}

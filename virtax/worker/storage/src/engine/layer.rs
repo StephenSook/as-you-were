@@ -3088,7 +3088,7 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                 if shared.is_stopped() || layer.is_removed() {
                     return;
                 }
-                if log.held && !log.dropped {
+                if (log.held || shared.waits_for_word(&layer.name)) && !log.dropped {
                     if !log.quiet {
                         log.quiet = true;
                         layer.changed.notify_all();
@@ -3551,7 +3551,7 @@ pub fn keep_clean(shared: &Arc<Shared>, layer: &Arc<Layer>) {
             if shared.is_stopped() || log.dropped || log.phase != Phase::Live {
                 return;
             }
-            if log.released {
+            if log.released || shared.waits_for_word(&layer.name) {
                 drop(layer.changed.wait_timeout(log, Duration::from_millis(100)));
                 continue;
             }

@@ -114,7 +114,14 @@ pub struct Config {
     /// written into the pool before it stops; under the time its unit is
     /// given to stop.
     pub push_before_stop: Duration,
+    /// The folder whose bytes outlive a crash of this server's Linux; none
+    /// where nothing is kept through one. From [`KEEP`], as this file is
+    /// written anew at every installation.
+    pub keep: Option<PathBuf>,
 }
+
+/// The variable of the unit that names [`Config::keep`].
+pub const KEEP: &str = "VIRTAX_KEEP_STORAGE";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -232,13 +239,15 @@ impl Config {
             path: path.to_owned(),
             source,
         })?;
-        Self::parse(&text).map_err(|error| match error {
+        let mut config = Self::parse(&text).map_err(|error| match error {
             Parsed::Toml(source) => ConfigError::Parse {
                 path: path.to_owned(),
                 source,
             },
             Parsed::Config(error) => error,
-        })
+        })?;
+        config.keep = std::env::var_os(KEEP).map(PathBuf::from);
+        Ok(config)
     }
 
     fn parse(text: &str) -> Result<Self, Parsed> {
@@ -366,6 +375,7 @@ impl Config {
             pools,
             telemetry: written.telemetry,
             push_before_stop,
+            keep: None,
         })
     }
 

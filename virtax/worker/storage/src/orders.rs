@@ -342,6 +342,36 @@ impl Orders {
         self.queues.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// A worker opened the link. It is asked about each disk opened without it
+    /// after a crash, and one another server has open by now is served here no
+    /// longer.
+    pub fn worker_is_back(self: &Arc<Self>) {
+        let Some(keep) = self.engine.kept() else {
+            return;
+        };
+        for volume in keep.worker_is_back() {
+            let (engine, blocks) = (Arc::clone(&self.engine), Arc::clone(&self.blocks));
+            let asked = volume.clone();
+            let asking = std::thread::Builder::new()
+                .name("virtax-agree".into())
+                .spawn(move || match engine.agree(&asked) {
+                    Ok(()) => {
+                        tracing::info!(volume = %asked, "the worker agrees to a disk opened without it after a crash")
+                    }
+                    Err(error @ EngineError::OpenElsewhere { .. }) => {
+                        tracing::error!(volume = %asked, %error, "a disk served since a crash is another server's");
+                        blocks.let_go(&asked, crate::blocks::LetGo::Elsewhere);
+                    }
+                    Err(error) => {
+                        tracing::error!(volume = %asked, %error, "the worker does not agree to a disk opened without it after a crash: nothing of it goes to the pool")
+                    }
+                });
+            if let Err(error) = asking {
+                tracing::error!(%volume, %error, "the worker cannot be asked about a disk opened without it after a crash");
+            }
+        }
+    }
+
     pub fn order(self: &Arc<Self>, order: Order) {
         self.order_with_trace(order, None);
     }

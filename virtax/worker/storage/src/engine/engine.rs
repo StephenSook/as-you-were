@@ -548,6 +548,40 @@ impl Engine {
         let _ = self.shared.identity.set(identity);
     }
 
+    /// Takes the folder whose bytes outlive a crash of this server's Linux.
+    /// The cluster this engine was made with is a [`crate::keep::Kept`] of it.
+    pub fn keep_through_crash(&self, keep: Arc<crate::keep::Keep>) {
+        let _ = self.shared.keep.set(keep);
+    }
+
+    pub fn kept(&self) -> Option<&Arc<crate::keep::Keep>> {
+        self.shared.keep.get()
+    }
+
+    /// Asks the worker, back after a crash, about a disk opened without it.
+    /// Until it answers that the disk is still open here, nothing of the disk
+    /// is pushed, cleaned or given back; one another server has open takes no
+    /// write here any more, and what it has here stays as it is.
+    pub fn agree(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        let (record, _) = self.shared.cluster.volume(volume)?;
+        if let Some(on) = record.open
+            && on != self.shared.pools.node
+        {
+            if let Some(disk) = self.disk(volume) {
+                disk.hold();
+            }
+            return Err(EngineError::OpenElsewhere {
+                volume: volume.clone(),
+                on,
+            });
+        }
+        if let Some(keep) = self.kept() {
+            keep.agreed(volume);
+        }
+        self.give_back_held_strays(volume);
+        Ok(())
+    }
+
     /// A worker ordered the store named `id` known, with the volumes the
     /// record has open on it: while the store is new, each that is not open
     /// here and whose live layer is not in the store is not
@@ -732,8 +766,14 @@ impl Engine {
         loop {
             // On the last try a frozen layer that lacks a place opens warned,
             // as it always did; a live one is refused.
-            let last = started.elapsed() >= most;
+            let last = started.elapsed() >= most && !self.kept().is_some_and(|keep| keep.raised());
             match open(last) {
+                // What was kept through a crash says no more when asked again.
+                Err(error @ EngineError::Unplaced { .. })
+                    if self.kept().is_some_and(|keep| keep.raised()) =>
+                {
+                    return Err(error);
+                }
                 Err(EngineError::Unplaced { layer, segments }) if !last => {
                     if lacked.is_none() {
                         tracing::warn!(%volume, %layer, ?segments, "a live layer's map reaches segments of its log that no place in the worker's answer holds: the volume is asked again");
@@ -909,6 +949,15 @@ impl Engine {
             took = ?started.elapsed(),
             "a volume is warm"
         );
+        if let Some(keep) = self.kept() {
+            keep.opened(volume, &chain, record.size, until_resumed)?;
+            if let Some(live) = keep.unheard_freeze(volume) {
+                self.shared.tell(Told::Frozen {
+                    volume: volume.clone(),
+                    live,
+                });
+            }
+        }
         *slot = Some(Arc::clone(&disk));
         drop(slot);
         drop(opening);
@@ -1910,6 +1959,10 @@ impl Engine {
         if found.strays.is_empty() {
             return;
         }
+        if self.shared.waits_for_word(name) {
+            tracing::info!(layer = %name, places = ?found.strays, "places granted to the layer hold no header of it; without the worker they are not given back now, but when the layer is opened again");
+            return;
+        }
         tracing::warn!(layer = %name, places = ?found.strays, "places granted to the layer hold no header of it; they are given back");
         self.shared.tell(Told::GivenBack {
             layer: AnyLayer::Disk(name.clone()),
@@ -2370,9 +2423,11 @@ impl Engine {
         if let Some(refused) = refused {
             return Err(refused);
         }
-        match until_resumed {
+        if until_resumed {
+            layer.hold_released();
+        }
+        match until_resumed || self.shared.waits_for_word(name) {
             true => {
-                layer.hold_released();
                 if !found.strays.is_empty()
                     && let Ok(mut held) = self.held_strays.lock()
                 {
@@ -2465,6 +2520,12 @@ impl Engine {
         }
         let fresh = self.fresh(&live)?;
         fresh.began_here();
+        if let Some(keep) = self.kept()
+            && let Err(error) = keep.freezes(volume, &live)
+        {
+            remove_layer_dir(&fresh)?;
+            return Err(error);
+        }
         let started = Instant::now();
         let mut frozen = chain.frozen.clone();
         frozen.push(Arc::clone(&old));
@@ -2535,6 +2596,11 @@ impl Engine {
         let Some(disk) = self.disk(volume) else {
             return Ok(false);
         };
+        if let Some(keep) = self.kept()
+            && size > disk.size()
+        {
+            keep.grows(volume, size)?;
+        }
         match disk.grow(size) {
             Ok(from) if from < size => {
                 tracing::info!(%volume, from, to = size, "the volume grew");
@@ -2787,7 +2853,10 @@ impl Engine {
     ) -> Result<(Answered, std::sync::RwLockReadGuard<'_, ()>), EngineError> {
         loop {
             let seen = self.forgot.load(std::sync::atomic::Ordering::SeqCst);
-            let answer = self.shared.cluster.volume(volume)?;
+            let answer = match self.kept().and_then(|keep| keep.saved(volume)) {
+                Some(kept) => kept?,
+                None => self.shared.cluster.volume(volume)?,
+            };
             let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
             if self.forgot.load(std::sync::atomic::Ordering::SeqCst) == seen {
                 return Ok((answer, opening));
