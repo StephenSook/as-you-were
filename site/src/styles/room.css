@@ -327,6 +327,7 @@
    --edge the light on its edges, --lamp the colour of a lamp. */
 .block {
   --post: calc((100% - var(--bar-w) * 1.24) / 2);
+  --led: calc(var(--u) * 0.6);
 }
 
 .lintel,
@@ -383,9 +384,9 @@
   content: '';
   position: absolute;
   right: 11%;
-  top: calc(50% - var(--u) * 0.3);
-  width: calc(var(--u) * 0.6);
-  height: calc(var(--u) * 0.6);
+  top: calc(50% - var(--led) / 2);
+  width: var(--led);
+  height: var(--led);
   border-radius: 50%;
   background: var(--lamp);
 }
@@ -393,13 +394,13 @@
 .grille {
   flex: 1;
   margin-top: 3%;
-  background: radial-gradient(circle, var(--cut) 34%, transparent 38%) 0 0 / calc(var(--u) * 0.72) calc(var(--u) * 0.72);
+  background: radial-gradient(circle, var(--cut) 34%, transparent 38%) 0 0 / calc(var(--led) * 1.2) calc(var(--led) * 1.2);
 }
 
 .slits {
   position: absolute;
   inset: 24% 16%;
-  background: repeating-linear-gradient(90deg, var(--cut) 0 calc(var(--u) * 0.36), transparent 0 calc(var(--u) * 0.78));
+  background: repeating-linear-gradient(90deg, var(--cut) 0 calc(var(--led) * 0.6), transparent 0 calc(var(--led) * 1.3));
 }
 
 .first {
@@ -429,14 +430,14 @@
 
 .first .slits::after {
   right: 0;
-  width: calc(var(--u) * 0.8);
-  height: calc(var(--u) * 0.8);
-  top: calc(50% - var(--u) * 0.4);
-  box-shadow: calc(var(--u) * -1.5) 0 var(--lamp), calc(var(--u) * -3) 0 var(--lamp);
+  width: calc(var(--led) * 1.35);
+  height: calc(var(--led) * 1.35);
+  top: calc(50% - var(--led) * 0.67);
+  box-shadow: calc(var(--led) * -2.5) 0 var(--lamp), calc(var(--led) * -5) 0 var(--lamp);
 }
 
 .first .slits {
-  background-size: calc(100% - var(--u) * 5) 100%;
+  background-size: calc(100% - var(--led) * 8.3) 100%;
   background-repeat: no-repeat;
 }
 
@@ -569,7 +570,15 @@
   clip-path: inset(50%);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  .block {
+    --led: calc(var(--u) * 1.3);
+  }
+
+  .bay {
+    flex-basis: 9%;
+  }
+
   .word {
     padding-inline: 5px;
     font-size: min(13px, 3.3vw);

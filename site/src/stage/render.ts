@@ -99,6 +99,11 @@ const ONE_BEAM = 1.9
 // The digits stand in space: behind the count stand copies of it, drawn by the style sheet from data-n.
 const DEPTH = 7
 
+// The mark is the three memories.
+const mark = '<svg class="mark" viewBox="0 0 39 26" aria-hidden="true"><path fill="currentColor" d="M0 26 9 0h7L7 26zM11.5 26l9-26h7l-9 26zM23 26 32 0h7l-9 26z"/></svg>'
+const burst = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="var(--coral)" d="m16 0 3 8 8-3-3 8 8 3-8 3 3 8-8-3-3 8-3-8-8 3 3-8-8-3 8-3-3-8 8 3z"/></svg>'
+const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M4.5 12.5l7.5 7.5 7.5-7.5" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>'
+
 export function stageHtml(run: Run, has: { proof: boolean }): string {
   const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
   const { first, last, before, after } = span(run)
@@ -106,7 +111,7 @@ export function stageHtml(run: Run, has: { proof: boolean }): string {
   const digits = String(last).length
   return `<section class="stage" id="stage" data-run="${escape(run.id)}"${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
-<p class="name"><span>As</span> <span>You</span> <span>Were</span></p>
+<p class="name">${mark}<span>As</span> <span>You</span> <span>Were</span></p>
 <h1>${headline(run.servers).replace('. ', '. <br>')}</h1>
 <p class="heard">Count before the crash: ${shown(before)}. First count after: ${shown(after)}.</p>
 <div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
@@ -122,10 +127,11 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 </ol>
 </div></div>
 <div class="act">
-<button class="crash" type="button" disabled>${press(run.servers)}</button>
+<button class="crash" type="button" disabled>${burst}${press(run.servers)}</button>
 <p class="after">Pause: ${shown(run.pause_ms)} ms.${proof}</p>
 </div>
 <p class="label">${escape(label(run))}</p>
+<a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>
 <p class="said" role="status" aria-live="polite"></p>
 </section>`
 }
