@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use virtax_network_maps::{Config, PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names, place};
 
+use crate::nat;
+use crate::shape::Shape;
 use crate::tables::Table;
 
 /// Where the ingress node of a single server pins its own network.
@@ -44,6 +46,8 @@ pub struct Known {
     /// How many connections the kernel's table may hold, and in how many rows. The second Linux has less memory and
     /// would take fewer than there can be.
     pub connections: [u32; 2],
+    /// Where the table of connections lies in the memory of the kernel that runs now.
+    pub kernel: Shape,
 }
 
 /// A card of the server, not a device that a program made.
@@ -126,6 +130,7 @@ impl Known {
             taps,
             ports: Table::read(Path::new(SINGLE_NODE_PIN_DIRECTORY), names::SINGLE_NODE_PORTS)?,
             connections: [number_in(MOST_CONNECTIONS)?, number_in(CONNECTION_ROWS)?],
+            kernel: Shape::take(&nat::WANTED)?,
         })
     }
 

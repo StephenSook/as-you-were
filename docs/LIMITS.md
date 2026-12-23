@@ -14,3 +14,6 @@ Network after a crash:
   back fails, this stays so.
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
   connection is not ended when the server's own address changes later, as the kernel does for others.
+- Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
+  counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
+  memory or does not tell its kernel's addresses, the machines go on without those connections.

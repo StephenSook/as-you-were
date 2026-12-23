@@ -9,5 +9,9 @@ Network after a crash:
 - What `virtax-worker` finds in a second Linux is what it finds after a mere restart, when the list of
   `tests/rounds/objects.py` is the same. Shown for the list; that the worker then changes nothing is not tested yet.
 - A connection that a machine opened goes on when the new kernel is given its entry with the same address and port in the
-  translation, and is told not to judge packets by their numbers. Seen on kernel 7.0 after a real crash, by hand; a round
-  of this repository that repeats it is still missing.
+  translation, and is told not to judge packets by their numbers. Seen on kernel 7.0 after a real crash, by hand
+  (`results/net`); a round of this repository that repeats it is still missing.
+- The dead kernel's table of connections is read out of its memory by the second Linux (`raise/net/src/dead.rs`), so no code
+  for it runs in the kernel that dies. Addresses and the places of structure members are asked from the healthy kernel and
+  hold for its build id and its present start alone; with another one nothing is read. A module `nf_conntrack` that is
+  taken out and loaded again after `raise-net take` lies elsewhere, and then its table is not found or is refused.

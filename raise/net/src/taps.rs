@@ -14,9 +14,8 @@ use std::{io, thread};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
-use crate::known::{
-    CARDS, CONNECTION_ROWS, Card, INGRESS_PINS, Known, MOST_CONNECTIONS, Node, PLACE, Tap, address, is_here, run,
-};
+use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
+use crate::nat::{self, Counted};
 use crate::tables::Table;
 
 /// The device of virtax by which this host reaches the machines, and the mark of the routes that are virtax' own.
@@ -27,6 +26,14 @@ const SILENCE: &str = "raise-net";
 
 /// What was done and how many microseconds it took, in the order in which it ended.
 pub type Steps = Vec<(String, u128)>;
+
+#[derive(Debug)]
+pub struct Done {
+    pub steps: Steps,
+    /// What became of the connections that machines had opened to the outside. If they cannot be had, that is no reason
+    /// to give up the machines: their far ends are told, and everything else goes on.
+    pub opened: Result<Counted, String>,
+}
 
 struct Watch {
     of: &'static str,
@@ -45,7 +52,7 @@ impl Watch {
     }
 }
 
-pub fn put(known: &Known) -> Result<Steps, String> {
+pub fn put(known: &Known) -> Result<Done, String> {
     let mut watch = Watch::new("");
     run("nft", &["-f", "-"], &silence(known)?)?;
     watch.done("silent");
@@ -57,10 +64,9 @@ pub fn put(known: &Known) -> Result<Steps, String> {
     if !fs::read_to_string("/proc/sys/net/ipv4/ip_forward").is_ok_and(|on| on.trim() == "1") {
         return Err("forwarding is off".to_owned());
     }
-    for (path, number) in [CONNECTION_ROWS, MOST_CONNECTIONS].into_iter().zip(known.connections.iter().rev()) {
-        fs::write(path, number.to_string()).map_err(|error| format!("{path}: {error}"))?;
-    }
     watch.done("host and namespace");
+    let opened = nat::carry(known, |from| known.taps.iter().any(|tap| tap.address == from));
+    watch.done("connections of machines to the outside");
     let parts = thread::scope(|both| {
         let ingress = both.spawn(|| {
             enter(&known.namespace)?;
@@ -79,7 +85,7 @@ pub fn put(known: &Known) -> Result<Steps, String> {
     run("nft", &["delete", "table", "ip", SILENCE], "")?;
     watch.done("heard again");
     watch.steps.extend(parts);
-    Ok(watch.steps)
+    Ok(Done { steps: watch.steps, opened })
 }
 
 /// While a connection of a machine is not known here, this Linux would answer its packets with a reset, and that ends

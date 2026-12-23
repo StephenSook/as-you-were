@@ -1,24 +1,22 @@
 //! raise-net take <file>: keeps what the network of this virtax server is made of.
 //! raise-net put <file>: makes it again in a Linux that has nothing of it.
-//! raise-net nat <file> <block>: gives the kernel the connections in this file that a machine of the block opened.
+//! raise-net nat <file> <block>: only gives this kernel those connections of the dead one that this block opened.
 
+use std::net::Ipv4Addr;
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
 use raise_net::known::Known;
-use raise_net::nat::{self, Connection, Counted};
+use raise_net::nat::{self, Counted};
 use raise_net::taps;
 
 fn nat(file: &str, block: &str) -> Result<Counted, String> {
-    let bytes = std::fs::read(file).map_err(|error| format!("{file}: {error}"))?;
-    let (entries, rest) = bytes.as_chunks::<{ nat::LENGTH }>();
-    if !rest.is_empty() {
-        return Err(format!("{file} ends in the middle of an entry"));
-    }
     let of = block.split_once('/').and_then(|(first, length)| Some((first.parse().ok()?, length.parse().ok()?)));
-    let of = of.ok_or_else(|| format!("{block} is no block of addresses"))?;
-    nat::put(&entries.iter().map(Connection::read).collect::<Vec<_>>(), of)
+    let (first, length): (Ipv4Addr, u32) = of.ok_or_else(|| format!("{block} is no block of addresses"))?;
+    let mask = 32_u32.checked_sub(length).map(|rest| u32::MAX.checked_shl(rest).unwrap_or(0));
+    let mask = mask.ok_or_else(|| format!("{block} is no block of addresses"))?;
+    nat::carry(&Known::read(Path::new(file))?, |from| u32::from(from) & mask == u32::from(first) & mask)
 }
 
 fn main() -> ExitCode {
@@ -34,11 +32,15 @@ fn main() -> ExitCode {
             }))
         }),
         ["put", file] => Known::read(Path::new(file)).and_then(|known| {
-            let steps = taps::put(&known)?;
+            let done = taps::put(&known)?;
             Ok(serde_json::json!({
                 "put": file,
                 "taps": known.taps.len(),
-                "steps_us": steps,
+                "opened": match &done.opened {
+                    Ok(counted) => serde_json::json!(counted),
+                    Err(why) => serde_json::json!({ "lost": why }),
+                },
+                "steps_us": done.steps,
                 "us": started.elapsed().as_micros(),
             }))
         }),
