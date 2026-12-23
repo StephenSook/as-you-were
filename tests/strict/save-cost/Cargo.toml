@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 virtax-host-module = { path = "../../../virtax/worker/kernel" }
 virtax-machine = { path = "../../../virtax/machine" }
 virtax-program = { package = "virtax-guest-program", path = "../../../virtax/guest/program" }

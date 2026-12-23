@@ -4,6 +4,15 @@
 //!   save-cost regions                     each region the module holds: name, bytes, whether a machine has it mapped
 //!   save-cost busy <vmm socket>...        the sockets whose vmm holds a machine, with the machine's id
 //!   save-cost run <vmm socket> <region> <bytes of the region> [file]
+//!   save-cost look <vmm socket>           how the gate of a strict machine stands, one line per transmit queue
+//!   save-cost open <vmm socket> <owner> <net> <queue> <place>
+//!   save-cost shown <vmm socket> <region> <bytes of the region> <owner>
+//!                                         pauses the machine, empties the module's list of written pages, copies
+//!                                         the memory, opens the gate to where frames wait, copies the memory again
+//!                                         and asks the list: every page that differs has to be in it
+//!   save-cost pump <vmm socket> <owner> <milliseconds>
+//!                                         opens the gate to wherever frames wait, again and again: what a saver
+//!                                         will do after each agreed save, here without any save, for tests
 //!
 //! With a file, `run` also listens to the vmm's own log and writes there what the vmm says each step of a state took
 //! (its `steps_us`): the vmm's log goes nowhere else on a single server.
@@ -18,6 +27,8 @@ use std::time::Instant;
 use anyhow::Context;
 use virtax_host_module::{Control, PAGE, RegionName};
 use virtax_machine::Bytes;
+use virtax_vmm::proto::gate::gate_client::GateClient;
+use virtax_vmm::proto::gate::{LookRequest, OpenRequest, Upto};
 use virtax_vmm::proto::holding_answer::Holding;
 use virtax_vmm::proto::vmm_client::VmmClient;
 use virtax_vmm::proto::{
@@ -81,6 +92,95 @@ fn listen(socket: String, file: String) {
     });
 }
 
+/// The whole memory of a region as the module reads it; a page of zeros stays zeros.
+fn memory(control: &Control, region: &RegionName, size: u64) -> anyhow::Result<Vec<u8>> {
+    let mut into = vec![0u8; usize::try_from(size)?];
+    let pages = virtax_host_module::Pages {
+        from: Bytes(0),
+        size: Bytes(size),
+    };
+    control
+        .read(region, pages, &mut into)
+        .context("read")?
+        .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
+    Ok(into)
+}
+
+/// Whether what the monitor writes into the machine's memory when frames leave (the used ring) shows up in the
+/// module's list of written pages. The processors stand still from the first copy to the last asking.
+async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Result<()> {
+    let region = RegionName::try_from(region).context("the region's name")?;
+    let control = Control::open().context("the host module")?;
+    let mut orders = VmmClient::new(virtax_program::unix_channel(socket));
+    let mut gate = GateClient::new(virtax_program::unix_channel(socket));
+    orders.pause(PauseRequest {}).await.context("pause")?;
+    let listed = |control: &Control| -> anyhow::Result<std::collections::BTreeSet<u64>> {
+        let runs = control
+            .written(&region, Bytes(size))
+            .context("written")?
+            .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
+        Ok(runs
+            .iter()
+            .flat_map(|run| run.from.0 / PAGE..(run.from.0 + run.size.0) / PAGE)
+            .collect())
+    };
+    listed(&control)?;
+    let before = memory(&control, &region, size)?;
+    let standing = gate.look(LookRequest {}).await?.into_inner();
+    let waiting: u64 = standing
+        .lanes
+        .iter()
+        .map(|lane| lane.waiting_to - lane.next)
+        .sum();
+    let upto: Vec<Upto> = standing
+        .lanes
+        .iter()
+        .map(|lane| Upto {
+            net: lane.net.clone(),
+            queue: lane.queue,
+            place: lane.waiting_to,
+        })
+        .collect();
+    gate.open(OpenRequest { owner, upto })
+        .await
+        .context("open")?;
+    let mut left = waiting;
+    for _ in 0..200 {
+        let standing = gate.look(LookRequest {}).await?.into_inner();
+        left = standing
+            .lanes
+            .iter()
+            .map(|lane| lane.waiting_to - lane.next)
+            .sum();
+        if left == 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let after = memory(&control, &region, size)?;
+    let told = listed(&control)?;
+    let resumed = orders.resume(ResumeRequest {}).await.is_ok();
+    let page = usize::try_from(PAGE)?;
+    let changed: Vec<u64> = (0..size / PAGE)
+        .filter(|number| {
+            let at = usize::try_from(*number).unwrap_or(usize::MAX) * page;
+            before[at..at + page] != after[at..at + page]
+        })
+        .collect();
+    let untold: Vec<u64> = changed
+        .iter()
+        .copied()
+        .filter(|number| !told.contains(number))
+        .collect();
+    println!(
+        "{{\"frames_waiting\":{waiting},\"frames_left\":{left},\"pages_changed\":{},\"pages_told\":{},\"changed_and_not_told\":{},\"stood_still_to_the_end\":{resumed}}}",
+        changed.len(),
+        told.len(),
+        untold.len()
+    );
+    Ok(())
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
@@ -111,13 +211,66 @@ async fn main() -> anyhow::Result<()> {
             }
             return Ok(());
         }
+        ["look", socket] => {
+            let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
+            let standing = gate.look(LookRequest {}).await?.into_inner();
+            for lane in standing.lanes {
+                println!(
+                    "{{\"owner\":{},\"net\":\"{}\",\"queue\":{},\"next\":{},\"waiting_to\":{},\"open_to\":{},\"lost\":{}}}",
+                    standing.owner,
+                    lane.net,
+                    lane.queue,
+                    lane.next,
+                    lane.waiting_to,
+                    lane.open_to,
+                    lane.lost
+                );
+            }
+            return Ok(());
+        }
+        ["open", socket, owner, net, queue, place] => {
+            let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
+            let upto = vec![Upto {
+                net: (*net).to_owned(),
+                queue: queue.parse()?,
+                place: place.parse()?,
+            }];
+            let owner = owner.parse()?;
+            gate.open(OpenRequest { owner, upto }).await?;
+            return Ok(());
+        }
+        ["pump", socket, owner, pause] => {
+            let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
+            let owner = owner.parse()?;
+            let pause = std::time::Duration::from_millis(pause.parse()?);
+            loop {
+                let standing = gate.look(LookRequest {}).await?.into_inner();
+                let upto: Vec<Upto> = standing
+                    .lanes
+                    .into_iter()
+                    .filter(|lane| lane.waiting_to > lane.open_to)
+                    .map(|lane| Upto {
+                        net: lane.net,
+                        queue: lane.queue,
+                        place: lane.waiting_to,
+                    })
+                    .collect();
+                if !upto.is_empty() {
+                    gate.open(OpenRequest { owner, upto }).await?;
+                }
+                tokio::time::sleep(pause).await;
+            }
+        }
+        ["shown", socket, region, size, owner] => {
+            return shown(socket, region, size.parse()?, owner.parse()?).await;
+        }
         ["run", socket, region, size] => (*socket, *region, *size),
         ["run", socket, region, size, file] => {
             listen((*socket).to_owned(), (*file).to_owned());
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file]"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <milliseconds>"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;
