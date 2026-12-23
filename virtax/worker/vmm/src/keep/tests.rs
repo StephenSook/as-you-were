@@ -1,6 +1,8 @@
 //! A machine is written here as its devices write it, and read as a new vmm
 //! reads it.
 
+use std::os::fd::AsRawFd;
+
 use super::access::{Answers, numbered};
 use super::*;
 
@@ -189,44 +191,72 @@ fn a_machine_that_cannot_go_on_is_refused_by_name() {
         );
     };
     assert_eq!(why(refused(&lacking, After::Vmm)), "no table");
-    // The folder of a test lies in no memory that outlives a kernel.
-    assert_eq!(why(refused(&|_| {}, After::Panic)), NOT_KEPT);
+    // The folder of a test lies in no memory that outlives a kernel, and
+    // nothing was asked to write its processors down.
+    assert_eq!(
+        why(refused(&|_| {}, After::Panic)),
+        format!("{NOT_KEPT};{NOT_WRITTEN}")
+    );
 }
 
-/// A machine whose processors nothing writes down in a crash is protected
-/// from the end of its vmm and not from that of the host's kernel. What the
-/// kernel before lacked is no reason in this one.
+/// Whether a crash would find the machine's processors is asked of what is
+/// written while it runs, and follows each time the host module is asked.
 #[test]
-fn processors_that_a_crash_loses_are_a_reason_after_a_crash_alone() {
+fn a_running_machine_says_whether_a_crash_finds_its_processors() {
     let directory = tempfile::tempdir().unwrap();
     let keep = running(directory.path());
-    let why = |keep: &Keep| {
-        let mut why = Vec::new();
-        keep.order(|order| why.clone_from(&order.unprotected));
-        why.retain(|known| known.why != NOT_KEPT);
-        why.iter()
-            .map(|known| (known.why.clone(), known.by_panic))
-            .collect::<Vec<_>>()
+    let now = || {
+        let mut now = protection(directory.path()).unwrap();
+        now.lacks.retain(|why| why != NOT_KEPT);
+        (now.lacks, now.written, now.processors)
     };
-    let null = [File::open("/dev/null").unwrap()];
-    keep.processors_in_a_crash(Path::new("/dev/null"), &null);
-    let other = std::io::Error::from_raw_os_error(libc::ENOTTY);
-    assert_eq!(
-        why(&keep),
-        [(format!("{NOT_WRITTEN}: processor 0: {other}"), true)]
-    );
-    keep.processors_in_a_crash(&directory.path().join("none"), &null);
-    assert_eq!(
-        why(&keep),
-        [(
-            format!("{NOT_WRITTEN}: the host module has no device for it"),
-            true
-        )]
-    );
+    // Not asked yet is no protection either.
+    assert_eq!(now(), (vec![NOT_WRITTEN.to_owned()], 0, 0));
+
+    let null = Path::new("/dev/null");
+    let takes = |most: usize| {
+        move |_: &File, name: u64, id: usize| match id < most && name != 0 {
+            true => Ok(()),
+            false => Err(String::from("no room")),
+        }
+    };
+    let none = directory.path().join("none");
+    assert!(!keep.write_down(&none, 2, takes(2)));
+    let why = |why: &str| vec![format!("{NOT_WRITTEN}: {why}")];
+    let no_device = why("the host module has no device for it");
+    assert_eq!(now(), (no_device.clone(), 0, 2));
+    assert!(!keep.write_down(null, 2, takes(1)));
+    let one = why("it takes 1 of 2 processors, and not processor 1: no room");
+    assert_eq!(now(), (one, 0, 2));
     let read = load(directory.path(), After::Vmm).unwrap();
     assert_eq!(read.crash, 0);
     let refused = load(directory.path(), After::Panic).unwrap_err();
     assert!(refused.to_string().contains(NOT_WRITTEN), "{refused}");
+
+    assert!(keep.write_down(null, 2, takes(2)));
+    assert_eq!(now(), (Vec::new(), 2, 2));
+    let named = load(directory.path(), After::Vmm).unwrap().crash;
+    assert_ne!(named, 0);
+    // It comes back where the device is not there.
+    assert!(!keep.write_down(&none, 2, takes(2)));
+    assert_eq!(now(), (no_device, 0, 2));
+
+    let nothing = tempfile::tempdir().unwrap();
+    assert!(matches!(
+        protection(nothing.path()),
+        Err(Refused::Nothing(_))
+    ));
+}
+
+/// The call to the host module, made on a file that does not know it.
+#[test]
+fn a_device_that_is_none_takes_no_processor() {
+    let null = crash::open(Path::new("/dev/null")).unwrap();
+    let other = std::io::Error::from_raw_os_error(libc::ENOTTY).to_string();
+    assert_eq!(
+        crash::keep(&null, 1, null.as_raw_fd()),
+        Err(crash::Not::Why(other))
+    );
 }
 
 /// Every write of a record is torn in turn, as a crash in it leaves it: what

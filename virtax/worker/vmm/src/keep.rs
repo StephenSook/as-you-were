@@ -40,7 +40,6 @@ pub mod record;
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -182,6 +181,53 @@ fn ended(word: u32) -> Option<Ending> {
     }
 }
 
+/// Why the machine could not go on in a new vmm.
+fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<String> {
+    let known = order
+        .unprotected
+        .iter()
+        .filter(|unprotected| after == After::Panic || !unprotected.by_panic)
+        .map(|unprotected| &unprotected.why);
+    let disks = devices.disks.iter().map(|disk| &disk.lack);
+    let mut why: Vec<String> = known
+        .chain(disks.filter(|lack| !lack.is_empty()))
+        .cloned()
+        .collect();
+    // A name is there only once all of them are taken: without one nothing
+    // was asked yet, or it was a vmm that does not ask.
+    let written = order.crash != 0 && order.written >= order.processors;
+    let said = why.iter().any(|why| why.starts_with(NOT_WRITTEN));
+    if after == After::Panic && !written && !said {
+        why.push(NOT_WRITTEN.to_owned());
+    }
+    why
+}
+
+/// Whether the machine kept in `directory` could go on in a new vmm, should
+/// the host's kernel end now. Its vmm may run and write meanwhile: it is
+/// read as after a crash, and nothing is changed.
+pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
+    let mut read = load(directory, After::Panic);
+    // A record that is written while it is read is not whole here.
+    for _ in 0..3 {
+        if matches!(read, Err(Refused::Unreadable { .. })) {
+            read = load(directory, After::Panic);
+        }
+    }
+    let lacks = match read {
+        Ok(_) => Vec::new(),
+        Err(Refused::NotProtected(why)) => why,
+        Err(nothing @ Refused::Nothing(_)) => return Err(nothing),
+        Err(other) => vec![other.to_string()],
+    };
+    let order = order(directory)?;
+    Ok(kept::Protection {
+        lacks,
+        processors: order.processors,
+        written: order.written,
+    })
+}
+
 /// Reads the machine kept in `directory`, which must not run in any vmm.
 pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
     let order = order(directory)?;
@@ -196,15 +242,7 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         return Err(Refused::Ended(ending));
     }
     let devices: kept::Devices = read(directory, Part::Devices.file())?;
-    let lacking = devices.disks.iter().map(|disk| &disk.lack);
-    let why: Vec<String> = order
-        .unprotected
-        .iter()
-        .filter(|unprotected| after == After::Panic || !unprotected.by_panic)
-        .map(|unprotected| &unprotected.why)
-        .chain(lacking.filter(|lack| !lack.is_empty()))
-        .cloned()
-        .collect();
+    let why = lacks(&order, &devices, after);
     if !why.is_empty() {
         return Err(Refused::NotProtected(why));
     }
@@ -347,7 +385,7 @@ impl std::fmt::Debug for Keep {
 }
 
 const NOT_KEPT: &str = "what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system)";
-const NOT_WRITTEN: &str = "nothing writes its processors down as the host's kernel ends";
+pub const NOT_WRITTEN: &str = "nothing writes its processors down as the host's kernel ends";
 
 impl Keep {
     /// Begins to keep a new machine in `directory`, in the place of what was
@@ -372,6 +410,8 @@ impl Keep {
             assets: Vec::new(),
             unprotected: Vec::new(),
             crash: 0,
+            processors: 0,
+            written: 0,
         };
         let mut ordered = Ordered {
             record: Record::create(&directory.join(ORDER), LARGE).with_context(said)?,
@@ -525,23 +565,57 @@ impl Keep {
         });
     }
 
-    /// Has the host module write `processors` down in a crash, before the
-    /// first of them runs here. Only then does the order name them: until
-    /// it does, a machine that comes back goes on from what was written
-    /// down before.
-    pub fn processors_in_a_crash<T: AsRawFd>(&self, at: &Path, processors: &[T]) {
+    /// Has the host module write the machine's `count` processors down in a
+    /// crash: `one` gives it one of them. Whether it takes them all, and why
+    /// not, is written down; only a machine with all of them has a name in
+    /// the order. Until then the order is as it was: a machine that comes
+    /// back goes on from what was written down before.
+    pub fn write_down(
+        &self,
+        at: &Path,
+        count: usize,
+        mut one: impl FnMut(&File, u64, usize) -> Result<(), String>,
+    ) -> bool {
         let name = self.new_name();
-        let done = crash::processors(at, name, processors);
-        self.order(|order| {
-            // What the host's kernel before this one lacked is no reason.
-            let before = |known: &kept::Unprotected| known.why.starts_with(NOT_WRITTEN);
-            order.unprotected.retain(|known| !before(known));
-            order.crash = if done.is_ok() { name } else { 0 };
+        let taken = crash::open(at).and_then(|device| {
+            for id in 0..count {
+                one(&device, name, id).map_err(|why| {
+                    format!("it takes {id} of {count} processors, and not processor {id}: {why}")
+                })?;
+            }
+            Ok(device)
         });
-        match done {
-            Ok(open) => *lock(&self.crash) = Some(open),
-            Err(why) => self.unprotected(&format!("{NOT_WRITTEN}: {why}"), true),
+        let all = u32::try_from(count).unwrap_or(u32::MAX);
+        let why = taken.as_ref().err();
+        let why = why.map(|why| format!("{NOT_WRITTEN}: {why}"));
+        let mut said = None;
+        self.order(|order| {
+            let before = order.unprotected.iter().map(|known| &known.why);
+            said = before
+                .clone()
+                .find(|why| why.starts_with(NOT_WRITTEN))
+                .cloned();
+            order
+                .unprotected
+                .retain(|known| !known.why.starts_with(NOT_WRITTEN));
+            order.processors = all;
+            (order.crash, order.written) = if why.is_none() { (name, all) } else { (0, 0) };
+            order
+                .unprotected
+                .extend(why.clone().map(|why| kept::Unprotected {
+                    why,
+                    by_panic: true,
+                }));
+        });
+        match (&why, &said) {
+            (Some(why), said) if said.as_ref() != Some(why) => {
+                tracing::warn!(why, "the machine is not protected");
+            }
+            (None, _) => tracing::info!(processors = count, "a crash writes the processors down"),
+            _ => {}
         }
+        *lock(&self.crash) = taken.ok();
+        why.is_none()
     }
 
     /// A name for the machine that no other one has, nor itself before.

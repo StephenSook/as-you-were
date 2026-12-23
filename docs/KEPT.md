@@ -4,7 +4,7 @@ A monitor (`virtax-vmm`) that is told to keep its machine writes everything a ne
 
 ## Keeping a machine, and going on with it
 
-The monitor serves one more service on its socket, `virtax.vmm.kept.Keeping`, with one call, `Keep`. It is called before the monitor is given a machine, and it holds for that machine.
+The monitor serves one more service on its socket, `virtax.vmm.kept.Keeping`, with two calls. `Keep` is called before the monitor is given a machine, and it holds for that machine. `Protection` says while the machine runs whether it could go on if the server's Linux ended now.
 
 | | calls, in this order |
 |---|---|
@@ -22,7 +22,20 @@ pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paus
 
 `Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
 
-After a crash of the server's Linux both come from the host module's record (`virtax/worker/kernel/c/crash.h`), under the name `Kept::crash`. The monitor opens `/dev/virtax-crash` and hands over every processor of the machine, also those that are not switched on, before the machine runs or runs again. Then it writes the name into `order`. Until that is written, `order` has the name from before: a machine that has not run since the last crash goes on from that crash's record. Without the device, or when the module refuses a processor, `load` with `After::Panic` answers `NotProtected` with the reason, and `After::Vmm` still works.
+After a crash of the server's Linux both come from the host module's record (`virtax/worker/kernel/c/crash.h`), under the name `Kept::crash`. The monitor opens `/dev/virtax-crash` and hands over every processor of the machine, also those that are not switched on, before the machine runs or runs again. Then it writes the name into `order`. Until that is written, `order` has the name from before: a machine that has not run since the last crash goes on from that crash's record. Without the device, or when the module refuses one processor, the machine runs all the same, `load` with `After::Panic` answers `NotProtected` with the reason, and `After::Vmm` still works.
+
+## Whether a running machine is protected
+
+```
+pub fn protection(directory: &Path) -> Result<kept::Protection, Refused>;
+message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 written = 3; }
+```
+
+`Keeping.Protection{}` answers the same from the monitor. The machine is protected when `lacks` is empty, and only then. Otherwise each entry is one reason, the ones `load` with `After::Panic` would give at this moment. `processors` counts the machine's processors, also those that are not switched on, and `written` how many of them the host module writes down. It is 0 or all of them: a machine with one processor missing cannot go on. `order` holds both numbers. Both answers read what is written, not what the monitor remembers. `Refused::Nothing` means that no machine is kept in the directory.
+
+A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing.
+
+## Machines of a worker
 
 A worker that knows nothing of this keeps its machines too: a monitor started with `VIRTAX_KEEP_MACHINES=<directory>` in its environment keeps each machine that it is not told about in `<directory>/<the machine's id>`. virtax's worker hands its own environment on to every monitor, so one line in a drop-in of its unit is enough.
 

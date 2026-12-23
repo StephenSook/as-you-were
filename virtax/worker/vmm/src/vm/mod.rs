@@ -11,6 +11,7 @@ pub mod vcpu;
 pub mod virtio;
 
 use std::fs::OpenOptions;
+use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -24,7 +25,7 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 use crate::assets::Mapping;
 use crate::fitting::{Fittings, Tap};
 use crate::keep::access::Word;
-use crate::keep::crash::CRASH;
+use crate::keep::crash;
 use crate::keep::{Keep, Part};
 use crate::proto::saved;
 use crate::storage::Storage;
@@ -1119,11 +1120,19 @@ impl Built {
         if matches!(wanted, Wanted::Pause) {
             maker.joins.hold();
         }
-        if let Some(keep) = &keep {
-            keep.processors_in_a_crash(Path::new(CRASH), &vcpus);
-        }
+        // Before the first of them runs, so that the machine has never been
+        // without it when the host module is there.
+        let files: Vec<_> = vcpus.iter().map(AsRawFd::as_raw_fd).collect();
+        let ask_again = keep.filter(|keep| {
+            !keep.write_down(Path::new(crash::CRASH), files.len(), |device, name, id| {
+                crash::keep(device, name, files[id]).map_err(|not| not.to_string())
+            })
+        });
         gate.set(wanted);
         let processors = Processors::start(gate, vcpus, buses.clone(), endings)?;
+        if let Some(keep) = ask_again {
+            processors.ask_to_write_down(keep, files)?;
+        }
         steps.mark("started");
         let away = lock(&root).away();
         for (label, rejoin) in away {

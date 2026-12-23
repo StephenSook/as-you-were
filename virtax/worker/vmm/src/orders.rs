@@ -2159,6 +2159,29 @@ impl keeping_server::Keeping for Orders {
         })
         .await
     }
+
+    async fn protection(
+        &self,
+        _request: Request<kept::ProtectionRequest>,
+    ) -> Result<Response<kept::Protection>, Status> {
+        self.blocking(|shared| {
+            let holding = lock(&shared.holding);
+            let Holding::Busy(held) = &*holding else {
+                return Err(unoccupied());
+            };
+            let keep = held.kept.as_ref().and_then(|kept| kept.keep.as_ref());
+            let protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
+                Some(Ok(protection)) => protection,
+                Some(Err(error)) => return Err(Status::internal(error.to_string())),
+                None => kept::Protection {
+                    lacks: vec![String::from("nothing is written of it while it runs")],
+                    ..Default::default()
+                },
+            };
+            Ok(Response::new(protection))
+        })
+        .await
+    }
 }
 
 /// The machine no longer has the block or net `name`.
