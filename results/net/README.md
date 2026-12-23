@@ -43,13 +43,14 @@ mended, and the second one passed. Before those, one round with 2 GiB failed, be
 
 ## The list is kept while the server runs
 
-`follow.txt` in `follow-1` and `follow-2` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two
+`follow.txt` in `follow-1`, `follow-2` and `follow-3` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two
 machines. In each, 20 public ports and 5 nets of a machine came and went. A new one was in the list 286 ms after `vx` was done
 at the latest, and one that was given back was out of it after 293 ms. `journal.txt` is what the program said meanwhile.
 
-Between the two, a check of the code found that any user could make `raise-net status` say that the list is kept: a lock for
+Between the first two, a check of the code found that any user could make `raise-net status` say that the list is kept: a lock for
 reading on the file beside it was enough, and everybody could open that file. `follow-2` has three more checks for this, and
 the same is in the tests of `raise/net/src/follow.rs`, which failed with the program of `follow-1`.
+`follow-3` is the round from which `results/facts.json` takes its numbers.
 
 Three runs before `follow-1` do not count, or are not kept. In one the test asked for a net before virtax had taken the old one
 away, and for a port before virtax had it. In the next the test counted its own checks wrongly. The third passed, and was run

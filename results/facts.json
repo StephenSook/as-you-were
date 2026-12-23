@@ -7,5 +7,23 @@
     "unit": "files of virtax compared",
     "value": 2395,
     "worst": 0
+  },
+  "network-list-idle": {
+    "commit": "281d71431b6a0fa91f57252efb6f11c35c250d1d",
+    "n": 1,
+    "run": "tests/rounds/follow.sh 1 20",
+    "source_line": "results/net/follow-3/follow.txt:11",
+    "unit": "% of one processor while nothing changes",
+    "value": 1.15,
+    "worst": 1.15
+  },
+  "network-list-new": {
+    "commit": "281d71431b6a0fa91f57252efb6f11c35c250d1d",
+    "n": 25,
+    "run": "tests/rounds/follow.sh 1 20",
+    "source_line": "results/net/follow-3/follow.txt:8",
+    "unit": "ms until a new port or net is in the list",
+    "value": 204,
+    "worst": 237
   }
 }
