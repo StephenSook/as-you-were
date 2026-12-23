@@ -30,6 +30,8 @@ A storage server that keeps disks locks the directory of its local store (`flock
 
 The monitor sees its disk's link end, attaches again as after every restart of the storage server, and SETs the same table. What was open is done again, and each request is answered once. The file `raised` stays until a worker opens the link of either server, so the second one, too, serves from `answer` before that.
 
+The guest notices that its disk is slow, and nothing else. Requests that are open at the change, and those that it hands over meanwhile, wait in the ring and get no error. In 20 changes on a busy computer the disk was away for 0.75 to 1.15 seconds: the first server ends its threads, and the second one reads back what the disks have on this server's drive.
+
 A second SIGTERM makes a storage server end at once. No other program may send one during the change.
 
 ## What the monitor does
