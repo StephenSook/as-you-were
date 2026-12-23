@@ -17,8 +17,8 @@ type Raw = {
   meta: Record<string, unknown>
   verdict: Record<string, unknown>
   events: { at: number; row: Record<string, unknown> }[]
-  // [t_ms, count, line of count.csv]
-  counts: [number, number, number][]
+  // [t_ms, count, line of count.csv] for every row. No count: at that moment the caller got no answer.
+  counts: [number, number | null, number][]
   lines: (file: string) => string[] | undefined
 }
 
@@ -59,13 +59,13 @@ export function readRaw(dir: string): Raw {
     if (listed.get(name) !== sha256(join(dir, name))) throw new Refused(`${name} is not the file that SHA256SUMS names`)
   }
 
-  const counts: [number, number, number][] = []
+  const counts: [number, number | null, number][] = []
   for (const r of rows('count.csv')) {
     if (r.line.startsWith('#') || /^[a-z_]+,[a-z_]+$/.test(r.line)) continue
     const m = /^(\d+),(\d*)$/.exec(r.line)
     if (!m) throw new Refused(`count.csv line ${r.at} is not "time,count"`)
-    // A row without a count is a moment at which the caller got no answer.
-    if (m[2] !== '') counts.push([Number(m[1]), Number(m[2]), r.at])
+    // The rows without an answer stay in: a silence must be seen before it can be judged.
+    counts.push([Number(m[1]), m[2] === '' ? null : Number(m[2]), r.at])
   }
 
   return {
@@ -120,8 +120,16 @@ export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) =
   if (events[0]?.step !== 'panic') throw new Refused('its first event is not a panic')
   const panics = events.filter((e) => e.step === 'panic').map((e) => e.t_ms)
 
-  const samples = raw.counts.map(([t, count]): [number, number] => [t, count])
-  const sample_lines = raw.counts.map(([, , line]) => line)
+  const answered = raw.counts.filter((row): row is [number, number, number] => row[1] !== null)
+  const samples = answered.map(([t, count]): [number, number] => [t, count])
+  const sample_lines = answered.map(([, , line]) => line)
+  // A silence in the middle needs a panic and a comeback (below). One at either end has no comeback at all.
+  const [firstRow, lastRow, lastAnswer] = [raw.counts[0], raw.counts.at(-1), answered.at(-1)]
+  if (!firstRow || !lastRow || !lastAnswer) throw new Refused('count.csv holds no count')
+  if (firstRow[1] === null) throw new Refused(`the run starts in a silence: no count at ${firstRow[0]} ms`)
+  if (lastRow[1] === null) {
+    throw new Refused(`the run ends in a silence: no count after ${lastAnswer[0]} ms, for the last ${lastRow[0] - lastAnswer[0]} ms`)
+  }
   if (new Set(samples.map(([, count]) => count)).size < 2) throw new Refused('the count never changes')
   let pause_ms = 0
   for (let i = 1; i < samples.length; i++) {

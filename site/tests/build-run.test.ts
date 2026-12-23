@@ -113,6 +113,8 @@ test('a folder that is not a checked run is refused and nothing is written', () 
     ['an event whose line does not hold its text', /does not hold/, (dir) => edit(dir, 'console-2.log', (t) => t.replace('Kernel panic', 'Kernel picnic'))],
     ['a count that goes on with the wrong number', /goes on/, (dir) => edit(dir, 'count.csv', (t) => t.replace('5200,2681', '5200,2682'))],
     ['a silence without a crash', /without a crash/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(8[1-4]00),\d+$/gm, '$1,'))],
+    ['a silence at the end of the run, after a good comeback', /ends in a silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^(9[5-9]00|10000),\d+$/gm, '$1,'))],
+    ['no answer at the start of the run', /starts in a silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^0,\d+$/m, '0,'))],
     ['a file changed after the sums were written', /SHA256SUMS/, (dir) => edit(dir, 'console-1.log', (t) => t + 'one more line\n'), true],
     ['a sample among the runs', /sample/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"sample":false', '"sample":true'))],
   ]
