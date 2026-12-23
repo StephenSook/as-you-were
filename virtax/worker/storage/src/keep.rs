@@ -35,6 +35,8 @@ const ANSWER: &str = "answer";
 const POOLS: &str = "pools";
 /// Where what another life of the server left is put aside, until the next is.
 const BEFORE: &str = "before";
+/// The directory of the marks of lost disks, in that of the local store.
+const LOST: &str = "lost";
 const MAGIC: [u8; 8] = *b"ayw-ans1";
 /// The folder of the marks, by layer.
 const MARKS: &str = "marks";
@@ -64,6 +66,10 @@ pub enum Refusal {
     Elsewhere(String),
     #[error("the cluster has it open nowhere, or no such disk")]
     Gone,
+    #[error(
+        "the worker said that it is not this server's, which could not be kept with its answer"
+    )]
+    Lost,
     #[error("what was kept is of boot {kept}, and boot {crashed} crashed")]
     OtherLife { kept: String, crashed: String },
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
@@ -193,6 +199,26 @@ impl Record {
     fn has(&self, layer: &AnyLayer) -> bool {
         self.layers()
             .any(|name| matches!(layer, AnyLayer::Disk(layer) if layer == name))
+    }
+
+    /// What of this disk, served as this record says since a crash, the
+    /// cluster `says` is not its own. A place that is not can be granted to
+    /// another disk. It has not heard of the last freeze here, if one `froze`.
+    fn at_odds(&self, says: &Self) -> Option<String> {
+        let lacks = |layer: &&LayerName| !says.has(&AnyLayer::Disk((*layer).clone()));
+        if !self.froze
+            && let Some(layer) = self.layers().find(lacks)
+        {
+            return Some(format!(
+                "the cluster does not have layer {layer} of the disk"
+            ));
+        }
+        self.places.iter().find_map(|(place, usage)| {
+            let layer = layer_of(usage)?;
+            let known = says.has(layer) && says.places.get(place).and_then(layer_of) != Some(layer);
+            let (pool, at) = place;
+            known.then(|| format!("the cluster does not have place {pool}:{at} as one of {layer}"))
+        })
     }
 
     /// Answers whether the record is another now.
@@ -430,7 +456,8 @@ struct LastOf {
 pub struct Keep {
     root: PathBuf,
     node: String,
-    store: OnceLock<String>,
+    /// The local store: its id and its directory.
+    store: OnceLock<(String, PathBuf)>,
     /// The file by which the second Linux allows the answers of the one that
     /// crashed: its boot id. It is next to the sockets, so it is gone with
     /// this Linux.
@@ -628,9 +655,9 @@ impl Keep {
     }
 
     /// Takes the local store's id, as an answer is used with that store alone,
-    /// and reads what is kept of each disk.
-    pub fn with_store(&self, id: String) {
-        let _ = self.store.set(id);
+    /// and reads what is kept of each disk. The store is at `local`.
+    pub fn with_store(&self, id: String, local: &Path) {
+        let _ = self.store.set((id, local.to_owned()));
         let mut records = self.records();
         match self.kept() {
             Ok(volumes) => {
@@ -646,7 +673,39 @@ impl Keep {
     }
 
     fn store(&self) -> &str {
-        self.store.get().map_or("", String::as_str)
+        self.store.get().map_or("", |(id, _)| id)
+    }
+
+    /// Where it says that the answer kept of `volume` is not to be used, as it
+    /// could be neither written nor removed when the disk was lost. It is with
+    /// the local store, which need not fail together with the folder.
+    fn lost(&self, volume: &VolumeName) -> Option<PathBuf> {
+        let (_, local) = self.store.get()?;
+        Some(crate::kept_disk(&local.join(LOST), volume.as_str()))
+    }
+
+    fn mark_lost(&self, volume: &VolumeName) -> io::Result<()> {
+        let mark = self.lost(volume).ok_or(io::ErrorKind::NotFound)?;
+        if let Some(marks) = mark.parent()
+            && !marks.exists()
+        {
+            fs::create_dir(marks)?;
+            marks.parent().map_or(Ok(()), sync_dir)?;
+        }
+        write_whole(&mark, b"")
+    }
+
+    /// The file of `volume` says what is so again, or is gone.
+    fn no_longer_lost(&self, volume: &VolumeName) {
+        let Some(mark) = self.lost(volume) else {
+            return;
+        };
+        match fs::remove_file(&mark) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                tracing::error!(%volume, %error, mark = %mark.display(), "a mark that the disk was lost here stays: it is refused after the next crash");
+            }
+            _ => {}
+        }
     }
 
     fn records(&self) -> MutexGuard<'_, Records> {
@@ -761,6 +820,14 @@ impl Keep {
         if let Some(why) = &self.other_life {
             return Err(refused(why.clone()));
         }
+        if let Some(mark) = self.lost(volume)
+            && mark.try_exists().map_err(|source| EngineError::Io {
+                what: format!("looking for {}", mark.display()),
+                source,
+            })?
+        {
+            return Err(refused(Refusal::Lost));
+        }
         let path = self.disk(volume).join(ANSWER);
         let bytes = match fs::read(&path) {
             Ok(bytes) => bytes,
@@ -865,7 +932,9 @@ impl Keep {
             fs::DirBuilder::new().mode(0o700).create(&dir)?;
             sync_dir(&self.root)?;
         }
-        write_whole(&dir.join(ANSWER), &record.encode(&self.node, self.store()))
+        write_whole(&dir.join(ANSWER), &record.encode(&self.node, self.store()))?;
+        self.no_longer_lost(volume);
+        Ok(())
     }
 
     fn cannot_keep(volume: &VolumeName, source: io::Error) -> EngineError {
@@ -1048,10 +1117,12 @@ impl Keep {
     fn forget(&self, volume: &VolumeName) -> io::Result<()> {
         let dir = self.disk(volume);
         match fs::remove_file(dir.join(ANSWER)) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error),
-            Ok(()) => sync_dir(&dir),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+            Ok(()) => sync_dir(&dir)?,
         }
+        self.no_longer_lost(volume);
+        Ok(())
     }
 
     /// Keeps `record`. One that cannot be written is forgotten: no answer is
@@ -1072,7 +1143,14 @@ impl Keep {
         match &held.word {
             Some(Refusal::Gone) => self.forget(volume),
             _ => self.write_or_forget(volume, &held.record),
-        }?;
+        }
+        .inspect_err(|_| {
+            if held.word.is_some()
+                && let Err(error) = self.mark_lost(volume)
+            {
+                tracing::error!(%volume, %error, "the disk is not this server's any more, and neither the folder nor the local store can say so: until one can, a crash has it served here again");
+            }
+        })?;
         held.stale = false;
         Ok(())
     }
@@ -1173,15 +1251,18 @@ impl Keep {
                 other.void |= other.of == *volume;
             }
         }
-        // Nothing is opened by the answer before this one, also when this one
-        // cannot be kept.
-        records.asked.remove(volume);
-        self.word(records, volume, word)?;
-        if let Ok((found, segments)) = answer {
+        let said = answer.as_ref().ok().map(|(found, segments)| {
             let mut record = Record::of(found.clone(), segments.clone());
             for change in &question.since {
                 record.apply(change);
             }
+            record
+        });
+        // Nothing is opened by the answer before this one, also when this one
+        // cannot be kept.
+        records.asked.remove(volume);
+        self.word(records, volume, said.as_ref())?;
+        if let Some(record) = said {
             records.asked.insert(volume.clone(), record);
         }
         Ok(true)
@@ -1196,8 +1277,9 @@ impl Keep {
         &self,
         records: &mut Records,
         volume: &VolumeName,
-        answer: Option<&Volume>,
+        said: Option<&Record>,
     ) -> io::Result<()> {
+        let answer = said.map(|said| &said.volume);
         let held = match self.held(records, volume) {
             Ok(held) => held,
             Err(EngineError::Io { source, .. }) => return Err(source),
@@ -1218,6 +1300,12 @@ impl Keep {
         }
         let why = match (answer, on) {
             (Some(answer), Some(on)) if ours => {
+                if held.open
+                    && held.unsure
+                    && let Some(why) = said.and_then(|said| held.record.at_odds(said))
+                {
+                    return Err(io::Error::other(why));
+                }
                 if held.word.take().is_some() || held.stale {
                     held.record.volume.open = Some(on.clone());
                     self.settle(volume, held)?;
@@ -1415,7 +1503,7 @@ impl Cluster for Kept {
                 Ok(false) => {}
                 Err(error) => {
                     return Err(Asking::Unanswered(format!(
-                        "what it says cannot be kept: {error}"
+                        "its answer cannot be kept or used: {error}"
                     )));
                 }
             }

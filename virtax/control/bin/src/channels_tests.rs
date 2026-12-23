@@ -1,5 +1,4 @@
 use super::*;
-use crate::reach::proto;
 
 #[tokio::test]
 async fn one_channel_is_kept_for_each_worker_until_it_is_forgotten() {
@@ -23,111 +22,172 @@ async fn one_channel_is_kept_for_each_worker_until_it_is_forgotten() {
     assert_eq!(channels.kept(), 2);
 }
 
-/// A worker that begins an answer, over a connection that then goes silent
-/// with both ends open, as when its host's Linux ends: the answer ends with
-/// an error within seconds. Another connection that stays quiet as long, with
-/// its worker alive, is not cut.
-#[tokio::test]
-async fn an_answer_ends_when_its_worker_goes_silent_and_not_when_it_is_only_quiet() {
-    use tokio_stream::StreamExt as _;
+mod gone {
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let worker = listener.local_addr().unwrap();
-    tokio::spawn(
-        tonic::transport::Server::builder()
-            .add_service(proto::reach_server::ReachServer::new(Quiet))
-            .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener)),
-    );
-    let (between, silent) = through(worker).await;
-    let (quiet, _open) = through(worker).await;
-    let mut answers = Vec::new();
-    for at in [between, quiet] {
-        let channel = Channels::default().to("127.0.0.1", at.port()).unwrap();
-        let mut answer = proto::reach_client::ReachClient::new(channel)
-            .console(tokio_stream::pending())
-            .await
-            .unwrap()
-            .into_inner();
-        assert_eq!(answer.next().await.unwrap().unwrap().bytes, b"login: ");
-        answers.push(answer);
-    }
-    silent.cancel();
-    let [cut, kept] = &mut answers[..] else {
-        unreachable!()
+    use tokio::sync::mpsc;
+    use tonic::{Response, Status};
+
+    use crate::reach::proto::reach_client::ReachClient;
+    use crate::reach::proto::reach_server::{Reach, ReachServer};
+    use crate::reach::proto::{
+        CallRequest, Chunk, ConsoleRequest, MoveProgress, ProgressRequest, RunsAnswer, RunsRequest,
     };
-    let within = virtax_program::WATCH_PING + virtax_program::WATCH_PING_ANSWER;
-    let end = tokio::time::timeout(within + std::time::Duration::from_secs(5), cut.next())
-        .await
-        .expect("the answer of a silent worker ends");
-    assert!(end.unwrap().is_err(), "it ends with an error");
-    assert!(
-        tokio::time::timeout(within, kept.next()).await.is_err(),
-        "the answer of a quiet worker stays open"
-    );
-}
+    use virtax_program::testing::Relay;
 
-/// A worker that begins the answer of a console and says nothing more.
-struct Quiet;
+    type Stream<T> = std::pin::Pin<Box<dyn tokio_stream::Stream<Item = Result<T, Status>> + Send>>;
 
-type Said<T> =
-    std::pin::Pin<Box<dyn tokio_stream::Stream<Item = Result<T, tonic::Status>> + Send + 'static>>;
+    /// A worker whose every call answers one chunk at once and then each
+    /// chunk the test sends it, for as long as the call lasts.
+    #[derive(Clone, Default)]
+    struct Worker(Arc<Mutex<Vec<Answering>>>);
 
-#[tonic::async_trait]
-impl proto::reach_server::Reach for Quiet {
-    type ConsoleStream = Said<proto::Chunk>;
-    type CallStream = Said<proto::Chunk>;
-    type ProgressStream = Said<proto::MoveProgress>;
+    /// Where a call's chunks are sent from.
+    type Answering = mpsc::Sender<Result<Chunk, Status>>;
 
-    async fn console(
-        &self,
-        _: tonic::Request<tonic::Streaming<proto::ConsoleRequest>>,
-    ) -> Result<tonic::Response<Self::ConsoleStream>, tonic::Status> {
-        use tokio_stream::StreamExt as _;
-        let begun = proto::Chunk {
-            bytes: b"login: ".to_vec(),
-        };
-        let said = tokio_stream::iter([Ok(begun)]).chain(tokio_stream::pending());
-        Ok(tonic::Response::new(Box::pin(said)))
-    }
-
-    async fn call(
-        &self,
-        _: tonic::Request<tonic::Streaming<proto::CallRequest>>,
-    ) -> Result<tonic::Response<Self::CallStream>, tonic::Status> {
-        Err(tonic::Status::unimplemented("no call"))
-    }
-
-    async fn progress(
-        &self,
-        _: tonic::Request<proto::ProgressRequest>,
-    ) -> Result<tonic::Response<Self::ProgressStream>, tonic::Status> {
-        Err(tonic::Status::unimplemented("no progress"))
-    }
-
-    async fn runs(
-        &self,
-        _: tonic::Request<proto::RunsRequest>,
-    ) -> Result<tonic::Response<proto::RunsAnswer>, tonic::Status> {
-        Err(tonic::Status::unimplemented("no runs"))
-    }
-}
-
-/// A way to `to` that passes everything on until it is told to be silent:
-/// then both its connections stay open and nothing more passes.
-async fn through(
-    to: std::net::SocketAddr,
-) -> (std::net::SocketAddr, tokio_util::sync::CancellationToken) {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let at = listener.local_addr().unwrap();
-    let silent = tokio_util::sync::CancellationToken::new();
-    let told = silent.clone();
-    tokio::spawn(async move {
-        let (mut near, _) = listener.accept().await.unwrap();
-        let mut far = tokio::net::TcpStream::connect(to).await.unwrap();
-        tokio::select! {
-            _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
-            () = told.cancelled() => std::future::pending::<()>().await,
+    impl Worker {
+        async fn send(&self, bytes: &[u8]) {
+            let senders: Vec<_> = self.0.lock().unwrap().clone();
+            for sender in senders {
+                let _ = sender
+                    .send(Ok(Chunk {
+                        bytes: bytes.to_vec(),
+                    }))
+                    .await;
+            }
         }
-    });
-    (at, silent)
+    }
+
+    #[tonic::async_trait]
+    impl Reach for Worker {
+        type ConsoleStream = Stream<Chunk>;
+        type CallStream = Stream<Chunk>;
+        type ProgressStream = Stream<MoveProgress>;
+
+        async fn console(
+            &self,
+            _: tonic::Request<tonic::Streaming<ConsoleRequest>>,
+        ) -> Result<Response<Self::ConsoleStream>, Status> {
+            Err(Status::unimplemented("console"))
+        }
+
+        async fn call(
+            &self,
+            _: tonic::Request<tonic::Streaming<CallRequest>>,
+        ) -> Result<Response<Self::CallStream>, Status> {
+            let (sender, receiver) = mpsc::channel(8);
+            sender
+                .send(Ok(Chunk {
+                    bytes: b"first".to_vec(),
+                }))
+                .await
+                .expect("the stream is open");
+            self.0.lock().unwrap().push(sender);
+            Ok(Response::new(Box::pin(
+                tokio_stream::wrappers::ReceiverStream::new(receiver),
+            )))
+        }
+
+        async fn progress(
+            &self,
+            _: tonic::Request<ProgressRequest>,
+        ) -> Result<Response<Self::ProgressStream>, Status> {
+            Err(Status::unimplemented("progress"))
+        }
+
+        async fn runs(
+            &self,
+            _: tonic::Request<RunsRequest>,
+        ) -> Result<Response<RunsAnswer>, Status> {
+            Err(Status::unimplemented("runs"))
+        }
+    }
+
+    /// A worker served on loopback, and a relay in front of it.
+    async fn worker() -> (Worker, Relay) {
+        let listener = tokio::net::TcpListener::bind((virtax_program::testing::loopback(), 0))
+            .await
+            .expect("a port");
+        let at = listener.local_addr().expect("its address");
+        let worker = Worker::default();
+        let serving = worker.clone();
+        tokio::spawn(async move {
+            virtax_program::server()
+                .add_service(ReachServer::new(serving))
+                .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener))
+                .await
+        });
+        (worker, Relay::to(at).await)
+    }
+
+    async fn call(channels: &super::Channels, relay: &Relay) -> tonic::Streaming<Chunk> {
+        let channel = channels
+            .to(&relay.at.ip().to_string(), relay.at.port())
+            .expect("a channel");
+        let mut answers = ReachClient::new(channel)
+            .call(tokio_stream::iter(vec![CallRequest::default()]))
+            .await
+            .expect("the call is taken")
+            .into_inner();
+        let first = tokio::time::timeout(Duration::from_secs(10), answers.message())
+            .await
+            .expect("the first chunk comes")
+            .expect("a chunk")
+            .expect("not the end");
+        assert_eq!(first.bytes, b"first");
+        answers
+    }
+
+    /// A call to a worker that goes silent, as a host that lost power does,
+    /// fails as unavailable within seconds; the next call to it makes a new
+    /// connection and is answered.
+    #[tokio::test]
+    async fn a_call_to_a_worker_gone_silent_fails_within_seconds_and_the_next_is_answered() {
+        let (_worker, relay) = worker().await;
+        let channels = super::Channels::default();
+        let mut answers = call(&channels, &relay).await;
+        relay.silence();
+        let silenced = Instant::now();
+        let ended = tokio::time::timeout(Duration::from_secs(20), answers.message())
+            .await
+            .expect("the call ends within seconds of the worker going silent");
+        let status = ended.expect_err("the call fails");
+        let said = crate::reach::translated(status, "m");
+        assert_eq!(
+            said.code(),
+            tonic::Code::Unavailable,
+            "a person is told it is unavailable: {said:?}"
+        );
+        assert!(
+            silenced.elapsed() < Duration::from_secs(12),
+            "it ended after {:?}",
+            silenced.elapsed()
+        );
+        let _next = call(&channels, &relay).await;
+        assert_eq!(
+            relay.connections(),
+            2,
+            "the next call made a new connection"
+        );
+    }
+
+    /// A call that rightly lasts, a stream followed with nothing to send for
+    /// several of the channel's pings, lives on while both ends are there.
+    #[tokio::test]
+    async fn a_followed_call_with_nothing_to_send_lives_while_both_ends_are_there() {
+        let (worker, relay) = worker().await;
+        let channels = super::Channels::default();
+        let mut answers = call(&channels, &relay).await;
+        tokio::time::sleep(virtax_program::WATCH_PING * 4 + virtax_program::WATCH_PING_ANSWER)
+            .await;
+        worker.send(b"later").await;
+        let later = tokio::time::timeout(Duration::from_secs(10), answers.message())
+            .await
+            .expect("the chunk comes")
+            .expect("the call is still open")
+            .expect("not the end");
+        assert_eq!(later.bytes, b"later");
+        assert_eq!(relay.connections(), 1, "on the same connection");
+    }
 }

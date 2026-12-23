@@ -17,6 +17,7 @@
           5,
           7
         ],
+        "met_by": {},
         "n": 3,
         "on_disk": [
           null,
@@ -46,6 +47,10 @@
           4,
           8
         ],
+        "met_by": {
+          "guest_line": 1,
+          "request": 2
+        },
         "n": 3,
         "on_disk": [
           0,
@@ -75,6 +80,7 @@
           6,
           9
         ],
+        "met_by": {},
         "n": 3,
         "on_disk": [
           2,
@@ -659,6 +665,26 @@
     "unit": "files of virtax compared",
     "value": 2395,
     "worst": 0
+  },
+  "layers-found-again": {
+    "commit": "949c523a2907739f8810d1ec470bee1e43221f79",
+    "n": 2,
+    "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
+    "source_line": "results/module/layers.txt:17",
+    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
+    "unit": "ms until the module had found 10 machines, 22 layers and 238179 pages again",
+    "value": 22.7,
+    "worst": 60.9
+  },
+  "layers-regions-the-same": {
+    "commit": "949c523a2907739f8810d1ec470bee1e43221f79",
+    "n": 20,
+    "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
+    "source_line": "results/module/layers.txt:16",
+    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
+    "unit": "of 20 machines with the same names and the same SHA-256 of their memory after the crash, in 2 rounds",
+    "value": 20,
+    "worst": 10
   },
   "merge-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",

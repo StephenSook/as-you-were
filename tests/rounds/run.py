@@ -13,15 +13,15 @@ import subprocess
 import time
 
 if __package__:
-    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
+    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
-    from .judge import SCHEMA, Round, read, report, totals
+    from .judge import SAID, SCHEMA, Round, read, report, totals
     from .virtax import NoImage, Rig, SERVER, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
-    from faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
+    from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
-    from judge import SCHEMA, Round, read, report, totals
+    from judge import SAID, SCHEMA, Round, read, report, totals
     from virtax import NoImage, Rig, SERVER, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
@@ -233,12 +233,12 @@ def rounds(rig, bound, trials, root, answers=None):
         hit = not error and scan == "checked" and observed(out, trial)
         rows, _ = read(out / "meta.json")
         beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
-        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")})
+        beside.update({k: found[k] for k in SAID})
         save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
              hits=int(hit), stream=stream, console_scan=scan))
         if error:
             raise error
-        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms"
+        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms, met a {found['met_by']}"
         print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
         ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
@@ -255,19 +255,25 @@ def main():
     p.add_argument("--rig", choices=["qemu", "metal"], required=True)
     p.add_argument("--suite", choices=["A", "B", "D", "S", "all"], required=True)
     p.add_argument("--rounds", required=True, type=int)
+    p.add_argument("--from", type=int, default=1, dest="start", metavar="N",
+                   help="number of the round to begin with, to go on where another call ended")
+    p.add_argument("--seed", type=int, nargs="+",
+                   help="one for each round, to play them again. Without it each round gets a new one")
     p.add_argument("--takeover", action="store_true",
                    help="the server holds a second Linux of ours, so a crash has to be survived")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
     args = p.parse_args()
-    cases, seeds = catalog()
-    if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= len(seeds):
+    if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= 99:
         p.error("run ID or rounds")
+    seeds = args.seed or new_seeds(args.rounds)
+    if len(seeds) != args.rounds or len(set(seeds)) != len(seeds) or min(args.start, *seeds) < 1:
+        p.error("one seed for each round, all different, and rounds from 1 on")
     if args.rig != "qemu" or args.suite not in SUITES or not args.server:
         print("INCOMPLETE: these controls require --rig qemu, --suite A or S and an explicit server")
         return 2
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    trials = list(schedule(cases, seeds, args.rounds, args.takeover, args.suite))
+    trials = list(schedule(catalog(), seeds, args.takeover, args.suite, args.start))
     save(root / "cases.json", trials, "x")
     rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
     rig.takeover = args.takeover

@@ -22,6 +22,7 @@ virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages_fro
 virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	before	not run	needs the kernel that starts after `made` (try/crash)
 virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	found	not run	needs the kernel that starts after `made` (try/crash)
 virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	made	not run	crashes the kernel it runs on: only in a VM (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	sums	not run	needs the host module loaded, and that nothing writes what it has
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_batch_whose_write_back_fails_loses_nothing_and_its_pages_go_back_into_memory	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_fault_that_puts_pages_away_inside_a_system_call_leaves_a_quarter_of_the_stack	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_layer_removed_frozen_or_forgotten_while_its_pages_are_written_back_gives_every_slot_back	not run	needs root and the host module loaded
