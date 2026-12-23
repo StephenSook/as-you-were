@@ -89,7 +89,7 @@ class Round:
         for line in re.findall(r"^round: (?:FAILED|the monitor|kernel <[0-3]>) .*", console, re.M):
             number = late.search(line)
             name = names.get(f"{about['crash']}.{number[1]}") if number else None
-            if name:
+            if name and not about["kind"].endswith("-moved"):
                 self.facts.setdefault("late_interrupts", []).append(f"{number[1]}: {name}")
             else:
                 self.wrong.append(line)

@@ -8,7 +8,8 @@
 #   cpu.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
-# and its disk is never idle. With -kvmclock behind it, the machine takes its date from KVM's clock. cpu/count.py says what has to go on, and measures each processor by itself. Three controls
+# and its disk is never idle. With -kvmclock behind it, the machine takes its date from KVM's clock.
+# With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes. cpu/count.py says what has to go on, and measures each processor by itself. Three controls
 # have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers and CONTROL-clock. In them the second Linux
 # changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/count_test.py tests the judge alone.
 #
@@ -115,7 +116,7 @@ setup() { # a new server with our areas in force and virtax's own services switc
 }
 
 round() { # round <kind> <number>
-  local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock=
+  local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
   local boot from far faults=0 notifiers kept
   mkdir "$to"
   case $kind in
@@ -123,6 +124,9 @@ round() { # round <kind> <number>
     *-busy | *-busy-*) busy=1 ;;
   esac
   [ "$kind" = "${kind%-kvmclock}" ] || clock=clocksource=kvm-clock
+  # shellcheck disable=SC2016 # the server's shell reads this
+  [ "$kind" = "${kind%-moved}" ] || moved='for irq in /sys/class/net/*/device/../msi_irqs/*; do
+    echo '$(((crash + 1) % 4))' > "/proc/irq/${irq##*/}/smp_affinity_list"; done'
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
@@ -135,6 +139,7 @@ round() { # round <kind> <number>
   # The crash comes only when the machine is protected; the count says when it never was.
   # shellcheck disable=SC2016 # the server's shell counts
   on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true
+  on "$moved"
   sleep $((4 + RANDOM % 4)).$((RANDOM % 1000))
   # What is on the server's own disk may be lost with the crash.
   on 'cat /root/cpu/start.txt' > "$to/start.txt"

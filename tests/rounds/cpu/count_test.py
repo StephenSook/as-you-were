@@ -156,6 +156,11 @@ def _(this):
     this.files["wake.jsonl"] = json.dumps({"went_on": False, "reasons": ["a card"]}) + "\n"
 
 
+@case("a late interrupt of a card that was moved away", 1, "No irq handler for 0.35")
+def _(this):
+    this.about["kind"] = "1-quiet-moved"
+
+
 @case("a crash path that was not ready", 2, "not made ready")
 def _(this):
     this.files["arm.txt"] = "refused\n"
