@@ -52,7 +52,7 @@ class Report:
             return None
         commands = []
         if self.packages:
-            commands += [["apt-get", "update", "-q"], ["apt-get", "install", "-y", *self.packages]]
+            commands += [["apt-get", "update", "-q"], ["apt-get", "install", "-y", "--no-install-recommends", *self.packages]]
         if self.member:
             commands.append(["usermod", "-aG", GROUP, "--", self.member])
         return [["sudo", *command] for command in commands] if os.getuid() else commands
@@ -118,11 +118,16 @@ def nested(report, places=None):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
 
 
-def network(report, device="/dev/net/tun"):
+def network(report, device="/dev/net/tun", status="/proc/self/status"):
     try:
         os.close(os.open(device, os.O_RDWR))  # opening it makes nothing yet
     except OSError as error:
         report.lacks(f"{device}, which carries the server's network cable, does not open: {error.strerror}. Is the kernel module tun there?", by_hand=True)
+        return
+    # Without it the device opens all the same, and only the cable itself is refused, minutes later.
+    rights = int(re.search(r"(?m)^CapEff:\s*([0-9a-f]+)$", pathlib.Path(status).read_text())[1], 16)
+    if os.getuid() == 0 and not rights >> 12 & 1:
+        report.lacks("root may not put up a network cable here: a container needs CAP_NET_ADMIN for that (docker run --cap-add NET_ADMIN)", by_hand=True)
 
 
 def room(report, folders, disk, memory):

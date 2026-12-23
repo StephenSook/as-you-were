@@ -48,7 +48,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("jq is not installed", run.stdout)
         lines = [x for x in run.stdout.splitlines() if "apt-get install" in x]
         self.assertEqual(len(lines), 1)
-        self.assertIn("apt-get install -y qemu-system-x86 jq", lines[0])
+        self.assertIn("apt-get install -y --no-install-recommends qemu-system-x86 jq", lines[0])
 
     def test_asks_before_it_repairs(self):
         environment = self.path_without("jq")
@@ -202,6 +202,15 @@ class Doctor(unittest.TestCase):
         report = doctor.Report()
         doctor.network(report)
         self.assertEqual(report.missing, [])
+
+    def test_root_without_the_right_to_make_a_cable(self):
+        for rights, missing in (("00000000a80425fb", 1), ("00000000a80435fb", 0)):  # docker's own, and with NET_ADMIN
+            status = self.folder / "status"
+            status.write_text(f"Name:\tx\nCapPrm:\t{rights}\nCapEff:\t{rights}\n")
+            report = doctor.Report()
+            doctor.network(report, "/dev/null", status)
+            self.assertEqual(len(report.missing), missing, report.missing)
+            self.assertIsNone(report.repair())
 
     def test_too_little_room(self):
         report = doctor.Report()
