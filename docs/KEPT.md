@@ -37,7 +37,9 @@ A machine that the host module did not take is offered to it again every 2 secon
 
 ## Machines of a worker
 
-A worker that knows nothing of this keeps its machines too: a monitor started with `VIRTAX_KEEP_MACHINES=<directory>` in its environment keeps each machine that it is not told about in `<directory>/<the machine's id>`. virtax's worker hands its own environment on to every monitor, so one line in a drop-in of its unit is enough. Such a machine runs also when it cannot be kept, on a full disk for example: `Protection` then says why, nothing half written stays, and the next start tries again. A machine that `Keep` was called for does not start then, and the caller decides.
+A worker that knows nothing of this keeps its machines too: a monitor started with `VIRTAX_KEEP_MACHINES=<directory>` in its environment keeps each machine that it is not told about in `<directory>/<the machine's id>`. virtax's worker hands its own environment on to every monitor, so one line in a drop-in of its unit is enough. Such a machine runs also when it cannot be kept, on a full disk for example: `Protection` then says why, nothing half written stays, and the next start tries again.
+
+A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one of those. Without it, `Vmm.Start` and `Vmm.Prepare` refuse, and the refusal is known by its detail and not by its text: `virtax.vmm.kept.NotKept{why}`, read with `virtax_program::failure_detail::<kept::NotKept>(&status, "virtax.vmm.kept.NotKept")`. Every other failed start has `virtax.machine.CannotStart` as before.
 
 A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
 

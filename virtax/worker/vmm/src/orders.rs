@@ -48,9 +48,8 @@ struct Held {
 /// Where a machine is kept while it runs.
 struct Keeping {
     directory: PathBuf,
-    /// The machine is kept because every one is, and not because anybody
-    /// asked for it: it runs also when it cannot be.
-    unasked: bool,
+    /// The machine runs also when it cannot be kept.
+    or_unprotected: bool,
     /// Why it is not kept in the run it is in.
     lack: Option<String>,
     /// How its processors left KVM last, until it has come back.
@@ -68,10 +67,10 @@ struct Keeping {
 }
 
 impl Keeping {
-    fn new(asked: kept::KeepRequest, unasked: bool, fittings: proto::Fittings) -> Self {
+    fn new(asked: kept::KeepRequest, fittings: proto::Fittings) -> Self {
         Self {
             directory: asked.directory.into(),
-            unasked,
+            or_unprotected: asked.or_unprotected,
             lack: None,
             back: asked.back.map(|back| back.exits),
             fittings,
@@ -178,13 +177,15 @@ impl Held {
         let order = kept.order(&self.machine, &self.fittings);
         let keep = match Keep::begin(&kept.directory, order, memory) {
             Ok(keep) => Arc::new(keep),
-            Err(error) if kept.unasked => {
+            Err(error) => {
                 let why = format!("{error:#}");
+                if !kept.or_unprotected {
+                    return Err(NotKept(why).into());
+                }
                 tracing::warn!(why, "the machine is not protected");
                 kept.lack = Some(why);
                 return Ok(None);
             }
-            Err(error) => return Err(error),
         };
         let (assets, lack) = kept.keep_assets(&keep, seen);
         keep.assets(kept.order(&self.machine, &self.fittings), assets, lack);
@@ -282,14 +283,15 @@ impl Shared {
     fn keeping(&self, machine: &Machine, fittings: proto::Fittings) -> Option<Keeping> {
         let asked = lock(&self.keeping).take();
         if let Some(asked) = asked {
-            return Some(Keeping::new(asked, false, fittings));
+            return Some(Keeping::new(asked, fittings));
         }
         let directory = self.keep_each.get()?.join(machine.id.as_str());
         let each = kept::KeepRequest {
             directory: directory.display().to_string(),
             back: None,
+            or_unprotected: true,
         };
-        Some(Keeping::new(each, true, fittings))
+        Some(Keeping::new(each, fittings))
     }
 }
 
@@ -485,6 +487,23 @@ fn blocks_lost(lost: &[String]) -> Status {
         if lost.len() == 1 { "" } else { "s" },
         lost.join(", ")
     ))
+}
+
+/// The machine would start, but it is to be kept and cannot be.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+struct NotKept(String);
+
+fn not_started(error: &anyhow::Error) -> Status {
+    match error.downcast_ref() {
+        Some(NotKept(why)) => failure(
+            Code::FailedPrecondition,
+            why,
+            "virtax.vmm.kept.NotKept",
+            &kept::NotKept { why: why.clone() },
+        ),
+        None => cannot_start(format!("{error:#}")),
+    }
 }
 
 fn cannot_start(why: String) -> Status {
@@ -1422,7 +1441,7 @@ impl vmm_server::Vmm for Orders {
             if let Err(error) = shared.boot(held, state.as_ref(), paused) {
                 held.forget_kept();
                 held.fittings.state = state;
-                return Err(cannot_start(format!("{error:#}")));
+                return Err(not_started(&error));
             }
             held.phase = if paused {
                 Phase::Paused
@@ -1496,7 +1515,7 @@ impl vmm_server::Vmm for Orders {
             if let Err(error) = shared.prepare(held, shape) {
                 *holding = Holding::Spare;
                 shared.publish(&holding);
-                return Err(cannot_start(format!("{error:#}")));
+                return Err(not_started(&error));
             }
             let reply = busy(held);
             shared.publish(&holding);

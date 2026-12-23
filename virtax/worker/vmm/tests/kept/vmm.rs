@@ -83,6 +83,7 @@ impl Vmm {
         let request = KeepRequest {
             directory: directory.display().to_string(),
             back: back.map(|exits| ComeBack { exits }),
+            or_unprotected: false,
         };
         let kept = self.keeping.keep(request).await;
         kept.map(drop).map_err(|status| status.message().to_owned())
