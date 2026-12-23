@@ -285,19 +285,63 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def test_only_a_whole_round_is_green(self):
+    def job(self, script):
+        """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
+        $1 is a new round's folder, $2 a recorded round."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
-        for code in (0, 1, 2, 3, 130):
-            (folder / "try").write_text(f"#!/bin/sh\nexit {code}\n")
-            (folder / "try").chmod(0o755)
-            (folder / "tests/qemu").mkdir(parents=True, exist_ok=True)
-            shutil.copy(HERE / "record.py", folder / "tests/qemu")
-            (folder / "try.cast").unlink(missing_ok=True)
-            run = subprocess.run(["bash", "-e", "-c", self.step("./try --yes")], cwd=folder, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary")})
-            self.assertEqual(run.returncode, code, run.stdout + run.stderr)
-            self.assertIn(f"title={code}", run.stdout)
+        checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
+        temp.mkdir()
+        shutil.copytree(HERE.parent, checkout / "tests", ignore=shutil.ignore_patterns("__pycache__"))
+        (checkout / ".gitignore").write_text("__pycache__\n")
+        recorded = HERE.parent.parent / "results/plain-1"
+        (checkout / "try").write_text(f"""#!/bin/bash
+if [ "$1" = check ]; then exec python3 -I tests/rounds/plain.py "$@"; fi
+as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
+  jq --arg tree "$2" '.tree = $tree' "$1/meta.json" > "$1/new" && mv "$1/new" "$1/meta.json"
+  (cd "$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
+}}
+tree=$(git rev-parse 'HEAD^{{tree}}')
+[ -z "$(git status --porcelain)" ] || tree="$tree with changes"
+mkdir "$AYW_STATE" || exit 99
+set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
+{script}
+""")
+        (checkout / "try").chmod(0o755)
+        git = ["git", "-C", checkout, "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "core.hooksPath=/dev/null"]
+        for words in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "x"]):
+            subprocess.run([*git, *words], check=True)
+        said = ""
+        for name in ("This computer", "./try --yes", "./try check"):
+            more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
+            run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), **more})
+            said += run.stdout + run.stderr
+            if run.returncode:
+                break
+        return name, run.returncode, said
+
+    def test_only_a_whole_new_round_of_this_checkout_is_green(self):
+        whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        self.assertEqual(self.job(whole)[:2], ("./try check", 0), self.job(whole)[2])
+        for what, script, why in (
+                ("nothing", "", "0 rounds are there"),
+                ("half a round", f'{whole}; head -c 3000 "$2/caller.jsonl" > "$1/caller.jsonl"', "INCOMPLETE"),
+                ("a round that broke off", f'{whole}; mv "$1/after.jsonl" "$1/x"; as_of "$1" "$tree"', "INCOMPLETE"),
+                ("an old round", 'cp -R "$2" "$1"', "not one of this checkout"),
+                ("a round of a changed checkout", 'cp -R "$2" "$1"; as_of "$1" "$tree with changes"', "not one of this checkout"),
+                ("a round without a crash", 'cp -R "$2/../plain-calm" "$1"; as_of "$1" "$tree"', "not one with a crash"),
+                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds are there")):
+            with self.subTest(what):
+                step, code, said = self.job(script)
+                self.assertEqual((step, code != 0), ("./try check", True), said)
+                self.assertIn(why, said)
+
+    def test_no_other_end_than_0_is_green(self):
+        for code in (1, 2, 3, 130):
+            step, got, said = self.job(f'cp -R "$2" "$1"; as_of "$1" "$tree"; exit {code}')
+            self.assertEqual((step, got), ("./try --yes", code), said)
+            self.assertIn(f"title={code}", said)
 
 
 class Network(unittest.TestCase):
