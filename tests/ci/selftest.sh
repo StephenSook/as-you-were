@@ -457,8 +457,8 @@ headers_base() { # a copy of headers.sh with a planted package in a folder of th
   printf 'Package: planted\nVersion: 1\nArchitecture: all\nMaintainer: T\nDescription: planted\n' > "$h/package/DEBIAN/control"
   : > "$h/package/usr/src/linux-headers-planted-1/Makefile"
   dpkg-deb --root-owner-group --build "$h/package" "$h/from/planted.deb" > /dev/null
-  printf 'release planted-1\npackage planted.deb %s\n' "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
-  sed "s|https://launchpad.net/ubuntu/+archive/primary/+files|file://$h/from|" "$here/headers.sh" > "$h/headers.sh"
+  printf 'release planted-1\nfrom file://%s\npackage planted.deb %s\n' "$h/from" "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
+  cp "$here/headers.sh" "$h/headers.sh"
   get=(env "AYW_KERNEL_CACHE=$h/cache" bash "$h/headers.sh")
   at=$h
 }

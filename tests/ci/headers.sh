@@ -5,6 +5,8 @@
 set -euo pipefail
 list=$(dirname "${BASH_SOURCE[0]}")/kernel.txt
 release=$(awk '$1 == "release" { print $2 }' "$list")
+from=$(awk '$1 == "from" { print $2 }' "$list")
+[ -n "$from" ] || { echo 'kernel.txt says no place to fetch from' >&2; exit 1; }
 cache=${AYW_KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/ayw-kernel}
 mkdir -p "$(dirname "$cache")"
 if [ ! -e "$cache" ] && [ ! -L "$cache" ]; then mkdir -m 0700 "$cache"; fi
@@ -20,7 +22,8 @@ while read -r _ file sum; do
   if ! echo "$sum  $cache/$file" | sha256sum --check --status 2> /dev/null; then
     # Into a new file, which takes the name only after its hash was found right.
     part=$(mktemp "$cache/part.XXXXXX")
-    if ! curl -fsSL --retry 3 -o "$part" "https://launchpad.net/ubuntu/+archive/primary/+files/$file" ||
+    # No second try: a server that refuses is not asked again.
+    if ! curl -fsSL -o "$part" "$from/$file" ||
       ! echo "$sum  $part" | sha256sum --check >&2; then
       rm -f "$part"
       exit 1
