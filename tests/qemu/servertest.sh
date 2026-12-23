@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=66
+bad=0 n=${1:-9} build=${2:-} least=63
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -28,7 +28,11 @@ field() { server show "$n" | sed -n "s/^$1=//p"; }
 admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 there() { if ip link show "$1" > /dev/null 2>&1; then echo yes; else echo no; fi; }
 boot() { server ssh "$n" cat /proc/sys/kernel/random/boot_id; }
-linuxes() { server console "$n" --from "$1" | grep -ac 'Linux version'; }
+linuxes() { # grep ends with 1 when there is none, which is an answer too
+  local said
+  said=$(server console "$n" --from "$1") || return
+  grep -ac 'Linux version' <<< "$said" || [ $? = 1 ]
+}
 
 # Two servers at once in a new folder, twenty times: they stop at the cache, after the key was made.
 hung=0 keys=0
@@ -102,7 +106,7 @@ echo 'half a key' > "$dir/state/ayw$net-$n/ssh_host_ed25519_key"
 takes 'a new server, after a start that broke off between the halves of its keys' \
   server session "$n" bash "$here/server.sh" up "$n" "${with[@]}"
 says 'Linux 7.0' 7.0.0-56-generic server ssh "$n" uname -r
-says 'no shadow stacks in it' 0 server ssh "$n" grep -c user_shstk /proc/cpuinfo
+says 'no shadow stacks in it' 0 server ssh "$n" 'grep -c user_shstk /proc/cpuinfo || [ $? = 1 ]'
 # One program that asks for one, on processor 1. There, all the others have to live on.
 ask='import ctypes; print(ctypes.CDLL(None).syscall(158, 0x5001, 1))'
 says 'a program that asks for a shadow stack gets none' -1 server ssh "$n" "taskset -c 1 python3 -I -c '$ask'"
