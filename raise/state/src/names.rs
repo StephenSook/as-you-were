@@ -516,6 +516,17 @@ pub mod tests {
         Places { build, msrs: vec![0x10, 0xc000_0081], places }
     }
 
+    impl Places {
+        /// Puts a member somewhere else, and lets its struct end behind it.
+        pub fn put(&mut self, name: Name, at: u32, size: u32) {
+            self.places[name.0] = Place { at, size, bit: 0, bits: 0 };
+            if let Some((root, _)) = ALL[name.0].0.split_once('.') {
+                let whole = ALL.iter().position(|(other, _)| *other == root).expect("its struct");
+                self.places[whole].size = self.places[whole].size.max(at + size);
+            }
+        }
+    }
+
     #[test]
     fn what_is_written_is_read_again() {
         let mut places = made_up();

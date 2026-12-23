@@ -251,8 +251,6 @@ pub struct Processor<'a> {
     entry: record::Processor,
     pub host: Option<Host>,
     phase: Phase,
-    /// Since the last entry the guest has not run.
-    not_run: bool,
     pub svm: Object<'a>,
     pub vcpu: Object<'a>,
     pub vmcb: Object<'a>,
@@ -328,7 +326,6 @@ impl<'a> Processor<'a> {
             machine,
             host,
             phase,
-            not_run,
             svm,
             vcpu,
             vmcb,
@@ -763,20 +760,23 @@ impl<'a> Processor<'a> {
         events.interrupt.nr = vector as u8;
     }
 
-    /// The guest may end an interrupt in its own memory, and KVM looks there after the exit.
+    /// The guest may end an interrupt in its own memory: it clears a byte in which KVM had offered it that. KVM looks
+    /// there after most exits, and clears the byte itself before it forgets the offer. Its look is noted, and that note
+    /// says more than the byte does. KVM sets the byte before it remembers the offer, so without a look a cleared one is
+    /// the guest's doing, also when KVM is on its way back in from an exit that it handled at once.
     fn ended(&mut self) -> Result<(), String> {
         let offered = self.vcpu.get(VCPU_ATTENTION) & OFFERED != 0;
-        let vector = match self.entry.offer {
-            record::OFFER_LOST if offered => return Err("whether it had ended an interrupt could not be read".into()),
-            record::OFFER_TAKEN if offered && !self.not_run => self.highest(apic::SERVICE),
-            _ if !offered
-                && self.at_work()
-                && self.entry.ended_in == self.entry.entries
-                && self.entry.ended != record::NOBODY =>
-            {
-                Some(self.entry.ended)
-            }
-            _ => None,
+        let now = |note| self.at_work() && note == self.entry.entries;
+        let vector = if now(self.entry.ended_in) {
+            // It may have come again since.
+            let again = now(self.entry.taken_in) && self.entry.taken == self.entry.ended;
+            (self.entry.ended != record::NOBODY && !again).then_some(self.entry.ended)
+        } else if offered && self.entry.offer == record::OFFER_LOST {
+            return Err("whether it had ended an interrupt could not be read".into());
+        } else if offered && self.entry.offer == record::OFFER_TAKEN {
+            self.highest(apic::SERVICE)
+        } else {
+            None
         };
         let Some(vector) = vector else { return Ok(()) };
         let (service, bit) = apic::bit(apic::SERVICE, vector);
@@ -897,5 +897,197 @@ impl Exception {
         out.exception.error_code = self.error.unwrap_or(0);
         out.exception_has_payload = u8::from(self.payload.is_some());
         out.exception_payload = self.payload.unwrap_or(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::names::{ALL, Name, tests::made_up};
+    use record::{Head, NOBODY, NOT_RUN, OFFER_TAKEN};
+
+    const STANDS: u32 = 1;
+    const TIMER: u32 = 236;
+    const SIZE: usize = 8192;
+
+    /// A record with one machine of one processor, whose thread is in KVM_RUN. Everything else in it is 0.
+    struct Made {
+        raw: Vec<u8>,
+        names: crate::names::Places,
+        processor: [usize; 9],
+    }
+
+    impl Made {
+        fn new() -> Self {
+            let mut names = made_up();
+            // Two structs of the kernel lie in others, or end in what is copied behind them.
+            let (inner, outer) = (names.at(VCPU).size, names.at(SVM).size);
+            names.put(SVM_VCPU, outer, inner);
+            let end = names.at(FPSTATE).size;
+            names.put(FPSTATE_REGS, end, 1024);
+            names.put(FPSTATE_LOADED, end + xsave::PACKED_AS as u32, 8);
+            let text = names.text();
+            let machine = [KVM, IOAPIC, PIC].map(|name| names.at(name).size as usize);
+            let [svm, vmcb, lapic, fpstate] = [SVM, VMCB, LAPIC, FPSTATE].map(|name| names.at(name).size as usize);
+            let processor = [svm, vmcb, lapic, 1024, fpstate, 0, 4096, 8, 0];
+            let from = |first: usize, sizes: &[usize]| {
+                let mut at = first;
+                let starts: Vec<usize> = sizes
+                    .iter()
+                    .map(|size| {
+                        let start = at;
+                        at += size.next_multiple_of(64);
+                        start
+                    })
+                    .collect();
+                (starts, at)
+            };
+            let ((machine_at, machine_end), (processor_at, processor_end)) =
+                (from(64, &machine), from(256, &processor));
+            let first = SIZE + text.len().next_multiple_of(64);
+            let mut made = Self {
+                raw: vec![0; first + machine_end + processor_end],
+                names,
+                processor: std::array::from_fn(|piece| first + machine_end + processor_at[piece]),
+            };
+            made.raw[..8].copy_from_slice(b"VXCRASH1");
+            made.raw[SIZE..SIZE + text.len()].copy_from_slice(text.as_bytes());
+            for (at, value) in [
+                (offset_of!(Head, version), record::VERSION),
+                (offset_of!(Head, state), record::LOOK),
+                (offset_of!(Head, names), SIZE as u32),
+                (offset_of!(Head, names_size), text.len() as u32),
+                (offset_of!(Head, machines), first as u32),
+                (offset_of!(Head, machines_count), 1),
+                (offset_of!(Head, machine_size), machine_end as u32),
+                (offset_of!(Head, processors), (first + machine_end) as u32),
+                (offset_of!(Head, processors_count), 1),
+                (offset_of!(Head, processor_size), processor_end as u32),
+            ] {
+                made.word(at, value);
+            }
+            for (at, piece) in machine_at.iter().chain([&machine_end]).enumerate() {
+                made.word(offset_of!(Head, machine_at) + 4 * at, *piece as u32);
+            }
+            for (at, piece) in processor_at.iter().chain([&processor_end]).enumerate() {
+                made.word(offset_of!(Head, processor_at) + 4 * at, *piece as u32);
+            }
+            made.word(first + offset_of!(record::Machine, used), 1);
+            for (piece, size) in machine.iter().enumerate() {
+                made.word(first + offset_of!(record::Machine, size) + 4 * piece, *size as u32);
+            }
+            for (at, value) in [
+                (offset_of!(record::Processor, used), 1),
+                (offset_of!(record::Processor, whole), 1),
+                (offset_of!(record::Processor, entries), 5),
+                (offset_of!(record::Processor, ended), NOBODY),
+            ] {
+                made.entry(at, value);
+            }
+            for (piece, size) in processor.iter().enumerate() {
+                made.entry(offset_of!(record::Processor, size) + 4 * piece, *size as u32);
+            }
+            made.set(record::FPSTATE, FPSTATE_IN_USE, 1);
+            made
+        }
+
+        fn word(&mut self, at: usize, value: u32) {
+            self.raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+
+        /// What the notes say about the processor.
+        fn entry(&mut self, member: usize, value: u32) {
+            let table = word(&self.raw, offset_of!(Head, processors)) as usize;
+            self.word(table + member, value);
+        }
+
+        /// A member of one of the kernel's structs that belong to the processor.
+        fn set(&mut self, piece: usize, name: Name, value: u32) {
+            let inner = if ALL[name.index()].0.starts_with("kvm_vcpu.") { self.names.at(SVM_VCPU).at } else { 0 };
+            self.word(self.processor[piece] + (inner + self.names.at(name).at) as usize, value);
+        }
+
+        fn in_service(&mut self, vector: u32) {
+            let (at, bit) = apic::bit(apic::SERVICE, vector);
+            self.word(self.processor[record::APIC] + at, bit);
+        }
+
+        /// Which interrupts are in service after the comeback, and what is on its way.
+        fn local(&self) -> (Vec<u32>, kvm::kvm_vcpu_events) {
+            let record = Record::any(&self.raw).expect("a whole record");
+            let (at, entry) = record.machines().next().expect("its machine");
+            let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
+            let machine = Shared {
+                kvm: piece(record::KVM, KVM),
+                ioapic: piece(record::IOAPIC, IOAPIC),
+                pic: piece(record::PIC, PIC),
+                clock: 0,
+            };
+            let (at, entry) = record.processors(at).next().expect("its processor");
+            let mut processor = Processor::find(&record, &machine, at, entry).expect("a whole processor");
+            let (mut sregs, mut events) = Default::default();
+            processor.local(&mut sregs, &mut events).expect("it can be told");
+            let service = (0..256).filter(|vector| {
+                let (at, bit) = apic::bit(apic::SERVICE, *vector);
+                processor.register(at) & bit != 0
+            });
+            (service.collect(), events)
+        }
+
+        fn service(&self) -> Vec<u32> {
+            self.local().0
+        }
+
+        /// KVM offered the guest to end its interrupt in memory, and this is how that stood at the stop.
+        fn offered(offer: u32, inside: bool, not_run: bool) -> Self {
+            let mut made = Self::new();
+            made.in_service(TIMER);
+            made.set(record::SVM, VCPU_ATTENTION, OFFERED as u32);
+            made.entry(offset_of!(record::Processor, offer), offer);
+            made.entry(offset_of!(record::Processor, inside), inside.into());
+            made.set(record::VMCB, VMCB_EXIT, if not_run { NOT_RUN } else { 0x61 });
+            made
+        }
+    }
+
+    #[test]
+    fn an_interrupt_that_the_guest_ended_is_not_in_service() {
+        assert_eq!(Made::offered(STANDS, true, false).service(), [TIMER]);
+        assert_eq!(Made::offered(OFFER_TAKEN, true, false).service(), []);
+        // KVM handled its last exit at once and was on the way back in, without a look at what the guest had ended.
+        assert_eq!(Made::offered(OFFER_TAKEN, true, true).service(), []);
+    }
+
+    #[test]
+    fn what_kvm_takes_back_was_not_ended_by_the_guest() {
+        // KVM looks first and notes that nothing was ended. Then it clears the byte, and then its own mark.
+        let mut made = Made::offered(OFFER_TAKEN, false, false);
+        made.entry(offset_of!(record::Processor, ended_in), 5);
+        assert_eq!(made.service(), [TIMER]);
+        made.entry(offset_of!(record::Processor, ended), TIMER);
+        assert_eq!(made.service(), []);
+        // The note is of an earlier entry.
+        made.entry(offset_of!(record::Processor, ended_in), 4);
+        made.entry(offset_of!(record::Processor, ended), NOBODY);
+        assert_eq!(made.service(), []);
+    }
+
+    #[test]
+    fn one_that_comes_again_after_its_end_stays() {
+        let mut made = Made::offered(STANDS, false, false);
+        made.set(record::SVM, VCPU_ATTENTION, 0);
+        for (member, value) in [
+            (offset_of!(record::Processor, ended_in), 5),
+            (offset_of!(record::Processor, ended), TIMER),
+            (offset_of!(record::Processor, taken_in), 5),
+            (offset_of!(record::Processor, taken), TIMER),
+        ] {
+            made.entry(member, value);
+        }
+        let (service, events) = made.local();
+        assert_eq!((service, events.interrupt.injected, events.interrupt.nr), (vec![TIMER], 1, TIMER as u8));
+        // Another one took its place.
+        made.entry(offset_of!(record::Processor, taken), 51);
+        assert_eq!(made.local().0, [51]);
     }
 }
