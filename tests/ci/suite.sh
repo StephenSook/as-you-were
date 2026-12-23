@@ -57,6 +57,8 @@ fi
 if [ "$part" = left-out ]; then
   [ "${2:-all}" != all ] && wanted=$2 || wanted=''
   cd virtax
+  # The worker's build takes Go modules, which its build script may not fetch itself.
+  if [ -d worker/images ]; then (cd worker/images && GOTOOLCHAIN=local go mod download) || stop 'go cannot fetch the modules of virtax'; fi
   ran=0 passed=0 out=$(mktemp)
   while IFS=$'\t' read -r package words test _; do
     if [ -z "$package" ] || { [ -n "$wanted" ] && [ "$package" != "$wanted" ]; }; then continue; fi
