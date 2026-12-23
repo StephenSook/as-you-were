@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # chance.sh <row of chance.txt>: on a runner of GitHub. Puts two trees side by side, ours and virtax as it
 # was imported, makes the computer ready once for both and runs that row's test in turns (chance.py).
-# Ours is the commit named by AYW_OURS (a branch or a commit id), or else the one checked out.
+# Ours is the commit named by AYW_OURS (a branch or a commit id), or else the one checked out. Unchanged
+# virtax is the one that commit imported, with the repairs of tests in chance-repairs.txt that it holds.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$here/../.."
 row=$1
-# shellcheck disable=SC2016 # the backticks are part of the page
-import=$(sed -n 's/^Import commit: `\([0-9a-f]\{40\}\)`.*/\1/p' docs/VIRTAX-IMPORT.md)
-[ -n "$import" ] || { echo 'chance: docs/VIRTAX-IMPORT.md names no import commit'; exit 2; }
 ours=HEAD
 if [ -n "${AYW_OURS:-}" ]; then
   if git rev-parse -q --verify "origin/$AYW_OURS^{commit}" > /dev/null; then
@@ -20,10 +18,30 @@ if [ -n "${AYW_OURS:-}" ]; then
     exit 2
   fi
 fi
+# "Unchanged" is the virtax that the compared commit itself imported: its page names that commit.
+note=$(git show "$ours:docs/VIRTAX-IMPORT.md")
+# shellcheck disable=SC2016 # the backticks are part of the page
+import=$(sed -n 's/^Import commit: `\([0-9a-f]\{40\}\)`.*/\1/p' <<< "$note")
+[ -n "$import" ] || { echo "chance: docs/VIRTAX-IMPORT.md of $ours names no import commit"; exit 2; }
 trees=${RUNNER_TEMP:?}
 git worktree add -q --detach "$trees/ours" "$ours"
 git worktree add -q --detach "$trees/unchanged" "$import"
 echo "chance: ours is $(git rev-parse --short "$ours"), unchanged virtax is ${import:0:7}"
+
+# A test of ours that was repaired must run repaired on both sides, or ours looks better than it is.
+while read -r repair; do
+  case $repair in '' | '#'*) continue ;; esac
+  git merge-base --is-ancestor "$repair" "$ours" 2> /dev/null || continue
+  files=$(git diff --name-only "$repair~1" "$repair")
+  if grep -qvE '^virtax/(.*/)?(tests/.+|tests\.rs|[^/]*_tests\.rs)$' <<< "$files"; then
+    echo "chance: $repair changes more than tests of virtax, so it cannot be put on unchanged virtax"
+    exit 1
+  fi
+  git diff --binary "$repair~1" "$repair" | git -C "$trees/unchanged" apply --3way --index ||
+    { echo "chance: the repair $repair does not go onto unchanged virtax"; exit 2; }
+  echo "chance: same repair in both: ${repair:0:7}"
+done < "$here/chance-repairs.txt"
+if [ "${AYW_TREES_ONLY:-}" = 1 ]; then exit 0; fi
 
 bash "$here/tools.sh" zig bpf-linker pebble
 sudo apt-get update -qq

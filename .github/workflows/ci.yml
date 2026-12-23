@@ -51,6 +51,7 @@ jobs:
       - run: bash tests/ci/selftest.sh faults
       - run: bash tests/ci/selftest.sh chance
       - run: bash tests/ci/selftest.sh keys
+      - run: bash tests/ci/selftest.sh trees
 
   history:
     runs-on: ubuntu-24.04

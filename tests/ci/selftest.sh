@@ -935,6 +935,73 @@ keys_group() {
   want 1 '2: keys: the key file holds no line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
 }
 
+trees_group() {
+  local import repair other
+  # virtax as imported (v1), then the next release imported on top (v2), then ours.
+  mk() { # mk <name>: sets repo, import
+    fresh "$1"
+    mkdir -p "$repo/virtax/tests" "$work/$1-tmp"
+    printf 'one\n' > "$repo/virtax/a.rs"
+    printf 'old\n' > "$repo/virtax/tests/bench.rs"
+    git -C "$repo" add virtax
+    git -C "$repo" commit -qm 'Import'
+    import=$(git -C "$repo" rev-parse HEAD)
+    # shellcheck disable=SC2016 # the backticks are part of the page
+    printf 'Import commit: `%s`\n' "$import" > "$repo/docs/VIRTAX-IMPORT.md"
+    printf 'ours\n' > "$repo/virtax/a.rs"
+    git -C "$repo" add virtax docs
+    git -C "$repo" commit -qm 'Ours'
+  }
+  trees() { (cd "$repo" && AYW_TREES_ONLY=1 RUNNER_TEMP="$work/$1-tmp" AYW_OURS="${2:-}" bash tests/ci/chance.sh 0); }
+  has() { grep -qx -- "$2" "$work/$1-tmp/$3"; }
+
+  mk plain
+  want 0 "unchanged virtax is ${import:0:7}" 'trees: unchanged is the import that ours names' trees plain
+  want 0 - 'trees: ours is ours' has plain ours ours/virtax/a.rs
+  want 0 - 'trees: unchanged is theirs' has plain one unchanged/virtax/a.rs
+
+  # The import line is read from the commit that is compared, not from the tree the script stands in.
+  mk next
+  git -C "$repo" checkout -qb next "$import"
+  printf 'two\n' > "$repo/virtax/a.rs"
+  git -C "$repo" commit -qam 'Import the next release'
+  other=$(git -C "$repo" rev-parse HEAD)
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$other" > "$repo/docs/VIRTAX-IMPORT.md"
+  git -C "$repo" add docs
+  git -C "$repo" commit -qm 'Name it'
+  git -C "$repo" checkout -q main
+  want 0 "unchanged virtax is ${other:0:7}" 'trees: a branch on a newer release is held against that release' trees next next
+
+  mk repaired
+  printf 'new\n' > "$repo/virtax/tests/bench.rs"
+  git -C "$repo" commit -qam 'Repair a test'
+  repair=$(git -C "$repo" rev-parse HEAD)
+  printf '%s\n' "$repair" >> "$repo/tests/ci/chance-repairs.txt"
+  want 0 "same repair in both: ${repair:0:7}" 'trees: a repair of a test that ours has' trees repaired
+  want 0 - 'trees: and unchanged has it too' has repaired new unchanged/virtax/tests/bench.rs
+
+  mk without
+  git -C "$repo" checkout -qb side
+  printf 'new\n' > "$repo/virtax/tests/bench.rs"
+  git -C "$repo" commit -qam 'Repair a test'
+  git -C "$repo" rev-parse HEAD > "$work/side"
+  git -C "$repo" checkout -q main
+  cat "$work/side" >> "$repo/tests/ci/chance-repairs.txt"
+  want 0 - 'trees: a repair that ours lacks is in neither' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" bash tests/ci/chance.sh 0 && grep -qx old "$2/unchanged/virtax/tests/bench.rs"' - "$repo" "$work/without-tmp"
+
+  mk code
+  printf 'patched\n' > "$repo/virtax/a.rs"
+  git -C "$repo" commit -qam 'Not a repair of a test'
+  git -C "$repo" rev-parse HEAD >> "$repo/tests/ci/chance-repairs.txt"
+  want 1 'changes more than tests' 'trees: a change of the program is no repair of a test' trees code
+
+  mk gone
+  want 1 'there is no branch or commit nowhere' 'trees: a branch that is not there' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" AYW_OURS=nowhere bash tests/ci/chance.sh 0; [ $? = 2 ] && exit 1' - "$repo" "$work/gone-tmp"
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -1334,6 +1401,10 @@ case $group in
   chance)
     planned=8
     chance_group
+    ;;
+  trees)
+    planned=9
+    trees_group
     ;;
   keys)
     planned=5
