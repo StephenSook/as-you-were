@@ -69,6 +69,13 @@ pub fn writeLayer(layer: *const Layer, state: State) void {
     table.close(table.layers, layer.number);
 }
 
+/// As [`writeLayer`], for one that stays in the state it is in.
+pub fn writeLayerAgain(layer: *const Layer) void {
+    var damaged = false;
+    const entry: *const LayerEntry = @ptrCast(@alignCast(table.entry(table.layers, layer.number, &damaged) orelse return));
+    writeLayer(layer, entry.slot.state);
+}
+
 /// Writes what the region is, with `chain` for its layers. Under the module's lock.
 pub fn writeRegion(region: *const Region, chain: *const Chain) void {
     if (region.number == 0) return;

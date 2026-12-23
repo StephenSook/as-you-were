@@ -70,6 +70,7 @@ pub const store = struct {
     pub const counts = virtax_store_counts;
     extern fn virtax_store_new(layer: u32) ?*Store;
     extern fn virtax_store_free(of: *Store) void;
+    extern fn virtax_store_own(of: *Store, named: [*]u64) void;
     extern fn virtax_store_get(of: *Store, index: u64) ?*Page;
     extern fn virtax_store_absent(of: *Store, index: u64) bool;
     extern fn virtax_store_offer(of: *Store, index: u64, offered: *Page, failed: *c_int) ?*Page;
@@ -97,6 +98,7 @@ pub const store = struct {
     pub const unzero = virtax_store_unzero;
     pub const new = virtax_store_new;
     pub const free = virtax_store_free;
+    pub const own = virtax_store_own;
     pub const get = virtax_store_get;
     pub const isAbsent = virtax_store_absent;
     pub const offer = virtax_store_offer;

@@ -33,7 +33,9 @@
  * counts no layer is of one on its way in or out, and says nothing. Where one
  * page takes another's place in a layer, both have the note for a moment, and
  * either is right: whoever wrote the new bytes is not told yet that they are
- * there.
+ * there. A page that only a merged layer has any more gets that one's note:
+ * `private` first, with VIRTAX_KEEP_RENAMED, then the note, then `private`
+ * without it.
  */
 #define VIRTAX_KEEP_MAGIC 0x3150454b58545256ULL /* "VRTXKEP1" */
 #define VIRTAX_KEEP_VERSION 4
@@ -42,6 +44,8 @@
 
 #define VIRTAX_KEEP_INDEX_BITS 40
 #define VIRTAX_KEEP_NOTE(layer, index) ((u64)(layer) << VIRTAX_KEEP_INDEX_BITS | (index))
+/* In `private` alone, beside the note that the page is about to have: until that is written, the old one counts. */
+#define VIRTAX_KEEP_RENAMED (1ULL << 63)
 
 struct virtax_keep_head {
 	u64 magic;
@@ -222,6 +226,7 @@ void virtax_keep_exit(void);
 struct page *virtax_keep_new(void);
 void virtax_keep_place(struct page *page, u32 layer, u64 index);
 void virtax_keep_unplace(struct page *page);
+u32 virtax_keep_own(struct page *page, u32 layer, u64 index);
 void virtax_keep_let_go(struct page *page);
 void *virtax_keep_room(u64 *size);
 void virtax_keep_tables_begin(void *at);

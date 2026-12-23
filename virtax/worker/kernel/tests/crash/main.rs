@@ -6,6 +6,7 @@
 mod cases;
 mod harm;
 mod machine;
+mod merges;
 mod steps;
 
 fn case() -> cases::Case {

@@ -127,7 +127,6 @@ impl Drop for Stop<'_> {
 fn a_write_beside_a_freeze_is_not_lost_where_threads_write_the_same_pages() {
     const SHARED: u64 = 256;
     const REGIONS: u64 = 3;
-    // A region's merged layer has one part for each layer merged into it, and a kept one at most 228.
     const FREEZES: u64 = 100;
     let control = crate::common::open().unwrap();
     let threads = threads().clamp(4, usize::try_from(PAGE / 8).unwrap());

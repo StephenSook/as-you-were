@@ -39,6 +39,12 @@ pub(crate) fn all() -> Vec<Case> {
             found: names_found,
         },
         Case {
+            name: "merges",
+            made: crate::merges::made,
+            before: || {},
+            found: crate::merges::found,
+        },
+        Case {
             name: "load",
             made: load_again,
             before: || Kept::open().write_room(),

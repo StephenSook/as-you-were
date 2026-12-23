@@ -176,6 +176,11 @@ impl Machine {
         was == 0 && bytes.iter().all(|word| *word == 0)
     }
 
+    /// Whether the page is as `of` had it the `time`th time.
+    pub(crate) fn has(&self, index: u64, of: &str, time: u64) -> bool {
+        self.read(index) == bytes(of, index, time)
+    }
+
     /// Fails unless the page is zeros.
     pub(crate) fn holds_zeros(&self, index: u64) {
         assert!(

@@ -300,6 +300,31 @@ void virtax_keep_place(struct page *page, u32 layer, u64 index)
 	VIRTAX_STEP("page-counted");
 }
 
+/*
+ * The layer has the page, and nothing takes it from there meanwhile: where no
+ * other one has it, its note says so from now on. Returns the layer that the
+ * note names, 0 for a page that has none.
+ */
+u32 virtax_keep_own(struct page *page, u32 layer, u64 index)
+{
+	const u64 note = VIRTAX_KEEP_NOTE(layer, index);
+
+	if (!virtax_keep_has(page))
+		return 0;
+	/* It does not grow meanwhile: only a merge adds to it, and there is one at a time. */
+	if (page_private(page) == note || atomic_long_read(virtax_keep_count(page)) != 1)
+		return page_private(page) >> VIRTAX_KEEP_INDEX_BITS;
+	set_page_private(page, VIRTAX_KEEP_RENAMED | note);
+	smp_wmb();
+	VIRTAX_STEP("to-be-renamed");
+	virtax_keep_write(page, note);
+	VIRTAX_STEP("note-renamed");
+	smp_wmb();
+	set_page_private(page, note);
+	VIRTAX_STEP("renamed");
+	return layer;
+}
+
 /* A layer no longer has the page; the last one that goes clears the note. */
 void virtax_keep_unplace(struct page *page)
 {
@@ -529,6 +554,7 @@ static bool virtax_keep_names(u64 note)
 
 static bool virtax_keep_lost(u64 note)
 {
+	note &= ~VIRTAX_KEEP_RENAMED;
 	if (!virtax_keep_names(note))
 		return false;
 	__set_bit(note >> VIRTAX_KEEP_INDEX_BITS, virtax_keep_lost_of);
@@ -539,15 +565,22 @@ static bool virtax_keep_lost(u64 note)
  * Whether the page's note and its struct page say what they can say wherever
  * the kernel stopped. One that layers have says twice whose it is, and each of
  * them holds it beside the region. One that none has has no note, or that of
- * the layer that it was just being given to or taken from.
+ * the layer that it was just being given to or taken from. One that was just
+ * getting another layer's note has the old one or the new one.
  */
 static bool virtax_keep_agrees(const struct page *page, u64 note)
 {
 	long count = atomic_long_read(virtax_keep_count(page));
+	const u64 again = page_private(page);
 
 	if (count < 0 || page_ref_count(page) < 1 + count)
 		return false;
-	return note ? note == page_private(page) && virtax_keep_names(note) : !count;
+	if (!note)
+		return !count;
+	if (!virtax_keep_names(note))
+		return false;
+	return note == again || (count == 1 && again & VIRTAX_KEEP_RENAMED &&
+				 !((note ^ again) & GENMASK_ULL(VIRTAX_KEEP_INDEX_BITS - 1, 0)));
 }
 
 /*
@@ -1181,6 +1214,11 @@ void virtax_keep_place(struct page *page, u32 layer, u64 index)
 
 void virtax_keep_unplace(struct page *page)
 {
+}
+
+u32 virtax_keep_own(struct page *page, u32 layer, u64 index)
+{
+	return 0;
 }
 
 void virtax_keep_let_go(struct page *page)
