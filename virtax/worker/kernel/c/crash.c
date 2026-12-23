@@ -58,6 +58,7 @@
 	place(VCPU_ENCRYPTED, "kvm_vcpu.arch.guest_state_protected") \
 	place(VCPU_OFFER, "kvm_vcpu.arch.pv_eoi.msr_val") \
 	place(VCPU_OFFER_AT, "kvm_vcpu.arch.pv_eoi.data.hva") \
+	place(VCPU_OFFER_MAP, "kvm_vcpu.arch.pv_eoi.data.generation") \
 	place(SVM, "vcpu_svm") \
 	place(SVM_VCPU, "vcpu_svm.vcpu") \
 	place(SVM_VMCB, "vcpu_svm.vmcb") \
@@ -73,6 +74,8 @@
 	place(HYPERV, "kvm_vcpu_hv") \
 	place(KVM, "kvm") \
 	place(KVM_MM, "kvm.mm") \
+	place(KVM_MAPS, "kvm.memslots") \
+	place(MAPS_GENERATION, "kvm_memslots.generation") \
 	place(KVM_IOAPIC, "kvm.arch.vioapic") \
 	place(KVM_PIC, "kvm.arch.vpic") \
 	place(KVM_ENCRYPTED, "kvm_svm.sev_info.active") \
@@ -303,6 +306,15 @@ static u32 virtax_crash_in_service(const void *vcpu)
 	return VIRTAX_CRASH_NOBODY;
 }
 
+/* Whether the machine's memory still lies where it did when KVM looked for the byte of its offer. */
+static bool virtax_crash_offer_is_there(const void *vcpu)
+{
+	const void *machine = (void *)(unsigned long)virtax_crash_try(vcpu, AT_VCPU_KVM);
+	const void *maps = (void *)(unsigned long)virtax_crash_try(machine, AT_KVM_MAPS);
+
+	return maps && virtax_crash_try(maps, AT_MAPS_GENERATION) == virtax_crash_try(vcpu, AT_VCPU_OFFER_MAP);
+}
+
 /*
  * kvm_lapic_sync_from_vapic(vcpu): KVM looks whether the guest has taken its
  * offer, takes it back, and then ends the interrupt. The same look first, as
@@ -314,18 +326,36 @@ static void notrace virtax_crash_ends(unsigned long ip, unsigned long parent, st
 	guard(preempt_notrace)();
 	void *vcpu = (void *)ftrace_regs_get_argument(regs, 0);
 	struct virtax_crash_kept *kept = virtax_crash_find(vcpu);
-	u8 offer = 0;
+	u32 ended;
+	u8 offer;
 
 	if (!kept || !(virtax_crash_get(vcpu, AT_VCPU_ATTENTION) & VIRTAX_CRASH_OFFERED))
 		return;
+	/* KVM looks for the byte again if the memory was moved, and a page of it may be on a disk. */
+	if (!virtax_crash_offer_is_there(vcpu) ||
+	    copy_from_user_nofault(&offer, (void __user *)(unsigned long)virtax_crash_get(vcpu, AT_VCPU_OFFER_AT), 1))
+		ended = VIRTAX_CRASH_NOT_KNOWN;
+	else
+		ended = offer & 1 ? VIRTAX_CRASH_NOBODY : virtax_crash_in_service(vcpu);
 	WRITE_ONCE(kept->entry->ended_in, 0);
 	barrier();
-	/* As KVM does it: an offer that cannot be read counts as taken. */
-	if (copy_from_user_nofault(&offer, (void __user *)(unsigned long)virtax_crash_get(vcpu, AT_VCPU_OFFER_AT), 1))
-		offer = 0;
-	kept->entry->ended = offer & 1 ? VIRTAX_CRASH_NOBODY : virtax_crash_in_service(vcpu);
+	kept->entry->ended = ended;
 	barrier();
 	WRITE_ONCE(kept->entry->ended_in, kept->entry->entries);
+}
+
+/*
+ * kvm_arch_vcpu_ioctl_run(vcpu): the monitor may have changed anything since
+ * the notes were made. They are of the entry before, and there is none yet.
+ */
+static void notrace virtax_crash_runs(unsigned long ip, unsigned long parent, struct ftrace_ops *ops,
+				      struct ftrace_regs *regs)
+{
+	guard(preempt_notrace)();
+	struct virtax_crash_kept *kept = virtax_crash_find((void *)ftrace_regs_get_argument(regs, 0));
+
+	if (kept)
+		WRITE_ONCE(kept->entry->entries, kept->entry->entries + 1);
 }
 
 /* kvm_vcpu_reset(vcpu, init): nothing that was on its way is any more. */
@@ -497,6 +527,10 @@ static u32 virtax_crash_offer(const void *vcpu, const void *machine, bool take_b
 
 	if (!(virtax_crash_try(vcpu, AT_VCPU_OFFER) & 1))
 		return VIRTAX_CRASH_NO_OFFER;
+	/* What lies at the old place may be the guest's own by now. KVM sets the byte only where it is. */
+	if (!virtax_crash_offer_is_there(vcpu))
+		return virtax_crash_try(vcpu, AT_VCPU_ATTENTION) & VIRTAX_CRASH_OFFERED ? VIRTAX_CRASH_OFFER_LOST :
+											  VIRTAX_CRASH_NO_OFFER;
 	mm = (void *)(unsigned long)virtax_crash_try(machine, AT_KVM_MM);
 	byte = virtax_crash_byte(mm, virtax_crash_try(vcpu, AT_VCPU_OFFER_AT));
 	if (!byte || copy_from_kernel_nofault(&offer, byte, 1))
@@ -633,6 +667,7 @@ static struct ftrace_ops ending = { .func = virtax_crash_ends, .flags = FTRACE_O
 static struct ftrace_ops handing = { .func = virtax_crash_hands, .flags = FTRACE_OPS_FL_PERMANENT };
 static struct ftrace_ops taking_back = { .func = virtax_crash_takes_back, .flags = FTRACE_OPS_FL_PERMANENT };
 static struct ftrace_ops resetting = { .func = virtax_crash_resets, .flags = FTRACE_OPS_FL_PERMANENT };
+static struct ftrace_ops running = { .func = virtax_crash_runs, .flags = FTRACE_OPS_FL_PERMANENT };
 static struct ftrace_ops taking_old = { .func = virtax_crash_takes_old, .flags = FTRACE_OPS_FL_PERMANENT };
 
 static struct {
@@ -645,6 +680,7 @@ static struct {
 	{ &resetting, "kvm_vcpu_reset" },
 	{ &handing, "kvm_check_and_inject_events" },
 	{ &taking_back, "svm_cancel_injection" },
+	{ &running, "kvm_arch_vcpu_ioctl_run" },
 	{ &taking_old, "kvm_pic_read_irq" },
 };
 

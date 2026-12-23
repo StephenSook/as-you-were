@@ -52,6 +52,7 @@ names! {
     VCPU_STEAL "kvm_vcpu.arch.st.msr_val" 8
     VCPU_OFFER "kvm_vcpu.arch.pv_eoi.msr_val" 8
     VCPU_OFFER_AT "kvm_vcpu.arch.pv_eoi.data.hva" 8
+    VCPU_OFFER_MAP "kvm_vcpu.arch.pv_eoi.data.generation" 8
     VCPU_ASYNC "kvm_vcpu.arch.apf.msr_en_val" 8
     VCPU_ASYNC_VECTOR "kvm_vcpu.arch.apf.msr_int_val" 8
     VCPU_POLL "kvm_vcpu.arch.msr_kvm_poll_control" 8
@@ -203,6 +204,8 @@ names! {
 
     KVM "kvm" 0
     KVM_MM "kvm.mm" 8
+    KVM_MAPS "kvm.memslots" 0
+    MAPS_GENERATION "kvm_memslots.generation" 8
     KVM_PROCESSORS "kvm.online_vcpus.counter" 4
     KVM_IOAPIC "kvm.arch.vioapic" 8
     KVM_PIC "kvm.arch.vpic" 8
@@ -307,6 +310,7 @@ const HANDED: &[(&str, &[&str])] = &[
     ("kvm_apic_ack_interrupt", &["kvm_vcpu *", "int"]),
     ("kvm_lapic_sync_from_vapic", &["kvm_vcpu *"]),
     ("kvm_vcpu_reset", &["kvm_vcpu *"]),
+    ("kvm_arch_vcpu_ioctl_run", &["kvm_vcpu *"]),
     ("kvm_check_and_inject_events", &["kvm_vcpu *"]),
     ("svm_cancel_injection", &["kvm_vcpu *"]),
     ("kvm_pic_read_irq", &["kvm *"]),

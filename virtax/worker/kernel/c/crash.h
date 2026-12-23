@@ -30,6 +30,7 @@
 #define VIRTAX_CRASH_HOST 4096
 #define VIRTAX_CRASH_XSAVE 3904
 #define VIRTAX_CRASH_NOBODY (~0U)
+#define VIRTAX_CRASH_NOT_KNOWN (~0U - 1)
 /*
  * Two marks, put at each entry into the guest where the processor writes over
  * them. In the exit code of its control block: still there, and the guest has
@@ -161,7 +162,10 @@ struct virtax_crash_processor {
 	/* The vector KVM began to take from waiting to in service. */
 	u64 taken_in;
 	u32 taken;
-	/* The guest had ended this interrupt in its own memory, and KVM began to note it; or none, VIRTAX_CRASH_NOBODY. */
+	/*
+	 * The guest had ended this interrupt in its own memory, and KVM began to
+	 * note it; or none, VIRTAX_CRASH_NOBODY; or VIRTAX_CRASH_NOT_KNOWN.
+	 */
 	u32 ended;
 	u64 ended_in;
 	/* How many NMIs waited or were under way when KVM began to hand events to the guest. */

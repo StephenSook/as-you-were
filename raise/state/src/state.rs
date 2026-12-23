@@ -767,12 +767,16 @@ impl<'a> Processor<'a> {
     fn ended(&mut self) -> Result<(), String> {
         let offered = self.vcpu.get(VCPU_ATTENTION) & OFFERED != 0;
         let now = |note| self.at_work() && note == self.entry.entries;
-        let vector = if now(self.entry.ended_in) {
+        let looked = now(self.entry.ended_in);
+        if looked && self.entry.ended == record::NOT_KNOWN
+            || !looked && offered && self.entry.offer == record::OFFER_LOST
+        {
+            return Err("whether it had ended an interrupt could not be read".into());
+        }
+        let vector = if looked {
             // It may have come again since.
             let again = now(self.entry.taken_in) && self.entry.taken == self.entry.ended;
             (self.entry.ended != record::NOBODY && !again).then_some(self.entry.ended)
-        } else if offered && self.entry.offer == record::OFFER_LOST {
-            return Err("whether it had ended an interrupt could not be read".into());
         } else if offered && self.entry.offer == record::OFFER_TAKEN {
             self.highest(apic::SERVICE)
         } else {
@@ -1013,7 +1017,7 @@ mod tests {
         }
 
         /// Which interrupts are in service after the comeback, and what is on its way.
-        fn local(&self) -> (Vec<u32>, kvm::kvm_vcpu_events) {
+        fn local(&self) -> Result<(Vec<u32>, kvm::kvm_vcpu_events), String> {
             let record = Record::any(&self.raw).expect("a whole record");
             let (at, entry) = record.machines().next().expect("its machine");
             let piece = |piece, name| record.of_machine(at, &entry, piece, name).expect("a whole piece");
@@ -1026,16 +1030,16 @@ mod tests {
             let (at, entry) = record.processors(at).next().expect("its processor");
             let mut processor = Processor::find(&record, &machine, at, entry).expect("a whole processor");
             let (mut sregs, mut events) = Default::default();
-            processor.local(&mut sregs, &mut events).expect("it can be told");
+            processor.local(&mut sregs, &mut events)?;
             let service = (0..256).filter(|vector| {
                 let (at, bit) = apic::bit(apic::SERVICE, *vector);
                 processor.register(at) & bit != 0
             });
-            (service.collect(), events)
+            Ok((service.collect(), events))
         }
 
         fn service(&self) -> Vec<u32> {
-            self.local().0
+            self.local().expect("it can be told").0
         }
 
         /// KVM offered the guest to end its interrupt in memory, and this is how that stood at the stop.
@@ -1066,6 +1070,8 @@ mod tests {
         assert_eq!(made.service(), [TIMER]);
         made.entry(offset_of!(record::Processor, ended), TIMER);
         assert_eq!(made.service(), []);
+        made.entry(offset_of!(record::Processor, ended), record::NOT_KNOWN);
+        assert!(made.local().is_err_and(|why| why.contains("could not be read")));
         // The note is of an earlier entry.
         made.entry(offset_of!(record::Processor, ended_in), 4);
         made.entry(offset_of!(record::Processor, ended), NOBODY);
@@ -1084,10 +1090,10 @@ mod tests {
         ] {
             made.entry(member, value);
         }
-        let (service, events) = made.local();
+        let (service, events) = made.local().expect("it can be told");
         assert_eq!((service, events.interrupt.injected, events.interrupt.nr), (vec![TIMER], 1, TIMER as u8));
         // Another one took its place.
         made.entry(offset_of!(record::Processor, taken), 51);
-        assert_eq!(made.local().0, [51]);
+        assert_eq!(made.service(), [51]);
     }
 }

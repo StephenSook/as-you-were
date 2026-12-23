@@ -10,6 +10,7 @@ pub const START: usize = 128 << 10;
 pub const WHOLE: u32 = 3;
 pub const LOOK: u32 = 4;
 pub const NOBODY: u32 = u32::MAX;
+pub const NOT_KNOWN: u32 = u32::MAX - 1;
 pub const NOT_RUN: u32 = 0x5658_5254;
 pub const LOADED: u64 = 1 << 62;
 pub const HAS_PKRU: u32 = 1;
@@ -397,6 +398,7 @@ mod tests {
             format!("VIRTAX_CRASH_OFFER_TAKEN {OFFER_TAKEN}\n"),
             format!("VIRTAX_CRASH_OFFER_LOST {OFFER_LOST}\n"),
             "VIRTAX_CRASH_NOBODY (~0U)".into(),
+            "VIRTAX_CRASH_NOT_KNOWN (~0U - 1)".into(),
             "\tVIRTAX_CRASH_KVM,\n\tVIRTAX_CRASH_IOAPIC,\n\tVIRTAX_CRASH_PIC,\n".into(),
             "\tVIRTAX_CRASH_SVM,\n\tVIRTAX_CRASH_VMCB,\n\tVIRTAX_CRASH_LAPIC,\n\tVIRTAX_CRASH_APIC,\n\
              \tVIRTAX_CRASH_FPSTATE,\n\tVIRTAX_CRASH_CPUID,\n\tVIRTAX_CRASH_RUN,\n\tVIRTAX_CRASH_PORT,\n\
