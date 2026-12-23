@@ -1,0 +1,41 @@
+y
+  fine     KVM runs a virtual processor
+  fine     a virtual computer can run virtual ones itself
+  fine     4.8 GB of memory are needed, 32.7 GB are free
+  fine     7.0 GB of disk are needed, 66.6 GB are free at ~
+  missing  qemu-system-x86_64 is not installed
+  missing  qemu-img is not installed
+  missing  jq is not installed
+
+This one line repairs all of it:
+
+  sudo apt-get update -q && sudo apt-get install -y qemu-system-x86 qemu-utils jq
+
+  done  0:09   running that line
+
+A server with virtax v0.1.18 as its makers publish it is going to crash. This takes about 5 min. Most of that, and 1 GB to load, is to make the server: the next time it is there already.
+
+  done  0:00   looking over what is here already
+  done  0:03   loading Ubuntu 24.04 from its makers
+  done  2:15   making the server's disk, with Linux 7.0
+  done  0:03   loading virtax v0.1.18 from its makers
+  done  1:11   installing virtax on the server
+  done  0:14   starting the server and waiting for virtax
+  done  0:08   starting a virtax machine on it
+  done  0:04   a caller outside talks to the machine
+               planted crash: Kernel panic - not syncing: sysrq triggered crash
+  done  0:24   the server's Linux has crashed, the caller waits
+  done  0:00   waiting for word on the old connection
+  done  0:03   reading the server's side of it
+
+CONTROL plain virtax: connection reset, boot id different, value gone
+  try-20261223T205433Z: 83 answers before and 8 after the crash was asked for; server's boot id different; a new connection answered 24.5 s after it; the machine counts from 1 (it was at 92)
+1 rounds: 1 lost everything, 0 did not, 0 incomplete, 0 invalid
+
+This is what a crash does to a machine on virtax today: its connection is gone, and so is all it had in memory.
+That it goes on instead is what this repository is about. That part is not in this command yet.
+
+The raw files of this round:  ~/state/as-you-were/try-20261223T205433Z
+Count them again:             ./try check ~/state/as-you-were/try-20261223T205433Z
+The server is down. Its disk is in ~/state/as-you-were, what it was made from in ~/cache/as-you-were.
+./try forget takes the server and its disk away.
