@@ -16,6 +16,9 @@ else:
 
 # What a request gets that is on its way when the server dies: the whole time for a comeback.
 RECOVERY = 120  # seconds
+# The caller sends its next number within some ms. A server that crashes and is replaced by another
+# Linux needs far more than this, so a crash does not fit between an answer and the next request.
+REST = 500  # ms
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -208,16 +211,33 @@ def fresh_pulse(arm_sent_ms, listened_ms, arm, pulse):
 
 
 def guest_spoke(records, over_ms):
-    """Did the guest speak on its own after the event was over? A crash is over when it was seen.
-    Any other event of the caller is over when it turns to the guest again."""
+    """Did the guest speak on its own after the event was over? A crash is over when another Linux
+    was there: the old one can still answer after its last line. Any other event of the caller is
+    over when it turns to the guest again."""
     return any(fresh_pulse(records[i-1][0]["t_ms"], over_ms, records[i-1][1], records[i][1])
                for i in range(1, len(records)) if records[i][1]["op"] == "pulse")
 
 
-def struck(messages, asked_ms, seen_ms):
-    """Was a request of ours sent between the order to crash and the sight of it? If not, the
-    crash met a silent connection and the round says nothing about running ones."""
-    return any(m["sender"] == "caller" and asked_ms < m["t_ms"] < seen_ms for m in messages)
+def meeting(asked, answered, ordered, seen, back, ended):
+    """How long the request waited that met the crash, and the whole silence around it. None: nothing
+    shows that one did. From the order to crash the caller has to ask at once each time, or the stop of
+    the machine can lie between two requests. It may pause again after a long wait that lasted past the
+    old Linux' last line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the
+    next Linux is there, `back`. `answered` are the times of the answers. A request without one waited
+    until the connections were given up, `ended`."""
+    longest, met = (0, 0), False
+    for n, m in enumerate(asked[1:], 1):
+        before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
+        if after <= ordered:
+            continue
+        if sent - before <= REST:
+            longest = max(longest, (after - sent, after - before))
+        elif not met:
+            return None
+        met |= after > seen and after - sent > REST
+        if back is not None and sent >= back:
+            break
+    return longest if longest[0] > REST else None
 
 
 class Witness:
@@ -291,7 +311,7 @@ class Witness:
     @contextmanager
     def traffic(self):
         """Numbered requests in a thread of their own while the caller ends the server.
-        It lives for as long as a request is on its way. `enough` says that the crash was seen:
+        It lives for as long as a request is on its way. `enough` says that the next Linux was there:
         one more turn has to go through after it. `over` gives up on the one that is on its way:
         only for a second look that showed a new start."""
         talk = threading.Thread(target=self.talk, daemon=True)
@@ -306,7 +326,6 @@ class Witness:
             talk.join()
 
     def talk(self):
-        begun = len(self.records)
         reason = "answered"
         self.wait = 20  # A guest that speaks seldom leaves gaps in which a crash meets silence.
         try:
@@ -320,12 +339,7 @@ class Witness:
             reason = "new_start" if self.over.is_set() else type(exc).__name__
         except (OSError, ValueError, Missing) as exc:
             reason = type(exc).__name__
-        # The longest time in which the caller heard nothing, and it may last until now.
-        heard = [answer["t_ms"] for _, answer in self.records[begun - 1:]]
-        if reason != "answered":
-            heard.append(self.elapsed())
-        silence = max((b - a for a, b in zip(heard, heard[1:])), default=0)
-        self.mark("traffic_stopped", dict(reason=reason, silence_ms=silence))
+        self.mark("traffic_stopped", dict(reason=reason))
 
     def exchange(self, op, timeout=None):
         """A request that got no right answer ends the witness: nothing is asked again."""
@@ -412,11 +426,12 @@ class Witness:
             os.fsync(f.fileno())
 
     def crash(self):
-        """When it was asked for and when it was seen, on the caller's clock."""
+        """When it was asked for, when it was seen, and when another Linux was there, on the caller's
+        clock."""
         steps = {e["step"]: e for e in self.steps}
-        panic = steps.get("panic")
-        asked = panic and panic["data"].get("asked_ms") or steps.get("dispatch", {}).get("t_ms")
-        return asked, panic and panic["data"].get("seen_ms", panic["t_ms"])
+        panic = steps.get("panic", {"data": {}})
+        return (panic["data"].get("asked_ms") or steps.get("dispatch", {}).get("t_ms"),
+                panic["data"].get("seen_ms", panic.get("t_ms")), steps.get("kernel_changed", {}).get("t_ms"))
 
     def cut(self):
         """From now on both connections are silent for the caller: its own Linux keeps back what comes
@@ -464,11 +479,9 @@ class Witness:
                     stream.settimeout(self.patience())
                     if stream.recv(1):
                         raise Violation("extra_reply")
-                seen = self.crash()[1]
-                if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if seen is None else seen):
+                back = self.crash()[2]
+                if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if back is None else back):
                     raise Missing("unproven_pulse")
-                if len(self.probes) != 2:
-                    raise Missing("missing_devices")
                 result = dict(**self.identity, first_count=self.before["last_count"] + 1,
                               last_count=self.count, chain=self.chain,
                               console=[d["console"] for d in self.probes] if self.console else [],
@@ -521,10 +534,11 @@ class Witness:
         recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
                         or e["data"].get("case") == "panic" for e in self.steps)
         if recovery and result["verdict"] == "PASS":
-            asked, seen = self.crash()
-            running = None not in (asked, seen) and struck([m for m, _ in self.records], asked, seen)
-            result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if running
-                          else "no_request_in_crash")
+            asked, seen, back = self.crash()
+            met = None not in (asked, seen) and meeting(
+                [m for m, _ in self.records], [a["t_ms"] for _, a in self.records], asked, seen, back, None)
+            result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if met
+                          else "no_request_met_the_crash")
         self.mark("close", result)
         save(self.path / "verdict.json", result, "x")
         return result

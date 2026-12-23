@@ -134,7 +134,6 @@ def run_trial(rig, bound, trial, out, by_hand=()):
              server=int(rig.number), start_ns=w.start,
              qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],
              stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
-             silence_ms=steps.get("traffic_stopped", {}).get("silence_ms"),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
@@ -183,27 +182,29 @@ def coverage(path, trial):
             return False
         judges.crash(r)
         judges.requests(r)
-    return reason != "guest_restarted" or started_anew(r, trial["case"])
+    return reason != "guest_restarted" or started_anew(r, trial["case"], found["reasons"])
 
 
-def started_anew(r, case):
+def started_anew(r, case, reasons):
     """The guest that answers now is another start of the same machine, with the same disk."""
     first, new, meta = r.open, r.steps["inspection"], r.meta
     # Probe the new start too, but never credit it as progress of the old one.
     progress(new["devices"], new["challenge"], cpus=first["cpus"])
     if (new["printed"] is not True or new["word_ok"] is not False or not BOOT.fullmatch(new["boot"])
             or any(new[k] == first[k] for k in ("boot", "ram_hash", "shell_hash"))
-            or first["disk"] != new["disk"] or not meta["disk_survived"] or meta["before"] != meta["after"]):
+            or meta["before"] != meta["after"]):
         return False
-    # An orderly restart is counted on the disk. A crash of the server can take that number with it,
-    # see docs/LIMITS.md. There the other marks have to do.
-    if case == "restart" and new["starts"] != first["starts"] + 1:
+    # An orderly restart keeps the disk's marker and is counted there. A crash of the server can take
+    # both back, see docs/LIMITS.md, but then the numbers that came later are gone too.
+    kept = first["disk"] == new["disk"] and meta["disk_survived"] is True
+    if (not kept and (case == "restart" or "disk_lost_writes" not in reasons)
+            or case == "restart" and new["starts"] != first["starts"] + 1):
         return False
     # A quiet socket gives no reset evidence. Only count the independent console and boot
     # observations in that case, never infer a reset.
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
     waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
-              and stopped["silence_ms"] >= RECOVERY * 1000)
+              and (r.silence or 0) >= RECOVERY * 1000)
     return stream == "original_connection_lost" or (
         case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
@@ -231,13 +232,14 @@ def rounds(rig, bound, trials, root, answers=None):
         answers.append(verdict)
         hit = not error and scan == "checked" and observed(out, trial)
         rows, _ = read(out / "meta.json")
-        beside = {k: rows[0].get(k) if rows else None for k in ("silence_ms", "stage", "by_hand")}
-        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk")})
+        beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
+        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")})
         save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
              hits=int(hit), stream=stream, console_scan=scan))
         if error:
             raise error
-        print(out.name, verdict, reason, "hits", int(hit), flush=True)
+        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms"
+        print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
         ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
             break

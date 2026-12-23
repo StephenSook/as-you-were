@@ -1,4 +1,5 @@
 """Take whole rounds and change one fact at a time."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
@@ -306,9 +307,12 @@ def test_silence_given_up_too_early(seeded, reason, silence, counts):
     from run import observed
     path = seeded / "2-panic"
     trial = json.loads((path / "meta.json").read_text())["trial"]
+    last = json.loads((path / "guest.jsonl").read_text().splitlines()[-1])["t_ms"]
     def wait(rows):
-        stop = next(e for e in rows if e["step"] == "traffic_stopped")
-        stop["data"].update(reason=reason, silence_ms=silence)
+        n = next(n for n, e in enumerate(rows) if e["step"] == "traffic_stopped")
+        rows[n]["data"].update(reason=reason)
+        for e in rows[n:]:
+            e["t_ms"] = last + silence
     change(path, "events.jsonl", wait)
     assert observed(path, trial) == counts
 
@@ -328,14 +332,31 @@ def test_a_start_that_is_not_on_the_disk(seeded, case, counts):
     assert observed(path, trial) == counts
 
 
+@pytest.mark.parametrize("case,lost,counts", [
+    ("restart", True, False), ("panic", True, True), ("panic", False, False)])
+def test_a_marker_that_is_not_on_the_disk(seeded, case, lost, counts):
+    """A crash soon after the first start takes the marker of the disk back too, and the guest writes
+    a new one. With the later numbers still there it would be another disk."""
+    from run import observed
+    path = seeded / f"1-{case}"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    def another(rows):
+        new = next(e["data"] for e in rows if e["step"] == "inspection")
+        new["disk"] = "9" * 64
+        if lost:
+            new["devices"]["kept"] = [0, sha256(b"").hexdigest()]
+    change(path, "events.jsonl", another)
+    meta = json.loads((path / "meta.json").read_text())
+    (path / "meta.json").write_text(json.dumps(dict(meta, disk_survived=False)) + "\n")
+    assert observed(path, trial) == counts
+
+
 def test_crash_on_a_silent_connection(seeded):
     from run import observed
     path = seeded / "1-panic"
-    meta = json.loads((path / "meta.json").read_text())
-    assert observed(path, meta["trial"])
-    last = json.loads((path / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
-    def later(rows):
-        panic = next(e for e in rows if e["step"] == "panic")["data"]
-        panic.update(asked_ms=last, asked_ns=meta["start_ns"] + last * 1_000_000)
-    change(path, "events.jsonl", later)
-    assert not observed(path, meta["trial"])
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    assert observed(path, trial)
+    end = next(e for e in map(json.loads, (path / "events.jsonl").read_text().splitlines())
+               if e["step"] == "traffic_stopped")["t_ms"]
+    change(path, "caller.jsonl", lambda rows: rows[-1].update(t_ms=end - 10))
+    assert not observed(path, trial)
