@@ -59,7 +59,8 @@ fn main() -> anyhow::Result<()> {
     unsafe { libc::signal(libc::SIGUSR1, nothing as *const () as libc::sighandler_t) };
 
     let mut random = Random(seed);
-    let mut seen = Seen::default();
+    let shortest = std::fs::read_to_string("/sys/module/kvm/parameters/min_timer_period_us")?;
+    let mut seen = Seen { shortest: 1000 * shortest.trim().parse::<u64>()?, ..Default::default() };
     for round in 0..rounds {
         let processors = 1 + (round % 3) as u32;
         one(&mut random, &mut seen, processors, spoil).with_context(|| format!("round {round}, seed {seed}"))?;
@@ -120,6 +121,8 @@ struct Seen {
     kept_timers: u64,
     not_compared: u64,
     started_again: u64,
+    /// The shortest time in ns that KVM lets a timer go round in.
+    shortest: u64,
 }
 
 impl Seen {
@@ -258,21 +261,24 @@ impl Seen {
             let vector = (table & 0xff) as usize;
             page[0x200 + 16 * (vector / 32) + vector / 8 % 4] |= 1 << (vector % 8);
             self.kept_timers += 1;
-            let runs = mode == 0 && word(&page, LEFT) != 0;
+            // One that does not start again has nothing left. It may have fired after virtax's first save.
+            let runs = mode == 0 && word(&after.lapic, LEFT) != 0;
             self.compare("a timer that had fired", &[0; 2], &[u8::from(table >> 16 & 1 != 0), u8::from(runs)]);
         }
         let (first, second) = (split(&page), split(&ours.lapic));
         self.compare("lapic", &[first.0, first.1].concat(), &[second.0, second.1].concat());
         let left = |page: &[u8]| u64::from(word(page, LEFT));
         let (first, second, ours_left) = (left(&before.lapic), left(&after.lapic), left(&ours.lapic));
+        // A tick is as many ns as it divides by, and KVM makes a round that is too short as long as it has to be.
+        let divider = word(&before.lapic, 0x3e0);
+        let divides = [2, 4, 8, 16, 32, 64, 128, 1][(divider & 3 | divider >> 1 & 4) as usize];
+        let round = u64::from(start).max(self.shortest / divides);
         let again = if second > first {
             // It started again once at least, before ours was read or after.
-            ours_left <= first || (second..=start.into()).contains(&ours_left)
+            ours_left <= first || (second..=round).contains(&ours_left)
         } else {
-            // Then it can only have gone all the way round. A tick is as many ns as it divides by.
-            let divider = word(&before.lapic, 0x3e0);
-            let divides = [2, 4, 8, 16, 32, 64, 128, 1][(divider & 3 | divider >> 1 & 4) as usize];
-            took.as_nanos() >= u128::from(start) * divides && ours_left <= start.into()
+            // Then it can only have gone all the way round.
+            took.as_nanos() >= u128::from(round * divides) && ours_left <= round
         };
         if mode == 1 && !(second..=first).contains(&ours_left) && again {
             self.started_again += 1;
