@@ -99,5 +99,14 @@
     "unit": "rounds continued",
     "value": 0,
     "worst": null
+  },
+  "import-files": {
+    "commit": "8ea22b4aefb8b37d4a8b23d7d2342426e95d7624",
+    "n": 2395,
+    "run": "bash tests/import.sh",
+    "source_line": "results/import.txt:4",
+    "unit": "files of virtax compared",
+    "value": 2395,
+    "worst": 0
   }
 }

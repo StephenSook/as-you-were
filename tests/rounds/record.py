@@ -252,7 +252,7 @@ def facts(root, checker, other=None, verify=False):
                 os.replace(root / name, Path(d) / "old")
             os.replace(Path(d) / name, root / name)
             os.replace(Path(d) / "facts.json", target)
-    print("facts:", len(found))
+    print(f"facts: {len(found)} facts, as the result files say")
 
 
 if __name__ == "__main__":

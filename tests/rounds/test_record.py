@@ -157,9 +157,10 @@ def test_every_counted_verdict_is_ours(checker):
 
 def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(ROOT / "tests")
+    monkeypatch.chdir(tmp_path)
     from facts import read
     fact = 'FACT {"id":"%s","value":1,"unit":"s","n":1,"worst":1,"commit":"c","run":"r"}\n'
-    for name in ("counted", "superseded/old"):
-        (tmp_path / name).mkdir(parents=True)
-        (tmp_path / name / "log.txt").write_text(fact % name)
-    assert list(read(tmp_path)) == ["counted"]
+    for name in ("counted", "superseded/old", "early"):
+        (tmp_path / "results" / name).mkdir(parents=True)
+        (tmp_path / "results" / name / "log.txt").write_text(fact % name)
+    assert list(read()) == ["counted"]
