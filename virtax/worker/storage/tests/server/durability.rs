@@ -933,11 +933,10 @@ fn latency(machine: &Machine, count: u64) {
     let mut times: Vec<u128> = (0..count)
         .map(|block| machine.one(WRITE, block, 1).0.as_nanos())
         .collect();
-    let slowest = (0..times.len()).max_by_key(|at| times[*at]).unwrap();
-    println!(
-        "slowest block {slowest}, opening write {} ns, memory {:?}",
-        times[0], machine.file
-    );
+    if let Some(raw) = std::env::var_os("ROUND_TIMES") {
+        let lines: String = times.iter().map(|time| format!("{time}\n")).collect();
+        fs::write(raw, lines).unwrap();
+    }
     times.sort_unstable();
     println!(
         "WRITE_NS n={count} median={} p99={} worst={}",

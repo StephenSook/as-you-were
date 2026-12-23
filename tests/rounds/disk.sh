@@ -4,7 +4,8 @@
 # was told is written and is not there in the next life.
 #
 #   disk.sh [--broken NAME] SCENARIO...
-#   disk.sh latency                     how long one write takes, on this server and with no crash
+#   disk.sh latency                     how long one write of a machine takes, on this server and
+#                                       with no crash: with a folder that is kept, and without
 #
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
@@ -18,7 +19,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 virtax=$(cd "$here/../../virtax" && pwd)
 broken=''
 if [[ ${1:-} == --broken ]]; then broken=${2:?a name}; shift 2; fi
-(( $# )) || { sed -n '3,16p' "$0"; exit 2; }
+(( $# )) || { sed -n '3,17p' "$0"; exit 2; }
 if [[ -n ${RESULTS:-} ]]; then mkdir "$RESULTS"; fi
 
 # Each line is one life. Without "worker" no worker runs in it: the disk is served from what was kept.
@@ -86,7 +87,10 @@ if [[ -n $broken ]]; then
   export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$virtax/target}/broken
   find "$virtax/worker/storage" -type f -exec touch {} +
 fi
-(cd "$virtax" && cargo test --locked -p virtax-storage --test server --no-run --message-format=json-render-diagnostics) > "$out/build"
+# What a write takes is asked of the code as it is delivered; a round wants its checks too.
+fast=''
+if [[ $1 == latency ]]; then fast=--release; fi
+(cd "$virtax" && cargo test --locked ${fast:+"$fast"} -p virtax-storage --test server --no-run --message-format=json-render-diagnostics) > "$out/build"
 exe=$(python3 -I - "$out/build" <<'PY'
 import json, sys
 with open(sys.argv[1]) as f:
@@ -96,14 +100,57 @@ print(binary)
 PY
 )
 
+seal() {
+  (cd "$RESULTS" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > "$out/sums"
+  cp "$out/sums" "$RESULTS/SHA256SUMS"
+}
+
 if [[ $1 == latency ]]; then
-  for kept in '' "$out/kept"; do
-    if [[ -n $kept ]]; then mkdir -m 700 "$kept"; fi
-    said=$out/latency${kept:+-kept}
-    env ${kept:+"VIRTAX_KEEP_STORAGE=$kept"} TMPDIR="$out" ROUND_LIFE="server,worker,attach,latency:${BLOCKS:-20000}" \
-      "$exe" --ignored --exact durability::disk_round --nocapture > "$said" 2>&1
-    echo "$(grep -o 'WRITE_NS .*' "$said")${kept:+ (with a folder that is kept)}"
+  # In turn, so that what else this server does falls on both.
+  runs=5
+  mkdir "$out/times"
+  uptime > "$out/load"
+  for (( run = 1; run <= runs; run++ )); do
+    for how in plain kept; do
+      folder=''
+      if [[ $how == kept ]]; then folder=$out/folder-$run; mkdir -m 700 "$folder"; fi
+      env ${folder:+"VIRTAX_KEEP_STORAGE=$folder"} TMPDIR="$out" ROUND_TIMES="$out/times/$how-$run" \
+        ROUND_LIFE="server,worker,attach,latency:${BLOCKS:-4000}" \
+        "$exe" --ignored --exact durability::disk_round --nocapture > "$out/$how-$run" 2>&1
+      echo "$how $run: $(grep -o 'WRITE_NS .*' "$out/$how-$run")"
+    done
   done
+  uptime >> "$out/load"
+  commit=$(git -C "$here" rev-parse HEAD)
+  if [[ -n $(git -C "$here" status --porcelain -- "$here/../../virtax/worker/storage" "$here") ]]; then commit="$commit with changes"; fi
+  python3 -I - "$out/times" "$runs" "$commit" > "$out/facts" <<'PY'
+import json, sys
+from pathlib import Path
+folder, runs, commit = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+for how in ('plain', 'kept'):
+    times = sorted(int(line) for run in range(1, runs + 1) for line in (folder / f'{how}-{run}').read_text().split())
+    at = {'median': (len(times) - 1) // 2, 'p99': (99 * len(times) + 99) // 100 - 1}
+    for name, index in at.items():
+        fact = {'id': f'disk-write-{how}-{name}', 'value': round(times[index] / 1000, 1), 'unit': 'microseconds',
+                'n': len(times), 'worst': round(times[-1] / 1000, 1), 'commit': commit,
+                'run': 'bash tests/rounds/disk.sh latency'}
+        print('FACT', json.dumps(fact))
+PY
+  {
+    echo 'One machine writes blocks of 4 KiB one after another, each when the one before is answered,'
+    echo 'so with one request open. plain: the storage server without a folder that is kept, as virtax'
+    echo 'runs it. kept: with one, so that each write is on the drive before its answer. That folder is'
+    echo 'on the drive here, and its request table in the memory of this Linux.'
+    echo "$runs runs of each, in turn. The times of each write, in nanoseconds, are in times/."
+    echo "kernel $(uname -r)"
+    echo "processor $(sed -n 's/^model name.*: //p' /proc/cpuinfo | sed -n 1p)"
+    echo "file system $(findmnt -no FSTYPE -T "$out")"
+    echo "drive $(lsblk -sno MODEL "$(findmnt -no SOURCE -T "$out")" | awk 'NF && !seen { print; seen = 1 }')"
+    echo "load before and after $(sed 's/.*load average: //' "$out/load" | paste -sd'|' | sed 's/|/ | /')"
+    cat "$out/facts"
+  } > "$out/latency.txt"
+  cat "$out/latency.txt"
+  if [[ -n ${RESULTS:-} ]]; then cp -R "$out/times" "$out/latency.txt" "$RESULTS/"; seal; fi
   exit 0
 fi
 
@@ -222,8 +269,7 @@ if [[ -n ${RESULTS:-} ]]; then
     # Without the second line end that the console adds.
     for file in "$dir"lives "$dir"[0-9]*; do tr -d '\r' < "$file" > "$RESULTS/$(basename "$dir")/${file##*/}"; done
   done
-  (cd "$RESULTS" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > "$out/sums"
-  cp "$out/sums" "$RESULTS/SHA256SUMS"
+  seal
 fi
 
 invalid=$(grep -c ': INVALID$' "$out/verdicts") || true
