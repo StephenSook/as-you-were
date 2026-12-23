@@ -94,6 +94,11 @@ struct Server {
     dir: tempfile::TempDir,
 }
 
+/// The id of the boot that a test calls `name`.
+fn boot(name: &str) -> String {
+    format!("{name:0>8}-0000-4000-8000-000000000000")
+}
+
 impl Server {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
@@ -122,9 +127,9 @@ impl Server {
         let raised = self.dir.path().join("raised");
         let _ = fs::remove_file(&raised);
         if let Some(crashed) = crashed {
-            fs::write(&raised, format!("{crashed}\n")).unwrap();
+            fs::write(&raised, format!("{}\n", boot(crashed))).unwrap();
         }
-        let keep = Keep::open(&self.root(), &raised, node, now).unwrap();
+        let keep = Keep::open(&self.root(), &raised, node, &boot(now)).unwrap();
         keep.with_store(store.into(), &self.local());
         Arc::new(keep)
     }
@@ -290,8 +295,8 @@ fn what_is_not_of_this_crash_this_server_and_this_store_is_refused() {
     assert_eq!(
         why(server.boots("c", Some("b")).saved(&name()).expect("raised")),
         Refusal::OtherLife {
-            kept: "a".into(),
-            crashed: "b".into()
+            kept: boot("a"),
+            crashed: boot("b")
         }
     );
     assert!(!server.answer().exists());
@@ -428,7 +433,7 @@ fn a_place_that_cannot_be_kept_is_not_used_and_one_given_back_is_not_kept() {
 fn a_disk_is_refused_when_the_folder_has_no_room_for_it() {
     let server = Server::new();
     let raised = server.dir.path().join("raised");
-    let mut keep = Keep::open(&server.root(), &raised, "here", "a").unwrap();
+    let mut keep = Keep::open(&server.root(), &raised, "here", &boot("a")).unwrap();
     keep.reserve = u64::MAX;
     let kept = Kept {
         keep: Arc::new(keep),
@@ -552,6 +557,36 @@ fn only_disks_of_this_very_store_bind_a_start_to_its_pools() {
     assert_eq!(after(true, "store"), After::Crash { disks: true });
     drops(&kept);
     assert_eq!(after(false, "store"), After::Nothing);
+}
+
+/// Two files that a full or torn write left with the same rest name no life.
+#[test]
+fn a_life_is_the_one_that_crashed_only_by_its_whole_id() {
+    let life = format!("{}\n", boot("a")).into_bytes();
+    let whole = life.len() - 1;
+    let noise = vec![0xff; life.len()];
+    for bytes in 0..=whole {
+        let server = Server::new();
+        let (raised, kept) = (server.dir.path().join("raised"), server.root().join(LIFE));
+        let one = Worker::with(volume(&[], "l1"), vec![held(1, "l1")]);
+        opens(&server.boots("a", None), one);
+        let opened = || Keep::open(&server.root(), &raised, "here", &boot("b"));
+
+        fs::write(&raised, &life[..bytes]).unwrap();
+        fs::write(&kept, &life[..bytes]).unwrap();
+        if bytes < whole {
+            let why = opened().err().expect("no boot is named").to_string();
+            assert!(why.contains("raised"), "{bytes} bytes: {why}");
+            assert!(server.answer().exists(), "{bytes} bytes: put aside");
+        }
+        // What is damaged on the kept side is some other life's.
+        fs::write(&raised, &life).unwrap();
+        let ours = opened().unwrap().adopted;
+        assert_eq!(ours, bytes == whole, "{bytes} bytes");
+        assert_eq!(server.answer().exists(), ours, "{bytes} bytes");
+        fs::write(&kept, &noise).unwrap();
+        assert!(!opened().unwrap().adopted);
+    }
 }
 
 /// Opens the disk as it was kept, as a vmm that goes on after a crash does.

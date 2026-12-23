@@ -14,6 +14,11 @@ struct Server {
     cluster: Kept,
 }
 
+/// The id of the boot that a test calls `name`.
+fn boot(name: &str) -> String {
+    format!("{name:0>8}-0000-4000-8000-000000000000")
+}
+
 impl Server {
     /// Starts the storage server in the Linux of boot `now`, which `crashed`
     /// started if it says so.
@@ -22,10 +27,10 @@ impl Server {
         std::fs::create_dir_all(&root).expect("the kept folder");
         let raised = place.dir.path().join("raised");
         match crashed {
-            Some(crashed) => std::fs::write(&raised, crashed).expect("the word of a crash"),
+            Some(crashed) => std::fs::write(&raised, boot(crashed)).expect("the word of a crash"),
             None => assert!(!raised.exists()),
         }
-        let keep = Arc::new(Keep::open(&root, &raised, HERE, now).expect("the keeping"));
+        let keep = Arc::new(Keep::open(&root, &raised, HERE, &boot(now)).expect("the keeping"));
         keep.with_store("store".to_owned(), &place.dir.path().join(HERE));
         let cluster = Kept {
             keep: keep.clone(),
