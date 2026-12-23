@@ -52,6 +52,8 @@ pub enum Refusal {
     Missing,
     #[error("the kept answer about it is damaged")]
     Damaged,
+    #[error("the table of its open requests is not there")]
+    NoTable,
     #[error("the kept answer about it is of server {0}")]
     OtherNode(String),
     #[error("the kept answer about it is of local store {0}")]
@@ -628,13 +630,12 @@ impl Keep {
         let owed = match all.get(volume) {
             // Only a worker starts a machine anew.
             Some(last) if last.pid == pid || self.raised() => last.owed.clone(),
-            _ => Arc::new(Mutex::new(
-                match self.adopted && dir.join("inflight").exists() {
-                    true if self.raised() => Owed::Open,
-                    true => Owed::Unsaid,
-                    false => Owed::Nothing,
-                },
-            )),
+            // Also with no table there: that says nothing of what was open.
+            _ => Arc::new(Mutex::new(match self.adopted {
+                true if self.raised() => Owed::Open,
+                true => Owed::Unsaid,
+                false => Owed::Nothing,
+            })),
         };
         let last = LastOf {
             pid,
@@ -642,6 +643,25 @@ impl Keep {
         };
         all.insert(volume.clone(), last);
         crate::vhost::Table { dir, owed }
+    }
+
+    /// An error while disks are served to machines that went on after a crash
+    /// and the table of what `volume`'s has still open is not there.
+    pub fn has_table(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        if !self.raised() {
+            return Ok(());
+        }
+        let table = self.disk(volume).join("inflight");
+        match fs::symlink_metadata(&table) {
+            Ok(_) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                Err(Self::refused(volume, Refusal::NoTable))
+            }
+            Err(source) => Err(EngineError::Io {
+                what: format!("looking for {}", table.display()),
+                source,
+            }),
+        }
     }
 
     /// What the disk was open with when the Linux before this one crashed; none

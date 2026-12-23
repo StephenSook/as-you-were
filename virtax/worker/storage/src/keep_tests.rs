@@ -681,10 +681,26 @@ fn only_the_vmm_of_a_machine_that_went_on_owes_the_requests_of_a_crash() {
     opens(&keep, Worker::with(volume(&["l0"], "l1"), Vec::new()));
     let owed = |keep: &Keep, pid| *keep.table(&name(), pid).owed.lock().unwrap();
     assert_eq!(owed(&keep, 7), Owed::Nothing);
-    fs::write(keep.disk(&name()).join("inflight"), "").unwrap();
+    keep.has_table(&name()).unwrap();
+    let table = keep.disk(&name()).join("inflight");
+    fs::write(&table, "").unwrap();
     assert_eq!(owed(&keep, 8), Owed::Nothing);
 
+    fs::rename(&table, table.with_extension("lost")).unwrap();
     let keep = server.boots("b", Some("a"));
+    assert_eq!(owed(&keep, 7), Owed::Open, "nobody knows what was open");
+    let refused = keep.has_table(&name());
+    assert!(matches!(
+        refused,
+        Err(EngineError::Refused {
+            why: Refusal::NoTable,
+            ..
+        })
+    ));
+    fs::rename(table.with_extension("lost"), &table).unwrap();
+    keep.has_table(&name()).unwrap();
+
+    let keep = server.boots("b", Some("b"));
     assert_eq!(owed(&keep, 7), Owed::Open);
     assert_eq!(owed(&keep, 8), Owed::Open, "no worker started another");
     keep.worker_is_back().unwrap();

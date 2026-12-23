@@ -249,6 +249,27 @@ async fn a_folder_on_a_drive_is_not_taken_for_one_that_outlives_a_crash() {
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
+/// Nobody can say any more what its machine still waits for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_disk_without_its_request_table_is_refused_after_a_crash() {
+    let (place, run) = (Place::new(), Place::run());
+    let (raised, machine) = place.after_a_crash(&run).await;
+    drop((raised, machine));
+    let kept = virtax_storage::kept_disk(&place.root.path().join("kept"), NAME);
+    fs::remove_file(kept.join("inflight")).unwrap();
+    let _again = place.starts(&run, &KEEPS, Stdio::inherit());
+    let start = Instant::now();
+    let why = loop {
+        match attach(&run).await {
+            Ok(()) => panic!("served"),
+            Err((true, why)) => break why,
+            Err((false, why)) => assert!(start.elapsed() < PATIENCE, "{why}"),
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    };
+    assert!(why.contains("open requests"), "{why}");
+}
+
 /// Whoever starts another one, with a folder that is kept or without, by hand
 /// or by a unit that lacks our settings, and with other sockets.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
