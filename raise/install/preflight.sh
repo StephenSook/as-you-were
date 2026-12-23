@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict] [--install]
+# Usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict] [--install] [--console]
+# --console: somebody can choose in the boot menu, so GRUB does not have to go back to the old line by itself.
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-region=0 keep=0 second=0 strict=0 install=0
+region=0 keep=0 second=0 strict=0 install=0 console=0
 while [ $# -gt 0 ]; do
   case $1 in
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
@@ -12,6 +13,7 @@ while [ $# -gt 0 ]; do
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --strict) strict=1; shift ;;
     --install) install=1; shift ;;
+    --console) console=1; shift ;;
     *) echo "unknown word $1"; exit 2 ;;
   esac
 done
@@ -81,6 +83,14 @@ later 'interrupts' bash "$here/apic.sh" check
 
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub
+# As in GRUB's own 00_header: it cannot write to these, nor through RAID or LVM.
+layer=$(grub-probe --target=abstraction /boot/grub 2> /dev/null | xargs) kind=$(grub-probe --target=fs /boot/grub 2> /dev/null)
+writes() { [ -z "$layer" ] && [[ -n $kind && ! $kind =~ ^(btrfs|cpiofs|newc|odc|romfs|squash4|tarfs|zfs)$ ]]; }
+if [ "$console" = 1 ] && ! writes; then
+  printf 'note  %-13s %s\n' 'way back' "GRUB cannot write to ${layer:-$kind}: only a person at the console can go back to the old line"
+else
+  need 'way back' "GRUB notes on ${layer:+$layer }${kind:-unknown} that a start failed (if it cannot: --console, with somebody there)" writes
+fi
 
 # With our areas in force the memory is taken already, and to ask for it again would be wrong.
 if [ -f /var/lib/raise/areas ]; then
