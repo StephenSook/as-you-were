@@ -71,6 +71,24 @@ jobs:
       - run: bash tests/ci/papers.sh
       - run: bash tests/ci/selftest.sh papers
 
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.COMMIT }}
+      # What a crate of ours or a changed one of virtax may need to build: its Zig, its BPF linker,
+      # the headers of the pinned kernel.
+      - run: bash tests/ci/tools.sh zig bpf-linker
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - run: go version && gcc --version | head -n 1
+      - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      - run: bash tests/ci/rust.sh
+      - run: bash tests/ci/selftest.sh rust
+
   zig:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

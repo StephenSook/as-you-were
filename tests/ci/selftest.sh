@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves that each check goes green on a clean tree and red on a planted fault.
 # selftest.sh <group> runs one group; without a word the three that need no tool but git and shellcheck
-# run side by side. The groups zig and module need those tools and are run by their jobs.
+# run side by side. The groups rust, zig and module need those tools and are run by their jobs.
 set -euo pipefail
 if [ $# = 0 ]; then
   pids=()
@@ -208,6 +208,60 @@ papers_group() {
   want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
 }
 
+rust_base() { # virtax with two crates, one of which has a test that fails, and a workspace of ours
+  fresh "$1"
+  export CARGO_TARGET_DIR="$work/target-$1"
+  local v="$repo/virtax" c
+  mkdir -p "$v/a/src" "$v/b/src" "$repo/raise/src"
+  cp "$here/../../virtax/rust-toolchain.toml" "$v/"
+  printf '[workspace]\nresolver = "3"\nmembers = ["a", "b"]\n' > "$v/Cargo.toml"
+  for c in a b; do
+    printf '[package]\nname = "planted-%s"\nedition = "2024"\n\n[dependencies]\n' "$c" > "$v/$c/Cargo.toml"
+  done
+  printf '#[test]\nfn works() {}\n' > "$v/a/src/lib.rs"
+  printf '#[test]\nfn broken() {\n    panic!("planted");\n}\n' > "$v/b/src/lib.rs"
+  printf '[package]\nname = "planted-ours"\nedition = "2024"\n\n[dependencies]\n\n[workspace]\n' > "$repo/raise/Cargo.toml"
+  printf '#[test]\nfn works() {}\n' > "$repo/raise/src/lib.rs"
+  (cd "$v" && cargo generate-lockfile --offline -q)
+  (cd "$repo/raise" && RUSTUP_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$v/rust-toolchain.toml") cargo generate-lockfile --offline -q)
+  git -C "$repo" add virtax raise
+  git -C "$repo" commit -qm 'Import'
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+}
+
+rust_group() {
+  local rust="$here/rust.sh"
+
+  rust_base clean
+  want 0 - 'rust: clean tree, the unchanged crate with the failing test is left alone' bash "$rust" "$repo"
+
+  rust_base format
+  printf 'pub fn  a() {}\n' >> "$repo/raise/src/lib.rs"
+  want 1 'Diff in' 'rust: our code is not formatted' bash "$rust" "$repo"
+
+  rust_base lint
+  printf '\npub fn a() {\n    let unused = 1;\n}\n' >> "$repo/raise/src/lib.rs"
+  want 1 'unused variable' 'rust: a warning in our code' bash "$rust" "$repo"
+
+  rust_base failing
+  printf '\n#[test]\nfn broken() {\n    panic!("planted");\n}\n' >> "$repo/raise/src/lib.rs"
+  want 1 'planted' 'rust: a failing test of ours' bash "$rust" "$repo"
+
+  rust_base ignored
+  printf '\n#[test]\n#[ignore]\nfn silent() {}\n' >> "$repo/raise/src/lib.rs"
+  want 1 'without a reason' 'rust: a test of ours ignored in silence' bash "$rust" "$repo"
+
+  rust_base changed
+  printf '// changed\n' >> "$repo/virtax/b/src/lib.rs"
+  want 1 'planted' 'rust: a changed crate of virtax is found and tested' bash "$rust" "$repo"
+
+  rust_base stray
+  mkdir -p "$repo/door2"
+  printf 'fn main() {}\n' > "$repo/door2/main.rs"
+  want 1 'door2/main.rs' 'rust: a Rust file that no build knows' bash "$rust" "$repo"
+}
+
 zig_base() {
   fresh "$1"
   mkdir -p "$repo/virtax/worker/kernel/zig"
@@ -267,6 +321,10 @@ module_group() {
 }
 
 case $group in
+  rust)
+    planned=7
+    rust_group
+    ;;
   zig)
     planned=5
     zig_group

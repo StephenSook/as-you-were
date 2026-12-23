@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs a pinned tool on the build machine and refuses a file with another checksum.
-# zig takes its version and checksum from virtax/setup, where virtax pins them.
+# zig and bpf-linker take their version and checksum from virtax/setup, where virtax pins them.
 set -euo pipefail
 setup=$(dirname "${BASH_SOURCE[0]}")/../../virtax/setup
 
@@ -53,6 +53,16 @@ for tool in "$@"; do
       sudo tar -xJf "$dir/zig.tar.xz" -C /usr/local/lib
       sudo ln -sfn "/usr/local/lib/zig-x86_64-linux-$version/zig" /usr/local/bin/zig
       echo "zig $(zig version), archive sha256 $sum"
+      ;;
+    bpf-linker)
+      version=$(pinned bpf_linker_version)
+      sum=$(pinned bpf_linker_sha256)
+      dir=$(mktemp -d)
+      fetch "https://github.com/aya-rs/bpf-linker/releases/download/v$version/bpf-linker-x86_64-unknown-linux-musl.tar.zst" \
+        "$sum" "$dir/bpf-linker.tar.zst"
+      tar --zstd -xf "$dir/bpf-linker.tar.zst" -C "$dir"
+      sudo install -m 0755 "$dir/bpf-linker" /usr/local/bin/bpf-linker
+      bpf-linker --version
       ;;
     *) echo "no tool called $tool"; exit 1 ;;
   esac
