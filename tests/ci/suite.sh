@@ -11,7 +11,7 @@
 set -euo pipefail
 lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
-parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4
+parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
   worker-1 worker-2 worker-root rest-1 rest-2 rest-3)
 
@@ -82,6 +82,8 @@ fi
 # fourth one of the cluster's programs, bins1/bins2 halves of the worker's tests, root its tests for
 # root alone, others is storage's programs without the largest.
 large=engine
+# One program of the cluster takes six minutes on a runner by itself, so it has the part cluster-order.
+long=order
 takes() { # takes <package> <crate folder>
   local name=$1 folder=${2#virtax/} home
   case $folder in
@@ -101,6 +103,7 @@ takes() { # takes <package> <crate folder>
   esac
   case $part in
     cluster-lib-[12]) if [ "$name" = virtax-cluster ]; then echo "$name lib${part##*-}"; fi ;;
+    cluster-order) if [ "$name" = virtax-cluster ]; then echo "$name order"; fi ;;
     cluster-rest-[1234])
       if [ "$name" = virtax-cluster ]; then
         echo "$name quarter${part##*-}"
@@ -363,7 +366,7 @@ for line in "${selected[@]}"; do
       ;;
     quarter*)
       found=$(programs_of "$name")
-      run_programs "$name" "$(every "${what#quarter}" 4 "$found")"
+      run_programs "$name" "$(every "${what#quarter}" 4 "$(grep -vxF -- "--example $long" <<< "$found" || true)")"
       ;;
     engine*)
       found=$(programs_of "$name")
@@ -378,6 +381,10 @@ for line in "${selected[@]}"; do
       while read -r -a words; do
         MAY_BE_EMPTY=1 run_half "$name" "${what#bins}" "${words[@]}"
       done <<< "$found"
+      ;;
+    order)
+      found=$(programs_of "$name")
+      run_programs "$name" "$(grep -xF -- "--example $long" <<< "$found" || true)"
       ;;
     root) ;;
     others)

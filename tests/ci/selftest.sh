@@ -595,6 +595,18 @@ suite_group() {
   printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/alone.txt"
   want 1 'is not the name of one test' 'suite: a name in the list of tests that run alone' bash "$suite" part net "$repo"
 
+  suite_base order
+  mkdir -p "$repo/virtax/cluster/src" "$repo/virtax/cluster/examples"
+  printf '[package]\nname = "virtax-cluster"\nedition = "2024"\n\n[[example]]\nname = "order"\ntest = true\n' > "$repo/virtax/cluster/Cargo.toml"
+  printf '#[test]\nfn a() {}\n' > "$repo/virtax/cluster/src/lib.rs"
+  printf 'fn main() {}\n#[test]\nfn long() { panic!("planted"); }\n' > "$repo/virtax/cluster/examples/order.rs"
+  sed -i 's/"newplace"]/"newplace", "cluster"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  want 1 'planted' 'suite: the long example of the cluster has a part of its own' \
+    bash "$suite" part cluster-order "$repo"
+  want 0 '0 tests of virtax-cluster in this part' 'suite: and no other part runs it' \
+    bash "$suite" part cluster-rest-1 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -806,7 +818,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=36
+    planned=38
     suite_group
     ;;
   tools)
