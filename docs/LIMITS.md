@@ -9,3 +9,5 @@ In work. What this does not do, and what it costs.
 - Between the crash and the worker's word a disk is served on trust. If an operator gave it to another server meanwhile, what its machine here answered is out, and what it wrote stays on this server's drive alone. A second crash while that word is being written down is the same as one a moment before it came: the disk is served again until the worker repeats it.
 
 - After a crash and until a worker is back, writes stay on the server's own drive alone. Past the bound of what the log may have outside the pool, virtax slows each write.
+
+- After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.

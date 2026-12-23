@@ -28,6 +28,8 @@ use crate::engine::{
 /// The boot id of the Linux whose answers the folder holds.
 const LIFE: &str = "life";
 const ANSWER: &str = "answer";
+/// What the pool volumes were.
+const POOLS: &str = "pools";
 /// Where what another life of the server left is put aside, until the next is.
 const BEFORE: &str = "before";
 const MAGIC: [u8; 8] = *b"ayw-ans1";
@@ -434,7 +436,7 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
     File::open(dir)?.sync_all()
 }
 
-fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let aside = path.with_extension("next");
     let mut file = File::create(&aside)?;
     file.write_all(bytes)?;
@@ -543,6 +545,11 @@ impl Keep {
     /// Whether disks are served from what was kept.
     pub fn raised(&self) -> bool {
         self.raised.load(Ordering::Acquire)
+    }
+
+    /// What the pool volumes were when this server had them last.
+    pub fn pools(&self) -> io::Result<crate::pools::Known> {
+        crate::pools::Known::of(self.root.join(POOLS))
     }
 
     /// The folder of `volume`.
