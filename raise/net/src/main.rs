@@ -40,6 +40,7 @@ fn main() -> ExitCode {
             Ok(serde_json::json!({
                 "put": file,
                 "taps": known.taps.len(),
+                "settings_refused": done.refused,
                 "opened": or_lost(done.opened.map(|counted| serde_json::json!(counted))),
                 "led": or_lost(done.led.map(|counted| serde_json::json!(counted))),
                 "steps_us": done.steps,

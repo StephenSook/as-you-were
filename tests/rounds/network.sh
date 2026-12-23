@@ -1,26 +1,29 @@
 #!/usr/bin/env bash
 # Is every network object of a virtax server there again in a second Linux after a crash?
 #
-#   network.sh <n> [--leave-out all|net]
+#   network.sh <n> [--leave-out all|net|card]
 #
 # Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine. Its Linux
 # crashes, a second one starts, and in that only raise-net runs. The list of objects from before (objects.py) is compared
 # with the one from after. --leave-out plants a fault, and the round then has to fail: all = nothing is put back, net = one
-# machine's entry is missing in what is put back.
+# machine's entry is missing in what is put back, card = a card has another hardware address than the one that is looked for.
 # RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
 # SERVER      tests/qemu/server.sh
+# SMALL       when set, the second Linux starts from raise's own image, which has only what raise/net/image.sh put into it
 # OUT         folder for the results
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=${1:?the number of the server}
 shift
 left_out=''
-[ "${1:-}" != --leave-out ] || left_out=${2:?all or net}
+[ "${1:-}" != --leave-out ] || left_out=${2:?all, net or card}
 server=${SERVER:-$here/../qemu/server.sh}
 program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
 for file in "$server" "$program"; do
   [ -f "$file" ] || { echo "$file is not there"; exit 2; }
 done
+[ -z "${SMALL:-}" ] || SMALL=$program
+[ -z "${SMALL:-}" ] || [ "$left_out" != all ] || { echo 'the image always puts something back'; exit 2; }
 out=${OUT:-$(mktemp -d)}
 mkdir -p "$out"
 # shellcheck source=/dev/null
@@ -33,8 +36,8 @@ taps=$(on 'ls /sys/fs/bpf/virtax-net/taps | wc -l')
 second_ready << 'ROUND'
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 modprobe -a geneve dummy veth tun nf_conntrack nf_conntrack_netlink nft_masq nft_chain_nat nf_tables nft_ct
-python3 -I /root/objects.py take > /root/objects.empty
-if [ -e /root/leave-out.all ]; then echo 'PLANTED: nothing is put back'; else raise-net put /root/known.json || put=$?; fi
+[ -e /run/put.exit ] || python3 -I /root/objects.py take > /root/objects.empty
+if [ -e /root/leave-out.all ]; then echo 'PLANTED: nothing is put back'; else bash /root/second.put || put=$?; fi
 python3 -I /root/objects.py take > /root/objects.after
 exit "${put:-0}"
 ROUND
@@ -43,15 +46,22 @@ if [ "$left_out" = net ]; then
   say 'PLANTED: the entry of one machine is taken out of what will be put back'
   on "python3 -I -c 'import json; k = json.load(open(\"/root/known.json\")); t = next(t for t in k[\"worker\"][\"tables\"] if t[\"name\"] == \"VIRTAX_NETS\"); t[\"entries\"].pop(); json.dump(k, open(\"/root/known.json\", \"w\"))'"
 fi
+if [ "$left_out" = card ]; then
+  say 'PLANTED: a card is looked for that this server does not have'
+  on "python3 -I -c 'import json; k = json.load(open(\"/root/known.json\")); k[\"cards\"][0][\"hardware\"] = \"02:00:00:00:00:00\"; json.dump(k, open(\"/root/known.json\", \"w\"))'"
+fi
 second_crash
 on 'cat /root/second.txt' > "$out/second.txt"
-for one in before empty after; do on "cat /root/objects.$one" > "$out/$one.txt"; done
+lists=(before after)
+[ -n "${SMALL:-}" ] || lists+=(empty)
+for one in "${lists[@]}"; do on "cat /root/objects.$one" > "$out/$one.txt"; done
 bash "$server" console "$n" > "$out/console.txt"
 different=0
 python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/after.txt" > "$out/different.txt" 2> "$out/counted.txt" || different=$?
 verdict=PASS
 grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] || verdict=FAIL
 # The list itself has to be able to tell the two apart: in the second Linux before anything was put back it must differ.
-! python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || verdict=INCOMPLETE
+# With raise's own image there is no such moment for the list, and the other rounds have shown it.
+[ -n "${SMALL:-}" ] || ! python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || verdict=INCOMPLETE
 echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt"); results in $out"
 [ "$verdict" = PASS ]
