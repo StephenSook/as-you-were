@@ -279,7 +279,7 @@ impl<B: Block> Waiting for Held<B> {
         self.span.clone()
     }
 
-    fn needs_room(&self) -> bool {
+    fn changes(&self) -> bool {
         self.asked.order() != Order::Goes
     }
 

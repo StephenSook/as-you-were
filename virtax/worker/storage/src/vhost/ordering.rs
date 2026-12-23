@@ -111,3 +111,55 @@ fn replay_cannot_undo_discard() {
 fn flush_waits_for_the_used_index() {
     cut(FLUSH);
 }
+
+/// A flush is under way: it harms nothing when a crash has it done again, so
+/// what comes after it goes on. The disk here answers the flush last.
+#[test]
+fn nothing_waits_for_a_flush() {
+    #[derive(Default)]
+    struct SlowFlush(Paused);
+    impl Block for SlowFlush {
+        type Error = std::io::Error;
+        fn size(&self) -> u64 {
+            self.0.size()
+        }
+        fn read(&self, at: u64, data: &mut [u8]) -> std::io::Result<()> {
+            self.0.read(at, data)
+        }
+        fn write(&self, _: u64, data: &[u8]) -> std::io::Result<()> {
+            self.0.byte.store(data[0] as usize, Ordering::SeqCst);
+            Ok(())
+        }
+        fn write_zeroes(&self, _: u64, _: u64) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn discard(&self, _: u64, _: u64) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn flush(&self) -> std::io::Result<()> {
+            self.0.paused.wait();
+            Ok(())
+        }
+    }
+    let disk = Arc::new(SlowFlush::default());
+    let ring = ring(disk.clone(), watcher());
+    ring.change(0, FLUSH, 0);
+    ring.submit(1);
+    let start = std::time::Instant::now();
+    while disk.0.paused.started.load(Ordering::SeqCst) == 0 {
+        assert!(start.elapsed() < Duration::from_secs(3));
+        std::thread::yield_now();
+    }
+    ring.change(1, OUT, 8);
+    read_request(&ring.memory, 2, 40);
+    ring.submit(3);
+    ring.until_answered(2, Duration::from_secs(3));
+    assert_eq!(
+        (ring.status(0), ring.status(1), ring.status(2)),
+        (0xff, 0, 0)
+    );
+    disk.0.paused.open();
+    ring.until_answered(3, Duration::from_secs(3));
+    drop(ring.frontend);
+    ring.serving.join().unwrap().unwrap();
+}
