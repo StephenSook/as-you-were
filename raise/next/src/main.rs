@@ -31,6 +31,7 @@ const USAGE: &str = "usage: raise-next image <folder>\n\
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
 const NET_LOG: &str = "/run/raise/net.txt";
+const NETWORK: &str = "the network is there";
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// How long one machine may take.
@@ -108,8 +109,8 @@ fn next() -> Result<(), String> {
     done
 }
 
-fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
-    let network = network();
+/// From here on everything has the name that it had in the dead Linux, for this program and for what it starts.
+fn go_over(steps: &Steps) -> Result<(), String> {
     let setting = Setting::read(Path::new(SETTING))?;
     setting.mount()?;
     for from in ALONG {
@@ -118,21 +119,53 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         let to = drive::under(Path::new(REAL), Path::new(from));
         drive::attach(Path::new(from), &to, "", libc::MS_BIND | libc::MS_REC)?;
     }
-    // Everything has the name that it had in the dead Linux from here on, for this program and for what it starts.
     let over = std::os::unix::fs::chroot(REAL).and_then(|()| std::env::set_current_dir("/"));
     over.map_err(|error| format!("{REAL}: {error}"))?;
     steps.done("the server's own drives are there");
+    Ok(())
+}
 
+/// Who waits for whom. The machines wait for both, so this ends when both are there or did not come. The storage server
+/// waits for the network only when its pool is behind it: it ends when it finds no way to its pool. A pool on this
+/// server's own drives needs no network, and the storage server uses that time.
+async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, storage: impl FnOnce() -> S) -> (N, S) {
+    let (over, heard) = tokio::sync::oneshot::channel();
+    let network = async {
+        let done = network.await;
+        // ignored: nobody hears it when the storage server did not wait
+        let _ = over.send(());
+        done
+    };
+    let storage = async {
+        if far {
+            // ignored: the network did not come back, and the storage server says itself what it does not reach
+            let _ = heard.await;
+        }
+        storage()
+    };
+    tokio::join!(network, storage)
+}
+
+fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
+    let network = network();
+    go_over(steps)?;
+    let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
     // There is one processor yet, and no machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
     let refused = runtime.block_on(async {
-        let mut storage = programs::storage();
-        steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
-        let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
-        let network = network.unwrap_or_else(|error| Err(error.to_string()));
-        // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
-        steps.done(network.as_ref().map_or_else(|why| &**why, |()| "the network is there"));
+        let network = async {
+            let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
+            let network = network.unwrap_or_else(|error| Err(error.to_string()));
+            // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
+            steps.done(network.as_ref().map_or_else(|why| &**why, |()| NETWORK));
+        };
+        let storage = || {
+            let storage = programs::storage();
+            steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
+            storage
+        };
+        let ((), mut storage) = before_machines(far, network, storage).await;
         let record = Arc::new(Room::open(room)?.to_vec());
         let said = |machine: &str, result: &Result<(), String>| match result {
             Ok(()) => steps.done(&format!("machine {machine} goes on")),
@@ -193,6 +226,25 @@ mod tests {
             none(&refused),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+    }
+
+    /// What happened in which order, when the network takes a while.
+    async fn order(far: bool) -> Vec<&'static str> {
+        let heard = std::cell::RefCell::new(Vec::new());
+        let say = |what| heard.borrow_mut().push(what);
+        let network = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            say("network");
+        };
+        before_machines(far, network, || say("storage")).await;
+        say("machines");
+        heard.into_inner()
+    }
+
+    #[tokio::test]
+    async fn the_storage_server_waits_for_the_network_only_when_its_pool_is_behind_it() {
+        assert_eq!(order(true).await, ["network", "storage", "machines"]);
+        assert_eq!(order(false).await, ["storage", "network", "machines"]);
     }
 
     #[test]
