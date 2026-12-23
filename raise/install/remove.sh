@@ -14,16 +14,19 @@ refuse() { echo "$1 Nothing was changed."; exit 1; }
 # Its machines use the memory of the dead Linux, and its storage server may be the one that was started before it.
 ! grep -q 'raise\.still=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
 # Without us virtax would start these from their disks.
+# ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
 [ -z "$waiting" ] || refuse "Machines that did not come back after a crash wait for a person: ${waiting//.json/}. Stop them first."
 # From here on virtax's services would know nothing of what a second Linux has kept for them.
 if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
+  # ignored: the next line asks the kernel itself.
   kexec -p -u > /dev/null 2>&1 || true
   [ "$(cat /sys/kernel/kexec_crash_loaded)" = 0 ] || refuse 'The second Linux is loaded and could not be unloaded: raise disarm.'
 fi
 
 rm -f "$units/virtax-storage.service.d/keep.conf" "$units/virtax-worker.service.d/raise.conf"
 # Somebody else may have a file there too.
+# ignored: a folder that is not there is what we want.
 rmdir --ignore-fail-on-non-empty "$units/virtax-storage.service.d" "$units/virtax-worker.service.d" 2> /dev/null || true
 [ ! -e "$units/keep.mount" ] || systemctl disable --quiet keep.mount
 rm -f "$units/keep.mount" "$units/raise-keep.service" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
