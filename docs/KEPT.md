@@ -68,10 +68,14 @@ Files `order`, `devices`, `serial`, `hotplug`, `processors`, `plugged`: one reco
 | 8 | 4 | version, 1 |
 | 12 | 4 | bytes of a slot, S |
 | 64 | 24 | how many writes, the nanoseconds they took, the longest |
+| 88 | 8 | bytes of the last record, when it did not fit into a slot; otherwise 0 |
+| 96 | 8 | since when records fit again, in milliseconds since 1970; 0 when they always did |
 | 4096 | S | slot 0 |
 | 4096 + S | S | slot 1 |
 
 A slot: u64 number, u64 length of the body, 32 bytes SHA-256 over number, length and body, and at 64 the body. The number is 0 while the slot is written. The whole slot with the higher number is the record.
+
+A record that does not fit makes both slots count for nothing, with the one store at 88: the one before is not what the machine is any more. The machine runs on and is not protected, `Protection` names the file and the bytes, and the next record that fits gives the protection back.
 
 ## The accesses
 

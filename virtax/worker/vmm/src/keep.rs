@@ -241,10 +241,23 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
         Err(nothing @ Refused::Nothing(_)) => return Err(nothing),
         Err(other) => vec![other.to_string()],
     };
-    let order = order(directory)?;
+    let Ok(order) = order(directory) else {
+        return Ok(kept::Protection {
+            lacks,
+            ..Default::default()
+        });
+    };
     let disks: Result<kept::Devices, _> = self::read(directory, Part::Devices.file());
+    let records = Part::ALL
+        .map(Part::file)
+        .into_iter()
+        .chain([ORDER, PLUGGED]);
+    let fit = records.filter_map(|file| record::fits_since(&directory.join(file)).ok());
     let since = match lacks.is_empty() {
-        true => order.since.max(disks.map_or(0, |disks| disks.since)),
+        true => fit
+            .chain([order.since, disks.map_or(0, |disks| disks.since)])
+            .max()
+            .unwrap_or(0),
         false => 0,
     };
     Ok(kept::Protection {
