@@ -148,6 +148,8 @@ message HeldQueue {
   uint64 began = 3;
   // The place up to which frames waited when the state was saved.
   uint64 end = 4;
+  // Which of the net's transmit queues this is, counted from 0.
+  uint32 queue = 5;
 }
 
 message Plugged {

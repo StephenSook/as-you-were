@@ -61,6 +61,8 @@ pub struct Lane {
 /// One transmit queue at the gate, as a state of the machine holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Stood {
+    /// Which of the net's transmit queues this is, counted from 0.
+    pub queue: u16,
     /// The place of the next frame to leave.
     pub next: u64,
     /// Frames below this place were made before the owner before.
@@ -97,7 +99,13 @@ impl Kept {
     /// What waits and is older than that was perhaps sent by that owner
     /// already, and no state says so: the new owner takes it from the ring
     /// and does not send it.
+    ///
+    /// An owner whose number is more than one above the state's did not take
+    /// the machine from the owner that saved it: an owner in between may
+    /// have had it, sent what waited, and ended before any state of its own
+    /// was safe. Such an owner sends none of the waiting frames again.
     pub fn taken_by(self, owner: u64) -> Result<Self, NotTaken> {
+        let direct = self.owner.checked_add(1) == Some(owner);
         match self.owner.cmp(&owner) {
             std::cmp::Ordering::Equal => Ok(self),
             std::cmp::Ordering::Greater => Err(NotTaken::NewerOwner {
@@ -111,8 +119,9 @@ impl Kept {
                     .queues
                     .into_iter()
                     .map(|queue| Stood {
+                        queue: queue.queue,
                         next: queue.next,
-                        skip: queue.began,
+                        skip: if direct { queue.began } else { queue.end },
                         began: queue.end,
                         end: queue.end,
                     })
@@ -211,6 +220,7 @@ impl Lane {
 
     fn stood(&self) -> Stood {
         Stood {
+            queue: self.queue,
             next: self.next(),
             skip: self.skip.load(Ordering::Acquire),
             began: self.began(),
@@ -268,8 +278,12 @@ pub fn owner_from(value: &std::ffi::OsStr) -> Result<u64, String> {
 pub enum GoOn {
     #[error(transparent)]
     NotTaken(#[from] NotTaken),
-    #[error("the state has more transmit queues than a net can have")]
-    TooManyQueues,
+    #[error("the state names the transmit queue {queue}, and the net has {pairs}")]
+    Beyond { queue: u16, pairs: u16 },
+    #[error("the state names the transmit queue {0} twice")]
+    Doubled(u16),
+    #[error("the state says nothing of the transmit queue {0}")]
+    Missing(u16),
     #[error("a transmit queue cannot be watched: {0}")]
     NoLane(std::io::Error),
 }
@@ -316,15 +330,33 @@ impl Gate {
         }
     }
 
-    /// Goes on from a state of the machine with the net `net`: as its own
-    /// owner, or as the one that takes the machine over ([`Kept::taken_by`]).
-    /// A state of a newer owner is refused.
-    pub fn go_on_from(&self, net: &str, kept: Kept) -> Result<(), GoOn> {
+    /// Goes on from a state of the machine with the net `net`, which has
+    /// `pairs` transmit queues: as its own owner, or as the one that takes
+    /// the machine over ([`Kept::taken_by`]). A state of a newer owner is
+    /// refused, and so is one that does not say how each of the queues
+    /// stood, once: a queue the state is silent about would be opened or
+    /// skipped by another queue's places.
+    pub fn go_on_from(&self, net: &str, pairs: u16, kept: Kept) -> Result<(), GoOn> {
         let kept = kept.taken_by(self.owner)?;
+        let mut named = vec![false; usize::from(pairs)];
+        for stood in &kept.queues {
+            match named.get_mut(usize::from(stood.queue)) {
+                None => {
+                    return Err(GoOn::Beyond {
+                        queue: stood.queue,
+                        pairs,
+                    });
+                }
+                Some(true) => return Err(GoOn::Doubled(stood.queue)),
+                Some(named) => *named = true,
+            }
+        }
+        if let Some(missing) = named.iter().position(|named| !named) {
+            return Err(GoOn::Missing(u16::try_from(missing).unwrap_or(u16::MAX)));
+        }
         self.before.store(kept.before, Ordering::Release);
-        for (queue, stood) in kept.queues.into_iter().enumerate() {
-            let queue = u16::try_from(queue).map_err(|_| GoOn::TooManyQueues)?;
-            self.lane(net, queue)
+        for stood in kept.queues {
+            self.lane(net, stood.queue)
                 .map_err(GoOn::NoLane)?
                 .go_on_from(stood);
         }
@@ -458,6 +490,7 @@ mod tests {
             owner: 1,
             before: 0,
             queues: vec![Stood {
+                queue: 0,
                 next: 5,
                 skip: 0,
                 began: 0,
@@ -476,6 +509,7 @@ mod tests {
                 owner: 2,
                 before: 1,
                 queues: vec![Stood {
+                    queue: 0,
                     next: 5,
                     skip: 0,
                     began: 6,
@@ -488,6 +522,7 @@ mod tests {
         assert_eq!(
             third.queues,
             vec![Stood {
+                queue: 0,
                 next: 5,
                 skip: 6,
                 began: 6,
@@ -503,11 +538,87 @@ mod tests {
     }
 
     #[test]
+    fn an_owner_that_skips_a_number_sends_nothing_of_the_state_again() {
+        // Owner 2 took the machine from owner 1, sent the waiting frame, and ended before any state of its own
+        // was safe. Owner 3 finds only owner 1's state.
+        let first = Kept {
+            owner: 1,
+            before: 0,
+            queues: vec![Stood {
+                queue: 0,
+                next: 5,
+                skip: 0,
+                began: 0,
+                end: 6,
+            }],
+        };
+        let third = first.taken_by(3).expect("owner 3 takes it over");
+        assert_eq!(
+            third.queues,
+            vec![Stood {
+                queue: 0,
+                next: 5,
+                skip: 6,
+                began: 6,
+                end: 6
+            }],
+            "an owner in between may have sent what waited: none of it is sent again"
+        );
+        assert_eq!(third.before, 1);
+    }
+
+    #[test]
+    fn a_state_has_to_say_how_each_transmit_queue_stood_once() {
+        let stood = |queue| Stood {
+            queue,
+            next: 10 * u64::from(queue),
+            skip: 0,
+            began: 0,
+            end: 10 * u64::from(queue) + 2,
+        };
+        let state = |queues: Vec<Stood>| Kept {
+            owner: 1,
+            before: 0,
+            queues,
+        };
+        let gate = Gate::closed(1);
+        gate.go_on_from("eth0", 3, state(vec![stood(2), stood(0), stood(1)]))
+            .expect("each queue once, in any order");
+        for queue in 0..3 {
+            let lane = gate.lane("eth0", queue).expect("the lane");
+            assert_eq!(
+                lane.next(),
+                10 * u64::from(queue),
+                "each queue gets its own places"
+            );
+        }
+        assert!(matches!(
+            Gate::closed(1).go_on_from("eth0", 3, state(vec![stood(0), stood(2)])),
+            Err(GoOn::Missing(1))
+        ));
+        assert!(matches!(
+            Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), stood(1), stood(2)])),
+            Err(GoOn::Beyond { queue: 2, pairs: 2 })
+        ));
+        assert!(matches!(
+            Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), stood(0)])),
+            Err(GoOn::Doubled(0))
+        ));
+        let untouched = Gate::closed(1);
+        let _ = untouched.go_on_from("eth0", 2, state(vec![stood(1)]));
+        assert!(
+            untouched.lanes().is_empty(),
+            "a refused state changes nothing"
+        );
+    }
+
+    #[test]
     fn a_gate_goes_on_from_a_state_closed_and_refuses_a_newer_owner_s() {
         let saved = Kept {
             owner: 4,
             before: 2,
             queues: vec![Stood {
+                queue: 0,
                 next: 9,
                 skip: 3,
                 began: 7,
@@ -515,7 +626,7 @@ mod tests {
             }],
         };
         let own = Gate::closed(4);
-        own.go_on_from("eth0", saved.clone())
+        own.go_on_from("eth0", 1, saved.clone())
             .expect("its own state");
         let lane = own.lane("eth0", 0).expect("the lane");
         assert_eq!((lane.next(), lane.waiting_to(), lane.open_to()), (9, 12, 9));
@@ -533,7 +644,7 @@ mod tests {
 
         let older = Gate::closed(3);
         assert!(matches!(
-            older.go_on_from("eth0", saved),
+            older.go_on_from("eth0", 1, saved),
             Err(GoOn::NotTaken(NotTaken::NewerOwner { saved: 4, gate: 3 }))
         ));
     }
@@ -545,6 +656,7 @@ mod tests {
             owner: 1,
             before: 0,
             queues: vec![Stood {
+                queue: 0,
                 next: 0,
                 skip: 0,
                 began: 0,
@@ -553,7 +665,7 @@ mod tests {
         };
         // Owner 2 has the machine now. The late word of owner 1 reaches its gate.
         let gate = Gate::closed(2);
-        gate.go_on_from("eth0", saved).expect("taken over");
+        gate.go_on_from("eth0", 1, saved).expect("taken over");
         let lane = gate.lane("eth0", 0).expect("the lane");
         assert_eq!(
             gate.open(1, "eth0", 0, 3),

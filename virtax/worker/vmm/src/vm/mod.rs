@@ -402,7 +402,9 @@ impl Maker {
             )
         })?;
         let device = match &self.gate {
-            Some(gate) => device.held(net.name.as_str(), gate.clone()),
+            Some(gate) => device
+                .held(net.name.as_str(), gate.clone())
+                .with_context(|| format!("the net {} cannot be held at the gate", net.name))?,
             None => device,
         };
         Ok((

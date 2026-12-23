@@ -36,6 +36,10 @@ A monitor goes on from a state in one of three ways (`Kept::taken_by`):
 - A higher number in the state than its own: refused. A newer owner has the machine.
 - A lower number in the state: it takes the machine over. What waited in that state was made under the owner it takes the machine from, and it may send that. What waited there already when THAT owner took the machine is older, and that owner has perhaps sent it without any state saying so: the new owner takes such a frame from the ring and does not send it. This keeps a frame that the outside cannot tell from its double, a ping or a UDP datagram, from leaving more than twice. The price: after two take-overs in a row such a frame can be dropped without ever having left. TCP sends its own again.
 
+- A number more than one above the state's: an owner in between may have had the machine, sent what waited, and ended before any state of its own was safe. Such an owner sends none of the waiting frames again.
+
+A state names each transmit queue of the net by its number, once. A state that names a queue twice, one the net does not have, or leaves one out is refused: its places would open or skip another queue's frames.
+
 A monitor without a gate refuses a state that has one, and a strict machine's monitor refuses a state that has none.
 
 ## Orders

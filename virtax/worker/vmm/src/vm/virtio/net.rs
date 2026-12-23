@@ -85,11 +85,14 @@ impl Net {
     }
 
     /// The net of a strict machine: what it sends waits in its own transmit
-    /// rings until `gate` lets it leave.
-    #[must_use]
-    pub fn held(mut self, name: &str, gate: Arc<Gate>) -> Self {
+    /// rings until `gate` lets it leave. The gate knows each of the net's
+    /// transmit queues from here on, so that every state says how each stood.
+    pub fn held(mut self, name: &str, gate: Arc<Gate>) -> std::io::Result<Self> {
+        for pair in 0..self.pairs() {
+            gate.lane(name, pair)?;
+        }
         self.gate = Some((name.to_owned(), gate));
-        self
+        Ok(self)
     }
 
     fn pairs(&self) -> u16 {
@@ -322,6 +325,7 @@ impl Backend for Net {
                     .queues
                     .iter()
                     .map(|queue| saved::HeldQueue {
+                        queue: u32::from(queue.queue),
                         next: queue.next,
                         skip: queue.skip,
                         began: queue.began,
@@ -348,15 +352,18 @@ impl Backend for Net {
                     queues: held
                         .queues
                         .iter()
-                        .map(|queue| Stood {
-                            next: queue.next,
-                            skip: queue.skip,
-                            began: queue.began,
-                            end: queue.end,
+                        .map(|queue| {
+                            Ok(Stood {
+                                queue: u16::try_from(queue.queue)?,
+                                next: queue.next,
+                                skip: queue.skip,
+                                began: queue.began,
+                                end: queue.end,
+                            })
                         })
-                        .collect(),
+                        .collect::<anyhow::Result<_>>()?,
                 };
-                Ok(gate.go_on_from(name, kept)?)
+                Ok(gate.go_on_from(name, self.pairs(), kept)?)
             }
         }
     }

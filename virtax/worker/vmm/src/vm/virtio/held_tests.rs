@@ -373,7 +373,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
 
     // Owner 2 takes the machine from that state and may send the frame: perhaps a second time.
     let second = Gate::closed(2);
-    second.go_on_from("eth0", state.clone()).expect("taken");
+    second.go_on_from("eth0", 1, state.clone()).expect("taken");
     let lane = second.lane("eth0", 0).expect("a lane");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
     let way = Seen::default();
@@ -400,7 +400,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
     // went on from: the frame still waits there, and it is taken from the ring without being sent.
     let accepted = state.taken_by(2).expect("what owner 2 went on from");
     let third = Gate::closed(3);
-    third.go_on_from("eth0", accepted).expect("taken");
+    third.go_on_from("eth0", 1, accepted).expect("taken");
     let lane = third.lane("eth0", 0).expect("a lane");
     memory
         .write_obj(0u16, GuestAddress(mock.used_addr().0 + 2))
