@@ -1,5 +1,6 @@
 use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use virtax_host_module::{
     Control, Incoming, Memory, MemoryLayerName, MemoryName, PAGE, RegionName, Storage,
@@ -163,6 +164,16 @@ impl Machine {
             self.read(index) == bytes(of, from, time),
             "page {index} is not what {of} had in {from} the {time}th time"
         );
+    }
+
+    /// Makes the page the machine's own, and says whether it is zeros.
+    pub(crate) fn is_new(&self, index: u64) -> bool {
+        let page = self.page(index);
+        // SAFETY: an aligned word of the live, writable mapping, which no other thread uses.
+        let was = unsafe { AtomicU64::from_ptr(page.cast()) }.fetch_or(0, Ordering::Relaxed);
+        // SAFETY: the whole page is inside the live mapping.
+        let bytes = unsafe { std::slice::from_raw_parts(page.cast::<u64>(), PAGE as usize / 8) };
+        was == 0 && bytes.iter().all(|word| *word == 0)
     }
 
     /// Fails unless the page is zeros.
