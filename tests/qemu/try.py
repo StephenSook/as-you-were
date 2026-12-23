@@ -312,6 +312,14 @@ def caller(folder):
     return f"the machine counts {last['answer']['count']}" + (f", no answer for {silent:.0f} s" if silent > 1 else "")
 
 
+def written():
+    """How large the disk is that is being made: that takes minutes, and longer when Ubuntu's server is slow."""
+    try:
+        return f"{max(x.stat().st_blocks for x in CACHE.glob('making.*/disk.qcow2')) * 512 / 1e9:.2f} GB written so far"
+    except (OSError, ValueError):
+        return ""  # it has not begun, or has just ended
+
+
 CLEANING = 90  # seconds: longer than server.sh waits for a server that does not want to go down
 
 
@@ -482,6 +490,8 @@ def control(memory, server):
             result.append(line)
 
     def detail():
+        if STEPS[at][0] == "disk":
+            return written()
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
