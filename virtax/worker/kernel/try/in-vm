@@ -44,6 +44,30 @@ cp "$module" "$initramfs/virtax_host.ko"
 cp "$test" "$initramfs/memory-test"
 echo "${VIRTAX_TRY_FILTER:-}" >"$initramfs/filter"
 echo "${skips[*]}" >"$initramfs/skips"
+# With VIRTAX_TRY_KEEP_MIB, that much memory beside the VM's own, from 4 GiB
+# on, is left alone by its kernel and given to the module as its kept region.
+keep=${VIRTAX_TRY_KEEP_MIB:-0}
+memory=${VIRTAX_TRY_MEMORY:-3072}
+line=""
+: >"$initramfs/parameters"
+: >"$initramfs/refused"
+if [ "$keep" -ne 0 ]; then
+    # QEMU puts what is over 3 GiB at 4 GiB.
+    [ "$memory" -ge 3072 ] || { echo "with a kept region the VM has 3072 MiB or more beside it, not $memory" >&2; exit 2; }
+    memory=$((memory + keep))
+    # The 128 MiB below 3 GiB are left alone too: at their end QEMU's firmware has something of its own.
+    line=" memmap=${keep}M\$0x100000000 memmap=128M\$0xb8000000"
+    echo "keep_at=0x100000000 keep_size=$((keep << 20))" >"$initramfs/parameters"
+    # Regions the module must not use, and what it says of each.
+    cat >"$initramfs/refused" <<REFUSED
+keep_at=0x100100000 keep_size=0x8000000|does not start and end on borders
+keep_at=0x100000000 keep_size=0x100008000000|is too large
+keep_at=0x100000000 keep_size=0x8000000 keep_room=0x7000000|has no room for pages
+keep_at=0x40000000 keep_size=0x8000000|the kernel uses it
+keep_at=0x100000000 keep_size=$(((keep + 1024) << 20))|is not all memory
+keep_at=0xb8000000 keep_size=0x8000000|is not all memory
+REFUSED
+fi
 echo "${VIRTAX_TRY_ROUNDS:-1}" >"$initramfs/rounds"
 # A whole round takes up to 14 minutes on an 8-processor builder: stacks are
 # dumped only well past that, so that a slow passing round shows none.
@@ -63,7 +87,17 @@ mount -t debugfs debug /sys/kernel/debug 2>/dev/null
 echo 20 >/proc/sys/kernel/hung_task_timeout_secs 2>/dev/null
 mkdir -p /disk && mount -t ext4 /dev/vda /disk && echo "virtax-try: a disk for put-away files at /disk"
 echo "virtax-try: running $(uname -r)"
-insmod /virtax_host.ko && echo "virtax-try: loaded: $(grep virtax /proc/modules)"
+while IFS='|' read -r parameters reason; do
+    insmod /virtax_host.ko $parameters
+    said=$(cat /sys/module/virtax_host/parameters/keep_state)
+    case "$said" in
+    *"$reason"*) echo "virtax-try: region refused: $said" ;;
+    *) echo "virtax-try: a region that $reason is not refused: $said" ;;
+    esac
+    rmmod virtax_host
+done </refused
+insmod /virtax_host.ko $(cat /parameters) && echo "virtax-try: loaded: $(grep virtax /proc/modules)"
+echo "virtax-try: the kept region: $(cat /sys/module/virtax_host/parameters/keep_state)"
 ls -l /dev/virtax-*
 stalled() {
     echo "virtax-try: round $1 has run for $2 s: the kernel stack of every thread of the test, of virtax-away and of every task in D state follows"
@@ -129,10 +163,14 @@ truncate -s "${VIRTAX_TRY_DISK_MIB:-4096}M" "$disk"
 
 as_root=""
 [ -w /dev/kvm ] || as_root=sudo
-$as_root "${qemu[@]}" -smp "${VIRTAX_TRY_CPUS:-4}" -m "${VIRTAX_TRY_MEMORY:-3072}" -nographic -no-reboot \
+$as_root "${qemu[@]}" -smp "${VIRTAX_TRY_CPUS:-4}" -m "$memory" -nographic -no-reboot \
     -kernel "$tree/vmlinuz" -initrd "$cache/module-initramfs.gz" \
     -drive "file=$disk,if=virtio,format=raw,cache=none,aio=native" \
-    -append "console=$console rdinit=/init panic=-1 quiet" | tee "$cache/module-vm.log"
+    -append "console=$console rdinit=/init panic=-1 quiet$line" | tee "$cache/module-vm.log"
+if [ "$keep" -ne 0 ]; then
+    grep -q "virtax-try: the kept region: armed" "$cache/module-vm.log"
+    [ "$(grep -c "virtax-try: region refused: " "$cache/module-vm.log")" -eq "$(wc -l <"$initramfs/refused")" ]
+fi
 grep -q "virtax-try: the test passed" "$cache/module-vm.log"
 grep -q "virtax-try: unloaded" "$cache/module-vm.log"
 hooked_as_listed "$cache/module-vm.log"

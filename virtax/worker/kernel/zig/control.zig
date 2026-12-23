@@ -1,6 +1,7 @@
 const std = @import("std");
 const abi = @import("abi.zig");
 const Away = @import("Away.zig");
+const Keep = @import("Keep.zig");
 const freeze = @import("freeze.zig");
 const merge = @import("merge.zig");
 const kernel = @import("kernel.zig");
@@ -62,6 +63,10 @@ fn createRegion(argument: *abi.Create) c_int {
             return failed(argument, .layer_incomplete);
         }
         under[index] = layer;
+    }
+    if (Keep.tooSmallFor(argument.size)) |free| {
+        argument.region.size = free;
+        return failed(argument, .keep_full);
     }
     const region = Region.create(under[0..argument.depth], argument.own, argument.size / page_size) catch return -E.NOMEM;
     region.describe(&argument.region);
@@ -215,6 +220,9 @@ fn removeRegion(argument: *abi.Remove) c_int {
 
 fn putAway(argument: *abi.PutAway) c_int {
     if (argument.into[0] != 0 and !names.isValidPath(&argument.into)) return -E.INVAL;
+    // A page put away is not in the kept region, where a second kernel looks
+    // for it: only the order to put nothing away, as it is already, is taken.
+    if (Keep.armed() and (argument.into[0] != 0 or argument.keep != Away.no_limit)) return -E.PERM;
     const answer = Away.order(argument);
     if (answer != 0) return answer;
     return done(argument);
@@ -291,6 +299,7 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
         abi.control.forget => forgetLayer(@ptrCast(@alignCast(argument))),
         abi.control.put_away => putAway(@ptrCast(@alignCast(argument))),
         abi.control.held => Away.held(@ptrCast(@alignCast(argument))),
+        abi.control.keep_status => Keep.status(@ptrCast(@alignCast(argument))),
         abi.control.merge => mergeLayers(@ptrCast(@alignCast(argument))),
         else => -E.NOTTY,
     };

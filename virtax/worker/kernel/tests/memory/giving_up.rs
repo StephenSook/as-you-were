@@ -9,7 +9,7 @@ use virtax_host_module::{Control, PAGE, Pages, Storage};
 use virtax_machine::Bytes;
 
 use crate::away::{File, put_away, stop_putting_away};
-use crate::common::{Base, PAGES, base_page, free_memory, layer, own};
+use crate::common::{Base, PAGES, base_page, free_for_pages, free_memory, layer, own};
 
 const MIB: u64 = 1 << 20;
 
@@ -321,7 +321,7 @@ fn keep(control: &Control, file: &File, bytes: u64) {
 fn holds_up_no_other_machines_work(away: bool) {
     let control = crate::common::open().expect("the test machine can do this");
     let storage = Storage::open().expect("the test machine can do this");
-    let bytes = (free_memory() / 3).min(512 * MIB) / MIB * MIB;
+    let bytes = (free_for_pages(&control) / 3).min(512 * MIB) / MIB * MIB;
     let _ = chunk();
     let file = away.then(|| File::made("giving-up", bytes + 512 * MIB));
     let putting_away = file
@@ -497,7 +497,7 @@ fn giving_up_a_large_layer_mostly_put_away_holds_up_no_other_machines_work_in_th
 fn held_counts_a_given_up_layers_pages_as_they_go() {
     let control = crate::common::open().expect("the test machine can do this");
     let storage = Storage::open().expect("the test machine can do this");
-    let bytes = (free_memory() / 3).min(512 * MIB) / MIB * MIB;
+    let bytes = (free_for_pages(&control) / 3).min(512 * MIB) / MIB * MIB;
     let run = std::process::id();
     let layer = received(&control, &storage, &format!("counted-{run}"), bytes);
     let before = control
