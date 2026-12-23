@@ -1,0 +1,66 @@
+#!/usr/bin/env -S python3 -I
+"""The table of what try/costs measured: for each place, figure and way, the
+middle one of the turns with the least and the most, and how it stands to the
+pages of the kernel. With --facts, the same as JSON.
+
+usage: costs-table [--facts] LOG
+"""
+
+import json
+import re
+import statistics
+import sys
+
+LINE = re.compile(
+    r"virtax-costs: (?P<where>\S+) (?P<turn>\d+) (?P<way>\S+) (?P<what>\S+) (?P<value>[\d.]+) (?P<unit>\S+)$"
+)
+
+
+def gathered(lines):
+    figures = {}
+    for line in lines:
+        found = LINE.search(line.rstrip())
+        if found:
+            key = (found["where"], found["what"], found["unit"])
+            figures.setdefault(key, {}).setdefault(found["way"], []).append(float(found["value"]))
+    return figures
+
+
+def main():
+    facts = "--facts" in sys.argv
+    (log,) = [given for given in sys.argv[1:] if given != "--facts"]
+    with open(log, encoding="utf-8", errors="replace") as lines:
+        figures = gathered(lines)
+    if not figures:
+        sys.exit(f"{log} has no line that try/costs measured")
+    said = []
+    for (where, what, unit), ways in figures.items():
+        stock = statistics.median(ways["kernel"])
+        for way, values in ways.items():
+            middle = statistics.median(values)
+            said.append(
+                {
+                    "where": where,
+                    "what": what,
+                    "pages": way,
+                    "middle": middle,
+                    "least": min(values),
+                    "most": max(values),
+                    "turns": len(values),
+                    "unit": unit,
+                    "of_the_kernels": round(middle / stock, 3),
+                }
+            )
+    if facts:
+        print(json.dumps(said, indent=1))
+        return
+    for one in said:
+        print(
+            "{where:17} {what:20} {pages:7} {middle:10.1f} {unit:8} ({least:.1f} to {most:.1f}, {turns} turns)  x{of_the_kernels}".format(
+                **one
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()
