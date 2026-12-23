@@ -6,19 +6,21 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state=/var/lib/raise lib=/usr/lib/raise
-menu=/etc/default/grub.d/98-raise.cfg grub=/boot/grub/grub.cfg
+# The last one of its folder: a dump tool adds a place for its own second Linux there, and only one can count.
+menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 border=$((128 << 20))
 
 region=0 keep=0 second=0
 while [ $# -gt 0 ]; do
   case $1 in
-    --region) region=${2:-}; shift 2 ;;
-    --keep) keep=${2:-}; shift 2 ;;
-    --second) second=${2:-}; shift 2 ;;
+    # A size that is missing stays empty, and the preflight says what is wanted.
+    --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     *) echo "unknown word $1"; exit 1 ;;
   esac
 done
-bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" || { echo 'Nothing was changed.'; exit 1; }
+bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install || { echo 'Nothing was changed.'; exit 1; }
 
 # The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
 # and old devices need it.
@@ -83,7 +85,7 @@ KEEP_AT=$KEEP_AT
 KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
-write "$lib/keep.sh" 755 < "$here/keep.sh"
+for script in apic dumps keep; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
 write /etc/systemd/system/raise-keep.service 644 < "$here/raise-keep.service"
 write /etc/systemd/system/keep.mount 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount")
@@ -95,11 +97,17 @@ fi
 # A shell reads the menu file and GRUB reads what comes out of it. Both would eat a bare dollar sign.
 in_grub=${line/\$/\\\$}
 in_menu=${line/\$/\\\\\\\$}
-write "$menu" 644 <<< "GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $in_menu\""
+write "$menu" 644 << MENU
+GRUB_CMDLINE_LINUX_DEFAULT=\$(printf '%s' "\$GRUB_CMDLINE_LINUX_DEFAULT" | sed 's/crashkernel=[^ ]*//g')
+GRUB_CMDLINE_LINUX="\$(printf '%s' "\$GRUB_CMDLINE_LINUX" | sed 's/crashkernel=[^ ]*//g') $in_menu"
+MENU
 if ! grep -qF -- "$in_grub" "$grub"; then
   update-grub > /dev/null 2>&1 || { echo 'update-grub failed'; exit 1; }
   grep -qF -- "$in_grub" "$grub" || { echo "the boot menu does not have our line: $line"; exit 1; }
 fi
+
+bash "$here/dumps.sh" off
+bash "$here/apic.sh" off
 
 if ! grep -qF -- "$line" /proc/cmdline; then
   echo "At the next start $((REGION_SIZE >> 30)) GiB at $REGION_AT and $((KEEP_SIZE >> 30)) GiB at $KEEP_AT are kept, and $SECOND_MIB MiB are set aside for the second Linux."

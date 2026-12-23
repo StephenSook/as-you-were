@@ -28,20 +28,34 @@ if grep -q INTERP <<< "$(readelf -l "$tree/init")"; then
   exit 1
 fi
 
-# The kept disk's driver with everything it needs, in the order in which it loads.
+# A list for each driver, and the driver itself with everything it needs, in the order in which it loads.
 mkdir "$tree/modules"
-modprobe --set-version "$release" --show-depends --ignore-install nd_pmem | while read -r kind path _; do
-  [ "$kind" = insmod ] || continue
-  name=$(basename "${path%%.ko*}").ko
-  case $path in
-    *.zst) zstd -q -d -o "$tree/modules/$name" "$path" ;;
-    *.xz) xz -d -c "$path" > "$tree/modules/$name" ;;
-    *.gz) gzip -d -c "$path" > "$tree/modules/$name" ;;
-    *) cp "$path" "$tree/modules/$name" ;;
-  esac
-  echo "$name" >> "$tree/modules/order"
-done
-[ -s "$tree/modules/order" ] || { echo "Linux $release has no module nd_pmem" >&2; exit 1; }
+pack() { # pack <driver> [<module that has to be there before it>...]
+  local list=$tree/modules/$1 module kind path name
+  for module in "${@:2}" "$1"; do
+    modprobe --set-version "$release" --show-depends --ignore-install "$module"
+  done | while read -r kind path _; do
+    [ "$kind" = insmod ] || continue
+    name=$(basename "${path%%.ko*}").ko
+    if [ ! -e "$tree/modules/$name" ]; then
+      case $path in
+        *.zst) zstd -q -d -o "$tree/modules/$name" "$path" ;;
+        *.xz) xz -d -c "$path" > "$tree/modules/$name" ;;
+        *.gz) gzip -d -c "$path" > "$tree/modules/$name" ;;
+        *) cp "$path" "$tree/modules/$name" ;;
+      esac
+    fi
+    echo "$name" >> "$list"
+  done
+  [ -s "$list" ] || { echo "Linux $release has no module $1" >&2; exit 1; }
+}
+pack nd_pmem
+pack kvm_amd
+pack kvm_intel
+pack hpwdt
+pack i6300esb
+pack iTCO_wdt lpc_ich
+pack sp5100_tco
 
 for folder in "${add[@]}"; do cp -a -- "$folder/." "$tree/"; done
 find "$tree" -exec touch -h -d @0 {} +

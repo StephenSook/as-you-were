@@ -5,6 +5,8 @@ use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::FileExt;
+use std::os::unix::process::CommandExt;
+use std::process::Command;
 
 fn text(value: &str) -> Result<CString, String> {
     CString::new(value).map_err(|error| format!("{value:?}: {error}"))
@@ -18,11 +20,30 @@ pub fn mount(from: &str, to: &str, kind: &str, flags: libc::c_ulong, options: &s
     if failed { Err(format!("{from} cannot be mounted on {to}: {}", io::Error::last_os_error())) } else { Ok(()) }
 }
 
-/// Loads a kernel module; one that is there already is fine.
-pub fn load(path: &str) -> Result<(), String> {
+/// Goes over into the system that is mounted at `root` and takes the mounts at `along` with it. This program becomes
+/// that system's first one, so it only comes back from here with an error.
+pub fn switch(root: &str, along: &[&str], first: &str) -> String {
+    let go = || {
+        for from in along {
+            mount(from, &format!("{root}{from}"), "", libc::MS_MOVE, "")?;
+        }
+        std::env::set_current_dir(root).map_err(|error| format!("{root}: {error}"))?;
+        mount(".", "/", "", libc::MS_MOVE, "")?;
+        std::os::unix::fs::chroot(".").map_err(|error| format!("{root} cannot be the root: {error}"))?;
+        std::env::set_current_dir("/").map_err(|error| format!("/: {error}"))
+    };
+    match go() {
+        Ok(()) => format!("{first}: {}", Command::new(first).exec()),
+        Err(reason) => reason,
+    }
+}
+
+/// Loads a kernel module with its settings; one that is there already is fine.
+pub fn load(path: &str, settings: &str) -> Result<(), String> {
+    let settings = text(settings)?;
     let file = File::open(path).map_err(|error| format!("{path}: {error}"))?;
-    // SAFETY: an open file and an empty string of parameters.
-    if unsafe { libc::syscall(libc::SYS_finit_module, file.as_raw_fd(), c"".as_ptr(), 0) } != 0 {
+    // SAFETY: an open file and a string that ends with a zero.
+    if unsafe { libc::syscall(libc::SYS_finit_module, file.as_raw_fd(), settings.as_ptr(), 0) } != 0 {
         let error = io::Error::last_os_error();
         if error.raw_os_error() != Some(libc::EEXIST) {
             return Err(format!("{path}: {error}"));

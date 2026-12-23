@@ -2,9 +2,11 @@
 # The installer in a virtual server: the boot settings, the kept disk after a restart, a second
 # call that changes nothing, and every case in which it must keep its hands off.
 # Usage: install.sh [number of the virtual server]
+# HOST_MODULE names the kernel module of this tree (virtax_host.ko, made in virtax/worker/kernel).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 server=${SERVER:-tests/qemu/server.sh}
+module=${HOST_MODULE:?names our virtax_host.ko}
 n=${1:-1}
 passed=0 failed=0
 
@@ -31,7 +33,7 @@ restart() {
 # Everything the installer may write: number of files and one sum. Times count too, a file written again is a change.
 state() {
   # shellcheck disable=SC2016 # it runs over there
-  on 'sudo find /etc/default/grub /etc/default/grub.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
+  on 'sudo find /etc/default/grub /etc/default/grub.d /etc/udev/rules.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
 }
 put() { tar c -C raise/install . | bash "$server" ssh "$n" 'rm -rf raise-install && mkdir raise-install && tar x -C raise-install'; }
 install() { on "sudo bash raise-install/install.sh $1 2>&1"; }
@@ -39,15 +41,26 @@ areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
 
 reach
 put
+# The server has a dump tool, as many have. It brings a place for its own second Linux and loads that one.
+on 'sudo sh -c "apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools"' > /dev/null 2>&1
+restart
+check 'the dump tool has its own second Linux loaded' '1 1' \
+  "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 echo '== needs'
 out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
+check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
 [ "$failed" = 0 ] || exit 1
 
 echo '== refusals before anything is written'
 before=$(state)
 check 'the comparison sees the files' yes "$([ "${before%% *}" -ge 10 ] && echo yes || echo "$before")"
+for script in preflight install; do
+  out=$(on "sudo timeout 10 bash raise-install/$script.sh --region 1 --keep 1 --second 2>&1"); rc=$?
+  check "$script: a size without its number is refused" "$([ $script = preflight ] && echo 2 || echo 1) 1" \
+    "$rc $(grep -c '^usage: preflight.sh' <<< "$out")"
+done
 out=$(install '--region 900 --keep 1 --second 512'); rc=$?
 check 'too little memory is refused' 1 $rc
 check 'the refusal names both numbers' 1 "$(grep -c 'wants 901 GiB .* has [0-9]* GiB' <<< "$out")"
@@ -99,6 +112,36 @@ out=$(install '--region 1 --keep 2 --second 512'); rc=$?
 check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
 check 'and nothing is changed' "$two" "$(state)"
 
+echo '== nobody else loads a second Linux'
+check 'no place of the dump tool is on the kernel line' crashkernel=512M "$(on "grep -o 'crashkernel=[^ ]*' /proc/cmdline" | xargs)"
+check 'nothing is loaded' 0 "$(on 'cat /sys/kernel/kexec_crash_loaded')"
+check 'its services are off' masked "$(on 'systemctl is-enabled kdump-tools.service')"
+out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
+check 'and the check agrees' '0 0' "$rc ${#out}"
+on 'sudo systemctl unmask --quiet kdump-tools.service'
+out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
+check 'one that is switched on again is named' '1 NOT PROTECTED: kdump-tools.service' "$rc $(cut -d' ' -f1-3 <<< "$out")"
+out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+check 'the list of needs has it too' '1 failures: 1' "$(grep -c '^FAIL  crash dumps' <<< "$out") $(tail -1 <<< "$out")"
+install '--region 1 --keep 1 --second 512' > /dev/null
+check 'a further installation switches it off again' masked "$(on 'systemctl is-enabled kdump-tools.service')"
+
+echo '== the kernel module that starts with the server'
+# In the place of the one that virtax has installed. Nothing here loads it or gives it a word: that is up to the
+# start of the server and to the file that the installer wrote.
+file=$(on 'modinfo -n virtax_host')
+bash "$server" ssh "$n" "cat > /root/ours.ko; case $file in *.zst) zstd -qf /root/ours.ko -o $file ;; *.ko) cp /root/ours.ko $file ;; esac; depmod" < "$module"
+ours=$(modinfo -F srcversion "$module")
+running() { on "cd /sys/module/virtax_host && cat srcversion parameters/keep_state parameters/still_watched && grep -q . parameters/still && printf '%#x %#x\n' \$(cat parameters/keep_at parameters/keep_size)" 2>&1 | xargs; }
+restart
+check 'it has the region and watches every processor' \
+  "$ours armed $(on nproc) $region $(areas REGION_SIZE)" "$(running)"
+on "sudo sed -i 's/keep_at=/keep_ot=/' /etc/modprobe.d/raise.conf"
+restart
+check 'with a wrong word in the file it has none, and says so' 1 "$(running | grep -c "^$ours .*are not used: .* 0")"
+install '--region 1 --keep 1 --second 512' > /dev/null
+check 'a further installation puts the word right' 1 "$(on "grep -c ' keep_at=$region ' /etc/modprobe.d/raise.conf")"
+
 echo '== a warm restart keeps the file system'
 restart
 check 'the same file system' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
@@ -114,7 +157,7 @@ check 'and it is untouched' "$other" "$(on 'sudo sha256sum /dev/pmem0')"
 on 'sudo wipefs -qa /dev/pmem0; echo swap | sudo mkswap -q /dev/pmem0 > /dev/null 2>&1 || sudo mkswap /dev/pmem0 > /dev/null'
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'a device with any other content is refused' '1 1' "$rc $(grep -c 'not ours: swap' <<< "$out")"
-on 'sudo wipefs -qa /dev/pmem0; sudo sed -i "s/^KEEP_SIZE=.*/KEEP_SIZE=0x20000000/" /var/lib/raise/areas'
+on 'sudo dd if=/dev/zero of=/dev/pmem0 bs=1M count=1024 status=none; sudo sed -i "s/^KEEP_SIZE=.*/KEEP_SIZE=0x20000000/" /var/lib/raise/areas'
 empty=$(on 'sudo sha256sum /dev/pmem0')
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'a device of another size is refused' 1 $rc
@@ -131,10 +174,31 @@ check 'an empty kept disk is made again with the same id' "/keep ext4 $id" "$(on
 check 'and it is empty' 'lost+found' "$(on 'sudo ls -A /keep')"
 
 echo '== a kept disk of ours that is damaged'
+sums() { on 'sudo sha256sum /dev/pmem0'; }
 on 'echo here | sudo tee /keep/mark > /dev/null; sudo umount /keep; sudo dd if=/dev/urandom of=/dev/pmem0 bs=4096 seek=1 count=20000 conv=notrunc status=none'
+on 'sudo cp --sparse=always /dev/pmem0 /var/tmp/before'
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
-check 'it is made again' 0 $rc
-check 'and that is said' 1 "$(grep -c 'damaged' <<< "$out")"
+check 'it is refused, with the reason and the way out' '1 1 1' \
+  "$rc $(grep -c 'our kept disk and it is damaged: e2fsck ended with' <<< "$out") $(grep -c 'keep.sh new' <<< "$out")"
+# The check of the file system writes into its own record that it found damage: in page 0 and its copies, which lie in
+# the first two pages of a group of 32768.
+# shellcheck disable=SC2016 # awk's words
+touched=$(on 'sudo cmp -l /var/tmp/before /dev/pmem0' | awk '{ print int(($1 - 1) / 4096) }' | sort -nu)
+check 'and only the own record of the file system is touched' '0 none' \
+  "$(head -1 <<< "$touched") $(awk '$1 % 32768 > 1 { print; more = 1 } END { if (!more) print "none" }' <<< "$touched" | xargs)"
+on 'sudo rm /var/tmp/before'
+on 'sudo dd if=/dev/zero of=/dev/pmem0 bs=4096 count=1 conv=notrunc status=none'
+bad=$(sums)
+out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
+check 'one whose start is gone does not count as empty' '1 1' "$rc $(grep -c 'damaged: its start is gone' <<< "$out")"
+check 'and it is untouched' "$bad" "$(sums)"
+restart
+check 'the server starts all the same, without /keep' '0 1' "$(on 'mountpoint -q /keep && echo 1 || echo 0; systemctl is-failed --quiet raise-keep && echo 1' | xargs)"
+check 'and it is still untouched' "$bad" "$(sums)"
+on 'sudo bash /usr/lib/raise/keep.sh new && sudo systemctl restart raise-keep.service keep.mount' > /dev/null
+check 'a person may throw it away' "/keep ext4 $id" "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep' | tr -s ' ')"
+out=$(on 'sudo bash /usr/lib/raise/keep.sh new 2>&1'); rc=$?
+check 'but not while it is in use' '1 1' "$rc $(grep -c 'umount /keep first' <<< "$out")"
 
 echo "install: $passed ok, $failed failed"
 [ "$failed" = 0 ]

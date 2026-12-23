@@ -10,17 +10,12 @@ case $1 in
       [ "$state" != enabled ] || systemctl disable --quiet "$unit"
     done
     ;;
-  module) # our kernel module in the place of virtax's own, with its answers in the kept region
-    # shellcheck source=/dev/null
-    . /var/lib/raise/areas
+  module) # our kernel module in the place of virtax's own, with the words that the installer wrote for it
     [ ! -d /sys/module/virtax_host ] || rmmod virtax_host
-    words=("still_at=$REGION_AT")
-    if grep -q '^keep_at:' <<< "$(modinfo -p virtax_host.ko)"; then
-      words=("keep_at=$REGION_AT" "keep_size=$REGION_SIZE")
-    fi
-    insmod virtax_host.ko "${words[@]}"
+    # shellcheck disable=SC2046 # the line is a list of words
+    insmod virtax_host.ko $(sed -n 's/^options virtax_host //p' /etc/modprobe.d/raise.conf)
     ;;
-  image) # image <first program>: the image with it, and the places that look has to look at
+  image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
     python3 -I - > look.places << 'PY'
@@ -42,7 +37,31 @@ for start, end in ram:
             start = b
 PY
     printf 'kept %#x %#x\nplant %#x 0\n' "$((REGION_AT))" "$((REGION_SIZE))" "$((REGION_AT + REGION_SIZE - (8 << 20)))" >> look.places
-    { cat "$2.img"; cpio -o -H newc --quiet <<< look.places; } > second.img
+    first=$2 over=$(mktemp -d)
+    shift 2
+    while [ $# -ge 2 ]; do mkdir -p "$over/$(dirname "$1")"; printf '%s' "$2" > "$over/$1"; shift 2; done
+    # What comes later counts, also over what the loader puts in front.
+    { cat "$first.img"; cpio -o -H newc --quiet <<< look.places; (cd "$over" && find . -mindepth 1 | cpio -o -H newc --quiet); } > second.img
+    rm -r -- "$over"
+    ;;
+  watchdogs) # both watchdogs of this server strike in 60 s, unless somebody winds them
+    modprobe iTCO_wdt
+    modprobe i6300esb
+    for watchdog in /dev/watchdog[0-9]*; do
+      systemd-run --quiet --unit "wind-$(basename "$watchdog")" python3 -I -c '
+import fcntl, struct, sys, time
+dog = open(sys.argv[1], "wb", buffering=0)
+fcntl.ioctl(dog, 0xC0045706, struct.pack("i", 60))
+while True:
+    dog.write(b"1")
+    time.sleep(5)' "$watchdog"
+    done
+    sleep 1
+    grep -H . /sys/class/watchdog/watchdog*/{identity,state,timeout}
+    ;;
+  dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux
+    systemctl unmask kdump-tools.service
+    systemctl enable kdump-tools.service
     ;;
   stranger) # the card that nothing knows gets leave to write into memory
     for card in /sys/bus/pci/devices/*; do
@@ -61,9 +80,9 @@ PY
       ip link set "$(basename "$card")" up
     done
     ;;
-  crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever>
+  crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1]
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
-    exec taskset -c "$2" insmod plant/plant.ko at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4"
+    exec taskset -c "$2" insmod plant/plant.ko at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4" "${@:5}"
     ;;
 esac

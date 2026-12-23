@@ -7,7 +7,9 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::path::{Path, PathBuf};
 
+use raise_first::devices::{self, Card};
 use raise_first::order::Order;
+use raise_first::{processor, watchdogs};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -16,6 +18,11 @@ use crate::kernel::{Memory, Types, address};
 pub const RECORD: &str = "/run/raise/load.json";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 const STILL: &str = "/sys/module/virtax_host/parameters/still";
+/// How many processors would have to answer.
+const WATCHED: &str = "/sys/module/virtax_host/parameters/still_watched";
+const ONLINE: &str = "/sys/devices/system/cpu/online";
+/// "armed", or why the machines' pages do not lie in kept memory.
+const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
 const UNLOAD: libc::c_ulong = 1;
 const ON_CRASH: libc::c_ulong = 2;
@@ -43,6 +50,14 @@ pub struct Record {
     pub initramfs: Source,
     pub line: String,
     pub ranges: Vec<Range>,
+    /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
+    pub kvm: Vec<String>,
+    /// The words of the running Linux' own command line that change the processor.
+    pub switches: Vec<String>,
+    /// The cards that could write then, as `raise_first::devices::list` has them: these the second Linux will stop.
+    pub cards: Vec<String>,
+    /// The drivers of the watchdogs that were there then: these it will take over.
+    pub watchdogs: Vec<String>,
     /// The boot id of the Linux that loaded it.
     pub boot: String,
 }
@@ -53,13 +68,33 @@ pub fn boot() -> Result<String, String> {
 
 /// Which answers of the processors will count, from the module that watches them.
 pub fn order() -> Result<Order, String> {
+    match fs::read_to_string(KEPT) {
+        Ok(state) if state.trim() == "armed" => {}
+        Ok(state) => return Err(format!("the module has no kept region: {}", state.trim())),
+        Err(error) => return Err(format!("the module has no kept region: {KEPT}: {error}")),
+    }
     let text = fs::read_to_string(STILL)
         .map_err(|error| format!("the kernel module does not say whether it watches the stop: {STILL}: {error}"))?;
     let (number, at) = text
         .trim()
         .split_once(' ')
         .ok_or("the kernel module does not watch the stop of the processors, its reason is in the kernel's log")?;
-    Order::read(&format!("raise.still={number}@{at} raise.boot={}", boot()?))
+    let order = Order::read(&format!("raise.still={number}@{at} raise.boot={}", boot()?))?;
+    let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
+    let (watched, online) = (read(WATCHED)?, read(ONLINE)?);
+    if watched.trim().parse() != Ok(count(&online)) {
+        return Err(format!("the stop of {} processors is watched, and running are {}", watched.trim(), online.trim()));
+    }
+    Ok(order)
+}
+
+/// How many processors a list as `0-3,6` has.
+fn count(list: &str) -> usize {
+    let spans = list.trim().split(',').filter_map(|span| {
+        let (first, last) = span.split_once('-').unwrap_or((span, span));
+        Some(last.parse::<usize>().ok()? + 1 - first.parse::<usize>().ok()?)
+    });
+    spans.sum()
 }
 
 pub fn sha256(bytes: &[u8]) -> String {
@@ -132,8 +167,22 @@ pub fn unload() -> Result<(), String> {
     call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))
 }
 
+/// What to load, and what to write down about the Linux that it stands in for.
+pub struct Plan<'a> {
+    pub kernel: &'a Path,
+    pub image: &'a Path,
+    /// The few files that go in front of the image.
+    pub front: &'a [u8],
+    pub line: &'a str,
+    pub kvm: Vec<String>,
+    pub switches: Vec<String>,
+    pub cards: Vec<String>,
+    pub watchdogs: Vec<String>,
+}
+
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
-pub fn load(kernel: &Path, image: &Path, front: &[u8], line: &str) -> Result<Record, String> {
+pub fn load(plan: Plan) -> Result<Record, String> {
+    let Plan { kernel, image, front, line, kvm, switches, cards, watchdogs } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
@@ -166,6 +215,10 @@ pub fn load(kernel: &Path, image: &Path, front: &[u8], line: &str) -> Result<Rec
         initramfs: source(image, &initramfs_bytes),
         line: line.to_owned(),
         ranges: held.into_iter().map(|(range, _)| range).collect(),
+        kvm,
+        switches,
+        cards,
+        watchdogs,
         boot: boot()?,
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
@@ -219,7 +272,45 @@ pub fn check(record: &Record) -> Vec<String> {
         Ok(held) => reasons.extend(compare(&record.ranges, held.iter().map(|(range, _)| range))),
         Err(error) => reasons.push(error),
     }
+    match processor::settings(Path::new(processor::MODULES)) {
+        Ok(now) => reasons.extend(changed(&record.kvm, &now)),
+        Err(error) => reasons.push(error),
+    }
+    match devices::writers(Path::new(devices::PCI)) {
+        Ok(now) => reasons.extend(new_cards(&record.cards, &now)),
+        Err(error) => reasons.push(error),
+    }
+    let (now, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
+    reasons.extend(strikes);
+    reasons.extend(new_watchdogs(&record.watchdogs, &now));
     reasons
+}
+
+/// The second Linux stops only the cards that it was told about, and does not go on when it finds another one.
+fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
+    let told = |card: &Card| then.iter().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)));
+    now.iter()
+        .filter_map(|card| {
+            card.unknown().or_else(|| {
+                let Card { at, id, .. } = card;
+                (!told(card)).then(|| format!("card {at} ({id}) may write only since the second Linux was loaded"))
+            })
+        })
+        .collect()
+}
+
+/// A watchdog that it was not told about would restart the server with the machines on it.
+fn new_watchdogs(then: &[String], now: &[&str]) -> Vec<String> {
+    now.iter()
+        .filter(|driver| !then.iter().any(|told| told == *driver))
+        .map(|driver| format!("the watchdog of {driver} came only after the second Linux was loaded"))
+        .collect()
+}
+
+fn changed(then: &[String], now: &[String]) -> Option<String> {
+    let differences = processor::differences(&then.join("\n"), &now.join("\n"));
+    let first = differences.first()?.replace("before the crash", "when the second Linux was loaded");
+    Some(format!("KVM was set in another way since then, first {first}"))
 }
 
 fn compare<'a>(written: &[Range], held: impl ExactSizeIterator<Item = &'a Range>) -> Option<String> {
@@ -264,6 +355,24 @@ mod tests {
         ] {
             assert!(compare(&written, held.iter()).is_some(), "{held:?}");
         }
+    }
+
+    #[test]
+    fn processors_are_counted() {
+        for (list, wanted) in [("0\n", 1), ("0-3\n", 4), ("0-3,6,8-9\n", 7), ("\n", 0)] {
+            assert_eq!(count(list), wanted, "{list}");
+        }
+    }
+
+    #[test]
+    fn what_came_later_is_named() {
+        let told = ["iTCO_wdt".to_owned()];
+        assert_eq!(new_watchdogs(&told, &["iTCO_wdt"]), Vec::<String>::new());
+        assert_eq!(new_watchdogs(&told, &[]), Vec::<String>::new());
+        assert_eq!(
+            new_watchdogs(&told, &["hpwdt", "iTCO_wdt"]),
+            ["the watchdog of hpwdt came only after the second Linux was loaded"]
+        );
     }
 
     #[test]

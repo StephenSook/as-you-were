@@ -2,3 +2,7 @@
 text
 secrets
 history
+papers
+rust
+zig
+module

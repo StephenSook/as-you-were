@@ -1,9 +1,8 @@
 #include <linux/cpu.h>
 #include <linux/cpuhotplug.h>
 #include <linux/ftrace.h>
-#include <linux/io.h>
-#include <linux/ioport.h>
 #include <linux/module.h>
+#include <linux/pgtable.h>
 #include <linux/random.h>
 #include <asm/msr.h>
 #include <asm/smp.h>
@@ -11,36 +10,9 @@
 
 #include "still.h"
 
-static unsigned long long still_at;
-module_param(still_at, ullong, 0400);
-MODULE_PARM_DESC(still_at, "without a kept region: the physical address of the kept memory that says which processors stopped in a crash");
-
 static struct virtax_still_head *head;
 static struct virtax_still *table;
-static void *mapped;
 static int hotplug;
-
-/*
- * Where the crash path may write: the kept region's own room when the module
- * has a kept region, and else the place it is told.
- */
-void *__weak virtax_keep_room(u64 *size)
-{
-	*size = 0;
-	if (!still_at)
-		return NULL;
-	if (!PAGE_ALIGNED(still_at) ||
-	    region_intersects(still_at, VIRTAX_STILL_ROOM, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) !=
-		    REGION_DISJOINT) {
-		pr_err("virtax_host: %#llx is this kernel's own memory: the stop of the processors is not watched\n",
-		       still_at);
-		return NULL;
-	}
-	mapped = memremap(still_at, VIRTAX_STILL_ROOM, MEMREMAP_WB);
-	if (mapped)
-		*size = VIRTAX_STILL_ROOM;
-	return mapped;
-}
 
 void notrace __weak virtax_crash_save(unsigned int cpu, struct pt_regs *regs)
 {
@@ -126,19 +98,30 @@ static const struct kernel_param_ops still_ops = { .get = virtax_still_say };
 module_param_cb(still, &still_ops, NULL, 0444);
 MODULE_PARM_DESC(still, "the number of this watch over the stop of the processors and the physical address of its answers (read only)");
 
+static int virtax_still_count(char *buffer, const struct kernel_param *param)
+{
+	unsigned int cpu, watched = 0;
+
+	for (cpu = 0; head && cpu < head->size; cpu++)
+		watched += READ_ONCE(table[cpu].answered) == ~(u32)head->number;
+	return sysfs_emit(buffer, "%u\n", watched);
+}
+
+static const struct kernel_param_ops watched_ops = { .get = virtax_still_count };
+module_param_cb(still_watched, &watched_ops, NULL, 0444);
+MODULE_PARM_DESC(still_watched, "how many processors would have to answer the stop now (read only)");
+
 static void virtax_still_forget(void)
 {
 	if (head)
 		head->magic = 0;
 	head = NULL;
-	if (mapped)
-		memunmap(mapped);
-	mapped = NULL;
 }
 
 /*
- * A module that cannot watch still works as virtax's own: then `still` is
- * empty, and nobody calls the server protected.
+ * A module that cannot watch, or that has no kept region to write into, still
+ * works as virtax's own: then `still` is empty, and nobody calls the server
+ * protected.
  */
 void virtax_still_start(void)
 {
