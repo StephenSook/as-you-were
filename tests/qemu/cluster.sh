@@ -2,6 +2,7 @@
 # Three servers on a private bridge. The storage box stays up during a crash.
 #   cluster.sh up 3       install the release and read the same change on all controls
 #   cluster.sh check      show local services, pool, leader and each member
+#   cluster.sh crash 1 2 3   plant three panics and record the guest resets
 #   cluster.sh down       stop all four computers, keeping their disks for the next run
 # Use a private AYW_STATE and an unused AYW_NET. Numbers 60 to 63 belong to this cluster.
 set -euo pipefail
@@ -322,6 +323,10 @@ SHELL
 case "$*" in
   'up 3') up ;;
   check) check ;;
+  'crash 1 2 3')
+    check >&2
+    python3 -I "$here/cluster_crash.py"
+    ;;
   down) down ;;
-  *) die 'use up 3, check or down' ;;
+  *) die 'use up 3, check, crash 1 2 3 or down' ;;
 esac

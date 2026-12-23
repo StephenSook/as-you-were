@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from virtax import Rig, session, startup
 from witness import save
+from cluster_reset import reset
 
 CLUSTER = HERE.parent / "qemu/cluster.sh"
 
@@ -88,7 +89,7 @@ def move(root, stack):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["prepare", "move"])
+    parser.add_argument("case", choices=["prepare", "move", "reset"])
     args = parser.parse_args()
     os.environ.setdefault("AYW_NET", "160")
     os.umask(0o077)
@@ -99,6 +100,9 @@ def main():
     root.mkdir(parents=True)
     print(root, flush=True)
     subprocess.run([CLUSTER, "check"], check=True)
+    if args.case == "reset":
+        reset(root)
+        return
     with ExitStack() as stack:
         move(root, stack)
 
