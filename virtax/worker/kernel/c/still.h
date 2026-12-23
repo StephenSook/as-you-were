@@ -10,8 +10,13 @@
  * stop can still write anywhere, and then no machine may go on.
  *
  * In the first VIRTAX_STILL_ROOM bytes of the room for the crash path: the
- * head, and VIRTAX_STILL_TABLE bytes after its start one struct virtax_still
- * for each processor by its number in the kernel that crashed.
+ * head, VIRTAX_STILL_TABLE bytes after its start one struct virtax_still for
+ * each processor by its number in the kernel that crashed, and
+ * VIRTAX_STILL_STAND bytes after its start the place where the processors that
+ * stopped stand. They give their answer from there, so whoever has answered uses
+ * no memory of the kernel that crashed any more. One of them stays there over
+ * every later crash: the one that the server started with, which no other can
+ * start again. So this place is the same for each kernel and never changes.
  *
  * `answered` is 0 for a processor that was not started, the opposite of the
  * low half of `number` (all bits turned) for one that was started and has not
@@ -21,6 +26,7 @@
  */
 #define VIRTAX_STILL_ROOM (128UL << 10)
 #define VIRTAX_STILL_TABLE 4096
+#define VIRTAX_STILL_STAND (96UL << 10)
 #define VIRTAX_STILL_MAGIC 0x314c4c4954535856ULL /* "VXSTILL1" */
 
 #define VIRTAX_STILL_WATCHES 1
