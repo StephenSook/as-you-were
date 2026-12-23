@@ -36,6 +36,9 @@
 #                                     it counts neither for nor against anything
 #   server.sh ssh <n> [command]       as root; standard input and exit code go through. vx is ready to use there
 #   server.sh show <n>                address, process, console file, versions: one name=value per line
+#   server.sh session <n> <command...>   runs the command, and until it ends nobody else can start, change, crash, stop or
+#                                     delete this server
+#   server.sh there <n>               which parts of a server with virtax as published are here: base <path>, virtax, installed
 #   server.sh down <n> [--hard]       shut it down, with --hard pull the plug. The disk stays.
 #   server.sh forget <n>              the same, and the disk goes too
 #
@@ -113,7 +116,8 @@ PY
 login() { # login <seconds to wait for an answer> [command]
   local wait=$1
   shift
-  ssh -i "$state/key" -o BatchMode=yes -o ConnectTimeout="$wait" -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+  # shellcheck disable=SC2086 # two words, or none
+  ${limit:+timeout $limit} ssh -i "$state/key" -o BatchMode=yes -o ConnectTimeout="$wait" -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
     -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes \
     -o IdentitiesOnly=yes -o LogLevel=ERROR "root@$address" "$@"
 }
@@ -123,15 +127,18 @@ faults() { # faults [--from <byte>]: bit 0x40 of a page fault's error code is an
   from=$(cat "$dir/begun" 2> /dev/null || echo 0)
   if [ $# -gt 0 ]; then [ "$1" = --from ] && [ $# = 2 ] || usage; from=$2; fi
   [ -f "$dir/console.txt" ] || die 'it never ran'
-  found=$(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r' |
-    grep -aE 'segfault at .* error [4-7c-f][0-9a-f] |control protection|Attempted to kill init! exitcode=0x0000008b') || return 0
+  # 1 is grep's word for: none. Whatever else goes wrong is no answer, and must not look like one.
+  found=$(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r' | {
+    grep -aE 'segfault at .* error [4-7c-f][0-9a-f] |control protection|Attempted to kill init! exitcode=0x0000008b' || [ $? = 1 ]
+  }) || die "its console could not be read: $dir/console.txt"
+  [ -n "$found" ] || return 0
   echo "$found"
   return 3
 }
 
 lost() { # lost <reason>: the end of a wait, with the reason behind it if the console knows one
   local found
-  found=$(faults) || die "INVALID, it died of shadow stack faults: $(head -1 <<< "$found")"
+  found=$(faults) || [ $? != 3 ] || die "INVALID, it died of shadow stack faults: $(head -1 <<< "$found")"
   die "$1, see $dir/console.txt"
 }
 
@@ -252,7 +259,7 @@ start() { # start <disk>
     -chardev "socket,id=console,path=$dir/console,server=on,wait=off,logfile=$dir/console.txt,logappend=on" -serial chardev:console \
     -drive "file=$1,if=virtio,discard=unmap" -drive "file=$dir/settings.img,if=virtio,format=raw,readonly=on" \
     -netdev "tap,id=outside,ifname=$name,script=no,downscript=no" -device "virtio-net-pci,netdev=outside,mac=$(mac 0)" \
-    -netdev user,id=internet -device "virtio-net-pci,netdev=internet,mac=$(mac 1)" $more_qemu 9>&-
+    -netdev user,id=internet -device "virtio-net-pci,netdev=internet,mac=$(mac 1)" $more_qemu 6>&- 9>&-
 }
 
 stopped() { # stopped <seconds>: did it end by itself in this time?
@@ -261,6 +268,48 @@ stopped() { # stopped <seconds>: did it end by itself in this time?
     [ "$SECONDS" -lt "$end" ] || return 1
     sleep 0.2
   done
+}
+
+hold() { # hold <seconds to wait>: whoever starts a server, changes it, stops it or deletes it has its lock, one at a time
+  exec 9> "$dir/lock"
+  flock -w "$1" 9 || die 'somebody else is starting or changing it right now: wait for that, or stop it'
+  # Between the two lines above the folder may have been deleted and made again. Then this is not its lock any more.
+  [ "$dir/lock" -ef /dev/fd/9 ] || die 'somebody else has just deleted it right now: try again'
+}
+
+in_use() {
+  local who
+  who=$(cat "$dir.session")
+  die "$name is in use (${who:-a command of server.sh}): wait until that ends, or stop it. Nothing was changed"
+}
+
+alone() { # nobody has this server for a whole session, or we are in that session
+  [ "${AYW_SESSION:-}" != "$dir" ] || return 0
+  [ -d "$state" ] || return 0
+  exec 6>> "$dir.session"
+  flock -n -s 6 || in_use
+}
+
+session() { # session <command...>
+  local code=0
+  [ $# -gt 0 ] || usage
+  own_folder "$state"
+  exec 6>> "$dir.session"
+  flock -n 6 || in_use
+  echo "process $$, since $(date -u +%T) UTC" > "$dir.session"
+  # Not handed on: a server that is started in here runs on after it, and would keep the lock.
+  AYW_SESSION=$dir "$@" 6>&- || code=$?
+  : > "$dir.session"
+  exit "$code"
+}
+
+pair() { # pair <file> <name>: a key with its public half. Both are whole when they get their names, the secret one last
+  [ "$(ssh-keygen -y -P '' -f "$1" 2> /dev/null | cut -d' ' -f1,2)" = "$(cut -d' ' -f1,2 "$1.pub" 2> /dev/null)" ] && [ -s "$1.pub" ] && return
+  rm -f -- "$1.new" "$1.new.pub"
+  ssh-keygen -q -t ed25519 -N '' -C "$2" -f "$1.new" < /dev/null
+  sync "$1.new" "$1.new.pub"
+  mv -f "$1.new.pub" "$1.pub"
+  mv -f "$1.new" "$1"
 }
 
 stop() { # stop [--hard]
@@ -340,7 +389,7 @@ INSIDE
 # The guest that the tests use. It is fetched while virtax is installed, so that a round needs no internet.
 guest=docker.io/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
-web='' unfinished=''
+web='' unfinished='' limit=''
 tidy() { # at every end: no web server is left, and no server that is not finished
   [ -z "$web" ] || kill "$web" 2> /dev/null || true
   [ -z "$unfinished" ] || stop --hard
@@ -355,7 +404,8 @@ run_inside() { # run_inside new|again <folder from image.sh, or none> [packages]
   fi
   # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
   script=$(sha256sum < "$here/../../virtax/release/install-vx.sh" | cut -d' ' -f1)
-  inside | login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest $script '${3:-}'" || lost 'the installation failed'
+  inside | limit=1200 login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest $script '${3:-}'" ||
+    { [ $? != 124 ] || lost 'the installation was not finished after 20 minutes'; lost 'the installation failed'; }
   if [ -n "$web" ]; then
     kill "$web"
     web=''
@@ -370,6 +420,8 @@ lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
   run_inside new "$1" "$2"
   login 5 'systemctl poweroff' 2> /dev/null || true
   stopped 60 || die 'it does not shut down after the installation'
+  # On the disk before it gets its name, or a power cut leaves a finished name without what belongs to it.
+  sync "$dir/new.qcow2"
   mv "$dir/new.qcow2" "$3"
   say "installed, after $((SECONDS - began)) s"
 }
@@ -377,6 +429,7 @@ lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
 renew() { # renew release|<folder with our build>
   local from
   [ $# = 1 ] || usage
+  [ ! -d "$dir" ] || hold 5
   running || die 'it does not run'
   [[ $(cat "$dir/disk.from") == */installed-* ]] || die 'there is no virtax on it'
   from=$(bash "$here/image.sh" virtax "$1")
@@ -384,6 +437,19 @@ renew() { # renew release|<folder with our build>
   basename "$from" > "$dir/virtax"
   ready
   say "virtax-install up ended well, with $(basename "$from")"
+}
+
+installed() { # installed <kind and version> <hash of the base> [packages]
+  # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
+  echo "$dir/$1.$(printf '%s %s %s %s' "$2" "$guest" "${3:-}" "$(inside)" | sha256sum | cut -c1-12).qcow2"
+}
+
+there() {
+  local have base
+  have=$(bash "$here/image.sh" there)
+  echo "$have"
+  base=$(sed -n 's/^base //p' <<< "$have")
+  [ -z "$base" ] || [ ! -f "$(installed installed-virtax-0.1.18 "$(cat "$base.sha256")")" ] || echo installed
 }
 
 up() {
@@ -421,18 +487,17 @@ up() {
 
   room
   own_folder "$state"
+  alone
   own_folder "$dir"
-  exec 9> "$dir/lock"
-  flock -n 9 || die 'somebody else is starting it right now'
+  hold 0
+  ! running || die 'somebody else has started it right now'
   # Several servers may start at once in a new folder: one of them makes the key, or ssh-keygen asks and waits for ever.
   exec 7< "$state"
   flock 7
-  [ -f "$state/key" ] || ssh-keygen -q -t ed25519 -N '' -C ayw -f "$state/key" < /dev/null
+  pair "$state/key" ayw
   exec 7<&-
-  if [ ! -f "$dir/known_hosts" ]; then
-    ssh-keygen -q -t ed25519 -N '' -C "$name" -f "$dir/ssh_host_ed25519_key"
-    printf '%s %s\n' "$address" "$(cut -d' ' -f1,2 "$dir/ssh_host_ed25519_key.pub")" > "$dir/known_hosts"
-  fi
+  pair "$dir/ssh_host_ed25519_key" "$name"
+  printf '%s %s\n' "$address" "$(cut -d' ' -f1,2 "$dir/ssh_host_ed25519_key.pub")" > "$dir/known_hosts"
   base=$(bash "$here/image.sh" base)
   below=$base
   # A disk only fits the very bytes that it was laid over. The same recipe made again gives other bytes.
@@ -445,8 +510,7 @@ up() {
     id=$(basename "$from") kind=installed
   fi
   if [ "$from$add" != none ]; then
-    # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
-    below=$dir/$kind-$id.$(printf '%s %s %s %s' "$made" "$guest" "$add" "$(inside)" | sha256sum | cut -c1-12).qcow2
+    below=$(installed "$kind-$id" "$made" "$add")
   fi
   if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
     die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
@@ -495,7 +559,7 @@ crash() {
   case $by in
     # The login never ends in order: its server is gone. So it is cut after two seconds.
     sysrq) timeout 2 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
-      "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null & ;;
+      "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & ;;
     nmi) qmp inject-nmi ;;
     *) usage ;;
   esac
@@ -545,8 +609,11 @@ show() {
   echo "disk_from=$(basename "$(cat "$dir/disk.from" 2> /dev/null || echo none)" .qcow2)"
 }
 
+case $what in virtax | crash | down | forget) alone ;; esac
 case $what in
   up) up "$@" ;;
+  session) session "$@" ;;
+  there) there ;;
   virtax) renew "$@" ;;
   crash) crash "$@" ;;
   wait) ready ;;
@@ -554,8 +621,12 @@ case $what in
   faults) faults "$@" ;;
   ssh) login 5 "$@" ;;
   show) show ;;
-  down) stop "$@" ;;
+  down)
+    [ ! -d "$dir" ] || hold 5
+    stop "$@"
+    ;;
   forget)
+    [ ! -d "$dir" ] || hold 5
     stop --hard
     [ ! -d "$dir" ] || rm -r -- "$dir"
     ;;
