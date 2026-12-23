@@ -39,7 +39,7 @@ want() { # want <0|1> <text that must be in the output, or -> <name> <command...
   shift 3
   out=$("$@" 2>&1) || rc=$?
   ran=$((ran + 1))
-  if [ "$code" = 0 ] && [ "$rc" = 0 ]; then
+  if [ "$code" = 0 ] && [ "$rc" = 0 ] && { [ "$text" = - ] || grep -qF -- "$text" <<< "$out"; }; then
     echo "ok   $name"
   elif [ "$code" = 1 ] && [ "$rc" = 1 ] && grep -qF -- "$text" <<< "$out"; then
     echo "ok   $name"
@@ -622,7 +622,7 @@ tools_group() { # a download from one of several places, without the network
   sum=$(sha256sum "$d/right" | cut -d' ' -f1)
   # shellcheck disable=SC2016 # the inner shell expands these
   local any=(bash -c '. "$1"; shift; fetch_any "$@"' - "$here/fetch.sh" "$sum" "$d/got")
-  want 0 'not from' 'tools: a missing place and a wrong file are passed over' \
+  want 0 "not from file://$d/wrong" 'tools: a missing place and a wrong file are passed over' \
     "${any[@]}" "file://$d/none" "file://$d/wrong" "file://$d/right"
   want 0 - 'tools: and the file taken is the right one' cmp "$d/got" "$d/right"
   rm "$d/got"
@@ -640,6 +640,7 @@ held = []
 while True:
     c, _ = s.accept()
     c.recv(4096)
+    open(sys.argv[1] + '.asked', 'w').write('asked')
     c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nstart')
     held.append(c)
 PY
@@ -649,8 +650,9 @@ PY
     sleep 0.1
   done
   port=$(cat "$work/port")
-  want 0 'not from http' 'tools: a stalled transfer is given up and the next place asked' \
+  want 0 "not from http://127.0.0.1:$port/file" 'tools: a stalled transfer is given up and the next place asked' \
     env AYW_STALL_SECONDS=2 timeout 60 "${any[@]}" "http://127.0.0.1:$port/file" "file://$d/right"
+  want 0 - 'tools: and that place was really asked' test -s "$work/port.asked"
   kill "$server"
 }
 
@@ -668,7 +670,7 @@ case $group in
     suite_group
     ;;
   tools)
-    planned=5
+    planned=6
     tools_group
     ;;
   headers)
