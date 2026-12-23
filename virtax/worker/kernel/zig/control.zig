@@ -292,6 +292,7 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
     if (command == abi.control.written) return writtenPages(@ptrCast(@alignCast(argument)));
     if (command == abi.control.holds) return holdsLayer(@ptrCast(@alignCast(argument)));
     if (command == abi.control.regions) return listRegions(@ptrCast(@alignCast(argument)));
+    if (command == abi.control.refused) return Keep.listRefused(@ptrCast(@alignCast(argument)));
     kernel.lock.hold();
     const answer = switch (command) {
         abi.control.import => importLayer(@ptrCast(@alignCast(argument))),

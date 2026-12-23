@@ -197,6 +197,28 @@ pub const Regions = extern struct {
     total: u64,
 };
 
+/// Why a region of a kernel that crashed was not made again.
+pub const Why = enum(u32) {
+    /// A page of one of its layers is there, and which one it is, is not known.
+    lost_page = 1,
+    /// What the tables say of it, or of one of its layers, is damaged.
+    damaged = 2,
+    /// One of its layers is not there.
+    no_layer = 3,
+    _,
+};
+
+/// One region that a kernel that crashed had and that was not made again: no
+/// names where the tables no longer say them.
+pub const Refused = extern struct {
+    region: Name,
+    own: Name,
+    memory: Name,
+    size: u64,
+    why: Why,
+    reserved: u32,
+};
+
 /// The kept region: its bytes, those of the pages it can give out now, the
 /// layers and regions whose pages come from it, and the bytes of all the
 /// pages it gives out: the memory for machines, which the kernel's own count
@@ -260,6 +282,8 @@ pub const control = struct {
     pub const write = readWrite(15, Write);
     pub const regions = readWrite(16, Regions);
     pub const keep_status = readWrite(17, KeepStatus);
+    /// Regions, with Refused for its entries.
+    pub const refused = readWrite(18, Regions);
 };
 
 pub const memory = struct {

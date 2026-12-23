@@ -5,39 +5,60 @@ use std::os::fd::AsRawFd;
 use virtax_host_module::{Control, CreateFailure, KeepStatus, PAGE, RegionName, Storage};
 use virtax_machine::Bytes;
 
+use crate::harm::{Kept, room_is_left};
 use crate::machine::{Machine, bytes, handed_in, layer, memory};
 
 /// One case: `made` makes what is there at the crash and gives back what must
-/// stay open until then; `found` looks at it afterwards and says what it saw.
+/// stay open until then; `before` does what must happen before the module of the
+/// next kernel is loaded; `found` looks at it afterwards and says what it saw.
 pub(crate) struct Case {
     pub(crate) name: &'static str,
     pub(crate) made: fn() -> Box<dyn Any>,
+    pub(crate) before: fn(),
     pub(crate) found: fn() -> String,
 }
 
 pub(crate) fn all() -> Vec<Case> {
-    vec![
+    let mut all = vec![
         Case {
             name: "held-past-the-module",
             made: held_past_the_module,
+            before: || {},
             found: held_past_the_module_found,
         },
         Case {
             name: "one-machine",
             made: one_machine,
+            before: || {},
             found: one_machine_found,
         },
         Case {
             name: "names",
             made: names,
+            before: || {},
             found: names_found,
+        },
+        Case {
+            name: "load",
+            made: load_again,
+            before: || Kept::open().write_room(),
+            found: used_as_it_must,
+        },
+        Case {
+            name: "unload",
+            made: unload_when_empty,
+            before: || Kept::open().write_room(),
+            found: used_as_it_must,
         },
         Case {
             name: "steps",
             made: crate::steps::made,
+            before: || {},
             found: crate::steps::found,
         },
-    ]
+    ];
+    all.extend(crate::harm::cases());
+    all
 }
 
 pub(crate) fn status(control: &Control) -> KeepStatus {
@@ -79,24 +100,29 @@ pub(crate) fn agrees() {
 }
 
 /// What became of the region the module was given.
-fn state() -> String {
+pub(crate) fn state() -> String {
     std::fs::read_to_string(parameter("keep_state"))
         .expect("the host module is loaded")
         .trim()
         .to_owned()
 }
 
-fn unload() {
+pub(crate) fn unload() {
     // SAFETY: a name that ends in a zero byte and no flags.
     let answer = unsafe { libc::syscall(libc::SYS_delete_module, c"virtax_host".as_ptr(), 0) };
     assert_eq!(answer, 0, "{}", std::io::Error::last_os_error());
 }
 
 /// Loads the module as try/crash loaded it before.
-fn load() {
+pub(crate) fn load() {
+    load_with("");
+}
+
+fn load_with(more: &str) {
     let module = std::fs::File::open("/virtax_host.ko").expect("try/crash put it there");
     let mut parameters = std::fs::read("/parameters").expect("try/crash put them there");
     parameters.retain(|byte| *byte != b'\n');
+    parameters.extend(more.as_bytes());
     parameters.push(0);
     // SAFETY: an open file and a text that ends in a zero byte.
     let answer = unsafe {
@@ -108,6 +134,52 @@ fn load() {
         )
     };
     assert_eq!(answer, 0, "{}", std::io::Error::last_os_error());
+}
+
+fn crash_at() -> String {
+    std::env::var("VIRTAX_CRASH_AT").expect("this case crashes at a step")
+}
+
+/// The kernel crashes as the module comes, on either side of the write that
+/// says that the region is in use.
+fn load_again() -> Box<dyn Any> {
+    unload();
+    load_with(&format!(" crash_at={}", crash_at()));
+    panic!("the module passed {} and did not crash", crash_at());
+}
+
+/// The kernel crashes as the module goes, on either side of the write that
+/// says that the region is not in use any more.
+fn unload_when_empty() -> Box<dyn Any> {
+    let machine = Machine::made(&control(), "gone", HELD, &[]);
+    for index in 0..HELD {
+        machine.write(index, "gone", 1);
+    }
+    machine.gone(&control());
+    armed();
+    unload();
+    panic!("the module passed {} and did not crash", crash_at());
+}
+
+fn used_as_it_must() -> String {
+    let step = crash_at();
+    let in_use = match step.as_str() {
+        "in-use:1" | "before-no-use:1" => true,
+        "before-use:1" | "not-in-use:1" => false,
+        other => panic!("nothing is known of a crash at {other}"),
+    };
+    let status = status(&control());
+    assert_eq!(status.found, in_use);
+    assert_eq!((status.layers, status.regions), (0, 0));
+    assert_eq!(status.free, status.pages);
+    agrees();
+    room_is_left();
+    let said = if in_use {
+        "in use, with nothing in it"
+    } else {
+        "not in use"
+    };
+    format!("the region {said}")
 }
 
 const HELD: u64 = 64;

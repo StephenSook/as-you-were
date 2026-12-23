@@ -1,3 +1,4 @@
+const std = @import("std");
 const abi = @import("abi.zig");
 const kernel = @import("kernel.zig");
 const names = @import("names.zig");
@@ -34,6 +35,27 @@ pub fn status(argument: *abi.KeepStatus) c_int {
     return 0;
 }
 
+/// The regions that were not made again. Written before the module's devices
+/// are there and not changed after that.
+var refused: ?[*]abi.Refused = null;
+var refused_count: u32 = 0;
+
+/// Tells them as `listRegions` does those that are there.
+pub fn listRefused(argument: *abi.Regions) c_int {
+    const from = @min(argument.from, refused_count);
+    const count = @min(argument.capacity, refused_count - from);
+    if (count != 0 and kernel.heap.copyToUser(argument.entries, refused.? + from, count * @sizeOf(abi.Refused)) != 0) return -kernel.E.FAULT;
+    argument.count = count;
+    argument.total = refused_count;
+    return 0;
+}
+
+pub fn forgetRefused() void {
+    if (refused) |made| kernel.heap.free(@ptrCast(made));
+    refused = null;
+    refused_count = 0;
+}
+
 /// The layers and regions of the kernel that crashed, made again from the
 /// kept region's tables and its pages' notes. A region whose layers are not
 /// all there with every page they had is not made: a machine never gets
@@ -41,9 +63,10 @@ pub fn status(argument: *abi.KeepStatus) c_int {
 const Finding = struct {
     /// By number, null where there is none that can be used.
     layers: [*]?*Layer,
+    /// By number too, why there is none.
+    why: [*]abi.Why,
     regions: u32 = 0,
     pages: u64 = 0,
-    refused: u32 = 0,
 
     /// The entries, but for the numbers of merged layers' parts.
     fn makeLayers(finding: *Finding) error{OutOfMemory}!void {
@@ -51,11 +74,12 @@ const Finding = struct {
             const number: u32 = @intCast(at);
             var damaged = false;
             const entry = tables.readLayer(number, &damaged);
+            finding.why[number] = if (damaged) .damaged else .no_layer;
             if (damaged) table.wipe(table.layers, number);
             const found = entry orelse continue;
             if (!table.again(table.layers, number)) return error.OutOfMemory;
             if (kernel.keep.lost(number)) {
-                table.put(table.layers, number);
+                finding.why[number] = .lost_page;
                 continue;
             }
             const is: abi.Is = if (found.provided != 0) .provided else if (found.slot.state == .tied) .own else .shared;
@@ -99,6 +123,7 @@ const Finding = struct {
             layer.parts = kernel.heap.many(u32, tables.most_parts) orelse return error.OutOfMemory;
             for (entry.part[0..entry.parts]) |of| {
                 const part = (if (of < tables.most_layers) finding.layers[of] else null) orelse {
+                    finding.why[number] = if (of < tables.most_layers) finding.why[of] else .damaged;
                     finding.layers[number] = null;
                     layer.unlistLater();
                     break;
@@ -116,14 +141,14 @@ const Finding = struct {
             const entry = tables.readRegion(number, &damaged);
             if (damaged) {
                 table.wipe(table.regions, number);
-                finding.refused += 1;
+                try refuse(null, .damaged);
             }
             const found = entry orelse continue;
             if (!table.again(table.regions, number)) return error.OutOfMemory;
             const made = finding.makeRegion(found, number) catch |failure| {
+                if (failure == error.Lost) try refuse(found, finding.whyLost(found));
                 table.put(table.regions, number);
                 if (failure == error.OutOfMemory) return error.OutOfMemory;
-                finding.refused += 1;
                 continue;
             };
             finding.regions += 1;
@@ -135,6 +160,43 @@ const Finding = struct {
                 tables.writeLayer(layer, .listed);
             }
         }
+    }
+
+    fn refuse(entry: ?*const tables.RegionEntry, why: abi.Why) error{OutOfMemory}!void {
+        if (refused == null) refused = kernel.heap.many(abi.Refused, tables.most_regions) orelse return error.OutOfMemory;
+        const told = &refused.?[refused_count];
+        @memset(std.mem.asBytes(told), 0);
+        told.why = why;
+        if (entry) |found| {
+            told.region = found.name;
+            told.memory = found.memory;
+            told.size = found.pages * kernel.page_size;
+            var damaged = false;
+            const own = found.chain[found.depth - 1];
+            if (own < tables.most_layers) {
+                if (tables.readLayer(own, &damaged)) |layer| told.own = layer.name;
+            }
+        }
+        refused_count += 1;
+        kernel.keep.sayRefused(&told.region, &told.own, @backingInt(why));
+    }
+
+    /// The numbers of the layers that lost a page are free again: their
+    /// entries go, so that no later kernel takes them for whole.
+    fn dropLost(finding: *Finding) void {
+        for (1..tables.most_layers) |at| {
+            const number: u32 = @intCast(at);
+            var damaged = false;
+            if (finding.layers[number] == null and kernel.keep.lost(number) and tables.readLayer(number, &damaged) != null) table.put(table.layers, number);
+        }
+    }
+
+    fn whyLost(finding: *const Finding, entry: *const tables.RegionEntry) abi.Why {
+        for (entry.chain[0..entry.depth]) |of| {
+            if (of >= tables.most_layers) return .damaged;
+            if (finding.layers[of] == null) return finding.why[of];
+        }
+        return .damaged;
     }
 
     fn makeRegion(finding: *Finding, entry: *const tables.RegionEntry, number: u32) error{ OutOfMemory, Lost }!*Region {
@@ -176,9 +238,12 @@ const Finding = struct {
 
 /// Before the module's devices are there: nothing else runs. False when there
 /// is too little memory; what was made until then stays for `virtax_host_forget`.
-export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refused: *u32) callconv(.c) bool {
-    var finding: Finding = .{ .layers = kernel.heap.many(?*Layer, tables.most_layers) orelse return false };
-    defer kernel.heap.free(@ptrCast(finding.layers));
+export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refusals: *u32) callconv(.c) bool {
+    const made = kernel.heap.many(?*Layer, tables.most_layers) orelse return false;
+    defer kernel.heap.free(@ptrCast(made));
+    const why = kernel.heap.many(abi.Why, tables.most_layers) orelse return false;
+    defer kernel.heap.free(@ptrCast(why));
+    var finding: Finding = .{ .layers = made, .why = why };
     kernel.lock.hold();
     names.made = table.named();
     const found = found: {
@@ -186,6 +251,7 @@ export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refused: *u
         finding.takePages() catch break :found false;
         finding.makeUnions() catch break :found false;
         finding.makeRegions() catch break :found false;
+        finding.dropLost();
         finding.dropLoose();
         break :found true;
     };
@@ -198,6 +264,6 @@ export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refused: *u
     layers.* = count;
     regions.* = finding.regions;
     pages.* = finding.pages;
-    refused.* = finding.refused;
+    refusals.* = refused_count;
     return found;
 }

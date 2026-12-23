@@ -8,7 +8,8 @@ set -euo pipefail
 # it.
 #
 # VIRTAX_TRY_KEEP_MIB is the region's size (1024), VIRTAX_TRY_AT_ONCE how many
-# VMs run at the same time (1), VIRTAX_TRY_KEXEC the kexec program.
+# VMs run at the same time (1), VIRTAX_TRY_KEXEC the kexec program,
+# VIRTAX_TRY_WAIT a command that each VM waits for, on a machine that others use.
 #
 # CASE@STEP crashes the kernel at that step of the module's (its test hook
 # crash_at: NUMBER or NAME:NUMBER), CASE@A-B at each from A to B, one VM each.
@@ -59,6 +60,9 @@ mount -t devtmpfs dev /dev
 word() { tr ' ' '\n' </proc/cmdline | sed -n "s/^$1=//p"; }
 part=made
 grep -q after_the_crash /proc/cmdline && part=found
+if [ "$part" = found ]; then
+    VIRTAX_CRASH_CASE=$(word virtax_case) /crash-test --ignored --nocapture --exact before || echo "virtax-try: a failure: before"
+fi
 insmod /virtax_host.ko $(cat /parameters)
 echo "virtax-try: $part: the kept region: $(cat /sys/module/virtax_host/parameters/keep_state)"
 if [ "$part" = made ]; then
@@ -91,6 +95,7 @@ echo "virtax-try: the module, built with its test hooks, is sha256 $(sha256sum "
 one() {
     local case=${1%@*} at="" log=$logs/${1//[@:]/-}.log
     [ "$case" = "$1" ] || at=" virtax_crash_at=${1#*@}"
+    [ -z "${VIRTAX_TRY_WAIT:-}" ] || $VIRTAX_TRY_WAIT
     timeout 600 $as_root qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m "$((3072 + keep))" -nodefaults -display none -serial stdio -no-reboot \
         -kernel "$tree/vmlinuz" -initrd "$scratch/initramfs" \
         -append "console=ttyS0 rdinit=/init panic=-1 quiet crashkernel=512M memmap=128M\$0xb8000000 $region virtax_case=$case$at" </dev/null 2>&1 |

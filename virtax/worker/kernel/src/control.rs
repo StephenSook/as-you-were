@@ -547,6 +547,69 @@ impl Control {
             pages: Bytes(argument.pages),
         })
     }
+
+    /// The regions that a kernel that crashed had and that this one did not
+    /// make again, and why: each region that was there before the crash is
+    /// among these or among [`Control::regions`]. They stay listed until the
+    /// module goes.
+    pub fn refused(&self) -> io::Result<Vec<Refused>> {
+        const AT_ONCE: usize = 64;
+        let mut entries: Vec<abi::Refused> = std::iter::repeat_with(|| *abi::Refused::zeroed())
+            .take(AT_ONCE)
+            .collect();
+        let mut all = Vec::new();
+        loop {
+            let mut argument = abi::Regions::zeroed();
+            argument.entries = entries.as_mut_ptr().addr() as u64;
+            argument.capacity = AT_ONCE as u64;
+            argument.from = all.len() as u64;
+            // SAFETY: the argument is the struct this ioctl takes and points at entries, which has room for capacity entries; both live through the call.
+            unsafe { abi::refused(self.0.as_raw_fd(), &mut *argument) }?;
+            let count = usize::try_from(argument.count).map_err(|_| io::ErrorKind::InvalidData)?;
+            for entry in entries.iter().take(count.min(AT_ONCE)) {
+                let named = |name| {
+                    let name = decoded(name);
+                    (!name.is_empty()).then_some(name)
+                };
+                all.push(Refused {
+                    region: named(&entry.region).map(RegionName),
+                    own: named(&entry.own).map(MemoryLayerName),
+                    memory: named(&entry.memory).map(MemoryName),
+                    size: Bytes(entry.size),
+                    why: match entry.why {
+                        abi::LOST_PAGE => RefusedFor::LostPage,
+                        abi::DAMAGED => RefusedFor::Damaged,
+                        abi::NO_LAYER => RefusedFor::NoLayer,
+                        other => return Err(unknown(other)),
+                    },
+                });
+            }
+            if count == 0 || all.len() as u64 >= argument.total {
+                return Ok(all);
+            }
+        }
+    }
+}
+
+/// One region of a kernel that crashed that was not made again. It has no
+/// names where what the kept region says of it is damaged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refused {
+    pub region: Option<RegionName>,
+    pub own: Option<MemoryLayerName>,
+    pub memory: Option<MemoryName>,
+    pub size: Bytes,
+    pub why: RefusedFor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusedFor {
+    /// A page of one of its layers is there, and which one it is, is not known.
+    LostPage,
+    /// What the kept region says of it, or of one of its layers, is damaged.
+    Damaged,
+    /// One of its layers is not there.
+    NoLayer,
 }
 
 /// The kept region: whether there is one, its bytes, those of the pages it

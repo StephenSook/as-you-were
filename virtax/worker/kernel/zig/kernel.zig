@@ -202,6 +202,8 @@ pub const keep = struct {
     pub const free = virtax_keep_free;
     pub const had = virtax_keep_had;
     pub const lost = virtax_keep_lost;
+    extern fn virtax_keep_say_refused(region: [*]const u8, own: [*]const u8, why: u32) void;
+    pub const sayRefused = virtax_keep_say_refused;
 
     /// The region's tables (c/tables.c): what `zig/tables.zig` writes there
     /// and who has which number.

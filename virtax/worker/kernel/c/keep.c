@@ -515,11 +515,27 @@ static bool virtax_keep_lose(u64 note)
 }
 
 /*
+ * Whether the page's note and its struct page say what they can say wherever
+ * the kernel stopped. One that layers have says twice whose it is, and each of
+ * them holds it beside the region. One that none has has no note, or that of
+ * the layer that it was just being given to or taken from.
+ */
+static bool virtax_keep_agrees(struct page *page, u64 note)
+{
+	long count = atomic_long_read(virtax_keep_count(page));
+	u32 layer = note >> VIRTAX_KEEP_INDEX_BITS;
+
+	if (count < 0 || page_ref_count(page) < 1 + count)
+		return false;
+	return note ? note == page_private(page) && layer && layer < VIRTAX_KEEP_LAYERS : !count;
+}
+
+/*
  * What the kernel that crashed knew of each page, read before this one makes
  * its own struct pages in the same place: the pages that no layer has are
- * idle, all others are left for virtax_keep_had. A page that a layer has
- * says twice whose it is, and where the two differ it is lost: its layer, and
- * the one that it says now, are not to be trusted.
+ * idle, all others are left for virtax_keep_had. Where a page's two do not
+ * agree it is lost: neither its layer nor the one that it says now is to be
+ * trusted, and where it names none, no layer is.
  */
 static const char *virtax_keep_read(const struct virtax_keep_head *head)
 {
@@ -537,22 +553,22 @@ static const char *virtax_keep_read(const struct virtax_keep_head *head)
 	bitmap_zero(virtax_keep_lost_of, VIRTAX_KEEP_LAYERS);
 	for (at = PHYS_PFN(head->pages); at < count; at++) {
 		u64 note = notes[at], again = page_private(pages + at);
-		bool one, other;
+		long had = atomic_long_read(virtax_keep_count(pages + at));
+		bool agrees = virtax_keep_agrees(pages + at, note), one, other;
 
 		if (!(at % SZ_64K))
 			cond_resched();
-		if (!atomic_long_read(virtax_keep_count(pages + at))) {
-			__set_bit(at, keep.idle);
+		if (agrees && had)
 			continue;
-		}
-		if (note == again && note >> VIRTAX_KEEP_INDEX_BITS && note >> VIRTAX_KEEP_INDEX_BITS < VIRTAX_KEEP_LAYERS)
+		__set_bit(at, keep.idle);
+		if (agrees)
 			continue;
 		if (!lost++)
-			pr_err("virtax_host: page %lu of the kept region is lost: its note is %#llx, its struct page says %#llx\n",
-			       at, note, again);
-		__set_bit(at, keep.idle);
+			pr_err("virtax_host: page %lu of the kept region is lost: its note is %#llx, its struct page says %#llx, %ld layers and %d references\n",
+			       at, note, again, had, page_ref_count(pages + at));
 		one = virtax_keep_lose(note);
-		other = virtax_keep_lose(again);
+		/* What an idle page was before is in its struct page still, and says nothing. */
+		other = had && virtax_keep_lose(again);
 		named &= one || other;
 	}
 	if (lost)
@@ -705,6 +721,16 @@ struct page *virtax_keep_had(u64 *at, u32 *layer, u64 *index)
 bool virtax_keep_lost(u32 layer)
 {
 	return test_bit(layer, virtax_keep_lost_of);
+}
+
+/* Which region is not made again: its machine is gone, and whoever looks for it finds this. */
+void virtax_keep_say_refused(const char *region, const char *own, u32 why)
+{
+	static const char *const said[] = { "", "a page of it is lost", "what the tables say of it is damaged",
+					    "a layer of it is not there" };
+
+	pr_err("virtax_host: %.64s with the layer %.64s is not made again: %s\n", *region ? region : "a region without a name",
+	       *own ? own : "(none is known)", why < ARRAY_SIZE(said) ? said[why] : "");
 }
 
 /* Makes the layers and regions again that the kernel that crashed had; false when there is not enough memory for them. */
@@ -1021,6 +1047,10 @@ struct page *virtax_keep_had(u64 *at, u32 *layer, u64 *index)
 bool virtax_keep_lost(u32 layer)
 {
 	return false;
+}
+
+void virtax_keep_say_refused(const char *region, const char *own, u32 why)
+{
 }
 
 void *virtax_keep_room(u64 *size)

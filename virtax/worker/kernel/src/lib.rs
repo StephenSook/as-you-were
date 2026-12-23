@@ -13,7 +13,7 @@ use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::Path;
 
-pub use control::{Control, Held, KeepStatus, Keeping, Listed, Told};
+pub use control::{Control, Held, KeepStatus, Keeping, Listed, Refused, RefusedFor, Told};
 pub use failures::{
     CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, KeepFull, LayerExists,
     LayerInUse, LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchMemory, NoSuchRegion,
@@ -217,6 +217,10 @@ mod tests {
                 "keep status",
                 nix::request_code_readwrite!(b'x', 17, size_of::<abi::KeepStatus>()),
             ),
+            (
+                "refused",
+                nix::request_code_readwrite!(b'x', 18, size_of::<abi::Regions>()),
+            ),
         ];
         let missing: Vec<_> = commands
             .iter()
@@ -255,6 +259,7 @@ mod tests {
         assert_eq!(size_of::<abi::PutAway>(), 4096 + 32);
         assert_eq!(size_of::<abi::Held>(), 40);
         assert_eq!(size_of::<abi::KeepStatus>(), 48);
+        assert_eq!(size_of::<abi::Refused>(), 3 * 64 + 16);
         assert_eq!(size_of::<abi::Open>(), 64 + 16);
         assert_eq!(size_of::<abi::Runs>(), 24);
     }

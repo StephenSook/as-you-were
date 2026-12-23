@@ -245,6 +245,20 @@ pub struct Regions {
 }
 
 #[repr(C)]
+pub struct Refused {
+    pub region: Name,
+    pub own: Name,
+    pub memory: Name,
+    pub size: u64,
+    pub why: u32,
+    pub reserved: u32,
+}
+
+pub const LOST_PAGE: u32 = 1;
+pub const DAMAGED: u32 = 2;
+pub const NO_LAYER: u32 = 3;
+
+#[repr(C)]
 pub struct Take {
     pub memory: Name,
     pub size: u64,
@@ -272,6 +286,7 @@ nix::ioctl_readwrite!(read, b'x', 14, Read);
 nix::ioctl_readwrite!(write, b'x', 15, Write);
 nix::ioctl_readwrite!(regions, b'x', 16, Regions);
 nix::ioctl_readwrite!(keep_status, b'x', 17, KeepStatus);
+nix::ioctl_readwrite!(refused, b'x', 18, Regions);
 nix::ioctl_readwrite!(take, b'x', 1, Take);
 nix::ioctl_readwrite!(release, b'x', 2, Release);
 nix::ioctl_none!(seal, b'x', 3);
@@ -298,5 +313,5 @@ macro_rules! plain {
 
 plain!(
     Import, Create, Export, Map, Freeze, Merge, Read, Write, Written, Receive, Holds, Remove,
-    Forget, PutAway, Held, KeepStatus, Open, Runs, Take, Listed, Regions
+    Forget, PutAway, Held, KeepStatus, Open, Runs, Take, Listed, Regions, Refused
 );

@@ -158,6 +158,7 @@ void virtax_keep_close(u32 table, u32 number);
 const void *virtax_keep_entry(u32 table, u32 number, bool *damaged);
 void virtax_keep_wipe(u32 table, u32 number);
 u64 virtax_keep_named(void);
+void virtax_keep_say_refused(const char *region, const char *own, u32 why);
 bool virtax_keep_find(u32 *layers, u32 *regions, u64 *pages, u32 *refused);
 
 int virtax_pages_init(void);
