@@ -201,6 +201,26 @@ impl Record {
             .any(|name| matches!(layer, AnyLayer::Disk(layer) if layer == name))
     }
 
+    /// What of this disk, served as this record says since a crash, the
+    /// cluster `says` is not its own. A place that is not can be granted to
+    /// another disk. It has not heard of the last freeze here, if one `froze`.
+    fn at_odds(&self, says: &Self) -> Option<String> {
+        let lacks = |layer: &&LayerName| !says.has(&AnyLayer::Disk((*layer).clone()));
+        if !self.froze
+            && let Some(layer) = self.layers().find(lacks)
+        {
+            return Some(format!(
+                "the cluster does not have layer {layer} of the disk"
+            ));
+        }
+        self.places.iter().find_map(|(place, usage)| {
+            let layer = layer_of(usage)?;
+            let known = says.has(layer) && says.places.get(place).and_then(layer_of) != Some(layer);
+            let (pool, at) = place;
+            known.then(|| format!("the cluster does not have place {pool}:{at} as one of {layer}"))
+        })
+    }
+
     /// Answers whether the record is another now.
     fn apply(&mut self, change: &Change) -> bool {
         if !self.has(change.layer()) {
@@ -1231,15 +1251,18 @@ impl Keep {
                 other.void |= other.of == *volume;
             }
         }
-        // Nothing is opened by the answer before this one, also when this one
-        // cannot be kept.
-        records.asked.remove(volume);
-        self.word(records, volume, word)?;
-        if let Ok((found, segments)) = answer {
+        let said = answer.as_ref().ok().map(|(found, segments)| {
             let mut record = Record::of(found.clone(), segments.clone());
             for change in &question.since {
                 record.apply(change);
             }
+            record
+        });
+        // Nothing is opened by the answer before this one, also when this one
+        // cannot be kept.
+        records.asked.remove(volume);
+        self.word(records, volume, said.as_ref())?;
+        if let Some(record) = said {
             records.asked.insert(volume.clone(), record);
         }
         Ok(true)
@@ -1254,8 +1277,9 @@ impl Keep {
         &self,
         records: &mut Records,
         volume: &VolumeName,
-        answer: Option<&Volume>,
+        said: Option<&Record>,
     ) -> io::Result<()> {
+        let answer = said.map(|said| &said.volume);
         let held = match self.held(records, volume) {
             Ok(held) => held,
             Err(EngineError::Io { source, .. }) => return Err(source),
@@ -1276,6 +1300,12 @@ impl Keep {
         }
         let why = match (answer, on) {
             (Some(answer), Some(on)) if ours => {
+                if held.open
+                    && held.unsure
+                    && let Some(why) = said.and_then(|said| held.record.at_odds(said))
+                {
+                    return Err(io::Error::other(why));
+                }
                 if held.word.take().is_some() || held.stale {
                     held.record.volume.open = Some(on.clone());
                     self.settle(volume, held)?;
@@ -1473,7 +1503,7 @@ impl Cluster for Kept {
                 Ok(false) => {}
                 Err(error) => {
                     return Err(Asking::Unanswered(format!(
-                        "what it says cannot be kept: {error}"
+                        "its answer cannot be kept or used: {error}"
                     )));
                 }
             }

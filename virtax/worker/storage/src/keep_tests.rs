@@ -469,13 +469,70 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     let nobodys = asking(&second, Worker::with(answer, Vec::new()));
     nobodys.volume(&name()).unwrap();
     assert_eq!(waits(&second), [true, true]);
-    let ours = asking(&second, Worker::with(volume, Vec::new()));
+    let ours = asking(&second, Worker::with(volume, vec![held(1, "l1")]));
     ours.volume(&name()).unwrap();
     assert_eq!(waits(&second), [false, false]);
     assert_eq!(second.worker_is_back().unwrap(), []);
     // The next crash has it all again.
     let third = server.boots("c", Some("b"));
     assert_eq!(third.saved(&name()).unwrap().unwrap().1, [held(1, "l1")]);
+}
+
+/// A cluster that lost its last changes in the crash has places of the disk as
+/// free, and can grant them to another one.
+#[test]
+fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
+    let theirs = |at| Segment {
+        on: PoolName::from("other pool"),
+        ..held(at, "l1")
+    };
+    for (froze, frozen, live, places, agrees) in [
+        (false, &[][..], "l1", vec![], false),
+        (false, &[], "l1", vec![held(1, "l1")], false),
+        (false, &[], "l1", vec![held(1, "l1"), theirs(2)], false),
+        (false, &[], "l1", vec![held(1, "l1"), held(2, "l0")], false),
+        (false, &[], "l0", vec![held(1, "l1"), held(2, "l1")], false),
+        (false, &[], "l1", vec![held(1, "l1"), held(2, "l1")], true),
+        // It was granted while the crash came.
+        (
+            false,
+            &[],
+            "l1",
+            (1..4).map(|at| held(at, "l1")).collect(),
+            true,
+        ),
+        // The cluster froze it since.
+        (
+            false,
+            &["l1"],
+            "l2",
+            vec![sealed(1, "l1"), held(2, "l1")],
+            true,
+        ),
+        // This server froze it, and the cluster has not heard of it.
+        (true, &[], "l1", vec![held(1, "l1"), held(2, "l1")], true),
+        (true, &[], "l1", vec![held(1, "l1")], false),
+    ] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        let kept = opens(
+            &first,
+            Worker::with(volume(&[], "l1"), vec![held(1, "l1"), held(2, "l1")]),
+        );
+        if froze {
+            first.freezes(&name(), &"l2".into()).unwrap();
+            kept.segment(disk("l2")).unwrap();
+        }
+        let second = server.boots("b", Some("a"));
+        opens_as_kept(&second);
+        second.worker_is_back().unwrap();
+        let case = format!("{froze} {frozen:?} {live} {places:?}");
+        let asked = asking(&second, Worker::with(volume(frozen, live), places));
+        assert_eq!(asked.volume(&name()).is_ok(), agrees, "{case}");
+        assert_eq!(second.waits_for_word(&"l1".into()), !agrees, "{case}");
+        assert_eq!(second.unsure(&name()), !agrees, "{case}");
+        assert!(second.still_ours(&name()).is_ok(), "{case}");
+    }
 }
 
 /// Opens the disk as it was kept, as a vmm that goes on after a crash does.
