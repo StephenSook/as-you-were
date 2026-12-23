@@ -1,0 +1,81 @@
+"""Linux loopback runs the same shell and wire code as the virtax controls."""
+import json
+import os
+from pathlib import Path
+import selectors
+import subprocess
+import sys
+
+import pytest
+
+from witness import Witness, replay
+
+
+@pytest.fixture
+def service(tmp_path):
+    children = []
+
+    def start():
+        child = subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("work.py")), "0"],
+            cwd=tmp_path, stdout=subprocess.PIPE,
+            env={"PATH": os.environ["PATH"]},
+        )
+        children.append(child)
+        with selectors.DefaultSelector() as ready:
+            ready.register(child.stdout, selectors.EVENT_READ)
+            assert ready.select(5)
+        return f"localhost:{int(child.stdout.readline())}"
+
+    try:
+        yield start
+    finally:
+        for child in children:
+            child.terminate()
+            child.wait(timeout=5)
+
+
+@pytest.mark.parametrize("first", ["guest", "caller"])
+def test_identity(service, tmp_path, first, monkeypatch):
+    word = "a value with spaces and $()"
+    monkeypatch.setenv("TRY_WORD", word)
+    out = tmp_path / "live"
+    w = Witness.open(service(), out, first=first)
+    original = w.sock
+    before = w.before
+    w.mark("boundary", {})
+    continued = w.check()
+    assert continued["verdict"] == "PASS"
+    assert original is w.sock
+    for field in ("boot", "shell_hash", "ram_hash", "start_ticks", "disk"):
+        assert continued[field] == before[field]
+    assert continued["first_count"] == before["last_count"] + 1
+    messages = [json.loads(line) for line in (out / "caller.jsonl").read_text().splitlines()]
+    assert continued["chain"] == replay(messages)
+    assert all(word not in p.read_text() for p in out.iterdir())
+    assert messages[2]["sender"] == first
+
+
+def test_replacement(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "lost")
+    w.mark("boundary", {})
+    w.sock.close()
+    assert w.check()["verdict"] == "FAIL"
+
+
+def test_no_boundary(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "absent")
+    assert w.check()["verdict"] == "INCOMPLETE"
+
+def test_missing_caller(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "partial")
+    w.mark("boundary", {})
+    (w.path / "caller.jsonl").unlink()
+    assert w.check()["verdict"] == "INCOMPLETE"
+
+
+def test_wrong_challenge(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "wrong")
+    w.mark("boundary", {})
+    w.verifier = "0" * 64
+    assert w.check()["reason"] == "chain_or_challenge"
