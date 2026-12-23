@@ -1,0 +1,358 @@
+mod common;
+
+use common::{assets, start};
+use tokio::sync::mpsc;
+use tokio_stream::wrappers::ReceiverStream;
+use tonic::Code;
+use tonic::transport::Channel;
+use virtax_init_proto::init::init_client::InitClient;
+use virtax_init_proto::init::{
+    Chunk, ExecRequest, LogsRequest, NoSuchUser, Resize, Signal, Terminal, Typed, Written, exited,
+    typed, written,
+};
+
+#[derive(Debug, Default, PartialEq)]
+struct Seen {
+    output: String,
+    errors: String,
+    exited: Option<exited::Exited>,
+}
+
+fn me() -> String {
+    nix::unistd::getuid().to_string()
+}
+
+fn exec(command: &[&str]) -> ExecRequest {
+    ExecRequest {
+        command: command.iter().map(|word| (*word).to_owned()).collect(),
+        user: Some(me()),
+        ..ExecRequest::default()
+    }
+}
+
+fn typed(typed: typed::Typed) -> ExecRequest {
+    ExecRequest {
+        typed: Some(Typed { typed: Some(typed) }),
+        ..ExecRequest::default()
+    }
+}
+
+async fn run(
+    channel: Channel,
+    first: ExecRequest,
+    then: Vec<ExecRequest>,
+) -> Result<Seen, tonic::Status> {
+    let (send, receive) = mpsc::channel(16);
+    send.send(first).await.expect("the exec takes its request");
+    for request in then {
+        send.send(request)
+            .await
+            .expect("the exec takes what is typed");
+    }
+    let mut answers = InitClient::new(channel)
+        .exec(ReceiverStream::new(receive))
+        .await?
+        .into_inner();
+    let mut seen = Seen::default();
+    while let Some(Written {
+        written: Some(said),
+    }) = answers.message().await?
+    {
+        match said {
+            written::Written::Output(bytes) => seen.output += &String::from_utf8_lossy(&bytes),
+            written::Written::Errors(bytes) => seen.errors += &String::from_utf8_lossy(&bytes),
+            written::Written::Exited(exited) => seen.exited = exited.exited,
+            written::Written::Taken(_) => {}
+        }
+    }
+    drop(send);
+    Ok(seen)
+}
+
+#[tokio::test]
+async fn a_command_writes_its_output_and_errors_and_says_how_it_ended() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let seen = run(
+        channel,
+        exec(&["sh", "-c", "echo out; echo err >&2; exit 3"]),
+        vec![],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        seen,
+        Seen {
+            output: "out\n".into(),
+            errors: "err\n".into(),
+            exited: Some(exited::Exited::Code(3)),
+        }
+    );
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn what_is_typed_is_the_commands_input_until_the_end() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let seen = run(
+        channel,
+        exec(&["cat"]),
+        vec![
+            typed(typed::Typed::Chunk(Chunk {
+                bytes: b"typed in\n".to_vec(),
+            })),
+            typed(typed::Typed::End(true)),
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(seen.output, "typed in\n");
+    assert_eq!(seen.exited, Some(exited::Exited::Code(0)));
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn the_machines_and_the_execs_variables_reach_the_command() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let mut request = exec(&["sh", "-c", "echo $GREETING; pwd"]);
+    request.env = [("GREETING".to_owned(), "hello".to_owned())].into();
+    request.cwd = Some("/tmp".to_owned());
+    let seen = run(channel, request, vec![]).await.unwrap();
+    assert_eq!(seen.output, "hello\n/tmp\n");
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_terminal_carries_output_and_errors_together_and_takes_a_size() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let mut request = exec(&["sh", "-c", "sleep 0.3; stty size; echo err >&2"]);
+    request.terminal = Some(Terminal {
+        columns: 80,
+        rows: 24,
+    });
+    let seen = run(
+        channel,
+        request,
+        vec![typed(typed::Typed::Resize(Resize {
+            columns: 100,
+            rows: 30,
+        }))],
+    )
+    .await
+    .unwrap();
+    assert_eq!(seen.output.replace('\r', ""), "30 100\nerr\n");
+    assert_eq!(seen.errors, "");
+    assert_eq!(seen.exited, Some(exited::Exited::Code(0)));
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_signal_reaches_the_command() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let seen = run(
+        channel,
+        exec(&["sleep", "30"]),
+        vec![typed(typed::Typed::Signal(Signal::Term.into()))],
+    )
+    .await
+    .unwrap();
+    assert_eq!(seen.exited, Some(exited::Exited::Signal("term".into())));
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_command_that_outlives_its_timeout_is_killed() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let mut request = exec(&["sleep", "30"]);
+    request.timeout = Some(0.3);
+    let seen = run(channel, request, vec![]).await.unwrap();
+    assert_eq!(seen.exited, Some(exited::Exited::Signal("kill".into())));
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_command_that_cannot_start_ends_with_127() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let seen = run(channel, exec(&["/no/such/program"]), vec![])
+        .await
+        .unwrap();
+    assert!(seen.errors.starts_with("cannot run /no/such/program"));
+    assert_eq!(seen.exited, Some(exited::Exited::Code(127)));
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn an_unknown_user_is_no_such_user() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let mut request = exec(&["true"]);
+    request.user = Some("no-such-user-anywhere".to_owned());
+    let status = run(channel, request, vec![]).await.unwrap_err();
+    assert_eq!(status.code(), Code::InvalidArgument);
+    let detail: NoSuchUser =
+        virtax_program::failure_detail(&status, "virtax.init.NoSuchUser").unwrap();
+    assert_eq!(detail.user, "no-such-user-anywhere");
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_machine_whose_command_never_ran_has_no_logs() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let mut lines = InitClient::new(channel)
+        .logs(LogsRequest {
+            follow: Some(false),
+            tail: None,
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(lines.message().await.unwrap(), None);
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_quiet_command_whose_caller_goes_away_is_ended() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let place = tempfile::tempdir().unwrap();
+    let marker = place.path().join("pid");
+    let script = format!("echo $$ > {}; exec sleep 60", marker.display());
+    let (send, receive) = mpsc::channel(16);
+    send.send(exec(&["sh", "-c", &script])).await.unwrap();
+    let answers = InitClient::new(channel)
+        .exec(ReceiverStream::new(receive))
+        .await
+        .unwrap()
+        .into_inner();
+    let started = std::time::Instant::now();
+    let pid = loop {
+        if let Ok(text) = std::fs::read_to_string(&marker)
+            && let Ok(pid) = text.trim().parse::<i32>()
+        {
+            break pid;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "the command never started"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    };
+    drop(answers);
+    drop(send);
+    let gone = std::time::Instant::now();
+    while std::path::Path::new(&format!("/proc/{pid}")).exists()
+        && std::fs::read_to_string(format!("/proc/{pid}/stat"))
+            .is_ok_and(|stat| !stat.contains(") Z "))
+    {
+        assert!(
+            gone.elapsed() < std::time::Duration::from_secs(8),
+            "the command still runs after its caller went away"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    println!(
+        "the command ended {:?} after its caller went away",
+        gone.elapsed()
+    );
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_command_kept_runs_on_when_its_caller_goes_away() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let place = tempfile::tempdir().unwrap();
+    let marker = place.path().join("pid");
+    let script = format!(
+        "echo $$ > {}; while true; do echo tick; sleep 0.2; done",
+        marker.display()
+    );
+    let mut request = exec(&["sh", "-c", &script]);
+    request.keep = Some(true);
+    let (send, receive) = mpsc::channel(16);
+    send.send(request).await.unwrap();
+    let answers = InitClient::new(channel)
+        .exec(ReceiverStream::new(receive))
+        .await
+        .unwrap()
+        .into_inner();
+    let started = std::time::Instant::now();
+    let pid = loop {
+        if let Ok(text) = std::fs::read_to_string(&marker)
+            && let Ok(pid) = text.trim().parse::<i32>()
+        {
+            break pid;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "the command never started"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    };
+    drop(answers);
+    drop(send);
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    let alive = std::fs::read_to_string(format!("/proc/{pid}/stat"))
+        .is_ok_and(|stat| !stat.contains(") Z "));
+    assert!(
+        alive,
+        "a command said to be kept was ended when its caller went away"
+    );
+    // SAFETY: kill takes plain numbers; the pid is the test's own child's.
+    unsafe { libc::kill(pid, libc::SIGKILL) };
+    assert!(running.stop().await.success());
+}
+
+#[tokio::test]
+async fn a_command_kept_with_a_terminal_reads_on_when_its_caller_goes_away() {
+    let assets = assets();
+    let (running, channel) = start(&assets).await;
+    let place = tempfile::tempdir().unwrap();
+    let marker = place.path().join("pid");
+    let script = format!("echo $$ > {}; exec cat", marker.display());
+    let mut request = exec(&["sh", "-c", &script]);
+    request.keep = Some(true);
+    request.terminal = Some(Terminal {
+        columns: 80,
+        rows: 24,
+    });
+    let (send, receive) = mpsc::channel(16);
+    send.send(request).await.unwrap();
+    let answers = InitClient::new(channel)
+        .exec(ReceiverStream::new(receive))
+        .await
+        .unwrap()
+        .into_inner();
+    let started = std::time::Instant::now();
+    let pid = loop {
+        if let Ok(text) = std::fs::read_to_string(&marker)
+            && let Ok(pid) = text.trim().parse::<i32>()
+        {
+            break pid;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "the command never started"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    };
+    drop(answers);
+    drop(send);
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    let alive = std::fs::read_to_string(format!("/proc/{pid}/stat"))
+        .is_ok_and(|stat| !stat.contains(") Z "));
+    assert!(
+        alive,
+        "a command said to be kept was given the end of its input when its caller went away"
+    );
+    // SAFETY: kill takes plain numbers; the pid is the test's own child's.
+    unsafe { libc::kill(pid, libc::SIGKILL) };
+    assert!(running.stop().await.success());
+}

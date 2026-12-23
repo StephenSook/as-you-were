@@ -1,0 +1,192 @@
+[workspace]
+resolver = "3"
+members = [
+    "cli",
+    "client",
+    "sdk/rust",
+    "cluster",
+    "cluster/protocol",
+    "console/bin",
+    "control/api",
+    "control/bin",
+    "control/license",
+    "fabric",
+    "fabric/endpoint",
+    "fabric/names",
+    "fabric/maps",
+    "fabric/try",
+    "guest/init",
+    "guest/init/proto",
+    "guest/program",
+    "guest/kernel",
+    "ingress/bin",
+    "installer",
+    "machine",
+    "plugins/try",
+    "program",
+    "worker/bin",
+    "worker/images",
+    "worker/kernel",
+    "worker/network",
+    "worker/network/maps",
+    "worker/network/try",
+    "worker/storage",
+    "worker/storage/bucket",
+    "worker/storage/bucket/store",
+    "worker/storage/bucket/harness",
+    "worker/storage/pool",
+    "worker/storage/pool/read",
+    "worker/storage/pool/try",
+    "worker/try/stand-in",
+    "worker/vmm",
+    "worker/vmm/try/channel-guest",
+]
+exclude = ["ingress/ebpf", "worker/ebpf"]
+
+[workspace.package]
+version = "0.0.0"
+repository = "https://github.com/boxd-sh/virtax"
+homepage = "https://virtax.dev"
+keywords = ["virtax", "microvm", "virtualization", "vm", "sdk"]
+categories = ["api-bindings", "virtualization", "asynchronous"]
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+virtax-client = { path = "client" }
+virtax-cluster = { path = "cluster" }
+virtax-fabric-endpoint = { path = "fabric/endpoint" }
+virtax-fabric-names = { path = "fabric/names" }
+virtax-cluster-proto = { path = "cluster/protocol" }
+virtax-control-api = { path = "control/api" }
+virtax-guest-program = { path = "guest/program" }
+virtax-host-module = { path = "worker/kernel" }
+virtax-images = { path = "worker/images" }
+virtax-license = { path = "control/license" }
+virtax-init-proto = { path = "guest/init/proto" }
+virtax-fabric = { path = "fabric" }
+virtax-fabric-maps = { path = "fabric/maps" }
+virtax-network = { path = "worker/network" }
+virtax-network-maps = { path = "worker/network/maps" }
+virtax-machine = { path = "machine" }
+virtax-bucket = { path = "worker/storage/bucket" }
+virtax-pool = { path = "worker/storage/pool" }
+virtax-program = { path = "program" }
+virtax = { path = "sdk/rust" }
+virtax-storage = { path = "worker/storage" }
+virtax-vmm = { path = "worker/vmm" }
+
+acpi_tables = "0.2"
+aes-gcm = "0.10"
+hkdf = "0.13"
+anyhow = "1"
+aya = "0.16"
+aya-obj = "0.6"
+base64 = "0.22"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+bytes = "1"
+clap = { version = "4", features = ["derive"] }
+clap_complete = { version = "4", features = ["unstable-dynamic"] }
+crc32c = "0.6"
+ed25519-dalek = { version = "3", default-features = false, features = ["fast"] }
+flate2 = "1"
+fjall = "=3.1.13"
+getrandom = "0.4"
+hickory-proto = { version = "0.26", default-features = false, features = ["std"] }
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+hyper = "1"
+instant-acme = { version = "0.8", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+include_dir = "0.7"
+ipnet = "2"
+jiff = "1"
+kvm-bindings = { version = "0.14", features = ["fam-wrappers"] }
+kvm-ioctls = "0.25"
+libc = "0.2"
+linux-loader = { version = "0.14", features = ["bzimage", "elf"] }
+libloading = "0.9"
+mime_guess = "2"
+openraft = { version = "0.10", default-features = false, features = ["serde", "tokio-rt"] }
+netlink-packet-core = "0.8"
+netlink-packet-route = "0.25"
+netlink-sys = "0.8"
+nix = { version = "0.32", features = ["socket", "fs"] }
+prost = "0.14"
+prost-reflect = { version = "0.16", features = ["serde"] }
+prost-types = "0.14"
+protox = "0.10"
+pty-process = { version = "0.5", features = ["async"] }
+rcgen = "0.14"
+russh = { version = "0.65", default-features = false, features = ["flate2", "ring", "rsa"] }
+russh-sftp = "4"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls-no-provider"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+socket2 = { version = "0.6", features = ["all"] }
+rpds = "1"
+smallvec = "1"
+ssh-key = { version = "0.6", features = ["ed25519", "getrandom", "std"] }
+signal-hook = "0.3"
+tar = "0.4"
+tempfile = "3"
+terminal_size = "0.4"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time", "process"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+tokio-util = "0.7"
+toml = "1"
+url = "2"
+tonic = "0.14"
+tonic-prost = "0.14"
+tonic-prost-build = "0.14"
+tower = "0.5"
+tracing = "0.1"
+opentelemetry = { version = "0.33", default-features = false, features = ["trace", "metrics", "logs"] }
+opentelemetry-appender-tracing = "0.33"
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "metrics", "logs", "grpc-tonic", "tls-ring", "tls-roots", "http-proto", "reqwest-client"] }
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "logs"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "metrics", "logs", "rt-tokio", "experimental_trace_batch_span_processor_with_async_runtime", "experimental_logs_batch_log_processor_with_async_runtime", "experimental_metrics_periodicreader_with_async_runtime"] }
+tracing-opentelemetry = { version = "0.34", default-features = false }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+vhost = { version = "0.18", features = ["vhost-net", "vhost-kern", "vhost-user-frontend"] }
+virtio-bindings = "0.2"
+virtio-queue = "0.18"
+vm-memory = { version = "0.18", features = ["backend-mmap"] }
+vm-superio = "0.8"
+vmm-sys-util = "0.15"
+x509-parser = "0.18"
+zerocopy = "0.8"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+deprecated = "deny"
+
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+unwrap_used = "warn"
+dbg_macro = "warn"
+significant_drop_in_scrutinee = "warn"
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+# The cluster's tests build and compare whole states change after change (the
+# same-state tests build each afresh from its bytes); unoptimised they take
+# many minutes. Optimised as sha2 is, with debug assertions and overflow checks
+# still on, as every test build has them.
+[profile.test.package.virtax-cluster]
+opt-level = 2
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

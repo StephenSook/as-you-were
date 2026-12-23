@@ -1,0 +1,1085 @@
+#!/bin/bash
+# The cross-build gate of OUR release procedure on staging, never part of a client's roll: moves between a worker
+# that runs the build being rolled (SHA, on WORKER_ROLLED) and one that still runs the build before (release/before,
+# on WORKER_BEFORE), judged as a caller (vx and the control API) and by reading both workers, with sudo -n there.
+# It is run in a one-by-one roll of staging right after the first worker is rolled, while the two builds are mixed;
+# `rollout roll --one-by-one` never runs it by itself.
+#
+# IT KILLS A WORKER'S PROGRAM UNDER TEST MACHINES: while a machine with a disk moves to it, the destination's worker
+# (virtax-worker-NODE, KillMode=process: its storage server and its vmms stay) is stopped (SIGSTOP) the moment its log
+# says the machine's last is there, so that it neither runs the machine nor ends anything gracefully, then killed
+# (SIGKILL) and started again, in two orders: "after" (held stopped until the cluster has agreed the switch) and
+# "before" (killed at once, the switch agreed while it is dead or starting). The gate never moves, stops, kills or
+# removes a machine labelled virtax.beside=yes (the owner's own, moved by hand before a roll): a worker that hosts one
+# when its kills come has its kills skipped, said in the restarts summary and in the last line, and the run ends as
+# REFUSED once the rest has run. Any other machine there that is not its own is a refusal.
+#
+# A kill passes when the machine ends sent again and running on the destination, or brought back and running on at
+# the worker it left (said as such), and: its memory token (random at its writer's start, held only in memory) is the
+# one it had, so it was never booted afresh; no vmm of either worker booted a machine since; on the destination a vmm
+# restored it or carried it on; the cluster never said it was stopped; no switch was refused for its disk's places,
+# and its next move is over; it runs on exactly one worker with its pattern whole. A kill is a crash of that worker,
+# so the gate's other machines there must run on as they were (the same token, their patterns whole, as many regions
+# as before, one copy) and its storage server must keep its pid. A kill whose order was never reached (the switch
+# never agreed around it in XBUILD_TRIES tries) is NOT EXERCISED, and the run cannot pass.
+#
+# What a kill can end in depends on the build of the worker the machine moves from. Toward the rolled worker that is
+# release/before's build: a pass needs c70a2a5c there (it asks the machine back after sending again twice; without it
+# a machine whose destination lost what was sent is held still for good, and the gate fails, saying so), and "sent
+# again" needs #954 there (it tells the cluster the machine's regions again before it sends again; without it only
+# "brought back" or "called off" can end such a kill). Toward release/before's worker the kills need #954 in
+# release/before (without it its worker starts the machine from its disks after a restart): they are skipped and said
+# when it is known to lack it, or with XBUILD_RESTARTS=rolled. #954 must be in the rolled build itself: without it the
+# rolled destination starts the machine from its disks, which the gate fails, rightly. XBUILD_BEFORE_ASKS_BACK and
+# XBUILD_BEFORE_RETELLS (yes or no; the roll sets them from release/before's source) say what release/before has.
+#
+# After the kills, before anything is removed: a copy of each disk that was on a killed worker or moved through a kill
+# must be made within COPYING (120 s), and the copy of each killed move's disk boots a machine on the other worker
+# whose disk pattern file must be there, whole and its own (EXPECT_DISK=1: never written again), and is judged only
+# once every block of it was read and checked: places or a volume a kill left held by a worker that does not write
+# the layer show there. Whether a kill's switch was agreed is read from the log of the worker the machine moves from
+# ("the move's switch is agreed").
+#
+# Last, once everything it made is removed and nothing of it is left on either worker, and only when XBUILD_COMPARE
+# names the command (the lost-grants comparer, worker/try/lost-grants/compare-on; it needs the storage agent's go-ahead
+# on staging each time): the pool's headers are compared with control's record, read on a worker that serves no
+# machine: none placed on it, of anyone (beside machines counted), and no vmm holding one there (a spare vmm, with no
+# machine, is not counted). When both workers still
+# serve one, the comparison is skipped and said, never run. The command is run with that worker in XBUILD_READER (its
+# ssh destination), XBUILD_READER_NODE and XBUILD_READER_HOSTID (from XBUILD_HOSTIDS), and POOLREAD, as in
+#     XBUILD_COMPARE='worker/try/lost-grants/compare-on ctl-0 "$XBUILD_READER" "$XBUILD_READER_HOSTID" "$XBUILD_READER_NODE"'
+# Its report (one JSON object a line, the counts object last) is read: a "flag" line fails; "suspect" and "leak" lines
+# (a place held or sealed for a layer with no header of it: a lost grant or give-back, harmless to read) are said and
+# do not; exit 2 is the command refusing before it read anything (a vmm on the reader's worker, too little room on
+# the control host, no POOLREAD), and the run ends REFUSED with its reason; any other non-zero exit, or no counts line
+# last, is a comparison that did not run, which fails. Without XBUILD_COMPARE that is skipped and said.
+#
+# What it does: four pattern machines (move-judge-inside.py: a memory writer, and on two of them a disk writer), two
+# on each worker; XBUILD_ROUNDS (2) rounds in which each moves to the other worker, so that every round moves two
+# machines each way between the builds; then the kills, both orders with each worker as the destination.
+# FAIL (exit 1): a move refused, called off (but for a clean refusal by the saved state's version, the machine
+# running on where it was, which rule carried allows and the summary counts) or not over in WAIT (300 s); a move
+# between the builds that goes through a point (unless XBUILD_POINTS=ok, as the roll's --through-points says); a
+# page or block that DIFFERS or a writer that does not go on; after a move or a restart, a machine not running on
+# exactly one worker (vx, both workers' held.json and the host modules' regions), or one still named in a worker's
+# arriving.json or left-over.json; a kill that does not pass as above; and once everything is removed, anything of
+# its machines left on either worker. A failure keeps and pauses what it made and lists it in its last line.
+# XBUILD_SAME_BUILD=1 makes it a same-build run, for a cluster where every node runs SHA (after a raise of the rules):
+# both workers must run SHA, release/before is not read, nothing is compared between two builds, both workers are
+# taken to ask a machine back and retell its regions as SHA does, and it says so in its first lines and above its
+# summary; the rounds, the kills (and the beside rule), the copies and the verdict's words are those of the gate.
+#
+# REFUSED (exit 2): the workers do not run the two builds, release/before names no build, a machine it does not know
+# is on either worker, or XBUILD_COMPARE lacks POOLREAD or a worker's host id; or, once everything else has run and
+# passed, a worker's kills were skipped because a machine labelled virtax.beside=yes runs there, a kill was not
+# exercised, or the pool's comparison was refused before it read anything (its command's exit 2) or stopped while
+# reading because the storage server reported a lost pool connection (its exit 3), or where a machine is could not be
+# read around a move: none is the build's doing, so none is a FAIL, which would roll the build back. A reading the
+# judgment needs that comes back empty or unreadable (a worker's clock, what it holds, its logs, the cluster's machine
+# list, a machine's memory token or kernel log when neither the exec nor the machine's record answers) is REFUSED at
+# once, said, and never passes or fails a kill; a machine the cluster answers for whose guest does not answer still
+# fails.
+# PASS (exit 0). It removes only its own ids, from its own list.
+#
+# usage: move-cross-build SHA WORKER_ROLLED WORKER_BEFORE
+# needs: vx (or VX=..., the vx of control's build), jq, python3, ssh with sudo -n to both workers (JUDGE_SSH), SHA
+# and release/before's build staged on both (/var/tmp/virtax-<sha>). XBUILD_ROUNDS (2), XBUILD_POINTS=ok,
+# XBUILD_TRIES (3: moves tried for each order of a kill until the switch is agreed around it), WAIT (300),
+# IMAGE, KEEP=1, XBUILD_RESTARTS (both, unless rolled: then only the rolled worker is killed, for a roll whose
+# release/before lacks #954), XBUILD_BEFORE_ASKS_BACK, XBUILD_BEFORE_RETELLS, COPYING (120), XBUILD_COMPARE, and with
+# it POOLREAD (a virtax-poolread built for the workers: the gate's directory has no workspace to build one in) and
+# XBUILD_HOSTIDS ("WORKER=HOSTID ..." for both workers: each one's NVMe host id); without them it is REFUSED at once.
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+holding="$here/lost-grants/vmms-holding"
+[ $# -eq 3 ] || { sed -n '2,/^set /p' "$0" | grep '^#' | sed 's/^# \{0,1\}//' >&2; exit 2; }
+sha=$1
+rolled=$2
+before_worker=$3
+a=$before_worker
+b=$rolled
+vx=${VX:-vx}
+rounds=${XBUILD_ROUNDS:-2}
+tries=${XBUILD_TRIES:-3}
+prefix=xbuild
+state=$(mktemp -d /tmp/xbuild.XXXXXX)
+network=""
+base=""
+before_sha=
+[ "${XBUILD_SAME_BUILD:-}" = 1 ] || before_sha=$(head -n 1 "$here/../../release/before" 2>/dev/null | tr -d '[:space:]')
+. "$here/move-common.sh"
+stopped_worker=""
+trap 'release_stopped; cleanup' EXIT
+# A move around a reading that comes back empty is unread: refused at the end, never passed or failed.
+MOVE_UNREAD=refuse
+# A move's window in the source worker's log starts at that worker's own clock, never the caller's.
+move_since() { clock_of "$1" 2>/dev/null || echo "?"; }
+# A machine's kernel log that cannot be read (neither the exec nor its record answers) is no word on the guest.
+unread_reading() { refuse "$@"; }
+
+# Ends the run REFUSED (2) for a reason that is not the build's; but when a failure was recorded before, the run ends
+# FAIL (1) with those failures and then the refusal's reason, so that no failure is hidden behind a refusal.
+refuse() {
+    if [ -s "$state/failures" ]; then
+        say "FAIL, then refused: $*"
+        echo "FAIL"
+        cat "$state/failures"
+        echo "and then refused: $*"
+        echo "FAIL, then refused: $*" >"$state/refused"
+        exit 1
+    fi
+    say "REFUSED: $*"
+    echo "REFUSED: $*" >"$state/refused"
+    exit 2
+}
+on_worker() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$(ssh_to "$1")" "sudo -n bash -s -- $(printf '%q ' "${@:2}")"; }
+
+# The staged commit whose virtax-worker WORKER's worker unit runs, by the sha of its program; empty when none is.
+runs_build() {
+    on_worker "$1" "$1" <<'HOST'
+pid=$(systemctl show -p MainPID --value "virtax-worker-$1" 2>/dev/null)
+[ -n "$pid" ] && [ "$pid" != 0 ] || exit 0
+runs=$(sha256sum "/proc/$pid/exe" | cut -d" " -f1)
+for dir in /var/tmp/virtax-*/; do
+    [ -f "$dir/manifest" ] && [ -f "$dir/virtax-worker" ] || continue
+    [ "$(sha256sum "$dir/virtax-worker" | cut -d" " -f1)" = "$runs" ] && { basename "$dir" | sed "s/^virtax-//"; break; }
+done
+HOST
+}
+
+# What WORKER holds of each machine ID given, one line each: "ID held arriving left_over regions", read only: its
+# held.json, arriving.json and left-over.json, and the regions its host module lists for the machine (by the memory
+# it lies in, or by its own layer's name for one no memory maps). A reading that cannot be made is never taken as
+# holding nothing: held.json not there or unreadable, arriving.json or left-over.json there but unreadable (the
+# worker deletes them when they would be empty), or the module's regions not told, and it fails, saying why, as it
+# does when it does not answer one line of five numbers for each machine asked.
+holds_of() {
+    local worker=$1 said
+    shift
+    said=$(on_worker "$worker" "$worker" "$sha" "$@" <<'HOST'
+node=$1 sha=$2
+shift 2
+argv=$(systemctl show -p ExecStart --value "virtax-worker-$node" 2>/dev/null)
+held=$(grep -o -- '--held [^ ;]*' <<<"$argv" | head -1 | cut -d' ' -f2)
+[ -n "$held" ] && [ -f "$held" ] || { echo "$node's held.json is not there (${held:-no --held in its command line})" >&2; exit 3; }
+regions=$("/var/tmp/virtax-$sha/virtax-module-look" regions 2>&1) || { echo "$node's host module does not tell its regions: $regions" >&2; exit 3; }
+python3 - "$held" "$regions" "$@" <<'PYTHON'
+import json, os, sys
+held_path, regions, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
+try:
+    regions = json.loads(regions)["regions"]
+except Exception as error:
+    sys.exit("the host module's regions are not readable: %s" % error)
+def load(path, needed):
+    if not needed and not os.path.exists(path):
+        return {}
+    try:
+        return json.load(open(path))
+    except Exception as error:
+        sys.exit("%s is not readable: %s" % (path, error))
+held = load(held_path, True)
+arriving = load(os.path.join(os.path.dirname(held_path), "arriving.json"), False)
+left = load(os.path.join(os.path.dirname(held_path), "left-over.json"), False)
+for id in ids:
+    count = sum(1 for r in regions if r.get("machine") == id or (r.get("own") or "").startswith(id + "."))
+    print(id, int(id in held), int(id in arriving), int(id in left), count)
+PYTHON
+HOST
+) || { echo "what $worker holds cannot be read" >&2; return 1; }
+    [ "$(awk 'NF == 5 && $2 $3 $4 $5 ~ /^[0-9]+$/' <<<"$said" | wc -l)" = $# ] ||
+        { echo "what $worker holds is not one line of five for each of the $# machines asked: $(head -c 300 <<<"$said")" >&2; return 1; }
+    printf '%s\n' "$said"
+}
+
+# The cluster's machine list as vx's JSON, asked up to three times; fails, saying why, when vx or its JSON fails:
+# an answer that cannot be read is never taken as no machine at all.
+machines_json() {
+    local said try
+    for try in 1 2 3; do
+        said=$(json machine list 2>&1) && jq -e '.machines | type == "array"' <<<"$said" >/dev/null 2>&1 &&
+            { printf '%s\n' "$said"; return 0; }
+        [ "$try" = 3 ] || sleep "${XBUILD_READ_PAUSE:-2}"
+    done
+    echo "the cluster's machine list cannot be read: $(tr '\n' ' ' <<<"$said" | cut -c1-300)" >&2
+    return 1
+}
+
+# The machines on WORKER that are not the gate's own, running or paused: "id name beside" (beside: yes or no). Fails
+# when the cluster's machine list cannot be read.
+others_on() {
+    local list
+    list=$(machines_json) || return 1
+    python3 -c '
+import json, sys
+ours = set(open(sys.argv[2]).read().split())
+for x in json.load(sys.stdin).get("machines", []):
+    if x.get("on") != sys.argv[1] or x["id"] in ours:
+        continue
+    if x.get("wanted") in ("running", "paused") or x.get("phase") in ("running", "paused"):
+        print(x["id"], x.get("name") or x["id"], "yes" if (x.get("labels") or {}).get("virtax.beside") == "yes" else "no")' "$1" "$state/made" <<<"$list"
+}
+
+# Refuses when a machine the gate does not know is on WORKER (one labelled virtax.beside=yes is known).
+known_only() {
+    local others unknown
+    others=$(others_on "$1") || refuse "the machines on $1 cannot be read, so none it does not know can be ruled out"
+    unknown=$(awk '$3 == "no" { print $2 "(" $1 ")" }' <<<"$others" | tr '\n' ' ')
+    [ -z "$unknown" ] || refuse "machines it does not know are on $1: $unknown"
+}
+
+# The machines labelled virtax.beside=yes on WORKER, "name(id)" each on one line: the owner's own, which the gate
+# never moves, stops, kills or removes. Fails when the machines on WORKER cannot be read.
+beside_on() {
+    local others
+    others=$(others_on "$1") || return 1
+    awk '$3 == "yes" { print $2 "(" $1 ")" }' <<<"$others"
+}
+
+# Judges that machine NAME runs on exactly one worker, as vx says, and that neither worker names it as arriving
+# or left over; asked again for up to 90 s while the worker it left still gives it up. WHAT names the step. With
+# REGIONS, the worker it runs on must hold exactly that many regions of it (as many as it had before), so that one
+# left from a lost attempt shows.
+one_copy() {
+    local name=$1 what=$2 expected=${3:-} id on phase line until=$((SECONDS + 90)) wrong
+    id=$(id_of "$name")
+    while :; do
+        on=$(on_of "$id") || refuse "where $name is cannot be read, so its one copy cannot be judged ($what)"
+        phase=$(phase_of "$id") || refuse "the phase of $name cannot be read, so its one copy cannot be judged ($what)"
+        wrong=""
+        [ "$phase" = running ] || wrong="it is $phase on $on"
+        for worker in "$a" "$b"; do
+            line=$(holds_of "$worker" "$id") || refuse "what $worker holds of $name cannot be read, so its one copy cannot be judged ($what)"
+            read -r _ held arriving left regions <<<"$line"
+            if [ "$worker" = "$on" ]; then
+                [ "${held:-0}" = 1 ] && [ "${regions:-0}" -gt 0 ] || wrong+=" $worker, where it runs, holds it? held.json $held, regions $regions;"
+                [ -z "$expected" ] || [ "${regions:-0}" = "$expected" ] || wrong+=" $worker holds $regions regions of it, where it had $expected;"
+                [ "${arriving:-0}" = 0 ] && [ "${left:-0}" = 0 ] || wrong+=" $worker still names it arriving=$arriving left_over=$left;"
+            else
+                [ "${held:-0}" = 0 ] && [ "${regions:-0}" = 0 ] && [ "${arriving:-0}" = 0 ] && [ "${left:-0}" = 0 ] ||
+                    wrong+=" $worker, where it does not run, holds held.json=$held regions=$regions arriving=$arriving left_over=$left;"
+            fi
+        done
+        [ -z "$wrong" ] && return 0
+        [ $SECONDS -lt $until ] || { failed "$name after $what: not one running copy on $on:$wrong"; return 1; }
+        sleep 5
+    done
+}
+
+# Judges one move's line of moves.tsv (as move_once prints it): moved, and by a switch unless XBUILD_POINTS=ok.
+judge_line() {
+    local line=$1 name outcome path why
+    name=$(cut -f1 <<<"$line")
+    outcome=$(cut -f4 <<<"$line")
+    path=$(cut -f5 <<<"$line")
+    why=$(cut -f8 <<<"$line")
+    local where
+    case "$outcome" in
+    moved)
+        # A move whose path cannot be read in the source's log (neither its switch nor its point there) is not judged
+        # as either: it is unread, and refused at the end.
+        if [ "$path" = - ]; then
+            echo "$name move $(cut -f2 <<<"$line") $(cut -f3 <<<"$line"): moved, but neither its switch nor its point is read in the source's log" >>"$state/unread"
+            return
+        fi
+        ;;
+    called-off)
+        # A clean refusal by the saved state's version (an older vmm refusing a newer VERSION, the machine running on
+        # at its source), as rule carried allows: only when the reason names the version and the machine still runs
+        # on the worker it left; anything else stays a failure.
+        if ! where=$(on_of "$(id_of "$name")"); then
+            echo "$name move $(cut -f2 <<<"$line") $(cut -f3 <<<"$line"): called off, and where it is cannot be read" >>"$state/unread"
+            return
+        fi
+        if grep -q -i "version" <<<"$why" && [ "$where" = "$(cut -f3 <<<"$line" | cut -d'>' -f1)" ]; then
+            echo "$name move $(cut -f2 <<<"$line") $(cut -f3 <<<"$line"): refused by version, as rule carried allows: $why" | tee -a "$state/refused-by-version" >&2
+        else
+            failed "$name move $(cut -f2 <<<"$line") $(cut -f3 <<<"$line"): called off between the builds: $why"
+        fi
+        ;;
+    *) return ;;
+    esac
+    [[ "$path" == point* ]] && [ "${XBUILD_POINTS:-}" != ok ] &&
+        failed "$name move $(cut -f2 <<<"$line") $(cut -f3 <<<"$line"): through a point between the builds: $path"
+}
+
+# ---- a destination killed while a machine arrives ----
+# On WORKER (as root): the moment its log says machine ID's last is here, its worker's main process is stopped
+# (SIGSTOP), so that it neither runs the machine nor ends anything gracefully; says "stopped PID at TIME" or why not.
+host_stop_at_last() {
+    local node=$1 id=$2 wait=$3 argv log pid line found=""
+    argv=$(systemctl show -p ExecStart --value "virtax-worker-$node")
+    log=$(dirname "$(grep -o -- '--config [^ ;]*' <<<"$argv" | head -1 | cut -d' ' -f2)")/worker.log
+    [ -f "$log" ] || { echo "no worker.log at $log"; return 3; }
+    pid=$(systemctl show -p MainPID --value "virtax-worker-$node")
+    while IFS= read -r line; do
+        case "$line" in *"$id"*) case "$line" in *"the last of a moving machine is here"*) found=1; break ;; esac ;; esac
+    done < <(timeout "$wait" tail -n 0 -F "$log" 2>/dev/null)
+    if [ -n "$found" ] && kill -STOP "$pid"; then
+        echo "stopped $pid at $(date -u +%H:%M:%S.%N)"
+    else
+        echo "no last came for $id within $wait s"
+    fi
+}
+
+# On WORKER (as root): kills its stopped worker process PID (SIGKILL: no graceful end of anything) and starts the
+# unit again; its storage server and vmms stay. Says the times and the storage server's pid before and after.
+host_kill_and_start() {
+    local node=$1 pid=$2 now storage_before storage_after
+    now=$(systemctl show -p MainPID --value "virtax-worker-$node")
+    if [ "$now" != "$pid" ]; then
+        echo "the worker's pid is $now, not the $pid stopped: nothing is killed"
+        kill -CONT "$pid" 2>/dev/null
+        return 1
+    fi
+    storage_before=$(systemctl show -p MainPID --value "virtax-storage-$node")
+    kill -KILL "$pid" && echo "killed $pid at $(date -u +%H:%M:%S.%N)"
+    for _ in $(seq 100); do
+        [ -e "/proc/$pid" ] || break
+        sleep 0.05
+    done
+    systemctl restart "virtax-worker-$node" &&
+        echo "started at $(date -u +%H:%M:%S.%N) as pid $(systemctl show -p MainPID --value "virtax-worker-$node")"
+    storage_after=$(systemctl show -p MainPID --value "virtax-storage-$node")
+    echo "storage server pid $storage_before before, $storage_after after"
+}
+
+# On WORKER (as root): how each machine its vmms made from SINCE (UTC, its own clock, 2026-12-08T01:02:03.123456) on
+# came to run, one word a line: booted, carried, restored. Times are compared to the microsecond. A SINCE that is no
+# time, or no vmm log at all, fails (3): nothing is judged from it. The same holds for the two below.
+host_made_since() {
+    local node=$1 since=$2 argv vmms file
+    [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?$ ]] || { echo "no moment to read from: since is [$since]" >&2; return 3; }
+    argv=$(systemctl show -p ExecStart --value "virtax-worker-$node")
+    vmms=$(grep -o -- '--vmms [^ ;]*' <<<"$argv" | head -1 | cut -d' ' -f2)
+    vmms=${vmms:-/run/virtax/vmm}
+    compgen -G "$vmms/*.log" >/dev/null || { echo "no vmm log in $vmms (there is always the spare's)" >&2; return 3; }
+    for file in "$vmms"/*.log; do
+        [ -f "$file" ] || continue
+        sed -E 's/\x1b\[[0-9;]*m//g' "$file" | awk -v s="$since" \
+            'function at(t, p) { sub(/Z$/, "", t); split(t, p, "."); return p[1] "." substr(p[2] "000000", 1, 6) } at($1) >= at(s) && /the machine is made/' |
+            grep -o 'how="[^"]*"' | sed -E 's/how="(booted|carried on|restored)"/\1/; s/carried on/carried/'
+    done
+}
+
+# On WORKER (as root): the lines of its log from SINCE on that say a switch named other places than the cluster
+# holds for a volume's live layer.
+host_places_refused_since() {
+    local node=$1 since=$2 argv log
+    [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?$ ]] || { echo "no moment to read from: since is [$since]" >&2; return 3; }
+    argv=$(systemctl show -p ExecStart --value "virtax-worker-$node")
+    log=$(dirname "$(grep -o -- '--config [^ ;]*' <<<"$argv" | head -1 | cut -d' ' -f2)")/worker.log
+    [ -f "$log" ] || { echo "no worker.log at $log" >&2; return 3; }
+    sed -E 's/\x1b\[[0-9;]*m//g' "$log" | awk -v s="$since" 'function at(t, p) { sub(/Z$/, "", t); split(t, p, "."); return p[1] "." substr(p[2] "000000", 1, 6) } at($1) >= at(s)' |
+        grep -a "are not the ones the switch names" | cut -c1-300
+}
+
+# On WORKER (as root), the worker a machine moves from: the line of its log from SINCE on that says the switch of
+# machine ID is agreed (the source says so for every switch the cluster agrees, refused as proposed or not); empty if
+# none.
+host_switch_agreed_since() {
+    local node=$1 id=$2 since=$3 argv log
+    [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?$ ]] || { echo "no moment to read from: since is [$since]" >&2; return 3; }
+    argv=$(systemctl show -p ExecStart --value "virtax-worker-$node")
+    log=$(dirname "$(grep -o -- '--config [^ ;]*' <<<"$argv" | head -1 | cut -d' ' -f2)")/worker.log
+    [ -f "$log" ] || { echo "no worker.log at $log" >&2; return 3; }
+    sed -E 's/\x1b\[[0-9;]*m//g' "$log" | awk -v s="$since" 'function at(t, p) { sub(/Z$/, "", t); split(t, p, "."); return p[1] "." substr(p[2] "000000", 1, 6) } at($1) >= at(s)' |
+        grep -a -F "$id" | grep -a -E "the move's switch is agreed|the cluster has the machine on the other worker: it was agreed" | tail -n 1 | cut -c1-300
+}
+
+# A worker this run stopped and has not killed yet ("WORKER PID") is never left stopped: killed and started again.
+release_stopped() {
+    [ -n "$stopped_worker" ] || return 0
+    local worker=${stopped_worker% *} pid=${stopped_worker#* }
+    say "the run ends with $worker's worker stopped (pid $pid): it is killed and started again"
+    on_host "$worker" host_kill_and_start "$worker" "$pid" >&2 || say "$worker's worker could not be killed and started again: look at it"
+    stopped_worker=""
+}
+
+# Records the judgment of one kill of TO's worker while NAME moved there (ORDER, TRY): VERDICT ("pass: …" or
+# "fail: …"), then whether TO's storage server stayed through it, from KILL (host_kill_and_start's words); TOKEN is
+# the machine's memory token after it, empty when it did not answer. The verdict is recorded first, so that a storage
+# pid that cannot be read, which refuses, never hides a failed verdict: the run then ends FAIL with both said.
+record_kill() {
+    local name=$1 to=$2 order=$3 try=$4 verdict=$5 kill=$6 token=$7
+    case "$verdict" in
+    pass:*) say "kill of $to's worker ($order, try $try): $name ${verdict#pass: }" ;;
+    *)
+        [ -z "$token" ] && [ "$to" = "$rolled" ] && [ "${XBUILD_BEFORE_ASKS_BACK:-}" = no ] &&
+            verdict+=" release/before's ${before_sha:0:12} lacks c70a2a5c: it never asks a machine back, so it holds it still for good once its destination lost what was sent;"
+        failed "$name after $to's worker was killed ($order, try $try):${verdict#fail:}"
+        ;;
+    esac
+    case "$(storage_stayed "$kill")" in
+    stayed) ;;
+    changed) failed "$name: $to's storage server did not stay through its worker's kill ($order, try $try): $(grep 'storage server' <<<"$kill")" ;;
+    *) refuse "$to's storage server's pid could not be read around its worker's kill ($order, try $try): $(grep 'storage server' <<<"$kill" || echo 'no line')" ;;
+    esac
+}
+
+# Whether the storage server stayed through a worker's kill, from host_kill_and_start's words: "stayed" (one pid,
+# not 0, before and after), "changed" (two pids), or "unread" (a pid missing or 0, or no such line).
+storage_stayed() {
+    local before after
+    read -r before after < <(sed -nE 's/^storage server pid ([0-9]*) before, ([0-9]*) after$/\1 \2/p' <<<"$1")
+    if [[ "${before:-}" =~ ^[1-9][0-9]*$ ]] && [[ "${after:-}" =~ ^[1-9][0-9]*$ ]]; then
+        [ "$before" = "$after" ] && echo stayed || echo changed
+    else
+        echo unread
+    fi
+}
+
+# The regions WORKER's host module holds of machine NAME; fails when what WORKER holds cannot be read.
+regions_on() {
+    local line
+    line=$(holds_of "$2" "$(id_of "$1")") || return 1
+    awk '{ print $5 }' <<<"$line"
+}
+
+# WORKER's own clock, to the microsecond, in the form its logs have: what its log lines are compared with. The command
+# is on_worker's script (its standard input): words after the worker are only the script's arguments. Fails, saying
+# what it got, when the answer is not such a time.
+clock_of() {
+    local said
+    said=$(on_worker "$1" <<<'date -u +%Y-%m-%dT%H:%M:%S.%6N') || { echo "$1's clock does not answer" >&2; return 1; }
+    [[ "$said" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}$ ]] ||
+        { echo "$1's clock answered [$said], which is no time" >&2; return 1; }
+    printf '%s\n' "$said"
+}
+
+# Runs host function FN on WORKER with ARGS.
+on_host() {
+    local worker=$1 fn=$2
+    shift 2
+    on_worker "$worker" "$@" <<<"$(declare -f "$fn"); $fn \"\$@\""
+}
+
+# The memory token of NAME's pattern writer (random at its start, held only in memory), asked for up to SECONDS (60);
+# empty when it cannot be read: fails (1) when the machine does not answer, (3) when the last asking failed as a
+# reading (neither the exec nor the machine's record answered), which is no word on the guest.
+token_of() {
+    local id said status=1 until=$((SECONDS + ${2:-60}))
+    id=$(id_of "$1")
+    while [ $SECONDS -lt $until ]; do
+        said=$(inside_says "$id")
+        status=$?
+        if [[ "$said" == *token=* ]]; then
+            grep -o 'token=[0-9a-f]*' <<<"$said" | cut -d= -f2
+            return 0
+        fi
+        sleep "${XBUILD_TOKEN_PAUSE:-3}"
+    done
+    [ "$status" = 3 ] && return 3
+    return 1
+}
+
+# The verdict on one kill of TO's worker while NAME moved there from FROM: ON, the worker it runs on once settled;
+# BEFORE and AFTER, its memory tokens (AFTER empty: it did not answer); MADE_TO, how TO's vmms made machines since the
+# kill, MADE_ALL, how either worker's did; PHASES, the phases the cluster said it was in meanwhile; REFUSED, any switch
+# refused for its disk's places; AGREED, whether the cluster had agreed the switch to TO. Says "pass: how it ended"
+# (sent again and runs on TO; brought back, or called off, and runs on at FROM) or "fail: why" (and returns 1).
+restart_verdict() {
+    local name=$1 from=$2 to=$3 on=$4 before=$5 after=$6 made_to=$7 made_all=$8 phases=$9 refused=${10} agreed=${11}
+    local wrong="" ended=""
+    case "$on" in
+    "$to") ended="sent again: it runs on $to" ;;
+    "$from") [ -n "$agreed" ] && ended="brought back: it runs on at $from" || ended="called off: it runs on at $from" ;;
+    *) wrong+=" it is on ${on:-nothing}, neither $from nor $to;" ;;
+    esac
+    if [ -z "$after" ]; then
+        wrong+=" its memory token cannot be read: it does not answer (it runs nowhere);"
+    elif [ -z "$before" ]; then
+        wrong+=" its memory token was not read before the kill;"
+    elif [ "$before" != "$after" ]; then
+        wrong+=" its memory token is $after where it was $before: it was booted afresh, its memory lost;"
+    fi
+    if grep -qw booted <<<"$made_all"; then
+        wrong+=" a vmm booted a machine since the kill ($(tr '\n' ' ' <<<"$made_all" | sed 's/ *$//'));"
+    fi
+    if [ "$on" = "$to" ] && ! grep -qwE 'restored|carried' <<<"$made_to"; then
+        wrong+=" no vmm on $to says it restored it or carried it on;"
+    fi
+    if grep -qw stopped <<<"$phases"; then
+        wrong+=" the cluster said it was stopped meanwhile (phases: $(tr '\n' ' ' <<<"$phases" | sed 's/ *$//'));"
+    fi
+    if [ -n "$refused" ]; then
+        wrong+=" a switch was refused for its disk's places: $(head -n 1 <<<"$refused");"
+    fi
+    if [ -z "$wrong" ]; then
+        echo "pass: $ended"
+    else
+        echo "fail:$wrong"
+        return 1
+    fi
+}
+
+# What a kill toward TO can end in, from what the build of the worker it moves from has: "sent again" needs #954 there
+# (it tells the cluster the machine's regions again before it sends again), "brought back" needs c70a2a5c there (it
+# asks the machine back after sending again twice). XBUILD_BEFORE_ASKS_BACK and XBUILD_BEFORE_RETELLS say it of
+# release/before's build (yes, no, or unset when not known); SHA's build is taken to have both.
+expected_toward() {
+    local to=$1 asks retells
+    if [ "$to" = "$rolled" ]; then
+        asks=${XBUILD_BEFORE_ASKS_BACK:-} retells=${XBUILD_BEFORE_RETELLS:-}
+    else
+        asks=yes retells=yes
+    fi
+    case "$asks/$retells" in
+    no/*) echo "held still for good once its switch is agreed: release/before's ${before_sha:0:12} lacks c70a2a5c, so it never asks the machine back; such a kill fails" ;;
+    yes/no) echo "brought back once its switch is agreed (release/before's ${before_sha:0:12} lacks #954, so its sending again is refused), or called off" ;;
+    yes/yes) echo "sent again and running on $to, or brought back, or called off" ;;
+    *) echo "sent again and running on $to, or brought back, or called off (what release/before's ${before_sha:0:12} has is not known)" ;;
+    esac
+}
+
+# Kills TO's worker while NAME (a machine with a disk) moves there, in ORDER: "after" (the worker is held stopped
+# from "the last … is here" until the cluster has agreed the switch, then killed) or "before" (killed at once, the
+# switch agreed while it is dead or starting). Up to XBUILD_TRIES moves until the switch is agreed around the kill;
+# each one is judged, and so are the gate's other machines on TO, which a worker's crash must leave as they were. An
+# order never reached in XBUILD_TRIES is not exercised, and the run cannot pass.
+restart_during() {
+    local name=$1 to=$2 order=$3 id from try watch kill verdict hit="" others other on phase phases agreed agreed_before
+    local since_from
+    local tokens_before=() regions_before=() line pid moved until token since_a since_b regions beside
+    local before token_before i
+    id=$(id_of "$name")
+    for try in $(seq 1 "$tries"); do
+        from=$(on_of "$id") || refuse "where $name is cannot be read before the kill ($order, try $try)"
+        [ "$from" != "$to" ] || {
+            move_once "$name" "$(other_of "$to")" "reset-$order-$try" >/dev/null
+            from=$(on_of "$id") || refuse "where $name is cannot be read before the kill ($order, try $try)"
+        }
+        known_only "$to"
+        beside=$(beside_on "$to") || refuse "the machines on $to cannot be read, so no machine labelled virtax.beside=yes can be ruled out there"
+        beside=$(tr '\n' ' ' <<<"$beside" | sed 's/ *$//')
+        if [ -n "$beside" ]; then
+            say "kills toward $to ($order): skipped: machines labelled virtax.beside=yes run there, which the gate never moves: $beside"
+            echo "$name $order kill of $to: skipped: machines labelled virtax.beside=yes run there, moved by hand before a roll and never by the gate: $beside" >>"$state/restarts"
+            echo "$to: $beside" >>"$state/beside-skips"
+            return
+        fi
+        others=()
+        tokens_before=()
+        regions_before=()
+        local where counted
+        for other in "${names[@]}"; do
+            [ "$other" != "$name" ] || continue
+            where=$(on_of "$(id_of "$other")") || refuse "where $other is cannot be read before the kill ($order, try $try)"
+            [ "$where" = "$to" ] || continue
+            others+=("$other")
+            local other_token other_pattern
+            other_token=$(token_of "$other")
+            [ $? != 3 ] || refuse "the memory token of $other cannot be read before the kill: neither the exec nor its record answered ($order, try $try)"
+            other_pattern=$(pattern_of "$other")
+            [ $? != 3 ] || refuse "the kernel log of $other cannot be read before the kill: neither the exec nor its record answered ($order, try $try)"
+            tokens_before+=("$other_token $other_pattern")
+            counted=$(regions_on "$other" "$to") || refuse "the regions of $other on $to cannot be read before the kill ($order, try $try)"
+            regions_before+=("$counted")
+        done
+        before=$(pattern_of "$name")
+        [ $? != 3 ] || refuse "the kernel log of $name cannot be read before the kill: neither the exec nor its record answered ($order, try $try)"
+        token_before=$(token_of "$name")
+        [ $? != 3 ] || refuse "the memory token of $name cannot be read before the kill: neither the exec nor its record answered ($order, try $try)"
+        regions=$(regions_on "$name" "$from") || refuse "the regions of $name on $from cannot be read before the kill ($order, try $try)"
+        since_a=$(clock_of "$a") || refuse "$a's clock cannot be read: no kill is judged from an unknown moment ($order, try $try)"
+        since_b=$(clock_of "$b") || refuse "$b's clock cannot be read: no kill is judged from an unknown moment ($order, try $try)"
+        [ "$from" = "$a" ] && since_from=$since_a || since_from=$since_b
+        on_host "$to" host_stop_at_last "$to" "$id" "${WAIT:-300}" >"$state/stop.$order.$try" 2>&1 &
+        watch=$!
+        sleep 2
+        move_once "$name" "$to" "kill-$order-$try" >"$state/move.$order.$try" 2>/dev/null &
+        moved=$!
+        while kill -0 "$watch" 2>/dev/null && kill -0 "$moved" 2>/dev/null; do sleep 0.2; done
+        if kill -0 "$watch" 2>/dev/null; then
+            kill "$watch" 2>/dev/null
+            wait "$watch" 2>/dev/null
+            wait "$moved"
+            line=$(head -n 1 "$state/move.$order.$try")
+            say "kill of $to's worker ($order, try $try): the move ended before its last came there, nothing is killed: $line"
+            judge_line "$line"
+            [ -s "$state/failures" ] && return
+            continue
+        fi
+        wait "$watch"
+        line=$(head -n 1 "$state/stop.$order.$try")
+        pid=$(awk '$1 == "stopped" { print $2 }' <<<"$line")
+        if [[ "$line" == "no worker.log at "* ]]; then
+            wait "$moved"
+            refuse "$to's log cannot be watched for the machine's last: $line ($order, try $try)"
+        fi
+        if [ -z "$pid" ]; then
+            wait "$moved"
+            say "kill of $to's worker ($order, try $try): $line"
+            failed "$name: $to's worker was not stopped at its last ($order, try $try): $line"
+            return
+        fi
+        stopped_worker="$to $pid"
+        # The switch is agreed when the worker it moves from says so in its log, which a brought-back machine's
+        # cluster record would hide between two looks.
+        agreed_before=""
+        if [ "$order" = after ]; then
+            until=$((SECONDS + 30))
+            local said
+            while [ $SECONDS -lt $until ]; do
+                said=$(on_host "$from" host_switch_agreed_since "$from" "$id" "$since_from") ||
+                    refuse "$from's log cannot be read for whether the switch of $name is agreed ($order, try $try)"
+                [ -n "$said" ] && { agreed_before=1; break; }
+                sleep 0.5
+            done
+        fi
+        kill=$(on_host "$to" host_kill_and_start "$to" "$pid" 2>&1)
+        stopped_worker=""
+        say "kill of $to's worker ($order, try $try): $line; $(tr '\n' ' ' <<<"$kill")"
+        # Settled once it is placed, moves no more, and answers inside: after a switch the cluster says it runs on TO
+        # before anything runs there, and the worker it left may take MOVING_ON (120 s) to send it again or ask it
+        # back. A machine that does not answer within WAIT is said so, apart from one that answers as another.
+        phases=""
+        token=""
+        local token_status=1
+        until=$((SECONDS + ${WAIT:-300}))
+        while [ $SECONDS -lt $until ]; do
+            on=$(on_of "$id")
+            phase=$(phase_of "$id")
+            phases+="$phase"$'\n'
+            if [ "$phase" = running ] && [ -z "$(json machine get "$id" | jq -r '.moving // empty')" ]; then
+                token=$(token_of "$name" 10)
+                token_status=$?
+                [ -n "$token" ] && break
+            fi
+            sleep 2
+        done
+        # A token not read because the asking itself failed (neither the exec nor the machine's record answered) is no
+        # word on the machine: refused, never judged as one that does not answer.
+        [ -n "$token" ] || [ "$token_status" != 3 ] ||
+            refuse "the memory token of $name cannot be read after the kill: neither the exec nor its record answered ($order, try $try)"
+        wait "$moved"
+        on=$(on_of "$id") || refuse "where $name is cannot be read after the kill ($order, try $try)"
+        agreed=$agreed_before
+        if [ -z "$agreed" ]; then
+            said=$(on_host "$from" host_switch_agreed_since "$from" "$id" "$since_from") ||
+                refuse "$from's log cannot be read for whether the switch of $name is agreed ($order, try $try)"
+            [ -z "$said" ] || agreed=1
+        fi
+        local made_a made_b refused_a refused_b
+        made_a=$(on_host "$a" host_made_since "$a" "$since_a") || refuse "what $a's vmms made since the kill cannot be read ($order, try $try)"
+        made_b=$(on_host "$b" host_made_since "$b" "$since_b") || refuse "what $b's vmms made since the kill cannot be read ($order, try $try)"
+        refused_a=$(on_host "$a" host_places_refused_since "$a" "$since_a") || refuse "$a's log cannot be read since the kill ($order, try $try)"
+        refused_b=$(on_host "$b" host_places_refused_since "$b" "$since_b") || refuse "$b's log cannot be read since the kill ($order, try $try)"
+        verdict=$(restart_verdict "$name" "$from" "$to" "$on" "$token_before" "$token" \
+            "$([ "$to" = "$a" ] && printf '%s' "$made_a" || printf '%s' "$made_b")" \
+            "$(printf '%s\n%s' "$made_a" "$made_b" | sed '/^$/d')" \
+            "$(sort -u <<<"$phases" | sed '/^$/d')" \
+            "$(printf '%s\n%s' "$refused_a" "$refused_b" | sed '/^$/d')" \
+            "$agreed")
+        record_kill "$name" "$to" "$order" "$try" "$verdict" "$kill" "$token"
+        one_copy "$name" "$to's kill ($order, try $try)" "$regions"
+        judge_inside "$name" "$before" "$to's kill ($order, try $try)"
+        for i in "${!others[@]}"; do
+            other=${others[$i]}
+            read -r token_before _ <<<"${tokens_before[$i]}"
+            token=$(token_of "$other")
+            [ $? != 3 ] || refuse "the memory token of $other, on $to beside the kill, cannot be read: neither the exec nor its record answered ($order, try $try)"
+            [ -n "$token" ] && [ "$token" = "$token_before" ] ||
+                failed "$other, on $to beside the kill ($order, try $try): its memory token is ${token:-unreadable} where it was ${token_before:-unreadable}"
+            phase=$(phase_of "$(id_of "$other")") || refuse "the phase of $other, on $to beside the kill, cannot be read ($order, try $try)"
+            [ "$phase" = running ] || failed "$other, on $to beside the kill ($order, try $try): it is $phase"
+            one_copy "$other" "the kill of $to's worker beside it ($order, try $try)" "${regions_before[$i]}"
+            judge_inside "$other" "$(cut -d' ' -f2- <<<"${tokens_before[$i]}")" "the kill of $to's worker beside it ($order, try $try)"
+            echo "$other" >>"$state/copy-after"
+        done
+        echo "$name" >>"$state/copy-after"
+        [ -s "$state/failures" ] && { echo "$name $order kill of $to: FAILED (try $try): ${verdict#*: }" >>"$state/restarts"; return; }
+        line=$(move_once "$name" "$(other_of "$on")" "after-kill-$order-$try")
+        echo "$line"
+        judge_line "$line"
+        case "$(cut -f4 <<<"$line")" in
+        moved) ;;
+        unread) refuse "where $name is cannot be read around its next move after $to's kill: $line" ;;
+        *) failed "$name: its next move after $to's kill was not over: $line" ;;
+        esac
+        if { [ "$order" = after ] && [ -n "$agreed_before" ]; } || { [ "$order" = before ] && [ -n "$agreed" ]; }; then
+            hit=1
+            echo "$name $order kill of $to: $([ "$order" = after ] && echo "killed once the switch was agreed" || echo "killed at once, the switch agreed around the kill"); ${verdict#pass: }; its next move: $(cut -f5 <<<"$line")" >>"$state/restarts"
+            break
+        fi
+        if [ "$order" = after ]; then
+            say "kill of $to's worker ($order, try $try): $from did not say the switch was agreed within 30 s of the stop (it came before $to answered the last), so the order was not reached; ${verdict#pass: }"
+        else
+            say "kill of $to's worker ($order, try $try): $from never said the switch was agreed, so the order was not reached; ${verdict#pass: }"
+        fi
+    done
+    if [ -z "$hit" ] && [ ! -s "$state/failures" ]; then
+        echo "$name $order kill of $to: NOT EXERCISED: in $tries tries the switch was never agreed around the kill (each try was judged and passed)" >>"$state/restarts"
+        echo "$to $order" >>"$state/not-exercised"
+    fi
+}
+
+# Waits up to SECONDS (300) until NAME's disk reader has read and checked every block of its pattern file once: its
+# alive line says disk=17 or more (4096 blocks, 256 a cycle, each cycle checking the one before), or a DIFFERS line
+# came first. Says the last alive line when it does not.
+disk_read_whole() {
+    local id said status cycles until=$((SECONDS + ${2:-300}))
+    id=$(id_of "$1")
+    while :; do
+        said=$(inside_says "$id")
+        status=$?
+        cycles=$(grep -o ' disk=[0-9]*' <<<"$said" | cut -d= -f2)
+        [ "${cycles:-0}" -ge 17 ] && return 0
+        [[ "${said%% *}" =~ ^[1-9][0-9]*$ ]] && return 0
+        [ $SECONDS -lt $until ] || { echo "${said:-nothing}"; [ "$status" = 3 ] && return 3; return 1; }
+        sleep 3
+    done
+}
+
+# After the kills, before anything is removed: a copy of each disk that was on a killed worker, or moved through a
+# kill, is made within COPYING (120 s; asked again while the disk is not let go), and the copy of a killed move's disk
+# boots a machine on the other worker whose disk pattern file must be there, whole and ours (EXPECT_DISK=1: never
+# written again), every block of it read and checked once. This reads what a kill may leave behind that nothing else
+# in the gate reads: places, or a volume, held by a worker that does not write the layer.
+copies_after_kills() {
+    local name disk copy said until n=0 machine on other made
+    [ -s "$state/copy-after" ] || return 0
+    for name in $(awk '!seen[$0]++' "$state/copy-after"); do
+        disk=$(cat "$state/$name.disk" 2>/dev/null)
+        [ -n "$disk" ] || { failed "$name: its disk is not known for its copy"; continue; }
+        n=$((n + 1))
+        copy=""
+        until=$((SECONDS + ${COPYING:-120}))
+        while [ $SECONDS -lt $until ]; do
+            said=$(json disk copy --name "$prefix-copy-$n" "$disk" 2>&1)
+            copy=$(jq -r '.id // empty' <<<"$said" 2>/dev/null)
+            [ -n "$copy" ] && break
+            sleep 5
+        done
+        if [ -z "$copy" ]; then
+            failed "$name: no copy of its disk $disk within ${COPYING:-120} s after the kills: $(tr '\n' ' ' <<<"$said" | cut -c1-300)"
+            continue
+        fi
+        echo "disk $copy" >>"$state/made"
+        if ! "$vx" disk wait "$copy" >/dev/null 2>&1; then
+            failed "$name: the copy $copy of its disk is not ready"
+            continue
+        fi
+        say "copy of $name's disk: $copy, made"
+        if [ "$name" = "${names[1]}" ] || [ "$name" = "${names[3]}" ]; then
+            on=$(on_of "$(id_of "$name")")
+            other=$(other_of "$on")
+            machine="$prefix-copy-$n"
+            local envs=() pair said
+            while IFS= read -r pair; do [ -n "$pair" ] && envs+=(--env "$pair"); done <"$state/$name.env"
+            envs+=(--env EXPECT_DISK=1)
+            made=$(json machine create --name "$machine" --on "$other" --memory 1G --net "eth0=$network" "${envs[@]}" \
+                --command python3 --command=-c --command "$inside" "$copy" 2>/dev/null)
+            if ! jq -e .id <<<"$made" >/dev/null 2>&1; then
+                failed "$name: no machine boots from the copy of its disk on $other: $(tr '\n' ' ' <<<"$made" | cut -c1-300)"
+                continue
+            fi
+            jq -r .id <<<"$made" >"$state/$machine.id"
+            echo "machine $(id_of "$machine")" >>"$state/made"
+            if ! alive "$machine"; then
+                failed "$name: the machine booted from the copy of its disk on $other does not say it is alive within 15 minutes"
+            else
+                local read_status
+                said=$(disk_read_whole "$machine")
+                read_status=$?
+                case "$read_status" in
+                0)
+                    judge_inside "$machine" "" "a boot from the copy of $name's disk on $other"
+                    [ -s "$state/failures" ] || say "copy of $name's disk: booted on $other, every block of its disk pattern read and checked"
+                    ;;
+                3) refuse "$name: the kernel log of the machine booted from the copy of its disk on $other cannot be read (neither the exec nor its record answered)" ;;
+                *) failed "$name: the machine booted from the copy of its disk on $other did not read its whole disk pattern within 300 s: $said" ;;
+                esac
+            fi
+        fi
+    done
+}
+
+# WORKER's NVMe host id, from XBUILD_HOSTIDS ("WORKER=HOSTID ..."); empty when it names none.
+hostid_of() {
+    local pair
+    for pair in ${XBUILD_HOSTIDS:-}; do
+        [ "${pair%%=*}" = "$1" ] && { echo "${pair#*=}"; return; }
+    done
+}
+
+# Refuses, before anything is made, an XBUILD_COMPARE that could not run at the end: without an executable POOLREAD,
+# or a host id in XBUILD_HOSTIDS for either worker.
+compare_ready() {
+    [ -n "${XBUILD_COMPARE:-}" ] || return 0
+    [ -n "${POOLREAD:-}" ] && [ -f "$POOLREAD" ] && [ -x "$POOLREAD" ] ||
+        refuse "XBUILD_COMPARE needs POOLREAD, a virtax-poolread built for the workers (${POOLREAD:-unset} is none): the gate's directory has no workspace to build one in"
+    local worker
+    for worker in "$a" "$b"; do
+        [ -n "$(hostid_of "$worker")" ] || refuse "XBUILD_COMPARE needs $worker's NVMe host id in XBUILD_HOSTIDS (WORKER=HOSTID ...)"
+    done
+}
+
+# The machines placed on WORKER, of anyone and in any phase, "name(id)" each on one line; fails when the cluster's
+# machine list cannot be read.
+machines_on() {
+    local list
+    list=$(machines_json) || return 1
+    python3 -c '
+import json, sys
+for x in json.load(sys.stdin).get("machines", []):
+    if x.get("on") == sys.argv[1]:
+        print("%s(%s)" % (x.get("name") or x["id"], x["id"]))' "$1" <<<"$list"
+}
+
+# How many vmms on WORKER hold a machine (lost-grants/vmms-holding: a spare vmm, with no machine, is not counted);
+# fails without a count when they cannot be counted.
+vmms_on() {
+    on_worker "$1" "${PROC_ROOT:-/proc}" <"$holding"
+}
+
+# The first of the two workers that serves no machine: none placed on it and no vmm holding one there. Empty when both
+# serve one; what each serves is in $state/serving. Fails (2) when the cluster's machine list cannot be read.
+reader_worker() {
+    local worker machines vmms
+    : >"$state/serving"
+    for worker in "$a" "$b"; do
+        machines=$(machines_on "$worker") || return 2
+        machines=$(tr '\n' ' ' <<<"$machines" | sed 's/ *$//')
+        vmms=$(vmms_on "$worker")
+        if [ -z "$machines" ] && [ "${vmms:-1}" = 0 ]; then
+            echo "$worker"
+            return
+        fi
+        echo "$worker serves ${machines:-no machine the cluster places there}, ${vmms:-an unknown number of} vmms holding a machine" >>"$state/serving"
+    done
+}
+
+# The pool's places as control records them, compared with the headers the pool holds, when XBUILD_COMPARE names
+# the command that does it (the lost-grants comparer, compare-on: a node's state copy stays on its control host),
+# read on a worker that serves no machine, never on one that does. Its report is one JSON object a line: the applied
+# index first, a "flag" line for each place control and the pool disagree on in a way a reader would be misled by, a
+# "leak" line for each place held or sealed for a layer with no header of it (a lost grant or give-back: harmless to
+# read), a "suspect" line for each a layer's map must tell (and a "held_places_of" line for those layers), and last
+# the counts ("headers" and the rest). A "flag" line fails; "suspect" and "leak" lines are said and do not. Exit 2 is
+# the command refusing before it read anything: said with its reason, in $state/compare-refused, and the run ends
+# REFUSED. Exit 3 is its reader stopped while reading because the reader's worker's storage server reported a lost
+# pool connection: said, in $state/compare-stopped, and the run ends REFUSED too, as the pool is to be looked at
+# before a roll goes on. Any other non-zero exit, or no counts line last, is a comparison that did not run, and fails. It needs the
+# storage agent's go-ahead on staging each time, so it is skipped and said unless asked for. What came of it is in
+# $state/compared.
+# Why the comparison refused or stopped, in its own words: its line that begins with WORD: (kept whole, the storage
+# server's line it quotes included), else its last three lines.
+compare_words() {
+    local line
+    line=$(grep -a "$1:" "$state/compare.err" | tail -n 1)
+    [ -n "$line" ] && { printf '%s\n' "${line#*"$1": }"; return; }
+    grep -v '^[[:space:]]*$' "$state/compare.err" | tail -n 3 | tr '\n' ' ' | sed 's/ *$//' | cut -c1-500
+}
+
+compare_pool() {
+    if [ -z "${XBUILD_COMPARE:-}" ]; then
+        say "the pool's comparison with control's record was skipped (XBUILD_COMPARE names no command; it runs only with the storage agent's go-ahead)"
+        echo "pool comparison: skipped (XBUILD_COMPARE unset)" >>"$state/compared"
+        return 0
+    fi
+    local reader said status objects flags suspects leaks counts line why
+    if ! reader=$(reader_worker); then
+        say "the pool's comparison was refused: the cluster's machine list cannot be read, so no worker can be shown to serve no machine"
+        echo "pool comparison: refused, the cluster's machine list cannot be read" >>"$state/compared"
+        echo "the cluster's machine list cannot be read, so no worker can be shown to serve no machine" >>"$state/compare-refused"
+        return 0
+    fi
+    if [ -z "$reader" ]; then
+        say "the pool's comparison was skipped: both workers serve a machine, and it never reads on one that does: $(tr '\n' ';' <"$state/serving" | sed 's/;$//')"
+        echo "pool comparison: skipped, both workers serve a machine: $(tr '\n' ';' <"$state/serving" | sed 's/;$//')" >>"$state/compared"
+        return 0
+    fi
+    say "the pool's comparison reads on $reader, which serves no machine"
+    said=$(XBUILD_READER="$(ssh_to "$reader")" XBUILD_READER_NODE="$reader" XBUILD_READER_HOSTID="$(hostid_of "$reader")" \
+        POOLREAD="${POOLREAD:-}" bash -c "$XBUILD_COMPARE" 2>"$state/compare.err")
+    status=$?
+    if [ "$status" = 2 ]; then
+        why=$(compare_words REFUSED)
+        say "the pool's comparison on $reader was refused before it read anything: ${why:-it said no reason}"
+        echo "pool comparison on $reader: refused before reading: ${why:-no reason said}" >>"$state/compared"
+        echo "the pool's comparison on $reader: ${why:-no reason said}" >>"$state/compare-refused"
+        return 0
+    fi
+    if [ "$status" = 3 ]; then
+        why=$(compare_words STOPPED)
+        say "the pool's comparison on $reader stopped while reading: the storage server reported a lost pool connection: ${why:-it said no more}"
+        echo "pool comparison on $reader: stopped while reading, a lost pool connection: ${why:-no more said}" >>"$state/compared"
+        echo "on $reader${why:+ ($why)}" >>"$state/compare-stopped"
+        return 0
+    fi
+    objects=$(jq -Rc 'fromjson? | select(type == "object")' <<<"$said")
+    counts=$(tail -n 1 <<<"$objects" | jq -c 'select(has("headers"))' 2>/dev/null)
+    if [ "$status" != 0 ] || [ -z "$counts" ]; then
+        failed "the pool's comparison on $reader did not run (exit $status, $([ -n "$counts" ] && echo "counts given" || echo "no counts line last")): $(tail -n 3 "$state/compare.err" | tr '\n' ' ' | cut -c1-300) $(tail -n 3 <<<"$said" | tr '\n' ' ' | cut -c1-300)"
+        return
+    fi
+    say "the pool's comparison: $(head -n 1 <<<"$objects" | jq -c 'select(has("applied"))') $counts"
+    suspects=$(jq -c 'select(has("suspect") or has("held_places_of"))' <<<"$objects")
+    [ -z "$suspects" ] || while IFS= read -r line; do say "the pool's comparison, not a failure: $line"; done <<<"$suspects"
+    leaks=$(jq -c 'select(has("leak"))' <<<"$objects")
+    [ -z "$leaks" ] || say "the pool's comparison, not a failure: $(wc -l <<<"$leaks") leaked places (held or sealed with no header of their layer), as $(head -n 3 <<<"$leaks" | tr '\n' ' ' | cut -c1-600)"
+    flags=$(jq -c 'select(has("flag"))' <<<"$objects")
+    if [ -n "$flags" ]; then
+        failed "the pool's places differ from control's record: $(wc -l <<<"$flags") flagged, as $(head -n 3 <<<"$flags" | tr '\n' ' ' | cut -c1-600)"
+    else
+        echo "pool comparison on $reader: nothing flagged ($(jq -r '[to_entries[] | "\(.key) \(.value)"] | join(", ")' <<<"$counts"))$([ -n "$suspects" ] && echo "; $(grep -c '"suspect"' <<<"$suspects") suspect, said above")$([ -n "$leaks" ] && echo "; $(wc -l <<<"$leaks") leaked, said above")" >>"$state/compared"
+    fi
+}
+
+# The builds the two workers run, checked before anything is made. A cross-build run (XBUILD_SAME_BUILD unset): ROLLED
+# runs SHA and the other release/before's build. A same-build run (XBUILD_SAME_BUILD=1, as after a raise of the rules,
+# once every node runs SHA): both run SHA; it says so first, reads no release/before and compares nothing between two
+# builds, and takes both workers to have what SHA has (they ask a machine back and retell its regions), so its kills
+# toward either worker expect what they expect toward SHA's.
+builds_checked() {
+    case "${XBUILD_SAME_BUILD:-}" in
+    "")
+        [ -n "$before_sha" ] || refuse "release/before names no build"
+        [ "$before_sha" != "$sha" ] || refuse "release/before names $sha itself: there is no build before to move against"
+        runs_rolled=$(runs_build "$rolled")
+        runs_before=$(runs_build "$before_worker")
+        [ "$runs_rolled" = "$sha" ] || refuse "$rolled runs ${runs_rolled:-a build staged nowhere}, not $sha"
+        [ "$runs_before" = "$before_sha" ] || refuse "$before_worker runs ${runs_before:-a build staged nowhere}, not release/before's $before_sha"
+        ;;
+    1)
+        say "A SAME-BUILD RUN (XBUILD_SAME_BUILD=1), not a cross-build gate: both workers must run ${sha:0:12}; release/before is not read and nothing is compared between two builds; XBUILD_BEFORE_ASKS_BACK and XBUILD_BEFORE_RETELLS are not used: both workers run ${sha:0:12}, which asks a machine back and retells its regions"
+        before_sha=$sha
+        XBUILD_BEFORE_ASKS_BACK=yes
+        XBUILD_BEFORE_RETELLS=yes
+        runs_rolled=$(runs_build "$rolled")
+        runs_before=$(runs_build "$before_worker")
+        [ "$runs_rolled" = "$sha" ] || refuse "$rolled runs ${runs_rolled:-a build staged nowhere}, not $sha (a same-build run)"
+        [ "$runs_before" = "$sha" ] || refuse "$before_worker runs ${runs_before:-a build staged nowhere}, not $sha (a same-build run)"
+        ;;
+    *) refuse "XBUILD_SAME_BUILD is 1 or unset, not ${XBUILD_SAME_BUILD}" ;;
+    esac
+}
+
+# ---- the gate ----
+case "${XBUILD_RESTARTS:-both}" in
+both | rolled) ;;
+*) refuse "XBUILD_RESTARTS is both or rolled, not ${XBUILD_RESTARTS}" ;;
+esac
+compare_ready
+builds_checked
+for worker in "$a" "$b"; do
+    # This runs no command on the worker (on_worker's script is its standard input, here empty; "true" is only an
+    # argument): it proves ssh and sudo -n alone. Never copy it to run something: give the command as the script.
+    on_worker "$worker" true </dev/null >/dev/null 2>&1 || refuse "no ssh with sudo -n to $worker (JUDGE_SSH)"
+    known_only "$worker"
+done
+case "${XBUILD_SAME_BUILD:-}" in
+1) say "the gate, a same-build run: $before_worker and $rolled both run ${sha:0:12}; notes in $state" ;;
+*) say "the cross-build gate: $before_worker runs release/before's ${before_sha:0:12}, $rolled runs ${sha:0:12}; notes in $state" ;;
+esac
+
+network=$(json network create --name "$prefix-net" | jq -r '.id // empty')
+[ -n "$network" ] || refuse "the network $prefix-net is not made"
+base=$(json disk from-image "${IMAGE:-docker.io/library/python:3.12-alpine}" --name "$prefix-image" | jq -r '.id // empty')
+[ -n "$base" ] || refuse "the image disk is not made"
+"$vx" disk wait "$base" >/dev/null || refuse "the image disk is not ready"
+
+names=()
+n=0
+for worker in "$a" "$b"; do
+    for kind in idle disk; do
+        name="$prefix-$kind-$n"
+        case $kind in
+        idle) make_machine "$name" "$worker" 1G "SEED=$((400 + n))" CPU_PAGES=16384 ;;
+        disk) make_machine "$name" "$worker" 1G "SEED=$((400 + n))" CPU_PAGES=16384 DISK=1 ;;
+        esac && names+=("$name")
+        n=$((n + 1))
+    done
+done
+for name in "${names[@]}"; do
+    alive "$name" || failed "$name: its pattern writer does not say it is alive within 15 minutes"
+done
+[ -s "$state/failures" ] && { say "the machines are not ready; nothing is moved"; cat "$state/failures"; exit 1; }
+
+printf 'machine\tmove\tway\toutcome\tpath\tstill_ms\theld_ms\twhy\n'
+for r in $(seq 1 "$rounds"); do
+    for name in "${names[@]}"; do
+        before=$(pattern_of "$name")
+        [ $? != 3 ] || refuse "the kernel log of $name cannot be read before move $r: neither the exec nor its record answered"
+        line=$(move_once "$name" "$(other_of "$(on_of "$(id_of "$name")")")" "$r")
+        echo "$line"
+        judge_line "$line"
+        [ "$(cut -f4 <<<"$line")" = moved ] && one_copy "$name" "move $r"
+        judge_inside "$name" "$before" "move $r"
+    done
+    [ -s "$state/failures" ] && { say "the gate stops at its first failure"; break; }
+done
+
+# The kills: TO's worker killed while a machine with a disk moves there, in both orders. Toward the rolled worker
+# (release/before's build sends, SHA's takes); toward release/before's worker only when it has the fix that keeps a
+# machine on its way to a restarted worker (XBUILD_RESTARTS=both). Every pair expects the same: the machine sent again
+# and running on TO, or brought back and running on at the worker it left; never booted, never stopped.
+if [ ! -s "$state/failures" ]; then
+    say "kills toward $rolled (${before_sha:0:12} -> ${sha:0:12}): expected $(expected_toward "$rolled")"
+    for order in after before; do
+        [ -s "$state/failures" ] || restart_during "${names[1]}" "$rolled" "$order"
+    done
+    if [ "${XBUILD_RESTARTS:-both}" = rolled ]; then
+        case "${XBUILD_SAME_BUILD:-}" in
+        1) say "kills toward $before_worker: skipped (XBUILD_RESTARTS=rolled)" ;;
+        *) say "kills toward $before_worker: skipped (XBUILD_RESTARTS=rolled): release/before's ${before_sha:0:12} lacks the fix that keeps a machine on its way to a restarted worker" ;;
+        esac
+        echo "${names[3]} kills toward $before_worker: skipped, XBUILD_RESTARTS=rolled" >>"$state/restarts"
+    elif [ "${XBUILD_BEFORE_RETELLS:-}" = no ]; then
+        say "kills toward $before_worker: skipped: release/before's ${before_sha:0:12} lacks #954, so a machine on its way to it would be started from its disks after a restart"
+        echo "${names[3]} kills toward $before_worker: skipped, release/before lacks #954" >>"$state/restarts"
+    else
+        say "kills toward $before_worker (${sha:0:12} -> ${before_sha:0:12}): expected $(expected_toward "$before_worker")"
+        for order in after before; do
+            [ -s "$state/failures" ] || restart_during "${names[3]}" "$before_worker" "$order"
+        done
+    fi
+fi
+[ -s "$state/failures" ] || copies_after_kills
+
+echo
+[ "${XBUILD_SAME_BUILD:-}" = 1 ] && echo "a same-build run: both workers ran ${sha:0:12}; release/before was not read and nothing was compared between two builds"
+summary
+echo "refused by version: $([ -f "$state/refused-by-version" ] && wc -l <"$state/refused-by-version" || echo 0)"
+[ -s "$state/restarts" ] && cat "$state/restarts"
+if [ -s "$state/failures" ]; then
+    echo "FAIL"
+    cat "$state/failures"
+    release_stopped
+    cleanup
+    trap - EXIT
+    echo "kept and paused, for reading: $(awk '{ printf "%s %s; ", $1, $2 }' "$state/made")image disk ${base:-none}; network ${network:-none}$([ -s "$state/beside-skips" ] && echo "; kills skipped, as machines labelled virtax.beside=yes run there: $(sort -u "$state/beside-skips" | tr '\n' ';' | sed 's/;$//')")"
+    exit 1
+fi
+
+# Once its machines are removed, nothing of them may be left on either worker.
+ids=$(awk '$1 == "machine" { print $2 }' "$state/made" | tr '\n' ' ')
+release_stopped
+cleanup
+trap - EXIT
+until=$((SECONDS + 90))
+while :; do
+    left=""
+    for worker in "$a" "$b"; do
+        # shellcheck disable=SC2086
+        held=$(holds_of "$worker" $ids) || refuse "what $worker holds of the removed machines cannot be read, so nothing left can be ruled out"
+        left+=$(awk -v w="$worker" '$2 + $3 + $4 + $5 > 0 { printf " %s on %s (held %s arriving %s left_over %s regions %s);", $1, w, $2, $3, $4, $5 }' <<<"$held")
+    done
+    [ -z "$left" ] && break
+    [ $SECONDS -lt $until ] || { echo "FAIL"; echo "left behind once removed:$left"; exit 1; }
+    sleep 5
+done
+# Last, with nothing of the gate's left: the pool against control's record, on a worker that serves no machine.
+compare_pool
+[ -s "$state/compared" ] && cat "$state/compared"
+if [ -s "$state/failures" ]; then
+    echo "FAIL"
+    cat "$state/failures"
+    exit 1
+fi
+if [ -s "$state/beside-skips" ] || [ -s "$state/not-exercised" ] || [ -s "$state/compare-refused" ] || [ -s "$state/compare-stopped" ] || [ -s "$state/unread" ]; then
+    echo "REFUSED: all else passed, but$([ -s "$state/beside-skips" ] && echo " the kills toward these workers were skipped, as machines labelled virtax.beside=yes run there (moved by hand before a roll, never by the gate): $(sort -u "$state/beside-skips" | tr '\n' ';' | sed 's/;$//');")$([ -s "$state/not-exercised" ] && echo " these kills were not exercised (the switch was never agreed around the kill in $tries tries): $(sort -u "$state/not-exercised" | tr '\n' ';' | sed 's/;$//');")$([ -s "$state/compare-refused" ] && echo " the pool's comparison was refused before it read anything: $(tr '\n' ';' <"$state/compare-refused" | sed 's/;$//');")$([ -s "$state/compare-stopped" ] && echo " the pool's comparison stopped while reading: the storage server reported a lost pool connection: look at the pool before the roll goes on ($(tr '\n' ';' <"$state/compare-stopped" | sed 's/;$//'));")$([ -s "$state/unread" ] && echo " where a machine is could not be read around these moves, so they are not judged: $(tr '\n' ';' <"$state/unread" | sed 's/;$//')")"
+    exit 2
+fi
+echo "PASS"

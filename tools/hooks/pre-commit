@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Before a commit: no key, no dash or quote that is not plain ASCII in our own files.
+set -euo pipefail
+rc=0
+gitleaks git --staged --no-banner --no-color --redact . > /dev/null 2>&1 || rc=$?
+[ "$rc" = 0 ] || { echo 'commit refused: a secret is in it, or gitleaks is missing'; exit 1; }
+added=$(git diff --cached -U0 --no-color -- . ':!virtax' ':!LICENSES' | grep -E '^\+' || true)
+if LC_ALL=C.UTF-8 grep -nP '[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}]' <<< "$added"; then
+  echo 'commit refused: a dash or a quote that is not plain ASCII'
+  exit 1
+fi

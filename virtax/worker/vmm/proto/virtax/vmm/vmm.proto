@@ -1,0 +1,298 @@
+syntax = "proto3";
+
+package virtax.vmm;
+
+import "virtax/machine/machine.proto";
+import "virtax/vmm/saved.proto";
+
+service Vmm {
+  rpc Holding(HoldingRequest) returns (HoldingAnswer);
+  rpc Hold(HoldRequest) returns (Spare);
+  rpc Take(TakeRequest) returns (Busy);
+  rpc Start(StartRequest) returns (Busy);
+  rpc Prepare(PrepareRequest) returns (Busy);
+  rpc Restore(RestoreRequest) returns (Busy);
+  rpc Throttle(ThrottleRequest) returns (Busy);
+  rpc Stop(StopRequest) returns (Busy);
+  rpc Pause(PauseRequest) returns (Busy);
+  rpc Resume(ResumeRequest) returns (Busy);
+  rpc Save(SaveRequest) returns (Saved);
+  rpc Resize(ResizeRequest) returns (Busy);
+  rpc Plug(PlugRequest) returns (Busy);
+  rpc Unplug(UnplugRequest) returns (Busy);
+  rpc Changes(ChangesRequest) returns (stream ChangesAnswer);
+  rpc Console(stream ConsoleRequest) returns (stream Characters);
+  rpc Call(stream CallRequest) returns (stream Characters);
+  rpc Gain(GainRequest) returns (Busy);
+  rpc Seen(SeenRequest) returns (Seen);
+  rpc Telemetry(TelemetryRequest) returns (stream TelemetryBatch);
+}
+
+message TelemetryRequest {
+  bool traces = 1;
+  bool logs = 2;
+}
+
+message TelemetryBatch {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_TRACES = 1;
+    KIND_LOGS = 2;
+  }
+  Kind kind = 1;
+  bytes bytes = 2;
+}
+
+message HoldingRequest {
+  // Say, with how the machine is built, the MSRs its state carries (msrs):
+  // asked for a move only, since the first time a vmm reads them takes a
+  // processor of a machine of its own. A vmm of a build before says none.
+  bool msrs = 1;
+}
+
+message Spare {
+  // arm64: every interrupt controller this host's KVM gives a machine, as the
+  // vmm finds it by asking KVM to make each in test; none on x86-64.
+  repeated virtax.vmm.saved.InterruptController interrupt_controllers = 1;
+}
+
+message Busy {
+  virtax.machine.Machine holding = 1;
+  virtax.machine.Phase phase = 2;
+  uint64 boots = 3;
+  // What the machine is built as, while this vmm has it built: what a vmm a
+  // move goes to prepares it as.
+  AsBuilt built = 4;
+  // Whether the machine is prepared and waits for its state.
+  bool prepared = 5;
+  // The blocks whose link to the storage server went down while the machine
+  // ran and that the vmm could not get back; none in a sound machine.
+  repeated string lost = 6;
+  // The devices the machine itself set up so that they cannot run, each by
+  // its kind and name such as net eth0, which wait for the machine to reset
+  // them; none in a sound machine. The machine runs on with them.
+  repeated string reset = 7;
+}
+
+// What a vmm builds a machine as; a saved state only fits a machine built
+// the same.
+message AsBuilt {
+  uint64 memory = 1;
+  uint32 room_cpus = 2;
+  uint64 room_memory = 3;
+  uint32 queues = 4;
+  repeated uint32 present = 5;
+  bool reporting = 6;
+  // Each disk's device, by the block's name, and its count of queues.
+  repeated BlockQueues blocks = 7;
+  // The name of the assets the machine sees, when it has any.
+  optional string assets = 8;
+  // What the machine's processors show it of themselves, kept from where it
+  // started: each leaf's register's bits it may use, as "leaf 0x7.0 Ecx
+  // 0x80" joined by ", ". Empty from a vmm that does not say: then it is not
+  // compared before the restore.
+  string shown = 9;
+  // The MSRs the machine's state carries when it is saved where it runs: a
+  // worker whose KVM does not take each of them cannot restore it. Said only
+  // in the answer to a Holding that asks for them. Empty from a vmm that does
+  // not say, and on arm64: then they are not compared before the restore.
+  repeated uint32 msrs = 10;
+}
+
+message BlockQueues {
+  string name = 1;
+  uint32 queues = 2;
+}
+
+message PrepareRequest {
+  virtax.machine.Machine machine = 1;
+  Fittings fittings = 2;
+  AsBuilt built = 3;
+}
+
+message RestoreRequest {
+  bytes state = 1;
+  optional bool paused = 2;
+}
+
+message ThrottleRequest {
+  // The part of the time the machine's processors run: just above 0 to 1.
+  double share = 1;
+}
+
+message NotAsBuilt {
+  AsBuilt prepared = 1;
+}
+
+message HoldingAnswer {
+  oneof holding {
+    Spare spare = 1;
+    Busy busy = 2;
+  }
+}
+
+message KernelBoot {
+  string kernel = 1;
+  string command_line = 2;
+  optional string initramfs = 3;
+}
+
+message FirmwareBoot {
+  string firmware = 1;
+}
+
+message Tap {
+  string net = 1;
+  string tap = 2;
+  optional uint32 largest = 3;
+}
+
+message Assets {
+  repeated string from = 1;
+}
+
+message File {
+  string block = 1;
+  string file = 2;
+}
+
+message Fittings {
+  oneof boot {
+    KernelBoot kernel = 1;
+    FirmwareBoot firmware = 2;
+  }
+  repeated Tap taps = 3;
+  optional string memory = 4;
+  repeated File files = 5;
+  optional Saved state = 6;
+  optional Assets assets = 7;
+  optional Seen seen = 8;
+  // arm64: the machine's interrupt controller; unset is gic-v3, as every
+  // arm64 machine had before. A vmm refuses one its host's KVM does not give.
+  virtax.vmm.saved.InterruptController interrupt_controller = 9;
+}
+
+message TakeRequest {
+  virtax.machine.Machine machine = 1;
+  Fittings fittings = 2;
+}
+
+message HoldRequest {
+  repeated string taps = 1;
+}
+
+message StartRequest {
+  optional bool paused = 1;
+}
+
+message StopRequest {
+  optional double grace = 1;
+}
+
+message PauseRequest {}
+
+message ResumeRequest {}
+
+message SaveRequest {}
+
+message Saved {
+  bytes bytes = 1;
+}
+
+message ResizeRequest {
+  optional uint32 cpus = 1;
+  optional uint64 memory = 2;
+}
+
+message PlugBlock {
+  virtax.machine.Block block = 1;
+  optional string file = 2;
+}
+
+message PlugNet {
+  virtax.machine.Net net = 1;
+  string tap = 2;
+}
+
+message PlugRequest {
+  oneof plug {
+    PlugBlock block = 1;
+    PlugNet net = 2;
+  }
+}
+
+message UnplugRequest {
+  oneof unplug {
+    string block = 1;
+    string net = 2;
+  }
+}
+
+message ChangesRequest {}
+
+message ChangesAnswer {
+  oneof holding {
+    Spare spare = 1;
+    Busy busy = 2;
+  }
+}
+
+message ConsoleRequest {
+  Characters typed = 1;
+}
+
+message Characters {
+  bytes bytes = 1;
+}
+
+message CallRequest {
+  string method = 1;
+  Characters said = 2;
+}
+
+message GainRequest {
+  string file = 1;
+  string at = 2;
+}
+
+message Occupied {}
+
+message Unoccupied {}
+
+message NoAssets {}
+
+message SeenRequest {}
+
+message Seen {
+  string assets = 1;
+  string file = 2;
+}
+
+// This host's processors lack what the machine's processors show it.
+// An unplug the machine's guest did not let go of in time (arm64): the device
+// stays the machine's, whole, and may be asked for again.
+message NotGivenUp {
+  string name = 1;
+}
+
+message CannotShow {
+  // Each thing the machine was shown that this host cannot show.
+  repeated string lacks = 1;
+}
+
+message OtherAssets {
+  string taken = 1;
+  optional string handed = 2;
+}
+
+message AlreadyThere {
+  string at = 1;
+}
+
+message BadPlace {
+  string at = 1;
+}
+
+message AssetsFull {
+  string at = 1;
+}

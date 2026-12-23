@@ -1,0 +1,834 @@
+#!/usr/bin/env python3
+"""The nightly's network stage: every network path of staging and its bandwidth, as worker/try/net-paths judges
+them, in one pass sized for a night (machines at home on NIGHTLY_HOME, worker-0, and one on the other worker).
+
+The paths, each a check: the public port, the host name over HTTPS, the SSH gateway, egress, same worker, across
+workers, the networks kept apart, the networks' own names, and outside names looked up from a machine at
+NIGHTLY_DNS_RATE (150) a second, under boxd's cap of 200 a second per name server on the workers.
+Figures: public_port_mbit_s, host_https_mbit_s, egress_mbit_s, same_worker_mbit_s, across_workers_mbit_s (the lesser
+of a path's two directions, best of 1, 8 and 64 connections, 8 and 64 each measured NIGHTLY_NET_REPEATS (3) times
+after NIGHTLY_NET_OMIT (1) s of slow start left out and their median taken: one 3 s run swings by itself, the
+outside paths' by a third and across workers' by a fifth within one session), each with its spread
+FIGURE_spread_percent (the range of the repetitions that gave it against their median; a figure, never judged),
+dns_answers_failed_percent (outside names, from a machine), host_resolves_seconds (from making the host to its name
+resolving 25 times in a row; the host is measured only after), public_port_retransmit_percent (a figure, not judged:
+it crosses the same internet link as the baseline, which swings by itself; the check is the ingress node's own drops
+by reason on the public port's and host's paths), egress_reply_retransmit_percent (the guest's retransmits over one
+200M flow from a machine to the outside host: a figure, judged only over 1%: it leaves through the worker's 100 GbE
+card for ctl-0's 10 GbE port, where one slow-start overshoot is 80-190 segments, 0.05-0.13%; the check is that the
+worker's own drops over the reply, its packet programs', its card's on transmit and its tap's on receive, are fewer than
+the segments retransmitted, so cannot account for them), egress_inbound_tap_drops (what the worker's taps dropped
+waiting for the vmm over egress's whole measure, the reverse runs' inbound bursts: a figure, never judged), and
+baseline_mbit_s (this host to the outside host, no
+virtax between).
+
+What the hosts were doing during every bulk run is kept in DIR/conditions.jsonl, read-only every 2 s: each worker's and
+ctl-0's CPU (busy, softirq, cores over 90%), their cards' Mbit/s per link (which link of the bond carried it), the cores
+that took the cards' interrupts, the machines' vmm threads (vCPUs, vhost) with the core each was last on and its busy
+share, and this host's CPU. As figures, never judged: workers_busy_percent_max (the busiest worker during any bulk
+run, boxd's own machines included), client_busy_percent_max and client_steal_percent_max (this host during the
+outside paths: busy, and taken from it by its own hypervisor) and client_cpus.
+
+Inside figures, the product where it is the limit: the internet path from this host to ctl-0 swings by itself (its
+baseline moved from 5.7 to 1.4 Gbit/s within a quarter of an hour on 9 Dec), while from inside the datacentre every
+path through the ingress node fills ctl-0's 10 GbE cards with a spread under 1%. So the stage also makes, on the
+worker that holds no machine labelled virtax.beside=yes (the owner's, never loaded; NIGHTLY_HOME's other worker when
+both are free; the inside part is skipped and the notes say so when neither is), a server machine (2 vCPUs, as
+net-paths' own) and a client machine (8 vCPUs, so that it is never the limit), on a network of their own. The client
+goes out through its worker's card and back in through the ingress node's public address: through a public port to
+the server's iperf3, and through a host (its certificate from the cluster's own issuer NIGHTLY_INSIDE_ISSUER, try:
+no outside call) to the server's bulk, worker/try/nightly/bulk, an HTTP server of the standard library that is never
+the limit (no single-process server: net-paths' Python one stops at 6.9 Gbit/s at 8 connections). bulk is built
+here from that source by the local go (no network: GOPROXY=off, GOTOOLCHAIN=local), kept in
+~/.cache/virtax-nightly by the source's sha256, and written into the server with vx machine fs write. curl speaks
+HTTP/2 to the host, as the outside measure and browsers do. An upload through the host is counted by the server
+(bulk's /received before and after), a download by the client. Each measure is NIGHTLY_INSIDE_SECONDS (4) s after
+1 s of slow start left out (iperf3) or from the first byte (curl, whose handshake inside is a few ms), made
+NIGHTLY_INSIDE_REPEATS (2) times, interleaved, and the mean taken: inside_public_port_mbit_s and
+inside_host_https_mbit_s (64 connections, the lesser of the two directions, as the outside figures are),
+inside_public_port_one_flow_mbit_s and inside_host_https_one_flow_mbit_s (one connection, the download), each
+with FIGURE_spread_percent (the range of its repetitions against their median). The runs and what the hosts did
+during them are in DIR/inside.jsonl. The inside part puts ~9 Gbit/s through ctl-0's cards for its seconds, as the
+egress runs do; it does not cover the from-worker answer path (an answer to a caller inside the cluster goes back
+through the ingress node), which the outside figures do. Its things go while net-paths runs.
+
+Beside each outside figure its ratio to the internet path at that moment: net-paths runs (NET_BESIDE=1) one baseline
+run of the same direction and number of connections right after the public port's and the host's runs of them, and
+public_port_of_baseline and host_https_of_baseline are the figure against the baseline beside it (the median of its
+direction and number of connections), so that a slow night on the internet path reads as one.
+
+What it needs besides staging: this host outside the cluster (the nightly's machine), ctl-0 as the outside host
+(its public address 109.94.97.83: an iperf3 and net-paths.py's servers on high ports there, as ctl-0's user, ended at
+the end), a static iperf3 fetched from GitHub (userdocs/iperf3-static, pinned by its sha256, kept in
+~/.cache/virtax-nightly), and a certificate for nightly-RUN-net.staging.virtax.dev from the cluster's issuer
+NIGHTLY_ISSUER (zerossl), issued for the run with its label and removed after it (while the inside part runs), and
+for the inside part a go toolchain here.
+
+    network --out DIR --budget SECONDS --run RUN
+    network --cleanup --run RUN
+"""
+
+import hashlib
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nightly  # noqa: E402
+
+# A static iperf3 that runs here and on the outside host, which is of this machine's architecture, pinned by its
+# sha256; the machines run their image's own.
+IPERF_URL, IPERF_SHA256 = {
+    "x86_64": ("https://github.com/userdocs/iperf3-static/releases/download/3.22.1/iperf3-amd64",
+               "97db65751a261eec301ddc0d575a1c36b31e2b165f534ab2dcef775c32d2ce9c"),
+    "aarch64": ("https://github.com/userdocs/iperf3-static/releases/download/3.22.1/iperf3-arm64v8",
+                "1c31caf598b4b6320d516fae262fe2cce3733187d8bcd55f616d7f559cfe6de6"),
+}[os.uname().machine]
+ZONE = os.environ.get("NIGHTLY_ZONE", "staging.virtax.dev")
+ISSUER = os.environ.get("NIGHTLY_ISSUER", "zerossl")
+HOME = os.environ.get("NIGHTLY_HOME", "worker-0")
+DNS_RATE = os.environ.get("NIGHTLY_DNS_RATE", "150")
+REPEATS = os.environ.get("NIGHTLY_NET_REPEATS", "3")
+OMIT = os.environ.get("NIGHTLY_NET_OMIT", "1")
+CHECKOUT = Path(__file__).resolve().parents[3]
+NET_PATHS = CHECKOUT / "worker/try/net-paths"
+INSIDE = os.environ.get("NIGHTLY_INSIDE", "1") != "0"
+INSIDE_SECONDS = int(os.environ.get("NIGHTLY_INSIDE_SECONDS", "4"))
+INSIDE_REPEATS = max(2, int(os.environ.get("NIGHTLY_INSIDE_REPEATS", "2")))
+INSIDE_ISSUER = os.environ.get("NIGHTLY_INSIDE_ISSUER", "try")
+OUTSIDE = os.environ.get("NET_OUTSIDE", "109.94.97.83")
+RANGE = os.environ.get("NET_RANGE", "public")
+# net-paths' own image (NET_IMAGE there): iperf3 and curl in it.
+IMAGE = os.environ.get("NET_IMAGE", "docker.io/nicolaka/netshoot@sha256:"
+                                    "7c6d613e96cbd29bc74f2d1d35035eeb2ec5e7b1cfbbc3277bd697bc3db7b40a")
+BESIDE = ("virtax.beside", "yes")
+BULK_SOURCE = Path(__file__).resolve().parent / "bulk"
+# (path, connections) of an inside figure; the download alone for one connection.
+INSIDE_FIGURES = {
+    ("public-port", 64): "inside_public_port_mbit_s",
+    ("host", 64): "inside_host_https_mbit_s",
+    ("public-port", 1): "inside_public_port_one_flow_mbit_s",
+    ("host", 1): "inside_host_https_one_flow_mbit_s",
+}
+OF_BASELINE = {"public-port": "public_port_of_baseline", "host": "host_https_of_baseline"}
+FIGURES = {
+    "public-port": "public_port_mbit_s",
+    "host": "host_https_mbit_s",
+    "egress": "egress_mbit_s",
+    "same-worker": "same_worker_mbit_s",
+    "across": "across_workers_mbit_s",
+    "baseline": "baseline_mbit_s",
+}
+
+
+LOOK = r"""
+grep '^cpu' /proc/stat
+echo "load $(cut -d' ' -f1 /proc/loadavg)"
+links=$(cat /sys/class/net/bond0/bonding/slaves 2>/dev/null || ls /sys/class/net | grep -x 'eno[0-9]*')
+for s in $links; do d=/sys/class/net/$s/statistics; echo "link $s $(cat $d/rx_bytes) $(cat $d/tx_bytes)"; done
+grep -E 'eno[0-9]+-TxRx' /proc/interrupts | sed 's/^/irq /'
+for p in PIDS; do for t in /proc/$p/task/*; do echo "task $p $(cat $t/stat 2>/dev/null)"; done; done
+"""
+
+
+def look(host, pids=()):
+    """What HOST says of itself now, read-only: {cpu: {per cpu (busy, softirq, total, steal)}, load, links, irqs,
+    tasks}."""
+    command = LOOK.replace("PIDS", " ".join(str(pid) for pid in pids) or "none")
+    if host == "here":
+        done = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=30)
+        status, out = done.returncode, done.stdout
+    else:
+        status, out, _ = nightly.ssh(host, command, timeout=30)
+    said = {"at": time.time(), "cpu": {}, "load": None, "links": {}, "irqs": {}, "tasks": {}}
+    for line in out.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if words[0].startswith("cpu"):
+            values = [int(word) for word in words[1:]]
+            total = sum(values[:8])
+            idle = values[3] + values[4]
+            said["cpu"][words[0]] = (total - idle, values[6], total, values[7] if len(values) > 7 else 0)
+        elif words[0] == "load":
+            said["load"] = float(words[1])
+        elif words[0] == "link" and len(words) == 4:
+            said["links"][words[1]] = (int(words[2]), int(words[3]))
+        elif words[0] == "irq":
+            counts = [int(word) for word in words[2:] if word.isdigit()]
+            said["irqs"][words[-1]] = counts
+        elif words[0] == "task" and ")" in line:
+            head, _, rest = line.rpartition(")")
+            pid, tid = words[1], words[2]
+            name = head.split("(", 1)[1] if "(" in head else "?"
+            fields = rest.split()
+            said["tasks"][tid] = {"pid": pid, "name": name, "ticks": int(fields[11]) + int(fields[12]),
+                                  "core": int(fields[36])}
+    return said
+
+
+def between(before, after, tick=100):
+    """What changed on a host between two looks: its busy, softirq and stolen share (CPU its own hypervisor gave
+    elsewhere: the nightly's machine is a virtual machine), per link the Mbit/s each way, the cores
+    that took most of its cards' interrupts, and each task's core and busy share."""
+    seconds = max(0.001, after["at"] - before["at"])
+    out = {"seconds": round(seconds, 2), "load": after["load"]}
+    if "cpu" in before["cpu"] and "cpu" in after["cpu"]:
+        b0, s0, t0, st0 = before["cpu"]["cpu"]
+        b1, s1, t1, st1 = after["cpu"]["cpu"]
+        total = max(1, t1 - t0)
+        out["busy_pct"] = round((b1 - b0) * 100 / total, 1)
+        out["softirq_pct"] = round((s1 - s0) * 100 / total, 1)
+        out["steal_pct"] = round((st1 - st0) * 100 / total, 1)
+        cores = []
+        for name, (b, _, t, _) in after["cpu"].items():
+            if name != "cpu" and name in before["cpu"]:
+                pb, _, pt, _ = before["cpu"][name]
+                cores.append((round((b - pb) * 100 / max(1, t - pt)), int(name[3:])))
+        out["cores_over_90pct"] = sorted(core for share, core in cores if share >= 90)
+    out["links_mbit_s"] = {link: [round((after["links"][link][i] - rx_tx[i]) * 8 / seconds / 1e6) for i in (0, 1)]
+                           for link, rx_tx in before["links"].items() if link in after["links"]}
+    per_core = {}
+    for irq, counts in after["irqs"].items():
+        then = before["irqs"].get(irq, [])
+        for core, count in enumerate(counts):
+            per_core[core] = per_core.get(core, 0) + count - (then[core] if core < len(then) else 0)
+    busiest = sorted(((count, core) for core, count in per_core.items() if count > 0), reverse=True)[:6]
+    out["irq_cores"] = [f"{core}:{count}" for count, core in busiest]
+    tasks = []
+    for tid, task in after["tasks"].items():
+        then = before["tasks"].get(tid)
+        if then:
+            share = round((task["ticks"] - then["ticks"]) * 100 / tick / seconds)
+            if share >= 5 or task["name"].startswith(("virtax-cpu", "vhost")):
+                tasks.append({"pid": task["pid"], "name": task["name"], "core": task["core"], "busy_pct": share})
+    out["tasks"] = sorted(tasks, key=lambda task: (task["pid"], task["name"]))
+    return out
+
+
+def vmm_pids(worker):
+    """The pids of WORKER's vmms that run a machine (they have vCPU threads), read from its unit's cgroup."""
+    command = (f"cg=$(systemctl show -p ControlGroup --value virtax-worker-{worker}.service); "
+               "for p in $(cat /sys/fs/cgroup$cg/cgroup.procs); do "
+               "[ \"$(cat /proc/$p/comm 2>/dev/null)\" = virtax-vmm ] && "
+               "grep -lqs '^virtax-cpu' /proc/$p/task/*/comm && echo $p; done; true")
+    status, out, _ = nightly.ssh(worker, command, timeout=30)
+    return {int(word) for word in out.split() if word.isdigit()} if status == 0 else set()
+
+
+class Conditions:
+    """What the hosts were doing while net-paths ran: every EVERY seconds a look at this host, the control host and
+    each worker (with its machines' vmms, found again every half minute), kept to be laid against each bulk run."""
+
+    EVERY = 2.0
+
+    def __init__(self, stage):
+        self.stage = stage
+        self.hosts = ["here", nightly.CONTROL, *nightly.WORKERS]
+        self.samples = {host: [] for host in self.hosts}
+        self.pids = {worker: set() for worker in nightly.WORKERS}
+        self.stopping = threading.Event()
+        self.thread = threading.Thread(target=self.watch, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.stopping.set()
+        self.thread.join(timeout=60)
+
+    def watch(self):
+        found = 0.0
+        with ThreadPoolExecutor(len(self.hosts)) as pool:
+            while not self.stopping.is_set():
+                began = time.time()
+                if began - found > 30:
+                    for worker, pids in zip(nightly.WORKERS, pool.map(vmm_pids, nightly.WORKERS)):
+                        self.pids[worker] = pids
+                    found = began
+                try:
+                    looks = list(pool.map(lambda host: look(host, sorted(self.pids.get(host, ()))), self.hosts))
+                except Exception as error:  # noqa: BLE001: a missed look is a gap, never the stage's end
+                    self.stage.say(f"conditions: a look failed: {type(error).__name__}: {error}")
+                    looks = []
+                for host, said in zip(self.hosts, looks):
+                    if said["cpu"]:
+                        self.samples[host].append(said)
+                self.stopping.wait(max(0.0, self.EVERY - (time.time() - began)))
+
+    def during(self, began, ended):
+        """Each host's changes between the last look before BEGAN and the first after ENDED, or None."""
+        out = {}
+        for host, samples in self.samples.items():
+            before = [sample for sample in samples if sample["at"] <= began]
+            after = [sample for sample in samples if sample["at"] >= ended]
+            if before and after:
+                out[host] = between(before[-1], after[0])
+        return out or None
+
+
+def iperf3(stage):
+    """A static iperf3 that runs here and on the outside host, fetched once and checked by its sha256."""
+    cache = Path.home() / ".cache/virtax-nightly"
+    cache.mkdir(parents=True, exist_ok=True)
+    binary = cache / ("iperf3-3.22.1" if os.uname().machine == "x86_64" else f"iperf3-3.22.1-{os.uname().machine}")
+    if not binary.exists() or hashlib.sha256(binary.read_bytes()).hexdigest() != IPERF_SHA256:
+        stage.say(f"fetching iperf3 from {IPERF_URL}")
+        with urllib.request.urlopen(IPERF_URL, timeout=120) as answer:
+            data = answer.read()
+        if hashlib.sha256(data).hexdigest() != IPERF_SHA256:
+            raise nightly.Failed("the iperf3 fetched is not the one pinned (sha256 differs)")
+        binary.write_bytes(data)
+    binary.chmod(0o755)
+    return binary
+
+
+def vx_wrapper(stage, directory):
+    """An executable that runs the control's vx on ctl-0 with the operator's environment there (the key stays
+    on ctl-0), for net-paths' VX."""
+    wrapper = Path(directory) / "vx"
+    options = " ".join(nightly.SSH[1:])
+    wrapper.write_text(
+        "#!/bin/bash\n"
+        f"exec ssh -n {options} {nightly.CONTROL} "
+        f"\"source ~/virtax-env >/dev/null 2>&1 && exec {stage.vx_path} $(printf '%q ' \"$@\")\"\n"
+    )
+    wrapper.chmod(0o755)
+    return wrapper
+
+
+def certificate(stage):
+    """A certificate for this run's host name, issued with the run's label: (hostname, id) or (hostname, None)."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", stage.run.lower()).strip("-")[:40] or "run"
+    hostname = f"nightly-{slug}-net.{ZONE}"
+    ok, answer, _ = stage.vx("certificate", "issue", ISSUER, hostname, "--name", "nightly-net", "--label",
+                             stage.label, timeout=120)
+    ident = answer.get("id") if ok and isinstance(answer, dict) else None
+    if not ident:
+        stage.check("a certificate for the host is issued", False, f"{hostname}: {answer}")
+        return hostname, None
+    stage.keep("certificate", ident)
+    patience = int(max(60, min(420, stage.left() / 4)))
+    began = time.monotonic()
+    ok, said, _ = stage.vx("certificate", "wait", ident, timeout=patience, as_json=False)
+    stage.figure("certificate_issued_seconds", time.monotonic() - began, "s", "lower")
+    stage.check("a certificate for the host is issued", ok, f"{hostname} ({ident})" + ("" if ok else f": {said}"))
+    return hostname, ident if ok else None
+
+
+def run_net_paths(stage, env, seconds_left):
+    log = stage.out / "net-paths.log"
+    stage.say(f"net-paths: one pass at home on {HOME}, NET_SECONDS {env['NET_SECONDS']}, at most {seconds_left:.0f} s")
+    with open(log, "wb") as out:
+        process = subprocess.Popen([str(NET_PATHS), HOME, *(w for w in nightly.WORKERS if w != HOME)],
+                                   cwd=CHECKOUT, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                   stderr=subprocess.STDOUT)
+        try:
+            code = process.wait(timeout=max(60, seconds_left))
+        except subprocess.TimeoutExpired:
+            stage.say("net-paths ran out of its time: it is ended, and removes what it made")
+            process.terminate()
+            try:
+                code = process.wait(timeout=180)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                code = process.wait()
+            stage.check("net-paths ends within its time", False, "ended at the stage's budget")
+    text = log.read_text(errors="replace")
+    found = re.findall(r"notes in (/tmp/net-paths\.[A-Za-z0-9]+)", text)
+    return code, Path(found[-1]) if found else None, text
+
+
+def judge(stage, state):
+    """Checks and figures from net-paths' notes: each path's PASS or FAIL line, each bulk figure, the DNS answers."""
+    results = (state / "results").read_text(errors="replace").splitlines() if (state / "results").exists() else []
+    for line in results:
+        if " | " in line:
+            path = line.split(" | ", 1)[0].strip()
+            verdict = line.rsplit(" | ", 1)[-1].strip()
+            stage.check(f"path {path}", verdict == "PASS", line[-900:] if verdict != "PASS" else line[:300])
+        elif line.startswith("FLOOR ") and line.endswith("FAIL"):
+            stage.check("bulk over the floor of its class", False, line)
+    if not any(" | " in line for line in results):
+        stage.check("net-paths judged the paths", False, "no results: no path was judged; see net-paths.log")
+    for bulk in state.glob("*.notes.bulk"):
+        words = bulk.read_text().split()
+        if len(words) == 5 and words[1] in FIGURES:
+            stage.figure(FIGURES[words[1]], float(words[4]), "Mbit/s", "higher")
+    for notes in state.glob("*-host.notes"):
+        for line in notes.read_text(errors="replace").splitlines():
+            words = line.split()
+            if len(words) >= 2 and words[0] == "resolves":
+                stage.figure("host_resolves_seconds", float(words[1]), "s", "lower")
+    for notes in state.glob("*-public.notes"):
+        for line in notes.read_text(errors="replace").splitlines():
+            words = line.split()
+            if len(words) == 4 and words[0] == "callers":
+                kind, seen, want = words[1:]
+                stage.check(f"through a public port the machine sees the caller's own address ({kind})",
+                            seen == want and seen not in ("none", "-"),
+                            f"the machine sees {seen}; the caller is {want} (as the outside host sees it)")
+            if len(words) == 4 and words[0] == "best":
+                stage.figure("public_port_retransmit_percent", float(words[3]) * 100.0, "%", "lower")
+    # The public port's retransmits cross the same internet link as the baseline, which swings by itself: they are
+    # a figure; the check is the ingress node's own drops, by reason, in the public port's and the host's windows.
+    if (state / "drops").exists():
+        ingress = os.environ.get("NET_INGRESS", "virtax-ingress-0")
+        for line in (state / "drops").read_text(errors="replace").splitlines():
+            words = line.split(":", 1)
+            head = words[0].split()
+            if len(head) >= 2 and head[1] in ("public-port", "host") and len(words) == 2:
+                theirs = [pair.strip() for pair in words[1].split(",") if pair.strip().startswith(ingress + " ")]
+                stage.check(f"the ingress node drops nothing on the {head[1]} path", not theirs,
+                            ", ".join(theirs) or "no drops")
+    egress_own_drops(stage, state)
+    answered = failed = 0
+    rates = []
+    for notes in state.glob("*-egress.notes"):
+        for line in notes.read_text(errors="replace").splitlines():
+            words = line.split()
+            if len(words) > 2 and words[0] == "dns" and words[1].startswith("outside:"):
+                said = dict(zip(words[2::2], words[3::2]))
+                answered += int(said.get("answered", 0))
+                failed += int(said.get("failed", 0))
+                if said.get("rate", "").isdigit():
+                    rates.append(int(said["rate"]))
+    if answered + failed:
+        stage.figure("dns_answers_failed_percent", failed * 100.0 / (answered + failed), "%", "lower")
+        stage.figure("dns_outside_rate", float(max(rates)) if rates else None, "1/s", "higher")
+    else:
+        stage.check("outside names looked up from a machine", False, "no answers counted")
+    kept = stage.out / "notes"
+    kept.mkdir(exist_ok=True)
+    for name in ["results", "drops", "windows"]:
+        if (state / name).exists():
+            (kept / name).write_text((state / name).read_text(errors="replace"))
+    for notes in state.glob("*.notes"):
+        (kept / notes.name).write_text(notes.read_text(errors="replace")[:200000])
+
+
+def egress_own_drops(stage, state):
+    """The egress bulk reply's retransmits, a figure, and the check that the home worker's own drops that could lose
+    the reply's segments, counted over the reply's own seconds, are fewer than the segments retransmitted: its packet
+    programs' (net-paths' drops), its card's toward the outside host on transmit and the machine's tap on receive (the
+    notes' replydrops). What its taps dropped waiting for the vmm over the whole measure, the reverse runs' inbound
+    bursts, is a figure of its own (inbounddrops); the outside card's receive drops over the reply are said
+    (outsidecard)."""
+    retransmitted = sent = card = tap = inbound = None
+    card_name = tap_name = "-"
+    outside = ""
+    for notes in state.glob("*-egress.notes"):
+        for line in notes.read_text(errors="replace").splitlines():
+            words = line.split()
+            if words[:1] == ["replycheck"] and "guest" in words:
+                guest = words[words.index("guest") + 1:]
+                if len(guest) == 4 and all(word.isdigit() for word in guest):
+                    retransmitted, sent = int(guest[2]) - int(guest[0]), max(1, int(guest[3]) - int(guest[1]))
+            if words[:1] == ["replydrops"] and len(words) == 5 and words[2].isdigit() and words[4].isdigit():
+                card_name, card, tap_name, tap = words[1], int(words[2]), words[3], int(words[4])
+            if words[:1] == ["inbounddrops"] and len(words) == 2 and words[1].isdigit():
+                inbound = int(words[1])
+            if words[:1] == ["outsidecard"] and len(words) == 4 and words[2].isdigit() and words[3].isdigit():
+                outside = f"; the outside card {words[1]} dropped {words[2]} and missed {words[3]} on receive over the reply"
+    if inbound is not None:
+        stage.figure("egress_inbound_tap_drops", float(inbound), "packets", "lower")
+    if retransmitted is None:
+        return
+    stage.figure("egress_reply_retransmit_percent", retransmitted * 100.0 / sent, "%", "lower")
+    programs = None
+    if (state / "drops").exists():
+        for line in (state / "drops").read_text(errors="replace").splitlines():
+            head, _, said = line.partition(":")
+            words = head.split()
+            if len(words) >= 4 and words[1] == "egress" and words[3] == HOME:
+                programs = sum(int(pair.rsplit("=", 1)[1]) for pair in said.split(",")
+                               if pair.strip().startswith(HOME + " ") and pair.rsplit("=", 1)[-1].isdigit())
+    if card is None or programs is None:
+        stage.check("the worker's own drops on the egress path are counted", False,
+                    f"packet programs {programs}, card and tap {card} {tap}: see net-paths.log{outside}")
+        return
+    own = programs + card + tap
+    stage.check("the worker's own drops cannot account for the egress bulk reply's retransmits",
+                own < retransmitted or retransmitted <= 0.001 * sent,
+                f"the reply retransmitted {retransmitted}/{sent} = {retransmitted * 100.0 / sent:.3f}%; over the reply "
+                f"{HOME} dropped {own} (packet programs {programs}, card {card_name} {card} on transmit, the "
+                f"machine's tap {tap_name} {tap} on receive){outside}")
+
+
+def bulk_runs(notes, kind="bulk"):
+    """The bulk runs of a path's NOTES: [(direction, connections, Mbit/s, began, ended)], None for what is missing.
+    KIND "beside": the baseline runs beside them instead."""
+    runs = []
+    for line in notes.read_text(errors="replace").splitlines():
+        words = line.split()
+        if words[:1] != [kind] or len(words) < 3:
+            continue
+        said = dict(zip(words[3::2], words[4::2]))
+        at = words.index("at") if "at" in words else None
+        began, ended = (float(words[at + 1]), float(words[at + 2])) if at and len(words) > at + 2 else (None, None)
+        mbit = float(said["bps"]) / 1e6 if said.get("bps", "").replace(".", "", 1).isdigit() else None
+        runs.append((words[1], words[2], mbit, began, ended))
+    return runs
+
+
+def beside_runs(notes):
+    """The baseline runs net-paths made beside a path's own (NET_BESIDE=1), as bulk_runs gives them."""
+    return bulk_runs(notes, "beside")
+
+
+def spreads(stage, state, conditions):
+    """Per bulk figure its spread: the range of the repetitions that gave it (the lesser direction, at its best
+    number of connections) against their median, FIGURE_spread_percent; and what the hosts were doing during every
+    bulk run (DIR/conditions.jsonl), with the workers' busy share, as context figures."""
+    rows = []
+    busy = []
+    for bulk in state.glob("*.notes.bulk"):
+        words = bulk.read_text().split()
+        if len(words) != 5 or words[1] not in FIGURES:
+            continue
+        path, figure = words[1], FIGURES[words[1]]
+        runs = bulk_runs(Path(str(bulk)[: -len(".bulk")]))
+        best = {}
+        for direction in ("fwd", "rev"):
+            by_count = {}
+            for d, count, mbit, _, _ in runs:
+                if d == direction and mbit is not None:
+                    by_count.setdefault(count, []).append(mbit)
+            if by_count:
+                count, values = max(by_count.items(), key=lambda item: nightly.median(item[1]))
+                best[direction] = (nightly.median(values), count, values)
+        if best:
+            direction = min(best, key=lambda d: best[d][0])
+            middle, count, values = best[direction]
+            if len(values) > 1 and middle:
+                stage.figure(figure.replace("_mbit_s", "_spread_percent"),
+                             (max(values) - min(values)) * 100.0 / middle, "%", None)
+            stage.say(f"{path}: {figure} from {direction} at {count} connections, "
+                      f"repetitions {', '.join(f'{value:.0f}' for value in values)}")
+            if path in OF_BASELINE:
+                beside = [mbit for d, n, mbit, _, _ in beside_runs(Path(str(bulk)[: -len(".bulk")]))
+                          if d == direction and n == count and mbit]
+                if beside and middle:
+                    stage.figure(OF_BASELINE[path], middle / nightly.median(beside), "", "higher")
+                    stage.say(f"{path}: the baseline beside it ({direction}, {count} connections) "
+                              f"{', '.join(f'{value:.0f}' for value in beside)} Mbit/s")
+                else:
+                    stage.say(f"{path}: no baseline beside its {direction} runs at {count} connections")
+        for direction, count, mbit, began, ended in runs:
+            during = conditions.during(began, ended) if began and ended else None
+            rows.append({"path": path, "direction": direction, "connections": int(count),
+                         "mbit_s": round(mbit) if mbit is not None else None, "hosts": during})
+        for direction, count, mbit, began, ended in beside_runs(Path(str(bulk)[: -len(".bulk")])):
+            rows.append({"path": f"baseline beside {path}", "direction": direction, "connections": int(count),
+                         "mbit_s": round(mbit) if mbit is not None else None,
+                         "hosts": conditions.during(began, ended) if began and ended else None})
+            for worker in nightly.WORKERS:
+                if during and worker in during and "busy_pct" in during[worker]:
+                    busy.append(during[worker]["busy_pct"])
+    stage.write("conditions.jsonl", "".join(json.dumps(row) + "\n" for row in rows))
+    if busy:
+        stage.figure("workers_busy_percent_max", float(max(busy)), "%", None)
+    outside = [row["hosts"]["here"] for row in rows
+               if row["path"] in ("baseline", "public-port", "host") and row["hosts"] and "here" in row["hosts"]]
+    if outside:
+        stage.figure("client_busy_percent_max", float(max(here["busy_pct"] for here in outside)), "%", None)
+        stage.figure("client_steal_percent_max", float(max(here.get("steal_pct", 0) for here in outside)), "%", None)
+
+
+def bulk_server():
+    """bulk, built here from worker/try/nightly/bulk by the local go with nothing fetched, kept by its source's
+    sha256: its path."""
+    files = sorted(BULK_SOURCE.glob("*.go")) + [BULK_SOURCE / "go.mod"]
+    digest = hashlib.sha256(b"".join(f.name.encode() + b"\0" + f.read_bytes() + b"\0" for f in files)).hexdigest()
+    cache = Path.home() / ".cache/virtax-nightly"
+    cache.mkdir(parents=True, exist_ok=True)
+    binary = cache / (f"bulk-{digest[:16]}" if nightly.GOARCH == "amd64" else f"bulk-{nightly.GOARCH}-{digest[:16]}")
+    if binary.exists():
+        return binary
+    env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH=nightly.GOARCH, GOTOOLCHAIN="local", GOPROXY="off",
+               GOFLAGS="", GOWORK="off")
+    try:
+        done = subprocess.run(["go", "build", "-trimpath", "-o", f"{binary}.new", "."], cwd=BULK_SOURCE, env=env,
+                              capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise nightly.Failed(f"bulk cannot be built here: {error}") from error
+    if done.returncode != 0:
+        raise nightly.Failed(f"bulk does not build: {' '.join(done.stderr.split())[:300]}")
+    os.replace(f"{binary}.new", binary)
+    return binary
+
+
+class Inside:
+    """The inside part: a server and a client machine on WORKER, a public port and a host to the server, and the
+    measures through them from the client."""
+
+    def __init__(self, stage, worker):
+        self.stage = stage
+        self.worker = worker
+        self.things = []
+        self.rows = []
+        self.address = OUTSIDE
+        slug = re.sub(r"[^a-z0-9-]+", "-", stage.run.lower()).strip("-")[:40] or "run"
+        self.hostname = f"nightly-{slug}-in.{ZONE}"
+
+    def make(self, kind, *args, timeout=300):
+        ident = self.stage.make(kind, *args, timeout=timeout)
+        self.things.append((kind, ident))
+        return ident
+
+    def ready_disk(self, disk):
+        ok, said, _ = self.stage.vx("disk", "wait", disk, timeout=900, as_json=False)
+        if not ok:
+            raise nightly.Failed(f"the inside part's disk {disk} is not ready: {said}")
+
+    def running(self, machine, probe):
+        """Waits until MACHINE runs on the worker and PROBE succeeds inside it."""
+        until = time.monotonic() + 300
+        while time.monotonic() < until:
+            ok, answer, _ = self.stage.vx("machine", "get", machine, timeout=60)
+            if ok and isinstance(answer, dict) and answer.get("phase") == "running":
+                if answer.get("on") != self.worker:
+                    raise nightly.Failed(f"the inside part's machine {machine} runs on {answer.get('on')}, "
+                                         f"not on {self.worker}")
+                if self.stage.inside(machine, probe, timeout=20)[0]:
+                    return
+            time.sleep(3)
+        raise nightly.Failed(f"the inside part's machine {machine} does not run with {probe!r} within 300 s")
+
+    def setup(self):
+        stage = self.stage
+        binary = bulk_server()
+        net = self.make("network", "network", "create", "--name", "nightly-inside")
+        image = self.make("disk", "disk", "from-image", IMAGE, "--name", "nightly-inside-image", timeout=600)
+        self.ready_disk(image)
+        disks = [self.make("disk", "disk", "copy", image, "--name", f"nightly-inside-{role}-disk")
+                 for role in ("server", "client")]
+        for disk in disks:
+            self.ready_disk(disk)
+        common = ["--on", self.worker, "--net", f"eth0={net}", "--command", "sh", "--command=-c"]
+        self.server = self.make("machine", "machine", "create", "--name", "nightly-inside-server", "--cpus", "2",
+                                "--memory", "2G", *common, "--command", "iperf3 -s -D -p 5201; exec sleep infinity",
+                                disks[0])
+        self.client = self.make("machine", "machine", "create", "--name", "nightly-inside-client", "--cpus", "8",
+                                "--memory", "8G", *common, "--command", "exec sleep infinity", disks[1])
+        self.running(self.server, "nc -z -w 2 127.0.0.1 5201")
+        self.running(self.client, "true")
+        command = (f"source ~/virtax-env && exec {shlex.quote(stage.vx_path)} machine fs write "
+                   f"{shlex.quote(self.server)} /root/bulk --mode 755")
+        with open(binary, "rb") as source:
+            done = subprocess.run(nightly.SSH + [nightly.CONTROL, command], stdin=source, capture_output=True,
+                                  text=True, timeout=180)
+        if done.returncode != 0:
+            raise nightly.Failed(f"bulk is not written into the server: {' '.join(done.stderr.split())[:300]}")
+        ok, _, err = stage.inside(self.server, "setsid -f /root/bulk :8081 >/root/bulk.log 2>&1 </dev/null; "
+                                               "for i in 1 2 3 4 5 6 7 8 9 10; do nc -z 127.0.0.1 8081 && exit 0; "
+                                               "sleep 0.5; done; exit 1", timeout=30)
+        if not ok:
+            raise nightly.Failed(f"bulk does not listen in the server: {err}")
+        stage.inside(self.client, "truncate -s 100G /root/zeros", timeout=30)
+        ok, answer, _ = stage.vx("port", "allocate", RANGE, "tcp", "--name", "nightly-inside-iperf", "--label",
+                                 stage.label, "--to", f"{self.server}:eth0:5201", timeout=120)
+        if not ok or not isinstance(answer, dict) or not answer.get("id"):
+            raise nightly.Failed(f"no public port for the inside part: {answer}")
+        stage.keep("port", answer["id"])
+        self.things.append(("port", answer["id"]))
+        self.port_address, self.port = answer.get("address"), answer.get("port")
+        cert = self.make("certificate", "certificate", "issue", INSIDE_ISSUER, self.hostname, "--name",
+                         "nightly-inside", timeout=120)
+        ok, said, _ = stage.vx("certificate", "wait", cert, timeout=180, as_json=False)
+        if not ok:
+            raise nightly.Failed(f"the inside host's certificate ({INSIDE_ISSUER}) is not issued: {said}")
+        self.make("host", "host", "create", self.hostname, "--to", f"{self.server}:8081", "--certificate", cert, "--name",
+                  "nightly-inside")
+        ok, out, _ = stage.inside(self.client, f"for i in $(seq 60); do [ \"$({self.curl(5)} -w '%{{http_code}}' "
+                                               f"https://{self.hostname}/bytes/1)\" = 200 ] && exit 0; sleep 1; done; "
+                                               "exit 1", timeout=90)
+        if not ok:
+            raise nightly.Failed(f"the inside host {self.hostname} does not answer from the client within 60 s")
+
+    def curl(self, seconds):
+        return (f"curl -sk --resolve {self.hostname}:443:{self.address} --max-time {seconds} -o /dev/null")
+
+    def measure(self, path, direction, connections):
+        """One run from the client: its Mbit/s, or None."""
+        seconds = INSIDE_SECONDS
+        reverse = direction == "rev"
+        if path == "public-port":
+            command = (f"iperf3 -c {self.port_address} -p {self.port} -t {seconds} -O 1 -P {connections}"
+                       f"{' -R' if reverse else ''} -J")
+        elif reverse:
+            one = f"{self.curl(seconds)} -w '%{{size_download}}\\n' https://{self.hostname}/bytes/1000000000000"
+            command = f"for i in $(seq {connections}); do {one} & done; wait"
+        else:
+            # An upload is counted where it lands, by bulk's /received before and after: curl's own count is what
+            # it handed to its socket, which reads high by every connection's send buffer.
+            received = (f"curl -sk --resolve {self.hostname}:443:{self.address} --max-time 10 "
+                        f"https://{self.hostname}/received")
+            one = f"{self.curl(seconds)} -T /root/zeros https://{self.hostname}/sink"
+            command = (f"a=$({received}); for i in $(seq {connections}); do {one} & done; wait; "
+                       f"echo received $a $({received})")
+        began = time.time()
+        ok, out, err = self.stage.inside(self.client, command, timeout=seconds + 60)
+        ended = time.time()
+        mbit = None
+        if path == "public-port":
+            try:
+                mbit = json.loads(out)["end"]["sum_received"]["bits_per_second"] / 1e6
+            except (ValueError, KeyError, TypeError):
+                pass
+        elif reverse:
+            sizes = [int(word) for word in out.split() if word.isdigit()]
+            mbit = sum(sizes) * 8 / seconds / 1e6 if len(sizes) == connections else None
+        else:
+            words = out.split()
+            if len(words) == 3 and words[0] == "received" and words[1].isdigit() and words[2].isdigit():
+                mbit = (int(words[2]) - int(words[1])) * 8 / seconds / 1e6
+        if mbit is None:
+            self.stage.say(f"inside {path} {direction} {connections}: no figure ({' '.join(err.split())[:200]})")
+        return mbit, began, ended
+
+    def measures(self, conditions):
+        runs = [("public-port", "fwd", 64), ("public-port", "rev", 64), ("public-port", "rev", 1),
+                ("host", "fwd", 64), ("host", "rev", 64), ("host", "rev", 1)]
+        said = {}
+        for repetition in range(1, INSIDE_REPEATS + 1):
+            for path, direction, connections in runs:
+                mbit, began, ended = self.measure(path, direction, connections)
+                said.setdefault((path, direction, connections), []).append(mbit)
+                self.rows.append({"path": path, "direction": direction, "connections": connections,
+                                  "repetition": repetition, "mbit_s": round(mbit) if mbit else None,
+                                  "began": began, "ended": ended})
+                self.stage.say(f"inside {path} {direction} {connections}: "
+                               f"{f'{mbit:.0f} Mbit/s' if mbit else 'no figure'}")
+        for (path, connections), figure in INSIDE_FIGURES.items():
+            directions = ("fwd", "rev") if connections > 1 else ("rev",)
+            means = {}
+            for direction in directions:
+                values = said.get((path, direction, connections), [])
+                if values and all(values):
+                    means[direction] = (sum(values) / len(values), values)
+            if len(means) != len(directions):
+                self.stage.check(f"the inside part measures {figure}", False, "a run gave no figure: see log.txt")
+                continue
+            direction = min(means, key=lambda d: means[d][0])
+            mean, values = means[direction]
+            self.stage.figure(figure, mean, "Mbit/s", "higher")
+            self.stage.figure(figure.replace("_mbit_s", "_spread_percent"),
+                              (max(values) - min(values)) * 100.0 / nightly.median(values), "%", None)
+            self.stage.say(f"inside: {figure} from {direction} at {connections} connections, repetitions "
+                           f"{', '.join(f'{value:.0f}' for value in values)}")
+        for row in self.rows:
+            row["hosts"] = conditions.during(row.pop("began"), row.pop("ended"))
+        self.stage.write("inside.jsonl", "".join(json.dumps(row) + "\n" for row in self.rows))
+
+    def remove(self):
+        order = {kind: n for n, kind in enumerate(nightly.KINDS)}
+        for kind, ident in sorted(self.things, key=lambda item: order.get(item[0], 99)):
+            self.stage.remove(kind, ident)
+
+
+def inside_worker(stage):
+    """The worker the inside part goes on: one that holds no machine labelled virtax.beside=yes, NIGHTLY_HOME's
+    other worker first; (worker or None, the workers that hold such machines)."""
+    beside = stage.listed("machine", "--label", "=".join(BESIDE))
+    held = sorted({machine.get("on") for machine in beside
+                   if (machine.get("labels") or {}).get(BESIDE[0]) == BESIDE[1] and machine.get("on")})
+    free = sorted((worker for worker in nightly.WORKERS if worker not in held), key=lambda worker: worker == HOME)
+    return (free[0] if free else None), held
+
+
+def inside(stage, conditions):
+    """The inside part, as the module says: its things removed in the background (the thread to join), or None."""
+    if not INSIDE:
+        stage.notes.append("The inside part is off (NIGHTLY_INSIDE=0).")
+        return None
+    try:
+        worker, held = inside_worker(stage)
+    except nightly.Failed as error:
+        stage.check("the inside part ran", False, str(error))
+        return None
+    if worker is None:
+        stage.notes.append(f"No inside figures tonight: every worker holds the owner's machines ({', '.join(held)}).")
+        stage.say("inside: skipped, every worker holds a machine labelled virtax.beside=yes")
+        return None
+    part = Inside(stage, worker)
+    began = time.monotonic()
+    try:
+        part.setup()
+        stage.say(f"inside: ready on {worker} after {time.monotonic() - began:.0f} s")
+        part.measures(conditions)
+        stage.notes.append(f"Inside: client 8 vCPUs and server 2 vCPUs on {worker} (the owner's machines are on "
+                           f"{', '.join(held) or 'no worker'}), out and back in through {OUTSIDE}, "
+                           f"{INSIDE_SECONDS} s a measure, {INSIDE_REPEATS} times, the mean taken.")
+    except Exception as error:  # noqa: BLE001: the outside part runs whatever happened inside
+        stage.check("the inside part ran", False, f"{type(error).__name__}: {error}")
+    stage.say(f"inside: {time.monotonic() - began:.0f} s; its things are removed in the background")
+    removing = threading.Thread(target=part.remove, daemon=True)
+    removing.start()
+    return removing
+
+
+def body(stage):
+    iperf = iperf3(stage)
+    issued = {}
+    issuing = threading.Thread(target=lambda: issued.update(both=certificate(stage)), daemon=True)
+    issuing.start()
+    with Conditions(stage) as conditions:
+        removing = inside(stage, conditions)
+        issuing.join()
+        hostname, cert = issued.get("both", (None, None))
+        net_paths(stage, iperf, hostname, cert, conditions, removing)
+    return None
+
+
+def net_paths(stage, iperf, hostname, cert, conditions, removing):
+    """The outside part: one pass of net-paths, judged."""
+    budget_left = stage.left()
+    seconds = "3" if budget_left > 900 else "2"
+    sized = {} if budget_left > 900 else {"NET_FILE_BYTES": str(64 << 20), "NET_BULK_REPLY": "50M"}
+    repeats = REPEATS if budget_left > 900 else "1"
+    env = dict(os.environ, **sized, VX=str(vx_wrapper(stage, stage.out)), NET_IPERF3=str(iperf), NET_LABEL=stage.label,
+               NET_PASSES="1", NET_SECONDS=seconds, NET_REPEATS=repeats, NET_OMIT=OMIT, NET_OUTSIDE_RETRANS="figure",
+               NET_EGRESS_RETRANS="figure", NET_DNS_RATE=DNS_RATE, TRY_BESIDE_OTHERS="1", NET_BESIDE="1")
+    if cert:
+        env.update(NET_HOST=hostname, NET_HOST_CERTIFICATE=cert)
+    stage.figure("client_cpus", float(os.cpu_count() or 0), "", None)
+    try:
+        code, state, _ = run_net_paths(stage, env, stage.left() - 30)
+    finally:
+        if removing:
+            removing.join(timeout=300)
+    stage.say(f"net-paths ended with {code}; its notes in {state}")
+    if state and state.exists():
+        judge(stage, state)
+        spreads(stage, state, conditions)
+        subprocess.run(["rm", "-rf", "--", str(state)], check=False)
+    else:
+        stage.check("net-paths ran", False, f"it ended with {code} and left no notes: see net-paths.log")
+    stage.notes.append(f"One pass of net-paths at home on {HOME}, {seconds} s a measure"
+                       + (f" after {OMIT} s left out" if OMIT != "0" else "")
+                       + f", each bulk measure {repeats} times, its median taken"
+                       + (" (short budget: 64 MiB files, 50M bulk reply)" if sized else "") + "; outside host ctl-0.")
+    return None
+
+
+if __name__ == "__main__":
+    if "--cleanup" in sys.argv:
+        _, directory = nightly.staging_build()
+        vx_path = f"{directory}/vx" if directory else "/usr/local/bin/vx"
+        wrapper = Path("/tmp/nightly-network-vx")
+        options = " ".join(nightly.SSH[1:])
+        wrapper.write_text("#!/bin/bash\n" f"exec ssh -n {options} {nightly.CONTROL} "
+                           f"\"source ~/virtax-env >/dev/null 2>&1 && exec {vx_path} $(printf '%q ' \"$@\")\"\n")
+        wrapper.chmod(0o755)
+        subprocess.run([str(NET_PATHS), "--sweep"], cwd=CHECKOUT, env=dict(os.environ, VX=str(wrapper)), check=False)
+    nightly.main("network", 180, body)

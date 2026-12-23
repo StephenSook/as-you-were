@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+
+# Runs the host module's memory suite in a VM booted from a stock Ubuntu
+# kernel (stock-kernel), the way the module's gate runs it.
+# Takes a series (6.17, 7.0) or an exact release (6.17.0-42-generic).
+here=$(cd "$(dirname "$0")" && pwd)
+tree=$("$here/stock-kernel" "${1:-6.17}")
+echo "virtax-try: the module's memory suite on stock $(cat "$tree/linux/include/config/kernel.release")"
+exec "$here/in-vm" "$tree"

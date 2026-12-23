@@ -1,0 +1,964 @@
+# The rules for this repository's workflows, which hold once the repository
+# is public and anyone can open a pull request:
+# - no pull_request_target trigger, in any workflow;
+# - no workflow_run or issue_comment trigger that checks out, builds or runs
+#   code from a fork or from a pull request;
+# - no secret in a workflow a pull_request runs, and no id-token: write there;
+# - permissions are given per job, and a job gets only what it uses;
+# - every action is pinned by commit, with its version in a comment;
+# - an input or anything else a caller writes reaches a shell only through an
+#   environment variable, never pasted into the script;
+# - only this workflow, on main, in the environment release, can publish a
+#   release; a preview (input preview, off main only) publishes to a bucket
+#   of its own alone, under <name>/releases/<version>/, in the environment
+#   preview, with that environment's own account and variables, and never to
+#   the releases' bucket, as latest, a tag, a GitHub release or the
+#   registries (release/preview);
+# - only its publish job, on main, attests, tags and makes a GitHub release,
+#   and only for a version N.N.N that has been released nowhere before;
+# - only its registries job, after publish, for that same version N.N.N,
+#   publishes the SDKs to crates.io and npm, by trusted publishing alone,
+#   with no stored token;
+# - nothing a run off main can write is read by a release's build: a run on
+#   main, and a preview, mounts no sticky disk and restores no cache, and
+#   builds from nothing.
+#   That rests on what is outside this file: that each job's runner is
+#   ephemeral, and keeps nothing from a run before it. GitHub says
+#   "GitHub-hosted runners execute code within ephemeral and clean isolated
+#   virtual machines" (registries runs on one). Blacksmith says "Blacksmith
+#   runs Linux and Windows jobs in ephemeral Firecracker microVMs" and "After
+#   a job completes, the microVM is destroyed, along with any of its state"
+#   (sticky disks, opt-in, are the exception); its docs say nothing of the
+#   kind for its macOS runners, on which build-macos runs. Each build job
+#   says what its runner holds before it builds, and on main refuses one that
+#   holds a build's output (release/fresh-runner): a check of what is
+#   visible, not a proof the runner is fresh;
+# - each read token is written to a file in the step right before its one
+#   user, which reads and removes it, and the job fails if the file is left.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional release version (defaults to 0.0.0-YYYYMMDD.g<short-sha>, below every release)
+        required: false
+        type: string
+      fresh:
+        description: Build from nothing, with no sticky disk, as a run on main does
+        required: false
+        type: boolean
+        default: false
+      preview:
+        description: A preview of this branch (never main), built as a release is and published to the preview bucket alone; its version is computed
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.compute.outputs.version }}
+      tagged: ${{ steps.compute.outputs.tagged }}
+      preview: ${{ steps.compute.outputs.preview }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - id: compute
+        env:
+          ASKED: ${{ inputs.version }}
+          PREVIEW: ${{ inputs.preview }}
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          GCP_PROVIDER: ${{ vars.RELEASE_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_ACCOUNT: ${{ vars.RELEASE_GCP_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          # A run on main publishes, which needs where to: it stops here, before
+          # anything is built, if a repository variable is missing.
+          if [ "$ON_MAIN" = true ] && [ -z "$GCP_PROVIDER" ]; then
+            echo "::error::the repository variable RELEASE_GCP_WORKLOAD_IDENTITY_PROVIDER is not set, and publishing needs it" >&2
+            exit 1
+          fi
+          if [ "$ON_MAIN" = true ] && [ -z "$GCP_ACCOUNT" ]; then
+            echo "::error::the repository variable RELEASE_GCP_SERVICE_ACCOUNT is not set, and publishing needs it" >&2
+            exit 1
+          fi
+          if [ "$PREVIEW" = true ]; then
+            # Refuses main, and anything that is not a branch, in words.
+            branch=$(release/preview allowed "$REF")
+            if [ -n "$ASKED" ]; then
+              echo "::error::a preview's version is computed (0.0.0-preview.<branch>.<YYYYMMDDTHHMM>.g<sha12>), never asked: leave version empty" >&2
+              exit 1
+            fi
+            version=$(release/preview version "$branch" "$(date -u +%Y%m%dT%H%M)" "$(git rev-parse --short=12 HEAD)")
+            release/preview check preview "$version"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$ASKED" ]; then
+            if ! [[ "$ASKED" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+              echo "::error::a version is letters, digits, dots, dashes and underscores" >&2
+              exit 1
+            fi
+            if [ "$ASKED" = latest ]; then
+              echo "::error::latest names the newest release in the bucket, and is no version" >&2
+              exit 1
+            fi
+            version="$ASKED"
+          else
+            # Below every release, wherever versions are compared: a host's
+            # dpkg reads it as 0.0.0~<date>..., so a host given a dated build
+            # can be given any release's module package afterwards.
+            version=$(release/preview dated "$(date -u +%Y%m%d)" "$(git rev-parse --short=12 HEAD)")
+          fi
+          # Only a version N.N.N is attested, tagged and released on GitHub.
+          # One whose tag or published release exists stops here, before
+          # anything is built; publish looks again, drafts included.
+          tagged=false
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tagged=true
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+              echo "::error::the tag v$version exists already" >&2
+              exit 1
+            fi
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" >/dev/null 2>&1; then
+              echo "::error::the release v$version exists already" >&2
+              exit 1
+            fi
+          fi
+          release/preview check release "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tagged=$tagged" >> "$GITHUB_OUTPUT"
+          echo "preview=false" >> "$GITHUB_OUTPUT"
+
+  build-linux:
+    needs: version
+    # The largest Linux size: the guest kernel and the release crates both
+    # build in parallel, and a release is run by hand and waited on.
+    runs-on: blacksmith-32vcpu-ubuntu-2404
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    # The read token of boxd-sh's Go modules may be a repository secret or a
+    # secret of the environment release-build: a job in an environment reads
+    # that environment's secrets first and the repository's otherwise.
+    environment: release-build
+    steps:
+      # release/build fetches the commit of the release before from origin,
+      # which needs no token now that the repository is public.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Say what the runner holds before the build
+        env:
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          set -euo pipefail
+          if [ "$ON_MAIN" = true ] || [ "$PREVIEW" = true ]; then
+            release/fresh-runner --refuse-leftovers
+          else
+            release/fresh-runner
+          fi
+
+      # Everything but the Go modules: their read token is not here while
+      # rustup's, bun's and apt's scripts run.
+      - name: Install build toolchain
+        run: ./setup --without-go-modules
+
+      - name: Keep the read token for boxd-sh's Go modules
+        env:
+          MODULES_TOKEN: ${{ secrets.BOXD_SH_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MODULES_TOKEN" ]; then
+            echo "::error::the secret BOXD_SH_READ_TOKEN is not set: the build fetches boxd-sh's private Go modules with it" >&2
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/read"
+          printf '%s' "$MODULES_TOKEN" >"$RUNNER_TEMP/read/modules"
+          echo "VIRTAX_MODULES_TOKEN_FILE=$RUNNER_TEMP/read/modules" >> "$GITHUB_ENV"
+
+      - name: Fetch the Go modules
+        run: |
+          ./setup --go-modules
+          [ ! -e "$VIRTAX_MODULES_TOKEN_FILE" ] || { rm -f "$VIRTAX_MODULES_TOKEN_FILE"; echo "::error::./setup --go-modules left the read token's file behind" >&2; exit 1; }
+
+      # Sticky disks keep the whole target directory between runs (the
+      # workspace's crates, and release/build's guest kernel and firmware), and
+      # the cargo registry. Any run on a branch can write them, so only a dry
+      # run off main mounts them: a run on main, and a run asked to be fresh,
+      # builds from nothing.
+      - name: Sticky disk — cargo target
+        if: github.ref != 'refs/heads/main' && !inputs.fresh && !inputs.preview
+        uses: useblacksmith/stickydisk@3f6be1451e3cad893b778bc93495c80452a5da26 # v1.7.2
+        with:
+          key: virtax-release-only-cargo-target
+          path: /home/runner/cargo-target
+
+      - name: Sticky disk — cargo registry
+        if: github.ref != 'refs/heads/main' && !inputs.fresh && !inputs.preview
+        uses: useblacksmith/stickydisk@3f6be1451e3cad893b778bc93495c80452a5da26 # v1.7.2
+        with:
+          key: virtax-release-only-cargo-registry
+          path: /home/runner/.cargo/registry
+
+      - name: Point cargo at the sticky disk
+        if: github.ref != 'refs/heads/main' && !inputs.fresh && !inputs.preview
+        run: |
+          set -euo pipefail
+          sudo chown -R "$USER" /home/runner/cargo-target /home/runner/.cargo/registry
+          echo "CARGO_TARGET_DIR=/home/runner/cargo-target" >> "$GITHUB_ENV"
+          du -sh /home/runner/cargo-target 2>/dev/null || echo "(empty on first run)"
+
+      - name: Build Linux server, guest, and CLI release artifacts
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          VIRTAX_SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ./release/build "$VERSION"
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: dist/${{ needs.version.outputs.version }}
+          retention-days: 1
+
+      # Not published: what x86-64's files are, which the sums job adds to
+      # manifest.json beside arm64's (release/assemble).
+      - name: Upload x86-64's part of the manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-part-x86_64
+          path: dist/parts-${{ needs.version.outputs.version }}
+          retention-days: 1
+
+      # Not published: what the check of every file in the sums job reads
+      # where it cannot build the SDK or need not reach the snapshot (the
+      # binary packages are checked against their pinned sha256 there).
+      - name: Upload what the release's check reads
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-check
+          path: dist/check-${{ needs.version.outputs.version }}
+          retention-days: 1
+
+      # The Terraform provider: built and tested with every release, from its
+      # commit and under its version, and published by none. It is kept as
+      # this run's artifact alone, outside dist/<version>: in no sums, no
+      # manifest, no bucket and no GitHub release.
+      - name: Build and test the Terraform provider for Linux on x86-64
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: release/build-terraform-provider "$VERSION" "dist/terraform-provider-$VERSION" linux/amd64
+
+      - name: Keep the Terraform provider for Linux on x86-64 as the run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terraform-provider-linux-x86_64
+          path: dist/terraform-provider-${{ needs.version.outputs.version }}
+          retention-days: 1
+
+  build-linux-arm64:
+    needs: version
+    # arm64's own files, built natively on an arm64 runner rather than
+    # cross-built: release/build runs what it builds (the control program
+    # says the rules it applies, and the programs are proven to take no
+    # development license), the guest's init is shipped with the C library
+    # of the builder's own system, and the guest's files are compared byte
+    # for byte with the release before. A cross-build would run none of it.
+    # The same size as x86-64's, for the same reason.
+    # A failure here holds the release whole, x86-64's files included: sums
+    # and publish need this job, and no release goes out without arm64. Mend
+    # it and run the workflow again for the same commit; nothing is published
+    # in between.
+    runs-on: blacksmith-32vcpu-ubuntu-2404-arm
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    # The read token of boxd-sh's Go modules may be a repository secret or a
+    # secret of the environment release-build: a job in an environment reads
+    # that environment's secrets first and the repository's otherwise.
+    environment: release-build
+    steps:
+      # release/build fetches the commit of the release before from origin,
+      # which needs no token now that the repository is public.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Say what the runner holds before the build
+        env:
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          set -euo pipefail
+          if [ "$ON_MAIN" = true ] || [ "$PREVIEW" = true ]; then
+            release/fresh-runner --refuse-leftovers
+          else
+            release/fresh-runner
+          fi
+
+      # Everything but the Go modules: their read token is not here while
+      # rustup's, bun's and apt's scripts run.
+      # What a release's build needs alone: none of the check's emulators
+      # and test tools, nothing of another architecture.
+      - name: Install build toolchain
+        run: ./setup --release --without-go-modules
+
+      - name: Keep the read token for boxd-sh's Go modules
+        env:
+          MODULES_TOKEN: ${{ secrets.BOXD_SH_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MODULES_TOKEN" ]; then
+            echo "::error::the secret BOXD_SH_READ_TOKEN is not set: the build fetches boxd-sh's private Go modules with it" >&2
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/read"
+          printf '%s' "$MODULES_TOKEN" >"$RUNNER_TEMP/read/modules"
+          echo "VIRTAX_MODULES_TOKEN_FILE=$RUNNER_TEMP/read/modules" >> "$GITHUB_ENV"
+
+      - name: Fetch the Go modules
+        run: |
+          ./setup --go-modules
+          [ ! -e "$VIRTAX_MODULES_TOKEN_FILE" ] || { rm -f "$VIRTAX_MODULES_TOKEN_FILE"; echo "::error::./setup --go-modules left the read token's file behind" >&2; exit 1; }
+
+      # Sticky disks keep the whole target directory between runs (the
+      # workspace's crates, and release/build's guest kernel and firmware), and
+      # the cargo registry. Any run on a branch can write them, so only a dry
+      # run off main mounts them: a run on main, and a run asked to be fresh,
+      # builds from nothing.
+      - name: Sticky disk — cargo target
+        if: github.ref != 'refs/heads/main' && !inputs.fresh && !inputs.preview
+        uses: useblacksmith/stickydisk@3f6be1451e3cad893b778bc93495c80452a5da26 # v1.7.2
+        with:
+          key: virtax-release-only-cargo-target-arm64
+          path: /home/runner/cargo-target
+
+      - name: Sticky disk — cargo registry
+        if: github.ref != 'refs/heads/main' && !inputs.fresh && !inputs.preview
+        uses: useblacksmith/stickydisk@3f6be1451e3cad893b778bc93495c80452a5da26 # v1.7.2
+        with:
+          key: virtax-release-only-cargo-registry-arm64
+          path: /home/runner/.cargo/registry
+
+      - name: Point cargo at the sticky disk
+        if: github.ref != 'refs/heads/main' && !inputs.fresh && !inputs.preview
+        run: |
+          set -euo pipefail
+          sudo chown -R "$USER" /home/runner/cargo-target /home/runner/.cargo/registry
+          echo "CARGO_TARGET_DIR=/home/runner/cargo-target" >> "$GITHUB_ENV"
+          du -sh /home/runner/cargo-target 2>/dev/null || echo "(empty on first run)"
+
+      # Whether the arm64 check's machine steps could run on this runner
+      # too: looked at, never assumed.
+      - name: Say whether the runner has KVM
+        run: |
+          if [ -c /dev/kvm ]; then
+            echo "this arm64 runner has /dev/kvm ($(stat -c '%A %U:%G' /dev/kvm))"
+          else
+            echo "this arm64 runner has no /dev/kvm"
+          fi
+
+      - name: Build arm64's server, guest, and CLI
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          VIRTAX_SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ./release/build "$VERSION"
+
+      - name: Upload arm64's release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-aarch64
+          path: dist/${{ needs.version.outputs.version }}
+          retention-days: 1
+
+      - name: Upload arm64's part of the manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-part-aarch64
+          path: dist/parts-${{ needs.version.outputs.version }}
+          retention-days: 1
+
+      # The Terraform provider: built and tested with every release, from its
+      # commit and under its version, and published by none. It is kept as
+      # this run's artifact alone, outside dist/<version>: in no sums, no
+      # manifest, no bucket and no GitHub release.
+      - name: Build and test the Terraform provider for Linux on arm64
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: release/build-terraform-provider "$VERSION" "dist/terraform-provider-$VERSION" linux/arm64
+
+      - name: Keep the Terraform provider for Linux on arm64 as the run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terraform-provider-linux-arm64
+          path: dist/terraform-provider-${{ needs.version.outputs.version }}
+          retention-days: 1
+
+  build-macos:
+    needs: version
+    # Blacksmith's Apple Silicon runner, as in boxd: GitHub's own macOS arm64
+    # runners have gone unacquired for 15 minutes at a time.
+    runs-on: blacksmith-12vcpu-macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Say what the runner holds before the build
+        env:
+          ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          set -euo pipefail
+          if [ "$ON_MAIN" = true ] || [ "$PREVIEW" = true ]; then
+            release/fresh-runner --refuse-leftovers
+          else
+            release/fresh-runner
+          fi
+
+      - name: Install Rust toolchain
+        run: |
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+
+      - name: Build macOS CLI and cluster installer
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./release/build-cli "$VERSION"
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: |
+            dist/${{ needs.version.outputs.version }}/vx-darwin-arm64.tar.gz
+            dist/${{ needs.version.outputs.version }}/virtax-install-darwin-arm64
+          retention-days: 1
+
+      # The Go of setup's Linux runners, by the provider's go.mod; nothing is
+      # cached, as nothing else a release's build reads is.
+      - name: Install Go for the Terraform provider
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: terraform/go.mod
+          cache: false
+
+      # The Terraform provider: built and tested with every release, from its
+      # commit and under its version, and published by none. It is kept as
+      # this run's artifact alone, outside dist/<version>: in no sums, no
+      # manifest, no bucket and no GitHub release.
+      - name: Build and test the Terraform provider for macOS
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: release/build-terraform-provider "$VERSION" "dist/terraform-provider-$VERSION" darwin/arm64 darwin/amd64
+
+      - name: Keep the Terraform provider for macOS as the run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terraform-provider-darwin
+          path: dist/terraform-provider-${{ needs.version.outputs.version }}
+          retention-days: 1
+
+  # On every ref, so that a run on a branch shows what a release would be made
+  # of: the sums of the files that are attested and put on GitHub, kept as the
+  # run's artifact release-sums.
+  sums:
+    needs:
+      - version
+      - build-linux
+      - build-linux-arm64
+      - build-macos
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: dist/release
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-macos
+          path: dist/release
+
+      - name: Download arm64's artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-aarch64
+          path: dist/release
+
+      - name: Download each architecture's part of the manifest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-part-*
+          merge-multiple: true
+          path: parts
+
+      # Before anything is checked or attested: manifest.json says what each
+      # architecture carries, from one commit, cluster build and rules.
+      - name: Add each architecture to manifest.json
+        run: release/assemble dist/release parts/*.json
+
+      - name: Upload the manifest of every architecture
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-manifest
+          path: dist/release/manifest.json
+          retention-days: 1
+
+      - name: Download what the release's check reads
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-check
+          path: released-check
+
+      # The release's own check, before anything is attested or published:
+      # every archive and package holds the license texts of the commit, and
+      # the guest kernel's source is beside them.
+      - name: Check that the release carries its license texts and the kernel's source
+        run: |
+          set -euo pipefail
+          command -v rpm2cpio >/dev/null && command -v rpm >/dev/null ||
+            { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends rpm2cpio rpm cpio >/dev/null; }
+          VIRTAX_GUEST_LIBRARIES_CACHE=released-check/guest-libraries \
+            release/carries-licenses --sources released-check/package-sources.json dist/release
+
+      # Named apart from SHA256SUMS, the list of every file in the bucket,
+      # which the GitHub release carries as it is.
+      - name: List the sums of the files that are attested
+        run: |
+          set -euo pipefail
+          mkdir released
+          release/released dist/release >released/files
+          (
+            cd dist/release
+            while IFS= read -r file; do
+              sha256sum "$file"
+            done
+          ) <released/files | LC_ALL=C sort -k2 >released/attested.sha256
+          cat released/attested.sha256
+
+      - name: Upload the list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-sums
+          path: released/attested.sha256
+          retention-days: 30
+
+  # The only job that writes anything outside the run: for a version N.N.N
+  # the attestation, the tag and a draft GitHub release, which the lead
+  # publishes by hand once its notes are written (gh release edit
+  # v<version> --draft=false), then the bucket.
+  publish:
+    needs:
+      - version
+      - build-linux
+      - build-linux-arm64
+      - build-macos
+      - sums
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.preview != 'true'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    # The environment is kept to main by its branch policy; whether it has
+    # reviewers is the owner's setting.
+    environment: release
+    permissions:
+      # The tag and the draft release, and to see the drafts there are.
+      contents: write
+      # Google Cloud, and the attestation's signature.
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAGGED: ${{ needs.version.outputs.tagged }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: dist/${{ needs.version.outputs.version }}
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-macos
+          path: dist/${{ needs.version.outputs.version }}
+
+      - name: Download arm64's artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-aarch64
+          path: dist/${{ needs.version.outputs.version }}
+
+      # Over x86-64's: the manifest that says every architecture, as attested.
+      - name: Download the manifest of every architecture
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-manifest
+          path: dist/${{ needs.version.outputs.version }}
+
+      - name: Download the sums of the files that are attested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sums
+          path: released
+
+      # A re-run, or a version given twice, is refused: no file, tag or
+      # release of a version N.N.N is ever written over.
+      - name: Stop if the version was released on GitHub before
+        if: env.TAGGED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "::error::the tag v$VERSION exists already" >&2
+            exit 1
+          fi
+          if gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | .tag_name, .name' |
+            grep -qxF -e "v$VERSION" -e "$VERSION"; then
+            echo "::error::a release of $VERSION exists already, draft or published" >&2
+            exit 1
+          fi
+
+      - name: Regenerate combined SHA256SUMS
+        run: |
+          set -euo pipefail
+          chmod +x "dist/$VERSION/virtax-install-linux-x86_64" "dist/$VERSION/virtax-install-linux-aarch64" "dist/$VERSION/virtax-install-darwin-arm64"
+          (
+            cd "dist/$VERSION"
+            rm -f SHA256SUMS
+            for file in *; do
+              [ -f "$file" ] || continue
+              sha256sum "$file"
+            done | LC_ALL=C sort -k2 >SHA256SUMS
+            sha256sum --check --strict ../../released/attested.sha256
+          )
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.RELEASE_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.RELEASE_GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Stop if the bucket has the version
+        if: env.TAGGED == 'true'
+        run: |
+          set -euo pipefail
+          if gcloud storage ls "gs://virtax-releases/releases/$VERSION/" >/dev/null 2>&1; then
+            echo "::error::gs://virtax-releases/releases/$VERSION/ exists already: a release is never written over" >&2
+            exit 1
+          fi
+
+      - name: Attest the provenance of the release's files
+        if: env.TAGGED == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: released/attested.sha256
+
+      # Before the bucket, which also moves latest: a run that stops in
+      # between leaves a tag of a public commit and a draft only its
+      # reviewers see, and the version is not given again (the next is cut).
+      - name: Tag the built commit and draft the release
+        if: env.TAGGED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=("dist/$VERSION/SHA256SUMS")
+          while IFS= read -r file; do
+            files+=("dist/$VERSION/$file")
+          done < <(release/released "dist/$VERSION")
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" >/dev/null
+          gh release create "v$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "$VERSION" \
+            --notes "virtax $VERSION. The notes follow."
+
+      # A dated version is not attested, and does not become latest: only a
+      # release N.N.N does, through the bucket's latest.
+      - name: Publish release to GCS
+        run: |
+          set -euo pipefail
+          if [ "$TAGGED" = true ]; then
+            ./release/publish "$VERSION" gs://virtax-releases
+          else
+            ./release/publish "$VERSION" gs://virtax-releases --no-latest
+          fi
+
+  # A preview's publish waits for this: the environment preview must be there,
+  # made by the owner, before a job names it (GitHub makes an environment a job
+  # names with no rule at all), with a branch policy of its own that admits
+  # this branch and not main. Its variables (account, bucket) only a job in it
+  # can read: publish-preview checks them. Until all holds, a preview stops,
+  # saying what is missing.
+  preview-ready:
+    needs:
+      - version
+      - sums
+    if: needs.version.outputs.preview == 'true' && github.ref != 'refs/heads/main'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: read
+    steps:
+      - name: Check the environment preview's branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! environment=$(gh api "repos/$GITHUB_REPOSITORY/environments/preview" 2>/dev/null); then
+            echo "::error::there is no environment preview: a preview is published only in an environment of its own, which the owner makes, with a branch policy and an account that can write the preview bucket alone; nothing falls back to the release's" >&2
+            exit 1
+          fi
+          if ! jq -e '.deployment_branch_policy.custom_branch_policies == true' <<<"$environment" >/dev/null; then
+            echo "::error::the environment preview has no branch policy of its own: it names the branches a preview may be published from" >&2
+            exit 1
+          fi
+          patterns=$(gh api --paginate "repos/$GITHUB_REPOSITORY/environments/preview/deployment-branch-policies" \
+            --jq '.branch_policies[] | select(.type == "branch" or .type == null) | .name')
+          admitted=no
+          while IFS= read -r pattern; do
+            [ -n "$pattern" ] || continue
+            # Word splitting off, globbing on purpose: the policy's name is a pattern.
+            # shellcheck disable=SC2053
+            if [[ main == $pattern ]]; then
+              echo "::error::the environment preview admits main (by '$pattern'): a preview is never published from main" >&2
+              exit 1
+            fi
+            # shellcheck disable=SC2053
+            [[ "$BRANCH" != $pattern ]] || admitted=yes
+          done <<<"$patterns"
+          if [ "$admitted" != yes ]; then
+            echo "::error::the environment preview does not admit the branch $BRANCH: the owner adds a branch to its policy for its previews" >&2
+            exit 1
+          fi
+          if ! jq -e '[.protection_rules[]?.type] | index("required_reviewers")' <<<"$environment" >/dev/null; then
+            echo "The environment preview has no reviewers: whether it has is the owner's setting." >>"$GITHUB_STEP_SUMMARY"
+          fi
+          echo "the environment preview admits $BRANCH and not main"
+
+  # A preview's only write outside the run: the attestation (with the branch
+  # as its source ref) and its files in the preview bucket under
+  # <name>/releases/<version>/ (release/preview target), with the environment
+  # preview's own account and variables, never the release's. Nothing in the
+  # releases' bucket, no latest, no tag, no GitHub release, no registries.
+  publish-preview:
+    needs:
+      - version
+      - build-linux
+      - build-linux-arm64
+      - build-macos
+      - sums
+      - preview-ready
+    if: needs.version.outputs.preview == 'true' && github.ref != 'refs/heads/main'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    environment: preview
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the preview has an account and a bucket of its own
+        env:
+          PROVIDER: ${{ vars.PREVIEW_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          ACCOUNT: ${{ vars.PREVIEW_GCP_SERVICE_ACCOUNT }}
+          BUCKET: ${{ vars.PREVIEW_BUCKET }}
+          RELEASE_ACCOUNT: ${{ vars.RELEASE_GCP_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          release/preview check preview "$VERSION"
+          for name in PROVIDER:PREVIEW_GCP_WORKLOAD_IDENTITY_PROVIDER ACCOUNT:PREVIEW_GCP_SERVICE_ACCOUNT BUCKET:PREVIEW_BUCKET; do
+            variable=${name%%:*}
+            if [ -z "${!variable}" ]; then
+              echo "::error::the environment preview does not set ${name#*:}: a preview is published only with the account, and to the bucket, of its own environment; nothing falls back to the release's" >&2
+              exit 1
+            fi
+          done
+          # A plain mistake caught early, not the guard: RELEASE_GCP_SERVICE_ACCOUNT
+          # may be empty here. The guard is the preview account's own rights
+          # (objects created and listed in the preview bucket alone).
+          if [ "$ACCOUNT" = "$RELEASE_ACCOUNT" ]; then
+            echo "::error::PREVIEW_GCP_SERVICE_ACCOUNT is the release's account: a preview never publishes with it" >&2
+            exit 1
+          fi
+          # Refuses the releases' bucket, and anything but a bucket's gs:// address alone.
+          release/preview target "$BUCKET" "$VERSION"
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: dist/${{ needs.version.outputs.version }}
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-macos
+          path: dist/${{ needs.version.outputs.version }}
+
+      - name: Download arm64's artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-aarch64
+          path: dist/${{ needs.version.outputs.version }}
+
+      # Over x86-64's: the manifest that says every architecture, as attested.
+      - name: Download the manifest of every architecture
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-manifest
+          path: dist/${{ needs.version.outputs.version }}
+
+      - name: Download the sums of the files that are attested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sums
+          path: released
+
+      - name: Regenerate combined SHA256SUMS
+        run: |
+          set -euo pipefail
+          chmod +x "dist/$VERSION/virtax-install-linux-x86_64" "dist/$VERSION/virtax-install-linux-aarch64" "dist/$VERSION/virtax-install-darwin-arm64"
+          (
+            cd "dist/$VERSION"
+            rm -f SHA256SUMS
+            for file in *; do
+              [ -f "$file" ] || continue
+              sha256sum "$file"
+            done | LC_ALL=C sort -k2 >SHA256SUMS
+            sha256sum --check --strict ../../released/attested.sha256
+          )
+
+      - name: Authenticate to Google Cloud with the preview's account
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.PREVIEW_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PREVIEW_GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Attest the provenance of the preview's files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: released/attested.sha256
+
+      # Finishes what a re-run of this run finds half published; never writes
+      # over a file (nor can the account), and refuses one there with other
+      # bytes than this build's.
+      - name: Publish the preview to its own bucket
+        env:
+          BUCKET: ${{ vars.PREVIEW_BUCKET }}
+        run: ./release/publish-preview "$VERSION" "$BUCKET"
+
+  # Last, once the bucket and the GitHub release are out: the SDKs to
+  # crates.io and npm, from the files release/build made, for a version N.N.N
+  # from main only. It is a job of its own because npm's trusted publishing
+  # takes GitHub-hosted runners only; and so a registry's failure leaves the
+  # bucket and the GitHub release whole. A version a registry has already is
+  # skipped, so running this job again finishes what a run before left.
+  registries:
+    needs:
+      - version
+      - publish
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.tagged == 'true'
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      # crates.io's and npm's trusted publishing.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # From the bucket, which keeps them, and not the run's artifacts, which
+      # last a day: running this job again later still finishes the release.
+      - name: Fetch the SDKs' files from the bucket
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: release/publish-registries fetch "$VERSION" dist/release
+
+      - name: Install Rust toolchain
+        run: |
+          set -euo pipefail
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$channel" >> "$GITHUB_ENV"
+
+      # Trusted publishing needs npm 11.5.1 and Node 22.14.0 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.2
+          # No cache: nothing a run off main wrote is read here either.
+          package-manager-cache: false
+
+      - name: Install npm
+        run: npm install --global npm@12.2.3
+
+      # Fails, without failing the job, where crates.io has no trusted
+      # publisher for this workflow and environment.
+      - name: Ask crates.io for a token by trusted publishing
+        id: crates-io
+        continue-on-error: true
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      # Without a token from the exchange, the step says so and how to publish
+      # by hand, and the release does not fail for it.
+      - name: Publish the crates
+        env:
+          CRATES_TRUSTED_TOKEN: ${{ steps.crates-io.outputs.token }}
+        run: release/publish-registries crates dist/release
+
+      # Without a trusted publisher that allows npm publish, the step says so
+      # and how to publish by hand, and the release does not fail for it.
+      - name: Publish the npm package
+        run: release/publish-registries npm dist/release

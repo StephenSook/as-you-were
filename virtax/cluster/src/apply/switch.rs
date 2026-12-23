@@ -1,0 +1,132 @@
+use std::collections::{BTreeSet, HashSet};
+
+use super::{
+    Answer, Applied, Is, Phase, Refusal, blocks, disk_layer, given, machine_at, proto,
+    settle_drains, worker_at,
+};
+use crate::state::{State, Volumes};
+
+fn refused(machine: &str, why: &str) -> Refusal {
+    proto::NotSwitched {
+        machine: String::from(machine),
+        why: String::from(why),
+    }
+    .into()
+}
+
+fn held_by<'a>(
+    state: &'a State,
+    by: &'a str,
+    layer: &'a proto::StoredLayerName,
+) -> impl Iterator<Item = &'a proto::Segment> {
+    state.segments().held_by(by, layer)
+}
+
+/// Whether the state is as the switch expects it; why not, when it is not.
+fn expected(state: &State, switch: &proto::Switch) -> Result<(), &'static str> {
+    let machine = machine_at(state, &switch.machine).map_err(|_| "no such machine")?;
+    if machine.on.as_deref() != Some(switch.from.as_str()) {
+        return Err("the machine is not on the worker it leaves");
+    }
+    if machine.moving.as_deref() != Some(switch.to.as_str()) {
+        return Err("the machine is not moving to that worker");
+    }
+    if !matches!(machine.phase(), Phase::Running | Phase::Paused) {
+        return Err("the machine neither runs nor is paused");
+    }
+    let to = worker_at(state, &switch.to).map_err(|_| "the worker it moves to is not a member")?;
+    if !super::place::takes_machines(to) {
+        return Err("the worker it moves to takes no machines");
+    }
+    let told = (switch.incarnation, switch.sequence);
+    let applied = state
+        .table::<crate::state::ReportedUpTo>()
+        .told(&switch.from);
+    if told != (0, 0) && applied.is_none_or(|applied| applied < told) {
+        return Err("a report the worker made before the switch is not applied yet");
+    }
+    if told != (0, 0) && applied.is_some_and(|applied| applied > told) {
+        return Err("the worker it leaves has reported since it proposed the switch");
+    }
+    let disks: BTreeSet<&str> = blocks(machine.shape.as_ref())
+        .map(|block| block.disk.as_str())
+        .collect();
+    let named: BTreeSet<&str> = switch
+        .volumes
+        .iter()
+        .map(|volume| volume.volume.as_str())
+        .collect();
+    if named != disks || named.len() != switch.volumes.len() {
+        return Err("the switch does not name each of the machine's volumes once");
+    }
+    for told in &switch.volumes {
+        let volume =
+            super::volume(state, &told.volume).ok_or("a volume of the machine is not known")?;
+        if volume.open.as_deref() != Some(switch.from.as_str()) {
+            return Err("a volume of the machine is not open on the worker it leaves");
+        }
+        if !volume
+            .chain
+            .last()
+            .is_some_and(|top| top.is() == Is::Live && top.layer == told.live)
+        {
+            return Err("a volume's live layer is not the one the switch names");
+        }
+        let layer = disk_layer(&told.live);
+        let held: BTreeSet<(&str, u64)> = held_by(state, &switch.from, &layer)
+            .map(|segment| (segment.on.as_str(), segment.at))
+            .collect();
+        let named: BTreeSet<(&str, u64)> = told
+            .held
+            .iter()
+            .map(|segment| (segment.on.as_str(), segment.at))
+            .collect();
+        if held != named || named.len() != told.held.len() {
+            return Err(
+                "the places held for a volume's live layer are not the ones the switch names",
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The machine is on the worker it moves to from this change on: its
+/// volumes open there, each live layer carried on from where it was left,
+/// and the places held for it held by that worker.
+pub fn switch(state: &mut State, switch: proto::Switch) -> Applied {
+    given(&switch.machine, "the machine that is switched")?;
+    given(&switch.from, "the worker the machine leaves")?;
+    given(&switch.to, "the worker the machine moves to")?;
+    machine_at(state, &switch.machine)?;
+    expected(state, &switch).map_err(|why| refused(&switch.machine, why))?;
+    let (carried, answer) = super::change_machine(state, &switch.machine, |machine| {
+        machine.on = Some(switch.to.clone());
+        machine.moving = None;
+        machine.arriving = Some(proto::Arriving {
+            from: switch.from.clone(),
+        });
+        machine.called_off = None;
+        let carried = machine.from.take();
+        (carried, Answer::of(&*machine))
+    })?;
+    for told in &switch.volumes {
+        state.update::<Volumes, _>(&String::from(&told.volume), |volume| {
+            volume.open = Some(switch.to.clone());
+            volume.held = Some(switch.to.clone());
+            volume.left = Some(proto::LiveLeft {
+                layer: told.live.clone(),
+                end: told.end,
+                sequence: told.sequence,
+            });
+        });
+        let layer = disk_layer(&told.live);
+        state.hand_over(&switch.from, &switch.to, &HashSet::from([layer]));
+    }
+    state.delete::<crate::state::CallsOff>(&switch.machine);
+    if let Some(point) = carried {
+        super::drop_taken_tied(state, &point, &switch.machine);
+    }
+    super::forget_regions(state, &switch.machine);
+    settle_drains(state);
+    Ok(answer)
+}
