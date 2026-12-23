@@ -17,7 +17,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 3. It starts a machine there, and a caller outside talks to it over one connection.
 4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 
-It needs 5 GB of free memory and 8 GB of disk, and loads 1.1 GB. On a boxd machine with 8 processors and without QEMU and jq it took 4 min 40 s, and 8 min 53 s in another run, when Ubuntu's server for packages of a fixed day was slow: `screen.txt` in `results/try-boxd` and `results/try-boxd-2` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
+It needs 5 GB of free memory and 8 GB of disk, and loads 1.1 GB. On a boxd machine with 8 processors its steps took 274 seconds together, and 533 seconds in another run, in which making the server's disk took three times as long: `screen.txt` in `results/try-boxd` and `results/try-boxd-2` shows each step. Most of that is making the server, which is done once; after that a round takes about a minute. `./try forget` takes the server away again. On a computer that cannot do it, `./try` prints how to rent one that can.
 
 ## What a crash does today
 
@@ -26,7 +26,7 @@ This is virtax v0.1.18 without any change of ours, the control that everything h
 | Round | Open connection | Value in the machine's memory | Raw files |
 |---|---|---|---|
 | Server crashes, 3 of 3 rounds | reset | gone, the machine starts from zero | `results/plain-1`, `plain-2`, `plain-3` |
-| Nothing planted, 1 round | kept | kept | `results/plain-calm` |
+| Nothing planted | kept | kept | `results/plain-calm` |
 
 `./try check results/plain-1 results/plain-2 results/plain-3` counts them again from the raw files.
 
