@@ -134,6 +134,7 @@ def judge(root, checks=CHECKS):
             gaps.append("missing_" + check.__name__)
     said = Counter(m["verdict"] for m in c.machines.values())
     of_machines = Counter(reason for m in c.machines.values() if m["verdict"] == "FAIL" for reason in m["reasons"])
+    met = Counter(m["met_by"] for m in c.machines.values() if m["met_by"])
     faults, _ = read(root / "faults.json")
     if said["INVALID"] or faults and 3 in faults[0].values():
         verdict = "INVALID"
@@ -142,7 +143,7 @@ def judge(root, checks=CHECKS):
     else:
         verdict = "INCOMPLETE" if gaps or said["INCOMPLETE"] or not c.machines else "PASS"
     return dict(verdict=verdict, reasons=wrong + [name for name, _ in of_machines.most_common()], gaps=gaps,
-                takeover=c.takeover, kept=said["PASS"], of=len(c.machines), machines=c.machines,
+                takeover=c.takeover, kept=said["PASS"], of=len(c.machines), met=dict(met), machines=c.machines,
                 second_linux={str(s["server"]): s["second_linux"] for s in c.servers},
                 back={str(row["server"]): row["back"] for row in c.crashes},
                 up_s={str(row["server"]): uptime(row["panic"]) for row in c.crashes},
@@ -202,6 +203,7 @@ def words(found):
                      f"{'?' if time is None else round(time / 1000, 1)} s")
     lines += [f"server {n}: crashed after {found['up_s'][n]} s, came back by {how}" for n, how in found["back"].items()]
     lines.append(", ".join(f"{name} {s} s" for name, s in found["times"].items()))
+    lines.append(f"the crash met {found['met'].get('request', 0)} requests and {found['met'].get('guest_line', 0)} lines of a guest")
     lines.append(f"leader: {found['leader'].get('before')} before, {found['leader'].get('after')} after")
     lines.append(f"{found['verdict']}: {found['kept']} of {found['of']} machines went on"
                  + "".join(f"; {name}" for name in found["reasons"])
