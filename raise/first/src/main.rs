@@ -11,7 +11,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use raise_first::order::Order;
-use raise_first::{devices, processor, still};
+use raise_first::{devices, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -58,7 +58,7 @@ fn main() {
     }
     let mut wake = Wake::default();
     let begun = begin(&mut wake);
-    let wound = watchdogs();
+    let wound = take_watchdogs();
     let kept = keep_disk();
     let same = same_processor(&mut wake);
     wake.reasons.extend([begun, wound, kept.clone(), same].into_iter().filter_map(Result::err));
@@ -134,8 +134,14 @@ fn load(driver: &str, settings: &str) -> Result<(), String> {
 }
 
 /// Takes over the watchdogs that the dead Linux may have left running.
-fn watchdogs() -> Result<(), String> {
-    read(WATCHDOGS)?.lines().try_for_each(|driver| load(driver, ""))
+fn take_watchdogs() -> Result<(), String> {
+    let list = read(WATCHDOGS)?;
+    list.lines().try_for_each(|driver| load(driver, ""))?;
+    let (there, _) = watchdogs::drivers(Path::new(watchdogs::SYS));
+    match list.lines().find(|driver| !there.contains(driver)) {
+        Some(driver) => Err(format!("{driver} did not find its watchdog, which may restart the server")),
+        None => Ok(()),
+    }
 }
 
 /// Loads KVM as the dead Linux had it. Machines go on only when it offers them the very same processor.

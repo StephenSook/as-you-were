@@ -14,6 +14,13 @@ check() { # check <what> <wanted> <got>: two empty answers are no agreement
 kernel() { cat /sys/kernel/kexec_crash_loaded; }
 arm=(./raise arm --image second.img)
 good() { "${arm[@]}" > /dev/null || { echo 'the usual load failed'; exit 1; }; }
+calm() { # that card may not write any more
+  local card
+  for card in /sys/bus/pci/devices/*; do
+    [ "$(cat "$card/vendor" "$card/device" | xargs)" != '0x1234 0x11e8' ] ||
+      printf '\002' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
+  done
+}
 refused() { # refused <what> <the kernel's own word> <text of the reason> <command...>
   local what=$1 word=$2 reason=$3 out rc
   shift 3
@@ -81,17 +88,26 @@ mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh
 
-echo '== what is not loaded at all'
+echo '== something that came only after the load'
 good
+bash server.sh stranger
+refused 'a card that nothing knows' 1 '1234:11e8' ./raise loaded
+calm
+./raise loaded > /dev/null
+check 'and without it' 0 $?
+modprobe i6300esb
+refused 'a watchdog' 1 'the watchdog of i6300esb came only after' ./raise loaded
+good
+./raise loaded > /dev/null
+check 'a new load knows it' '0 i6300esb' "$? $(field '"\n".join(r["watchdogs"])' | grep i6300esb)"
+
+echo '== what is not loaded at all'
 sed "s/$release/${release/-*/-1-generic}/g" "/boot/vmlinuz-$release" > /root/other-kernel
 refused 'the kernel file of another build' 0 'and this server runs' "${arm[@]}" --kernel /root/other-kernel
 bash server.sh stranger
 refused 'a card that nothing knows may write' 0 '1234:11e8' "${arm[@]}"
 refused 'and the load from before is gone' 0 'no second Linux was loaded' ./raise loaded
-for card in /sys/bus/pci/devices/*; do
-  [ "$(cat "$card/vendor" "$card/device" | xargs)" != '0x1234 0x11e8' ] ||
-    printf '\002' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
-done
+calm
 good
 ./raise disarm
 check 'disarm takes it out' '0 0' "$? $(kernel)"

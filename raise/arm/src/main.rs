@@ -84,7 +84,16 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     ]);
     let kvm = processor::settings(Path::new(processor::MODULES)).map_err(one)?;
     let switches = line::switches(&running);
-    let plan = load::Plan { kernel: &kernel, image: &image, front: &front, line: &line, kvm, switches };
+    let plan = load::Plan {
+        kernel: &kernel,
+        image: &image,
+        front: &front,
+        line: &line,
+        kvm,
+        switches,
+        cards: list.lines().map(str::to_owned).collect(),
+        watchdogs: dogs.iter().map(|driver| (*driver).to_owned()).collect(),
+    };
     let loaded = load::load(plan);
     let record = loaded.map_err(|reason| {
         let mut reasons = one(reason);

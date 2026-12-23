@@ -7,8 +7,9 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::path::{Path, PathBuf};
 
+use raise_first::devices::{self, Card};
 use raise_first::order::Order;
-use raise_first::processor;
+use raise_first::{processor, watchdogs};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -48,6 +49,10 @@ pub struct Record {
     pub kvm: Vec<String>,
     /// The words of the running Linux' own command line that change the processor.
     pub switches: Vec<String>,
+    /// The cards that could write then, as `raise_first::devices::list` has them: these the second Linux will stop.
+    pub cards: Vec<String>,
+    /// The drivers of the watchdogs that were there then: these it will take over.
+    pub watchdogs: Vec<String>,
     /// The boot id of the Linux that loaded it.
     pub boot: String,
 }
@@ -146,11 +151,13 @@ pub struct Plan<'a> {
     pub line: &'a str,
     pub kvm: Vec<String>,
     pub switches: Vec<String>,
+    pub cards: Vec<String>,
+    pub watchdogs: Vec<String>,
 }
 
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
 pub fn load(plan: Plan) -> Result<Record, String> {
-    let Plan { kernel, image, front, line, kvm, switches } = plan;
+    let Plan { kernel, image, front, line, kvm, switches, cards, watchdogs } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
@@ -185,6 +192,8 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         ranges: held.into_iter().map(|(range, _)| range).collect(),
         kvm,
         switches,
+        cards,
+        watchdogs,
         boot: boot()?,
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
@@ -242,7 +251,35 @@ pub fn check(record: &Record) -> Vec<String> {
         Ok(now) => reasons.extend(changed(&record.kvm, &now)),
         Err(error) => reasons.push(error),
     }
+    match devices::writers(Path::new(devices::PCI)) {
+        Ok(now) => reasons.extend(new_cards(&record.cards, &now)),
+        Err(error) => reasons.push(error),
+    }
+    let (now, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
+    reasons.extend(strikes);
+    reasons.extend(new_watchdogs(&record.watchdogs, &now));
     reasons
+}
+
+/// The second Linux stops only the cards that it was told about, and does not go on when it finds another one.
+fn new_cards(then: &[String], now: &[Card]) -> Vec<String> {
+    let told = |card: &Card| then.iter().any(|line| line.starts_with(&format!("{} {} ", card.at, card.id)));
+    now.iter()
+        .filter_map(|card| {
+            card.unknown().or_else(|| {
+                let Card { at, id, .. } = card;
+                (!told(card)).then(|| format!("card {at} ({id}) may write only since the second Linux was loaded"))
+            })
+        })
+        .collect()
+}
+
+/// A watchdog that it was not told about would restart the server with the machines on it.
+fn new_watchdogs(then: &[String], now: &[&str]) -> Vec<String> {
+    now.iter()
+        .filter(|driver| !then.iter().any(|told| told == *driver))
+        .map(|driver| format!("the watchdog of {driver} came only after the second Linux was loaded"))
+        .collect()
 }
 
 fn changed(then: &[String], now: &[String]) -> Option<String> {
@@ -293,6 +330,17 @@ mod tests {
         ] {
             assert!(compare(&written, held.iter()).is_some(), "{held:?}");
         }
+    }
+
+    #[test]
+    fn what_came_later_is_named() {
+        let told = ["iTCO_wdt".to_owned()];
+        assert_eq!(new_watchdogs(&told, &["iTCO_wdt"]), Vec::<String>::new());
+        assert_eq!(new_watchdogs(&told, &[]), Vec::<String>::new());
+        assert_eq!(
+            new_watchdogs(&told, &["hpwdt", "iTCO_wdt"]),
+            ["the watchdog of hpwdt came only after the second Linux was loaded"]
+        );
     }
 
     #[test]
