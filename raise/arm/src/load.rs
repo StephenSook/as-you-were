@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 
 use crate::archive;
 use crate::kernel::{Memory, Types, address};
+use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
@@ -186,6 +187,7 @@ pub struct Plan<'a> {
     pub module: Vec<String>,
     /// The note of the build of that module, which the image has to have.
     pub build: Vec<u8>,
+    pub release: Option<Release>,
     pub switches: Vec<String>,
     pub cards: Vec<String>,
     pub reach: Vec<String>,
@@ -194,13 +196,17 @@ pub struct Plan<'a> {
 
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
 pub fn load(plan: Plan) -> Result<Record, String> {
-    let Plan { kernel, image, front, line, kvm, module, build, switches, cards, reach, watchdogs } = plan;
+    let Plan { kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(read(image)?);
     if !has_build(&initramfs_bytes, &build) {
         return Err(format!("{} does not have the build of {} that runs here", image.display(), host::NAME));
+    }
+    let strangers = release.map(|release| release.image(&initramfs_bytes)).unwrap_or_default();
+    if !strangers.is_empty() {
+        return Err(strangers.join("; "));
     }
     let failed = |what: &'static str| move |error: io::Error| format!("{what}: {error}");
 

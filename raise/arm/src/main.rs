@@ -8,6 +8,7 @@ mod archive;
 mod kernel;
 mod line;
 mod load;
+mod release;
 mod server;
 
 use std::fs;
@@ -18,6 +19,8 @@ use std::process::ExitCode;
 use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
 use raise_first::{host, iommu, processor, watchdogs};
+
+use crate::release::Release;
 
 const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
 /// Written by the installer.
@@ -115,6 +118,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         kvm,
         module,
         build: host::build(Path::new(host::SYS)).map_err(one)?,
+        release: Release::open().map_err(one)?,
         switches,
         cards: list.lines().map(str::to_owned).collect(),
         reach: devices::reach(Path::new(devices::PCI)).map_err(one)?,
@@ -143,6 +147,9 @@ fn notes(record: &load::Record) {
     }
     if !record.network {
         println!("note: the image has no bin/raise-net, so after a crash machines come back without their network");
+    }
+    if matches!(Release::open(), Ok(None)) {
+        println!("note: {} is not there, so nothing says whether these programs were made together", release::LIST);
     }
     for note in record.reach.iter().chain(&server::notes()) {
         println!("note: {note}");

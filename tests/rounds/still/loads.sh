@@ -77,6 +77,53 @@ echo '#!/bin/sh' > with/bin/raise-net
 check 'with it there is no such note' '0 0' "$? $(grep -c raise-net said)"
 good
 
+echo '== programs that were not made together'
+check 'without a list a note says so' 1 "$(./raise loaded | grep -c '^note: /usr/lib/raise/release is not there')"
+# Programs of these names that only sleep.
+mkdir older
+cp /bin/sleep older/virtax-worker
+cp /bin/sleep older/virtax-vmm
+older() { older/virtax-worker 1000 & older/virtax-vmm 1000 & sleep 0.2; out=$(./raise loaded); }
+younger() {
+  # shellcheck disable=SC2046 # these are numbers
+  kill $(jobs -p)
+  wait 2> /dev/null
+  ./raise loaded > /dev/null
+  check 'when they have ended all is as before' 0 $?
+}
+older
+check 'but a worker that knows nothing of a crash is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, .* does not know VIRTAX_' <<< "$out")"
+check 'and so is a monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, .* does not know VIRTAX_KEEP_MACHINES' <<< "$out")"
+younger
+mkdir made
+cp raise raise-first virtax_host.ko /usr/local/bin/virtax-vmm /usr/local/bin/virtax-worker made/
+check 'the list is written' 'made/release: 4 programs and the module' "$(bash tree/raise/install/list.sh made)"
+cp made/release /usr/lib/raise/release
+good
+check 'with the programs of the list there is no note and no reason' '0 0' "$(./raise loaded > said; echo $?) $(grep -c release said)"
+for name in worker vmm; do
+  # A byte behind its end changes nothing in what it does.
+  cp -p "/usr/local/bin/virtax-$name" "made/virtax-$name"
+  echo >> "/usr/local/bin/virtax-$name"
+  refused "another virtax-$name on the drive" 1 "virtax-$name on the drive is of another build" ./raise loaded
+  refused 'and nothing is loaded then' 0 "virtax-$name on the drive is of another build" "${arm[@]}"
+  cp -p "made/virtax-$name" "/usr/local/bin/virtax-$name"
+  good
+done
+older
+check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, is of another build' <<< "$out")"
+check 'and so is an older monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, is of another build' <<< "$out")"
+younger
+sed -i "s/^.*  raise-first$/$(printf '%064d' 0)  raise-first/" /usr/lib/raise/release
+refused 'another first program in the image' 0 'raise-first in the image is of another build' "${arm[@]}"
+cp made/release /usr/lib/raise/release
+sed -i "s/^.*  virtax_host$/$(printf '%064d' 0)  virtax_host/" /usr/lib/raise/release
+refused 'another kernel module' 0 'the kernel module is of another build' "${arm[@]}"
+sed -i '/virtax-vmm$/d' /usr/lib/raise/release
+refused 'a list that leaves one out' 0 'does not have virtax-vmm' "${arm[@]}"
+rm /usr/lib/raise/release
+good
+
 echo '== a load that is no longer ours, although the kernel says that one is there'
 kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
 refused 'somebody loaded another one' 1 'another second Linux' ./raise loaded

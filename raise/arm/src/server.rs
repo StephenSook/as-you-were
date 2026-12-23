@@ -3,6 +3,8 @@
 use std::fs;
 use std::process::Command;
 
+use crate::release::{self, Release};
+
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/apic.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
@@ -37,6 +39,13 @@ pub fn reasons() -> Vec<String> {
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
     }
     reasons.extend(goes_on(read));
+    match Release::open() {
+        Ok(release) => {
+            reasons.extend(release.iter().flat_map(Release::strangers));
+            reasons.extend(release::running(release.as_ref()));
+        }
+        Err(error) => reasons.push(error),
+    }
     // Only kvm_amd has it, so a server without the file is fine.
     if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
         reasons.push("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into());

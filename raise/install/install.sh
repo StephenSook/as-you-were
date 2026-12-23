@@ -3,8 +3,9 @@
 # It writes nothing before all needs are met, and a further call with the same sizes changes nothing.
 # The kept disk is made after the restart, by keep.sh.
 # Usage: install.sh --region <GiB> --keep <GiB> --second <MiB> [--programs <folder>]
-# --programs: the folder with raise-net, which keeps the list of this server's network. Without the word what is
-# installed stays, and where there is none, machines come back without their network.
+# --programs: the folder with what this release was built to, and with `release`, a list of it (<sha256>  <name>). From
+# there comes raise-net, which keeps the list of this server's network. Without the word what is installed stays, and
+# where there is no raise-net, machines come back without their network.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state=/var/lib/raise lib=/usr/lib/raise units=/etc/systemd/system
@@ -28,7 +29,7 @@ while [ $# -gt 0 ]; do
     *) echo "unknown word $1"; exit 1 ;;
   esac
 done
-for file in "$storage" ${programs:+"$network" "$programs/raise-net"}; do
+for file in "$storage" ${programs:+"$network" "$programs/raise-net" "$programs/release"}; do
   [ -f "$file" ] || { echo "$file is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
 done
 bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install || { echo 'Nothing was changed.'; exit 1; }
@@ -109,6 +110,8 @@ write "$units/virtax-storage.service.d/keep.conf" 644 < "$storage"
 write "$units/virtax-worker.service.d/raise.conf" 644 < "$here/virtax-worker.conf"
 others=$changed changed=0
 if [ -n "$programs" ]; then
+  write "$lib/release" 644 < "$programs/release"
+  others=$others$changed changed=0
   write "$lib/raise-net" 755 < "$programs/raise-net"
   write "$units/raise-net.service" 644 < "$network"
 fi

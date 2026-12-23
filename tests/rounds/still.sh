@@ -84,6 +84,9 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
     cp "$HOST_MODULE" "$to/kernel/virtax_host.ko"
   else
     cp -R "$repo/virtax/worker/kernel/." "$to/kernel/"
+    # As virtax's package of the module has it: what it is made from.
+    source=$(cd "$to/kernel" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+    printf '#include <linux/module.h>\nMODULE_INFO(virtax_source, "%s");\n' "$source" > "$to/kernel/version.h"
     # shellcheck disable=SC2046 # the file is a list of words
     (cd "$to/kernel" && zig $(grep -v '^#' zig-as-c) -femit-bin=host.c zig/host.zig) > "$to/zig.txt" 2>&1 ||
       { tail -5 "$to/zig.txt" >&2; exit 2; }

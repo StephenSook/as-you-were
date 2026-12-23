@@ -42,7 +42,8 @@ state() {
 put() {
   tar c raise/install raise/net/raise-net.service virtax/worker/storage/systemd |
     bash "$server" ssh "$n" 'rm -rf tree && mkdir -p tree/programs tree/none && tar x -C tree' &&
-    bash "$server" ssh "$n" 'cat > tree/programs/raise-net && chmod 755 tree/programs/raise-net' < "$program"
+    bash "$server" ssh "$n" 'cat > tree/programs/raise-net && chmod 755 tree/programs/raise-net
+      (cd tree/programs && sha256sum raise-net > release)' < "$program"
 }
 install() { on "sudo bash tree/raise/install/install.sh $1 2>&1"; }
 areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
@@ -107,6 +108,7 @@ check 'install' 0 $rc
 check 'without the program it says that machines lose their network' 1 "$(grep -c '^There is no raise-net here' <<< "$out")"
 out=$(install "$sizes --programs tree/programs"); rc=$?
 check 'a further call brings the program' '0 0' "$rc $(grep -c 'raise-net' <<< "$out")"
+check 'and the list of what was made together' 1 "$(on 'cmp tree/programs/release /usr/lib/raise/release && grep -c raise-net /usr/lib/raise/release')"
 check 'which does not run before there is a place for its list' inactive "$(on 'systemctl is-active raise-net')"
 check 'it asks for a restart' 1 "$(grep -c 'Restart this server' <<< "$out")"
 check 'the old boot menu is saved' "$grub" "$(on 'sudo cat /var/lib/raise/before/grub.cfg' | sha256sum)"
