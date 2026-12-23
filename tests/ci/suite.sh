@@ -237,7 +237,11 @@ for line in "${selected[@]}"; do
   read -r name what <<< "$line"
   before=$(counted)
   case $what in
-    all) ran cargo test --locked --package "$name" ;;
+    all)
+      # Built first, as virtax's own check does: a test may load a library that cargo test does not make.
+      ran cargo build --locked --package "$name"
+      ran cargo test --locked --package "$name"
+      ;;
     lib*)
       run_half "$name" "${what#lib}" --lib
       # The examples in the cluster's documentation run here, storage's with its other programs.

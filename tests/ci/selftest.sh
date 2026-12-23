@@ -503,6 +503,13 @@ suite_group() {
     bash "$suite" part storage-engine-2 "$repo"
   want 0 ' 0 tests in this part' 'suite: and storage-rest does not run that program' bash "$suite" part storage-rest "$repo"
 
+  suite_base library
+  printf '\n[lib]\ncrate-type = ["cdylib", "rlib"]\n' >> "$repo/virtax/newplace/Cargo.toml"
+  mkdir -p "$repo/virtax/newplace/tests"
+  printf '#[test]\nfn finds() {\n    let at = std::path::PathBuf::from(std::env::var("CARGO_TARGET_DIR").unwrap());\n    assert!(at.join("debug/libplanted_new.so").is_file(), "no library was built");\n}\n' \
+    > "$repo/virtax/newplace/tests/loads.rs"
+  want 0 'tests of planted-new in this part' 'suite: a library that a test loads is built before' bash "$suite" part rest-2 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-2 "$repo"
@@ -714,7 +721,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=20
+    planned=21
     suite_group
     ;;
   tools)
