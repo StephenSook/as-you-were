@@ -9,8 +9,8 @@
 set -euo pipefail
 lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
-parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 storage-1 storage-2
-  storage-engine-1 storage-engine-2 storage-rest vm net node rest-1 rest-2)
+parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 storage-1 storage-2
+  storage-engine-1 storage-engine-2 storage-rest vm net node worker rest-1 rest-2)
 
 case ${1:-} in
   parts)
@@ -30,8 +30,8 @@ skips=$PWD/tests/ci/virtax-skips.txt
 
 # Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
 # crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
-# engine1/engine2 halves of the tests of storage's largest test program, half1/half2 every other one of
-# the cluster's programs, others is storage's programs without the largest.
+# engine1/engine2 halves of the tests of storage's largest test program, third1 to third3 every third
+# one of the cluster's programs, others is storage's programs without the largest.
 large=engine
 takes() { # takes <package> <crate folder>
   local name=$1 folder=${2#virtax/} home
@@ -40,14 +40,15 @@ takes() { # takes <package> <crate folder>
     worker/storage | worker/storage/*) home=storage ;;
     worker/vmm | worker/vmm/* | worker/kernel | machine | guest/*) home=vm ;;
     worker/network | worker/network/* | fabric | fabric/*) home=net ;;
-    installer | worker/bin | worker/images) home=node ;;
+    installer | worker/images) home=node ;;
+    worker/bin) home=worker ;;
     *) case $name in virtax | virtax-cli | virtax-client) home=rest-1 ;; *) home=rest-2 ;; esac ;;
   esac
   case $part in
     cluster-lib-[12]) if [ "$name" = virtax-cluster ]; then echo "$name lib${part##*-}"; fi ;;
-    cluster-rest-[12])
+    cluster-rest-[123])
       if [ "$name" = virtax-cluster ]; then
-        echo "$name half${part##*-}"
+        echo "$name third${part##*-}"
       elif [ "$home" = cluster ] && [ "$part" = cluster-rest-1 ]; then
         echo "$name all"
       fi
@@ -106,7 +107,7 @@ if [ "${AYW_PREPARE:-}" = 1 ]; then
   VIRTAX_KERNEL_HEADERS=$(bash "$lib/headers.sh")
   export VIRTAX_KERNEL_HEADERS
 fi
-export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-0}
 
 cd virtax
 log=$(mktemp)
@@ -129,8 +130,8 @@ for t in package["targets"]:
 print("\n".join(sorted(found)))' "$1" | tr -d '\r'
 }
 
-halved() { # halved <1|2> <lines>: every other line
-  awk -v n="$1" 'NR % 2 == n % 2' <<< "$2"
+every() { # every <n> <of how many> <lines>: the n-th of each so many lines
+  awk -v n="$1" -v k="$2" 'NR % k == n % k' <<< "$3"
 }
 
 run_half() { # run_half <package> <1|2> <cargo test words for one target>: half of its tests, by name
@@ -138,7 +139,7 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
   shift 2
   all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort)
   [ -n "$all" ] || stop "suite $part: $name $* lists no test"
-  names=$(halved "$n" "$all")
+  names=$(every "$n" 2 "$all")
   echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
   # shellcheck disable=SC2086 # one word a test
   if [ -n "$names" ]; then ran cargo test --locked --package "$name" "$@" -- --exact $names; fi
@@ -247,9 +248,9 @@ for line in "${selected[@]}"; do
       # The examples in the cluster's documentation run here, storage's with its other programs.
       if [ "$what" = lib1 ] && [ "$name" = virtax-cluster ]; then ran cargo test --locked --package "$name" --doc; fi
       ;;
-    half*)
+    third*)
       found=$(programs_of "$name")
-      run_programs "$name" "$(halved "${what#half}" "$found")"
+      run_programs "$name" "$(every "${what#third}" 3 "$found")"
       ;;
     engine*)
       found=$(programs_of "$name")
