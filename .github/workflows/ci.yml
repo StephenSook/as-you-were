@@ -49,6 +49,7 @@ jobs:
       - run: bash tests/ci/selftest.sh upstream
       - run: bash tests/ci/selftest.sh rounds
       - run: bash tests/ci/selftest.sh faults
+      - run: bash tests/ci/selftest.sh chance
 
   history:
     runs-on: ubuntu-24.04

@@ -857,6 +857,59 @@ faults_group() {
   want 1 'no output of a self-test' 'faults: nothing to count' table nothing
 }
 
+chance_group() {
+  python=$(command -v python3 || command -v python)
+  repo="$work/repo"
+  mkdir -p "$repo/tests/ci"
+  cp "$here/chance.py" "$repo/tests/ci/"
+  printf 'p\t-\tm::one\tuser\np\t-\tm::two\tuser\np\t-\tm::three\tuser\n' > "$repo/tests/ci/chance.txt"
+  chance() { "$python" "$repo/tests/ci/chance.py" "$@"; }
+  res() { # res <folder> <ours passed of ten, unchanged passed of ten>..., one pair per test
+    local dir="$work/$1" t=0 name side n i
+    mkdir -p "$dir"
+    shift
+    for name in one two three; do
+      t=$((t + 1))
+      for side in ours unchanged; do
+        n=$1
+        shift
+        for i in $(seq 1 10); do
+          printf 'p\tm::%s\t%s\t%s\n' "$name" "$side" "$([ "$i" -le "$n" ] && echo passed || echo failed)"
+        done >> "$dir/$t.tsv"
+      done
+    done
+  }
+
+  res same 8 8 7 7 9 9
+  want 0 '| all of them | 24 of 30 | 24 of 30 |' 'chance: as often as unchanged' chance judge "$work/same"
+  res one 1 8 7 7 9 9
+  want 1 'p one: ours passed 1 of 10, unchanged virtax 8 of 10' 'chance: one test far worse' chance judge "$work/one"
+  res little 6 8 6 7 8 9
+  want 0 '| p one | 8 of 10 | 6 of 10 |' 'chance: a little worse is chance' chance judge "$work/little"
+  res sum 4 8 4 8 5 9
+  want 1 'all tests together: ours passed 13 of 30, unchanged virtax 25 of 30' 'chance: each a little, all of them far worse' \
+    chance judge "$work/sum"
+  res short 8 8 7 7 9 9
+  sed -i '1d' "$work/short/2.tsv"
+  want 1 'p two: ran 9 times on ours' 'chance: a run that is missing is no pass' chance judge "$work/short"
+  mkdir "$work/none"
+  want 1 'p one: ran 0 times' 'chance: nothing ran' chance judge "$work/none"
+
+  # A planted "cargo": the test passes in the tree that holds the file "good".
+  mkdir -p "$work/bin" "$work/good-tree" "$work/bad-tree"
+  : > "$work/good-tree/good"
+  cat > "$work/bin/cargo" <<'CARGO'
+#!/bin/sh
+for a; do [ "$a" != --no-run ] || exit 0; t=$a; done
+if [ -e good ]; then echo "test $t ... ok"; else echo "test $t ... FAILED"; exit 101; fi
+CARGO
+  chmod +x "$work/bin/cargo"
+  want 0 'ours run 10: failed' 'chance: both trees run in turns' \
+    env "PATH=$work/bin:$PATH" "$python" "$repo/tests/ci/chance.py" run 0 "$work/bad-tree" "$work/good-tree" "$work/run.tsv"
+  want 0 - 'chance: ten lines for each tree' bash -c \
+    '[ "$(grep -c "ours	failed" "$1")" = 10 ] && [ "$(grep -c "unchanged	passed" "$1")" = 10 ]' - "$work/run.tsv"
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -1252,6 +1305,10 @@ case $group in
   workflow)
     planned=8
     workflow_group
+    ;;
+  chance)
+    planned=8
+    chance_group
     ;;
   faults)
     planned=5
