@@ -132,6 +132,15 @@ for t in package["targets"]:
 print("\n".join(sorted(found)))' "$1" | tr -d '\r'
 }
 
+loaded_by_tests() { # loaded_by_tests <package>: it makes a shared library
+  local kinds
+  kinds=$(cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, sys
+package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1])
+print(" ".join(k for t in package["targets"] for k in t["crate_types"]))' "$1" | tr -d '\r')
+  [[ " $kinds " == *" cdylib "* ]]
+}
+
 every() { # every <n> <of how many> <lines>: the n-th of each so many lines
   awk -v n="$1" -v k="$2" 'NR % k == n % k' <<< "$3"
 }
@@ -241,8 +250,9 @@ for line in "${selected[@]}"; do
   before=$(counted) broke=0
   case $what in
     all)
-      # Built first, as virtax's own check does: a test may load a library that cargo test does not make.
-      ran cargo build --locked --package "$name"
+      # A test may load a shared library that cargo test does not make, so such a crate is built first, as
+      # virtax's own check does. Only such a crate: the build takes minutes.
+      if loaded_by_tests "$name"; then ran cargo build --locked --package "$name"; fi
       ran cargo test --locked --no-fail-fast --package "$name"
       ;;
     lib*)
