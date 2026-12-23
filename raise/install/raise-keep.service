@@ -1,0 +1,13 @@
+[Unit]
+Description=The kept disk has its file system
+# A mount comes before local-fs.target, and a usual service after it: with the usual order this would wait for itself.
+# It is not stopped at shutdown either, because the mount would go with it.
+DefaultDependencies=no
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service systemd-remount-fs.service
+RequiresMountsFor=/usr /var
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/raise/keep.sh

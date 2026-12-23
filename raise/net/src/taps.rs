@@ -14,7 +14,6 @@ use std::{io, thread};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
-use crate::dead::Dead;
 use crate::flows::{self, Flows, REMEMBERED};
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
 use crate::nat;
@@ -72,7 +71,7 @@ pub fn put(known: &Known) -> Result<Done, String> {
     }
     watch.done("host and namespace");
     nat::make_room(known)?;
-    let dead = Dead::open(&known.kernel);
+    let dead = known.kernel.dead();
     let opened = dead
         .as_ref()
         .map_err(String::clone)

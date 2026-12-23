@@ -43,11 +43,17 @@ pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
         kernel.heap.free(layer);
         return null;
     };
+    const number = kernel.keep.number() orelse {
+        kernel.heap.free(touched);
+        kernel.heap.free(layer);
+        return null;
+    };
     layer.* = .{
         .name = name,
         .is = is,
         .origin = origin,
-        .store = kernel.store.new() orelse {
+        .store = kernel.store.new(number) orelse {
+            kernel.keep.freeNumber(number);
             kernel.heap.free(touched);
             kernel.heap.free(layer);
             return null;

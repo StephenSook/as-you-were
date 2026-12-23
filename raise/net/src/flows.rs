@@ -8,10 +8,10 @@ use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
+use raise_dead::{Dead, Memory};
 use virtax_network::{Connections, Flow, OutsideFlow, PublicFlow, Transport};
 use virtax_network_maps::{host, names, protocol};
 
-use crate::dead::{Dead, Memory};
 use crate::hash::{self, Entry};
 use crate::known::{Known, Node};
 use crate::shape::{Shape, Wanted};

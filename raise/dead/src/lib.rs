@@ -2,21 +2,45 @@
 //!
 //! Nothing here is trusted: the Linux died of something, and that may be the very thing that is read. Every address is
 //! looked up in the dead kernel's own page tables before it is followed, and a place that is not there is an error.
+//!
+//! The kept memory is not in here: that belonged to no Linux, and is read by its physical address.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::FileExt;
+use std::path::Path;
 use std::ptr::NonNull;
 
-use crate::shape::{BEGINNING, Shape};
+/// The beginning of the kernel's code. It is moved at every start, so it tells one start from another.
+const BEGINNING: &str = "_stext";
 
 /// Memory by its physical address.
 pub trait Memory {
     /// Fills `to`, or says why this place cannot be read. Memory that is not there never reads as zeros.
     fn read(&self, physical: u64, to: &mut [u8]) -> Result<(), String>;
+
+    /// Whether all of these bytes can be read.
+    fn has(&self, physical: u64, bytes: u64) -> bool;
+
+    /// Words of 64 bits, as page tables have them.
+    fn words(&self, physical: u64, count: usize) -> Result<Vec<u64>, String> {
+        let mut bytes = vec![0; count * 8];
+        self.read(physical, &mut bytes)?;
+        Ok(bytes.as_chunks::<8>().0.iter().map(|word| u64::from_ne_bytes(*word)).collect())
+    }
+}
+
+impl<M: Memory + ?Sized> Memory for &M {
+    fn read(&self, physical: u64, to: &mut [u8]) -> Result<(), String> {
+        (**self).read(physical, to)
+    }
+
+    fn has(&self, physical: u64, bytes: u64) -> bool {
+        (**self).has(physical, bytes)
+    }
 }
 
 const PAGE: u64 = 4096;
@@ -35,9 +59,10 @@ pub struct Dead<M> {
 }
 
 impl<M: Memory> Dead<M> {
-    /// `told` is what the dead kernel left for readers of its memory (vmcoreinfo). It has to be the kernel of `shape`,
-    /// in the same start.
-    pub fn new(memory: M, told: &str, shape: &Shape) -> Result<Self, String> {
+    /// `told` is what the dead kernel left for readers of its memory (vmcoreinfo). It has to be the kernel with this
+    /// build id (in hexadecimal digits), in the start in which its code began at this address: what is known about
+    /// another one says nothing about the places in this one.
+    pub fn new(memory: M, told: &str, known_build: &str, beginning: u64) -> Result<Self, String> {
         let word = |name: &str| told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='));
         let missing = |name: &str| format!("the dead kernel does not tell its {name}");
         let address = |name: &str| {
@@ -46,10 +71,10 @@ impl<M: Memory> Dead<M> {
         };
         let number = |name: &str| word(name).and_then(|text| text.parse::<i64>().ok()).ok_or_else(|| missing(name));
         let build = word("BUILD-ID").ok_or_else(|| missing("build id"))?;
-        if build != shape.build {
-            return Err(format!("the dead kernel is build {build}, and what is known is about {}", shape.build));
+        if build != known_build {
+            return Err(format!("the dead kernel is build {build}, and what is known is about {known_build}"));
         }
-        if address(&format!("SYMBOL({BEGINNING})"))? != shape.address(BEGINNING)? {
+        if address(&format!("SYMBOL({BEGINNING})"))? != beginning {
             return Err("what is known is from another start of this server".to_owned());
         }
         if number("NUMBER(sme_mask)").is_ok_and(|mask| mask != 0) {
@@ -127,32 +152,60 @@ impl<M: Memory> Dead<M> {
 }
 
 impl Dead<Vmcore> {
-    pub fn open(shape: &Shape) -> Result<Self, String> {
+    /// The Linux that died before this one, while this one still keeps out of all of its memory.
+    pub fn open(known_build: &str, beginning: u64) -> Result<Self, String> {
         let (memory, told) = Vmcore::open()?;
-        let dead = Self::new(memory, &told, shape)?;
-        dead.is_untouched()?;
-        Ok(dead)
+        Self::new(memory, &told, known_build, beginning)
     }
 
-    /// Whether this Linux still keeps out of the dead one's memory. Once it was given some of it, that may hold anything,
-    /// so all of it has to be read before, and this has to be asked again after.
+    /// See [`Vmcore::is_untouched`].
     pub fn is_untouched(&self) -> Result<(), String> {
-        const MEMORY: &str = "/proc/iomem";
-        let text = std::fs::read_to_string(MEMORY).map_err(|error| format!("{MEMORY}: {error}"))?;
-        let own = own(&text).ok_or(format!("{MEMORY} does not tell which memory this Linux uses"))?;
-        let given = own.iter().find(|(first, last)| {
-            self.memory.parts.iter().any(|part| *first < part.physical + part.length && part.physical <= *last)
-        });
-        given.map_or(Ok(()), |(first, _)| {
-            Err(format!("the memory at {first:#x} was the dead Linux', and this one uses it already"))
-        })
+        self.memory.is_untouched()
     }
 }
 
-/// The first and the last byte of each piece of memory that a Linux uses as its own.
+/// Where it is written that memory of the dead Linux was given away.
+pub const GIVEN: &str = "/run/raise/given";
+const MEMORY: &str = "/proc/iomem";
+/// How memory is named that this Linux uses: what was added to it, what virtax's module gives to machines, and the
+/// place for the next second Linux.
+const USED: [&str; 3] = ["System RAM", "virtax ", "Crash kernel"];
+
+/// Has to be called by everybody who gives memory of the dead Linux away, in whatever way, before the first byte of it:
+/// from then on nobody reads that memory any more. After an error none of it may be given.
+pub fn give_away(what: &str) -> Result<(), String> {
+    mark(Path::new(GIVEN), what)
+}
+
+fn mark(given: &Path, what: &str) -> Result<(), String> {
+    let failed = |error: io::Error| format!("{}: {error}", given.display());
+    if let Some(folder) = given.parent() {
+        std::fs::create_dir_all(folder).map_err(failed)?;
+    }
+    let mut file = File::options().create(true).append(true).open(given).map_err(failed)?;
+    writeln!(file, "{what}").map_err(failed)
+}
+
+fn untouched(parts: &[Part], text: &str, given: &Path) -> Result<(), String> {
+    match std::fs::read_to_string(given) {
+        Ok(what) => return Err(format!("memory of the dead Linux was given away already: {}", what.trim_end())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("{}: {error}", given.display())),
+    }
+    let own = own(text).ok_or(format!("{MEMORY} does not tell which memory this Linux uses"))?;
+    let used = own
+        .iter()
+        .find(|(first, last)| parts.iter().any(|part| *first < part.physical + part.length && part.physical <= *last));
+    used.map_or(Ok(()), |(first, _)| {
+        Err(format!("the memory at {first:#x} was the dead Linux', and this one uses it already"))
+    })
+}
+
+/// The first and the last byte of each piece of memory that a Linux uses.
 fn own(text: &str) -> Option<Vec<(u64, u64)>> {
-    let lines =
-        text.lines().filter(|line| line.split_once(" : ").is_some_and(|(_, what)| what.starts_with("System RAM")));
+    let lines = text
+        .lines()
+        .filter(|line| line.split_once(" : ").is_some_and(|(_, what)| USED.iter().any(|name| what.starts_with(name))));
     let pieces = lines.map(|line| {
         let (first, last) = line.split_once(" : ")?.0.trim().split_once('-')?;
         let number = |text: &str| u64::from_str_radix(text, 16).ok();
@@ -184,18 +237,36 @@ const VMCORE: &str = "/proc/vmcore";
 impl Vmcore {
     /// The memory, and what the dead kernel left for its readers.
     pub fn open() -> Result<(Self, String), String> {
-        let failed = |error: io::Error| format!("{VMCORE}: {error}");
-        let mut file = File::open(VMCORE).map_err(failed)?;
+        let opened = Self::open_at(Path::new(VMCORE))?;
+        opened.0.is_untouched()?;
+        Ok(opened)
+    }
+
+    pub fn open_at(path: &Path) -> Result<(Self, String), String> {
+        let name = path.display();
+        let failed = |error: io::Error| format!("{name}: {error}");
+        let mut file = File::open(path).map_err(failed)?;
         let mut head = [0; 64];
         file.read_exact(&mut head).map_err(failed)?;
         let list = usize::from(u16::from_ne_bytes([head[56], head[57]])) * 56;
         let mut entries = vec![0; list];
         file.read_exact_at(&mut entries, long(&head, 32)).map_err(failed)?;
-        let (parts, (at, length)) = parts(&head, &entries).ok_or(format!("{VMCORE} is not laid out as expected"))?;
+        let (parts, (at, length)) = parts(&head, &entries).ok_or(format!("{name} is no memory of a dead Linux"))?;
         let mut notes = vec![0; usize::try_from(length).unwrap_or(0).min(16 << 20)];
         file.read_exact_at(&mut notes, at).map_err(failed)?;
-        let told = told(&notes).ok_or(format!("{VMCORE}: the dead kernel left nothing for its readers"))?;
+        let told = told(&notes).ok_or(format!("{name}: the dead kernel left nothing for its readers"))?;
         Ok((Self { file, parts, mapped: RefCell::default() }, told))
+    }
+
+    /// Whether this Linux still keeps out of the dead one's memory. Once some of it was given away it may hold anything,
+    /// so all of it has to be read before, and this has to be asked again after.
+    ///
+    /// The kernel names only some of the ways to use memory. Pages that a module maps without asking for them have no
+    /// name, so each way has to begin with [`give_away`]. The names are looked at all the same: they do not depend on
+    /// anybody who might forget that.
+    pub fn is_untouched(&self) -> Result<(), String> {
+        let text = std::fs::read_to_string(MEMORY).map_err(|error| format!("{MEMORY}: {error}"))?;
+        untouched(&self.parts, &text, Path::new(GIVEN))
     }
 
     /// The memory from `physical` on that lies in one mapped piece, and its length.
@@ -250,6 +321,17 @@ impl Memory for Vmcore {
         }
         Ok(())
     }
+
+    fn has(&self, mut physical: u64, mut bytes: u64) -> bool {
+        while bytes > 0 {
+            let Some(part) = self.parts.iter().find(|part| physical.wrapping_sub(part.physical) < part.length) else {
+                return false;
+            };
+            let some = bytes.min(part.length - (physical - part.physical));
+            (physical, bytes) = (physical + some, bytes - some);
+        }
+        true
+    }
 }
 
 /// Eight bytes that are known to be there.
@@ -257,9 +339,13 @@ fn long(bytes: &[u8], at: usize) -> u64 {
     bytes.get(at..at + 8).and_then(|eight| eight.try_into().ok()).map_or(0, u64::from_ne_bytes)
 }
 
-/// The parts with memory, and where the notes are, in the list of an ELF file for a computer with 64 bits.
+/// The parts with memory, and where the notes are, in the list of an ELF file of memory of an x86-64 computer.
 fn parts(head: &[u8], entries: &[u8]) -> Option<(Vec<Part>, (u64, u64))> {
-    if head.get(..5)? != b"\x7fELF\x02" || head.get(54..56)? != 56_u16.to_ne_bytes() {
+    // 64 bits, little end first, memory of something that died, x86-64, and the length of an entry.
+    let right = head.get(..6)? == b"\x7fELF\x02\x01"
+        && head.get(16..20)? == [4, 0, 62, 0]
+        && head.get(54..56)? == 56_u16.to_ne_bytes();
+    if !right {
         return None;
     }
     let (mut parts, mut notes) = (Vec::new(), None);
@@ -267,7 +353,10 @@ fn parts(head: &[u8], entries: &[u8]) -> Option<(Vec<Part>, (u64, u64))> {
         let kind = u32::from_ne_bytes(entry[..4].try_into().ok()?);
         let (at, physical, length) = (long(entry, 8), long(entry, 24), long(entry, 32));
         match kind {
-            1 => parts.push(Part { physical, length, at }),
+            1 => {
+                physical.checked_add(length)?;
+                parts.push(Part { physical, length, at });
+            }
             4 => notes = Some((at, length)),
             _ => {}
         }
@@ -290,14 +379,14 @@ fn told(notes: &[u8]) -> Option<String> {
 }
 
 /// A made-up dead kernel for tests: some pages of memory, and page tables that map its addresses to them.
-#[cfg(test)]
+#[cfg(any(test, feature = "made-up"))]
 pub mod made_up {
     use super::*;
 
     #[derive(Default)]
     pub struct Pages(pub RefCell<HashMap<u64, Vec<u8>>>);
 
-    impl Memory for &Pages {
+    impl Memory for Pages {
         fn read(&self, physical: u64, to: &mut [u8]) -> Result<(), String> {
             for (more, byte) in to.iter_mut().enumerate() {
                 let at = physical + more as u64;
@@ -306,6 +395,11 @@ pub mod made_up {
                 *byte = page[usize::try_from(at % PAGE).expect("small")];
             }
             Ok(())
+        }
+
+        fn has(&self, physical: u64, bytes: u64) -> bool {
+            let pages = self.0.borrow();
+            bytes == 0 || (physical / PAGE..=(physical + bytes - 1) / PAGE).all(|page| pages.contains_key(&page))
         }
     }
 
@@ -326,6 +420,9 @@ pub mod made_up {
     /// Their physical places.
     pub const SMALL_AT: u64 = 0x9000;
     pub const LARGE_AT: u64 = 0x60_0000;
+    /// What it left for its readers, and what has to be known about it.
+    pub const BUILD: &str = "ab";
+    pub const BEGINS: u64 = 0xffff_ffff_8100_0000;
     pub const TOLD: &str = "BUILD-ID=ab\nSYMBOL(_stext)=ffffffff81000000\nSYMBOL(init_top_pgt)=ffffffff80001000\n\
                             NUMBER(phys_base)=4096\nNUMBER(pgtable_l5_enabled)=0\nNUMBER(sme_mask)=0\n";
 
@@ -352,8 +449,8 @@ mod tests {
     use super::made_up::*;
     use super::*;
 
-    fn shape() -> Shape {
-        Shape::of("ab", &[(BEGINNING, 0xffff_ffff_8100_0000)], &[])
+    fn dead(pages: &Pages) -> Dead<&Pages> {
+        Dead::new(pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked")
     }
 
     #[test]
@@ -361,7 +458,7 @@ mod tests {
         let pages = pages();
         pages.write(SMALL_AT + 8, &7_u64.to_ne_bytes());
         pages.write(LARGE_AT + PAGE - 2, &[1, 2, 3, 4]);
-        let dead = Dead::new(&pages, TOLD, &shape()).expect("it is the kernel that was asked");
+        let dead = dead(&pages);
         assert_eq!(dead.u64(SMALL + 8), Ok(7));
         for _ in 0..2 {
             assert_eq!(dead.u32(IN_LARGE + PAGE - 2), Ok(u32::from_ne_bytes([1, 2, 3, 4])));
@@ -371,7 +468,7 @@ mod tests {
     #[test]
     fn what_is_not_there_is_an_error_and_never_zero() {
         let pages = pages();
-        let dead = Dead::new(&pages, TOLD, &shape()).expect("it is the kernel that was asked");
+        let dead = dead(&pages);
         // No page there, the end of one, no kernel address, and a page whose memory was not kept.
         for address in
             [SMALL + PAGE, SMALL + PAGE - 4, 0, 0x7fff_0000_0000, 0x8000_0000_0000_0000, IN_LARGE + 0x10_0000]
@@ -381,9 +478,40 @@ mod tests {
     }
 
     #[test]
+    fn damaged_page_tables_lead_nowhere() {
+        // The entry of the uppermost table for SMALL, and the one below it.
+        let (first, second) = (0x2000 + SMALL / (512 * HUGE) % 512 * 8, 0x3000 + SMALL / HUGE % 512 * 8);
+        let before = pages();
+        assert_eq!(dead(&before).u64(SMALL), Ok(0));
+        for (what, at, entry) in [
+            ("a large page where there are none", first, 0x3081_u64),
+            ("not there", first, 0x3000),
+            ("a table that was not kept", second, 0x7f_ffff_f001),
+            ("a table that leads to itself", second, 0x3001),
+        ] {
+            let pages = pages();
+            pages.write(at, &entry.to_ne_bytes());
+            assert!(dead(&pages).u64(SMALL).is_err(), "{what}");
+        }
+    }
+
+    #[test]
+    fn five_levels_are_walked() {
+        let pages = pages();
+        let told = TOLD.replace("l5_enabled)=0", "l5_enabled)=1");
+        for (level, table) in [0x2000_u64, 0xa000, 0xb000, 0xc000, 0xd000].into_iter().enumerate() {
+            let next = [0xa001_u64, 0xb001, 0xc001, 0xd001, SMALL_AT | 1][level];
+            pages.write(table + if level == 0 { 0x110 * 8 } else { 0 }, &next.to_ne_bytes());
+        }
+        pages.write(SMALL_AT, &9_u64.to_ne_bytes());
+        let dead = Dead::new(&pages, &told, BUILD, BEGINS).expect("it is the kernel that was asked");
+        assert_eq!(dead.u64(0xff10_0000_0000_0000), Ok(9));
+    }
+
+    #[test]
     fn another_kernel_and_another_start_are_refused() {
         let pages = pages();
-        let refused = |told: &str| Dead::new(&pages, told, &shape()).err().unwrap_or_default();
+        let refused = |told: &str| Dead::new(&pages, told, BUILD, BEGINS).err().unwrap_or_default();
         assert!(refused(&TOLD.replace("ID=ab", "ID=cd")).contains("is build cd"));
         assert!(refused(&TOLD.replace("81000000", "91000000")).contains("another start"));
         assert!(refused(&TOLD.replace("sme_mask)=0", "sme_mask)=140737488355328")).contains("encrypted"));
@@ -400,10 +528,45 @@ mod tests {
     }
 
     #[test]
+    fn every_way_to_give_memory_away_ends_the_reading() {
+        let parts = [(0x10_0000, 0x5ef0_0000), (0x7f00_0000, 0xfd_a000), (0x1_8000_0000, 0x4000_0000)]
+            .map(|(physical, length)| Part { physical, length, at: 0 });
+        // Of a second Linux, which keeps out of all that. Nobody uses what is called "RAM buffer".
+        let before = "00001000-0009fbff : System RAM\n5f0e00b0-7effffff : System RAM\n7f000000-7ffd9fff : RAM buffer\n\
+                      140000000-17fffffff : Persistent Memory (legacy)\n";
+        let given = std::env::temp_dir().join(format!("raise-given-{}/raise/given", std::process::id()));
+        assert_eq!(untouched(&parts, before, &given), Ok(()));
+        for line in [
+            // add_memory(), which is also what the kernel's own files for it do.
+            "180000000-187ffffff : System RAM",
+            // add_memory_driver_managed(), which takes no other names than such.
+            "180000000-187ffffff : System RAM (virtax)",
+            // Pages for machines from virtax's module.
+            "180000000-187ffffff : virtax kept region",
+            // The place of the next second Linux, also as a part of something else.
+            "180000000-187ffffff : Reserved\n  180000000-187ffffff : Crash kernel",
+        ] {
+            let why = untouched(&parts, &format!("{before}{line}\n"), &given).expect_err(line);
+            assert!(why.starts_with("the memory at 0x180000000 was the dead Linux'"), "{why}");
+        }
+        // Without a name: only the mark tells.
+        mark(&given, "pages of a module").expect("a mark");
+        mark(&given, "and more").expect("a second one");
+        let why = untouched(&parts, before, &given).expect_err("a mark");
+        assert_eq!(why, "memory of the dead Linux was given away already: pages of a module\nand more");
+        let folder = given.ancestors().nth(2).expect("a folder");
+        std::fs::remove_file(&given).expect("removed");
+        // A mark that cannot be read is no answer.
+        std::fs::create_dir(&given).expect("a folder in its place");
+        assert!(untouched(&parts, before, &given).is_err() && mark(&given, "more").is_err());
+        std::fs::remove_dir_all(folder).expect("removed");
+    }
+
+    #[test]
     fn the_files_head_names_the_memory_and_the_notes() {
         let mut head = [0; 64];
-        head[..5].copy_from_slice(b"\x7fELF\x02");
-        head[54] = 56;
+        head[..6].copy_from_slice(b"\x7fELF\x02\x01");
+        (head[16], head[18], head[54]) = (4, 62, 56);
         let entry = |kind: u32, at: u64, physical: u64, length: u64| {
             let mut entry = [0; 56];
             entry[..4].copy_from_slice(&kind.to_ne_bytes());
@@ -418,6 +581,11 @@ mod tests {
             Some((vec![Part { physical: 0x10_0000, length: 0x5000, at: 0x2000 }], (0x1000, 0x100)))
         );
         assert_eq!(parts(&head, &list[56..]), None);
+        assert_eq!(parts(&head, &[entry(4, 0, 0, 1), entry(1, 0, u64::MAX, 2)].concat()), None);
+        // The memory of another kind of processor.
+        let mut other = head;
+        other[18] = 183;
+        assert_eq!(parts(&other, &list), None);
 
         let mut notes = Vec::new();
         for (name, value) in [("CORE\0", "abcde"), ("VMCOREINFO\0", "A=1\nB=2\n")] {
@@ -431,5 +599,33 @@ mod tests {
         }
         assert_eq!(told(&notes).as_deref(), Some("A=1\nB=2\n"));
         assert_eq!(told(&notes[..24]), None);
+
+        // The same as a file: two parts beside each other and one apart, all read by their physical address.
+        let mut file = vec![0; 0x5000];
+        let list = [
+            entry(4, 0x200, 0, notes.len() as u64),
+            entry(1, 0x1000, 0x10_0000, 0x1000),
+            entry(1, 0x2000, 0x10_1000, 0x1000),
+            entry(1, 0x3000, 0x40_0000, 0x2000),
+        ];
+        (head[32], head[56]) = (64, 4);
+        file[..64].copy_from_slice(&head);
+        file[64..64 + 4 * 56].copy_from_slice(&list.concat());
+        file[0x200..0x200 + notes.len()].copy_from_slice(&notes);
+        file[0x1ffc..0x2004].copy_from_slice(&7_u64.to_ne_bytes());
+        file[0x4ff8..].copy_from_slice(&8_u64.to_ne_bytes());
+        let path = std::env::temp_dir().join(format!("raise-dead-{}", std::process::id()));
+        std::fs::write(&path, &file).expect("a file");
+        let opened = Vmcore::open_at(&path);
+        std::fs::remove_file(&path).expect("removed");
+        let (memory, told) = opened.expect("memory of a dead Linux");
+        assert_eq!(told, "A=1\nB=2\n");
+        assert_eq!(memory.words(0x10_0ffc, 1), Ok(vec![7]));
+        assert_eq!(memory.words(0x40_1ff0, 2), Ok(vec![0, 8]));
+        assert!(memory.has(0x10_0000, 0x2000) && memory.has(0x40_0000, 0x2000) && !memory.has(0x10_0000, 0x2001));
+        for hole in [0, 0xf_fffc, 0x10_1ffc, 0x40_1ffc] {
+            assert!(memory.words(hole, 1).expect_err("a hole").contains("was not kept"), "{hole:#x}");
+        }
+        assert!(Vmcore::open_at(&path).is_err());
     }
 }

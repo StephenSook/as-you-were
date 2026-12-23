@@ -1,0 +1,349 @@
+//! Cards that write into memory by themselves. They do not stop when Linux dies: whatever they were asked for before,
+//! they still bring. So the loader writes down every card that can do it, and the second Linux takes the bus away from
+//! each of them before it looks at any kept memory. A card that is not on the list is a reason not to go on.
+
+use std::collections::BTreeMap;
+use std::fs::{self, File, OpenOptions};
+use std::io;
+use std::os::unix::fs::FileExt;
+use std::path::{Path, PathBuf};
+
+pub const PCI: &str = "/sys/bus/pci/devices";
+
+/// Drivers whose cards write only where their driver told them to: into memory of the dead Linux, or into pages that
+/// a program or a machine was waiting for. Each of them also resets its card when it finds one that is running.
+const KNOWN: [&str; 19] = [
+    "ahci",
+    "amdgpu",
+    "ast",
+    "bnxt_en",
+    "ccp",
+    "e1000e",
+    "i40e",
+    "ice",
+    "igb",
+    "igc",
+    "ixgbe",
+    "megaraid_sas",
+    "mgag200",
+    "mlx5_core",
+    "mpt3sas",
+    "nvme",
+    "tg3",
+    "virtio-pci",
+    "xhci_hcd",
+];
+
+/// The last word of a line of the list.
+const HELD: &str = "held";
+const FREE: &str = "free";
+
+const COMMAND: u64 = 4;
+const MAY_WRITE: u16 = 1 << 2;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Card {
+    /// The address on the bus, for example 0000:01:00.0.
+    pub at: String,
+    /// Maker and kind, for example 8086:159b.
+    pub id: String,
+    pub driver: Option<String>,
+    /// Other computers may write into this one's memory through it.
+    pub remote: bool,
+    /// Its writes go through the tables of an IOMMU, so they land only where Linux let it write.
+    pub held: bool,
+    folder: PathBuf,
+}
+
+impl Card {
+    /// Why nobody can say where this card writes.
+    pub fn unknown(&self) -> Option<String> {
+        let Card { at, id, .. } = self;
+        match &self.driver {
+            // The tables do not help here: what they allow is just what is not known.
+            _ if self.remote => Some(format!("card {at} ({id}) lets other computers write into this one's memory")),
+            None => Some(format!("card {at} ({id}) may write into memory and has no driver")),
+            Some(driver) if !KNOWN.contains(&driver.as_str()) => {
+                Some(format!("card {at} ({id}) may write into memory, and where {driver} lets it write is not known"))
+            }
+            Some(_) => None,
+        }
+    }
+
+    fn line(&self) -> String {
+        let reach = if self.held { HELD } else { FREE };
+        format!("{} {} {} {reach}\n", self.at, self.id, self.driver.as_deref().unwrap_or("-"))
+    }
+
+    fn command(&self) -> io::Result<u16> {
+        let mut bytes = [0; 2];
+        File::open(self.folder.join("config"))?.read_exact_at(&mut bytes, COMMAND)?;
+        Ok(u16::from_le_bytes(bytes))
+    }
+
+    /// Takes the bus away. The read after it also waits for everything that the card had already sent.
+    fn quiet(&self) -> io::Result<bool> {
+        let command = self.command()? & !MAY_WRITE;
+        let config = OpenOptions::new().write(true).open(self.folder.join("config"))?;
+        config.write_all_at(&command.to_le_bytes(), COMMAND)?;
+        Ok(self.command()? & MAY_WRITE == 0)
+    }
+}
+
+/// Every card that may write into memory now, by its address. Left out are bridges, which only pass on what cards
+/// behind them send, and the IOMMU, which writes nothing but its own log.
+pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
+    let failed = |what: &Path, error: io::Error| format!("{}: {error}", what.display());
+    let mut cards = Vec::new();
+    for entry in fs::read_dir(pci).map_err(|error| failed(pci, error))? {
+        let folder = entry.map_err(|error| failed(pci, error))?.path();
+        let hex = |name: &str| {
+            let path = folder.join(name);
+            let text = fs::read_to_string(&path).map_err(|error| failed(&path, error))?;
+            u32::from_str_radix(text.trim().trim_start_matches("0x"), 16)
+                .map_err(|error| format!("{}: {error}", path.display()))
+        };
+        let kind = hex("class")? >> 8;
+        let driver = fs::read_link(folder.join("driver"))
+            .ok()
+            .and_then(|to| Some(to.file_name()?.to_string_lossy().into_owned()));
+        let group = fs::read_to_string(folder.join("iommu_group/type"));
+        let card = Card {
+            at: folder.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            id: format!("{:04x}:{:04x}", hex("vendor")?, hex("device")?),
+            remote: folder.join("infiniband").exists(),
+            // The computer below writes for a virtio card, usually past these tables.
+            held: group.is_ok_and(|kind| kind.starts_with("DMA")) && driver.as_deref() != Some("virtio-pci"),
+            driver,
+            folder: folder.clone(),
+        };
+        let may_write = card.command().map_err(|error| failed(&folder, error))? & MAY_WRITE != 0;
+        if may_write && kind >> 8 != 0x06 && kind != 0x0806 {
+            cards.push(card);
+        }
+    }
+    cards.sort_by(|one, other| one.at.cmp(&other.at));
+    Ok(cards)
+}
+
+/// The list that the loader puts beside the first program: a card per line, address, kind, driver and reach.
+pub fn list(cards: &[Card]) -> String {
+    cards.iter().map(Card::line).collect()
+}
+
+/// What was done about the cards, and every reason not to go on.
+#[derive(Debug, Default)]
+pub struct Quiet {
+    pub said: Vec<String>,
+    pub reasons: Vec<String>,
+}
+
+/// In the second Linux: no card of the dead one writes any more after this.
+pub fn quiet(pci: &Path, list: &str) -> Quiet {
+    let mut done = Quiet::default();
+    let mut expected: BTreeMap<&str, (&str, &str, &str)> = BTreeMap::new();
+    for line in list.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words[..] {
+            [at, id, driver, reach @ (HELD | FREE)] => {
+                let reach = match reach {
+                    HELD => "until then the dead Linux' IOMMU tables held it",
+                    _ => "until then it could write anywhere",
+                };
+                expected.insert(at, (id, driver, reach));
+            }
+            _ => done.reasons.push(format!("the list of cards has a line that is none: {line}")),
+        }
+    }
+    let cards = match writers(pci) {
+        Ok(cards) => cards,
+        Err(error) => {
+            done.reasons.push(format!("the cards cannot be listed: {error}"));
+            return done;
+        }
+    };
+    for card in &cards {
+        let Card { at, id, .. } = card;
+        let was = expected.remove(at.as_str());
+        if was.is_none_or(|(before, ..)| before != id) {
+            done.reasons.push(format!("card {at} ({id}) may write into memory and is not on the list of the loader"));
+        }
+        let reach = was.map_or("the loader did not see it", |(.., reach)| reach);
+        match &card.driver {
+            Some(driver) if KNOWN.contains(&driver.as_str()) => {
+                done.said.push(format!("{at} reset by {driver}, {reach}"));
+            }
+            _ => match card.quiet() {
+                Ok(true) => done.said.push(format!("{at} off the bus, {reach}")),
+                Ok(false) => done.reasons.push(format!("card {at} ({id}) does not leave the bus")),
+                Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
+            },
+        }
+    }
+    // Reset by a driver of this Linux that has not switched it on again, or not there any more.
+    for (at, (id, driver, reach)) in expected {
+        if pci.join(at).join("config").exists() {
+            done.said.push(format!("{at} is off already, {reach}"));
+        } else {
+            done.reasons.push(format!("card {at} ({id}, {driver}) does not answer any more, so nobody can stop it"));
+        }
+    }
+    done
+}
+
+/// In the second Linux, before any of the dead one's memory is given away: each card that no driver of this Linux has
+/// taken still has the dead one's page tables, so the bus is taken from it, also when somebody has given it back.
+pub fn without_driver(pci: &Path) -> Quiet {
+    let mut done = Quiet::default();
+    let cards = match writers(pci) {
+        Ok(cards) => cards,
+        Err(error) => {
+            done.reasons.push(format!("the cards cannot be listed: {error}"));
+            return done;
+        }
+    };
+    for card in cards.iter().filter(|card| card.driver.is_none()) {
+        let Card { at, id, .. } = card;
+        match card.quiet() {
+            Ok(true) => done.said.push(format!("card {at} ({id}) has no driver here and was on the bus: off now")),
+            Ok(false) => done.reasons.push(format!("card {at} ({id}) has no driver here and does not leave the bus")),
+            Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
+        }
+    }
+    done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// A folder that looks as the kernel shows its cards.
+    struct Bus(PathBuf);
+
+    impl Bus {
+        fn new() -> Bus {
+            static NEXT: AtomicU32 = AtomicU32::new(0);
+            let name = format!("raise-bus-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let path = std::env::temp_dir().join(name);
+            fs::create_dir(&path).expect("a new folder");
+            Bus(path)
+        }
+
+        fn card(&self, at: &str, class: &str, driver: Option<&str>, command: u8) -> PathBuf {
+            let folder = self.0.join(at);
+            fs::create_dir(&folder).expect("a new card");
+            fs::write(folder.join("vendor"), "0x8086\n").expect("vendor");
+            fs::write(folder.join("device"), "0x159b\n").expect("device");
+            fs::write(folder.join("class"), class).expect("class");
+            let mut config = [0u8; 64];
+            config[4] = command;
+            fs::write(folder.join("config"), config).expect("config");
+            if let Some(driver) = driver {
+                symlink(format!("../../../bus/pci/drivers/{driver}"), folder.join("driver")).expect("driver");
+            }
+            folder
+        }
+    }
+
+    impl Drop for Bus {
+        fn drop(&mut self) {
+            drop(fs::remove_dir_all(&self.0));
+        }
+    }
+
+    #[test]
+    fn only_what_may_write_is_listed() {
+        let bus = Bus::new();
+        bus.card("0000:00:00.2", "0x080600", None, 6);
+        bus.card("0000:00:02.1", "0x060400", Some("pcieport"), 7);
+        bus.card("0000:00:14.3", "0x060100", None, 15);
+        bus.card("0000:08:00.0", "0x130000", None, 2);
+        bus.card("0000:03:00.0", "0x010802", Some("nvme"), 6);
+        for (at, driver, kind) in [
+            ("0000:01:00.0", "ice", "DMA-FQ\n"),
+            ("0000:02:00.0", "ice", "identity\n"),
+            ("0000:04:00.0", "virtio-pci", "DMA\n"),
+        ] {
+            let group = bus.card(at, "0x020000", Some(driver), 6).join("iommu_group");
+            fs::create_dir(&group).expect("group");
+            fs::write(group.join("type"), kind).expect("type");
+        }
+        let cards = writers(&bus.0).expect("a list");
+        assert_eq!(
+            list(&cards),
+            "0000:01:00.0 8086:159b ice held\n0000:02:00.0 8086:159b ice free\n0000:03:00.0 8086:159b nvme free\n\
+             0000:04:00.0 8086:159b virtio-pci free\n"
+        );
+        assert_eq!(cards.iter().find_map(Card::unknown), None);
+    }
+
+    #[test]
+    fn nobody_knows_where_these_write() {
+        let bus = Bus::new();
+        bus.card("0000:01:00.0", "0x020000", Some("vfio-pci"), 6);
+        bus.card("0000:02:00.0", "0x020000", None, 6);
+        fs::create_dir(bus.card("0000:03:00.0", "0x020000", Some("mlx5_core"), 6).join("infiniband")).expect("rdma");
+        let why: Vec<_> = writers(&bus.0).expect("a list").iter().filter_map(Card::unknown).collect();
+        assert_eq!(why.len(), 3, "{why:?}");
+        assert!(why[0].contains("where vfio-pci lets it write is not known"));
+        assert!(why[1].contains("has no driver"));
+        assert!(why[2].contains("other computers"));
+    }
+
+    #[test]
+    fn the_second_linux_stops_them_all() {
+        let bus = Bus::new();
+        let nvme = bus.card("0000:03:00.0", "0x010802", None, 7);
+        bus.card("0000:04:00.0", "0x020000", Some("virtio-pci"), 7);
+        bus.card("0000:05:00.0", "0x020000", None, 3);
+        let list = "0000:03:00.0 8086:159b nvme held\n0000:04:00.0 8086:159b virtio-pci free\n0000:05:00.0 8086:159b igb free\n";
+        let done = quiet(&bus.0, list);
+        assert_eq!(done.reasons, Vec::<String>::new());
+        assert_eq!(
+            done.said,
+            [
+                "0000:03:00.0 off the bus, until then the dead Linux' IOMMU tables held it",
+                "0000:04:00.0 reset by virtio-pci, until then it could write anywhere",
+                "0000:05:00.0 is off already, until then it could write anywhere"
+            ]
+        );
+        // Only the one bit is taken away.
+        assert_eq!(fs::read(nvme.join("config")).expect("config")[4], 3);
+    }
+
+    #[test]
+    fn a_card_without_a_driver_loses_the_bus_again() {
+        let bus = Bus::new();
+        let port = bus.card("0000:01:00.1", "0x020000", None, 7);
+        let taken = bus.card("0000:01:00.0", "0x020000", Some("ice"), 7);
+        let done = without_driver(&bus.0);
+        assert_eq!(done.reasons, Vec::<String>::new());
+        assert_eq!(done.said, ["card 0000:01:00.1 (8086:159b) has no driver here and was on the bus: off now"]);
+        let command = |card: &Path| fs::read(card.join("config")).expect("config")[4];
+        assert_eq!((command(&port), command(&taken)), (3, 7));
+        assert_eq!(without_driver(&bus.0).said, Vec::<String>::new());
+        assert_eq!(without_driver(&bus.0.join("none")).reasons.len(), 1);
+    }
+
+    #[test]
+    fn what_is_not_on_the_list_is_a_reason() {
+        let bus = Bus::new();
+        bus.card("0000:03:00.0", "0x010802", None, 7);
+        for list in ["", "0000:03:00.0 1af4:1041 virtio-pci free\n"] {
+            let done = quiet(&bus.0, list);
+            assert_eq!(done.reasons.len(), 1, "{done:?}");
+            assert!(done.reasons[0].contains("0000:03:00.0 (8086:159b) may write into memory and is not on the list"));
+            // It was taken off the bus all the same, so it has to be put back for the next pass.
+            let config = OpenOptions::new().write(true).open(bus.0.join("0000:03:00.0/config")).expect("config");
+            config.write_all_at(&[7], 4).expect("write");
+        }
+        let done = quiet(&bus.0, "0000:03:00.0 8086:159b nvme free\n0000:09:00.0 8086:10fb ixgbe held\n");
+        assert_eq!(done.reasons.len(), 1);
+        assert!(done.reasons[0].contains("0000:09:00.0 (8086:10fb, ixgbe) does not answer any more"));
+        assert_eq!(quiet(&bus.0, "nonsense\n").reasons.len(), 1);
+        assert!(quiet(&bus.0, "0000:03:00.0 8086:159b nvme\n").reasons[0].contains("a line that is none"));
+        assert_eq!(quiet(&bus.0.join("none"), "").reasons.len(), 1);
+    }
+}

@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use raise_dead::{Dead, Vmcore};
 use serde::{Deserialize, Serialize};
 
 const TYPES: &str = "/sys/kernel/btf";
@@ -59,10 +60,15 @@ impl Shape {
         self.places.get(name).copied().ok_or(format!("the place of {name} was not kept"))
     }
 
+    /// The kernel that this is about, now that it is dead.
+    pub fn dead(&self) -> Result<Dead<Vmcore>, String> {
+        Dead::open(&self.build, self.address(BEGINNING)?)
+    }
+
     #[cfg(test)]
-    pub fn of(build: &str, addresses: &[(&str, u64)], places: &[(&str, usize)]) -> Self {
+    pub fn of(addresses: &[(&str, u64)], places: &[(&str, usize)]) -> Self {
         Self {
-            build: build.to_owned(),
+            build: raise_dead::made_up::BUILD.to_owned(),
             ticks: 1000,
             addresses: addresses.iter().map(|(name, at)| ((*name).to_owned(), *at)).collect(),
             places: places.iter().map(|(name, at)| ((*name).to_owned(), *at)).collect(),
@@ -71,7 +77,7 @@ impl Shape {
 }
 
 /// The beginning of the kernel's code. It is moved at every start, so it tells one start from another.
-pub const BEGINNING: &str = "_stext";
+const BEGINNING: &str = "_stext";
 
 fn ticks() -> Result<u64, String> {
     let mut one = libc::timespec { tv_sec: 0, tv_nsec: 0 };

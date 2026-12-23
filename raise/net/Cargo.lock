@@ -202,10 +202,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "raise-dead"
+version = "0.0.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "raise-net"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "raise-dead",
  "serde",
  "serde_json",
  "virtax-network",

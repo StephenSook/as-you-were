@@ -4,7 +4,6 @@
 //! takes them all. This makes them again, with virtax' own code, so that the worker finds what it would find after a
 //! mere restart. docs/NETWORK-OBJECTS.md is the list.
 
-pub mod dead;
 pub mod flows;
 pub mod hash;
 pub mod known;

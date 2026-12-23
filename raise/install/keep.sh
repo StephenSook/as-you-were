@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Finds the kept disk by its place and size and gives it a file system when it has none.
+# Runs at every normal start before /keep is mounted. Memory loses its content with the power, so
+# an empty kept disk is normal and is made again under the same id. A damaged one is not empty: after a crash
+# it can hold the only copy of the machines, so only a person may throw it away.
+# Usage: keep.sh [new]
+#   new: throw our own kept disk away, whatever is on it, and make an empty one
+set -euo pipefail
+case ${1:-} in '' | new) ;; *) echo 'usage: keep.sh [new]'; exit 2 ;; esac
+# shellcheck source=/dev/null
+. /var/lib/raise/areas
+
+# After a crash the second Linux has mounted it already and machines use it.
+if mountpoint -q /keep; then
+  echo '/keep is mounted already'
+  [ "${1:-}" != new ] || { echo 'umount /keep first. Nothing was changed.'; exit 1; }
+  exit 0
+fi
+
+device='' seen=''
+for disk in /sys/class/block/pmem*; do
+  [ -e "$disk/device/resource" ] || continue
+  at=$(cat "$disk/device/resource") size=$(($(cat "$disk/size") * 512))
+  seen+="${seen:+, }$(basename "$disk") at $at with $size bytes"
+  if [ $((at)) = $((KEEP_AT)) ] && [ "$size" = $((KEEP_SIZE)) ]; then device=/dev/$(basename "$disk"); fi
+done
+[ -n "$device" ] || { echo "no kept disk at $KEEP_AT with $((KEEP_SIZE)) bytes; there is: ${seen:-none}"; exit 1; }
+
+format() {
+  mke2fs -q -F -t ext4 -b 4096 -m 0 -L keep -U "$KEEP_ID" "$device"
+  udevadm settle
+  echo "$1: a new file system on $device"
+}
+damaged() { # damaged <how that was seen>
+  echo "$device is our kept disk and it is damaged: $1. It may hold the only copy of machines, so it stays as it is."
+  echo "To look at it and repair it: e2fsck $device"
+  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl restart raise-keep.service keep.mount'
+  exit 1
+}
+# The second copy of the file system's own record, 128 MiB behind the start: does it have our id?
+second() {
+  local id
+  id=$(dd if="$device" bs=4096 skip=32768 count=1 status=none | od -An -tx1 -v -j104 -N16 | tr -d ' \n')
+  [ "$id" = "${KEEP_ID//-/}" ]
+}
+
+found=0
+signature=$(blkid -p -o export "$device") || found=$?
+type=$(sed -n 's/^TYPE=//p' <<< "$signature") id=$(sed -n 's/^UUID=//p' <<< "$signature")
+wrong=''
+case $found in
+  0) if [ "$type" = ext4 ] && [ "$id" = "$KEEP_ID" ]; then state=ours; else state=other; fi ;;
+  2) state=empty ;; # nothing at all was found. Any other bad end does not mean that it is empty.
+  *) echo "cannot tell what is on $device (blkid ended with $found)"; exit 1 ;;
+esac
+if [ "$state" != ours ] && second; then state=ours wrong='its start is gone'; fi
+
+case "$state ${1:-}" in
+  'other '*)
+    echo "$device has something that is not ours: ${type:-unknown} ${id:-without id}. It stays as it is."
+    exit 1
+    ;;
+  'empty '*) format 'the kept disk was empty' ;;
+  'ours new') format 'the old one was thrown away as asked' ;;
+  *)
+    [ -z "$wrong" ] || damaged "$wrong"
+    rc=0
+    e2fsck -p "$device" || rc=$?
+    # 1 is repaired. From 4 on it cannot be used.
+    [ "$rc" -lt 4 ] || damaged "e2fsck ended with $rc"
+    ;;
+esac
