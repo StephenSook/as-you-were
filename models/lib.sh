@@ -8,6 +8,10 @@
 # HEAP      Java heap of one search (default 8g)
 # LIMIT     seconds one search may take (default 900). A search that is cut off
 #           is INCOMPLETE. It is never a pass.
+# BEFORE    a command that runs before every search, for a server that is
+#           shared: it can hold a search back until the server is free
+#
+# Every search runs with the lowest priority, so that it yields to other work.
 
 set -uo pipefail
 
@@ -91,9 +95,10 @@ cfg() {
 # shellcheck disable=SC2034 # read by the scripts that source this file
 run() {
   local name=$1 module=$2 t0 line
+  [ -z "${BEFORE:-}" ] || $BEFORE
   t0=$(date +%s)
   rc=0
-  (cd "$here" && timeout "$LIMIT" java -XX:+UseParallelGC "-Xmx$HEAP" -cp "$TLA_JAR" tlc2.TLC \
+  (cd "$here" && timeout "$LIMIT" nice -n 19 java -XX:+UseParallelGC "-Xmx$HEAP" -cp "$TLA_JAR" tlc2.TLC \
     -noGenerateSpecTE -workers "$WORKERS" -metadir "$STATES/$name/meta" \
     -config "$STATES/$name/run.cfg" "$module.tla" > "$STATES/$name/out.txt" 2>&1) || rc=$?
   secs=$(( $(date +%s) - t0 ))
