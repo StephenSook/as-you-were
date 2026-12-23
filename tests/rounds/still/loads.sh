@@ -135,6 +135,10 @@ bash server.sh module
 good
 ./raise loaded > /dev/null
 check 'and all is well again' '0 1' "$? $(kernel)"
+# The last case: only a restart gives the kernel the place back.
+./raise disarm
+echo $((256 << 20)) > /sys/kernel/kexec_crash_size
+refused 'with a smaller place than was asked for' 0 '256 MiB, and 512 MiB were asked for' "${arm[@]}"
 
 echo "loads: $passed ok, $failed failed"
 [ "$failed" = 0 ]

@@ -112,6 +112,15 @@ out=$(install '--region 1 --keep 2 --second 512'); rc=$?
 check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
 check 'and nothing is changed' "$two" "$(state)"
 
+echo '== a place that is smaller than asked'
+on "sudo sh -c 'echo $((256 << 20)) > /sys/kernel/kexec_crash_size'"
+out=$(install '--region 1 --keep 1 --second 512'); rc=$?
+check 'the installer names both sizes' '1 1' "$rc $(grep -c '^FAIL  its place .*512 MiB .* 256 MiB (crashkernel=512M)' <<< "$out")"
+out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+check 'and so does the list of needs' '1 failures: 1' "$(grep -c '^FAIL  its place .*512 MiB .* 256 MiB' <<< "$out") $(tail -1 <<< "$out")"
+restart
+check 'the next start has the whole place again' $((512 << 20)) "$(on 'cat /sys/kernel/kexec_crash_size')"
+
 echo '== nobody else loads a second Linux'
 check 'no place of the dump tool is on the kernel line' crashkernel=512M "$(on "grep -o 'crashkernel=[^ ]*' /proc/cmdline" | xargs)"
 check 'nothing is loaded' 0 "$(on 'cat /sys/kernel/kexec_crash_loaded')"
