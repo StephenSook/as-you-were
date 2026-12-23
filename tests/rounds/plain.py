@@ -94,9 +94,9 @@ def lines(path):
 
 
 def judge(folder, seen):
-    """One round: its exit code, the word that it is counted by, and what there is to say about it."""
+    """One round: its exit code, the word that it is counted by, what there is to say about it, and what it showed."""
     def incomplete(why):
-        return 2, "incomplete", f"INCOMPLETE {folder.name}: {why}"
+        return 2, "incomplete", f"INCOMPLETE {folder.name}: {why}", None
 
     sums = dict(reversed(line.split("  ", 1)) for line in (folder / "SHA256SUMS").read_text().splitlines())
     changed = [name for name, sum in sums.items() if hashlib.sha256((folder / name).read_bytes()).hexdigest() != sum]
@@ -109,7 +109,7 @@ def judge(folder, seen):
     faults = (folder / "faults.txt").read_text(errors="replace").splitlines()
     if faults:
         return 3, "invalid", (f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: "
-                              f"{faults[0][:120]}")
+                              f"{faults[0][:120]}"), None
     if "broke_off" in meta:
         why = meta["broke_off"]
         return incomplete("the round broke off" + (f": {why}" if isinstance(why, str) else ""))
@@ -185,15 +185,17 @@ def judge(folder, seen):
 
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
     moment = "the crash was asked for" if planted else "the moment at which nothing was planted"
+    seconds = (new[first]["ns"] - crash) / 1e9
+    shown = {"planted": planted, "connection": connection, "boot": boot, "value": value, "seconds": seconds}
     said = (f"{'CONTROL' if planted else 'CALM'} plain virtax: connection {connection}, boot id {boot}, value {value}\n"
             f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
-            f"a new connection answered {(new[first]['ns'] - crash) / 1e9:.1f} s after it; the machine counts from "
+            f"a new connection answered {seconds:.1f} s after it; the machine counts from "
             f"{new[first]['answer']['count']} (it was at {(before + late)[-1]['count']})")
     if planted:
         lost = (connection, boot, value, server) == ("reset", "different", "gone", "different")
-        return (0, "lost everything", said) if lost else (1, "did not", said)
+        return (0, "lost everything", said, shown) if lost else (1, "did not", said, shown)
     kept_all = (connection, boot, value, server) == ("kept", "same", "kept", "same")
-    return (0, "calm and kept everything", said) if kept_all else (1, "calm and did not", said)
+    return (0, "calm and kept everything", said, shown) if kept_all else (1, "calm and did not", said, shown)
 
 
 def check(folders):
@@ -202,7 +204,7 @@ def check(folders):
     for folder in folders:
         folder = pathlib.Path(folder).resolve()
         try:
-            code, word, said = judge(folder, seen)
+            code, word, said, _ = judge(folder, seen)
         except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
             code, word, said = 2, "incomplete", f"INCOMPLETE {folder.name}: it cannot be read: {type(error).__name__}: {error}"
         print(said)
