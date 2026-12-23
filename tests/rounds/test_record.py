@@ -79,6 +79,9 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     old = output.read_bytes()
     plain = json.loads(old)["control-plain"]
     assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 3
+    # What the crashes met is counted apart: a request of ours, or only a line of the guest.
+    assert {case: found["met_by"] for case, found in plain["cases"].items()} == {
+        "live": {}, "restart": {}, "panic": {"guest_line": 1, "request": 2}}
     record.facts(root, checker, verify=True)
     # The run that the fact names is there, and it is made from the same files.
     named = root / plain["run"]
@@ -149,7 +152,7 @@ def test_every_counted_verdict_is_ours(checker):
     for p in {p.parent for p in counted if (p.parent / "rounds.jsonl").exists()}:
         for row in record.rows(p / "rounds.jsonl"):
             found = report(p / f"{row['round']}-{row['case']}")
-            assert {k: row[k] for k in found} == found and row["hits"] == 1
+            assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1
     wrong = [p.relative_to(results).as_posix() for p in counted
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong

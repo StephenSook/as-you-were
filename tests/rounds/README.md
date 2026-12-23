@@ -22,7 +22,7 @@ not measured, or its file missing or empty: INCOMPLETE with its name. No switch 
 | | What has to be shown | Checks | Names of a violation | Names of a gap |
 |---|---|---|---|---|
 | 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was. | `crash` `taken_over` | `server_crashed_again` `same_kernel` | `missing_crash` `missing_crash_record` `missing_second_linux` |
-| 2 | A request was on its way when the server stopped, and it was answered when the machine went on. The caller asked without a pause from the order to crash until another Linux was there. | `requests` | | `no_request_met_the_crash` `missing_crash_times` |
+| 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` | | `no_request_met_the_crash` `missing_crash_times` |
 | 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. | `numbers` `replies` `proofs` `word` `stream` `carried` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` | `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
 | 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
@@ -232,7 +232,7 @@ there holds what the two judges say, see below.
 ## rounds.jsonl
 
 One line for each round of a series, written by `run.py`. The verdict.json of a run folder has the
-fields `reasons`, `confirmed`, `on_disk`, `waited_ms` and `silence_ms` too, and in place of `verdict` what each judge says:
+fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms` and `met_by` too, and in place of `verdict` what each judge says:
 `python` and `go`.
 
 | Field | Meaning |
@@ -246,6 +246,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms` and `silence_ms` too, and 
 | `hits` | 1: the event reached the guest, and the round counts. |
 | `stream` | How the two old connections ended. |
 | `waited_ms` | How long the request waited that met the crash, worked out by both judges from the times when it was sent and answered. Without an answer it waited until the connections were given up. Null: no crash, or nothing shows that one met it. |
+| `met_by` | What it was. `request`: numbers of the caller were on their way. `guest_line`: a line that the guest had been asked for before and sent by itself, and nothing of the caller was under way. The two are never counted as one. |
 | `silence_ms` | The same from the last answer before it: the whole time in which the caller heard nothing. The stop of the machine lies in it. |
 | `stage` `by_hand` | As in meta.json. |
 | `console_scan` | `checked`, or what the search for a server that died by itself said. |

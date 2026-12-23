@@ -20,6 +20,8 @@ else:
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
+# What a judge says besides the verdict. It goes into the line of the round.
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
@@ -102,11 +104,11 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
-        self.waited = self.silence = None
+        self.waited = self.silence = self.met_by = None
         try:
             if self.crash:
                 panic = self.steps["panic"]
-                self.waited, self.silence = meeting(
+                self.waited, self.silence, self.met_by = meeting(
                     self.asked, [a["t_ms"] for a in self.answers], panic["asked_ms"], panic["seen_ms"],
                     self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
         except (KeyError, TypeError, IndexError):
@@ -481,7 +483,7 @@ def taken_over(r):
 
 
 def requests(r):
-    """A request was on its way when the server died, and until it was back."""
+    """A request, or a line that the guest was asked for, waited while the server was away."""
     if not r.crash:
         return
     panic = r.step("panic", "missing_crash_times")
@@ -537,7 +539,8 @@ def report(path, checks=None):
     input."""
     path = Path(path)
     r = Round(path)
-    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence)
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
+                 met_by=r.met_by)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

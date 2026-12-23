@@ -17,7 +17,7 @@ def test_a_real_crash_that_met_no_request(replay):
     took that for the last answer, and for 13 s no request was on its way. All was well afterwards."""
     said = replay(RECORDED / "crash-met-nothing", all=True)
     assert (said["verdict"], said["reasons"]) == ("INCOMPLETE", ["no_request_met_the_crash"])
-    assert said["waited_ms"] is said["silence_ms"] is None
+    assert said["waited_ms"] is said["silence_ms"] is said["met_by"] is None
 
 
 @pytest.mark.parametrize("name,sent,answered,silence", [
@@ -28,6 +28,7 @@ def test_a_real_crash_that_met_a_request(replay, name, sent, answered, silence):
     said = replay(RECORDED / name, all=True)
     assert (said["verdict"], said["reasons"]) == ("PASS", ["crash_survived"])
     assert (said["waited_ms"], said["silence_ms"]) == (answered - sent, silence)
+    assert said["met_by"] == "request"
 
 
 @pytest.fixture(scope="module", params=["1-panic", "2-panic"], ids=["caller first", "guest first"])
@@ -65,7 +66,23 @@ def test_the_numbers_go_on_until_the_machine_is_back(lingering, replay):
     ended = steps["traffic_stopped"]["t_ms"]
     assert any(back <= m["t_ms"] and a["t_ms"] <= ended for m, a in zip(asked, answers))
     row, = [r for r in rows(lingering.parent / "rounds.jsonl") if f"{r['round']}-{r['case']}" == lingering.name]
-    assert (row["silence_ms"], row["hits"]) == (said["silence_ms"], 1)
+    assert (row["silence_ms"], row["met_by"], row["hits"]) == (said["silence_ms"], said["met_by"], 1)
+
+
+def test_what_the_crash_met(lingering, tmp_path, replay):
+    """A request of the caller, or a line of the guest while nothing of the caller was under way."""
+    raw = shutil.copytree(lingering, tmp_path / "raw")
+    asked, answers, _ = times(raw)
+    op = asked[longest(asked, answers)]["op"]
+    assert replay(raw, all=True)["met_by"] == ("guest_line" if op == "pulse" else "request")
+    # The same with the long wait at the number before it, which is of the other kind in one of the rounds.
+    n = longest(asked, answers)
+    wait = answers[n]["t_ms"] - asked[n]["t_ms"]
+    change(raw, "guest.jsonl", lambda lines: lines[n-1].update(t_ms=lines[n-1]["t_ms"] + wait - 30))
+    change(raw, "caller.jsonl", lambda lines: lines[n].update(t_ms=lines[n]["t_ms"] + wait - 30))
+    said = replay(raw, all=True)
+    assert said["verdict"] == "PASS"
+    assert said["met_by"] == ("guest_line" if asked[n-1]["op"] == "pulse" else "request")
 
 
 @pytest.mark.parametrize("rest,answer", [(400, "PASS"), (600, "INCOMPLETE")])

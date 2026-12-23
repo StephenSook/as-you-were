@@ -580,10 +580,11 @@ func (r *round) onDisk() int64 {
 }
 
 // meeting says how long the request waited that met the crash, and how long the caller heard nothing
-// around it. False: nothing shows that one did. A pause of the caller could hide the stop of the machine,
+// around it, and whether that was a request of ours or a line of the guest while nothing of ours was
+// under way. False: nothing shows that one met it. A pause of the caller could hide the stop of the machine,
 // so there is none from the order to crash on, until the next Linux was there or until a long wait has
 // lasted past the old one's last line.
-func (r *round) meeting() (waited, silence int64, ok bool) {
+func (r *round) meeting() (waited, silence int64, by string, ok bool) {
 	if !r.crash {
 		return
 	}
@@ -607,7 +608,10 @@ func (r *round) meeting() (waited, silence int64, ok bool) {
 			paused := sent-last > rest
 			need(met || !paused, "")
 			if wait := got - sent; !paused && (wait > waited || wait == waited && got-last > silence) {
-				waited, silence = wait, got-last
+				waited, silence, by = wait, got-last, "request"
+				if r.asked[i]["op"] == "pulse" {
+					by = "guest_line"
+				}
 			}
 			met = met || got > line && got-sent > rest
 			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
@@ -615,7 +619,7 @@ func (r *round) meeting() (waited, silence int64, ok bool) {
 			}
 		}
 	})
-	return waited, silence, hidden == nil && waited > rest
+	return waited, silence, by, hidden == nil && waited > rest
 }
 
 func disk(r *round) {
@@ -843,7 +847,7 @@ func requests(r *round) {
 	asked, seen := number(p["asked_ms"]), number(p["seen_ms"])
 	need(asked == (number(p["asked_ns"])-number(r.meta["start_ns"]))/1000000 && asked <= seen &&
 		number(r.stamps["dispatch"]) <= asked && seen <= number(r.stamps["panic"]), "missing_crash_times")
-	_, _, met := r.meeting()
+	_, _, _, met := r.meeting()
 	need(met, "no_request_met_the_crash")
 }
 
@@ -932,6 +936,7 @@ type answer struct {
 	OnDisk    *int64   `json:"on_disk"`
 	Waited    *int64   `json:"waited_ms"`
 	Silence   *int64   `json:"silence_ms"`
+	MetBy     *string  `json:"met_by"`
 }
 
 func judge(dir string) (a answer) {
@@ -944,8 +949,8 @@ func judge(dir string) (a answer) {
 	if n := r.onDisk(); n >= 0 {
 		a.OnDisk = &n
 	}
-	if waited, silence, met := r.meeting(); met {
-		a.Waited, a.Silence = &waited, &silence
+	if waited, silence, by, met := r.meeting(); met {
+		a.Waited, a.Silence, a.MetBy = &waited, &silence, &by
 	}
 	if !manifest(dir) {
 		return say("INCOMPLETE", "wrong_checksum")

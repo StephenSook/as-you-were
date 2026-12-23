@@ -219,19 +219,23 @@ def guest_spoke(records, over_ms):
 
 
 def meeting(asked, answered, ordered, seen, back, ended):
-    """How long the request waited that met the crash, and the whole silence around it. None: nothing
-    shows that one did. From the order to crash the caller has to ask at once each time, or the stop of
-    the machine can lie between two requests. It may pause again after a long wait that lasted past the
-    old Linux' last line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the
-    next Linux is there, `back`. `answered` are the times of the answers. A request without one waited
-    until the connections were given up, `ended`."""
-    longest, met = (0, 0), False
+    """How long the request waited that met the crash, the whole silence around it, and what it was: a
+    `request` of ours, or a `guest_line` that the guest had been asked for before, with nothing of ours
+    under way. None: nothing shows that one met it.
+
+    From the order to crash the caller has to ask at once each time, or the stop of the machine can lie
+    between two requests. It may pause again after a long wait that lasted past the old Linux' last
+    line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the next Linux is
+    there, `back`. `answered` are the times of the answers. A request without one waited until the
+    connections were given up, `ended`."""
+    longest, met = (0, 0, None), False
     for n, m in enumerate(asked[1:], 1):
         before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
         if after <= ordered:
             continue
         if sent - before <= REST:
-            longest = max(longest, (after - sent, after - before))
+            kind = "guest_line" if m["op"] == "pulse" else "request"
+            longest = max(longest, (after - sent, after - before, kind), key=lambda wait: wait[:2])
         elif not met:
             return None
         met |= after > seen and after - sent > REST
