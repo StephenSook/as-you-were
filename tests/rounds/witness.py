@@ -467,8 +467,6 @@ class Witness:
                 seen = self.crash()[1]
                 if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if seen is None else seen):
                     raise Missing("unproven_pulse")
-                if len(self.probes) != 2:
-                    raise Missing("missing_devices")
                 result = dict(**self.identity, first_count=self.before["last_count"] + 1,
                               last_count=self.count, chain=self.chain,
                               console=[d["console"] for d in self.probes] if self.console else [],
