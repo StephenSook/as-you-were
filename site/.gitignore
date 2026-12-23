@@ -1,0 +1,7 @@
+# made by the build and the tests
+public/data/
+test-results/
+playwright-report/
+
+# the sample run's console files are fixtures
+!tests/rounds/**/*.log
