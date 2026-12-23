@@ -1,0 +1,901 @@
+//! A machine's processors, interrupt controllers and clock at the moment its server crashed, as virtax restores them.
+//! They are worked out from the copies of KVM's own structs, and from what the server's processors held.
+//!
+//! KVM keeps a processor's state in three places in turn: in its fields while it is at work, in the control block and
+//! the processor while the guest runs. A stop may fall between any two instructions, so each value is taken from the
+//! place that had it last. Where that cannot be told, the machine is refused with the reason.
+
+use crate::names::*;
+use crate::record::{self, Host, Object, Record, long, word};
+use crate::{msrs, saved, xsave};
+use kvm_bindings as kvm;
+use std::fmt;
+use std::mem::offset_of;
+use zerocopy::{Immutable, IntoBytes};
+
+/// Why a machine cannot go on from the record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotWhole {
+    pub processor: Option<u32>,
+    pub why: String,
+}
+
+impl fmt::Display for NotWhole {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.processor {
+            Some(processor) => write!(to, "processor {processor}: {}", self.why),
+            None => to.write_str(&self.why),
+        }
+    }
+}
+
+impl From<String> for NotWhole {
+    fn from(why: String) -> Self {
+        Self { processor: None, why }
+    }
+}
+
+/// How a processor left KVM last: virtax/worker/vmm/proto/virtax/vmm/kept.proto says what each of these is.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Exit {
+    pub processor: u32,
+    pub reason: u32,
+    pub port: bool,
+    pub write: bool,
+    pub place: u64,
+    pub size: u32,
+    pub count: u32,
+    pub data: Vec<u8>,
+    pub part: u32,
+    pub parts: u32,
+    pub open: bool,
+    pub instruction: u64,
+    pub inside: bool,
+}
+
+/// A machine as the crash left it. Its devices are not known here.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Machine {
+    /// Holds `processors`, `present` and `chips`.
+    pub state: saved::State,
+    pub exits: Vec<Exit>,
+    /// What was found half done and put right, in words.
+    pub notes: Vec<String>,
+}
+
+/// Works out the machine that the monitor called by this number.
+pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
+    let mut found = record.machines().filter(|(_, machine)| machine.machine == number);
+    let (at, entry) = found.next().ok_or_else(|| format!("the crash wrote nothing down about machine {number:#x}"))?;
+    if found.next().is_some() {
+        return Err(format!("two machines are written down as {number:#x}").into());
+    }
+    let machine = Shared {
+        kvm: record.of_machine(at, &entry, record::KVM, KVM)?,
+        ioapic: record.of_machine(at, &entry, record::IOAPIC, IOAPIC)?,
+        pic: record.of_machine(at, &entry, record::PIC, PIC)?,
+        clock: 0,
+    };
+    let clock = machine.clock(record);
+    let machine = Shared { clock: clock.clock, ..machine };
+    let mut processors: Vec<_> = record.processors(at).collect();
+    processors.sort_by_key(|(_, processor)| processor.id);
+    let has = machine.kvm.get(KVM_PROCESSORS);
+    if processors.len() as u64 != has {
+        return Err(format!("{} of its {has} processors are written down", processors.len()).into());
+    }
+    let mut whole = Machine { state: saved::State::default(), exits: Vec::new(), notes: Vec::new() };
+    for (at, entry) in processors {
+        let processor = entry.id;
+        let read = Processor::find(record, &machine, at, entry).and_then(|mut read| {
+            let state = read.state()?;
+            Ok((state, read.exit(), read.notes))
+        });
+        let (state, exit, notes) = read.map_err(|why| NotWhole { processor: Some(processor), why })?;
+        whole.state.processors.push(state);
+        whole.state.present.push(processor);
+        whole.exits.push(exit);
+        whole.notes.extend(notes.into_iter().map(|note| format!("processor {processor}: {note}")));
+    }
+    whole.state.cpus = whole.state.present.len() as u32;
+    whole.state.chips = Some(saved::Chips {
+        clock: bytes(&clock),
+        irqchips: vec![machine.old_chip(0)?, machine.old_chip(1)?, machine.io_chip()],
+        ..Default::default()
+    });
+    Ok(whole)
+}
+
+pub fn bytes<T: IntoBytes + Immutable>(value: &T) -> Vec<u8> {
+    value.as_bytes().to_vec()
+}
+
+/// What a machine's processors share.
+pub struct Shared<'a> {
+    pub kvm: Object<'a>,
+    ioapic: Object<'a>,
+    pic: Object<'a>,
+    /// The machine's clock at the stop, in ns.
+    pub clock: u64,
+}
+
+/// `count` ticks of a counter of `khz` in ns, rounded as KVM does it (kvm_get_time_scale, pvclock_scale_delta).
+fn nanoseconds(count: u64, khz: u64) -> u64 {
+    let (mut from, mut to, mut shift) = (khz * 1000, 1_000_000_000u64, 0i32);
+    while from > to * 2 || from >> 32 != 0 {
+        from >>= 1;
+        shift -= 1;
+    }
+    while from <= to || to >> 32 != 0 {
+        if to >> 32 != 0 || from >> 31 != 0 {
+            to >>= 1;
+        } else {
+            from <<= 1;
+        }
+        shift += 1;
+    }
+    let factor = (to << 32) / from;
+    let count = if shift < 0 { count >> -shift } else { count << shift };
+    ((u128::from(count) * u128::from(factor as u32)) >> 32) as u64
+}
+
+impl Shared<'_> {
+    /// As KVM_GET_CLOCK would have answered at the stop.
+    fn clock(&self, record: &Record<'_>) -> kvm::kvm_clock_data {
+        let head = &record.head;
+        let offset = self.kvm.get(KVM_CLOCK_OFFSET);
+        let mut clock = kvm::kvm_clock_data::default();
+        if self.kvm.get(KVM_MASTER_CLOCK) != 0 {
+            let since = nanoseconds(head.counter.wrapping_sub(self.kvm.get(KVM_MASTER_TSC)), u64::from(head.khz));
+            clock.clock = since.wrapping_add(self.kvm.get(KVM_MASTER_NS)).wrapping_add(offset);
+            clock.flags = kvm::KVM_CLOCK_TSC_STABLE | kvm::KVM_CLOCK_REALTIME | kvm::KVM_CLOCK_HOST_TSC;
+            clock.realtime = head.realtime;
+            clock.host_tsc = head.counter;
+        } else {
+            clock.clock = head.base.wrapping_add(offset);
+        }
+        clock
+    }
+
+    fn old_chip(&self, at: usize) -> Result<Vec<u8>, String> {
+        let chip = self.pic.element(PIC_CHIPS, CHIP, at).ok_or("the old interrupt controller has no second half")?;
+        let mut state = kvm::kvm_irqchip { chip_id: at as u32, ..Default::default() };
+        state.chip.pic = kvm::kvm_pic_state {
+            last_irr: chip.get(CHIP_LAST_WAITING) as u8,
+            irr: chip.get(CHIP_WAITING) as u8,
+            imr: chip.get(CHIP_MASK) as u8,
+            isr: chip.get(CHIP_SERVICE) as u8,
+            priority_add: chip.get(CHIP_PRIORITY) as u8,
+            irq_base: chip.get(CHIP_BASE) as u8,
+            read_reg_select: chip.get(CHIP_READ) as u8,
+            poll: chip.get(CHIP_POLL) as u8,
+            special_mask: chip.get(CHIP_SPECIAL_MASK) as u8,
+            init_state: chip.get(CHIP_INIT) as u8,
+            auto_eoi: chip.get(CHIP_AUTO_END) as u8,
+            rotate_on_auto_eoi: chip.get(CHIP_ROTATE) as u8,
+            special_fully_nested_mode: chip.get(CHIP_NESTED) as u8,
+            init4: chip.get(CHIP_INIT4) as u8,
+            elcr: chip.get(CHIP_LEVEL) as u8,
+            elcr_mask: chip.get(CHIP_LEVEL_MASK) as u8,
+        };
+        Ok(bytes(&state))
+    }
+
+    fn io_chip(&self) -> Vec<u8> {
+        let chip = &self.ioapic;
+        let mut state = kvm::kvm_ioapic_state {
+            base_address: chip.get(IOAPIC_BASE),
+            ioregsel: chip.get(IOAPIC_SELECT) as u32,
+            id: chip.get(IOAPIC_ID) as u32,
+            // What was handed to a processor and not taken yet does not wait here any more.
+            irr: (chip.get(IOAPIC_WAITING) & !chip.get(IOAPIC_DELIVERED)) as u32,
+            ..Default::default()
+        };
+        for (at, line) in state.redirtbl.iter_mut().enumerate() {
+            line.bits = chip.long(IOAPIC_TABLE, at);
+        }
+        let mut whole = kvm::kvm_irqchip { chip_id: kvm::KVM_IRQCHIP_IOAPIC, ..Default::default() };
+        whole.chip.ioapic = state;
+        bytes(&whole)
+    }
+}
+
+/// Where the newest of a processor's state is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    /// KVM is at work, or the processor's thread is in the monitor: in KVM's fields.
+    Away,
+    /// On the way into the guest, which has not run yet: in KVM's fields, and what is loaded for it in the processor.
+    Entering,
+    /// The guest has run, or runs: in the control block and in the processor.
+    Inside,
+    /// KVM has noted the exit and has not finished with it: in the control block and in the notes.
+    Leaving,
+}
+
+/// Registers of the local interrupt controller, by their place in its page.
+mod apic {
+    pub const ID: usize = 0x20;
+    pub const PRIORITY: usize = 0x80;
+    pub const SERVICE: usize = 0x100;
+    pub const WAITING: usize = 0x200;
+    pub const TIMER: usize = 0x320;
+    pub const COUNT: usize = 0x380;
+    pub const LEFT: usize = 0x390;
+
+    /// Where the bit of a vector is, in one of the two rows of 256.
+    pub fn bit(row: usize, vector: u32) -> (usize, u32) {
+        (row + 16 * (vector as usize / 32), 1 << (vector % 32))
+    }
+}
+
+/// Exits of the guest that this has to know, from the processor's manual.
+const EXIT_DEBUG: u32 = 0x41;
+const EXIT_SHUTDOWN: u32 = 0x7f;
+/// Bits of KVM that its type information does not have: hflags, apic_attention, pending_events (asm/kvm_host.h, lapic.h).
+const IN_SMM: u64 = 1 << 1;
+const IN_SMM_IN_NMI: u64 = 1 << 2;
+const OFFERED: u64 = 1 << 1;
+const INIT_WAITS: u64 = 1;
+const START_WAITS: u64 = 1 << 1;
+/// The bits of DR6 that are 1 when nothing happened, and those that a trap may clear (asm/kvm_host.h, asm/debugreg.h).
+const DR6_QUIET: u64 = 0xffff_0ff0;
+const DR6_POINTS: u64 = 0xf;
+
+const EVENT_IS: u32 = 1 << 31;
+const EVENT_HAS_ERROR: u32 = 1 << 11;
+
+pub struct Processor<'a> {
+    pub record: &'a Record<'a>,
+    pub machine: &'a Shared<'a>,
+    entry: record::Processor,
+    pub host: Option<Host>,
+    phase: Phase,
+    /// Since the last entry the guest has not run.
+    not_run: bool,
+    pub svm: Object<'a>,
+    pub vcpu: Object<'a>,
+    pub vmcb: Object<'a>,
+    lapic: Object<'a>,
+    pub fpstate: Object<'a>,
+    pub hyperv: Option<Object<'a>>,
+    apic: Vec<u8>,
+    pub cpuid: Vec<kvm::kvm_cpuid_entry2>,
+    run: &'a [u8],
+    port: &'a [u8],
+    notes: Vec<String>,
+}
+
+impl<'a> Processor<'a> {
+    fn find(
+        record: &'a Record<'a>,
+        machine: &'a Shared<'a>,
+        at: u32,
+        entry: record::Processor,
+    ) -> Result<Self, String> {
+        let piece = |piece, whole| record.of_processor(at, &entry, piece, whole);
+        let svm = piece(record::SVM, SVM)?;
+        let vcpu = svm.inner(SVM_VCPU);
+        let vmcb = piece(record::VMCB, VMCB)?;
+        let exit = vmcb.get(VMCB_EXIT) as u32;
+        let not_run = exit == record::NOT_RUN;
+        let in_guest = vcpu.get(VCPU_MODE) == u64::from(record.names.value(IN_GUEST_MODE));
+        let phase = match (entry.inside != 0, not_run) {
+            (true, true) => Phase::Entering,
+            (true, false) => Phase::Inside,
+            (false, _) if in_guest && vcpu.get(VCPU_LEFT) == entry.left => Phase::Leaving,
+            (false, _) => Phase::Away,
+        };
+        let count = vcpu.get(VCPU_CPUID_COUNT) as usize;
+        let cpuid = record.bytes(at, &entry, record::CPUID)?;
+        if cpuid.len() != count * size_of::<kvm::kvm_cpuid_entry2>() {
+            return Err("the list of its features was not copied whole".into());
+        }
+        let (leaves, _) = cpuid.as_chunks::<{ size_of::<kvm::kvm_cpuid_entry2>() }>();
+        let cpuid = leaves.iter().map(|leaf| kvm::kvm_cpuid_entry2 {
+            function: word(leaf, 0),
+            index: word(leaf, 4),
+            flags: word(leaf, 8),
+            eax: word(leaf, 12),
+            ebx: word(leaf, 16),
+            ecx: word(leaf, 20),
+            edx: word(leaf, 24),
+            padding: [word(leaf, 28), word(leaf, 32), word(leaf, 36)],
+        });
+        let apic = record.bytes(at, &entry, record::APIC)?.to_vec();
+        let (run, port) = (record.bytes(at, &entry, record::RUN)?, record.bytes(at, &entry, record::PORT)?);
+        if entry.whole == 0 || apic.len() != 1024 || run.len() < offset_of!(kvm::kvm_run, __bindgen_anon_1) + 256 {
+            return Err("a piece of its state could not be copied".into());
+        }
+        let fpstate = Object { names: &record.names, bytes: record.bytes(at, &entry, record::FPSTATE)? };
+        // Its registers come last in it, and only as many bytes of them as it has are copied.
+        let registers = record.names.at(FPSTATE_REGS).at;
+        let before = |name| record.names.at(name).at + record.names.at(name).size <= registers;
+        if ![FPSTATE_SIZE, FPSTATE_USER_PARTS, FPSTATE_XFD, FPSTATE_IN_USE].into_iter().all(before)
+            || record.names.at(FPSTATE_LOADED).at != registers + xsave::PACKED_AS as u32
+            || fpstate.bytes.len() < registers as usize + xsave::PARTS
+        {
+            return Err("its vector registers are not where they are looked for".into());
+        }
+        let host = record.host(entry.host).filter(|host| host.processor == at);
+        let hyperv = if vcpu.get(VCPU_HYPERV) == 0 {
+            None
+        } else {
+            Some(record.of_processor(at, &entry, record::HYPERV, HV_VCPU)?)
+        };
+        Ok(Self {
+            record,
+            machine,
+            host,
+            phase,
+            not_run,
+            svm,
+            vcpu,
+            vmcb,
+            lapic: piece(record::LAPIC, LAPIC)?,
+            fpstate,
+            hyperv,
+            apic,
+            cpuid: cpuid.collect(),
+            run,
+            port,
+            notes: Vec::new(),
+            entry,
+        })
+    }
+
+    /// What nothing here can carry over.
+    fn refuse(&self) -> Result<(), String> {
+        let exit = self.vmcb.get(VMCB_EXIT) as u32;
+        let own = self.svm.get(SVM_VMCB) == self.svm.get(SVM_VMCB_OWN);
+        let old = self.entry.old_in == self.entry.entries && self.phase == Phase::Away;
+        let shadow = self.vcpu.get(VCPU_CR4) >> 23 & 1 != 0;
+        let starting = self.lapic.get(LAPIC_EVENTS) & (INIT_WAITS | START_WAITS) == INIT_WAITS | START_WAITS;
+        for (is, why) in [
+            (!own, "it was running a machine of its own"),
+            (self.vcpu.get(VCPU_ENCRYPTED) != 0, "its state is encrypted"),
+            (exit == EXIT_SHUTDOWN, "it was shutting down"),
+            (old, "an interrupt of the old controller was on its way to it"),
+            (shadow, "it uses shadow stacks, and virtax's state has no place for their pointer"),
+            (starting, "another processor was starting it"),
+        ] {
+            if is {
+                return Err(why.into());
+            }
+        }
+        Ok(())
+    }
+
+    fn state(&mut self) -> Result<saved::Processor, String> {
+        self.refuse()?;
+        let mut sregs = self.sregs();
+        let mut debug_regs = self.debug()?;
+        let mut events = self.events(&mut sregs, &mut debug_regs);
+        self.local(&mut sregs, &mut events)?;
+        if events.interrupt.injected != 0 {
+            sregs.interrupt_bitmap[usize::from(events.interrupt.nr) / 64] = 1 << (events.interrupt.nr % 64);
+        }
+        let mut mp_state = self.vcpu.get(VCPU_MP_STATE) as u32;
+        let mut regs = self.regs();
+        if mp_state == kvm::KVM_MP_STATE_HALTED && self.vcpu.get(VCPU_PV_UNHALTED) != 0 {
+            mp_state = kvm::KVM_MP_STATE_RUNNABLE;
+        }
+        if mp_state == kvm::KVM_MP_STATE_INIT_RECEIVED && self.lapic.get(LAPIC_EVENTS) & START_WAITS != 0 {
+            // As KVM starts it at its next run (kvm_vcpu_deliver_sipi_vector).
+            let vector = self.lapic.get(LAPIC_SIPI_VECTOR) as u16;
+            sregs.cs.selector = vector << 8;
+            sregs.cs.base = u64::from(vector) << 12;
+            regs.rip = 0;
+            mp_state = kvm::KVM_MP_STATE_RUNNABLE;
+            self.notes.push(format!("it was told to start at {:#x}", sregs.cs.base));
+        }
+        let mut xcrs = kvm::kvm_xcrs { nr_xcrs: 1, ..Default::default() };
+        xcrs.xcrs[0].value = self.vcpu.get(VCPU_XCR0);
+        let vectors = xsave::area(self)?;
+        let deadline = self.deadline();
+        Ok(saved::Processor {
+            cpuid: self.cpuid.iter().map(bytes).collect(),
+            mp_state: bytes(&kvm::kvm_mp_state { mp_state }),
+            regs: bytes(&regs),
+            sregs: bytes(&sregs),
+            xsave: vectors.area,
+            xcrs: bytes(&xcrs),
+            debug_regs: bytes(&debug_regs),
+            lapic: self.apic.clone(),
+            msrs: msrs::all(self, &vectors.supervisor, deadline)?,
+            events: bytes(&events),
+            tsc_khz: self.vcpu.get(VCPU_TSC_KHZ) as u32,
+            registers: Vec::new(),
+        })
+    }
+
+    pub fn note(&mut self, note: String) {
+        self.notes.push(note);
+    }
+
+    /// The registers of this processor of the server were the guest's when it stopped.
+    pub fn live(&self) -> bool {
+        matches!(self.phase, Phase::Entering | Phase::Inside)
+    }
+
+    fn silent() -> String {
+        "the server's processor that held its registers did not write them down".into()
+    }
+
+    /// The guest's PKRU: only while the guest may use it is it anywhere but in KVM's field.
+    pub fn pkru(&self) -> Result<u32, String> {
+        let used = self.vcpu.get(VCPU_XCR0) >> 9 & 1 != 0 || self.vcpu.get(VCPU_CR4) >> 22 & 1 != 0;
+        let kept = self.vcpu.get(VCPU_PKRU) as u32;
+        match self.phase {
+            Phase::Entering | Phase::Inside if used => {
+                let host = self.host.as_ref().ok_or_else(Self::silent)?;
+                Ok(if host.flags & record::HAS_PKRU != 0 { host.pkru } else { kept })
+            }
+            Phase::Leaving if used && self.entry.pkru_in == self.entry.entries => Ok(self.entry.pkru),
+            _ => Ok(kept),
+        }
+    }
+
+    fn intercepts(&self, what: Name) -> bool {
+        let bit = self.record.names.value(what) as usize;
+        word(self.vmcb.part(VMCB_INTERCEPTS), bit / 32 * 4) >> (bit % 32) & 1 != 0
+    }
+
+    /// KVM has stored them before anything can stop its processor after an exit.
+    fn regs(&self) -> kvm::kvm_regs {
+        let reg = |name| self.vcpu.long(VCPU_REGS, self.record.names.value(name) as usize);
+        let mut rflags = self.vmcb.get(VMCB_RFLAGS);
+        if self.svm.get(SVM_STEPPING) != 0 {
+            // KVM steps over an instruction of the guest by itself: what it needs for that is not the guest's.
+            const STEP: u64 = 1 << 8 | 1 << 16;
+            rflags &= !STEP | self.svm.get(SVM_STEPPING_FLAGS);
+        }
+        kvm::kvm_regs {
+            rax: reg(RAX),
+            rbx: reg(RBX),
+            rcx: reg(RCX),
+            rdx: reg(RDX),
+            rsi: reg(RSI),
+            rdi: reg(RDI),
+            rsp: reg(RSP),
+            rbp: reg(RBP),
+            r8: reg(R8),
+            r9: reg(R9),
+            r10: reg(R10),
+            r11: reg(R11),
+            r12: reg(R12),
+            r13: reg(R13),
+            r14: reg(R14),
+            r15: reg(R15),
+            rip: reg(RIP),
+            rflags,
+        }
+    }
+
+    /// As svm_get_segment puts them.
+    fn segment(&self, name: Name) -> kvm::kvm_segment {
+        let segment = self.vmcb.inner(name);
+        let bits = segment.get(SEGMENT_ATTRIBUTES);
+        let bit = |at: u32, mask: u64| (bits >> at & mask) as u8;
+        let limit = segment.get(SEGMENT_LIMIT) as u32;
+        let mut out = kvm::kvm_segment {
+            base: segment.get(SEGMENT_BASE),
+            limit,
+            selector: segment.get(SEGMENT_SELECTOR) as u16,
+            type_: bit(0, 15),
+            s: bit(4, 1),
+            dpl: bit(5, 3),
+            present: bit(7, 1),
+            avl: bit(8, 1),
+            l: bit(9, 1),
+            db: bit(10, 1),
+            g: u8::from(limit > 0xf_ffff),
+            unusable: bit(7, 1) ^ 1,
+            padding: 0,
+        };
+        match name {
+            VMCB_TR => out.type_ |= 2,
+            VMCB_DS | VMCB_ES | VMCB_FS | VMCB_GS if out.unusable == 0 => out.type_ |= 1,
+            VMCB_SS => {
+                if out.unusable != 0 {
+                    out.db = 0;
+                }
+                out.dpl = self.vmcb.get(VMCB_CPL) as u8;
+            }
+            _ => {}
+        }
+        out
+    }
+
+    fn sregs(&self) -> kvm::kvm_sregs {
+        let table = |name| {
+            let table = self.vmcb.inner(name);
+            kvm::kvm_dtable {
+                base: table.get(SEGMENT_BASE),
+                limit: table.get(SEGMENT_LIMIT) as u16,
+                ..Default::default()
+            }
+        };
+        let newer = self.vcpu.get(VCPU_REGS_DIRTY) >> self.record.names.value(REGS_CR3) & 1 != 0;
+        let own_cr0 = self.intercepts(INTERCEPT_CR0_WRITE);
+        kvm::kvm_sregs {
+            cs: self.segment(VMCB_CS),
+            ds: self.segment(VMCB_DS),
+            es: self.segment(VMCB_ES),
+            fs: self.segment(VMCB_FS),
+            gs: self.segment(VMCB_GS),
+            ss: self.segment(VMCB_SS),
+            tr: self.segment(VMCB_TR),
+            ldt: self.segment(VMCB_LDTR),
+            gdt: table(VMCB_GDTR),
+            idt: table(VMCB_IDTR),
+            cr0: if own_cr0 { self.vcpu.get(VCPU_CR0) } else { self.vmcb.get(VMCB_CR0) },
+            cr2: self.vcpu.get(VCPU_CR2),
+            cr3: if newer { self.vcpu.get(VCPU_CR3) } else { self.vmcb.get(VMCB_CR3) },
+            cr4: self.vcpu.get(VCPU_CR4),
+            efer: self.vcpu.get(VCPU_EFER),
+            apic_base: self.vcpu.get(VCPU_APIC_BASE),
+            ..Default::default()
+        }
+    }
+
+    fn debug(&mut self) -> Result<kvm::kvm_debugregs, String> {
+        let kept = self.vcpu.part(VCPU_DB);
+        let mut out = kvm::kvm_debugregs {
+            db: std::array::from_fn(|at| long(kept, 8 * at)),
+            dr6: self.vcpu.get(VCPU_DR6),
+            dr7: self.vcpu.get(VCPU_DR7),
+            ..Default::default()
+        };
+        // The guest reads and writes them itself, until KVM has taken them back.
+        let its_own = self.vcpu.get(VCPU_DEBUG) & u64::from(self.record.names.value(DEBUG_WONT_EXIT)) != 0;
+        if !its_own || self.phase == Phase::Away {
+            return Ok(out);
+        }
+        out.db = match self.phase {
+            Phase::Leaving if self.entry.debug_in == self.entry.entries => self.entry.debug,
+            Phase::Leaving => return Err("its debug registers were not noted as it left".into()),
+            _ => self.host.as_ref().ok_or_else(Self::silent)?.debug,
+        };
+        // On the first way in KVM has them in its fields. When it goes back in at once they stay in the control block.
+        if self.phase != Phase::Entering || self.vcpu.get(VCPU_LEFT) == self.entry.left {
+            out.dr6 = self.vmcb.get(VMCB_DR6);
+            out.dr7 = self.vmcb.get(VMCB_DR7);
+        }
+        self.notes.push("the guest had the debug registers for itself".into());
+        Ok(out)
+    }
+
+    /// An event as the control block has it, both on the way in (EVENTINJ) and when it could not be delivered.
+    fn event(&self, out: &mut kvm::kvm_vcpu_events, event: u32, error: u32) {
+        let vector = event as u8;
+        match event >> 8 & 7 {
+            0 => {
+                out.interrupt.injected = 1;
+                out.interrupt.nr = vector;
+            }
+            2 => out.nmi.injected = 1,
+            // Those that an instruction of the guest asked for come again when it runs again.
+            3 if vector != 3 && vector != 4 => {
+                out.exception.injected = 1;
+                out.exception.nr = vector;
+                out.exception.has_error_code = u8::from(event & EVENT_HAS_ERROR != 0);
+                out.exception.error_code = if event & EVENT_HAS_ERROR != 0 { error } else { 0 };
+            }
+            _ => {}
+        }
+    }
+
+    fn events(&mut self, sregs: &mut kvm::kvm_sregs, debug_regs: &mut kvm::kvm_debugregs) -> kvm::kvm_vcpu_events {
+        let mut out = kvm::kvm_vcpu_events {
+            flags: kvm::KVM_VCPUEVENT_VALID_NMI_PENDING
+                | kvm::KVM_VCPUEVENT_VALID_SHADOW
+                | kvm::KVM_VCPUEVENT_VALID_SMM,
+            ..Default::default()
+        };
+        let payloads = self.machine.kvm.get(KVM_EXCEPTION_PAYLOAD) != 0;
+        if payloads {
+            out.flags |= kvm::KVM_VCPUEVENT_VALID_PAYLOAD;
+        }
+        if self.machine.kvm.get(KVM_TRIPLE_FAULT) != 0 {
+            out.flags |= kvm::KVM_VCPUEVENT_VALID_TRIPLE_FAULT;
+        }
+        // KVM says these even when none is on its way; then they mean nothing.
+        out.interrupt.nr = self.vcpu.get(VCPU_INTERRUPT_VECTOR) as u8;
+        out.exception.nr = self.vcpu.get(VCPU_EXCEPTION_VECTOR) as u8;
+        out.exception.has_error_code = u8::from(self.vcpu.get(VCPU_EXCEPTION_HAS_ERROR) != 0);
+        out.exception.error_code = self.vcpu.get(VCPU_EXCEPTION_ERROR) as u32;
+        let left_over = self.vmcb.get(VMCB_LEFT_OVER) as u32;
+        let left_over_error = self.vmcb.get(VMCB_LEFT_OVER_ERROR) as u32;
+        let handed = self.vmcb.get(VMCB_HANDED) as u32 & EVENT_IS != 0;
+        let mut trap = self.vmcb.get(VMCB_EXIT) as u32 == EXIT_DEBUG && self.entry.stepping == 0;
+        let mut exception = None;
+        if matches!(self.phase, Phase::Inside | Phase::Leaving) {
+            // KVM's fields still say what was on its way before the guest ran.
+            if left_over & EVENT_IS != 0 {
+                self.event(&mut out, left_over, left_over_error);
+                trap = false;
+            }
+        } else {
+            let is = |name| self.vcpu.get(name) != 0;
+            if is(VCPU_INTERRUPT_INJECTED) && !is(VCPU_INTERRUPT_SOFT) {
+                out.interrupt.injected = 1;
+            }
+            out.nmi.injected = u8::from(is(VCPU_NMI_INJECTED));
+            if is(VCPU_EXCEPTION_INJECTED) || is(VCPU_EXCEPTION_PENDING) {
+                trap = false;
+                exception = Some(Exception {
+                    injected: is(VCPU_EXCEPTION_INJECTED),
+                    pending: is(VCPU_EXCEPTION_PENDING),
+                    vector: self.vcpu.get(VCPU_EXCEPTION_VECTOR) as u8,
+                    error: is(VCPU_EXCEPTION_HAS_ERROR).then(|| self.vcpu.get(VCPU_EXCEPTION_ERROR) as u32),
+                    payload: is(VCPU_EXCEPTION_HAS_PAYLOAD).then(|| self.vcpu.get(VCPU_EXCEPTION_PAYLOAD)),
+                });
+            }
+            // KVM was taking back what it had handed over: from there it goes to its fields, which are empty meanwhile.
+            if self.entry.back_in == self.entry.entries && !handed && left_over & EVENT_IS != 0 {
+                let before = (out.interrupt.injected, out.nmi.injected, exception.is_some());
+                let mut back = kvm::kvm_vcpu_events::default();
+                self.event(&mut back, left_over, left_over_error);
+                trap = false;
+                if back.exception.injected != 0 && !before.2 {
+                    out.exception = back.exception;
+                }
+                if back.interrupt.injected != 0 && before.0 == 0 {
+                    out.interrupt = back.interrupt;
+                }
+                out.nmi.injected |= back.nmi.injected;
+                if before
+                    != (out.interrupt.injected, out.nmi.injected, exception.is_some() || out.exception.injected != 0)
+                {
+                    self.notes.push("KVM was taking an event back".into());
+                }
+            }
+        }
+        if trap {
+            // It comes after its instruction, so it does not come again. KVM writes it down only as it handles the exit.
+            let payload = self.vmcb.get(VMCB_DR6) as u32 ^ DR6_QUIET as u32;
+            exception = Some(Exception {
+                injected: false,
+                pending: true,
+                vector: 1,
+                error: None,
+                payload: Some(payload.into()),
+            });
+            self.notes.push(format!("a debug trap was not written down yet ({payload:#x})"));
+        }
+        if let Some(exception) = exception {
+            exception.put(&mut out, payloads, sregs, debug_regs);
+        }
+        self.nmis(&mut out);
+        let flags = self.vcpu.get(VCPU_HFLAGS);
+        out.smi.smm = u8::from(flags & IN_SMM != 0);
+        out.smi.smm_inside_nmi = u8::from(flags & IN_SMM_IN_NMI != 0);
+        out.smi.pending = self.vcpu.get(VCPU_SMI_PENDING) as u8;
+        out.smi.latched_init = u8::from(self.lapic.get(LAPIC_EVENTS) & INIT_WAITS != 0);
+        if self.vmcb.get(VMCB_INT_STATE) & 1 != 0 {
+            out.interrupt.shadow = (kvm::KVM_X86_SHADOW_INT_STI | kvm::KVM_X86_SHADOW_INT_MOV_SS) as u8;
+        }
+        out
+    }
+
+    fn nmis(&mut self, out: &mut kvm::kvm_vcpu_events) {
+        let control = self.vmcb.get(VMCB_INT_CTL);
+        // Newer processors keep the one that waits and the mask themselves.
+        let itself = control >> 26 & 1 != 0;
+        let waits = self.vcpu.get(VCPU_NMIS_PENDING) + self.vcpu.get(VCPU_NMIS_QUEUED);
+        let noted = self.at_work()
+            && self.entry.nmis_in == self.entry.entries
+            && matches!(self.phase, Phase::Away | Phase::Entering);
+        if noted && waits + u64::from(out.nmi.injected) < u64::from(self.entry.nmis) {
+            out.nmi.injected = 1;
+            self.notes.push("an NMI was between waiting and on its way".into());
+        }
+        out.nmi.masked = if itself { (control >> 12 & 1) as u8 } else { self.svm.get(SVM_NMI_MASKED) as u8 };
+        let waits = waits + if itself { control >> 11 & 1 } else { 0 };
+        let most = if out.nmi.masked != 0 || out.nmi.injected != 0 { 1 } else { 2 };
+        out.nmi.pending = waits.min(most) as u8;
+    }
+
+    /// Whether its thread was in a KVM_RUN. What was noted there says nothing any more once the thread is out of it:
+    /// everything is in KVM's fields then, and an order may have changed them since.
+    fn at_work(&self) -> bool {
+        self.fpstate.get(FPSTATE_IN_USE) != 0
+    }
+
+    fn register(&self, at: usize) -> u32 {
+        word(&self.apic, at)
+    }
+
+    fn set_register(&mut self, at: usize, value: u32) {
+        self.apic[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
+    fn highest(&self, row: usize) -> Option<u32> {
+        (0..8).rev().find_map(|at| {
+            let bits = self.register(row + 16 * at);
+            (bits != 0).then(|| at as u32 * 32 + bits.ilog2())
+        })
+    }
+
+    fn deadline(&self) -> u64 {
+        if self.register(apic::TIMER) >> 17 & 3 == 2 { self.lapic.get(LAPIC_DEADLINE) } else { 0 }
+    }
+
+    /// The local interrupt controller, and an interrupt that was between it and the processor.
+    fn local(&mut self, sregs: &mut kvm::kvm_sregs, events: &mut kvm::kvm_vcpu_events) -> Result<(), String> {
+        if matches!(self.phase, Phase::Inside | Phase::Leaving) && !self.intercepts(INTERCEPT_CR8_WRITE) {
+            // The guest changes its priority in the control block, which has only the upper half of it.
+            let (priority, newer) = (self.register(apic::PRIORITY), self.vmcb.get(VMCB_INT_CTL) as u32 & 15);
+            if priority >> 4 & 15 != newer {
+                self.set_register(apic::PRIORITY, priority & !0xff | newer << 4);
+            }
+        }
+        sregs.cr8 = u64::from(self.register(apic::PRIORITY) >> 4 & 15);
+        self.taken(events);
+        self.ended()?;
+        self.timer();
+        if sregs.apic_base & 1 << 10 != 0 && self.machine.kvm.get(KVM_X2APIC_FORMAT) == 0 {
+            // KVM shows the number where the older form of the controller has it.
+            let number = self.register(apic::ID);
+            self.set_register(apic::ID, number << 24);
+        }
+        Ok(())
+    }
+
+    /// KVM takes an interrupt from waiting to in service, and only then writes down that it goes to the guest.
+    fn taken(&mut self, events: &mut kvm::kvm_vcpu_events) {
+        if self.phase != Phase::Away || !self.at_work() || self.entry.taken_in != self.entry.entries {
+            return;
+        }
+        let vector = self.entry.taken;
+        let (service, bit) = apic::bit(apic::SERVICE, vector);
+        let (waiting, _) = apic::bit(apic::WAITING, vector);
+        let in_service = self.register(service) & bit != 0;
+        if !in_service && self.register(waiting) & bit != 0 {
+            return;
+        }
+        if !in_service || events.interrupt.injected == 0 || u32::from(events.interrupt.nr) != vector {
+            self.notes.push(format!("interrupt {vector} was between waiting and on its way"));
+        }
+        self.set_register(service, self.register(service) | bit);
+        events.interrupt.injected = 1;
+        events.interrupt.nr = vector as u8;
+    }
+
+    /// The guest may end an interrupt in its own memory, and KVM looks there after the exit.
+    fn ended(&mut self) -> Result<(), String> {
+        let offered = self.vcpu.get(VCPU_ATTENTION) & OFFERED != 0;
+        let vector = match self.entry.offer {
+            record::OFFER_LOST if offered => return Err("whether it had ended an interrupt could not be read".into()),
+            record::OFFER_TAKEN if offered && !self.not_run => self.highest(apic::SERVICE),
+            _ if !offered
+                && self.at_work()
+                && self.entry.ended_in == self.entry.entries
+                && self.entry.ended != record::NOBODY =>
+            {
+                Some(self.entry.ended)
+            }
+            _ => None,
+        };
+        let Some(vector) = vector else { return Ok(()) };
+        let (service, bit) = apic::bit(apic::SERVICE, vector);
+        let had = self.register(service);
+        if had & bit != 0 {
+            self.set_register(service, had & !bit);
+            self.notes.push(format!("the guest had ended interrupt {vector}"));
+        }
+        Ok(())
+    }
+
+    fn timer(&mut self) {
+        let table = self.register(apic::TIMER);
+        let by_deadline = table >> 17 & 3 == 2;
+        let (period, target) = (self.lapic.get(LAPIC_PERIOD), self.lapic.get(LAPIC_TARGET));
+        let tick = self.machine.kvm.get(KVM_BUS_NS) * self.lapic.get(LAPIC_DIVIDE);
+        let now = self.record.head.monotonic;
+        let runs = !by_deadline && self.register(apic::COUNT) != 0 && period != 0 && tick != 0 && target > now;
+        let left = if runs { (target - now) % period / tick } else { 0 };
+        self.set_register(apic::LEFT, left as u32);
+        // It has fired, and KVM had not made an interrupt of it. One with a deadline fires again by itself.
+        let (vector, masked) = (table & 0xff, table >> 16 & 1 != 0);
+        if self.lapic.get(LAPIC_FIRED) != 0 && !by_deadline && !masked && vector > 15 {
+            let (waiting, bit) = apic::bit(apic::WAITING, vector);
+            self.set_register(waiting, self.register(waiting) | bit);
+            self.notes.push(format!("its timer had fired (interrupt {vector})"));
+        }
+    }
+
+    fn exit(&self) -> Exit {
+        const MARK: u32 = 0xffff_0000;
+        let reason = word(self.run, offset_of!(kvm::kvm_run, exit_reason));
+        let what = &self.run[offset_of!(kvm::kvm_run, __bindgen_anon_1)..];
+        let mut out = Exit {
+            processor: self.entry.id,
+            reason,
+            open: self.vcpu.get(VCPU_PORT_COUNT) != 0 || self.vcpu.get(VCPU_MMIO_NEEDED) != 0,
+            instruction: self.regs().rip,
+            inside: self.at_work(),
+            ..Default::default()
+        };
+        match reason & !MARK {
+            kvm::KVM_EXIT_IO => {
+                out.port = true;
+                out.write = u32::from(what[0]) == kvm::KVM_EXIT_IO_OUT;
+                out.size = what[1].into();
+                out.place = word(what, 0).wrapping_shr(16).into();
+                out.count = word(what, 4);
+                let length = (out.size as usize).saturating_mul(out.count as usize);
+                if out.write {
+                    out.data = self.port.get(..length).unwrap_or_default().to_vec();
+                }
+            }
+            kvm::KVM_EXIT_MMIO => {
+                out.place = long(what, 0);
+                out.size = word(what, 16);
+                out.write = what[20] != 0;
+                out.count = 1;
+                out.part = self.vcpu.get(VCPU_MMIO_PART) as u32;
+                out.parts = self.vcpu.get(VCPU_MMIO_PARTS) as u32;
+                if out.write {
+                    out.data = what[8..8 + (out.size as usize).min(8)].to_vec();
+                }
+            }
+            _ => {}
+        }
+        out
+    }
+
+    /// The guest's time counter at the stop.
+    pub fn counter(&self) -> u64 {
+        let ratio = self.vcpu.get(VCPU_TSC_RATIO);
+        let count = ((u128::from(self.record.head.counter) * u128::from(ratio)) >> 32) as u64;
+        count.wrapping_add(self.vcpu.get(VCPU_TSC_OFFSET))
+    }
+
+    /// How long its thread had run, in ns.
+    pub fn runtime(&self) -> u64 {
+        self.entry.runtime
+    }
+}
+
+/// An exception as KVM keeps it.
+struct Exception {
+    injected: bool,
+    pending: bool,
+    vector: u8,
+    error: Option<u32>,
+    payload: Option<u64>,
+}
+
+impl Exception {
+    /// As KVM_GET_VCPU_EVENTS shows it.
+    fn put(
+        mut self,
+        out: &mut kvm::kvm_vcpu_events,
+        payloads: bool,
+        sregs: &mut kvm::kvm_sregs,
+        debug_regs: &mut kvm::kvm_debugregs,
+    ) {
+        if self.pending && !payloads {
+            match (self.vector, self.payload.take()) {
+                (14, Some(address)) => sregs.cr2 = address,
+                (1, Some(payload)) => {
+                    // As kvm_deliver_exception_payload puts it: the quiet bits are 1 unless the payload has them.
+                    let dr6 = (debug_regs.dr6 & !DR6_POINTS | DR6_QUIET | payload) ^ (payload & DR6_QUIET);
+                    debug_regs.dr6 = dr6 & !(1 << 12);
+                }
+                _ => {}
+            }
+        }
+        let soft = self.vector == 3 || self.vector == 4;
+        (self.injected, self.pending) = (self.injected && !soft, self.pending && !soft);
+        out.exception.injected = u8::from(self.injected || self.pending && !payloads);
+        out.exception.pending = u8::from(self.pending && payloads);
+        out.exception.nr = self.vector;
+        out.exception.has_error_code = u8::from(self.error.is_some());
+        out.exception.error_code = self.error.unwrap_or(0);
+        out.exception_has_payload = u8::from(self.payload.is_some());
+        out.exception_payload = self.payload.unwrap_or(0);
+    }
+}
