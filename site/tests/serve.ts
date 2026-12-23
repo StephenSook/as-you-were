@@ -27,7 +27,10 @@ export const test = base.extend<{ run: (id: string) => Run }, { address: string 
         let file = join(dist, path)
         if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
         if (!file.startsWith(dist) || !existsSync(file)) {
-          answer.writeHead(404, { 'content-type': 'text/plain' }).end('not found')
+          // As the host does it: the built 404 page, with the status 404.
+          const page = join(dist, '404.html')
+          const has = existsSync(page)
+          answer.writeHead(404, { 'content-type': has ? types['.html'] : 'text/plain' }).end(has ? readFileSync(page) : 'not found')
           return
         }
         answer.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
