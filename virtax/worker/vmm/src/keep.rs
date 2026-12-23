@@ -28,19 +28,26 @@
 //! - connections through vsock: they end with the vmm, and the machine is
 //!   told so, as after a move;
 //! - how much memory the machine gave back: a count that is only shown.
+//!
+//! What KVM holds of it is not the vmm's to write: in a crash of the host's
+//! kernel the host module does (`crash.rs`), after the end of the vmm alone
+//! it can be asked of KVM.
 
 pub mod access;
+pub mod crash;
 pub mod plugged;
 pub mod record;
 
 use std::collections::BTreeMap;
 use std::fs::File;
+use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Context;
 use prost::Message;
+use sha2::{Digest, Sha256};
 
 use crate::proto::kept::Exit;
 use crate::proto::{self, kept, saved};
@@ -137,6 +144,9 @@ pub struct Kept {
     /// Whether an order held the machine: it comes back held.
     pub paused: bool,
     pub backing: kept::Backing,
+    /// What the host module's record of a crash calls it; 0 when nothing of
+    /// it is in there.
+    pub crash: u64,
     /// The read-only files it was shown or started from, with their hashes.
     pub assets: Vec<kept::Asset>,
 }
@@ -199,6 +209,7 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         return Err(Refused::NotProtected(why));
     }
     let (paused, backing) = (order.phase() == kept::Phase::Paused, order.backing());
+    let crash = order.crash;
     let mut prepare = order.prepare.unwrap_or_default();
     let mut built = prepare.built.take().unwrap_or_default();
 
@@ -298,6 +309,7 @@ pub fn load(directory: &Path, after: After) -> Result<Kept, Refused> {
         state,
         paused,
         backing,
+        crash,
         assets: order.assets,
     })
 }
@@ -324,6 +336,8 @@ pub struct Keep {
     memory: Option<Arc<File>>,
     /// How each processor left KVM last, for a machine that comes back.
     back: Option<Vec<Exit>>,
+    /// Open while the host module writes the processors down in a crash.
+    crash: Mutex<Option<File>>,
 }
 
 impl std::fmt::Debug for Keep {
@@ -333,6 +347,7 @@ impl std::fmt::Debug for Keep {
 }
 
 const NOT_KEPT: &str = "what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system)";
+const NOT_WRITTEN: &str = "nothing writes its processors down as the host's kernel ends";
 
 impl Keep {
     /// Begins to keep a new machine in `directory`, in the place of what was
@@ -356,6 +371,7 @@ impl Keep {
             .into(),
             assets: Vec::new(),
             unprotected: Vec::new(),
+            crash: 0,
         };
         let mut ordered = Ordered {
             record: Record::create(&directory.join(ORDER), LARGE).with_context(said)?,
@@ -385,6 +401,7 @@ impl Keep {
             order: Mutex::new(ordered),
             memory,
             back: None,
+            crash: Mutex::new(None),
         })
     }
 
@@ -411,6 +428,7 @@ impl Keep {
             order: Mutex::new(Ordered { record, order }),
             memory,
             back: Some(exits),
+            crash: Mutex::new(None),
         })
     }
 
@@ -507,6 +525,40 @@ impl Keep {
         });
     }
 
+    /// Has the host module write `processors` down in a crash, before the
+    /// first of them runs here. Only then does the order name them: until
+    /// it does, a machine that comes back goes on from what was written
+    /// down before.
+    pub fn processors_in_a_crash<T: AsRawFd>(&self, at: &Path, processors: &[T]) {
+        let name = self.new_name();
+        let done = crash::processors(at, name, processors);
+        self.order(|order| {
+            // What the host's kernel before this one lacked is no reason.
+            let before = |known: &kept::Unprotected| known.why.starts_with(NOT_WRITTEN);
+            order.unprotected.retain(|known| !before(known));
+            order.crash = if done.is_ok() { name } else { 0 };
+        });
+        match done {
+            Ok(open) => *lock(&self.crash) = Some(open),
+            Err(why) => self.unprotected(&format!("{NOT_WRITTEN}: {why}"), true),
+        }
+    }
+
+    /// A name for the machine that no other one has, nor itself before.
+    fn new_name(&self) -> u64 {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default();
+        let name = Sha256::new()
+            .chain_update(now.as_nanos().to_le_bytes())
+            .chain_update(std::process::id().to_le_bytes())
+            .chain_update(self.directory.as_os_str().as_encoded_bytes())
+            .finalize();
+        let mut first = [0; 8];
+        first.copy_from_slice(&name[..8]);
+        u64::from_le_bytes(first).max(1)
+    }
+
     /// The machine asked to end, or cannot go on.
     pub fn ending(&self, ending: &Ending) {
         self.word(Word::Ended).set(match ending {
@@ -518,6 +570,7 @@ impl Keep {
 
     /// Nothing is left to come back to: the machine ended.
     pub fn end(&self) {
+        lock(&self.crash).take();
         if let Err(error) = discard(&self.directory) {
             tracing::error!(directory = %self.directory.display(), %error, "what is kept of a machine that ended cannot be taken away");
         }

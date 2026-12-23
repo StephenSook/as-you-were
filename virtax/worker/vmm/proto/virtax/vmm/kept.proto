@@ -67,6 +67,10 @@ message Order {
   repeated Asset assets = 4;
   // Why the machine is not protected; none in one that is.
   repeated Unprotected unprotected = 5;
+  // What the host module calls the machine in what it writes down of its
+  // processors as the host's kernel ends (worker/kernel/c/crash.h); 0 while
+  // it does not.
+  uint64 crash = 6;
 }
 
 enum Phase {
