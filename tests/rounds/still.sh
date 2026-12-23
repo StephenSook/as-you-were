@@ -32,6 +32,7 @@
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already; without it zig has to be on the PATH.
+# REGION is the size of the kept region in GiB (1).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -97,13 +98,13 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   server down "$n"
   # nousershstk: on some computers every program of a virtual one now and then gets a fault of a shadow stack that it
   # does not use, and dies. It happens without any code of ours.
-  server up "$n" --fresh --virtax release --mem 5120 --cpus "$cpus" --append nousershstk --qemu "$more"
+  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --append nousershstk --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
     first-leave-cards.img | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
-  on 'bash /root/still/install/install.sh --region 1 --keep 1 --second 512' > "$out/install.txt"
+  on "bash /root/still/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
   # What this test loads has to be the only thing that uses the module and the kept memory.
   on 'bash /root/still/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
@@ -204,7 +205,7 @@ stays() { # stays <folder> <seconds>: whether the system that started in the sec
 }
 
 fresh() { # fresh <n> <folder>: a new server and a new folder for what it says
-  n=$1 out=$2 cpus=4 port=$((20000 + RANDOM % 10000))
+  n=$1 out=$2 cpus=4 region=${REGION:-1} port=$((20000 + RANDOM % 10000))
   mkdir "$out"
   out=$(cd "$out" && pwd)
   work=$(mktemp -d)
@@ -220,7 +221,7 @@ finish() { # what ran, and the hashes of everything that is kept
   local tree
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree"; } > "$out/where.txt"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, a kept region of $region GiB"; } > "$out/where.txt"
   server down "$n"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
   mv "$work/sums" "$out/SHA256SUMS"
