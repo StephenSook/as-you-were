@@ -125,6 +125,8 @@ For any other reason the fields of the access stay empty. What is done then:
 
 A request for memory (plugging in, unplugging) is one record in `plugged`: the request, the new state and the answer. When the machine comes back and its queue stands at that request, the request in the machine's memory has to be the same one, with the same descriptor, and gets the recorded answer. When the queue is past it, the answer had arrived. Another request at its place refuses the comeback.
 
+Free memory that the machine reports is given back before the machine is told so. When the monitor ends between the two, the new one finds the report still open, because a queue goes on from the used index in the machine's memory, and gives the same memory back once more. The machine waits for that answer and does not use the memory meanwhile, so nothing is lost (`balloon.rs`, `memory_is_given_back_twice_only_while_the_machine_still_waits`). A machine whose memory is a file of the kept directory gives nothing back at all.
+
 Two places decide it, and they are opposite for the two kinds of write. How often an access was made in all, with the monitor stopped exactly there, its end, and a new monitor that is told everything, or not told one of the two things it needs:
 
 | the monitor ends when | access | with the notes | without `Exit` | without the monitor's mark |
