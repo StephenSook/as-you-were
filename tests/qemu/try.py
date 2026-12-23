@@ -38,6 +38,7 @@ import doctor  # noqa: E402
 import free  # noqa: E402
 
 ROUND = HERE.parent / "rounds" / "plain.sh"
+ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
 
@@ -395,6 +396,29 @@ def follow(command, log, screen, react, detail, **more):
             pass  # the disk is full, and that was said
 
 
+def report(folder, said, disk):
+    """One file that says what ran, what came out, and how somebody else counts it again."""
+    def lines(path):
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(not here)"]
+
+    meta = json.loads((folder / "meta.json").read_text())
+    commit = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    chain = subprocess.run(["qemu-img", "info", "--backing-chain", "--output=json", str(disk)],
+                           capture_output=True, text=True).stdout
+    base = next((pathlib.Path(x["filename"]) for x in json.loads(chain or "[]") if "/base-" in x["filename"]), CACHE / "base-unknown")
+    disks = [f"{lines(base.with_name(base.name + '.sha256'))[0]}  {base.name}: Ubuntu 24.04 with Linux 7.0"]
+    parts = [
+        ("What ran", [f"at             {meta['utc']}", f"as-you-were    commit {commit or 'unknown'}, tree {meta['tree']}",
+                      f"virtax         {meta['virtax']}", f"server         Linux {meta['kernel']}, processor {meta['processor']}"]),
+        ("What it was made from (SHA-256)", [*disks, *lines(CACHE / "virtax-0.1.18/releases/0.1.18/SHA256SUMS")]),
+        ("What came out", said),
+        ("What was counted (SHA-256)", lines(folder / "SHA256SUMS")),
+        ("How to count it again, on any computer with Python", [f"./try check {folder}"]),
+    ]
+    text = "\n\n".join("\n".join([title, *(f"  {line}" for line in body)]) for title, body in parts)
+    (folder / "report.txt").write_text(f"One round of ./try\n\n{text}\n", encoding="utf-8")
+
+
 def look(memory, server):
     # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.1 GB of that virtax, 0.6 GB of the server's own.
     there, broken = server.there()
@@ -516,11 +540,12 @@ def control(memory, server):
         print()
         return code or 2
     times.keep(STEPS[at][0], screen.end())
+    if code in (0, 1):
+        both = subprocess.run([sys.executable, "-I", str(ARMS), "show", str(out)], capture_output=True, text=True)
+        result += ["", *(both.stdout or both.stderr).splitlines()]
     print("\n" + "\n".join(result))
-    if code == 0:
-        print("\nThis is what a crash does to a machine on virtax today: its connection is gone, and so is all it had in memory."
-              "\nThat it goes on instead is what this repository is about. That part is not in this command yet.")
-    print(f"\nThe raw files of this round:  {out}\nCount them again:             ./try check {out}")
+    report(out, result, server.folder / "disk.qcow2")
+    print(f"\nWhat ran, and what came out:  {out}/report.txt\nCount it again:               ./try check {out}")
     if not server.say_where_it_is():
         return code or 2
     print(f"Its disk is in {STATE}, what it was made from in {CACHE}.\n./try forget takes the server and its disk away.")

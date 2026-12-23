@@ -433,6 +433,22 @@ class Follow(unittest.TestCase):
             self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
 
 
+class Shown(unittest.TestCase):
+    """What a run leaves for others."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+
+    def test_the_report_names_what_ran_and_how_to_count_it_again(self):
+        shutil.copytree(HERE.parent.parent / "results/plain-1", self.folder / "round")
+        try_py.report(self.folder / "round", ["CONTROL as it was said"], self.folder / "no-disk")
+        text = (self.folder / "round/report.txt").read_text()
+        for part in ("tree ", "virtax         vx 0.1.18", "Linux 7.0", "CONTROL as it was said", "  caller.jsonl", f"./try check {self.folder / 'round'}"):
+            self.assertIn(part, text)
+        self.assertEqual(subprocess.run([TRY, "check", self.folder / "round"], capture_output=True).returncode, 0)
+
+
 class Forget(unittest.TestCase):
     """Which servers it takes away, with folders in the place of servers."""
 
