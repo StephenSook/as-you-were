@@ -1,83 +1,152 @@
-// Wires the stage that the build wrote: one press plays the run once.
-// The stage waits until the caller starts it, so that nothing counts behind the entrance.
-import type { Run, RunEvent } from '../data/run.ts'
-import { replay } from './replay.ts'
+// The stage that the build wrote, brought to life. It has one way to change: it is given a moment of the run and shows
+// the state of that moment. By itself it plays the run in real time. The scroll can take the time into its own hand.
+import type { Run } from '../data/run.ts'
+import { type Camera, sheet } from './light.ts'
 import { shown, span, word } from './render.ts'
+import { type ServerNow, type State, stateAt } from './state.ts'
 
-export function mount(stage: HTMLElement, run: Run): () => void {
+export type Scene = {
+  // The time that the stage has come to by itself.
+  own(): number
+  // The caller opens the stage, so that nothing counts behind the entrance.
+  start(): void
+  // Shows another moment than its own. null gives the stage its own time back.
+  scrub(t: number | null, ahead?: number): void
+  // Ends the run that plays, as if it had been watched to its end.
+  finish(): void
+  aim(camera: Partial<Camera>): void
+  // The light alone, for the entrance.
+  light(amount: number): void
+  measure(): void
+}
+
+// The moves of the last event may end after the last answer of the run.
+const TAIL_MS = 600
+// The words change their colour when the edge of the light goes by behind them.
+const DARK = 0.6
+
+export function mount(stage: HTMLElement, run: Run): Scene {
+  const world = stage.closest<HTMLElement>('.world')!
+  const room = stage.querySelector<HTMLElement>('.room')!
   const count = stage.querySelector<HTMLElement>('.count')!
   const copies = stage.querySelectorAll<HTMLElement>('.deep')
+  const servers = [...stage.querySelectorAll<HTMLElement>('.server')]
   const button = stage.querySelector<HTMLButtonElement>('.crash')!
   const said = stage.querySelector<HTMLElement>('.said')!
-  const { lead, from, to, standing } = span(run)
+  const { lead, from, to } = span(run)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  // The light comes back out of the memory of each server.
-  const ground = document.querySelector<HTMLElement>('.here')
-  for (let i = 0; ground && i < run.servers; i++) {
-    const flood = document.createElement('i')
-    flood.className = 'flood'
-    flood.style.setProperty('--at', String(i - (run.servers - 1) / 2))
-    ground.prepend(flood)
+  const floor = sheet(world)
+  const camera: Camera = { look: parseFloat(getComputedStyle(world).getPropertyValue('--look')), back: 0, lift: 0, turn: 0, near: 0 }
+  let lit = 1
+  let last: State | undefined
+
+  const light = (amount: number): void => {
+    lit = amount
+    world.style.setProperty('--lit', amount.toFixed(3))
+    world.dataset.ground = amount < DARK ? 'silent' : 'running'
+    floor.paint(amount, camera)
   }
 
-  let high = 0
-  const show = (n: number): void => {
-    // The number on the stage never goes back.
-    if (n <= high) return
-    high = n
-    const text = shown(n)
-    count.textContent = text
-    for (const copy of copies) copy.dataset.n = text
+  const parts = { fall: '--fall', up: '--up', gone: '--gone', next: '--next' } as const
+  const dress = (el: HTMLElement, now: ServerNow, was: ServerNow | undefined): void => {
+    for (const [name, property] of Object.entries(parts) as [keyof typeof parts, string][])
+      if (now[name] !== was?.[name]) el.style.setProperty(property, String(Math.round(now[name] * 1e4) / 1e4))
+    if (now.state !== was?.state) el.dataset.state = now.state
+    if (now.panic !== was?.panic) el.querySelector('.panic')!.textContent = now.panic
+    if (now.said !== was?.said) el.querySelector('.does')!.textContent = word[now.said].replace('. ', '.\n')
+    el.toggleAttribute('data-hit', now.hit)
+    el.toggleAttribute('data-full', now.full)
+    el.toggleAttribute('data-protected', now.protected)
   }
 
-  const light = (state: 'running' | 'silent'): void => {
-    stage.dataset.ground = state
-    if (ground) ground.dataset.ground = state
-  }
-
-  const server = (n: number) => stage.querySelector<HTMLElement>(`.server[data-server="${n}"]`)
-  const on = (e: RunEvent): void => {
-    if (e.step === 'panic') light('silent')
-    if (e.step === 'machine_runs') light('running')
-    const el = server(e.server)
-    if (!el) return
-    if (e.step === 'panic') {
-      el.dataset.state = 'down'
-      el.querySelector('.panic')!.textContent = e.text
+  function paint(t: number, ahead: number): void {
+    const now = stateAt(run, t, still ? Infinity : ahead)
+    if (now.count !== last?.count) {
+      const text = shown(now.count)
+      count.textContent = text
+      for (const copy of copies) copy.dataset.n = text
     }
-    if (e.step === 'second_linux') el.dataset.state = 'second'
-    if (e.step === 'full_server') el.dataset.full = ''
-    if (e.step === 'protected') el.dataset.protected = ''
-    el.querySelector('.does')!.textContent = word[e.step]
-    said.textContent = `Server ${e.server}: ${word[e.step]}`
+    if (now.light !== last?.light) light(now.light)
+    servers.forEach((el, i) => dress(el, now.servers[i]!, last?.servers[i]))
+    last = now
   }
 
-  // Before the press the count runs as it ran before the crash. Someone who wants no motion sees it standing.
-  let before: ReturnType<typeof replay> | undefined
-  const start = (): void => {
-    if (still) show(standing)
-    else before = replay(run, () => {}, { from: lead, to: from, count: show })
-    button.disabled = false
+  // The stage's own time, and the hand that may hold another one.
+  let time = lead
+  let after = 0
+  let held = false
+  const show = (): void => {
+    if (!held) paint(time, after)
   }
 
-  let pressed = false
+  let frame = 0
+  function play(start: number, end: number, tail: number, done?: () => void): void {
+    cancelAnimationFrame(frame)
+    const zero = performance.now()
+    const tick = (): void => {
+      const now = start + Math.max(0, performance.now() - zero)
+      const before = time
+      time = Math.min(now, end)
+      after = now - time
+      show()
+      const news = run.events.findLast((e) => e.t_ms > before && e.t_ms <= time && e.server > 0)
+      if (news) said.textContent = `Server ${news.server}: ${word[news.step]}`
+      if (now < end + tail) frame = requestAnimationFrame(tick)
+      else done?.()
+    }
+    frame = requestAnimationFrame(tick)
+  }
+
+  const played = (): void => {
+    cancelAnimationFrame(frame)
+    time = to
+    after = Infinity
+    show()
+    stage.dataset.played = ''
+    stage.dispatchEvent(new Event('played'))
+  }
+
   button.addEventListener('click', () => {
-    if (pressed) return
-    pressed = true
+    if ('pressed' in stage.dataset) return
     stage.dataset.pressed = ''
     button.setAttribute('aria-disabled', 'true')
-    before?.stop()
-    show(standing)
-    replay(run, on, {
-      from,
-      to,
-      count: show,
-      done: () => {
-        stage.dataset.played = ''
-        stage.dispatchEvent(new Event('played'))
-      },
-    })
+    time = from
+    show()
+    play(from, to, Math.max(0, run.events.at(-1)!.t_ms + TAIL_MS - to), played)
   })
-  return start
+
+  paint(time, 0)
+  return {
+    own: () => time,
+    start() {
+      // Before the press the count runs as it ran before the crash. Someone who wants no motion sees it standing.
+      if (still) {
+        time = from
+        show()
+      } else play(lead, from, 0)
+      button.disabled = false
+    },
+    scrub(t, ahead = 0) {
+      held = t !== null
+      if (t === null) show()
+      else paint(t, ahead)
+    },
+    finish() {
+      if ('pressed' in stage.dataset && !('played' in stage.dataset)) played()
+    },
+    aim(part) {
+      Object.assign(camera, part)
+      room.style.setProperty('--seen', `${camera.look.toFixed(3)}deg`)
+      room.style.setProperty('--turn', `${camera.turn.toFixed(3)}deg`)
+      room.style.setProperty('--near', `${camera.near.toFixed(1)}px`)
+      floor.paint(lit, camera)
+    },
+    light,
+    measure() {
+      floor.measure()
+      camera.look = parseFloat(getComputedStyle(world).getPropertyValue('--look'))
+      floor.paint(lit, camera)
+    },
+  }
 }

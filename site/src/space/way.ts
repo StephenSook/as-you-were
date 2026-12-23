@@ -19,8 +19,8 @@ const TAIL = 460
 
 const px = (n: number): string => `${Math.round(n * 10) / 10}px`
 
-export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTMLElement, size: { beam: number; wide: number; unit: number }): Way {
-  const { beam, wide, unit } = size
+export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTMLElement, size: { beam: number; unit: number }): Way {
+  const { beam, unit } = size
   const items = [...road.querySelectorAll<HTMLElement>('.events > li')]
   const lanes = [...stage.querySelectorAll<HTMLElement>('.server')]
   const height = stage.offsetHeight
@@ -86,8 +86,8 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   marks.append(answers)
 
   marks.style.setProperty('--every', px(100 * perMs))
-  for (const x of [middle - wide / 2 - 26, middle + wide / 2 + 12]) mark('ticks', x, top, 14, end - top)
-  road.style.setProperty('--shoulder', px(wide / 2))
+  for (const x of [middle - beam / 2 - 26, middle + beam / 2 + 12]) mark('ticks', x, top, 14, end - top)
+  road.style.setProperty('--shoulder', px(beam / 2))
 
   return { top, end: Math.max(...stops, end) + TAIL, stops }
 }

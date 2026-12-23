@@ -7,12 +7,6 @@
   initial-value: 13px;
 }
 
-@property --back {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 130px;
-}
-
 :root {
   /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
   --stage-h: max(100svh, 560px);
@@ -20,12 +14,11 @@
   /* The height of the band that says "sample". */
   --band: 0px;
 
-  /* The camera looks down by the angle that is missing to the tilt: the page that tips back becomes the ground of the servers. */
+  /* How far the camera looks down on the floor, and the angle to which the page tips back until it is that floor. */
+  --look: var(--time-look);
   --tilt: var(--time-tilt);
-  --look: calc(90deg - var(--tilt));
   /* The camera stands as far away as the scene is large, so every screen sees the same picture. */
   --lens: calc(var(--u) * 130);
-  --back: calc(var(--u) * 10);
   /* The line where the servers stand, from the top of the stage. The camera looks at it. */
   --spare: max(0px, var(--stage-h) - var(--band) - 230px - 46 * var(--u));
   --ground-y: calc(var(--stage-h) - var(--front) - var(--foot) - 0.5 * var(--spare));
@@ -63,9 +56,9 @@
   }
 
   :root {
+    --look: var(--time-look-phone);
     --tilt: var(--time-tilt-phone);
     --lens: 1100px;
-    --back: 300px;
     --u: 1vw;
     --pitch-u: 27.3;
     --w: calc(var(--u) * 19.6);
@@ -110,73 +103,34 @@
   background: var(--teal);
   color: var(--ink);
   text-align: center;
-  transition: color calc(var(--time-ground) * 0.4) linear calc(var(--time-ground) * 0.2);
 }
 
-.stage[data-ground='silent'] {
-  background: var(--deep);
+/* At once with the light: a word that takes its time would sink into the ground for a moment. */
+[data-ground='silent'] .stage {
   color: var(--frost);
-  /* At once with the dark, or the count would sink into it for a moment. */
-  transition: color 70ms linear;
 }
 
-/* With scripts the ground is a sheet of its own behind the stage, because it is what tips back. */
-.ground {
+/* With scripts the light lies on a sheet of its own behind the stage, and light.ts paints it. In full light the sheet is
+   empty and this ground is seen. */
+.light {
   display: none;
+}
+
+.js .world {
+  background: var(--teal);
 }
 
 .js .stage {
   background: none;
 }
 
-.js .ground {
+.js .light {
   position: absolute;
-  inset: 0 0 auto;
+  top: 0;
+  left: 0;
+  width: 100%;
   height: var(--stage-h);
   display: block;
-  overflow: hidden;
-}
-
-/* The part of the ground that belongs to the stage: dark, and lit while the work runs. */
-.here {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 100%;
-  overflow: hidden;
-  background: var(--deep);
-}
-
-.lit,
-.flood {
-  position: absolute;
-  background: var(--teal);
-}
-
-.lit {
-  inset: 0;
-  /* The flood has covered the ground when this one takes over. */
-  transition: opacity 0s linear var(--time-ground);
-}
-
-.here[data-ground='silent'] .lit {
-  opacity: 0;
-  transition: opacity calc(var(--time-ground) * 0.6) var(--ease-ground);
-}
-
-/* The light runs out of the memory over the ground. A small disc made large: its edge is soft, as light is. */
-.flood {
-  left: calc(50% + var(--at) * var(--pitch) - 400px);
-  top: calc(var(--ground-y) - 400px);
-  width: 800px;
-  height: 800px;
-  border-radius: 50%;
-  transform: scale(var(--reach, 4.4));
-  transition: transform var(--time-ground) cubic-bezier(0.5, 0, 0.6, 1);
-}
-
-.here[data-ground='silent'] .flood {
-  transform: scale(0);
-  transition: none;
 }
 
 /* Shown on every page that was built from the made-up sample folder. */

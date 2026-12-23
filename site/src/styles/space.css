@@ -1,9 +1,5 @@
 /* The page in space: only with scripts, and only for someone who wants motion. tilt.ts sets the class "space".
-   Ground, marks and sheet are three layers of one plane. They get the same move, and the ground is always under the rest. */
-.space {
-  background: var(--ink);
-}
-
+   Marks and sheet are two layers of one plane. They get the same move, and the light lies under both. */
 .space body {
   position: relative;
 }
@@ -11,13 +7,10 @@
 .space .world {
   --flat: 1;
   --tipped: 0;
-  --night: 0;
   --late: 0;
-  --away: 0;
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: var(--ink);
 }
 
 .space main,
@@ -42,58 +35,13 @@
   perspective: none;
 }
 
-/* Count and beam stand before the night now, so they take the colours that they have in the dark. */
-.tipped .number {
-  color: color-mix(in oklab, currentColor, var(--frost) calc(var(--night) * 100%));
-}
-
-.tipped .beam .front {
-  background: color-mix(in oklab, var(--ink), var(--server) calc(var(--night) * 100%));
-}
-
-.tipped .beam .top {
-  background: color-mix(in oklab, var(--server), var(--line) calc(var(--night) * 60%));
-}
-
-.tipped .stage > :is(.name, h1, .act, .label) {
+/* What the servers say stands beside the road now, large enough to be read. */
+.tipped :is(.stage > :is(.name, h1, .act, .label), .word, .panic) {
   opacity: var(--flat);
 }
 
 /* The button that has faded cannot be pressed by a click on the road. */
 .away .act {
-  pointer-events: none;
-}
-
-.space .ground {
-  overflow: visible;
-  background: var(--teal);
-  transform-origin: 50% var(--line);
-}
-
-.space .here {
-  height: var(--stage-end);
-}
-
-/* The part of the run long before the crash lies in the night. */
-.space .here::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 var(--stage-h);
-  background: linear-gradient(to top, transparent, var(--ink) min(100%, 90 * var(--u) + 20svh));
-}
-
-.space .flood {
-  top: calc(var(--line) - 400px);
-}
-
-/* The far end of the road goes into the night. */
-.space .world::after {
-  content: '';
-  position: absolute;
-  inset: var(--band) 0 auto;
-  height: 20%;
-  background: linear-gradient(var(--ink) 14%, transparent);
-  opacity: var(--away);
   pointer-events: none;
 }
 

@@ -77,6 +77,42 @@ test('while a server is down its memory bar stays lit and still', async ({ page 
   expect(looks.filter((look) => look.opacity !== '1' || look.moving !== 0 || !look.same)).toEqual([])
 })
 
+// The colour of the floor at places of the screen, as the light sheet and the ground behind it give it.
+const floor = (page: Page, places: [number, number][]) =>
+  page.evaluate((places) => {
+    const sheet = document.querySelector<HTMLCanvasElement>('.light')!
+    const pen = sheet.getContext('2d')!
+    const ground = getComputedStyle(document.querySelector('.world')!).backgroundColor
+    const share = sheet.width / sheet.offsetWidth
+    return places.map(([x, y]) => {
+      const [r, g, b, a] = pen.getImageData(Math.round(x * share), Math.round(y * share), 1, 1).data
+      return a === 0 ? ground : `rgb(${r}, ${g}, ${b})`
+    })
+  }, places)
+
+test('at the crash the light of the page goes into the memory, and it comes out again', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  const [teal, deep] = await page.evaluate(() => {
+    const probe = document.createElement('i')
+    document.body.append(probe)
+    return ['--teal', '--deep'].map((name) => {
+      probe.style.color = `var(${name})`
+      return getComputedStyle(probe).color
+    })
+  })
+  const bar = (await page.locator('.server[data-server="1"] > .bar').boundingBox())!
+  // The four corners of the screen, and the floor beside the foot of the first memory.
+  const corners: [number, number][] = [[3, 90], [1436, 90], [3, 895], [1436, 895]]
+  const foot: [number, number] = [bar.x - 60, bar.y + bar.height - 12]
+  expect(await floor(page, [...corners, foot])).toEqual([teal, teal, teal, teal, teal])
+  await page.locator('.crash').click()
+  await page.waitForTimeout(700)
+  expect(await floor(page, [...corners, foot])).toEqual([deep, deep, deep, deep, teal])
+  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+  expect(await floor(page, [...corners, foot])).toEqual([teal, teal, teal, teal, teal])
+})
+
 test('a run with one server draws one server and never says "all"', async ({ page, run }) => {
   const data = run('sample-one')
   expect(data.servers).toBe(1)

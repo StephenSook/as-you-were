@@ -46,6 +46,26 @@ test('the stage is flat at the top, tipped back by the token angle after two scr
   expect(Math.abs((await tipped(page))!)).toBeLessThan(0.5)
 })
 
+test('the scene does not go away with the page: count and servers stay in the upper part of the screen', async ({ page }) => {
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    await page.goto('/')
+    await expect(page.locator('.crash')).toBeEnabled()
+    const places: string[] = []
+    for (const screens of [1.2, 2, 3]) {
+      await scrollTo(page, screens)
+      const count = (await page.locator('.count').boundingBox())!
+      const feet = (await page.locator('.server > .bar').first().boundingBox())!
+      expect(count.y).toBeGreaterThan(0)
+      expect(feet.y + feet.height).toBeLessThan(size.height * 0.6)
+      expect(feet.height).toBeGreaterThan(60)
+      places.push([count.y, feet.x, feet.y].map((n) => Math.round(n)).join(' '))
+    }
+    // It stands: the road moves under it.
+    expect(new Set(places).size).toBe(1)
+  }
+})
+
 test('on a phone the angle is the smaller one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')

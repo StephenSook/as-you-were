@@ -1,7 +1,9 @@
 // The camera of the page. At the top the page is a flat screen. With the scroll it tips back over the line on which the servers
-// stand, until it is the ground under them. The servers stay standing. Then the scroll drives along the run.
+// stand, until it is the ground under them. The servers stay standing, at the far end, and the camera steps back to see
+// them and the ground before them. Then the scroll drives the ground along under them.
 // The scroll is the browser's own. This file only follows it, and finishes a move that was left half way.
 import type { Run } from '../data/run.ts'
+import type { Scene } from '../stage/stage.ts'
 import { lay, type Way } from './way.ts'
 
 const REST_MS = 110
@@ -18,10 +20,11 @@ const clamp = (n: number): number => Math.min(1, Math.max(0, n))
 const inMs = (time: string): number => parseFloat(time) * (/\dms/.test(time) ? 1 : 1000)
 const smooth = (n: number): number => n * n * (3 - 2 * n)
 
-export function space(run: Run): void {
+const rad = (degrees: number): number => (degrees * Math.PI) / 180
+
+export function space(run: Run, scene: Scene): void {
   const root = document.documentElement
   const world = document.querySelector<HTMLElement>('.world')!
-  const ground = document.querySelector<HTMLElement>('.ground')!
   const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
   const stage = document.querySelector<HTMLElement>('.stage')!
   const room = stage.querySelector<HTMLElement>('.room')!
@@ -34,16 +37,20 @@ export function space(run: Run): void {
   const marks = document.createElement('div')
   marks.className = 'marks'
   marks.setAttribute('aria-hidden', 'true')
-  ground.after(marks)
+  sheet.before(marks)
 
   let way: Way
   let screen = 0
   let line = 0
   let tilt = 0
   let lag = 0
-  // How far the camera steps back while the page tips.
+  // How far the camera looks down, at the top of the page and when the page is the ground.
+  let looks: [number, number] = [0, 0]
+  // How far it steps back while the page tips, and how far the picture moves up the screen.
   let back = 0
-  let narrow = 1
+  let lift = 0
+  // How far before the servers the ground lies that is read, a little over the lower edge of the screen.
+  let eye = 0
   let shown = -1
   let at = window.scrollY
   let yaw = 0
@@ -62,28 +69,37 @@ export function space(run: Run): void {
     return ((in1 * in1) / (2 * span) + Math.max(0, y - to())) * SPEED
   }
   const scrollFor = (ground: number): number => to() + Math.max(0, ground / SPEED - (to() - from()) / 2)
-  // An event is read a little in front of the line of the servers.
-  const place = (i: number): number => scrollFor(way.stops[i]! - line + 40)
+  // The place of the scroll at which an event has just been read to its end.
+  const place = (i: number): number => scrollFor(way.stops[i]! - line - eye)
 
   function measure(): void {
     root.classList.add('space')
+    scene.measure()
     const css = getComputedStyle(root)
+    const degrees = (name: string): number => parseFloat(css.getPropertyValue(name))
     screen = innerHeight
     line = room.offsetTop
-    tilt = parseFloat(css.getPropertyValue('--tilt'))
+    tilt = degrees('--tilt')
+    looks = [degrees('--look'), 90 - tilt]
     lag = inMs(css.getPropertyValue('--time-lag'))
-    back = parseFloat(css.getPropertyValue('--back'))
     const unit = parseFloat(css.getPropertyValue('--u'))
-    // The road is as wide as the beam and a shoulder on each side. A phone gives it the whole width.
-    const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
-    const wide = innerWidth <= 640 ? stage.offsetWidth : Math.min(stage.offsetWidth, beam * 1.09)
-    narrow = wide / stage.offsetWidth
-    way = lay(run, road, marks, stage, { beam, wide, unit })
-    ground.style.top = `${way.top}px`
-    ground.style.height = `${way.end - way.top}px`
-    ground.style.setProperty('--stage-end', `${stage.offsetHeight - way.top}px`)
-    ground.style.setProperty('--line', `${line - way.top}px`)
-    const length = Math.max(scrollFor(way.stops.at(-1)! - line + 40), to())
+    const lens = parseFloat(getComputedStyle(world).perspective)
+    const high = (name: string): number => stage.querySelector<HTMLElement>(name)!.offsetHeight
+
+    // The scene goes into the upper part of the screen, from the feet of the servers to the top of the count.
+    const phone = innerWidth <= 640
+    const top = parseFloat(css.getPropertyValue('--band')) + (phone ? 14 : 24)
+    const foot = screen * (phone ? 0.42 : 0.44)
+    const tall = high('.server') + high('.beam') + high('.number')
+    const [sin, cos] = [Math.sin(rad(looks[1])), Math.cos(rad(looks[1]))]
+    const away = Math.max(lens / 0.86, (tall * cos * lens) / (foot - top) + tall * sin)
+    back = away - lens
+    lift = foot - line
+    const below = screen - (phone ? 84 : 48) - foot
+    eye = (below * away) / (lens * sin + below * cos)
+
+    way = lay(run, road, marks, stage, { beam: stage.querySelector<HTMLElement>('.beam')!.offsetWidth, unit })
+    const length = Math.max(scrollFor(way.stops.at(-1)! - line - eye), to())
     document.body.style.height = `${Math.ceil(length + screen)}px`
     shown = -1
     wake()
@@ -92,20 +108,20 @@ export function space(run: Run): void {
   function draw(): void {
     const p = clamp((at - from()) / (to() - from()))
     const s = smooth(p)
-    const move = `translateZ(${(-back * s).toFixed(2)}px) rotateX(${(tilt * s).toFixed(3)}deg) translateY(${(-gone(at)).toFixed(2)}px)`
+    const angle = tilt * s
+    const drive = gone(at)
     root.classList.toggle('tipped', p > 0)
     root.classList.toggle('away', p > 0.3)
+    const move = `translate3d(0, ${(lift * s).toFixed(2)}px, ${(-back * s).toFixed(2)}px) rotateX(${angle.toFixed(3)}deg) translateY(${(-drive).toFixed(2)}px)`
     sheet.style.transform = p > 0 ? move : ''
     marks.style.transform = move
-    ground.style.transform = p > 0 ? `${move} scaleX(${(1 - (1 - narrow) * s).toFixed(4)})` : ''
-    room.style.setProperty('--tip', `${(tilt * s).toFixed(3)}deg`)
-    room.style.setProperty('--yaw', `${(yaw * (1 - s)).toFixed(3)}deg`)
+    world.style.perspectiveOrigin = p > 0 ? `50% ${(line + lift * s).toFixed(2)}px` : ''
+    room.style.setProperty('--tip', `${angle.toFixed(3)}deg`)
+    room.style.setProperty('--gone', `${drive.toFixed(2)}px`)
+    scene.aim({ look: looks[0] + (looks[1] - looks[0]) * s, back: back * s, lift: lift * s, turn: yaw * (1 - s) })
     world.style.setProperty('--tipped', s.toFixed(3))
     world.style.setProperty('--flat', clamp(1 - p * 3.2).toFixed(3))
-    // The count turns white when the night is behind it. A phone's road is no wider than the count, so there it is sooner.
-    world.style.setProperty('--night', clamp((s - (narrow < 1 ? 0.5 : 0.12)) * 3).toFixed(3))
     world.style.setProperty('--late', clamp(s * 2.4 - 1.4).toFixed(3))
-    world.style.setProperty('--away', clamp((gone(at) - gone(to())) / 260).toFixed(3))
     const reading = targets.findLastIndex((i) => i >= 0 && at >= place(i) - 60)
     if (reading !== shown) {
       links.forEach((link, i) => (i === reading ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')))
@@ -120,8 +136,8 @@ export function space(run: Run): void {
     // After the run the page lifts once, a little, to show that there is a road under it.
     const since = hint ? (now - hint) / HINT_MS : 1
     if (since >= 1) hint = 0
-    const lift = since > 0 && since < 1 ? (from() + 0.17 * (to() - from())) * Math.sin(Math.PI * since) ** 2 : 0
-    const goal = Math.max(window.scrollY, lift)
+    const raise = since > 0 && since < 1 ? (from() + 0.17 * (to() - from())) * Math.sin(Math.PI * since) ** 2 : 0
+    const goal = Math.max(window.scrollY, raise)
     const step = 1 - Math.exp(-dt / lag)
     at += (goal - at) * step
     if (Math.abs(goal - at) < 0.3) at = goal

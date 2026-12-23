@@ -2,6 +2,7 @@
 // for each word of the name. Then the count lands on the memory, and that blow lets the light out over the ground.
 // It ends in exactly the stage that the style sheets draw: every value it set is taken away again.
 import gsap from 'gsap'
+import type { Scene } from './stage/stage.ts'
 
 declare global {
   interface Window {
@@ -18,7 +19,7 @@ const FONT_MS = 450
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, Math.max(0, ms)))
 
-export async function enter(stage: HTMLElement): Promise<void> {
+export async function enter(stage: HTMLElement, scene: Scene): Promise<void> {
   const root = document.documentElement
   const { since } = window.entrance
   const playing = (): boolean => root.dataset.loader === 'playing' && root.dataset.entrance === 'full'
@@ -29,14 +30,16 @@ export async function enter(stage: HTMLElement): Promise<void> {
 
   await new Promise<void>((done) => {
     const own = new Map([...document.querySelectorAll<HTMLElement>('.world [style]')].map((el) => [el, el.style.cssText]))
-    const line = build(stage)
+    const line = build(stage, scene)
     const hands = new AbortController()
     const end = (): void => {
       // The stage stands as it is before its parts may move by themselves again.
       root.dataset.entrance = 'still'
       for (const part of line.getChildren())
-        for (const el of (part as gsap.core.Tween).targets<HTMLElement>()) el.style.cssText = own.get(el) ?? ''
+        for (const el of (part as gsap.core.Tween).targets<HTMLElement>()) if (el instanceof Element) el.style.cssText = own.get(el) ?? ''
       line.kill()
+      scene.aim({ turn: 0, near: 0 })
+      scene.light(1)
       hands.abort()
       void stage.offsetWidth
       root.dataset.loader = 'done'
@@ -58,15 +61,13 @@ export async function enter(stage: HTMLElement): Promise<void> {
   })
 }
 
-function build(stage: HTMLElement): gsap.core.Timeline {
+function build(stage: HTMLElement, scene: Scene): gsap.core.Timeline {
   const all = <T extends HTMLElement>(name: string): T[] => [...stage.querySelectorAll<T>(name)]
   const view = stage.querySelector<HTMLElement>('.view')!
-  const room = stage.querySelector<HTMLElement>('.room')!
   const servers = all('.server')
   const words = all('.name span')
   const height = stage.offsetHeight
-  room.style.setProperty('--turn', '0deg')
-  room.style.setProperty('--near', '0px')
+  scene.aim({ turn: 0, near: 0 })
 
   // Where the name stands while it is large: each word over its own server, or the whole name over the one beam.
   const beam = stage.querySelector<HTMLElement>('.beam .front')!.getBoundingClientRect()
@@ -88,7 +89,10 @@ function build(stage: HTMLElement): gsap.core.Timeline {
   const blow = (n: number): number => FALL + 0.05 + n * BEAT
 
   // The camera comes from near and from the side.
-  line.fromTo(room, { '--turn': '-26deg', '--near': '380px' }, { '--turn': '0deg', '--near': '0px', duration: 0.86, ease: 'power3.out' }, 0)
+  const eye = { turn: -26, near: 380 }
+  scene.aim(eye)
+  scene.light(0)
+  line.to(eye, { turn: 0, near: 0, duration: 0.86, ease: 'power3.out', onUpdate: () => scene.aim(eye) }, 0)
 
   servers.forEach((server, i) => {
     const slab = server.querySelectorAll('.first, .second')
@@ -113,11 +117,9 @@ function build(stage: HTMLElement): gsap.core.Timeline {
   line.fromTo(view, { y: height * 0.014 }, { y: 0, duration: 0.2, ease: 'elastic.out(1, 0.5)', immediateRender: false }, LAND)
 
   // The blow lets the light out of the memory.
-  const floods = document.querySelectorAll('.here .flood')
-  line.fromTo(floods, { scale: 0 }, { scale: 4.4, duration: 0.4, ease: 'power1.in' }, LAND)
+  const sky = { light: 0 }
+  line.to(sky, { light: 1, duration: 0.42, ease: 'power1.in', onUpdate: () => scene.light(sky.light) }, LAND)
   line.set(stage, { color: 'var(--ink)' }, LAND + 0.27)
-  line.to(all('.halo, .pool'), { opacity: 0, duration: 0.24, ease: 'none' }, LAND + 0.08)
-  line.to(all('.shade'), { opacity: 1, duration: 0.24, ease: 'none' }, LAND + 0.16)
   line.to(all('.word'), { opacity: 1, duration: 0.12, ease: 'none' }, LAND + 0.02)
   line.fromTo('.stage h1', { y: -46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, LAND + 0.24)
   line.fromTo('.stage .act', { y: 120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: 'back.out(1.5)' }, LAND + 0.18)

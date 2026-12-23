@@ -6,6 +6,10 @@
 }
 
 [data-loader='playing'][data-entrance='full'] {
+  & .world {
+    background: var(--deep);
+  }
+
   & .stage {
     color: var(--frost);
   }
@@ -16,7 +20,6 @@
     --near: 380px;
   }
 
-  & .lit,
   & .shade,
   & .word,
   & .load,
@@ -29,14 +32,6 @@
     opacity: 0;
   }
 
-  & .halo,
-  & .pool {
-    opacity: 1;
-  }
-
-  & .flood {
-    transform: scale(0);
-  }
 }
 
 .name span {

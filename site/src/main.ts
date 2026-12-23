@@ -49,10 +49,10 @@ async function open(): Promise<void> {
     if (road) road.outerHTML = roadHtml(run, road.dataset.repo!)
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
-  const start = mount(stage, run)
-  if (roomy()) space(run)
-  await enter(stage)
-  start()
+  const scene = mount(stage, run)
+  if (roomy()) space(run, scene)
+  await enter(stage, scene)
+  scene.start()
 }
 
 void open()
