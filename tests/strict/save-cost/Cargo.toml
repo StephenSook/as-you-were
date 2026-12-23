@@ -1,0 +1,17 @@
+# Stands beside virtax's workspace and uses its parts as they are: nothing of virtax is changed for this measurement.
+[package]
+name = "save-cost"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
+virtax-host-module = { path = "../../../virtax/worker/kernel" }
+virtax-machine = { path = "../../../virtax/machine" }
+virtax-program = { package = "virtax-guest-program", path = "../../../virtax/guest/program" }
+virtax-vmm = { path = "../../../virtax/worker/vmm" }
