@@ -80,8 +80,15 @@ struct Place {
     root: tempfile::TempDir,
 }
 
-const KEEPS: [&str; 1] = ["VIRTAX_KEEP_STORAGE"];
-const TAKES_OVER: [&str; 2] = ["VIRTAX_KEEP_STORAGE", "VIRTAX_STORAGE_TAKES_OVER"];
+/// The folder of a test is on a drive, which is right as long as its Linux
+/// does not crash.
+const ON_A_DRIVE: &str = "VIRTAX_TEST_KEEP_ON_A_DRIVE";
+const KEEPS: [&str; 2] = ["VIRTAX_KEEP_STORAGE", ON_A_DRIVE];
+const TAKES_OVER: [&str; 3] = [
+    "VIRTAX_KEEP_STORAGE",
+    "VIRTAX_STORAGE_TAKES_OVER",
+    ON_A_DRIVE,
+];
 
 impl Place {
     /// With the time a stop has for its push set to a minute.
@@ -226,6 +233,20 @@ async fn a_storage_server_takes_over_from_the_one_of_the_comeback_with_writes_op
     assert!(writes(&machine, 500).await >= 500);
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
     assert!(unit.runs());
+}
+
+/// What is stored to a mapped file on a drive is lost with the page cache. The
+/// server that is there goes on: the other ends before it stops that one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_on_a_drive_is_not_taken_for_one_that_outlives_a_crash() {
+    let (place, run) = (Place::new(), Place::run());
+    let (mut raised, machine) = place.after_a_crash(&run).await;
+    let set = ["VIRTAX_KEEP_STORAGE", "VIRTAX_STORAGE_TAKES_OVER"];
+    let why = place.starts(&run, &set, Stdio::piped()).refused().await;
+    assert!(why.contains("dax=always"), "{why}");
+    assert!(raised.runs());
+    machine.one(WRITE, 7, 2);
+    assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
 /// Whoever starts another one, with a folder that is kept or without, by hand

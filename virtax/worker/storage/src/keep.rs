@@ -8,7 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Write as _};
-use std::os::unix::fs::DirBuilderExt as _;
+use std::os::fd::AsRawFd as _;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -476,6 +477,61 @@ fn free(dir: &Path) -> io::Result<u64> {
     Ok(of.blocks_available() * of.fragment_size())
 }
 
+/// Whether files in `root` are memory itself (DAX): what is stored to a
+/// mapped page of them is there after a crash. On a drive it is in the page
+/// cache of the Linux that crashed.
+fn is_memory(root: &Path) -> io::Result<bool> {
+    let file = match File::options()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_TMPFILE)
+        .open(root)
+    {
+        Err(error) if error.raw_os_error() == Some(libc::EOPNOTSUPP) => return Ok(false),
+        file => file?,
+    };
+    // SAFETY: zeroes are a valid value of this plain structure.
+    let mut about: libc::statx = unsafe { std::mem::zeroed() };
+    // SAFETY: an open file, an ended empty name, and room for the answer.
+    let done = unsafe {
+        libc::statx(
+            file.as_raw_fd(),
+            c"".as_ptr(),
+            libc::AT_EMPTY_PATH,
+            0,
+            &mut about,
+        )
+    };
+    match done {
+        0 => Ok(about.stx_attributes & libc::STATX_ATTR_DAX as u64 != 0),
+        _ => Err(io::Error::last_os_error()),
+    }
+}
+
+/// An error unless disks can be kept through a crash in the folder `root`.
+pub fn fit(root: &Path) -> io::Result<()> {
+    if !root.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "{} is not there: it is where this server keeps what a crash of its Linux must not lose; mount it and make the directory, or run without VIRTAX_KEEP_STORAGE",
+                root.display()
+            ),
+        ));
+    }
+    #[cfg(feature = "testing")]
+    if std::env::var_os("VIRTAX_TEST_KEEP_ON_A_DRIVE").is_some() {
+        return Ok(());
+    }
+    match is_memory(root)? {
+        true => Ok(()),
+        false => Err(io::Error::other(format!(
+            "{} is not on memory that a crash of this server's Linux leaves as it is: it takes a file system mounted there with dax=always",
+            root.display()
+        ))),
+    }
+}
+
 /// The id the kernel gave this boot.
 pub fn boot_id() -> io::Result<String> {
     line(Path::new("/proc/sys/kernel/random/boot_id"))?.ok_or(io::ErrorKind::NotFound.into())
@@ -485,15 +541,6 @@ impl Keep {
     /// Opens the folder `root` in the Linux of boot `now`. What a Linux that
     /// did not crash into this one left is put aside, not used.
     pub fn open(root: &Path, permission: &Path, node: &str, now: &str) -> io::Result<Self> {
-        if !root.is_dir() {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                format!(
-                    "{} is not there: it is where this server keeps what a crash of its Linux must not lose; mount it and make the directory, or run without VIRTAX_KEEP_STORAGE",
-                    root.display()
-                ),
-            ));
-        }
         let kept = line(&root.join(LIFE))?;
         let crashed = line(permission)?;
         let ours = kept
