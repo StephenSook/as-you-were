@@ -1,0 +1,116 @@
+/* The run as a plain list. This is the whole road for someone without scripts or without motion. */
+.road {
+  padding: var(--s-64) var(--s-24) var(--s-96);
+  background: var(--deep);
+  color: var(--frost);
+}
+
+.road > * {
+  max-width: 72ch;
+  margin-inline: auto;
+}
+
+.road h2 {
+  margin-block: 0 var(--s-24);
+  font-family: var(--type-display);
+  font-weight: var(--type-headline-weight);
+  font-stretch: var(--type-headline-width);
+  font-size: clamp(28px, 3vw, 44px);
+  line-height: 1.1;
+}
+
+.rail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-8) var(--s-24);
+  margin-bottom: var(--s-32);
+}
+
+.rail a {
+  display: inline-block;
+  padding-block: var(--s-12);
+  font: var(--type-label) var(--type-text);
+}
+
+.rail .t,
+.events .t {
+  font-variant-numeric: tabular-nums;
+}
+
+.rail .t {
+  color: var(--soft);
+}
+
+/* The ruler belongs to the tilted road. On the plain page the rail already shows the same times. */
+.ruler {
+  display: none;
+}
+
+.events > li {
+  display: grid;
+  grid-template-columns: 9ch 1fr;
+  gap: var(--s-4) var(--s-16);
+  padding-block: var(--s-16);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: var(--s-24);
+}
+
+.events .t {
+  grid-row: span 3;
+  font-family: var(--type-display);
+  font-weight: 800;
+  font-stretch: 72%;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.events .who {
+  color: var(--soft);
+  font: var(--type-label) var(--type-text);
+}
+
+.events .what {
+  font: var(--type-body) var(--type-text);
+}
+
+.events .kind,
+.events .at-count {
+  margin-left: var(--s-8);
+  color: var(--soft);
+  font: var(--type-label) var(--type-text);
+}
+
+.events code,
+.events a {
+  grid-column: 2;
+  font: var(--type-log) var(--type-mono);
+  overflow-wrap: anywhere;
+}
+
+.events a {
+  color: var(--soft);
+}
+
+.road :focus-visible {
+  outline-color: var(--frost);
+  box-shadow: 0 0 0 6px var(--ink);
+}
+
+@media (max-width: 480px) {
+  .road {
+    padding-inline: var(--s-16);
+  }
+
+  .events > li {
+    grid-template-columns: 1fr;
+  }
+
+  .events .t {
+    grid-row: auto;
+  }
+
+  .events code,
+  .events a {
+    grid-column: 1;
+  }
+}

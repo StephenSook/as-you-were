@@ -26,7 +26,7 @@ async function scrollTo(page: Page, screens: number): Promise<void> {
 // True when no element around the first event of the road is turned in space.
 const plain = (page: Page) =>
   page.evaluate(() => {
-    for (let el: Element | null = document.querySelector('.road li'); el; el = el.parentElement) {
+    for (let el: Element | null = document.querySelector('.road ol.events > li'); el; el = el.parentElement) {
       const m = new DOMMatrixReadOnly(getComputedStyle(el).transform)
       if (!m.is2D) return false
     }
@@ -74,7 +74,7 @@ test('with reduced motion nothing tips: the run is a plain list', async ({ page 
   await scrollTo(page, 2)
   expect(Math.abs((await tipped(page)) ?? 0)).toBeLessThan(0.5)
   expect(await plain(page)).toBe(true)
-  await expect(page.locator('.road li').first()).toBeVisible()
+  await expect(page.locator('.road ol.events > li').first()).toBeVisible()
 })
 
 test('without scripts nothing tips either, and every event can be read', async ({ browser, baseURL, run }) => {
@@ -82,7 +82,7 @@ test('without scripts nothing tips either, and every event can be read', async (
   const page = await context.newPage()
   await page.goto('/')
   expect(await plain(page)).toBe(true)
-  const events = page.locator('.road li')
+  const events = page.locator('.road ol.events > li')
   await expect(events).toHaveCount(run('sample').events.length)
   for (const event of await events.all()) {
     await event.scrollIntoViewIfNeeded()

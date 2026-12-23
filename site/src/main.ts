@@ -1,7 +1,9 @@
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/stage.css'
+import './styles/road.css'
 import { loadRun } from './data/run.ts'
+import { roadHtml } from './road/road.ts'
 import { stageHtml } from './stage/render.ts'
 import { mount } from './stage/stage.ts'
 
@@ -15,6 +17,8 @@ async function open(): Promise<void> {
     const proof = stage.querySelector('.after a') !== null
     stage.outerHTML = stageHtml(run, { proof })
     stage = document.querySelector<HTMLElement>('.stage')!
+    const road = document.querySelector<HTMLElement>('.road')
+    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!)
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
   mount(stage, run)

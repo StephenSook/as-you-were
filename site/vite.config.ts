@@ -2,9 +2,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import type { Run } from './src/data/run.ts'
+import { roadHtml } from './src/road/road.ts'
 import { stageHtml } from './src/stage/render.ts'
 
 const site = import.meta.dirname
+const repository = (JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')) as { repository: string }).repository
 
 // The run that the first page shows: a real one before a sample, then the one with the most servers, then the newest.
 function firstRun(): Run {
@@ -28,6 +30,7 @@ function runPages(): Plugin {
       return html
         .replace('<html lang="en">', run.sample ? '<html lang="en" data-sample>' : '<html lang="en">')
         .replace('<!--stage-->', stageHtml(run, { proof }))
+        .replace('<!--road-->', roadHtml(run, repository))
     },
   }
 }

@@ -72,7 +72,7 @@ function server(n: number): string {
 
 export function stageHtml(run: Run, has: { proof: boolean }): string {
   const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
-  return `<main class="stage" id="stage" data-run="${escape(run.id)}" data-ground="running"${run.sample ? ' data-sample' : ''}>
+  return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-ground="running"${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">As You Were</p>
 <h1>${headline(run.servers)}</h1>
@@ -86,5 +86,5 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1)).join('\n')}
 </div>
 <p class="label">${escape(label(run))}</p>
 <p class="said" role="status" aria-live="polite"></p>
-</main>`
+</section>`
 }

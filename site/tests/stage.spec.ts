@@ -85,7 +85,9 @@ test('a run with one server draws one server and never says "all"', async ({ pag
   await expect(page.locator('h1')).toHaveText('Crash the server. The work goes on.')
   await expect(page.locator('.crash')).toHaveText('Crash it')
   await expect(page.locator('.label')).toContainText('1 virtual server, real time. I crashed it on purpose. Own small program, not virtax.')
-  expect(await page.locator('body').innerText()).not.toMatch(/\ball\b/i)
+  // The words of the page. The log lines of the run below may say what they like.
+  expect(await page.locator('.stage').innerText()).not.toMatch(/\ball\b/i)
+  expect(await page.locator('.road h2, .rail').allInnerTexts()).not.toContainEqual(expect.stringMatching(/\ball\b/i))
 })
 
 test('two fast presses give one replay, and the number never goes back', async ({ page, run }) => {
