@@ -10,7 +10,8 @@ from rounds import record
 def read(root):
     found = {}
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.name == "facts.json" or "early" in path.parts:
+        if (not path.is_file() or path.name == "facts.json" or "early" in path.parts
+                or "superseded" in path.parts):
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             if not line.startswith("FACT "):

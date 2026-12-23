@@ -120,7 +120,7 @@ def test_missing_server_evidence(seeded, field):
 
 
 def test_old_single_connection_is_insufficient():
-    assert judge(RESULTS / "witness-seeded/1-live") == "INCOMPLETE"
+    assert judge(RESULTS / "superseded/witness-seeded/1-live") == "INCOMPLETE"
 
 
 def test_mismatched_challenge(seeded):

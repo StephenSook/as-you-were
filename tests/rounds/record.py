@@ -135,13 +135,7 @@ def pack(source, path, checker):
         raise ValueError("run id")
     meta, = rows(source / "meta.json")
     trial = meta["trial"]
-    provenance = meta.get("provenance")
-    if not provenance:
-        # The archived round has a commit date but no wall clock sample.
-        provenance = json.loads((HERE / "source.json").read_text())
-        if provenance["evidence"].get(meta["event_id"]) != sha256(sums(source)).hexdigest():
-            raise ValueError("unknown archive")
-        provenance.pop("evidence")
+    provenance = meta["provenance"]
     path.mkdir(mode=0o700, parents=True)
     for name, dest in RAW.items():
         p = source / name
@@ -190,7 +184,7 @@ def controls(root, checker):
     cases = json.loads((base / "cases.json").read_text())
     if cases != list(schedule(*catalog(), len(cases)//3)) or len(cases) != len(reports):
         raise ValueError("missing attempts")
-    grouped = {}
+    grouped, commits = {}, set()
     with tempfile.TemporaryDirectory() as d:
         for i, (case, row) in enumerate(zip(cases, reports), 1):
             name = f'{case["round"]}-{case["case"]}'
@@ -200,6 +194,7 @@ def controls(root, checker):
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):
                 raise ValueError("unsupported result " + name)
+            commits.add(json.loads((dest / "meta.json").read_text())["commit"])
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[]))
             group["answers"].append(answer)
             group["lines"].append(i)
@@ -208,11 +203,11 @@ def controls(root, checker):
         totals = Counter(answers)
         n = len(answers)
         group.update(n=n, totals={k: totals[k] for k in OUTCOMES}, ci95=interval(totals["PASS"], n))
+    commit, = commits  # Rounds of two programs are not one series.
     plain = grouped["panic"]
     return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
             n=plain["n"], worst=None, must_fail=True, rig="qemu", cases=grouped,
-            console_scan="archive excerpts only",
-            commit=json.loads((HERE / "source.json").read_text())["commit"], run="run-plain",
+            console_scan="checked", commit=commit, run="run-plain",
             source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
 
 

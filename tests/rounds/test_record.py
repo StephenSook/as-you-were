@@ -5,6 +5,7 @@ import shutil
 
 import pytest
 
+from judge import judge
 import record
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -124,3 +125,24 @@ def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
         e["t_ms"] += 200_000
     (raw / "events.jsonl").write_bytes(b"".join(map(record.line, events)))
     assert record.pack(raw, tmp_path / "run-idle", checker) == "INCOMPLETE"
+
+
+def test_every_counted_verdict_is_ours():
+    """A folder of results says only what the present judge says too, or it is set aside."""
+    results = ROOT / "results"
+    counted = [p.parent for p in sorted(results.rglob("verdict.json"))
+               if "superseded" not in p.relative_to(results).parts]
+    assert counted
+    wrong = [p.relative_to(results).as_posix() for p in counted
+             if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
+    assert not wrong
+
+
+def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(ROOT / "tests")
+    from facts import read
+    fact = 'FACT {"id":"%s","value":1,"unit":"s","n":1,"worst":1,"commit":"c","run":"r"}\n'
+    for name in ("counted", "superseded/old"):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / "log.txt").write_text(fact % name)
+    assert list(read(tmp_path)) == ["counted"]
