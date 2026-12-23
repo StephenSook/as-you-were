@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
 
 
-def test_tamper(tmp_path, checker):
+def test_tamper(played, tmp_path, checker):
     run = tmp_path / "run-live"
-    record.pack(RAW / "1-live", run, checker)
+    record.pack(played / "1-live", run, checker)
     assert record.check(run, checker) == ("PASS", "PASS")
     log = run / "guest.jsonl"
     lines = log.read_bytes().splitlines(keepends=True)
@@ -29,9 +29,9 @@ def test_tamper(tmp_path, checker):
     assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
 
 
-def test_stale_pulse(tmp_path, checker):
+def test_stale_pulse(played, tmp_path, checker):
     run = tmp_path / "run-live"
-    record.pack(RAW / "2-live", run, checker)
+    record.pack(played / "2-live", run, checker)
     for name in ("caller.jsonl", "guest.jsonl", "witness.jsonl"):
         rows = [json.loads(s) for s in (run / name).read_text().splitlines()]
         for row in rows[2:]:
@@ -41,9 +41,9 @@ def test_stale_pulse(tmp_path, checker):
     assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
 
 
-def test_negative(tmp_path, checker):
+def test_negative(played, tmp_path, checker):
     run = tmp_path / "run-plain"
-    record.pack(RAW / "2-panic", run, checker)
+    record.pack(played / "2-panic", run, checker)
     assert record.check(run, checker) == ("FAIL", "FAIL")
     rows = (run / "count.csv").read_text().splitlines()
     assert rows[0] == "t_ms,count" and rows[-1].endswith(",")

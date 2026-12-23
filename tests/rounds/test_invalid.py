@@ -11,10 +11,9 @@ import record
     "app: segfault at a12 ip ab error 46 in libc",
     "Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000008b",
 ])
-def test_invalid(tmp_path, line):
-    base = Path(__file__).resolve().parents[2] / "results/witness-checks"
+def test_invalid(played, tmp_path, line):
     for case in ("1-live", "1-panic"):
-        out = shutil.copytree(base / case, tmp_path / case)
+        out = shutil.copytree(played / case, tmp_path / case)
         with (out / "console-7.log").open("ab") as f:
             f.write(b"\xff" + line.encode() + b"\n")
         assert judge.judge(out) == "INVALID"

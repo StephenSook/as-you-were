@@ -1,4 +1,4 @@
-"""Replay real control records and change one fact at a time."""
+"""Take whole rounds and change one fact at a time."""
 import json
 from pathlib import Path
 import shutil
@@ -8,7 +8,7 @@ import pytest
 from judge import judge
 from faults import catalog, schedule, verify_barriers
 
-RAW = Path(__file__).resolve().parents[2] / "results/witness-duplex"
+RESULTS = Path(__file__).resolve().parents[2] / "results"
 
 
 def change(path, name, mutate):
@@ -19,14 +19,14 @@ def change(path, name, mutate):
 
 
 @pytest.fixture
-def good(tmp_path):
-    return shutil.copytree(RAW / "1-live", tmp_path / "good")
+def good(played, tmp_path):
+    return shutil.copytree(played / "2-live", tmp_path / "good")
 
 
-def test_verdict(good, tmp_path):
+def test_verdict(good, played, tmp_path):
     assert judge(good) == "PASS"
-    assert judge(RAW / "2-live") == "PASS"
-    assert judge(RAW / "1-restart") == "FAIL"
+    assert judge(played / "1-live") == "PASS"
+    assert judge(played / "1-restart") == "FAIL"
     assert judge(tmp_path / "empty") == "INCOMPLETE"
     (good / "guest.jsonl").unlink()
     assert judge(good) == "INCOMPLETE"
@@ -93,8 +93,8 @@ def test_barriers_and_order():
 
 
 @pytest.fixture
-def seeded(tmp_path):
-    return shutil.copytree(RAW.with_name("witness-checks"), tmp_path / "seeded")
+def seeded(played, tmp_path):
+    return shutil.copytree(played, tmp_path / "seeded")
 
 
 def test_stale_console(seeded):
@@ -120,7 +120,7 @@ def test_missing_server_evidence(seeded, field):
 
 
 def test_old_single_connection_is_insufficient():
-    assert judge(RAW.with_name("witness-seeded") / "1-live") == "INCOMPLETE"
+    assert judge(RESULTS / "witness-seeded/1-live") == "INCOMPLETE"
 
 
 def test_mismatched_challenge(seeded):
@@ -146,9 +146,9 @@ def test_new_build(good):
     assert judge(good) != "PASS"
 
 
-def test_panic_hit_is_independent_of_stream_timeout(tmp_path):
+def test_panic_hit_is_independent_of_stream_timeout(seeded):
     from run import observed
-    path = shutil.copytree(RAW.with_name("witness-checks") / "2-panic", tmp_path / "timeout")
+    path = seeded / "2-panic"
     trial = json.loads((path / "meta.json").read_text())["trial"]
     assert judge(path) == "FAIL"
     assert observed(path, trial)
@@ -264,7 +264,7 @@ def test_unverified_panic(seeded, field):
 
 def test_replay_all_controls():
     from run import observed
-    root = RAW.with_name("witness-checks")
+    root = RESULTS / "witness-checks"
     trials = json.loads((root / "cases.json").read_text())
     reports = [json.loads(line) for line in (root / "rounds.jsonl").read_text().splitlines()]
     assert trials == list(schedule(*catalog(), 4))

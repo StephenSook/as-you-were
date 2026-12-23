@@ -65,6 +65,12 @@ def play(folder, count, *cases, recovery=None, **kind):
 
 
 @pytest.fixture(scope="session")
+def played(tmp_path_factory):
+    """Two rounds of each case as plain virtax answers them, in the form that is written today."""
+    return play(tmp_path_factory.mktemp("played"), 2, "live", "restart", "panic", new=True)
+
+
+@pytest.fixture(scope="session")
 def silence(tmp_path_factory):
     """A server that comes back without its guest."""
     return play(tmp_path_factory.mktemp("silence"), 1, "panic", recovery=2) / "1-panic"
