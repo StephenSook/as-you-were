@@ -24,6 +24,7 @@ use crate::engine::{
     NoSuchLayer, NoSuchPoint, NoSuchVolume, NodeName, PointId, PoolFull, PoolName, Segment, Told,
     Use, Volume,
 };
+use crate::vhost::Owed;
 
 /// The boot id of the Linux whose answers the folder holds.
 const LIFE: &str = "life";
@@ -432,8 +433,9 @@ pub struct Keep {
     /// The layers of disks opened from what was kept, whose places in the pool
     /// are not touched until the worker agrees that they are still ours.
     unagreed: Mutex<HashSet<LayerName>>,
-    /// Whether each disk's vmm may ask for a new request table.
-    may_make: Mutex<HashMap<VolumeName, Arc<AtomicBool>>>,
+    /// What a crash left open in each disk's request table, and the vmm that
+    /// had the disk last.
+    owed: Mutex<HashMap<VolumeName, (i32, Arc<Mutex<Owed>>)>>,
     /// Runs before a drop is tried again, for a test.
     #[cfg(test)]
     before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
@@ -517,7 +519,7 @@ impl Keep {
             other_life,
             records: Mutex::default(),
             unagreed: Mutex::default(),
-            may_make: Mutex::default(),
+            owed: Mutex::default(),
             #[cfg(test)]
             before_again: Mutex::default(),
         })
@@ -564,21 +566,23 @@ impl Keep {
         crate::kept_disk(&self.root, volume.as_str())
     }
 
-    /// Where the open requests of `volume` are kept.
-    pub fn table(&self, volume: &VolumeName) -> crate::vhost::Table {
+    /// Where the open requests of `volume` are kept, for the vmm `pid`.
+    pub fn table(&self, volume: &VolumeName, pid: i32) -> crate::vhost::Table {
         let dir = self.disk(volume);
-        let may_make = self
-            .may_make
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .entry(volume.clone())
-            .or_insert_with(|| {
-                Arc::new(AtomicBool::new(
-                    !(self.adopted && dir.join("inflight").exists()),
-                ))
-            })
-            .clone();
-        crate::vhost::Table { dir, may_make }
+        let mut all = self.owed.lock().unwrap_or_else(PoisonError::into_inner);
+        let owed = match all.get(volume) {
+            // Only a worker starts a machine anew.
+            Some((had, owed)) if *had == pid || self.raised() => owed.clone(),
+            _ => Arc::new(Mutex::new(
+                match self.adopted && dir.join("inflight").exists() {
+                    true if self.raised() => Owed::Open,
+                    true => Owed::Unsaid,
+                    false => Owed::Nothing,
+                },
+            )),
+        };
+        all.insert(volume.clone(), (pid, owed.clone()));
+        crate::vhost::Table { dir, owed }
     }
 
     /// What the disk was open with when the Linux before this one crashed; none
@@ -844,7 +848,7 @@ impl Keep {
         if let Some(held) = records.held.remove(volume) {
             self.no_longer_wait(held.record.layers());
         }
-        self.may_make
+        self.owed
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(volume);

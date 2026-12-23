@@ -15,7 +15,7 @@ mod workers;
 use std::fs::File;
 use std::os::fd::{FromRawFd, IntoRawFd};
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use vhost::VhostUserMemoryRegionBase;
@@ -33,7 +33,7 @@ use vm_memory::{
 use vmm_sys_util::eventfd::EventFd;
 
 use crate::engine::{Disk, DiskError};
-use queue::{Call, Running, Serving};
+use queue::{Call, Running, Serving, locked};
 pub use request::ID_BYTES;
 use request::{LARGEST, SECTOR};
 use workers::Workers;
@@ -193,9 +193,20 @@ pub struct Device<B> {
 pub struct Table {
     /// The disk's folder; the table is its file `inflight`.
     pub dir: std::path::PathBuf,
-    /// False while the table there is a crash's with requests that are not
-    /// done again: a vmm has to give it back and may ask for no new one.
-    pub may_make: Arc<AtomicBool>,
+    pub owed: Arc<Mutex<Owed>>,
+}
+
+/// What a crash left open in a kept table, and whether the vmm that has the
+/// disk may ask for a new one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owed {
+    /// It may: nothing was open there, or all of it is done again.
+    Nothing,
+    /// It may not: its machine waits for these requests.
+    Open,
+    /// It can be the vmm of the machine that went on, which gives the table
+    /// back, or of one started since, which asks for a new one.
+    Unsaid,
 }
 
 fn queue_error(error: impl std::fmt::Display) -> Error {
@@ -619,7 +630,8 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
     fn get_inflight_fd(&mut self, asked: &VhostUserInflight) -> Result<(VhostUserInflight, File)> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
         if let Some(table) = &self.kept {
-            if !table.may_make.load(Ordering::Acquire) {
+            let mut owed = locked(&table.owed);
+            if *owed == Owed::Open {
                 tracing::error!(volume = %self.volume, "a new request table is refused: not all that the crash left open in the one kept is done again");
                 return Err(Error::InvalidOperation("the kept table is still needed"));
             }
@@ -628,8 +640,10 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
             }
             // No crash finds the table before from here on: no ring runs with it.
             self.inflight = None;
-            return inflight::create(&table.dir, asked.num_queues, asked.queue_size, most)
-                .map_err(queue_error);
+            let made = inflight::create(&table.dir, asked.num_queues, asked.queue_size, most)
+                .map_err(queue_error)?;
+            *owed = Owed::Nothing;
+            return Ok(made);
         }
         inflight::make(asked.num_queues, asked.queue_size, most).map_err(queue_error)
     }

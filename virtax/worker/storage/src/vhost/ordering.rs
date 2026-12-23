@@ -162,7 +162,7 @@ impl<B: Block> Crashed<B> {
         let kept = tempfile::tempdir().unwrap();
         let table = crate::vhost::Table {
             dir: kept.path().join("round"),
-            may_make: Arc::default(),
+            owed: Arc::new(Mutex::new(crate::vhost::Owed::Open)),
         };
         let mut device = crate::vhost::Device::new(
             disk,

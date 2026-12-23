@@ -564,7 +564,7 @@ impl Serving {
                     volume: self.volume.as_str(),
                     mapped: &self.ending.mapped,
                 },
-                table.map(|keep| keep.table(&self.volume)),
+                table.map(|keep| keep.table(&self.volume, self.pid.0)),
             ) {
                 Ok(()) => tracing::info!(volume = %self.volume, "the vmm disconnected"),
                 Err(error) => {

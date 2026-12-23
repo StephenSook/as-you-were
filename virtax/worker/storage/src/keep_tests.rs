@@ -672,6 +672,28 @@ fn a_question_whose_answer_does_not_count_is_asked_again() {
         .unwrap();
 }
 
+/// The vmm of a machine that went on may be asked for its table again after
+/// the worker is back; the one of a machine started anew has none to give.
+#[test]
+fn only_the_vmm_of_a_machine_that_went_on_owes_the_requests_of_a_crash() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    opens(&keep, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+    let owed = |keep: &Keep, pid| *keep.table(&name(), pid).owed.lock().unwrap();
+    assert_eq!(owed(&keep, 7), Owed::Nothing);
+    fs::write(keep.disk(&name()).join("inflight"), "").unwrap();
+    assert_eq!(owed(&keep, 8), Owed::Nothing);
+
+    let keep = server.boots("b", Some("a"));
+    assert_eq!(owed(&keep, 7), Owed::Open);
+    assert_eq!(owed(&keep, 8), Owed::Open, "no worker started another");
+    keep.worker_is_back().unwrap();
+    assert_eq!(owed(&keep, 8), Owed::Open);
+    assert_eq!(owed(&keep, 9), Owed::Unsaid);
+    *keep.table(&name(), 9).owed.lock().unwrap() = Owed::Nothing;
+    assert_eq!(owed(&keep, 9), Owed::Nothing);
+}
+
 /// Told dropped, the cluster gives the disk to any other server.
 #[test]
 fn the_worker_is_told_of_a_drop_once_the_answer_is_gone() {
