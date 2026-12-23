@@ -1,0 +1,956 @@
+// The second judge. It holds the checks of judge.py once more, under the same names, and was written
+// from README.md. It reads a packed run folder. The recorded verdict is never an input.
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+type row = map[string]any
+type violation string // measured, and not as it has to be
+type gap string       // not measured
+
+// What a request gets that is on its way when the server dies.
+const recovery = 120000 // ms
+const block = 4096
+
+func violate(bad bool, name string) {
+	if bad {
+		panic(violation(name))
+	}
+}
+func need(ok bool, name string) {
+	if !ok {
+		panic(gap(name))
+	}
+}
+
+// attempt runs one check. What it cannot read is a gap without a name.
+func attempt(check func()) (found any) {
+	defer func() {
+		if found = recover(); found != nil {
+			switch found.(type) {
+			case violation, gap:
+			default:
+				found = gap("")
+			}
+		}
+	}()
+	check()
+	return nil
+}
+
+// every looks at all rows: a gap in one does not hide a violation in a later one.
+func every(n int, check func(int)) {
+	var first any
+	for i := 0; i < n; i++ {
+		found := attempt(func() { check(i) })
+		if _, bad := found.(violation); bad {
+			panic(found)
+		}
+		if first == nil {
+			first = found
+		}
+	}
+	if first != nil {
+		panic(first)
+	}
+}
+
+// each does the same for the parts of one check.
+func each(parts ...func()) { every(len(parts), func(i int) { parts[i]() }) }
+
+func hash(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+func isDigest(x any) bool {
+	s, ok := x.(string)
+	return ok && regexp.MustCompile("^[0-9a-f]{64}$").MatchString(s)
+}
+func isBoot(x any) bool {
+	s, ok := x.(string)
+	return ok && regexp.MustCompile("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$").MatchString(s)
+}
+func digest(x any) []byte {
+	need(isDigest(x), "")
+	b, _ := hex.DecodeString(x.(string))
+	return b
+}
+func number(x any) int64 {
+	n, err := x.(json.Number).Int64()
+	need(err == nil, "")
+	return n
+}
+func positive(x any) bool {
+	n, ok := x.(json.Number)
+	if !ok {
+		return false
+	}
+	i, err := n.Int64()
+	return err == nil && i > 0
+}
+func load(path string) ([]byte, bool) {
+	st, err := os.Lstat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return nil, false
+	}
+	b, err := os.ReadFile(path)
+	return b, err == nil
+}
+func text(path, missing string) string {
+	b, ok := load(path)
+	need(ok, missing)
+	return string(b)
+}
+
+// A record is what one number has to look like on the disk.
+func record(chain string) []byte { return bytes.Repeat(digest(chain), block/32) }
+
+func manifest(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	var sums strings.Builder
+	for _, entry := range entries {
+		if name := entry.Name(); name != "SHA256SUMS" {
+			b, ok := load(filepath.Join(dir, name))
+			if !ok {
+				return false
+			}
+			fmt.Fprintf(&sums, "%s  %s\n", hash(b), name)
+		}
+	}
+	want, ok := load(filepath.Join(dir, "SHA256SUMS"))
+	return ok && sums.String() == string(want)
+}
+
+// Decode each key once. Two values for the same field are ambiguous.
+func value(d *json.Decoder) any {
+	tok, err := d.Token()
+	need(err == nil, "")
+	switch tok {
+	case json.Delim('{'):
+		obj := row{}
+		for d.More() {
+			key, err := d.Token()
+			need(err == nil, "")
+			k := key.(string)
+			_, exists := obj[k]
+			need(!exists, "")
+			obj[k] = value(d)
+		}
+		_, err = d.Token()
+		need(err == nil, "")
+		return obj
+	case json.Delim('['):
+		a := []any{}
+		for d.More() {
+			a = append(a, value(d))
+		}
+		_, err = d.Token()
+		need(err == nil, "")
+		return a
+	}
+	return tok
+}
+
+// read returns the rows up to the first bad one, and whether the file is whole.
+func read(path string) (out []row, whole bool) {
+	b, ok := load(path)
+	if !ok || len(b) == 0 {
+		return nil, false
+	}
+	whole = b[len(b)-1] == '\n'
+	lines := bytes.Split(b, []byte("\n"))
+	for _, line := range lines[:len(lines)-1] {
+		if attempt(func() {
+			need(json.Valid(line), "")
+			dec := json.NewDecoder(bytes.NewReader(line))
+			dec.UseNumber()
+			out = append(out, value(dec).(row))
+		}) != nil {
+			return out, false
+		}
+	}
+	return out, whole
+}
+
+type probe struct {
+	n       int
+	devices row
+}
+
+type round struct {
+	dir                    string
+	lost                   string
+	events, asked, answers []row
+	meta, result           row
+	steps                  map[string]row
+	stamps                 map[string]any
+	open                   row
+	kind                   any
+	crash                  bool
+	chains                 []string
+	probes                 []probe
+	looked                 []row // the second connection, if there was one
+}
+
+func newRound(dir string) *round {
+	r := &round{dir: dir, meta: row{}, result: row{}, steps: map[string]row{}, stamps: map[string]any{}, open: row{}}
+	files := [][]row{}
+	for _, f := range [][2]string{{"witness.jsonl", "events"}, {"caller.jsonl", "caller"}, {"guest.jsonl", "guest"},
+		{"server.json", "meta"}, {"close.json", "verdict"}} {
+		rows, whole := read(filepath.Join(dir, f[0]))
+		if !whole && r.lost == "" {
+			r.lost = "missing_" + f[1]
+		}
+		files = append(files, rows)
+	}
+	r.events, r.asked, r.answers = files[0], files[1], files[2]
+	if len(files[3]) == 1 {
+		r.meta = files[3][0]
+	}
+	if len(files[4]) == 1 {
+		r.result = files[4][0]
+	}
+	for _, e := range r.events {
+		step, named := e["step"].(string)
+		data, ok := e["data"].(row)
+		if _, had := r.steps[step]; named && ok && !had {
+			r.steps[step], r.stamps[step] = data, e["t_ms"]
+		}
+	}
+	if o := r.steps["open"]; o != nil {
+		r.open = o
+	}
+	r.kind = r.meta["case"]
+	r.crash = r.kind == "panic" || r.steps["panic"] != nil
+	// The numbers as they follow from what the caller asked, never from what the guest says.
+	attempt(func() {
+		chain := hex.EncodeToString(digest(r.open["session"]))
+		for i, m := range r.asked {
+			chain = advance(chain, i+1, m["nonce"])
+			r.chains = append(r.chains, chain)
+		}
+	})
+	if in := r.steps["inspection"]; in != nil {
+		r.looked = []row{in}
+	}
+	for i, a := range r.answers {
+		if d, ok := a["devices"].(row); ok && (i == 0 || a["op"] == "challenge") {
+			r.probes = append(r.probes, probe{i + 1, d})
+		}
+	}
+	return r
+}
+
+func (r *round) step(name, reason string) row {
+	s := r.steps[name]
+	need(s != nil, reason)
+	return s
+}
+func (r *round) pairs() int          { return min(len(r.asked), len(r.answers)) }
+func (r *round) twice(reason string) { need(len(r.probes) == 2, reason) }
+func (r *round) trial() row          { return r.meta["trial"].(row) }
+
+func files(r *round) {
+	need(r.lost == "", r.lost)
+	need(len(r.meta) > 0 && len(r.result) > 0, "missing_meta")
+}
+
+func events(r *round) {
+	seen := map[string]bool{}
+	last := int64(-1)
+	every(len(r.events), func(i int) {
+		e := r.events[i]
+		step := e["step"].(string)
+		violate(seen[step] && step != "confirmed" && step != "read_back", "step_twice")
+		violate(step == "guest_error" || step == "reconnect", step)
+		seen[step] = true
+		_, ok := e["data"].(row)
+		need(ok, "")
+		t := number(e["t_ms"])
+		violate(t < last, "times_disagree")
+		last = t
+		_, count := e["count"]
+		_, server := e["server"]
+		need(count && server && number(e["line"]) == int64(i+1) && e["file"] == "events.jsonl" &&
+			e["kind"] == "witness" && e["text"] == step, "")
+	})
+}
+
+var identity = []string{"boot", "build", "disk", "pid", "ram_hash", "shell_hash", "start_ticks"}
+
+func compare(a, first row) {
+	whole := true
+	for _, k := range identity {
+		x, here := a[k]
+		y, there := first[k]
+		whole = whole && here && there
+		if here && there {
+			name := "identity_changed"
+			if k == "boot" {
+				name = "guest_restarted"
+			}
+			violate(x != y, name)
+		}
+	}
+	need(whole, "")
+}
+
+func sameGuest(r *round) { every(len(r.answers), func(i int) { compare(r.answers[i], r.open) }) }
+
+func processorsOf(d, before row, made int64) {
+	cpus, ok := d["cpus"].(row)
+	need(ok && len(cpus) > 0, "missing_processors")
+	for k, n := range cpus {
+		_, err := strconv.ParseUint(k, 10, 32)
+		_, whole := n.(json.Number)
+		need(err == nil && whole, "missing_processors")
+	}
+	violate(int64(len(cpus)) != made, "processors_changed")
+	for i := int64(0); i < made; i++ {
+		violate(cpus[strconv.FormatInt(i, 10)] == nil, "processors_changed")
+	}
+	for k, n := range cpus {
+		last := int64(0)
+		if before != nil {
+			last = number(before["cpus"].(row)[k])
+		}
+		violate(number(n) <= last, "processor_stalled")
+	}
+	timers, ok := d["timers"].(row)
+	need(ok && len(timers) == len(cpus), "missing_timers")
+	for k := range cpus {
+		t, ok := timers[k].([]any)
+		need(ok && len(t) == 2, "missing_timers")
+		for _, x := range t {
+			_, whole := x.(json.Number)
+			need(whole, "missing_timers")
+		}
+	}
+	for k := range cpus {
+		t := timers[k].([]any)
+		start, fired := number(t[0]), number(t[1])
+		violate(fired-start < 10000000, "timer_stalled")
+		violate(before != nil && start <= number(before["timers"].(row)[k].([]any)[1]), "timer_stalled")
+	}
+}
+
+func kernelOf(d row) {
+	k, ok := d["kernel"].(string)
+	need(ok, "missing_kernel")
+	violate(!regexp.MustCompile(`^6\.18\.66[\w.+-]*$`).MatchString(k), "guest_kernel")
+}
+
+func diskOf(d row, chain string) (size int64, sum string) {
+	kept, ok := d["kept"].([]any)
+	fresh, read := d["readback"].(string)
+	need(ok && read && len(kept) == 2, "missing_disk")
+	n, whole := kept[0].(json.Number)
+	sum, named := kept[1].(string)
+	need(whole && named, "missing_disk")
+	violate(fresh != hash(record(chain)), "disk_readback")
+	return number(n), sum
+}
+
+// advance gives the chain after one more number.
+func advance(chain string, n int, nonce any) string {
+	return hash(append(binary.BigEndian.AppendUint64(digest(chain), uint64(n)), digest(nonce)...))
+}
+
+// ledger is the hash of what the guest's file of these numbers has to hold.
+func ledger(chains []string) string {
+	h := sha256.New()
+	for _, c := range chains {
+		h.Write(record(c))
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func startsOf(now, first any) {
+	_, a := now.(json.Number)
+	_, b := first.(json.Number)
+	need(a && b, "missing_starts")
+	violate(now != first, "machine_started_again")
+}
+
+// A second connection finds the same guest. How well it is there, the device checks see.
+func newConnection(r *round) {
+	if in := r.steps["inspection"]; in != nil {
+		compare(in, r.open)
+	} else {
+		need(r.kind == "live" && !r.crash, "missing_inspection")
+	}
+}
+
+func numbers(r *round) {
+	for _, rows := range [][]row{r.asked, r.answers} {
+		last := int64(0)
+		every(len(rows), func(i int) {
+			n := number(rows[i]["count"])
+			violate(n <= last, "out_of_order")
+			next := n == last+1
+			last = n
+			need(next, "")
+		})
+	}
+	d := len(r.asked) - len(r.answers)
+	need(d == 0 || d == 1, "")
+}
+
+func replies(r *round) {
+	heard, tick := int64(-1), int64(-1)
+	nonces := map[any]bool{}
+	every(r.pairs(), func(i int) {
+		m, a := r.asked[i], r.answers[i]
+		fields, whole := 0, true
+		for _, k := range append([]string{"proof", "clock", "count", "op", "chain"}, identity...) {
+			_, ok := a[k]
+			whole = whole && ok
+			fields++
+		}
+		for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
+			if _, ok := a[k]; ok {
+				fields++
+			}
+		}
+		if whole {
+			violate(len(a) != fields, "guest_fields")
+			for _, k := range []string{"pid", "start_ticks", "clock", "count"} {
+				violate(!positive(a[k]), "guest_fields")
+			}
+			for _, k := range []string{"build", "disk", "shell_hash", "ram_hash", "proof", "chain"} {
+				violate(!isDigest(a[k]), "guest_fields")
+			}
+			op, _ := a["op"].(string)
+			violate(!isBoot(a["boot"]) || !regexp.MustCompile("^(work|arm|pulse|challenge|finish)$").MatchString(op),
+				"guest_fields")
+		}
+		clock := number(a["clock"])
+		violate(clock <= tick, "clock_not_advancing")
+		sent, got := number(m["t_ms"]), number(a["t_ms"])
+		violate(sent < heard || got < sent, "times_disagree")
+		heard, tick = got, clock
+		sender := "caller"
+		if m["op"] == "pulse" {
+			sender = "guest"
+		}
+		need(a["chain"] != nil && m["op"] != nil && a["op"] != nil && m["session"] != nil && m["sender"] != nil, "")
+		violate(a["chain"] != r.chains[i] || m["op"] != a["op"] || m["session"] != r.open["session"] ||
+			m["sender"] != sender || nonces[m["nonce"]], "chain_or_challenge")
+		nonces[m["nonce"]] = true
+		need(a["reverse"] != nil, "")
+		violate(a["reverse"] != a["chain"], "reverse_sequence")
+	})
+	digest(r.open["session"])
+}
+
+func proofs(r *round) {
+	verifier, ok := r.steps["stream"]["verifier"].(string)
+	every(len(r.answers), func(i int) {
+		a := r.answers[i]
+		violate(a["proof_ok"] == false, "chain_or_challenge")
+		need(a["proof"] != nil, "")
+		violate(a["proof"] == strings.Repeat("0", 64), "chain_or_challenge")
+		violate(ok && a["proof"] != hash([]byte(verifier+r.chains[i])), "chain_or_challenge")
+		need(r.asked[i]["expected_proof"] != nil, "")
+		violate(a["proof"] != r.asked[i]["expected_proof"], "chain_or_challenge")
+		need(a["proof_ok"] == true, "")
+	})
+	need(ok && isDigest(verifier), "missing_verifier")
+}
+
+func word(r *round) {
+	rows := append(append([]row{r.open}, r.answers...), r.looked...)
+	every(len(rows), func(i int) {
+		violate(rows[i]["word_ok"] == false, "wrong_word")
+		need(rows[i]["word_ok"] == true, "")
+	})
+}
+
+func stream(r *round) {
+	end := r.step("stream", "missing_stream")
+	result := end["result"].(string)
+	if result == "continuous" {
+		return
+	}
+	violate(!strings.HasPrefix(result, "missing_") && result != "unproven_pulse", result)
+	// Is the server there, so that the guest can get the blame? After a crash that is another start
+	// of it, without one the same.
+	before, after := r.meta["server_boot_before"], r.meta["server_boot_after"]
+	if r.crash {
+		before, after = r.steps["kernel_changed"]["before"], r.steps["kernel_changed"]["after"]
+	}
+	if result == "missing_reply" && len(r.asked) == len(r.answers)+1 && isBoot(before) &&
+		isBoot(after) && (before != after) == r.crash {
+		since := number(r.stamps["stream"]) - number(r.asked[len(r.answers)]["t_ms"])
+		if min(number(end["waited_ms"]), since) >= recovery {
+			violate(r.steps["inspection"] != nil, "connection_silent")
+			panic(violation("guest_silent"))
+		}
+	}
+	panic(gap(result))
+}
+
+func processors(r *round) {
+	each(func() {
+		var before row
+		for _, p := range r.probes {
+			processorsOf(p.devices, before, number(r.open["cpus"]))
+			kernelOf(p.devices)
+			before = p.devices
+		}
+	}, func() {
+		every(len(r.looked), func(i int) {
+			d := devicesOf(r.looked[i])
+			processorsOf(d, nil, number(r.open["cpus"]))
+			kernelOf(d)
+		})
+	}, func() {
+		violate(number(r.open["cpus"]) != number(r.meta["before"].(row)["cpus"]), "processors_changed")
+	}, func() { r.twice("missing_processors") })
+}
+
+func devicesOf(in row) row {
+	d, ok := in["devices"].(row)
+	need(ok, "")
+	return d
+}
+
+func starts(r *round) {
+	each(func() {
+		every(len(r.probes)+len(r.looked), func(i int) {
+			var d row
+			if i < len(r.probes) {
+				d = r.probes[i].devices
+			} else {
+				d = devicesOf(r.looked[i-len(r.probes)])
+			}
+			startsOf(d["starts"], r.open["starts"])
+		})
+	}, func() {
+		before, after := r.meta["before"].(row), r.meta["after"].(row)
+		need(before["phase"] == "running", "missing_machine")
+		for _, k := range []string{"id", "on", "made", "cpus"} {
+			need(before[k] != nil && before[k] != "", "missing_machine")
+		}
+		need(after["phase"] != nil, "")
+		if after["phase"] == "unknown" {
+			// Without virtax there is no record to ask. A server that is whole again has one.
+			need(r.meta["stage"] == "second_linux", "missing_machine")
+		} else {
+			violate(!reflect.DeepEqual(before, after), "machine_changed")
+		}
+	}, func() { r.twice("missing_starts") })
+}
+
+// onDisk says how many of the caller's numbers a new connection found on the disk after the event.
+// -1: there was no second look, or what is there is not the beginning of them.
+func (r *round) onDisk() int64 {
+	n := int64(-1)
+	attempt(func() {
+		kept := devicesOf(r.looked[0])["kept"].([]any)
+		size := number(kept[0])
+		chains, last := r.chains, r.asked[len(r.asked)-1]
+		if last["op"] == "arm" && len(r.answers) < len(r.asked) {
+			// The guest got this one and spoke by itself after it, and no word of that came through.
+			nonce := hash(digest(last["nonce"]))
+			chains = append(slices.Clone(chains), advance(chains[len(chains)-1], len(chains)+1, nonce))
+		}
+		if size%block == 0 && size/block <= int64(len(chains)) && kept[1] == ledger(chains[:size/block]) {
+			n = size / block
+		}
+	})
+	return n
+}
+
+func disk(r *round) {
+	each(func() {
+		every(len(r.probes), func(i int) {
+			p := r.probes[i]
+			size, sum := diskOf(p.devices, r.chains[p.n-1])
+			violate(size != int64(p.n)*block || sum != ledger(r.chains[:p.n]), "disk_lost_writes")
+		})
+	}, func() {
+		every(len(r.looked), func(i int) {
+			diskOf(devicesOf(r.looked[i]), r.looked[i]["challenge"].(string))
+			// A number may have been on its way: it is there or not. What is there has to be whole.
+			violate(r.onDisk() < int64(len(r.answers)), "disk_lost_writes")
+		})
+	}, func() {
+		confirmed, open := map[string]bool{}, false
+		for _, e := range r.events {
+			data := e["data"].(row)
+			if e["step"] == "confirmed" {
+				id := data["txid"].(string)
+				violate(confirmed[id], "confirmed_twice")
+				confirmed[id], open = true, true
+			} else if e["step"] == "read_back" {
+				back := map[string]bool{}
+				for _, id := range data["txids"].([]any) {
+					violate(back[id.(string)], "disk_lost_writes")
+					back[id.(string)] = true
+				}
+				for id := range confirmed {
+					violate(!back[id], "disk_lost_writes")
+				}
+				open = false
+			}
+		}
+		need(!open, "missing_disk")
+	}, func() { r.twice("missing_disk") })
+}
+
+func said(d row, chain string) string {
+	line, ok := d["console"].(string)
+	need(ok, "missing_console")
+	violate(line != "witness-"+chain, "console_stalled")
+	return line
+}
+
+func console(r *round) {
+	each(func() {
+		every(len(r.probes), func(i int) { said(r.probes[i].devices, r.chains[r.probes[i].n-1]) })
+	}, func() {
+		every(len(r.looked), func(i int) {
+			in := r.looked[i]
+			said(devicesOf(in), in["challenge"].(string))
+			violate(in["printed"] == false, "console_stalled")
+			need(in["printed"] == true, "missing_console")
+		})
+	}, func() {
+		want := ""
+		for _, p := range r.probes {
+			line, _ := p.devices["console"].(string)
+			want += line + "\n"
+		}
+		need(text(filepath.Join(r.dir, "guest-console.log"), "missing_console") == want, "missing_console")
+	}, func() { r.twice("missing_console") })
+}
+
+func carried(r *round) {
+	if !r.crash {
+		return
+	}
+	for _, m := range r.asked[:r.pairs()] {
+		if m["op"] == "challenge" && number(m["t_ms"]) >= number(r.steps["panic"]["seen_ms"]) {
+			return
+		}
+	}
+	panic(gap("no_reply_after_crash"))
+}
+
+func spoke(r *round) {
+	var over int64
+	if r.crash {
+		over = number(r.steps["panic"]["seen_ms"])
+	} else {
+		over = number(r.asked[2]["t_ms"])
+	}
+	fresh := false
+	for i := 1; i < r.pairs(); i++ {
+		if r.asked[i]["op"] == "pulse" {
+			violate(r.asked[i]["nonce"] != hash(digest(r.asked[i-1]["nonce"])), "wrong_pulse")
+			// Longer after the arm than we took from sending that to the end of the event. 1 for rounding.
+			passed := number(r.answers[i]["clock"]) - number(r.answers[i-1]["clock"])
+			fresh = fresh || passed > (over+1-number(r.asked[i-1]["t_ms"]))*1000000
+		}
+	}
+	need(fresh, "unproven_pulse")
+}
+
+func server(r *round) {
+	m := r.meta
+	id, _ := m["event_id"].(string)
+	virtax, ok := m["virtax"].(string)
+	need(ok && m["post_notifiers"] == false && isBoot(m["server_boot_before"]) && isBoot(m["server_boot_after"]) &&
+		regexp.MustCompile("^[0-9a-f]{32}$").MatchString(id), "missing_server")
+	for _, k := range []string{"server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"} {
+		need(positive(m[k]), "missing_server")
+	}
+	schema, ok := m["schema"].(json.Number)
+	need(ok && schema == "4" && number(m["server"]) <= 99, "missing_server")
+	violate(m["start_ticks"] != m["end_ticks"], "server_replaced")
+	violate(!r.crash && m["server_boot_before"] != m["server_boot_after"], "server_restarted")
+	trial, mark := r.trial(), r.step("boundary", "missing_boundary")
+	plan, whole := load(filepath.Join(r.dir, "cases.json"))
+	need(whole && json.Valid(plan), "missing_trial")
+	dec := json.NewDecoder(bytes.NewReader(plan))
+	dec.UseNumber()
+	need(reflect.DeepEqual(value(dec), []any{trial}), "missing_trial")
+	need(trial["case"] == r.kind && trial["first"] == m["first"] && r.open["first"] == trial["first"] &&
+		mark["case"] == r.kind && mark["seed"] != nil && mark["seed"] == trial["seed"] && mark["event_id"] == id,
+		"missing_trial")
+	if trial["takeover"].(bool) {
+		need(regexp.MustCompile(`^vx 0\.1\.18(\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.$`).MatchString(virtax), "other_virtax")
+	} else {
+		need(virtax == "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.", "other_virtax")
+	}
+	need(number(r.open["streams"]) == 2, "missing_stream")
+}
+
+const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
+
+var (
+	panicLine = regexp.MustCompile(prefix + `Kernel panic`)
+	planted   = regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`)
+	otherLine = regexp.MustCompile(prefix + `(?:Oops\b|BUG:|(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP))`)
+	startLine = regexp.MustCompile(prefix + `Linux version (\S+)`)
+	argsLine  = regexp.MustCompile(prefix + `Kernel command line: `)
+	crashArg  = regexp.MustCompile(`^elfcorehdr=(?:(?:0x)?[0-9a-fA-F]+[KMG]?@)?(?:0x)?0*[1-9a-fA-F][0-9a-fA-F]*[KMG]?$`)
+)
+
+// One Linux that ran on the server, by what its console shows.
+type life struct {
+	release string
+	crashes []string
+	record  bool // Was it started by a crash, with the record of it?
+}
+
+func lives(log string) []*life {
+	ran := []*life{{}}
+	for _, s := range strings.Split(strings.ReplaceAll(log, "\r", ""), "\n") {
+		now := ran[len(ran)-1]
+		if m := startLine.FindStringSubmatch(s); m != nil {
+			ran = append(ran, &life{release: m[1]})
+		} else if at := argsLine.FindStringIndex(s); at != nil {
+			records := 0
+			for _, word := range strings.Fields(s[at[1]:]) {
+				if crashArg.MatchString(word) {
+					records++
+				}
+			}
+			now.record = now.record || records == 1
+		} else if panicLine.MatchString(s) {
+			now.crashes = append(now.crashes, s)
+		} else if m := otherLine.FindString(s); m != "" {
+			now.crashes = append(now.crashes, m)
+		}
+	}
+	return ran
+}
+
+func plantedLine(ran []*life) string {
+	panics := []string{}
+	for _, s := range ran[0].crashes {
+		if panicLine.MatchString(s) {
+			panics = append(panics, s)
+		}
+	}
+	if len(panics) > 0 {
+		need(len(panics) == 1 && planted.MatchString(panics[0]), "missing_crash")
+		return panics[0]
+	}
+	// An Oops alone can leave its Linux alive.
+	need(len(ran[0].crashes) > 0 && len(ran) > 1 && ran[1].record, "missing_crash")
+	return ran[0].crashes[0]
+}
+
+func crash(r *round) {
+	if !r.crash {
+		return
+	}
+	p, k := r.step("panic", "missing_crash"), r.step("kernel_changed", "missing_crash")
+	d := r.step("dispatch", "missing_crash")
+	for _, s := range []row{p, k, d} {
+		need(s["event_id"] == r.meta["event_id"] && s["server"] == r.meta["server"], "missing_crash")
+	}
+	need(p["console"] == fmt.Sprintf("console-%d.log", number(r.meta["server"])) && p["planted"] == "sysrq" &&
+		number(p["hits"]) == 1 && number(p["console_from"]) >= number(d["offset"]) &&
+		k["before"] == r.meta["server_boot_before"] && k["after"] == r.meta["server_boot_after"], "missing_crash")
+	violate(k["before"] == k["after"], "same_kernel")
+	ran := lives(text(filepath.Join(r.dir, p["console"].(string)), "missing_crash"))
+	need(plantedLine(ran) == p["line"], "missing_crash")
+	for _, l := range ran[1:] {
+		violate(len(l.crashes) > 0, "server_crashed_again")
+	}
+}
+
+func takenOver(r *round) {
+	if !r.crash {
+		return
+	}
+	ran := lives(text(filepath.Join(r.dir, r.steps["panic"]["console"].(string)), "missing_crash_record"))
+	need(len(ran) > 1 && ran[1].record, "missing_crash_record")
+	second := r.step("second_linux", "missing_second_linux")
+	build, _ := second["build"].(string)
+	stage := r.meta["stage"]
+	need(r.trial()["takeover"] == true && build != "" && second["release"] == ran[1].release &&
+		isBoot(second["boot"]) && second["boot"] != r.meta["server_boot_before"] &&
+		(stage == "second_linux" || stage == "full_server") &&
+		(second["boot"] == r.steps["kernel_changed"]["after"]) == (stage == "second_linux"), "missing_second_linux")
+}
+
+func requests(r *round) {
+	if !r.crash {
+		return
+	}
+	p := r.step("panic", "missing_crash_times")
+	asked, seen := number(p["asked_ms"]), number(p["seen_ms"])
+	need(asked == (number(p["asked_ns"])-number(r.meta["start_ns"]))/1000000 && asked <= seen &&
+		number(r.stamps["dispatch"]) <= asked && seen <= number(r.stamps["panic"]), "missing_crash_times")
+	for _, m := range r.asked {
+		if t := number(m["t_ms"]); m["sender"] == "caller" && asked < t && t < seen {
+			return
+		}
+	}
+	panic(gap("no_request_in_crash"))
+}
+
+func questions(r *round) {
+	ops := ""
+	for _, m := range r.asked {
+		ops += m["op"].(string)[:1]
+	}
+	first, running, last := "ww", "w*", "apcf"
+	if r.open["first"] == "guest" {
+		first, running, last = "wa", "(pa)*", "pcf"
+	}
+	if !r.crash {
+		running = ""
+	}
+	need(regexp.MustCompile("^"+first+running+last+"$").MatchString(ops) && len(r.asked) == len(r.answers), "missing_questions")
+	if !r.crash {
+		steps := ""
+		for _, e := range r.events {
+			steps += e["step"].(string) + " "
+		}
+		need(steps == "open boundary stream close ", "unexpected_step")
+	}
+}
+
+func order(r *round) {
+	mark := number(r.stamps["boundary"])
+	violate(number(r.stamps["open"]) > number(r.asked[0]["t_ms"]) ||
+		number(r.answers[len(r.answers)-1]["t_ms"]) > number(r.stamps["stream"]) ||
+		number(r.answers[1]["t_ms"]) > mark || mark > number(r.asked[2]["t_ms"]), "times_disagree")
+}
+
+func closing(r *round) {
+	last := r.events[len(r.events)-1]
+	need(last["step"] == "close" && reflect.DeepEqual(last["data"], r.result), "")
+	n := len(r.answers)
+	need(n > 0 && number(r.result["last_count"]) == int64(n) && number(r.result["first_count"]) == 3 &&
+		r.result["chain"] != nil, "")
+	violate(r.result["chain"] != r.chains[n-1], "chain_or_challenge")
+	// Alone, the caller cannot accept a crash round: it does not know the server.
+	if r.crash {
+		need(r.result["verdict"] == "INCOMPLETE" && r.result["reason"] == "recovery_checks_pending", "")
+	} else {
+		need(r.result["verdict"] == "PASS" && r.result["reason"] == "continuous", "")
+	}
+	need(r.kind == "live" || r.kind == "panic", "event_not_observed")
+}
+
+var checks = []struct {
+	name  string
+	check func(*round)
+}{
+	{"files", files},
+	{"events", events},
+	{"same_guest", sameGuest},
+	{"new_connection", newConnection},
+	{"numbers", numbers},
+	{"replies", replies},
+	{"proofs", proofs},
+	{"word", word},
+	{"stream", stream},
+	{"processors", processors},
+	{"starts", starts},
+	{"disk", disk},
+	{"console", console},
+	{"carried", carried},
+	{"spoke", spoke},
+	{"server", server},
+	{"crash", crash},
+	{"taken_over", takenOver},
+	{"requests", requests},
+	{"questions", questions},
+	{"order", order},
+	{"closing", closing},
+}
+
+// The test server died of the computer under it, not of a planted crash.
+var fault = regexp.MustCompile(`segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b`)
+
+// All that is wrong stands side by side: a restarted guest does not hide a disk that lost writes.
+// With nothing wrong, the first thing that is missing.
+type answer struct {
+	Verdict   string   `json:"verdict"`
+	Reasons   []string `json:"reasons"`
+	Confirmed int      `json:"confirmed"`
+	OnDisk    *int64   `json:"on_disk"`
+}
+
+func judge(dir string) (a answer) {
+	say := func(verdict string, reasons ...string) answer {
+		a.Verdict, a.Reasons = verdict, reasons
+		return a
+	}
+	r := newRound(dir)
+	a.Confirmed = len(r.answers)
+	if n := r.onDisk(); n >= 0 {
+		a.OnDisk = &n
+	}
+	if !manifest(dir) {
+		return say("INCOMPLETE", "wrong_checksum")
+	}
+	logs, _ := filepath.Glob(filepath.Join(dir, "*.log"))
+	for _, log := range logs {
+		if b, ok := load(log); ok && fault.Match(b) {
+			return say("INVALID", "server_fault")
+		}
+	}
+	if b, ok := load(filepath.Join(dir, "console-scan.log")); !ok || !bytes.HasPrefix(b, []byte("checked ")) {
+		return say("INCOMPLETE", "unchecked_server")
+	}
+	wrong, missing := []string{}, ""
+	for _, c := range checks {
+		switch found := attempt(func() { c.check(r) }).(type) {
+		case violation:
+			if !slices.Contains(wrong, string(found)) {
+				wrong = append(wrong, string(found))
+			}
+		case gap:
+			if missing == "" {
+				if missing = string(found); missing == "" {
+					missing = "missing_" + c.name
+				}
+			}
+		}
+	}
+	if len(wrong) > 0 {
+		return say("FAIL", wrong...)
+	}
+	if missing != "" {
+		return say("INCOMPLETE", missing)
+	}
+	// A round without a crash says nothing about a crash, and its name says that.
+	if r.crash {
+		return say("PASS", "crash_survived")
+	}
+	return say("PASS", "no_crash_continuous")
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		os.Exit(2)
+	}
+	out, err := json.Marshal(judge(os.Args[1]))
+	if err != nil {
+		os.Exit(2)
+	}
+	fmt.Println(string(out))
+}

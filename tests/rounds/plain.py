@@ -73,7 +73,8 @@ def check(folder):
         print(f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: {faults[0][:120]}")
         return 3
     if "broke_off" in meta:
-        print(f"INCOMPLETE {folder.name}: the round broke off")
+        why = meta["broke_off"]
+        print(f"INCOMPLETE {folder.name}: the round broke off" + (f": {why}" if isinstance(why, str) else ""))
         return 2
     old, new = lines(folder / "caller.jsonl"), lines(folder / "after.jsonl")
     missing = []

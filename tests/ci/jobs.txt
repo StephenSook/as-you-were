@@ -8,6 +8,7 @@ site
 rust
 zig
 module
+witness
 suite (cluster-lib-1)
 suite (cluster-lib-2)
 suite (cluster-rest-1)

@@ -18,6 +18,19 @@ env:
   COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m pip install --require-hashes -r requirements.txt
+      - run: python3 -m pytest -q tests/rounds
+      - run: python3 tests/facts.py check
+      - run: git cat-file -e "$(python3 -c 'import json; print(json.load(open("results/facts.json"))["control-plain"]["commit"])')^{commit}"
+
   text:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
