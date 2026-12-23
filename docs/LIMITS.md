@@ -105,3 +105,5 @@ Network after a crash:
 - Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.
 
 - After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.
+- The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
