@@ -95,8 +95,9 @@ def check(folder):
     value = "kept" if right(after[0]["answer"]) else "gone"
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"
     print(f"CONTROL plain virtax: connection {connection}, boot id {boot}, value {value}")
-    print(f"  {folder.name}: {len(before)} answers before, {len(late)} after the crash was asked for; server's boot id {server}; "
-          f"a new connection answered {(after[0]['ns'] - crash) / 1e9:.1f} s after; the machine counts from "
+    moment = "the crash was asked for" if meta["planted"] else "the moment at which nothing was planted"
+    print(f"  {folder.name}: {len(before)} answers before and {len(late)} after {moment}; server's boot id {server}; "
+          f"a new connection answered {(after[0]['ns'] - crash) / 1e9:.1f} s after it; the machine counts from "
           f"{after[0]['answer']['count']} (it was at {(before + late)[-1]['count']})")
     lost = not alive and boot == "different" and value == "gone" and server == "different"
     return 0 if lost else 1
