@@ -1,4 +1,3 @@
-# Made by tests/ci/ignored.py, which also checks it. package, file, test, where it runs, virtax's reason.
 virtax-cluster	virtax/cluster/src/apply/measure_tests.rs	measure_apply_against_the_state_s_size	not run	a measurement: run it in release with --ignored --nocapture
 virtax-cluster	virtax/cluster/src/raft/log.rs	child_whose_files_cannot_grow_for_a_while	not run	run by a_write_that_fails_waits_for_room_and_then_goes_on, in a process of its own
 virtax-cluster	virtax/cluster/src/raft/log/journal_tests.rs	commit_latency_with_the_bound_and_without	not run	a measurement, run in release
@@ -511,6 +510,8 @@ virtax-storage	virtax/worker/storage/tests/server/handover.rs	a_storage_server_o
 virtax-storage	virtax/worker/storage/tests/server/known_store.rs	a_store_the_build_before_wrote_is_adopted_and_its_volume_served	not run	runs the storage server of the build before: needs VIRTAX_TRY_BEFORE_WORKER (its worker program)
 virtax-vmm	virtax/worker/vmm/src/keep/assets.rs	a_file_takes_so_long_and_so_much_room	not run	takes times, so it wants a build with --release
 virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/state.rs	this_host_shows_its_processor_and_lacks_nothing_of_it	not run	reads this host's processor: needs KVM on arm64
+virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs	on_kvm_a_crash_before_a_reset_of_the_server_is_refused	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs	on_kvm_a_machine_s_counter_goes_on_over_the_pause_only_after_a_crash	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	a_rate_close_to_the_host_s_is_kept_and_not_counted_at	not run	needs /dev/kvm on a processor that scales its clock
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	every_msr_a_machine_carries_here_is_one_this_host_s_kvm_takes	kvm	reads this host's processor: needs KVM
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	on_kvm_a_processor_the_state_does_not_hold_is_given_processor_0_s_set_and_rate	kvm	needs /dev/kvm

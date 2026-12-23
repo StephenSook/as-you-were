@@ -11,7 +11,7 @@
 # and its disk is never idle. With -kvmclock behind it, the machine takes its date from KVM's clock.
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes. cpu/count.py says what has to go on, and measures each processor by itself. Three controls
 # have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers and CONTROL-clock. In them the second Linux
-# changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/count_test.py tests the judge alone.
+# changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
