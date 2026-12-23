@@ -151,9 +151,9 @@ if [ -e "$dir/ran" ]; then no 'a planted Python file ran'; else ok 'no planted P
 cd "$here"
 
 # The same for each call of Python in these files: -I leaves the present folder and the user's settings out.
-calls=$(grep -nE '(^|[^a-z])python3? +(-[^-]|"|[$])' "$here"/*.sh "$here"/../rounds/plain.sh | grep -vE ':[0-9]+: *#')
-open=$(grep -vE 'python3? -I' <<< "$calls" || true)
-if [ "$(wc -l <<< "$calls")" -ge 9 ] && [ -z "$open" ]; then
+calls=$(grep -nE '((^|[^a-z])python3?|[$]python"?) +(-[^-]|"|[$])' "$here"/*.sh "$here"/../rounds/plain.sh "$here/../../try" | grep -vE ':[0-9]+: *#')
+open=$(grep -vE 'python3?"? -I' <<< "$calls" || true)
+if [ "$(wc -l <<< "$calls")" -ge 12 ] && [ "$(grep -c '/try:' <<< "$calls")" = 3 ] && [ -z "$open" ]; then
   ok "$(wc -l <<< "$calls") calls of Python, each with -I"
 else
   no "Python without -I, $(grep -c . <<< "$open") of $(wc -l <<< "$calls"): $(head -1 <<< "${open#"$here"/}" | cut -c1-90)"

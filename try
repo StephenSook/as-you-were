@@ -11,7 +11,7 @@ case ${1:-} in
     shift
     [ $# -gt 0 ] || set -- "$here"/results/plain-* "$here"/results/try-*
     for python in python3 python py; do # on Windows the first one can be a door to a shop
-      if "$python" -c 'import sys; sys.exit(sys.version_info < (3, 8))' > /dev/null 2>&1; then
+      if "$python" -I -c 'import sys; sys.exit(sys.version_info < (3, 8))' > /dev/null 2>&1; then
         exec "$python" -I "$here/tests/rounds/plain.py" check "$@"
       fi
     done
