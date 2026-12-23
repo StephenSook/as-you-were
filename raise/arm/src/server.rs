@@ -13,6 +13,9 @@ const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
 /// How many bytes the kernel has set aside for the second Linux, and how many MiB the installer asked for.
 const PLACE: &str = "/sys/kernel/kexec_crash_size";
 const AREAS: &str = "/var/lib/raise/areas";
+/// The kernel's switches for its own errors, set by the installer in /etc/sysctl.d/90-raise.conf.
+const SWITCHES: &str = "/proc/sys/kernel";
+
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
 
@@ -33,9 +36,42 @@ pub fn reasons() -> Vec<String> {
         (Err(error), _) => reasons.push(format!("{PLACE}: {error}")),
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
     }
+    reasons.extend(goes_on(read));
     // Only kvm_amd has it, so a server without the file is fine.
     if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
         reasons.push("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into());
+    }
+    reasons
+}
+
+/// What a person should know although it is no reason against the server: nothing here can switch it on.
+pub fn notes() -> Vec<String> {
+    match read("nmi_watchdog").as_deref() {
+        Some("1") => Vec::new(),
+        _ => {
+            vec!["kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into()]
+        }
+    }
+}
+
+fn read(name: &str) -> Option<String> {
+    Some(fs::read_to_string(format!("{SWITCHES}/{name}")).ok()?.trim().to_owned())
+}
+
+/// Errors after which this Linux would go on by itself, broken, and the second one would never start.
+fn goes_on(read: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let off = |name| read(name).is_none_or(|value| value == "0");
+    let mut reasons = Vec::new();
+    if off("panic_on_oops") {
+        reasons.push(
+            "kernel.panic_on_oops is off: after an error in the kernel only one program ends, and this Linux runs on"
+                .into(),
+        );
+    }
+    // Without the watchdog nothing sees that a processor hangs, and `notes` says so.
+    if !off("nmi_watchdog") && off("hardlockup_panic") {
+        reasons
+            .push("kernel.hardlockup_panic is off: a processor that hangs would only be written into the log".into());
     }
     reasons
 }
@@ -86,6 +122,21 @@ mod tests {
         assert!(reason.contains("256 MiB") && reason.contains("512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
+
+    #[test]
+    fn an_error_that_this_linux_would_survive_is_named() {
+        let with = |oops: &str, watched: &str, hangs: &str| {
+            let all = [("panic_on_oops", oops), ("nmi_watchdog", watched), ("hardlockup_panic", hangs)];
+            goes_on(|name| all.iter().find(|one| one.0 == name && !one.1.is_empty()).map(|one| one.1.into()))
+        };
+        assert_eq!(with("1", "1", "1"), [""; 0]);
+        assert_eq!(with("1", "0", "0"), [""; 0]);
+        assert_eq!(with("1", "", ""), [""; 0]);
+        assert!(with("0", "1", "1")[0].contains("panic_on_oops"));
+        assert!(with("", "1", "1")[0].contains("panic_on_oops"));
+        assert!(with("1", "1", "0")[0].contains("hardlockup_panic"));
+        assert_eq!(with("0", "1", "0").len(), 2);
     }
 
     #[test]

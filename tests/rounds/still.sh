@@ -14,10 +14,14 @@
 #                   virtax's module finds the region of kept memory again that it had given out before the crash
 #   oops            it dies of a wrong write in an interrupt, which goes into the crash path without a word of a panic:
 #                   as whole
+#   program         it dies of a wrong write in a program's call to the kernel, which alone would only end that program:
+#                   as whole
 #   less            one processor was switched off before: it goes on with the others
 #   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
 #   stranger        a card that is not on the loader's list may write: nothing goes on, the card is named
+#   stuck           a card stays on the bus whatever the second Linux does: nothing goes on, the card is named,
+#                   and virtax's module was not loaded
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
 #                   what KVM offers to machines: the second Linux offers the very same
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
@@ -28,6 +32,9 @@
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
+#   twice           the server's own system starts in the second Linux, which gets the dead one's memory, loads the next one
+#                   and crashes in turn. This crash is counted on its own, as `again`: as whole, and the line that the
+#                   third Linux got has each word once. What makes the place for the next one is a stand-in (still/next.c)
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -53,7 +60,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other layout unused device disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -66,6 +73,7 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   cp "$here"/still/* "$to/plant/"
   "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/image/next" "$to/plant/look.c" "$to/plant/region.c"
   ln -s next "$to/image/mount"
+  "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$to/plant/stuck-first" "$to/plant/stuck-first.c"
   cp "$repo/raise/image/devices" "$to/image/look.devices"
   (cd "$repo" && cp -R --parents raise/install virtax/worker/storage/systemd "$to/tree/")
 
@@ -139,6 +147,7 @@ round() { # round <kind> <number>
     late) late=1500 ;;
     CONTROL-deaf) first='first-go-on-anyway' ;;
     CONTROL-cards) first='first-leave-cards' ;;
+    stuck) first='stuck' ;;
     switches)
       on '/root/still/raise processor' > "$work/usual.txt"
       again 'mitigations=off clearcpuid=avx2'
@@ -151,15 +160,24 @@ round() { # round <kind> <number>
     unused) way='unused=1' ;;
     device) over="modules/vhost_net ''" ;;
     oops) way='oops=1' ;;
+    program) way='oops=2' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
-    system | CONTROL-system) over="look.how 'real /dev/vda1'" ;;
+    system | CONTROL-system | twice) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;
     old) over="look.how 'leave e1000e real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
   case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
-  on "bash /root/still/server.sh module && /root/still/image/next region && bash /root/still/server.sh image $first $over"
+  if [ "$kind" = again ]; then
+    # Here the second Linux runs. virtax's module is there already, and it has one processor less when the crash was not
+    # on the one that a server starts with.
+    crash=$((number % (cpus - 1)))
+    on 'bash /root/still/server.sh further' > "$to/further.txt"
+  else
+    on 'bash /root/still/server.sh module'
+  fi
+  on "/root/still/image/next region && bash /root/still/server.sh image $first $over"
   on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
   [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
   # Another card may write from now on, and the loader has not seen it.
@@ -206,6 +224,7 @@ round() { # round <kind> <number>
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
+    twice) round again "$number" ;;
   esac
 }
 

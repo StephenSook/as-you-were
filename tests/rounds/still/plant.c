@@ -30,9 +30,9 @@ static uint deaf_ms;
 module_param(deaf_ms, uint, 0400);
 MODULE_PARM_DESC(deaf_ms, "for how long; 0 is for ever");
 
-static bool oops;
-module_param(oops, bool, 0400);
-MODULE_PARM_DESC(oops, "crash through a wrong write in an interrupt, which never prints that it is a panic");
+static uint oops;
+module_param(oops, uint, 0400);
+MODULE_PARM_DESC(oops, "crash through a wrong write, which never prints that it is a panic: 1 in an interrupt, 2 in this program's call");
 
 static unsigned long long region;
 module_param(region, ullong, 0400);
@@ -137,6 +137,10 @@ static int __init plant_init(void)
 		while (!READ_ONCE(heard))
 			cpu_relax();
 		pr_emerg("planted: processor %d is deaf to the stop signal\n", deaf);
+	}
+	if (oops == 2) {
+		pr_emerg("planted by a test: a wrong write in a program's call, on processor %d\n", raw_smp_processor_id());
+		plant_oops(NULL);
 	}
 	if (oops) {
 		static struct irq_work work = IRQ_WORK_INIT_HARD(plant_oops);

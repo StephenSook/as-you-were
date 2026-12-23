@@ -59,6 +59,8 @@ pub struct Record {
     pub switches: Vec<String>,
     /// The cards that could write then, as `raise_first::devices::list` has them: these the second Linux will stop.
     pub cards: Vec<String>,
+    /// Which cards nothing but the second Linux will hold back, in words for a person.
+    pub reach: Vec<String>,
     /// The drivers of the watchdogs that were there then: these it will take over.
     pub watchdogs: Vec<String>,
     /// The boot id of the Linux that loaded it.
@@ -183,12 +185,13 @@ pub struct Plan<'a> {
     pub build: Vec<u8>,
     pub switches: Vec<String>,
     pub cards: Vec<String>,
+    pub reach: Vec<String>,
     pub watchdogs: Vec<String>,
 }
 
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
 pub fn load(plan: Plan) -> Result<Record, String> {
-    let Plan { kernel, image, front, line, kvm, module, build, switches, cards, watchdogs } = plan;
+    let Plan { kernel, image, front, line, kvm, module, build, switches, cards, reach, watchdogs } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
@@ -228,6 +231,7 @@ pub fn load(plan: Plan) -> Result<Record, String> {
         module,
         switches,
         cards,
+        reach,
         watchdogs,
         boot: boot()?,
     };

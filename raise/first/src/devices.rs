@@ -11,14 +11,15 @@ use std::path::{Path, PathBuf};
 pub const PCI: &str = "/sys/bus/pci/devices";
 
 /// Drivers whose cards write only where their driver told them to: into memory of the dead Linux, or into pages that
-/// a program or a machine was waiting for. Each of them also resets its card when it finds one that is running.
-const KNOWN: [&str; 19] = [
+/// a program or a machine was waiting for.
+const KNOWN: [&str; 22] = [
     "ahci",
     "amdgpu",
     "ast",
     "bnxt_en",
     "ccp",
     "e1000e",
+    "ehci-pci",
     "i40e",
     "ice",
     "igb",
@@ -29,9 +30,22 @@ const KNOWN: [&str; 19] = [
     "mlx5_core",
     "mpt3sas",
     "nvme",
+    "ohci-pci",
     "tg3",
+    "uhci_hcd",
     "virtio-pci",
     "xhci_hcd",
+];
+
+/// Drivers that are part of the second Linux' kernel and have their card before the first program runs. Each of them
+/// ends whatever the card was asked for before, so its card keeps the bus: the driver would not take it a second time.
+/// Where Linux 7.0 does it stands beside the name. A driver that is not here proves nothing about the old orders.
+const RESETS: [&str; 5] = [
+    "ehci-pci",   // drivers/usb/host/ehci-hcd.c:698 and 704, ehci_setup: halt and reset
+    "ohci-pci",   // drivers/usb/host/ohci-hcd.c:601, ohci_run: reset
+    "uhci_hcd",   // drivers/usb/host/uhci-pci.c:152, uhci_pci_init: reset unless it is stopped already
+    "virtio-pci", // drivers/virtio/virtio.c:548, register_virtio_device: reset
+    "xhci_hcd",   // drivers/usb/host/xhci.c:5483 and 5491, xhci_gen_setup: halt and reset
 ];
 
 /// The last word of a line of the list.
@@ -90,9 +104,43 @@ impl Card {
     }
 }
 
-/// Every card that may write into memory now, by its address. Left out are bridges, which only pass on what cards
-/// behind them send, and the IOMMU, which writes nothing but its own log.
+/// Every card that may write into memory now, by its address.
 pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
+    let mut cards = Vec::new();
+    for card in all(pci)? {
+        let failed = |error| format!("{}: {error}", card.folder.display());
+        if card.command().map_err(failed)? & MAY_WRITE != 0 {
+            cards.push(card);
+        }
+    }
+    Ok(cards)
+}
+
+/// Which cards could write to all memory after a crash, for as long as nobody has taken the bus from them, in words for
+/// a person. The table of an IOMMU can hold a card back, pass it through, or there is no IOMMU at all.
+pub fn reach(pci: &Path) -> Result<Vec<String>, String> {
+    const UNTIL: &str = "until the second Linux takes the bus from";
+    let cards = all(pci)?;
+    let without = !cards.iter().any(|card| card.folder.join("iommu_group").exists());
+    let (held, loose): (Vec<_>, Vec<_>) = cards.iter().partition(|card| card.held);
+    if without {
+        return Ok(vec![format!("no IOMMU is in use: after a crash each card can write to all memory {UNTIL} it")]);
+    }
+    if held.is_empty() {
+        return Ok(vec![format!(
+            "the IOMMU holds no card back (iommu=pt): after a crash each can write to all memory {UNTIL} it"
+        )]);
+    }
+    let line = |card: &&Card| {
+        let driver = card.driver.as_deref().unwrap_or("no driver");
+        format!("card {} ({}, {driver}) goes past the IOMMU: it can write to all memory {UNTIL} it", card.at, card.id)
+    };
+    Ok(loose.iter().map(line).collect())
+}
+
+/// Every card but bridges, which only pass on what cards behind them send, and the IOMMU, which writes nothing but its
+/// own log.
+fn all(pci: &Path) -> Result<Vec<Card>, String> {
     let failed = |what: &Path, error: io::Error| format!("{}: {error}", what.display());
     let mut cards = Vec::new();
     for entry in fs::read_dir(pci).map_err(|error| failed(pci, error))? {
@@ -115,10 +163,9 @@ pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
             // The computer below writes for a virtio card, usually past these tables.
             held: group.is_ok_and(|kind| kind.starts_with("DMA")) && driver.as_deref() != Some("virtio-pci"),
             driver,
-            folder: folder.clone(),
+            folder,
         };
-        let may_write = card.command().map_err(|error| failed(&folder, error))? & MAY_WRITE != 0;
-        if may_write && kind >> 8 != 0x06 && kind != 0x0806 {
+        if kind >> 8 != 0x06 && kind != 0x0806 {
             cards.push(card);
         }
     }
@@ -169,15 +216,18 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
             done.reasons.push(format!("card {at} ({id}) may write into memory and is not on the list of the loader"));
         }
         let reach = was.map_or("the loader did not see it", |(.., reach)| reach);
-        match &card.driver {
-            Some(driver) if KNOWN.contains(&driver.as_str()) => {
-                done.said.push(format!("{at} reset by {driver}, {reach}"));
-            }
-            _ => match card.quiet() {
-                Ok(true) => done.said.push(format!("{at} off the bus, {reach}")),
-                Ok(false) => done.reasons.push(format!("card {at} ({id}) does not leave the bus")),
-                Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
-            },
+        let driver = card.driver.as_deref();
+        if let Some(driver) = driver.filter(|driver| RESETS.contains(driver)) {
+            done.said.push(format!("{at} reset by {driver}, {reach}"));
+            continue;
+        }
+        if let Some(driver) = driver {
+            done.reasons.push(format!("card {at} ({id}) has {driver} already, and nothing says that this resets it"));
+        }
+        match card.quiet() {
+            Ok(true) => done.said.push(format!("{at} off the bus, {reach}")),
+            Ok(false) => done.reasons.push(format!("card {at} ({id}) does not leave the bus")),
+            Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
         }
     }
     // Reset by a driver of this Linux that has not switched it on again, or not there any more.
@@ -280,6 +330,32 @@ mod tests {
     }
 
     #[test]
+    fn a_person_is_told_what_no_table_holds_back() {
+        let bus = Bus::new();
+        bus.card("0000:00:02.1", "0x060400", Some("pcieport"), 7);
+        let cards = [("0000:01:00.0", "0x020000", Some("ice"), 7), ("0000:02:00.0", "0x030000", None, 3)];
+        let cards = cards.map(|(at, class, driver, command)| bus.card(at, class, driver, command));
+        let told = || reach(&bus.0).expect("lines");
+        assert_eq!(told().len(), 1);
+        assert!(told()[0].starts_with("no IOMMU is in use"));
+        let tables = |kinds: [&str; 2]| {
+            for (card, kind) in cards.iter().zip(kinds) {
+                fs::create_dir_all(card.join("iommu_group")).expect("group");
+                fs::write(card.join("iommu_group/type"), kind).expect("type");
+            }
+        };
+        tables(["identity\n", "identity\n"]);
+        assert_eq!(told().len(), 1);
+        assert!(told()[0].contains("(iommu=pt)"));
+        // Also one that does not write now: its bus may come back.
+        tables(["DMA-FQ\n", "identity\n"]);
+        assert_eq!(told().len(), 1);
+        assert!(told()[0].starts_with("card 0000:02:00.0 (8086:159b, no driver) goes past the IOMMU"));
+        tables(["DMA-FQ\n", "DMA\n"]);
+        assert_eq!(told(), Vec::<String>::new());
+    }
+
+    #[test]
     fn nobody_knows_where_these_write() {
         let bus = Bus::new();
         bus.card("0000:01:00.0", "0x020000", Some("vfio-pci"), 6);
@@ -311,6 +387,24 @@ mod tests {
         );
         // Only the one bit is taken away.
         assert_eq!(fs::read(nvme.join("config")).expect("config")[4], 3);
+    }
+
+    #[test]
+    fn a_driver_that_has_a_card_already_has_to_reset_it() {
+        let bus = Bus::new();
+        bus.card("0000:00:1d.0", "0x0c0330", Some("xhci_hcd"), 7);
+        let disk = bus.card("0000:00:1f.2", "0x010180", Some("ata_piix"), 7);
+        let list = "0000:00:1d.0 8086:159b xhci_hcd held\n0000:00:1f.2 8086:159b ata_piix free\n";
+        let done = quiet(&bus.0, list);
+        assert_eq!(
+            done.reasons,
+            ["card 0000:00:1f.2 (8086:159b) has ata_piix already, and nothing says that this resets it"]
+        );
+        assert_eq!(done.said[0], "0000:00:1d.0 reset by xhci_hcd, until then the dead Linux' IOMMU tables held it");
+        // It is taken off the bus all the same.
+        assert_eq!(fs::read(disk.join("config")).expect("config")[4], 3);
+        // Whoever is trusted there is also one whose card the loader knows.
+        assert_eq!(RESETS.iter().find(|driver| !KNOWN.contains(driver)), None);
     }
 
     #[test]

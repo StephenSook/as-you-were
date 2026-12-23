@@ -63,8 +63,24 @@ NAMES = "file", "socket", "kvm", "tun", "kept"
 
 # The copy of what the crash path wrote is of this crash, and the module has written over the place itself since.
 COPY = "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0"
-REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
+REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were, and {0} of {0} older ones\n"
 TAKEN = "raise-first: the copy of the crash path's room is taken away"
+
+
+LINE = re.compile(r"look: my line is (.+)")
+STUCK = re.compile(r"planted: (\S+) stays on the bus")
+
+
+def line_wrong(console, boot):
+    """What is not as it has to be on the kernel line of the Linux that looks: a word twice, or one of an older start."""
+    words = "".join(LINE.findall(console)[:1]).split()
+    names = [word.split("=")[0] for word in words]
+    once = "elfcorehdr", "raise.still", "raise.boot", "maxcpus", "panic"
+    return (
+        [f"{name} is there {names.count(name)} times" for name in once if names.count(name) != 1]
+        + [f"{word} is there twice" for word in sorted(set(words)) if words.count(word) > 1]
+        + ([] if f"raise.boot={boot}" in words and names.count("memmap") == 2 else ["it is not the line for this crash"])
+    )
 
 
 def not_opened(console):
@@ -168,10 +184,9 @@ def judge(folder):
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
     # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
-    # What is there of an older crash stays there, and has that crash's boot id.
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
-    unsafe = wake["after_ms"] is None or kind in ("stranger", "CONTROL-cards", "CONTROL-watchdog")
+    unsafe = wake["after_ms"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
     why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
     seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
@@ -185,13 +200,21 @@ def judge(folder):
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
         found = wake["found"] or {"regions": 0, "layers": 0, "bytes": 0}
-        whole = whole and (found["regions"], found["layers"]) == (1, 1) and found["bytes"] >= 64 * 4096
-        whole = whole and REGION in console and console.count(COPY) == 1
+        # What was kept over one crash is there after the next one too.
+        older = 1 if kind == "again" else 0
+        whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
+        whole = whole and REGION.format(older) in console and console.count(COPY) == 1
         whole = whole and "look: 6 devices of machines work\n" in console
+        bad_line = line_wrong(console, meta["boot"])
+        whole = whole and not bad_line
+        seen += "".join(f", its line: {what}" for what in bad_line)
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {
         "whole": lambda: whole,
         "oops": lambda: whole,
+        "program": lambda: whole,
+        "twice": lambda: whole and OWN in console,
+        "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
         "deaf": lambda: refused and wake["reasons"] == silent,
         "late": lambda: whole or (refused and wake["reasons"] == silent),
@@ -215,6 +238,10 @@ def judge(folder):
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
+        "stuck": lambda: refused
+        and len(wake["reasons"]) == 1
+        and [re.sub(r" \(\S+\) ", " ", reason) for reason in wake["reasons"]]
+        == [f"card {card} does not leave the bus" for card in STUCK.findall(console)],
         # The two that have to go wrong.
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
@@ -226,7 +253,7 @@ def judge(folder):
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
-    return True, right and right_told and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
+    return True, right and right_told and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
 
 
 def main():
