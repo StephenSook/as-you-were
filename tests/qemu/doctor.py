@@ -119,8 +119,10 @@ def nested(report, places=None):
 
 
 def network(report, device="/dev/net/tun"):
-    if not os.path.exists(device):
-        report.lacks(f"there is no {device}, which carries the server's network cable: the kernel module tun is not loaded", by_hand=True)
+    try:
+        os.close(os.open(device, os.O_RDWR))  # opening it makes nothing yet
+    except OSError as error:
+        report.lacks(f"{device}, which carries the server's network cable, does not open: {error.strerror}. Is the kernel module tun there?", by_hand=True)
 
 
 def room(report, folders, disk, memory):

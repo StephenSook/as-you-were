@@ -38,7 +38,7 @@ class Doctor(unittest.TestCase):
         for tool in tools - set(lost):
             if shutil.which(tool):
                 (self.folder / tool).symlink_to(shutil.which(tool))
-        return {**os.environ, "PATH": str(self.folder), "AYW_NET": NET}
+        return {**os.environ, "PATH": str(self.folder), "AYW_NET": NET, "AYW_STATE": str(self.folder / "state")}
 
     def test_names_all_at_once_with_one_line(self):
         run = subprocess.run([TRY], env=self.path_without("qemu-system-x86_64", "jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
@@ -139,7 +139,7 @@ class Doctor(unittest.TestCase):
         self.assertEqual((self.folder / "words").read_text().splitlines()[-1], name)
 
     def test_the_log_of_the_repair_is_in_our_own_folder(self):
-        environment = {**self.path_without("jq", "apt-get", "sudo"), "AYW_STATE": str(self.folder / "state")}
+        environment = self.path_without("jq", "apt-get", "sudo")
         for name in ("apt-get", "sudo"):  # these two only fail: nothing is installed by a test
             (self.folder / name).write_text("#!/bin/sh\necho it fails\nexit 7\n")
             (self.folder / name).chmod(0o755)
@@ -183,7 +183,24 @@ class Doctor(unittest.TestCase):
         (state / NAME / "installed-virtax-0.1.17.000000000000.qcow2").touch()
         run = subprocess.run([TRY, "doctor"], env={**os.environ, "AYW_CACHE": str(cache), "AYW_STATE": str(state), "AYW_NET": NET},
                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        self.assertRegex(run.stdout, r"7\.0 GB of disk are needed")
+        self.assertRegex(run.stdout, r"8\.0 GB of disk are needed")
+
+    def test_what_is_here_cannot_be_looked_at(self):
+        (self.folder / "sha256sum").write_text("#!/bin/sh\necho planted >&2\nexit 1\n")
+        (self.folder / "sha256sum").chmod(0o755)
+        run = subprocess.run([TRY, "doctor"], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}", "AYW_STATE": str(self.folder / "state"),
+                                                   "AYW_NET": NET}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertRegex(run.stdout, "could not be looked at: .*planted")
+
+    def test_a_network_device_that_does_not_open(self):
+        for device in (self.folder / "none", self.folder):
+            report = doctor.Report()
+            doctor.network(report, str(device))
+            self.assertIn("does not open", " ".join(report.missing))
+        report = doctor.Report()
+        doctor.network(report)
+        self.assertEqual(report.missing, [])
 
     def test_too_little_room(self):
         report = doctor.Report()

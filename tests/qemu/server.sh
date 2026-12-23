@@ -441,15 +441,20 @@ renew() { # renew release|<folder with our build>
 
 installed() { # installed <kind and version> <hash of the base> [packages]
   # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
-  echo "$dir/$1.$(printf '%s %s %s %s' "$2" "$guest" "${3:-}" "$(inside)" | sha256sum | cut -c1-12).qcow2"
+  local id
+  id=$(printf '%s %s %s %s' "$2" "$guest" "${3:-}" "$(inside)" | sha256sum | cut -c1-12)
+  echo "$dir/$1.$id.qcow2"
 }
 
 there() {
-  local have base
+  local have base made disk
   have=$(bash "$here/image.sh" there)
   echo "$have"
   base=$(sed -n 's/^base //p' <<< "$have")
-  [ -z "$base" ] || [ ! -f "$(installed installed-virtax-0.1.18 "$(cat "$base.sha256")")" ] || echo installed
+  [ -n "$base" ] || return 0
+  made=$(cat "$base.sha256")
+  disk=$(installed installed-virtax-0.1.18 "$made")
+  [ ! -f "$disk" ] || echo installed
 }
 
 up() {

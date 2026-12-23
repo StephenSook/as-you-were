@@ -197,9 +197,9 @@ class Server:
         return subprocess.run(["bash", str(SERVER), *words], env=self.environment, stdin=subprocess.DEVNULL)
 
     def there(self):
-        """Which parts of it are made already: base, virtax, installed."""
+        """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
         said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        return {line.split()[0] for line in said.stdout.splitlines() if line}
+        return {line.split()[0] for line in said.stdout.splitlines() if line}, said.stderr.strip()[-300:] if said.returncode else ""
 
     def left(self):
         """What of it is on this computer now, for a person."""
@@ -363,10 +363,13 @@ def follow(command, log, screen, react, detail, environment=None):
 
 
 def look(memory, server):
-    # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.6 GB of the server's own.
-    there = server.there()
-    disk = [0 if "base" in there else 5e9, 1e9 if "installed" in there else 2e9]
-    return doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
+    # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.1 GB of that virtax, 0.6 GB of the server's own.
+    there, broken = server.there()
+    disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
+    report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
+    if broken and not report.missing:  # else it may be for want of what is named already
+        report.lacks(f"what is here from the last time could not be looked at: {broken}", by_hand=True)
+    return report
 
 
 def prepare(yes, memory):
@@ -433,7 +436,7 @@ def control(memory, server):
     times, screen = Times(STATE / "times.json"), Screen()
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
-    there = server.there()
+    there, _ = server.there()
     here = {"ubuntu": "base" in there, "disk": "base" in there, "virtax": "virtax" in there, "install": "installed" in there}
     about = max(1, round(sum(times.of(step[0]) for step in STEPS if not here.get(step[0])) / 60))
     print(f"\nA server with virtax v0.1.18 as its makers publish it is going to crash. This takes about {about} min."
