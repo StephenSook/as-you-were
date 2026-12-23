@@ -11,6 +11,7 @@ theirs=0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d
 planned=2395
 note=docs/VIRTAX-IMPORT.md
 
+# shellcheck disable=SC2016 # the backticks are part of the page
 ours=$(grep -oE '^Import commit: `[0-9a-f]{40}`' "$note" 2>/dev/null | grep -oE '[0-9a-f]{40}' || true)
 [ -n "$ours" ] || { echo "$note names no import commit"; exit 1; }
 git merge-base --is-ancestor "$ours" HEAD || { echo "$ours is not in this history"; exit 1; }
