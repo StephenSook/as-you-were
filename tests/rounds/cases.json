@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {"name":"live","expected":"PASS","reason":"continuous"},
+    {"name":"restart","expected":"FAIL","reason":"guest_restarted"},
+    {"name":"panic","expected":"FAIL","reason":"guest_restarted"}
+  ],
+  "barriers": [
+    {"name":"before_page_placement","owner":"A6","state":"planned"},
+    {"name":"after_page_placement","owner":"A6","state":"planned"},
+    {"name":"before_note_publication","owner":"A7","state":"planned"},
+    {"name":"after_note_publication","owner":"A7","state":"planned"},
+    {"name":"before_merge","owner":"A7","state":"planned"},
+    {"name":"after_merge","owner":"A7","state":"planned"},
+    {"name":"before_point","owner":"A8","state":"planned"},
+    {"name":"after_point","owner":"A8","state":"planned"},
+    {"name":"before_fork","owner":"A8","state":"planned"},
+    {"name":"after_fork","owner":"A8","state":"planned"},
+    {"name":"before_device_answer","owner":"A3","state":"planned"},
+    {"name":"after_device_answer","owner":"A3","state":"planned"},
+    {"name":"before_next_kvm_entry","owner":"A3","state":"planned"},
+    {"name":"after_next_kvm_entry","owner":"A3","state":"planned"},
+    {"name":"before_disk_completion","owner":"A10a","state":"planned"},
+    {"name":"after_disk_completion","owner":"A10a","state":"planned"},
+    {"name":"before_reply_release","owner":"A10b","state":"planned"},
+    {"name":"after_reply_release","owner":"A10b","state":"planned"},
+    {"name":"before_ownership_switch","owner":"B5","state":"planned"},
+    {"name":"after_ownership_switch","owner":"B5","state":"planned"},
+    {"name":"before_restore","owner":"A8","state":"planned"},
+    {"name":"after_restore","owner":"A8","state":"planned"},
+    {"name":"before_rearm","owner":"A9","state":"planned"},
+    {"name":"after_rearm","owner":"A9","state":"planned"},
+    {"name":"commit_reply","owner":"B6","state":"planned"},
+    {"name":"random_panic","owner":"T5","state":"built"}
+  ]
+}
