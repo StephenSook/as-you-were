@@ -98,13 +98,21 @@ echo Y > /sys/module/kernel/parameters/crash_kexec_post_notifiers
 refused 'other parts of the kernel run first after a crash' 1 'crash_kexec_post_notifiers' ./raise loaded
 refused 'and nothing is loaded then' 0 'crash_kexec_post_notifiers' "${arm[@]}"
 echo N > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+good
+watched=$(sysctl -n kernel.nmi_watchdog)
+sysctl -q kernel.nmi_watchdog=0
+check 'nothing sees that a processor hangs, and a note says so' 1 "$(./raise loaded | grep -c '^note: kernel.nmi_watchdog is off')"
+sysctl -q kernel.nmi_watchdog=1
+check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
 for word in panic_on_oops hardlockup_panic; do
   sysctl -q "kernel.$word=0"
   refused "$word is off" 1 "kernel.$word is off" ./raise loaded
   refused 'and nothing is loaded then' 0 "kernel.$word is off" "${arm[@]}"
   sysctl -q "kernel.$word=1"
+  good
 done
-good
+sysctl -q "kernel.nmi_watchdog=$watched"
+check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$record" | xargs)"
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh

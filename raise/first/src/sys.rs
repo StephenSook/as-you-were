@@ -20,6 +20,23 @@ pub fn mount(from: &str, to: &str, kind: &str, flags: libc::c_ulong, options: &s
     if failed { Err(format!("{from} cannot be mounted on {to}: {}", io::Error::last_os_error())) } else { Ok(()) }
 }
 
+const ROOT_ALONE: libc::mode_t = 0o077;
+
+/// What this program makes from now on is for root alone: it names addresses in memory, and it is kept.
+pub fn close() {
+    // SAFETY: no pointer, and it cannot fail.
+    unsafe { libc::umask(ROOT_ALONE) };
+}
+
+/// For what others use as well: folders that virtax's services share, and every program that is started.
+pub fn usual<T>(work: impl FnOnce() -> T) -> T {
+    // SAFETY: as above.
+    unsafe { libc::umask(0o022) };
+    let done = work();
+    close();
+    done
+}
+
 /// Puts the image's files, as a mount of their own, over the root that the kernel gave this program. That first root
 /// can never be exchanged, and `switch` has to do so under the feet of programs that run.
 pub fn own_root() -> Result<(), String> {

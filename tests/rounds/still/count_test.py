@@ -101,7 +101,7 @@ def reason(wake, boot="b1"):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n"):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") else reason(wake)
@@ -116,6 +116,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
         (to / "last.json").write_text(last)
+        (to / "modes.txt").write_text(modes)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -160,6 +161,7 @@ CASES = [
     ("the second one without what was kept over the first", "WRONG", ("again", PANIC + LOOK, WAKE)),
     ("the second one with what was kept before, but not as it was", "WRONG", ("again", PANIC + LOOK2.replace("1 of 1", "0 of 1"), BOTH)),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
+    ("others can read what is kept", "WRONG", ("whole", PANIC + LOOK, WAKE, "", "", "", "", None, "755 755 644\n")),
     ("a processor that stays asleep and is not named", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "asleep": None})),
     ("another one is named", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "asleep": 1})),
     ("a line with a word twice", "WRONG", ("whole", PANIC + LOOK.replace("panic=-1", "x=1 x=1 panic=-1"))),

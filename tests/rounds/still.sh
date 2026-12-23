@@ -214,6 +214,7 @@ round() { # round <kind> <number>
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true

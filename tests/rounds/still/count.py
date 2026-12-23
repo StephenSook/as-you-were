@@ -184,6 +184,8 @@ def judge(folder):
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
     # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
+    # What is kept is for root alone, also what a second Linux has made, which has no unit that says so.
+    closed = (folder / "modes.txt").read_text().split() == ["700", "700", "600"]
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
     unsafe = wake["after_ms"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
@@ -255,7 +257,9 @@ def judge(folder):
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
-    return True, right and right_told and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
+    if not closed:
+        seen += ", OTHERS THAN ROOT GET AT WHAT IS KEPT"
+    return True, right and right_told and closed and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
 
 
 def main():

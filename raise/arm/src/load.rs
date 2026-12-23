@@ -2,9 +2,10 @@
 //! that is still so. `/sys/kernel/kexec_crash_loaded` only says that something is loaded, by whomever.
 
 use std::ffi::CString;
-use std::fs::{self, File};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use raise_first::devices::{self, Card};
@@ -260,10 +261,12 @@ fn in_memory(bytes: &[u8]) -> io::Result<File> {
 fn write(record: &Record) -> io::Result<()> {
     let path = Path::new(RECORD);
     if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
+        DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
     let new = path.with_extension("new");
-    fs::write(&new, serde_json::to_vec_pretty(record)?)?;
+    // A file that is there from a call that was stopped keeps its mode, and it was made here too.
+    let mut file = OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&new)?;
+    file.write_all(&serde_json::to_vec_pretty(record)?)?;
     fs::rename(&new, path)
 }
 

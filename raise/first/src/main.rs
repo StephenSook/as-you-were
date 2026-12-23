@@ -73,6 +73,7 @@ fn main() {
         eprintln!("raise-first: this is the first program of the second Linux and does nothing else");
         std::process::exit(2);
     }
+    sys::close();
     let mut wake = Wake::default();
     let begun = begin(&mut wake);
     let wound = take_watchdogs();
@@ -80,7 +81,8 @@ fn main() {
     let same = same_processor(&mut wake);
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if kept.is_ok() && !wake.boot.is_empty() {
-        disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot).map(drop)
+        let give = || disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot);
+        sys::usual(give).map(drop)
     } else {
         Ok(())
     };
@@ -105,7 +107,7 @@ fn main() {
         if ANYWAY {
             say("CONTROL BUILD: the check is taken out, it goes on whatever was found");
         }
-        let why = go_on(&wake);
+        let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
         why
     } else {

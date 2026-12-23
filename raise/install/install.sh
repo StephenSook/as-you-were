@@ -60,7 +60,8 @@ fi
 # A crashkernel= with an address of its own failed in some starts, because the kernel had put itself there.
 line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M"
 
-mkdir -p "$state" "$lib" /keep
+mkdir -p "$state" "$lib"
+install -d -o root -m 0700 /keep
 if [ ! -d "$state/before" ]; then
   part=$(mktemp -d "$state/before.XXXXXX")
   cp -a /etc/default/grub /etc/default/grub.d "$grub" "$part/"

@@ -131,7 +131,14 @@ check 'and so has its worker, which hands them on to each monitor' \
   'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"
 check 'nobody but root gets into them' '700 700 700' "$(on 'stat -c %a /keep/storage /keep/machines /keep/worker' | xargs)"
 check 'virtax runs' yes "$(alive)"
-on 'echo here | sudo tee /keep/mark > /dev/null'
+# The control is a copy of the same file outside.
+closed() {
+  # shellcheck disable=SC2016 # it runs over there
+  on 'cd /; as() { setpriv --reuid=daemon --regid=daemon --clear-groups "$@" 2> /dev/null; }
+    install -m 0644 /keep/mark /var/tmp/mark; as ls /keep; echo "$?"; as cat /keep/mark; echo "$?"; as cat /var/tmp/mark; stat -c %a /keep' | xargs
+}
+on 'echo here | sudo tee /keep/mark > /dev/null; chmod 644 /keep/mark'
+check 'a user without rights sees nothing of it, and reads the same file elsewhere' '2 1 here 700' "$(closed)"
 two=$(state)
 out=$(install '--region 1 --keep 1 --second 512'); rc=$?
 check 'a call after the restart' 0 $rc
@@ -155,6 +162,10 @@ check 'and puts the file back' "$(sha256sum < virtax/worker/storage/systemd/keep
 on 'systemctl restart virtax-storage'
 check 'after a restart of it all is as it was' '0 yes' "$(on 'bash /usr/lib/raise/kept.sh check' > /dev/null; echo $?) $(alive)"
 
+on 'chmod 755 /keep'
+out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
+check 'a /keep that others get into is named' '1 1' "$rc $(grep -c '^NOT PROTECTED: others than root get into /keep' <<< "$out")"
+
 echo '== a place that is smaller than asked'
 on "sudo sh -c 'echo $((256 << 20)) > /sys/kernel/kexec_crash_size'"
 out=$(install '--region 1 --keep 1 --second 512'); rc=$?
@@ -162,7 +173,8 @@ check 'the installer names both sizes' '1 1' "$rc $(grep -c '^FAIL  its place .*
 out=$(on 'sudo bash tree/raise/install/preflight.sh --region 1 --keep 1 --second 512')
 check 'and so does the list of needs' '1 failures: 1' "$(grep -c '^FAIL  its place .*512 MiB .* 256 MiB' <<< "$out") $(tail -1 <<< "$out")"
 restart
-check 'the next start has the whole place again' $((512 << 20)) "$(on 'cat /sys/kernel/kexec_crash_size')"
+check 'the next start closes /keep' '2 1 here 700' "$(closed)"
+check 'and has the whole place again' $((512 << 20)) "$(on 'cat /sys/kernel/kexec_crash_size')"
 
 echo '== nobody else loads a second Linux'
 check 'no place of the dump tool is on the kernel line' crashkernel=512M "$(on "grep -o 'crashkernel=[^ ]*' /proc/cmdline" | xargs)"
