@@ -14,3 +14,9 @@ SPDX-License-Identifier = "OFL-1.1"
 path = "public/fonts/martian-mono-latin-wght-normal.woff2"
 SPDX-FileCopyrightText = "2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)"
 SPDX-License-Identifier = "OFL-1.1"
+
+# The licence texts that travel with the fonts, as their authors wrote them.
+[[annotations]]
+path = "public/fonts/*-OFL.txt"
+SPDX-FileCopyrightText = "SIL International, and the font authors named in each file"
+SPDX-License-Identifier = "LicenseRef-Verbatim-License-Text"
