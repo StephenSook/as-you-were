@@ -8,9 +8,9 @@ import random
 import re
 
 if __package__:
-    from .witness import BOOT, clock
+    from .witness import BOOT, clock, unique_fields
 else:
-    from witness import BOOT, clock
+    from witness import BOOT, clock, unique_fields
 
 HERE = Path(__file__).resolve().parent
 
@@ -24,7 +24,9 @@ def catalog():
         raw = (HERE / name).read_bytes()
         if sha256(raw).hexdigest() != want:
             raise ValueError("input checksum")
-        records[name] = json.loads(raw)
+        records[name] = json.loads(raw, object_pairs_hook=unique_fields)
+    if len(records) != 2:
+        raise ValueError("missing input checksum")
     cases, seeds = records["cases.json"], records["seeds.json"]
     if not seeds or len(set(seeds)) != len(seeds) or any(type(s) is not int or s <= 0 for s in seeds):
         raise ValueError("seeds")
@@ -48,6 +50,8 @@ def verify_barriers(cases, claimed=()):
 
 
 def schedule(cases, seeds, rounds):
+    if sorted(item["name"] for item in cases["cases"]) != ["live", "panic", "restart"]:
+        raise ValueError("incomplete or duplicate control coverage")
     if not 0 < rounds <= len(seeds):
         raise ValueError("rounds exceed seed list")
     for i, seed in enumerate(seeds[:rounds]):
@@ -61,7 +65,12 @@ def schedule(cases, seeds, rounds):
 
 
 def boot(rig):
-    value = rig.call("ssh", "cat /proc/sys/kernel/random/boot_id", timeout=10).strip()
+    lines = rig.call("ssh", "cat /proc/sys/kernel/random/boot_id "
+                     "/sys/module/kernel/parameters/crash_kexec_post_notifiers",
+                     timeout=10).splitlines()
+    if len(lines) != 2 or lines[1] not in ("N", "0"):
+        raise ValueError("missing or enabled crash post notifiers")
+    value = lines[0]
     if not BOOT.fullmatch(value):
         raise ValueError("server boot ID")
     return value
@@ -98,13 +107,14 @@ def random_panic(rig, w, prior, ident):
     if (len(lines) != 1 or fields["panic"] != lines[0] or
             not re.fullmatch(r"[\[\] 0-9.]*Kernel panic - not syncing: sysrq triggered crash", lines[0])):
         raise ValueError("missing fresh panic")
-    with (w.path / "console-1.txt").open("x") as f:
+    log = f"console-{rig.number}.log"
+    with (w.path / log).open("x") as f:
         f.write(lines[0] + "\n")
         f.flush()
         os.fsync(f.fileno())
     w.mark("panic", dict(server=int(rig.number), event_id=ident, console_from=start,
            asked_ns=asked, offset_ms=(asked - w.start) // 1_000_000, hits=len(lines),
-           line=lines[0]))
+           line=lines[0], console=log, planted="sysrq"))
     rig.call("wait", timeout=120)
     after = boot(rig)
     if after == prior:

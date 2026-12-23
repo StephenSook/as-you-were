@@ -94,7 +94,7 @@ def test_barriers_and_order():
 
 @pytest.fixture
 def seeded(tmp_path):
-    return shutil.copytree(RAW.with_name("witness-seeded"), tmp_path / "seeded")
+    return shutil.copytree(RAW.with_name("witness-checks"), tmp_path / "seeded")
 
 
 def test_stale_console(seeded):
@@ -102,25 +102,25 @@ def test_stale_console(seeded):
     path = seeded / "1-panic"
     trial = json.loads((path / "meta.json").read_text())["trial"]
     assert observed(path, trial)
-    change(path, "events.jsonl", lambda rows: rows[3]["data"].update(console_from=0))
+    def stale(rows):
+        panic = next(e for e in rows if e["step"] == "panic")
+        panic["data"]["console_from"] = 0
+    change(path, "events.jsonl", stale)
     assert not observed(path, trial)
     assert judge(path) == "FAIL"
 
 
-@pytest.mark.parametrize("field", ["start_ticks", "server_boot_after", "event_id"])
+@pytest.mark.parametrize("field", ["start_ticks", "server_boot_after", "event_id",
+                                   "post_notifiers", "start_ns", "server"])
 def test_missing_server_evidence(seeded, field):
     path = seeded / "1-live"
-    from judge import check_trial
-    meta = json.loads((path / "meta.json").read_text())
-    boundary = json.loads((path / "events.jsonl").read_text().splitlines()[1])["data"]
-    messages = [json.loads(s) for s in (path / "caller.jsonl").read_text().splitlines()]
-    assert check_trial(meta, boundary, messages) == "PASS"
-    meta.pop(field)
-    assert check_trial(meta, boundary, messages) == "INCOMPLETE"
+    assert judge(path) == "PASS"
+    change(path, "meta.json", lambda rows: rows[0].pop(field))
+    assert judge(path) == "INCOMPLETE"
 
 
-def test_old_single_connection_is_insufficient(seeded):
-    assert judge(seeded / "1-live") == "INCOMPLETE"
+def test_old_single_connection_is_insufficient():
+    assert judge(RAW.with_name("witness-seeded") / "1-live") == "INCOMPLETE"
 
 
 def test_mismatched_challenge(seeded):
@@ -148,7 +148,7 @@ def test_new_build(good):
 
 def test_panic_hit_is_independent_of_stream_timeout(tmp_path):
     from run import observed
-    path = shutil.copytree(RAW.with_name("witness-traffic") / "2-panic", tmp_path / "timeout")
+    path = shutil.copytree(RAW.with_name("witness-checks") / "2-panic", tmp_path / "timeout")
     trial = json.loads((path / "meta.json").read_text())["trial"]
     assert judge(path) == "FAIL"
     assert observed(path, trial)
@@ -202,3 +202,84 @@ def test_missing_reverse_and_proof(good):
     assert judge(good) == "INCOMPLETE"
     change(good, "caller.jsonl", lambda rows: rows[-1].pop("expected_proof"))
     assert judge(good) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("bad", ["empty", "missing", "duplicate"])
+def test_schedule_must_cover_the_controls(bad):
+    cases, seeds = catalog()
+    items = cases["cases"]
+    cases["cases"] = {"empty": [], "missing": items[1:], "duplicate": items + items}[bad]
+    with pytest.raises(ValueError, match="coverage"):
+        list(schedule(cases, seeds, 1))
+
+
+def test_missing_verifier(good):
+    change(good, "caller.jsonl", lambda rows: rows[-1].pop("expected_proof"))
+    assert judge(good) == "INCOMPLETE"
+
+
+def test_duplicate_field(good):
+    path = good / "guest.jsonl"
+    text = path.read_text()
+    path.write_text(text.replace('{"boot"', '{"count":0,"boot"', 1))
+    assert judge(good) != "PASS"
+
+
+def test_stale_boundary(good):
+    change(good, "events.jsonl", lambda rows: rows[1].update(t_ms=rows[2]["t_ms"]))
+    assert judge(good) == "FAIL"
+
+
+@pytest.mark.parametrize("field", ["verdict.json", "guest.jsonl", "caller.jsonl", "meta.json"])
+def test_partial_negative_cannot_count(seeded, field):
+    from run import observed
+    path = seeded / "1-panic"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    (path / field).unlink()
+    assert judge(path) == "FAIL"
+    assert not observed(path, trial)
+
+
+def test_missing_panic_setting():
+    from faults import boot
+
+    class Unchecked:
+        def call(self, action, command, timeout):
+            return "00000001-0000-0000-0000-000000000000\n"
+
+    with pytest.raises(ValueError, match="notifiers"):
+        boot(Unchecked())
+
+
+@pytest.mark.parametrize("field", ["qemu_pid", "virtax", "start_ns", "server", "post_notifiers"])
+def test_unverified_panic(seeded, field):
+    from run import observed
+    path = seeded / "1-panic"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    assert observed(path, trial)
+    change(path, "meta.json", lambda rows: rows[0].pop(field))
+    assert not observed(path, trial)
+    assert judge(path) == "FAIL"
+
+
+def test_replay_all_controls():
+    from run import observed
+    root = RAW.with_name("witness-checks")
+    trials = json.loads((root / "cases.json").read_text())
+    reports = [json.loads(line) for line in (root / "rounds.jsonl").read_text().splitlines()]
+    assert trials == list(schedule(*catalog(), 4))
+    assert len(trials) == len(reports)
+    for trial, report in zip(trials, reports):
+        path = root / f"{trial['round']}-{trial['case']}"
+        assert judge(path) == report["verdict"] == trial["expected"]
+        assert report["observed"] == trial["reason"]
+        assert report["hits"] == 1 and observed(path, trial)
+
+
+def test_missing_console_file(seeded):
+    from run import observed
+    path = seeded / "1-panic"
+    meta = json.loads((path / "meta.json").read_text())
+    (path / f"console-{meta['server']}.log").unlink()
+    assert not observed(path, meta["trial"])
+    assert judge(path) == "FAIL"

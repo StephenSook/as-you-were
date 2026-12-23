@@ -13,10 +13,10 @@ HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
 if __package__:
     from .witness import Witness, inspect, save
-    from ..qemu.session import session, startup
+    from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
-    from session import session, startup
+    from session import recovery, session, startup
     from witness import Witness, inspect, save
 
 

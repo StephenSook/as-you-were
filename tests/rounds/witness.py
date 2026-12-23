@@ -44,6 +44,13 @@ def connect(target, timeout):
     return socket.create_connection((host, int(port)), timeout)
 
 
+def unique_fields(items):
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("duplicate_field")
+    return result
+
+
 def packet(sock, deadline):
     # A drip feed must not renew the timeout.
     buf = bytearray()
@@ -56,7 +63,7 @@ def packet(sock, deadline):
         if not b:
             raise ConnectionError
         if b == b"\n":
-            row = json.loads(buf)
+            row = json.loads(buf, object_pairs_hook=unique_fields)
             if not isinstance(row, dict) or "error" in row:
                 raise ValueError("guest_error")
             return row
@@ -251,7 +258,7 @@ class Witness:
                 if not raw.endswith("\n"):
                     return False
                 lines = raw.splitlines()
-                if [json.loads(s) for s in lines] != expected:
+                if [json.loads(s, object_pairs_hook=unique_fields) for s in lines] != expected:
                     return False
             except (ValueError, OSError):
                 return False

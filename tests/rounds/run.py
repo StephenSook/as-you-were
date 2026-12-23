@@ -2,24 +2,24 @@
 import argparse
 from contextlib import contextmanager
 import fcntl
-import json
 import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import subprocess
 import time
 
 if __package__:
     from .faults import BARRIERS, boot, catalog, schedule
-    from .judge import judge
-    from .virtax import Rig, SERVER, session, startup
-    from .witness import replay, save
+    from .judge import judge, read, server_record
+    from .virtax import Rig, SERVER, recovery, session, startup
+    from .witness import BOOT, IDENTITY, Missing, progress, replay, save
 else:
     from faults import BARRIERS, boot, catalog, schedule
-    from judge import judge
-    from virtax import Rig, SERVER, session, startup
-    from witness import replay, save
+    from judge import judge, read, server_record
+    from virtax import Rig, SERVER, recovery, session, startup
+    from witness import BOOT, IDENTITY, Missing, progress, replay, save
 
 
 def target(rig):
@@ -32,11 +32,12 @@ def target(rig):
         raise ValueError("run inside the dedicated network namespace")
     name = f"ayw{net}-{rig.number}"
     folder = state / name
-    if folder.resolve() != folder or not (Path("/sys/class/net") / name).exists():
+    master = Path("/sys/class/net") / name / "master"
+    if folder.resolve() != folder or master.resolve(strict=True).name != "ayw" + net:
         raise ValueError("server tap or state")
     for p in (state, folder):
         st = p.stat()
-        if st.st_uid != os.geteuid() or st.st_mode & 0o077:
+        if st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o700:
             raise ValueError("private server state")
     info = dict(line.split("=", 1) for line in rig.call("show", timeout=5).splitlines())
     pid = int(info["pid"])
@@ -53,7 +54,11 @@ def target(rig):
 @contextmanager
 def locked_server(rig):
     bound = target(rig)
-    with (bound[0] / "lock").open("rb") as lock:
+    fd = os.open(bound[0] / "lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as lock:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != os.geteuid():
+            raise ValueError("server lock")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if target(rig) != bound:
             raise ValueError("server changed")
@@ -77,6 +82,8 @@ def run_trial(rig, bound, trial, out):
         if case == "restart":
             diagnostic = rig.restart()
         elif case == "panic":
+            if target(rig) != bound:
+                raise ValueError("server changed before dispatch")
             BARRIERS["random_panic"](rig, w, prior, ident)
             diagnostic = rig.inspection
         elif case != "live":
@@ -87,7 +94,8 @@ def run_trial(rig, bound, trial, out):
         after = rig.state()
         save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=2,
              event_id=ident, virtax=rig.version, before=before, after=after,
-             server_boot_before=prior, server_boot_after=boot(rig),
+             server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
+             server=int(rig.number), start_ns=w.start,
              qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
@@ -101,30 +109,58 @@ def run_trial(rig, bound, trial, out):
 
 def observed(path, trial):
     """Coverage is separate from a known failure of continuity."""
-    meta = json.loads((path / "meta.json").read_text())
-    rows = [json.loads(line) for line in (path / "events.jsonl").read_text().splitlines()]
+    try:
+        return coverage(path, trial)
+    except (KeyError, TypeError, IndexError, ValueError, OSError, Missing):
+        return False
+
+
+def coverage(path, trial):
+    def load(name):
+        rows, ok = read(path / name)
+        if not ok:
+            raise Missing(name)
+        return rows
+
+    meta, = load("meta.json")
+    result, = load("verdict.json")
+    rows = load("events.jsonl")
     events = {row["step"]: row["data"] for row in rows}
+    if (len(events) != len(rows) or result != events["close"]
+            or result["reason"] != trial["reason"] or result["verdict"] != trial["expected"]
+            or trial not in schedule(*catalog(), trial["round"])
+            or meta["first"] != trial["first"] or events["open"]["first"] != trial["first"]
+            or not server_record(meta)):
+        return False
     if (meta["trial"] != trial or meta["case"] != trial["case"] or
             meta["start_ticks"] != meta["end_ticks"] or not meta["disk_survived"]
-            or meta["before"] != meta["after"]):
+            or meta["before"] != meta["after"] or meta["before"]["phase"] != "running"):
         return False
     initial = events["open"]
     if (events["boundary"]["event_id"] != meta["event_id"] or
             events["boundary"]["seed"] != trial["seed"] or
             events["boundary"]["case"] != trial["case"]):
         return False
-    caller = [json.loads(s) for s in (path / "caller.jsonl").read_text().splitlines()]
-    guest = [json.loads(s) for s in (path / "guest.jsonl").read_text().splitlines()]
+    caller, guest = load("caller.jsonl"), load("guest.jsonl")
     if len(guest) < 2 or len(caller) not in (len(guest), len(guest) + 1):
         return False
+    if (initial["cpus"] != 2 or initial["streams"] != 2 or caller[2]["sender"] != trial["first"]
+            or not guest[1]["t_ms"] <= rows[1]["t_ms"] <= caller[2]["t_ms"]):
+        return False
+    progress(guest[0]["devices"], guest[0]["chain"], cpus=2)
     for n, reply in enumerate(guest, 1):
         msg = caller[n - 1]
-        if (reply["count"] != n or reply["op"] != msg["op"] or
+        if (reply["reverse"] != reply["chain"] or any(reply[k] != initial[k] for k in IDENTITY)
+                or reply["count"] != n or reply["op"] != msg["op"] or
                 msg["session"] != initial["session"] or replay(caller[:n]) != reply["chain"]
                 or msg["expected_proof"] != reply["proof"] or reply["proof_ok"] is not True):
             return False
     if trial["case"] in ("restart", "panic"):
         new = events["inspection"]
+        # Probe the new boot too, but never credit it as old-machine progress.
+        progress(new["devices"], new["challenge"], cpus=2)
+        if new["printed"] is not True or not BOOT.fullmatch(new["boot"]):
+            return False
         if (any(new[k] == initial[k] for k in ("boot", "ram_hash", "shell_hash"))
                 or initial["disk"] != new["disk"] or events["close"]["reason"] != "guest_restarted"):
             return False
@@ -136,15 +172,25 @@ def observed(path, trial):
                      and len(caller) == len(guest) + 1)
         if stream != "original_connection_lost" and not timed_out:
             return False
+    if judge(path) != trial["expected"]:
+        return False
     if trial["case"] != "panic":
         return meta["server_boot_before"] == meta["server_boot_after"] and "panic" not in events
     panic, changed = events["panic"], events["kernel_changed"]
-    return (len(rows) == len(events) and
-            all(events[name]["event_id"] == meta["event_id"]
+    stamps = {row["step"]: row["t_ms"] for row in rows}
+    server = meta["server"]
+    console = path / f"console-{server}.log"
+    return (type(server) is int and 1 <= server <= 99 and not console.is_symlink()
+            and console.is_file() and panic["console"] == console.name
+            and panic["planted"] == "sysrq"
+            and stamps["dispatch"] <= panic["offset_ms"] <= stamps["panic"] <= stamps["kernel_changed"]
+            and panic["offset_ms"] == (panic["asked_ns"] - meta["start_ns"]) // 1_000_000
+            and all(events[k]["server"] == server for k in ("dispatch", "panic", "kernel_changed"))
+            and all(events[name]["event_id"] == meta["event_id"]
                 for name in ("boundary", "dispatch", "panic", "kernel_changed"))
             and panic["hits"] == 1 and panic["console_from"] >= events["dispatch"]["offset"]
-            and panic["line"] + "\n" == (path / "console-1.txt").read_text()
-            and "Kernel panic" in panic["line"]
+            and panic["line"] + "\n" == console.read_text()
+            and re.fullmatch(r"[\[\] 0-9.]*Kernel panic - not syncing: sysrq triggered crash", panic["line"])
             and changed["before"] == meta["server_boot_before"]
             and changed["after"] == meta["server_boot_after"]
             and changed["before"] != changed["after"])
@@ -177,7 +223,8 @@ def main():
             for trial in trials:
                 out = root / f"{trial['round']}-{trial['case']}"
                 try:
-                    verdict, reason, stream = run_trial(rig, bound, trial, out)
+                    with recovery():
+                        verdict, reason, stream = run_trial(rig, bound, trial, out)
                     hit = observed(out, trial)
                 except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:
                     verdict, reason, hit, stream = judge(out), type(e).__name__, False, None

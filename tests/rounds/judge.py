@@ -5,11 +5,11 @@ from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from .witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, validate
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, unique_fields, validate
     from .work import sha
     from .faults import catalog, schedule
 else:
-    from witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, validate
+    from witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, unique_fields, validate
     from work import sha
     from faults import catalog, schedule
 
@@ -19,13 +19,13 @@ Verdict = Literal["PASS", "FAIL", "INCOMPLETE"]
 def read(path):
     rows = []
     try:
-        if path.is_symlink():
+        if path.is_symlink() or not path.is_file():
             return [], False
         with path.open("rb") as f:
             for line in f:
                 if not line.endswith(b"\n"):
                     return rows, False
-                obj = json.loads(line)
+                obj = json.loads(line, object_pairs_hook=unique_fields)
                 if not isinstance(obj, dict):
                     return rows, False
                 rows.append(obj)
@@ -34,17 +34,26 @@ def read(path):
     return rows, bool(rows)
 
 
+VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
+
+
+def server_record(meta):
+    return (meta.get("schema") == 2 and meta.get("virtax") == VERSION
+            and meta.get("post_notifiers") is False
+            and all(type(meta.get(k)) is int and meta[k] > 0
+                    for k in ("server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"))
+            and meta["server"] <= 99
+            and re.fullmatch(r"[0-9a-f]{32}", meta.get("event_id", ""))
+            and all(isinstance(meta.get(k), str) and BOOT.fullmatch(meta[k])
+                    for k in ("server_boot_before", "server_boot_after")))
+
+
 def check_trial(meta, boundary, messages):
     required = {"start_ticks", "end_ticks", "qemu_pid", "trial", "server_boot_before",
-                "server_boot_after", "event_id"}
+                "server_boot_after", "event_id", "server", "start_ns", "post_notifiers"}
     if not (required & meta.keys() or "event_id" in boundary):
         return "PASS"  # Standalone controls have no server trial.
-    if not required <= meta.keys() or not isinstance(meta["trial"], dict):
-        return "INCOMPLETE"
-    if not all(type(meta[k]) is int and meta[k] > 0 for k in ("start_ticks", "end_ticks", "qemu_pid")):
-        return "INCOMPLETE"
-    if not all(isinstance(meta[k], str) and BOOT.fullmatch(meta[k])
-               for k in ("server_boot_before", "server_boot_after")):
+    if not server_record(meta) or not isinstance(meta.get("trial"), dict):
         return "INCOMPLETE"
     if (not all(m.get("expected_proof") for m in messages) or not meta["event_id"]
             or boundary.get("event_id") != meta["event_id"]):
@@ -204,7 +213,7 @@ def evaluate(path):
             or not meta.get("virtax") or meta.get("first") != first
             or not {"first_count", "last_count", "chain", "reason"} | IDENTITY <= result.keys()):
         return "INCOMPLETE"
-    if not re.fullmatch(r"vx 0\.1\.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d\.", meta["virtax"]):
+    if meta["virtax"] != VERSION:
         return "INCOMPLETE"
     if (not events[0]["t_ms"] <= messages[0]["t_ms"]
             or not answers[1]["t_ms"] <= events[1]["t_ms"] <= messages[2]["t_ms"]
