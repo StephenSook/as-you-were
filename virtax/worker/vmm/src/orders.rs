@@ -48,6 +48,11 @@ struct Held {
 /// Where a machine is kept while it runs.
 struct Keeping {
     directory: PathBuf,
+    /// The machine is kept because every one is, and not because anybody
+    /// asked for it: it runs also when it cannot be.
+    unasked: bool,
+    /// Why it is not kept in the run it is in.
+    lack: Option<String>,
     /// How its processors left KVM last, until it has come back.
     back: Option<Vec<Exit>>,
     /// The fittings as they were asked for.
@@ -63,9 +68,11 @@ struct Keeping {
 }
 
 impl Keeping {
-    fn new(asked: kept::KeepRequest, fittings: proto::Fittings) -> Self {
+    fn new(asked: kept::KeepRequest, unasked: bool, fittings: proto::Fittings) -> Self {
         Self {
             directory: asked.directory.into(),
+            unasked,
+            lack: None,
             back: asked.back.map(|back| back.exits),
             fittings,
             seen: None,
@@ -167,8 +174,18 @@ impl Held {
         };
         kept.handed_out = false;
         kept.seen = None;
+        kept.lack = None;
         let order = kept.order(&self.machine, &self.fittings);
-        let keep = Arc::new(Keep::begin(&kept.directory, order, memory)?);
+        let keep = match Keep::begin(&kept.directory, order, memory) {
+            Ok(keep) => Arc::new(keep),
+            Err(error) if kept.unasked => {
+                let why = format!("{error:#}");
+                tracing::warn!(why, "the machine is not protected");
+                kept.lack = Some(why);
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        };
         let (assets, lack) = kept.keep_assets(&keep, seen);
         keep.assets(kept.order(&self.machine, &self.fittings), assets, lack);
         kept.keep = Some(keep.clone());
@@ -262,14 +279,17 @@ struct Shared {
 }
 
 impl Shared {
-    fn keeping(&self, machine: &Machine) -> Option<kept::KeepRequest> {
-        lock(&self.keeping).take().or_else(|| {
-            let directory = self.keep_each.get()?.join(machine.id.as_str());
-            Some(kept::KeepRequest {
-                directory: directory.display().to_string(),
-                back: None,
-            })
-        })
+    fn keeping(&self, machine: &Machine, fittings: proto::Fittings) -> Option<Keeping> {
+        let asked = lock(&self.keeping).take();
+        if let Some(asked) = asked {
+            return Some(Keeping::new(asked, false, fittings));
+        }
+        let directory = self.keep_each.get()?.join(machine.id.as_str());
+        let each = kept::KeepRequest {
+            directory: directory.display().to_string(),
+            back: None,
+        };
+        Some(Keeping::new(each, true, fittings))
     }
 }
 
@@ -1353,9 +1373,7 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
-            let kept = shared
-                .keeping(&machine)
-                .map(|keeping| Keeping::new(keeping, asked));
+            let kept = shared.keeping(&machine, asked);
             let held = Held {
                 machine,
                 fittings,
@@ -2203,10 +2221,15 @@ impl keeping_server::Keeping for Orders {
             let protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
                 Some(Ok(protection)) => protection,
                 Some(Err(error)) => return Err(Status::internal(error.to_string())),
-                None => kept::Protection {
-                    lacks: vec![String::from("nothing is written of it while it runs")],
-                    ..Default::default()
-                },
+                None => {
+                    let lack = held.kept.as_ref().and_then(|kept| kept.lack.clone());
+                    let why = lack
+                        .unwrap_or_else(|| String::from("nothing is written of it while it runs"));
+                    kept::Protection {
+                        lacks: vec![why],
+                        ..Default::default()
+                    }
+                }
             };
             Ok(Response::new(protection))
         })

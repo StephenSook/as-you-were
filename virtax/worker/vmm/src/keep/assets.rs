@@ -98,13 +98,16 @@ pub fn keep(directory: &Path, from: &Path, name: Option<&SeenName>) -> anyhow::R
     let all = shared.join(&sha256);
     if !all.exists() {
         let new = shared.join(NEW);
-        let holds = copy(&file, &new).with_context(said)?;
-        anyhow::ensure!(
-            holds == sha256,
-            "{} holds {holds} and not {sha256}",
-            from.display()
-        );
-        std::fs::rename(&new, &all).with_context(said)?;
+        let copied = copy(&file, &new).and_then(|holds| match holds == sha256 {
+            true => std::fs::rename(&new, &all),
+            false => Err(io::Error::other(format!(
+                "it holds {holds} and not {sha256}"
+            ))),
+        });
+        // What is half written would take the room there is.
+        copied
+            .inspect_err(|_| drop(std::fs::remove_file(&new)))
+            .with_context(said)?;
         sync(&shared).with_context(said)?;
     }
     std::fs::hard_link(&all, &own).with_context(said)?;
@@ -292,6 +295,40 @@ mod tests {
             why.starts_with(&format!("{} cannot be read", asset.file)),
             "{why}"
         );
+    }
+
+    /// Machines that start at the same moment write a file they all have
+    /// once, and each waits until it is whole.
+    #[test]
+    fn machines_that_start_together_have_one_file() {
+        let machines = Machines::new();
+        let holds: Vec<u8> = (0..5 * CHUNK).map(|at| (at / 7) as u8).collect();
+        let kernel = machines.file("kernel", &holds);
+        let directories: Vec<_> = (0..8)
+            .map(|machine| machines.directory(&machine.to_string()))
+            .collect();
+        let together = std::sync::Barrier::new(directories.len());
+        let assets: Vec<Asset> = std::thread::scope(|threads| {
+            let started: Vec<_> = directories
+                .iter()
+                .map(|directory| {
+                    threads.spawn(|| {
+                        together.wait();
+                        let asset = keep(directory, &kernel, None).unwrap();
+                        assert_eq!(std::fs::read(&asset.file).unwrap(), holds);
+                        asset
+                    })
+                })
+                .collect();
+            started
+                .into_iter()
+                .map(|machine| machine.join().unwrap())
+                .collect()
+        });
+        let first = std::fs::metadata(&assets[0].file).unwrap();
+        assert!(assets.iter().all(|asset| inode(&asset.file) == first.ino()));
+        assert_eq!(first.nlink(), 9);
+        assert_eq!(machines.shared(), 1);
     }
 
     /// What the files VIRTAX_TRY_ASSETS names (with a colon between them) cost

@@ -118,7 +118,7 @@ impl Start {
             let (from, made) = (files.join("from"), files.join("made"));
             std::fs::create_dir(&from).unwrap();
             std::fs::create_dir(&made).unwrap();
-            std::fs::write(from.join("asset"), [7; 5000]).unwrap();
+            std::fs::write(from.join("asset"), vec![7; 4 << 20]).unwrap();
             std::os::unix::fs::symlink(made, directory.path().join("assets")).unwrap();
             Assets {
                 from: vec![from.display().to_string()],
@@ -177,9 +177,9 @@ impl Start {
         let msrs = vmm.msrs().await;
         assert!(!msrs.is_empty());
         Little {
-            said: match keeps {
-                Keeps::Not => Said::in_process(vmm.id(), MEMORY),
-                _ => Said::of(&kept.join("memory")),
+            said: match kept.join("memory") {
+                memory if memory.exists() => Said::of(&memory),
+                _ => Said::in_process(vmm.id(), MEMORY),
             },
             directory,
             kept,
@@ -678,6 +678,83 @@ async fn a_machine_needs_none_of_the_files_it_was_started_from() {
     assert!(left.is_empty(), "{left:?}");
     let shared = little.kept.with_file_name(".assets");
     assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
+}
+
+/// A file system in memory with room for `bytes`, which only this thread and
+/// what it starts see.
+struct SmallDisk(std::ffi::CString);
+
+impl SmallDisk {
+    fn at(path: &Path, bytes: u64) -> Self {
+        let size = std::ffi::CString::new(format!("size={bytes}")).unwrap();
+        let at = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+        let done = |done: libc::c_int| assert_eq!(done, 0, "{}", std::io::Error::last_os_error());
+        let private = libc::MS_REC | libc::MS_PRIVATE;
+        let none = std::ptr::null();
+        // SAFETY: each call takes flags, null, and strings that live here.
+        unsafe {
+            done(libc::unshare(libc::CLONE_NEWNS));
+            done(libc::mount(none, c"/".as_ptr(), none, private, none.cast()));
+            let kind = c"tmpfs".as_ptr();
+            done(libc::mount(
+                kind,
+                at.as_ptr(),
+                kind,
+                0,
+                size.as_ptr().cast(),
+            ));
+        }
+        Self(at)
+    }
+}
+
+impl Drop for SmallDisk {
+    fn drop(&mut self) {
+        // SAFETY: the string lives.
+        unsafe { libc::umount2(self.0.as_ptr(), libc::MNT_DETACH) };
+    }
+}
+
+/// A machine that is kept because every one is runs also when what it is kept
+/// on is full, says that it is not protected and why, and takes no room with
+/// what did not fit: first its assets do not, then its memory.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm and root"]
+async fn a_full_disk_costs_a_machine_its_protection_and_nothing_else() {
+    for (room, begins, files) in [
+        (
+            MEMORY + (8 << 20),
+            "its assets are not beside what is kept of it",
+            1,
+        ),
+        (MEMORY / 2, "cannot keep the machine in ", 0),
+    ] {
+        let from = tempfile::tempdir().unwrap();
+        let start = Start {
+            files: Some(from.path().to_owned()),
+            keeps: Keeps::Each,
+            ..Start::of(Program::Writes)
+        };
+        let each = start.directory.path().join("each");
+        std::fs::create_dir(&each).unwrap();
+        let small = SmallDisk::at(&each, room);
+        let mut little = start.run().await;
+        little.counted(100).await;
+        let keeping = &mut little.vmm.as_mut().unwrap().keeping;
+        let said = keeping.protection(kept::ProtectionRequest {}).await;
+        let said = said.unwrap().into_inner();
+        let why = said.lacks.iter().find(|why| why.starts_with(begins));
+        let why = why.unwrap_or_else(|| panic!("{:?}", said.lacks));
+        assert!(why.contains("No space left on device"), "{why}");
+        assert_eq!(said.since, 0);
+        let shared = std::fs::read_dir(each.join(".assets"));
+        assert_eq!(shared.map_or(0, Iterator::count), files);
+        let own = std::fs::read_dir(&little.kept).unwrap().count();
+        assert_eq!(own == 0, files == 0, "{own} files");
+        assert_eq!(little.said.wrong(), 0);
+        drop(little);
+        drop(small);
+    }
 }
 
 /// The vmm of a machine that is not kept does not touch the device.

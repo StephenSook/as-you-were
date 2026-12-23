@@ -425,9 +425,20 @@ impl Keep {
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
-        let said = || format!("cannot keep the machine in {}", directory.display());
-        std::fs::create_dir_all(directory).with_context(said)?;
-        discard(directory).with_context(said)?;
+        let begun = Self::begin_in(directory, prepare, memory);
+        // What is half made would take the room there is.
+        begun
+            .inspect_err(|_| drop(discard(directory)))
+            .with_context(|| format!("cannot keep the machine in {}", directory.display()))
+    }
+
+    fn begin_in(
+        directory: &Path,
+        prepare: proto::PrepareRequest,
+        memory: Option<u64>,
+    ) -> anyhow::Result<Self> {
+        std::fs::create_dir_all(directory)?;
+        discard(directory)?;
         let order = kept::Order {
             prepare: Some(prepare),
             phase: kept::Phase::Starting.into(),
@@ -445,7 +456,7 @@ impl Keep {
             since: 0,
         };
         let mut ordered = Ordered {
-            record: Record::create(&directory.join(ORDER), LARGE).with_context(said)?,
+            record: Record::create(&directory.join(ORDER), LARGE)?,
             order,
         };
         if !ordered.record.survives() {
@@ -455,17 +466,14 @@ impl Keep {
             });
         }
         ordered.record.put(&ordered.order.encode_to_vec());
-        let numbers = Numbers::create(&directory.join(ACCESS), PROCESSORS).with_context(said)?;
+        let numbers = Numbers::create(&directory.join(ACCESS), PROCESSORS)?;
         for part in Part::ALL {
-            Record::create(&directory.join(part.file()), LARGE).with_context(said)?;
+            Record::create(&directory.join(part.file()), LARGE)?;
         }
         let memory = memory
             .map(|bytes| record::zeroes(&directory.join(MEMORY), bytes).map(Arc::new))
-            .transpose()
-            .with_context(said)?;
-        File::open(directory)
-            .and_then(|directory| directory.sync_all())
-            .with_context(said)?;
+            .transpose()?;
+        File::open(directory)?.sync_all()?;
         Ok(Self {
             directory: directory.to_owned(),
             numbers: Arc::new(numbers),
