@@ -255,7 +255,11 @@ fn named(controller: saved::InterruptController) -> &'static str {
 pub enum Crash {}
 
 impl Crash {
-    pub fn of(_state: &saved::State, _vcpus: &[VcpuFd]) -> anyhow::Result<Option<Self>> {
+    pub fn of(
+        _state: &saved::State,
+        _vcpus: &[VcpuFd],
+        _line: Option<&str>,
+    ) -> anyhow::Result<Option<Self>> {
         Ok(None)
     }
 }

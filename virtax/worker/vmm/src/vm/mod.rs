@@ -1023,8 +1023,12 @@ impl Built {
             .as_ref()
             .context("the state has no interrupt controllers")?;
         // Only on the server that crashed is its time counter of any meaning.
+        let line = match &self.fittings.boot {
+            crate::fitting::Boot::Kernel { command_line, .. } => Some(command_line.as_str()),
+            crate::fitting::Boot::Firmware { .. } => None,
+        };
         let crash = match how {
-            How::Back => arch::Crash::of(state, &self.vcpus)?,
+            How::Back => arch::Crash::of(state, &self.vcpus, line)?,
             _ => None,
         };
         let crash = crash.as_ref();

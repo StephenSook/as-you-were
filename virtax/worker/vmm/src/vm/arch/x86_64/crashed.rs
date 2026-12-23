@@ -7,9 +7,7 @@
 use std::os::fd::AsRawFd;
 
 use anyhow::Context;
-use kvm_bindings::{
-    KVM_VCPU_TSC_CTRL, KVM_VCPU_TSC_OFFSET, Msrs, kvm_device_attr, kvm_msr_entry,
-};
+use kvm_bindings::{KVM_VCPU_TSC_CTRL, KVM_VCPU_TSC_OFFSET, Msrs, kvm_device_attr, kvm_msr_entry};
 use kvm_ioctls::VcpuFd;
 
 use crate::proto::saved;
@@ -34,15 +32,19 @@ pub struct Crash {
     at: u64,
     /// The counter's rate, in kHz.
     khz: u32,
-    /// Whether virtax's kernel in the machine takes its date from the time
-    /// counter: it does when it is told that the counter never changes its
-    /// rate, and KVM's clock then only tells its scheduler the time.
+    /// Whether the machine takes its date from the time counter. KVM's clock
+    /// then only tells its scheduler the time.
     counts: bool,
 }
 
 impl Crash {
     /// The crash that `state` was written down in; none when a vmm saved it.
-    pub fn of(state: &saved::State, vcpus: &[VcpuFd]) -> anyhow::Result<Option<Self>> {
+    /// `line` is the kernel line of a machine that runs virtax's own kernel.
+    pub fn of(
+        state: &saved::State,
+        vcpus: &[VcpuFd],
+        line: Option<&str>,
+    ) -> anyhow::Result<Option<Self>> {
         let at = state.chips.as_ref().map_or(0, |chips| chips.crashed_at);
         let (true, Some(vcpu)) = (at != 0, vcpus.first()) else {
             return Ok(None);
@@ -56,7 +58,7 @@ impl Crash {
             khz: vcpu
                 .get_tsc_khz()
                 .context("KVM does not say how fast the server's time counter runs")?,
-            counts: steady(&state.processors)?,
+            counts: line.is_some_and(left_to_choose) && steady(&state.processors)?,
         }))
     }
 
@@ -117,6 +119,18 @@ impl Scale {
         let count = ((u128::from(count) * ratio) >> self.bits) as u64;
         count
     }
+}
+
+/// Whether a kernel line leaves it to Linux where the date comes from. Linux
+/// then takes the time counter once it is told that its rate never changes.
+fn left_to_choose(line: &str) -> bool {
+    line.split_ascii_whitespace()
+        .take_while(|word| *word != "--")
+        .all(|word| match word.split_once('=') {
+            Some(("clocksource", from)) => from == "tsc",
+            Some(("tsc", how)) => how != "unstable",
+            _ => word != "notsc",
+        })
 }
 
 /// Whether each processor of a machine is told of a counter that never
@@ -233,7 +247,7 @@ mod tests {
                 let vm = made(&kvm);
                 let vcpus = [0, 1].map(|id| vm.create_vcpu(id).expect("a processor"));
                 let crash =
-                    Crash::of(&of(if crashed { at } else { 0 }), &vcpus).expect("a counter");
+                    Crash::of(&of(if crashed { at } else { 0 }), &vcpus, None).expect("a counter");
                 assert_eq!(crash.is_some(), crashed);
                 state::restore_processor(&vcpus[0], &processor, &host, crash.as_ref())
                     .expect("processor 0 is restored");
@@ -274,7 +288,7 @@ mod tests {
             }),
             ..Default::default()
         };
-        let why = Crash::of(&state, &vcpus).expect_err("no counter goes back");
+        let why = Crash::of(&state, &vcpus, None).expect_err("no counter goes back");
         assert!(why.to_string().contains("was reset"), "{why}");
     }
 
@@ -293,6 +307,16 @@ mod tests {
         };
         assert!(steady(&[told(1 << 8), told(1 << 8)]).expect("its CPUID"));
         assert!(!steady(&[told(1 << 8), told(1 << 7)]).expect("its CPUID"));
+        for line in [
+            "console=ttyS0 ro",
+            "clocksource=tsc",
+            "tsc=reliable -- clocksource=x",
+        ] {
+            assert!(left_to_choose(line), "{line}");
+        }
+        for line in ["ro clocksource=kvm-clock", "tsc=unstable", "notsc ro"] {
+            assert!(!left_to_choose(line), "{line}");
+        }
         let second = 1_000_000_000;
         let mut crash = Crash {
             at: counter(),
