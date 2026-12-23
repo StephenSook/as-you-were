@@ -310,6 +310,8 @@
   width: calc(var(--w) * 2);
   height: calc(var(--h) * 1.5);
   overflow: visible;
+  /* A place of its own in space: without one Firefox paints the drawing at the edge of the screen. */
+  transform: translateZ(0.2px);
   opacity: 0;
 }
 
@@ -456,7 +458,6 @@
 }
 
 .first .back {
-  transform-style: preserve-3d;
   background: radial-gradient(60% 46% at 50% 0, color-mix(in oklab, var(--teal), transparent 10%), transparent), var(--server);
 }
 
@@ -469,8 +470,8 @@
   line-height: 1.3;
   text-align: left;
   overflow-wrap: anywhere;
-  /* The light inside a standing server does not show the words on its back. */
-  backface-visibility: hidden;
+  /* Through the door of a server that still stands one sees its back from inside. The words come when it is nearly down. */
+  opacity: calc(var(--flat, 1) * clamp(0, (var(--fall) - 0.6) * 20, 1));
   /* Drawn long, because it is read from the side, as words on a road are. */
   transform-origin: 0 0;
   transform: scaleY(1.7);

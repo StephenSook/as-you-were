@@ -312,12 +312,15 @@ export function space(run: Run, scene: Scene): void {
     opened = window.scrollY
   }
   open()
-  // The letters can come after the page. Every length on the road follows from them.
-  document.fonts.addEventListener('loadingdone', () => {
+  // The letters can come after the page. Every length on the road follows from them. WebKit sends no "loadingdone", and a
+  // letter that is asked for later is not in this "ready", so both are heard.
+  const lettered = (): void => {
     const waiting = window.scrollY === opened
     measure()
     if (waiting) open()
-  })
+  }
+  void document.fonts.ready.then(lettered)
+  document.fonts.addEventListener('loadingdone', lettered)
   let width = innerWidth
   let height = innerHeight
   addEventListener('resize', () => {

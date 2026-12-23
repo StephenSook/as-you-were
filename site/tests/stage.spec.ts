@@ -54,10 +54,14 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await expect(page.locator('.server[data-state="second"]')).toHaveCount(3)
 })
 
+// The test moves the clock of the page, so a slow browser shows as many moments as a fast one.
 test('while a server is down its memory bar stays lit and still', async ({ page }) => {
+  test.slow()
+  await page.clock.install({ time: 0 })
   await page.goto('/')
+  await page.clock.pauseAt(60_000)
   await watch(page)
-  const looks = await page.evaluate(async () => {
+  const watched = page.evaluate(async () => {
     const place = (bar: Element) => JSON.stringify(bar.getBoundingClientRect())
     const bars = [...document.querySelectorAll('.server > .bar')]
     const first = bars.map(place)
@@ -73,8 +77,10 @@ test('while a server is down its memory bar stays lit and still', async ({ page 
     }
     return looks
   })
+  await page.clock.runFor(3100)
+  const looks = await watched
   expect(new Set(looks.map((look) => look.down)).size).toBe(3)
-  expect(looks.length).toBeGreaterThan(30)
+  expect(looks.length).toBeGreaterThan(80)
   expect(looks.filter((look) => look.opacity !== '1' || look.moving !== 0 || !look.same)).toEqual([])
 })
 
@@ -181,6 +187,31 @@ for (const servers of [1, 3])
       expect(line.left - name.right >= 12 || line.top >= name.bottom, `name and headline at ${width}: ${JSON.stringify({ name, line })}`).toBe(true)
     }
   })
+
+// A browser can know where something is and still paint it elsewhere, or not at all. So this looks at the picture: where the
+// layout says that the cracks and the words of the panic are, the picture changes when they are taken away.
+test('the cracks and the words of the panic are in the picture, at their own place', { tag: '@picture' }, async ({ page }) => {
+  test.slow()
+  await page.clock.install({ time: 0 })
+  await page.goto('/')
+  await page.clock.pauseAt(60_000)
+  await page.locator('.crash').click()
+  await page.clock.runFor(900)
+  await expect(page.locator('.server[data-hit]')).toHaveCount(3)
+  for (const what of ['.panic', '.crack'])
+    for (const i of [0, 1, 2]) {
+      const el = page.locator(what).nth(i)
+      const clip = await el.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return { x, y, width, height }
+      })
+      const there = await page.screenshot({ clip })
+      if (i === 0) expect(there.equals(await page.screenshot({ clip })), 'the picture stands still').toBe(true)
+      await el.evaluate((el) => ((el as HTMLElement).style.visibility = 'hidden'))
+      expect(there.equals(await page.screenshot({ clip })), `${what} of server ${i + 1}`).toBe(false)
+      await el.evaluate((el) => ((el as HTMLElement).style.visibility = ''))
+    }
+})
 
 // One server has the whole picture for itself, so the camera stands near it. Standing or fallen it touches no words.
 for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const)
