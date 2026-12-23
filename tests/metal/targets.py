@@ -19,7 +19,7 @@ class Target:
 
 def valid(name, value):
     if (not isinstance(value, str) or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value)
-            or value.lower() in {"0", "unknown", "caller", "pool"}):
+            or not value.strip("0") or value.lower() in {"unknown", "caller", "pool"}):
         raise ValueError(name)
 
 
@@ -36,6 +36,9 @@ def require_target(run: str, target: str, *, probe=None) -> Target:
     path = Path(os.environ.get("AYW_ALLOWLIST", ""))
     if not path.is_absolute() or path.resolve() != path:
         raise ValueError("AYW_ALLOWLIST")
+    parent = path.parent.stat()
+    if parent.st_uid != os.geteuid() or stat.S_IMODE(parent.st_mode) != 0o700:
+        raise ValueError("private allowlist folder")
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
         st = os.fstat(f.fileno())
         if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_nlink != 1

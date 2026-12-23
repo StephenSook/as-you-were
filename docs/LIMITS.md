@@ -7,3 +7,4 @@ In work. What this does not do, and what it costs.
 - The seeded rounds cover one isolated QEMU server. A planted panic on plain virtax is a negative control. Cluster, database and physical recovery need separate evidence.
 - The caller uses `vx port` and a second TCP connection opened by the guest. `vx host` connections on ports 80, 443 and 53 end in the ingress process and cannot survive its loss.
 - A synchronized write and readback test guest disk progress. They do not test a power failure. A fresh boot can read that disk and still fail the memory check.
+- Session, base image and allowlist folders must belong to the caller with mode 0700. Each overlay needs the expected SHA-256 of its base, checked again at creation.

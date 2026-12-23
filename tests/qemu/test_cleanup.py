@@ -1,4 +1,6 @@
+from hashlib import sha256
 import json
+import signal
 import os
 from pathlib import Path
 import subprocess
@@ -114,7 +116,8 @@ def test_isolation(tmp_path):
         namespace = owner.network()
         assert namespace not in {p.name for p in before}
         assert b"br-test" in bounded(["ip", "-n", namespace, "link", "show"])
-        image = owner.overlay("guest.qcow2", base, "raw")
+        pin = sha256(base.read_bytes()).hexdigest()
+        image = owner.overlay("guest.qcow2", base, "raw", digest=pin)
         assert image.read_bytes()[:4] == b"QFI\xfb"
         private, public = owner.keypair()
         assert private.stat().st_mode & 0o077 == 0
@@ -157,6 +160,12 @@ def test_targets(tmp_path, monkeypatch):
         check(row["run"], target, dict(seen, watchdg=True))
     with pytest.raises(ValueError):
         require_target(row["run"], target)
+    for key in ("run", "identity", "console"):
+        bad = dict(row, **{key: "000"})
+        path.write_text(json.dumps([bad]))
+        with pytest.raises(ValueError):
+            check(bad["run"], target, dict(seen, **{key: "000"}) if key != "run" else seen)
+    path.write_text(json.dumps([row]))
     path.chmod(0o644)
     with pytest.raises(ValueError):
         check(row["run"], target)
@@ -198,3 +207,78 @@ def test_wrong_run_refuses_recovery():
     with pytest.raises(ValueError):
         Owned.create("own")
     assert (owner.root / "disk").exists()
+
+
+def test_private_state(tmp_path):
+    parent = tmp_path / ".lab"
+    parent.mkdir()
+    parent.chmod(0o755)
+    with pytest.raises(ValueError, match="unsafe"):
+        Owned.create("shared")
+
+
+def test_cached_disk_checked_on_every_use(tmp_path):
+    base = tmp_path / "base.raw"
+    base.write_bytes(b"d" * 4096)
+    pin = sha256(base.read_bytes()).hexdigest()
+    with session("cache") as owner:
+        owner.overlay("verified", base, "raw", digest=pin)
+        base.write_bytes(b"e" * 4096)
+        with pytest.raises(ValueError, match="hash"):
+            owner.overlay("changed", base, "raw", digest=pin)
+        assert not (owner.root / "changed").exists()
+        tmp_path.chmod(0o755)
+        try:
+            with pytest.raises(ValueError, match="unsafe"):
+                owner.overlay("public", base, "raw", digest=sha256(base.read_bytes()).hexdigest())
+        finally:
+            tmp_path.chmod(0o700)
+
+
+def test_real_termination():
+    with pytest.raises(KeyboardInterrupt, match="SIGTERM"):
+        with session("term") as owner:
+            child = owner.spawn(["sleep", "60"])
+            os.kill(os.getpid(), signal.SIGTERM)
+    assert owner.stop() == []
+    assert not owner.root.exists()
+    assert child.poll() is not None
+
+
+def test_recovery_has_one_budget():
+    from session import Deadline, deadline
+    with pytest.raises(Deadline, match="recovery"):
+        with deadline("recovery", 0.05):
+            try:
+                bounded(["sleep", "60"])
+            except TimeoutError:
+                pytest.fail("a reply timeout handler caught the total deadline")
+    assert not signal.getitimer(signal.ITIMER_REAL)[0]
+
+
+def test_interrupted_isolation(tmp_path):
+    other = tmp_path / "base.raw"
+    other.write_bytes(b"k" * 4096)
+    with pytest.raises(KeyboardInterrupt):
+        with session("isolated") as owner:
+            namespace = owner.network()
+            owner.keypair()
+            owner.overlay("guest", other, "raw", digest=sha256(other.read_bytes()).hexdigest())
+            raise KeyboardInterrupt
+    assert not (Path("/run/netns") / namespace).exists()
+    assert owner.stop() == []
+    assert other.read_bytes() == b"k" * 4096
+    assert not owner.root.exists()
+
+
+def test_corrupt_record_cannot_release_foreign_state():
+    owner = Owned.create("damaged")
+    disk = owner.file("overlay")
+    owner.release()
+    rows = owner.journal.read_text().splitlines()
+    made = json.loads(rows[1])
+    made.update(state="unknown")
+    owner.journal.write_text(rows[0] + "\n" + json.dumps(made) + "\n")
+    with pytest.raises(ValueError):
+        Owned.create("damaged")
+    assert disk.exists()

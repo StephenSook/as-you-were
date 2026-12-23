@@ -1,5 +1,6 @@
 """A private, locked directory per run. Never enumerate resources to delete."""
 import fcntl
+from hashlib import file_digest
 import json
 import os
 from pathlib import Path
@@ -45,6 +46,13 @@ def check_name(name):
         raise ValueError("name")
 
 
+def private(folder):
+    st = folder.lstat()
+    if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid()
+            or stat.S_IMODE(st.st_mode) != 0o700):
+        raise ValueError("unsafe session directory")
+
+
 def identity(path):
     st = path.lstat()
     if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
@@ -67,10 +75,7 @@ class Owned:
         self.root = Path.cwd() / ".lab" / "sessions" / run
         for folder in (self.root.parent.parent, self.root.parent, self.root):
             folder.mkdir(mode=0o700, exist_ok=True)
-            st = folder.lstat()
-            if (not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid()
-                    or st.st_mode & 0o022):
-                raise ValueError("unsafe session directory")
+            private(folder)
         self.lock = os.open(self.root, os.O_DIRECTORY | os.O_NOFOLLOW)
         self.entries, self.children, self.leftovers = [], {}, []
         self.journal = self.root / "journal"
@@ -80,6 +85,10 @@ class Owned:
                          0o600)
             self.log = os.fdopen(fd, "a+")
             self.journal_id = identity(self.journal)
+            st = os.fstat(fd)
+            if (st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o600
+                    or [st.st_dev, st.st_ino] != self.journal_id):
+                raise ValueError("unsafe session journal")
             self.log.seek(0)
             pending = {}
             for line in self.log:
@@ -87,10 +96,22 @@ class Owned:
                 if entry["run"] != run:
                     raise ValueError("wrong run")
                 check_name(entry["name"])
-                if entry["state"] == "done":
-                    pending.pop(entry["label"])
+                state, label = entry["state"], entry["label"]
+                if not re.fullmatch("[0-9a-f]{32}", label) or not line.endswith("\n"):
+                    raise ValueError("invalid journal record")
+                if state == "intent":
+                    if label in pending:
+                        raise ValueError("duplicate intent")
                 else:
-                    pending[entry["label"]] = entry
+                    prior = pending.get(label)
+                    if (not prior or state not in ("made", "done")
+                            or state == "made" and prior["state"] != "intent"
+                            or any(entry.get(k) != v for k, v in prior.items() if k != "state")):
+                        raise ValueError("inconsistent journal")
+                if state == "done":
+                    pending.pop(label)
+                else:
+                    pending[label] = entry
             self.entries.extend(pending.values())
             os.fsync(self.lock)
             return self
@@ -158,9 +179,13 @@ class Owned:
             f.write(data)
         return path
 
-    def overlay(self, name, base, fmt="qcow2"):
+    def overlay(self, name, base, fmt="qcow2", *, digest):
         if fmt not in ("raw", "qcow2") or base.resolve() != base or not base.is_file():
             raise ValueError("base disk")
+        private(base.parent)
+        with base.open("rb") as f:
+            if file_digest(f, "sha256").hexdigest() != digest:
+                raise ValueError("base disk hash")
         path = self.file(name)
         bounded(["qemu-img", "create", "-q", "-f", "qcow2", "-F", fmt, "-b", base, path])
         return path
@@ -263,6 +288,8 @@ class Owned:
                 raise ValueError("session replaced")
             for e in reversed(self.entries):
                 try:
+                    if time.monotonic() >= end:
+                        raise TimeoutError("shutdown")
                     self._undo(e, end)
                 except (ProcessLookupError, FileNotFoundError):
                     pass

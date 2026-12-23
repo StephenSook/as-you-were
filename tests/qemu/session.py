@@ -17,7 +17,7 @@ def bounded(argv, timeout=RECOVERY):
 
 
 def interrupted(signum, frame):
-    raise InterruptedError(signal.Signals(signum).name)
+    raise KeyboardInterrupt(signal.Signals(signum).name)
 
 
 @contextmanager
@@ -43,15 +43,28 @@ def session(run):
                 signal.signal(signal.SIGTERM, previous)
 
 
-@contextmanager
+class Deadline(Exception):
+    """An expired phase must escape handlers for a single lost reply."""
+
+
 def startup():
-    """Set a total setup deadline in addition to each child timeout."""
+    return deadline("startup", STARTUP)
+
+
+def recovery():
+    return deadline("recovery", RECOVERY)
+
+
+@contextmanager
+def deadline(phase, seconds):
+    if not 0 < seconds <= STARTUP:
+        raise ValueError("phase timeout")
     def expired(signum, frame):
-        raise TimeoutError("startup")
+        raise Deadline(phase)
     if signal.getitimer(signal.ITIMER_REAL)[0]:
-        raise RuntimeError("startup timer already in use")
+        raise RuntimeError("phase timer already in use")
     old = signal.signal(signal.SIGALRM, expired)
-    signal.setitimer(signal.ITIMER_REAL, STARTUP)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
         yield
     finally:
