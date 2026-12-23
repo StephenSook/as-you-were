@@ -8,11 +8,17 @@
 #       --mem <MiB>                   memory (6144)
 #       --cpus <n>                    processors (4)
 #       --virtax release|none|<dir>   the makers' own v0.1.18 (as is), no virtax, or our build: see image.sh for what <dir> holds
-#       --append "<arguments>"        more kernel arguments, taken as they are: --append 'memmap=2G!4G crashkernel=512M'
+#       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
+#       --append "<arguments>"        more kernel arguments, taken as they are: --append 'memmap=2G!4G crashkernel=512M',
+#                                     --append mitigations=off
 #       --files <dir>                 lay this folder over / before the system starts (owner root); may be given again
 #       --fresh                       throw the disk away and start from the state right after the installation
-#       --cpu <model>                 processor for qemu (host,migratable=off,+invtsc)
+#       --cpu <model>                 processor for qemu (host,+invtsc)
+#       --shadow-stacks               leave nousershstk out. It is on the kernel line because a QEMU that does not know shadow
+#                                     stacks can hand them on by half: then one program that uses them kills all the others
 #       --qemu "<arguments>"          more arguments for qemu
+#   server.sh virtax <n> release|<dir>  virtax-install up once more in the running server, with this virtax. This is the way for
+#                                     a changed program, unit or module, as an owner would do it; nothing is copied in by hand
 #   server.sh crash <n> [options]     a real panic of its Linux. What happens then is the server's own matter: nothing is
 #                                     forced from outside. A loaded second Linux takes over; else it restarts or stays dead.
 #       --by sysrq|nmi                through its own /proc/sysrq-trigger, or by an interrupt from outside, without a login
@@ -23,13 +29,16 @@
 #       --from <byte>                 only what came after this byte
 #       --follow                      go on printing
 #       --send "<text>"               type a line into it
+#   server.sh faults <n> [--from <byte>]  the lines on its console, since its last start or after this byte, that say: it died
+#                                     of the computer under it. If there are any this ends with 3, and what was measured on
+#                                     it counts neither for nor against anything
 #   server.sh ssh <n> [command]       as root; standard input and exit code go through. vx is ready to use there
 #   server.sh show <n>                address, process, console file, versions: one name=value per line
 #   server.sh down <n> [--hard]       shut it down, with --hard pull the plug. The disk stays.
 #   server.sh forget <n>              the same, and the disk goes too
 #
-# To put one changed program into a running server: server.sh ssh 1 'cat > /usr/local/bin/x.new' < x, move it into place
-# and restart its unit (virtax-worker, virtax-storage, virtax-control, virtax-ingress).
+# The switches of KVM are as virtax's installer sets them (/etc/modprobe.d/99-virtax-*.conf). It asks for AVIC on AMD, but
+# KVM shows no AVIC to a virtual computer: what depends on it has to be tried on a real one.
 #
 # AYW_STATE   disks, consoles and keys of the servers (default: ~/.local/state/as-you-were). Keep it out of any repository;
 #             it has to be ours alone.
@@ -47,6 +56,7 @@ qemu=${QEMU:-qemu-system-x86_64}
 say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2; }
 # shellcheck source=/dev/null
 . "$here/common.sh"
+state=$(whole "$state")
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/server.sh" >&2; exit 2; }
 admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
@@ -96,21 +106,44 @@ login() { # login <seconds to wait for an answer> [command]
     -o IdentitiesOnly=yes -o LogLevel=ERROR "root@$address" "$@"
 }
 
+faults() { # faults [--from <byte>]: bit 0x40 of a page fault's error code is an access to a shadow stack
+  local from found
+  from=$(cat "$dir/begun" 2> /dev/null || echo 0)
+  if [ $# -gt 0 ]; then [ "$1" = --from ] && [ $# = 2 ] || usage; from=$2; fi
+  [ -f "$dir/console.txt" ] || die 'it never ran'
+  found=$(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r' |
+    grep -aE 'segfault at .* error [4-7c-f][0-9a-f] |control protection|Attempted to kill init! exitcode=0x0000008b') || return 0
+  echo "$found"
+  return 3
+}
+
+lost() { # lost <reason>: the end of a wait, with the reason behind it if the console knows one
+  local found
+  found=$(faults) || die "INVALID, it died of shadow stack faults: $(head -1 <<< "$found")"
+  die "$1, see $dir/console.txt"
+}
+
 ready() { # ready [bare]: wait until it answers; with virtax on its disk that means virtax too, unless this says bare
   local end=$((SECONDS + 180))
   until login 2 true 2> /dev/null; do
-    running || die "it stopped running, see $dir/console.txt"
-    [ "$SECONDS" -lt "$end" ] || die "no login after 180 s, see $dir/console.txt"
+    running || lost 'it stopped running'
+    [ "$SECONDS" -lt "$end" ] || lost 'no login after 180 s'
     sleep 0.5
   done
   [ -z "${1:-}" ] && [[ $(cat "$dir/disk.from") == */installed-* ]] || return 0
   # shellcheck disable=SC2016 # the server puts these in
   login 5 'end=$((SECONDS + 120))
     until [ "$(timeout 5 vx node list 2> /dev/null | grep -c alive)" -ge 2 ]; do [ "$SECONDS" -lt "$end" ] || exit 1; sleep 0.5; done' ||
-    die "virtax did not get both nodes alive in 120 s, see $dir/console.txt"
+    lost 'virtax did not get both nodes alive in 120 s'
+}
+
+cables() { # One at a time on this computer: or one server takes the bridge away while another puts its cable on it.
+  exec 8< /sys/class/net
+  flock -w 30 8 || die 'somebody holds the network of this computer for more than 30 s'
 }
 
 network() { # the bridge and this server's cable, in the network that we stand in
+  cables
   if ! ip link show "$bridge" > /dev/null 2>&1; then
     admin ip link add "$bridge" type bridge
     admin ip address add "192.168.$net.1/24" dev "$bridge"
@@ -120,13 +153,16 @@ network() { # the bridge and this server's cable, in the network that we stand i
   # Also when it was there before: a cable falls off a bridge that was removed in between.
   admin ip link set "$name" master "$bridge"
   admin ip link set "$name" up
+  exec 8<&-
 }
 
 unplug() {
+  cables
   ! ip link show "$name" > /dev/null 2>&1 || admin ip link delete "$name"
   if [ -d "/sys/class/net/$bridge/brif" ] && [ -z "$(ls "/sys/class/net/$bridge/brif")" ]; then
     admin ip link delete "$bridge"
   fi
+  exec 8<&-
 }
 
 settings() { # settings <kernel arguments> <folder>...: the small disk that makes a plain image this one server
@@ -165,6 +201,7 @@ YAML
 mac() { printf '52:54:%02x:%02x:00:%02x' "$1" "$net" "$n"; }
 
 start() { # start <disk>
+  stat -c %s "$dir/console.txt" > "$dir/begun" 2> /dev/null || echo 0 > "$dir/begun"
   : > "$dir/qemu.txt"
   # logappend: what an earlier Linux said last stays in the file. The clock runs through a restart into a second Linux.
   # shellcheck disable=SC2086 # more_qemu is a list of words
@@ -197,8 +234,32 @@ stop() { # stop [--hard]
 inside() { # what is done in the server to install virtax: https://docs.virtax.dev/setup/install/one-server
   cat << 'INSIDE'
 set -euo pipefail
-set_up() {
-address=$1 version=$2 from=$3 guest=$4
+address=$2 version=$3 from=$4 guest=$5 packages=${6:-}
+installer() { # from the release that is handed out, checked as the docs say
+curl -fsS -o SHA256SUMS "$from/releases/$version/SHA256SUMS"
+curl -fsS -o virtax-install-linux-x86_64 "$from/releases/$version/virtax-install-linux-x86_64"
+grep ' virtax-install-linux-x86_64$' SHA256SUMS | sha256sum --check --quiet
+mv virtax-install-linux-x86_64 virtax-install
+chmod 755 virtax-install
+}
+up() {
+sed -i "s,^url = .*,url = \"$from\",; s/^version = .*/version = \"$version\"/" cluster.toml
+./virtax-install up cluster.toml > install.txt 2>&1 || { tail -5 install.txt | cut -c1-300 >&2; exit 1; }
+curl -fsS "$from/install-vx.sh" | VIRTAX_BASE_URL=$from VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=/usr/local/lib/vx sh > /dev/null
+}
+again() {
+cd /root/cluster
+installer
+up
+}
+add() {
+[ -n "$packages" ] || return 0
+export DEBIAN_FRONTEND=noninteractive
+apt-get -qq update
+apt-get -qq install --no-install-recommends $packages > /dev/null
+}
+new() {
+[ "$version" != none ] || { add; return; }
 card=$(ip -j address | jq -r --arg at "$address" '.[] | select(any(.addr_info[]; .local == $at)) | .ifname')
 mkdir -m 700 /root/cluster
 cd /root/cluster
@@ -208,16 +269,11 @@ cat /root/.ssh/id_ed25519.pub >> /root/.ssh/authorized_keys
 ssh-keyscan -t ed25519 "$address" > /root/.ssh/known_hosts 2> /dev/null
 echo 'net.ipv4.conf.all.rp_filter = 2' > /etc/sysctl.d/90-virtax.conf
 sysctl -q --system > /dev/null
-curl -fsS -o SHA256SUMS "$from/releases/$version/SHA256SUMS"
-curl -fsS -o virtax-install-linux-x86_64 "$from/releases/$version/virtax-install-linux-x86_64"
-grep ' virtax-install-linux-x86_64$' SHA256SUMS | sha256sum --check --quiet
-mv virtax-install-linux-x86_64 virtax-install
-chmod 755 virtax-install
+installer
 ./virtax-install init --example single-node > /dev/null
-sed -i "s,^url = .*,url = \"$from\",; s/^version = .*/version = \"$version\"/; s/ubuntu@192\.0\.2\.10/root@$address/
+sed -i "s/ubuntu@192\.0\.2\.10/root@$address/
   s/192\.0\.2\.10/$address/g; s/^outside = .*/outside = \"$card\"/; s/^size = \"64GiB\"/size = \"8GiB\"/" cluster.toml
-./virtax-install up cluster.toml > install.txt 2>&1 || { tail -5 install.txt | cut -c1-300 >&2; exit 1; }
-curl -fsS "$from/install-vx.sh" | VIRTAX_BASE_URL=$from VIRTAX_VERSION=$version VIRTAX_INSTALL_DIR=/usr/local/lib/vx sh > /dev/null
+up
 # The key of the cluster stays in this one folder of the server; the tool reads it when it is called.
 cat > /usr/local/bin/vx << VX
 #!/bin/sh
@@ -228,45 +284,76 @@ for _ in $(seq 120); do [ "$(vx node list 2> /dev/null | grep -c alive)" -lt 2 ]
 disk=$(vx disk from-image "$guest" --name python --json | jq -r .id)
 timeout 200 vx disk wait "$disk" > /dev/null
 echo "$disk" > /root/python.disk
+add
 }
 # Read as a whole before it runs, and without this text as its input: a program in it would eat the rest.
-set_up "$@" < /dev/null
+"$1" < /dev/null
 INSIDE
 }
 
 # The guest that the tests use. It is fetched while virtax is installed, so that a round needs no internet.
 guest=docker.io/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
-install_virtax() { # install_virtax <folder from image.sh> <disk to make>
-  local version web port began=$SECONDS
-  version=$(ls "$1/releases")
-  serve "$1" "$dir/web.txt" || die "the release is not handed out, see $dir/web.txt"
-  # shellcheck disable=SC2064 # this very process
-  trap "kill $web 2> /dev/null || true" EXIT
-  say 'installing virtax, a minute or two'
+web='' unfinished=''
+tidy() { # at every end: no web server is left, and no server that is not finished
+  [ -z "$web" ] || kill "$web" 2> /dev/null || true
+  [ -z "$unfinished" ] || stop --hard
+}
+trap tidy EXIT
+
+run_inside() { # run_inside new|again <folder from image.sh, or none> [packages]
+  local version=none port=0
+  if [ "$2" != none ]; then
+    version=$(ls "$2/releases")
+    serve "$2" "$dir/web.txt" || die "the release is not handed out, see $dir/web.txt"
+  fi
+  # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
+  inside | login 5 "bash -s -- $1 $address $version http://10.0.2.2:$port $guest '${3:-}'" || lost 'the installation failed'
+  if [ -n "$web" ]; then
+    kill "$web"
+    web=''
+  fi
+}
+
+lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
+  local began=$SECONDS
+  say 'installing, a minute or two'
+  unfinished=1
   start "$dir/new.qcow2"
   ready bare
-  # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
-  inside | login 5 "bash -s -- $address $version http://10.0.2.2:$port $guest" || die 'virtax was not installed'
+  run_inside new "$1" "$2"
   login 5 'systemctl poweroff' 2> /dev/null || true
   stopped 60 || die 'it does not shut down after the installation'
-  kill "$web"
-  trap - EXIT
-  mv "$dir/new.qcow2" "$2"
-  say "virtax is installed, after $((SECONDS - began)) s"
+  unfinished=''
+  mv "$dir/new.qcow2" "$3"
+  say "installed, after $((SECONDS - began)) s"
+}
+
+renew() { # renew release|<folder with our build>
+  local from
+  [ $# = 1 ] || usage
+  running || die 'it does not run'
+  [[ $(cat "$dir/disk.from") == */installed-* ]] || die 'there is no virtax on it'
+  from=$(bash "$here/image.sh" virtax "$1")
+  run_inside again "$from"
+  basename "$from" > "$dir/virtax"
+  ready
+  say "virtax-install up ended well, with $(basename "$from")"
 }
 
 up() {
-  local virtax=release append='' fresh='' base from='' id=none below made folders=() options="$*"
-  mem=6144 cpus=4 cpu=host,migratable=off,+invtsc more_qemu=''
+  local virtax=release append='' add='' fresh='' base from=none id=none below made kind=added folders=() options="$*"
+  mem=6144 cpus=4 cpu=host,+invtsc more_qemu='' shadow=nousershstk
   while [ $# -gt 0 ]; do
-    [ "$1" = --fresh ] || [ $# -ge 2 ] || usage
+    [[ $1 = --fresh || $1 = --shadow-stacks ]] || [ $# -ge 2 ] || usage
     case $1 in
       --fresh) fresh=1; shift; continue ;;
+      --shadow-stacks) shadow=''; shift; continue ;;
       --mem) mem=$2 ;;
       --cpus) cpus=$2 ;;
       --virtax) virtax=$2 ;;
       --append) append=$2 ;;
+      --add) [[ $2 =~ ^[a-z0-9][a-z0-9.+\ -]*$ ]] || die "not names of packages: $2"; add=$2 ;;
       --files) [ -d "$2" ] || die "$2 is not a folder"; folders+=("$2") ;;
       --cpu) cpu=$2 ;;
       --qemu) more_qemu=$2 ;;
@@ -276,6 +363,7 @@ up() {
   done
   if running; then
     [ -z "$fresh" ] || die 'it runs: down first, then up with --fresh'
+    [ -f "$dir/options" ] || die 'it runs, but its start did not end well: down first'
     [ "$options" = "$(cat "$dir/options")" ] || die "it runs with other options ($(cat "$dir/options")): down first"
     say "it runs already, made from $(basename "$(cat "$dir/disk.from")" .qcow2)"
     return
@@ -290,7 +378,11 @@ up() {
   own_folder "$dir"
   exec 9> "$dir/lock"
   flock -n 9 || die 'somebody else is starting it right now'
-  [ -f "$state/key" ] || ssh-keygen -q -t ed25519 -N '' -C ayw -f "$state/key"
+  # Several servers may start at once in a new folder: one of them makes the key, or ssh-keygen asks and waits for ever.
+  exec 7< "$state"
+  flock 7
+  [ -f "$state/key" ] || ssh-keygen -q -t ed25519 -N '' -C ayw -f "$state/key" < /dev/null
+  exec 7<&-
   if [ ! -f "$dir/known_hosts" ]; then
     ssh-keygen -q -t ed25519 -N '' -C "$name" -f "$dir/ssh_host_ed25519_key"
     printf '%s %s\n' "$address" "$(cut -d' ' -f1,2 "$dir/ssh_host_ed25519_key.pub")" > "$dir/known_hosts"
@@ -302,28 +394,33 @@ up() {
   network
   if [ "$virtax" != none ]; then
     from=$(bash "$here/image.sh" virtax "$virtax")
-    id=$(basename "$from")
+    id=$(basename "$from") kind=installed
+  fi
+  if [ "$from$add" != none ]; then
     # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
-    below=$dir/installed-$id.$(printf '%s %s %s' "$made" "$guest" "$(inside)" | sha256sum | cut -c1-12).qcow2
+    below=$dir/$kind-$id.$(printf '%s %s %s %s' "$made" "$guest" "$add" "$(inside)" | sha256sum | cut -c1-12).qcow2
   fi
   if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
     die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
   fi
-  printf '%s\n' "$options" > "$dir/options"
+  # Written down at the end only: a start that broke off is not one that can be used.
+  [ ! -f "$dir/options" ] || rm -- "$dir/options"
   if [ ! -f "$below" ]; then
     qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$dir/new.qcow2"
-    settings ''
-    install_virtax "$from" "$below"
+    settings "$shadow"
+    lay_in "$from" "$add" "$below"
   fi
   if [ -n "$fresh" ] || [ ! -f "$dir/disk.qcow2" ]; then
     qemu-img create -q -f qcow2 -F qcow2 -b "$below" "$dir/disk.qcow2"
     echo "$below" > "$dir/disk.from"
     echo "$made" > "$dir/disk.over"
+    echo "$id" > "$dir/virtax"
   fi
-  settings "$append" "${folders[@]}"
+  settings "$shadow $append" "${folders[@]}"
   start "$dir/disk.qcow2"
   ready
-  say "it is up at $address, virtax: $id"
+  printf '%s\n' "$options" > "$dir/options"
+  say "it is up at $address, virtax: $(cat "$dir/virtax")"
 }
 
 crash() {
@@ -379,14 +476,17 @@ show() {
   echo "folder=$dir"
   echo "console=$dir/console.txt"
   if running; then echo "pid=$(cat "$dir/qemu.pid")"; else echo 'pid='; fi
+  echo "virtax=$(cat "$dir/virtax" 2> /dev/null || echo none)"
   echo "disk_from=$(basename "$(cat "$dir/disk.from" 2> /dev/null || echo none)" .qcow2)"
 }
 
 case $what in
   up) up "$@" ;;
+  virtax) renew "$@" ;;
   crash) crash "$@" ;;
   wait) ready ;;
   console) console "$@" ;;
+  faults) faults "$@" ;;
   ssh) login 5 "$@" ;;
   show) show ;;
   down) stop "$@" ;;

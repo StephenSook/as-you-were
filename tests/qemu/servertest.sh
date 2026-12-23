@@ -1,25 +1,71 @@
 #!/usr/bin/env bash
-# Shows that server.sh does what its help says, on a server without virtax, in a state folder of its own. About a minute.
+# Shows that server.sh does what its help says, in a state folder of its own. A minute without virtax; with <dir>, an own
+# build that holds at least virtax-vmm and the package of the module, also what virtax-install up does with it: 3 more.
 #
-#   servertest.sh [<n>]     the number that the server gets (9); AYW_NET and AYW_CACHE as for server.sh
+#   servertest.sh [<n> [<dir>]]     the number that the server gets (9); AYW_NET and AYW_CACHE as for server.sh
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-n=${1:-9}
+bad=0 n=${1:-9} build=${2:-} least=39
 dir=$(mktemp -d)
-export AYW_STATE=$dir/state
+# Not from the root on: that has to work too.
+cd "$dir"
+export AYW_STATE=state
 server() { bash "$here/server.sh" "$@"; }
-trap 'server forget "$n" 2> /dev/null || true; rm -r -- "$dir"' EXIT
+leave() { # with a fault, what the server said last is kept
+  if [ "$bad" = 0 ]; then
+    server forget "$n" 2> /dev/null || true
+    rm -r -- "$dir"
+  else
+    server down "$n" --hard
+    echo "to look at: $dir"
+  fi
+}
+trap leave EXIT
 # shellcheck source=/dev/null
 . "$here/checks.sh"
 field() { server show "$n" | sed -n "s/^$1=//p"; }
 boot() { server ssh "$n" cat /proc/sys/kernel/random/boot_id; }
 linuxes() { server console "$n" --from "$1" | grep -ac 'Linux version'; }
 
-with=(--virtax none --mem 3072 --append 'crashkernel=640M ayw_mark=1')
+# Two servers at once in a new folder, twenty times: they stop at the cache, after the key was made.
+hung=0 keys=0
+for i in $(seq 20); do
+  for who in 1 2; do
+    AYW_STATE=$dir/keys/$i AYW_CACHE=/usr timeout 10 bash "$here/server.sh" up "$who" > /dev/null 2>&1 < <(sleep 10) &
+    pids[who]=$!
+  done
+  for who in 1 2; do
+    code=0; wait "${pids[who]}" || code=$?
+    [ "$code" != 124 ] || hung=$((hung + 1))
+  done
+  [ ! -s "$dir/keys/$i/key.pub" ] || keys=$((keys + 1))
+done
+says 'two at once in a new folder: none hangs, one key each time' '0 20' echo "$hung $keys"
+
+# An installation that fails is not taken for a server the next time.
+mkdir "$dir/broken"
+printf '#!/bin/sh\necho planted >&2\nexit 1\n' > "$dir/broken/virtax-install"
+stops 'an installation that fails' 'the installation failed' server up "$n" --virtax "$dir/broken"
+says 'its unfinished server does not run on' '' field pid
+stops 'the same once more' 'the installation failed' server up "$n" --virtax "$dir/broken"
+server forget "$n"
+
+with=(--virtax none --mem 3072 --add kdump-tools --append 'crashkernel=640M ayw_mark=1')
 takes 'a new server' server up "$n" "${with[@]}"
 says 'Linux 7.0' 7.0.0-56-generic server ssh "$n" uname -r
+says 'no shadow stacks in it' 0 server ssh "$n" grep -c user_shstk /proc/cpuinfo
+# One program that asks for one, on processor 1. There, all the others have to live on.
+ask='import ctypes; print(ctypes.CDLL(None).syscall(158, 0x5001, 1))'
+says 'a program that asks for a shadow stack gets none' -1 server ssh "$n" "taskset -c 1 python3 -I -c '$ask'"
+# shellcheck disable=SC2016 # the server puts these in
+says 'and no other program dies of it' 0 server ssh "$n" 'bad=0; for _ in $(seq 50); do taskset -c 1 true || bad=$((bad + 1)); done; echo $bad'
+takes 'nothing of that kind on its console' server faults "$n"
 says 'the added kernel argument' ayw_mark=1 server ssh "$n" grep -o ayw_mark=1 /proc/cmdline
+says 'the added package' 'install ok installed' server ssh "$n" "dpkg-query -W -f '\${Status}' kdump-tools"
+says 'the added argument counts, not the one of that package' $((640 << 20)) server ssh "$n" cat /sys/kernel/kexec_crash_size
+# It would load a second Linux of its own.
+server ssh "$n" 'systemctl -q disable --now kdump-tools; kexec -p -u'
 says 'the exit code of a command in it goes through' 7 bash -c "bash '$here/server.sh' ssh $n 'exit 7'; echo \$?"
 
 # One that runs is never changed in silence.
@@ -72,6 +118,50 @@ stops 'and does not answer' '' timeout 8 bash "$here/server.sh" ssh "$n" true
 says 'its process is still there to be looked at' "$pid" field pid
 
 bridge=$(field bridge) name=$(field folder)
+# The bridge goes with the last server on it. Meanwhile no other one may put its cable there.
+stops 'the network is changed by one at a time' '' flock /sys/class/net timeout 3 bash "$here/server.sh" down "$((n % 99 + 1))"
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
-finish servertest 28
+
+# The control for the shadow stacks: a server as it was before, and the same one program in it.
+if grep -qw user_shstk /proc/cpuinfo && [ "$(qemu-system-x86_64 -cpu help | grep -cw shstk)" = 0 ]; then
+  least=$((least + 2))
+  takes 'a server with shadow stacks by half' server up "$n" --virtax none --mem 1024 --shadow-stacks --cpu host,migratable=off,+invtsc
+  timeout 15 bash "$here/server.sh" ssh "$n" "taskset -c 1 python3 -I -c '$ask'; for _ in \$(seq 50); do taskset -c 1 true; done" > /dev/null 2>&1 || true
+  stops 'one program kills it, and the console says so' 'error [4-7][0-9a-f] ' server faults "$n"
+  server forget "$n"
+else
+  echo 'NOT RUN  the control for shadow stacks: this computer has none, or this QEMU knows them'
+fi
+
+if [ -n "$build" ]; then
+  least=$((least + 10))
+  # All that virtax-install puts on a server, and since when each of its services runs.
+  # shellcheck disable=SC2016 # the server puts these in
+  virtax() {
+    server ssh "$n" 'find /usr/local/bin /etc/virtax /etc/modprobe.d /etc/modules-load.d /etc/systemd/system -type f \( -name "*virtax*" -o -path "*virtax*" \) \
+        -exec sha256sum {} + | sort -k 2
+      modinfo -F virtax_source virtax_host; cat /sys/module/virtax_host/srcversion; grep -H . /sys/module/kvm*/parameters/*
+      systemctl show -p Id,MainPID,ActiveEnterTimestampMonotonic virtax-{control,storage,worker,ingress}.service'
+  }
+  has() { grep -c "$1" <<< "$2" || true; }
+  takes 'a server with virtax as its makers publish it' server up "$n"
+  before=$(virtax)
+  if [ "$(has bin/virtax-vmm "$before")" = 1 ] && [ "$(has '^MainPID=[1-9]' "$before")" = 4 ]; then
+    ok 'four services of virtax run'
+  else
+    no "not all of virtax is there: $(has '^MainPID=[1-9]' "$before") services"
+  fi
+  takes 'virtax-install up once more' server virtax "$n" release
+  says 'it changed nothing' "$before" virtax
+  takes 'virtax-install up with our own build' server virtax "$n" "$build"
+  after=$(virtax)
+  says 'its vmm is on the server' 1 has "$(sha256sum < "$build/virtax-vmm" | cut -d' ' -f1)  /usr/local/bin/virtax-vmm" "$after"
+  source=$(dpkg-deb --fsys-tarfile "$build"/virtax-host-dkms_*_all.deb | tar -xO --wildcards --no-wildcards-match-slash './usr/src/*/source.sha256' | sha256sum | cut -d' ' -f1)
+  says 'its module is on the server' 1 has "^$source\$" "$after"
+  # shellcheck disable=SC2016 # the server puts these in
+  says 'and it is the one that runs' '' server ssh "$n" '[ "$(cat /sys/module/virtax_host/srcversion)" = "$(modinfo -F srcversion virtax_host)" ] || echo another'
+  takes 'virtax-install up with our own build once more' server virtax "$n" "$build"
+  says 'it changed nothing' "$after" virtax
+fi
+finish servertest "$least"
