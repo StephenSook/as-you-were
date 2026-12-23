@@ -16,12 +16,12 @@ if __package__:
     from .faults import BARRIERS, boot, catalog, crash_matches, schedule
     from .judge import judge, read, server_record, totals
     from .virtax import Rig, SERVER, recovery, session, startup
-    from .witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save, struck
+    from .witness import BOOT, IDENTITY, RECOVERY, SILENT, Missing, progress, replay, save, struck
 else:
     from faults import BARRIERS, boot, catalog, crash_matches, schedule
     from judge import judge, read, server_record, totals
     from virtax import Rig, SERVER, recovery, session, startup
-    from witness import BOOT, IDENTITY, RECOVERY, Missing, progress, replay, save, struck
+    from witness import BOOT, IDENTITY, RECOVERY, SILENT, Missing, progress, replay, save, struck
 
 
 def target(rig):
@@ -111,7 +111,7 @@ def run_trial(rig, bound, trial, out):
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
         now = target(rig)
-        after = rig.state()
+        after = rig.state(after=True)
         save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=2,
              event_id=ident, provenance=build, virtax=rig.version, before=before, after=after,
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
@@ -145,15 +145,18 @@ def coverage(path, trial):
     result, = load("verdict.json")
     rows = load("events.jsonl")
     events = {row["step"]: row["data"] for row in rows}
+    silent = trial["case"] == "panic" and result["reason"] in SILENT
     if (len(events) != len(rows) or result != events["close"]
-            or result["reason"] != trial["reason"] or result["verdict"] != trial["expected"]
+            or not silent and result["reason"] != trial["reason"] or result["verdict"] != trial["expected"]
             or trial not in schedule(*catalog(), trial["round"])
             or meta["first"] != trial["first"] or events["open"]["first"] != trial["first"]
             or not server_record(meta)):
         return False
     if (meta["trial"] != trial or meta["case"] != trial["case"] or
-            meta["start_ticks"] != meta["end_ticks"] or not meta["disk_survived"]
-            or meta["before"] != meta["after"] or meta["before"]["phase"] != "running"):
+            meta["start_ticks"] != meta["end_ticks"] or meta["before"]["phase"] != "running"):
+        return False
+    # A guest that never answers again shows no disk, and virtax may call its machine stopped.
+    if not silent and (not meta["disk_survived"] or meta["before"] != meta["after"]):
         return False
     initial = events["open"]
     if (events["boundary"]["event_id"] != meta["event_id"] or
@@ -174,7 +177,7 @@ def coverage(path, trial):
                 msg["session"] != initial["session"] or replay(caller[:n]) != reply["chain"]
                 or msg["expected_proof"] != reply["proof"] or reply["proof_ok"] is not True):
             return False
-    if trial["case"] in ("restart", "panic"):
+    if not silent and trial["case"] in ("restart", "panic"):
         new = events["inspection"]
         # Probe the new boot too, but never credit it as old-machine progress.
         progress(new["devices"], new["challenge"], cpus=2)
@@ -217,6 +220,40 @@ def coverage(path, trial):
             and changed["before"] != changed["after"])
 
 
+def rounds(rig, bound, trials, root, answers=None):
+    """Every trial that reached the guest counts. One that missed it ends the run."""
+    ok, answers = True, [] if answers is None else answers
+    for trial in trials:
+        out = root / f"{trial['round']}-{trial['case']}"
+        offset, stream, error = -1, None, None
+        try:
+            offset = int(rig.call("console", "--size", timeout=5))
+            with recovery():
+                reason, stream = run_trial(rig, bound, trial, out)
+        except (Exception, KeyboardInterrupt) as e:
+            error, reason = e, type(e).__name__
+        scan = rig.scan(out, offset)
+        verdict = judge(out)
+        if scan == "INVALID" or verdict == "INVALID":
+            verdict, reason = "INVALID", "server_fault"
+        elif scan == "unchecked" or (error and verdict == "PASS"):
+            verdict = "INCOMPLETE"
+        answers.append(verdict)
+        hit = not error and scan == "checked" and observed(out, trial)
+        save(root / "rounds.jsonl", dict(**trial, verdict=verdict, observed=reason,
+             hits=int(hit), stream=stream, console_scan=scan))
+        if error:
+            raise error
+        print(out.name, verdict, reason, "hits", int(hit), flush=True)
+        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
+        if not hit:
+            break
+        if reason in SILENT:
+            with recovery():
+                rig.revive()
+    return ok, answers
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--run", required=True)
@@ -236,37 +273,12 @@ def main():
     trials = list(schedule(cases, seeds, args.rounds))
     save(root / "cases.json", trials, "x")
     rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
-    ok = True
     answers = []
     try:
         with locked_server(rig) as bound, session(args.run) as owner:
             with startup():
                 rig.create(owner)
-            for trial in trials:
-                out = root / f"{trial['round']}-{trial['case']}"
-                offset, stream, error = -1, None, None
-                try:
-                    offset = int(rig.call("console", "--size", timeout=5))
-                    with recovery():
-                        reason, stream = run_trial(rig, bound, trial, out)
-                except (Exception, KeyboardInterrupt) as e:
-                    error, reason = e, type(e).__name__
-                scan = rig.scan(out, offset)
-                verdict = judge(out)
-                if scan == "INVALID" or verdict == "INVALID":
-                    verdict, reason = "INVALID", "server_fault"
-                elif scan == "unchecked" or (error and verdict == "PASS"):
-                    verdict = "INCOMPLETE"
-                answers.append(verdict)
-                hit = not error and scan == "checked" and observed(out, trial)
-                save(root / "rounds.jsonl", dict(**trial, verdict=verdict, observed=reason,
-                     hits=int(hit), stream=stream, console_scan=scan))
-                if error:
-                    raise error
-                print(out.name, verdict, reason, "hits", int(hit), flush=True)
-                ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
-                if not hit:
-                    break
+            ok, _ = rounds(rig, bound, trials, root, answers)
     except (Exception, KeyboardInterrupt) as e:
         save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__), "x")
         print("INCOMPLETE", type(e).__name__, "check the session journal", flush=True)

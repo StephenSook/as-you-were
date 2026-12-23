@@ -19,6 +19,9 @@ RECOVERY = 120  # seconds
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+# The server came back, the recovery time passed, and the original connection gave no answer.
+# Did a second connection find the same guest, or nothing at all?
+SILENT = ("connection_silent", "guest_silent")
 
 
 def clock():
@@ -187,6 +190,7 @@ class Witness:
         self.count = self.last_clock = self.events = 0
         self.boundary = False
         self.broken = None
+        self.sent = self.waited = 0
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
@@ -276,9 +280,10 @@ class Witness:
         if self.broken:
             raise self.broken
         try:
-            self.ask(op, timeout or self.timeout)
+            self.ask(op, timeout or (self.timeout if self.crash()[0] is None else RECOVERY))
         except (OSError, ValueError, Missing) as exc:
             self.broken = exc
+            self.waited = self.elapsed() - self.sent
             raise
 
     def ask(self, op, timeout):
@@ -294,6 +299,7 @@ class Witness:
                       sender="guest" if op == "pulse" else "caller")
         chain = advance(self.chain, count, nonce)
         caller["expected_proof"] = sha((self.verifier + chain).encode())
+        self.sent = caller["t_ms"]
         save(self.path / "caller.jsonl", caller)
         if op != "pulse":
             self.sock.settimeout(timeout)
@@ -363,9 +369,8 @@ class Witness:
             if self.broken:
                 raise self.broken
             if self.boundary:
-                crash = any(e["step"] in ("dispatch", "panic") for e in self.steps)
                 for op in (["pulse"] if self.first == "guest" else []) + ["challenge", "finish"]:
-                    self.exchange(op, RECOVERY if crash else None)
+                    self.exchange(op)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)
                     if stream.recv(1):
@@ -401,13 +406,24 @@ class Witness:
             self.close()
         if result["verdict"] == "PASS" and not self.complete():
             result = dict(verdict="INCOMPLETE", reason="missing_transcript")
-        self.mark("stream", {"result": result["reason"], "count": self.count})
+        stream = {"result": result["reason"], "count": self.count}
+        silent = False
+        if result["reason"] == "missing_reply":
+            stream["waited_ms"] = self.waited
+            silent = (self.waited >= RECOVERY * 1000
+                      and any(e["step"] == "kernel_changed" for e in self.steps))
+        self.mark("stream", stream)
+        if silent:
+            result = dict(verdict="FAIL", reason="connection_silent")
         if callable(diagnostic):
             try:
                 diagnostic = diagnostic()
-            except (OSError, ValueError, Missing):
+            except (OSError, ValueError, Missing) as exc:
                 diagnostic = None
-                if result["verdict"] != "FAIL":
+                self.mark("no_inspection", {"reason": type(exc).__name__})
+                if silent:
+                    result["reason"] = "guest_silent"
+                elif result["verdict"] != "FAIL":
                     result = dict(verdict="INCOMPLETE", reason="missing_inspection")
         if diagnostic is not None:
             self.mark("inspection", diagnostic)

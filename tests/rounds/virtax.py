@@ -129,13 +129,30 @@ class Rig:
         return Witness.open(self.target, path, first=first, timeout=5,
                             cpus=2, console=self.console)
 
-    def state(self):
-        row = json.loads(self.vx("machine", "get", self.machine, "--json"))
+    def state(self, after=False):
+        """A guest that is down after a crash is a result. Before one it stops the run."""
+        try:
+            row = json.loads(self.vx("machine", "get", self.machine, "--json"))
+        except RuntimeError:
+            if not after:
+                raise
+            return {"id": self.machine, "phase": "unknown"}
         if row["id"] != self.machine:
             raise ValueError("wrong machine")
         if row["phase"] != "running" or not re.fullmatch(r"[\w-]+", row["on"]):
-            raise ValueError("machine not running")
+            if not after:
+                raise ValueError("machine not running")
+            return {k: row[k] for k in ("id", "phase")}
         return {k: row[k] for k in ("id", "phase", "on", "made")}
+
+    def revive(self):
+        """A guest that was lost in one round has to run again for the next."""
+        try:
+            self.vx("machine", "stop", self.machine, "--force", "--wait")
+        except RuntimeError:
+            pass  # One that is down already needs no stop. The start below has to work.
+        self.vx("machine", "start", self.machine, "--wait")
+        self.inspection()
 
     def restart(self):
         self.vx("machine", "stop", self.machine, "--force", "--wait")

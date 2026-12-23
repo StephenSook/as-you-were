@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import shutil
-import subprocess
 
 import pytest
 
@@ -10,14 +9,6 @@ import record
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
-
-
-@pytest.fixture(scope="session")
-def checker(tmp_path_factory):
-    target = tmp_path_factory.mktemp("go") / "recheck"
-    subprocess.run(["go", "build", "-o", target, ROOT / "tests/rounds/recheck.go"],
-                   check=True, timeout=90)
-    return target
 
 
 def test_tamper(tmp_path, checker):
@@ -87,3 +78,32 @@ def test_saved_control(tmp_path, checker):
 def test_counts():
     rows = [{"t_ms": n, "count": i+1} for i, n in enumerate([0, 99, 100, 300, 311])]
     assert record.samples(rows, 311) == [(0, 2), (100, 3), (200, None), (300, 4)]
+
+
+@pytest.mark.parametrize("waited,back,answer", [
+    (119_999, True, "INCOMPLETE"), (120_000, True, "FAIL"), (120_000, False, "INCOMPLETE")])
+def test_silence_after_the_comeback(tmp_path, silence, checker, waited, back, answer):
+    """Both replays work the failure out from the times. The recorded verdict does not count."""
+    raw = shutil.copytree(silence, tmp_path / "raw")
+    asked = json.loads((raw / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
+    events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
+    boots = next(e["data"] for e in events if e["step"] == "kernel_changed")
+    if not back:
+        boots["after"] = boots["before"]
+    for e in events[[e["step"] for e in events].index("stream"):]:
+        e["t_ms"] = asked + waited
+        if e["step"] == "stream":
+            e["data"]["waited_ms"] = waited
+    (raw / "events.jsonl").write_bytes(b"".join(map(record.line, events)))
+    assert record.pack(raw, tmp_path / "run-silent", checker) == answer
+    assert record.check(tmp_path / "run-silent", checker) == (answer, answer)
+
+
+def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
+    """Late in the record is not the same as waited for."""
+    raw = shutil.copytree(silence, tmp_path / "raw")
+    events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
+    for e in events[[e["step"] for e in events].index("stream"):]:
+        e["t_ms"] += 200_000
+    (raw / "events.jsonl").write_bytes(b"".join(map(record.line, events)))
+    assert record.pack(raw, tmp_path / "run-idle", checker) == "INCOMPLETE"

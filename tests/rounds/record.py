@@ -13,9 +13,11 @@ import tempfile
 if __package__:
     from .judge import OUTCOMES, judge, read
     from .faults import catalog, schedule
+    from .witness import SILENT
 else:
     from judge import OUTCOMES, judge, read
     from faults import catalog, schedule
+    from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
@@ -195,7 +197,8 @@ def controls(root, checker):
             dest = Path(d) / ("run-" + name)
             answer = pack(base / name, dest, checker)
             if (answer != row["verdict"] or any(row[k] != v for k, v in case.items())
-                    or row["hits"] != 1 or row["observed"] != case["reason"]):
+                    or row["hits"] != 1 or row["observed"] != case["reason"]
+                    and not (case["case"] == "panic" and row["observed"] in SILENT)):
                 raise ValueError("unsupported result " + name)
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[]))
             group["answers"].append(answer)

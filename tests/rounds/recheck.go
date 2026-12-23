@@ -22,6 +22,9 @@ type row = map[string]any
 const missing = "INCOMPLETE"
 const fail = "FAIL"
 
+// What a request gets that is on its way when the server dies.
+const recovery = 120000 // ms
+
 func require(ok bool) {
 	if !ok {
 		panic(missing)
@@ -245,6 +248,12 @@ func replay(dir string) string {
 			require(steps[s]["event_id"] == meta["event_id"] && steps[s]["server"] == meta["server"])
 		}
 		require(k["before"] == meta["server_boot_before"] && k["after"] == meta["server_boot_after"] && k["before"] != k["after"])
+		if stream := steps["stream"]; stream["result"] == "missing_reply" && len(messages) == len(answers)+1 {
+			since := times["stream"] - number(messages[len(answers)]["t_ms"])
+			if since >= recovery && stream["waited_ms"] != nil && number(stream["waited_ms"]) >= recovery {
+				return fail // The server came back and the guest never answered.
+			}
+		}
 	} else {
 		verify(meta["server_boot_before"] == meta["server_boot_after"])
 	}

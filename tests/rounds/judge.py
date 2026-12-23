@@ -5,11 +5,13 @@ from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from .witness import BOOT, DIGEST, IDENTITY, Missing, fresh_pulse, progress, replay, unique_fields, validate
+    from .witness import (BOOT, DIGEST, IDENTITY, RECOVERY, Missing, fresh_pulse, progress, replay,
+                          unique_fields, validate)
     from .work import sha
     from .faults import catalog, schedule
 else:
-    from witness import BOOT, DIGEST, IDENTITY, Missing, fresh_pulse, progress, replay, unique_fields, validate
+    from witness import (BOOT, DIGEST, IDENTITY, RECOVERY, Missing, fresh_pulse, progress, replay,
+                         unique_fields, validate)
     from work import sha
     from faults import catalog, schedule
 
@@ -82,6 +84,17 @@ def check_trial(meta, boundary, messages):
     return "PASS"
 
 
+def silent(steps, stamps, messages, answers):
+    """The server is proven back and the last question got the whole recovery time, for nothing."""
+    boots = [steps.get("kernel_changed", {}).get(k) for k in ("before", "after")]
+    stream = steps.get("stream", {})
+    if (not all(isinstance(b, str) and BOOT.fullmatch(b) for b in boots) or boots[0] == boots[1]
+            or stream.get("result") != "missing_reply" or len(messages) != len(answers) + 1):
+        return False
+    waited = min(stream["waited_ms"], stamps["stream"] - messages[-1]["t_ms"])
+    return waited >= RECOVERY * 1000 and stamps["kernel_changed"] <= stamps["stream"]
+
+
 def judge(path: Path) -> Verdict:
     try:
         for log in Path(path).glob("console-*.log"):
@@ -104,7 +117,7 @@ def evaluate(path):
         scan = path / "console-scan.log"
         if not scan.is_file() or not scan.read_bytes().startswith(b"checked "):
             return "INCOMPLETE"
-    steps = {}
+    steps, stamps = {}, {}
     confirmed = set()
     last = -1
     for i, event in enumerate(events, 1):
@@ -142,7 +155,7 @@ def evaluate(path):
             return "FAIL"
         else:
             last = event["t_ms"]
-        steps[step] = data
+        steps[step], stamps[step] = data, event.get("t_ms")
     initial = steps.get("open", {})
     first = initial.get("first")
     session = initial.get("session")
@@ -212,6 +225,8 @@ def evaluate(path):
             sent = ans["t_ms"]
         except (KeyError, TypeError, ValueError, IndexError):
             missing = True
+    if silent(steps, stamps, messages, answers):
+        return "FAIL"
     if missing or not results or not metas:
         return "INCOMPLETE"
     result, meta = results[0], metas[0]
