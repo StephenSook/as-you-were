@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import importlib
 import os
 import pathlib
 import pty
@@ -20,8 +21,10 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import doctor  # noqa: E402
 
+try_py = importlib.import_module("try")  # its name is a word of Python
 TRY = str(HERE.parent.parent / "try")
 NET = "253"  # a number of its own, so that no server of anybody is touched
+NAME = f"aywt{NET}-1"
 
 
 class Doctor(unittest.TestCase):
@@ -71,13 +74,14 @@ class Doctor(unittest.TestCase):
 
     def seen_by_a_stranger(self, group, mode, name="stranger", member=False):
         """What doctor says to a user without any right here about a device of this group and mode. As a member the user is
-        in the group kvm, on paper and in this login, and an access list keeps that group out although the mode lets it in."""
+        in the group kvm, on paper and in this login, and an access list keeps that group out although the mode lets it in.
+        As a member on paper the user is in the list of that group, and this login does not know it."""
         device = self.folder / "device"
         device.touch()
         shutil.chown(device, "root", group)
         device.chmod(mode)
         rights = ["--clear-groups"]
-        if member:
+        if member is True:
             subprocess.run(["setfacl", "-m", "g::---,m::rw", device], check=True)
             self.assertEqual(device.stat().st_mode & 0o777, mode)
             rights = ["--groups", str(device.stat().st_gid)]
@@ -96,7 +100,14 @@ class Doctor(unittest.TestCase):
         return run.stdout
 
     def test_the_group_kvm_is_offered(self):
-        self.assertRegex(self.seen_by_a_stranger("kvm", 0o660), r"(?m)^  sudo .*usermod -aG kvm ")
+        said = self.seen_by_a_stranger("kvm", 0o660)
+        self.assertRegex(said, r"(?m)^  sudo .*usermod -aG kvm ")
+        self.assertRegex(said, r"(?m)^  not yet  whether KVM runs")
+
+    def test_a_member_on_paper_is_looked_at_as_a_member(self):
+        # This one is none in truth, so the look through the group fails. It must not pass for fine.
+        said = self.seen_by_a_stranger("kvm", 0o660, member="on paper")
+        self.assertRegex(said, r"(?m)^  missing  KVM runs no virtual processor here, also for the group")
 
     def test_no_other_group_is_offered(self):
         for group, mode in (("root", 0o660), ("disk", 0o660), ("kvm", 0o600), ("kvm", 0o640)):
@@ -155,12 +166,24 @@ class Doctor(unittest.TestCase):
 
     def test_kvm_inside_kvm_is_off(self):
         place = self.folder / "nested"
-        for word, lost in (("0\n", 1), ("N\n", 1), ("1\n", 0), ("Y\n", 0)):
+        for word, lost in (("0\n", 1), ("N\n", 1), ("", 1), ("\n", 1), ("1\n", 0), ("Y\n", 0)):
             place.write_text(word)
             report = doctor.Report()
             doctor.nested(report, {"kvm_amd": str(place)})
             self.assertEqual(len(report.missing), lost, word)
             self.assertIsNone(report.repair())
+
+    def test_what_an_older_version_left_saves_no_room(self):
+        cache, state = self.folder / "cache", self.folder / "state"
+        (state / NAME).mkdir(parents=True)
+        cache.mkdir()
+        for folder in (cache, state, state / NAME):
+            folder.chmod(0o700)
+        (cache / "base-000000000000.qcow2").touch()
+        (state / NAME / "installed-virtax-0.1.17.000000000000.qcow2").touch()
+        run = subprocess.run([TRY, "doctor"], env={**os.environ, "AYW_CACHE": str(cache), "AYW_STATE": str(state), "AYW_NET": NET},
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertRegex(run.stdout, r"7\.0 GB of disk are needed")
 
     def test_too_little_room(self):
         report = doctor.Report()
@@ -177,6 +200,84 @@ class Doctor(unittest.TestCase):
         self.assertIn("boxd machine new", run.stderr)
 
 
+class Network(unittest.TestCase):
+    """This computer has the addresses that ./try would take, as with a router or a VPN that has them."""
+    card = "ayw-other"
+
+    def setUp(self):
+        self.state = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.state)
+        subprocess.run(["ip", "link", "add", self.card, "type", "dummy"], check=True)
+        self.addCleanup(subprocess.run, ["ip", "link", "delete", self.card], check=True)
+        subprocess.run(["ip", "link", "set", self.card, "up"], check=True)
+
+    def picked(self):
+        program = ("import importlib, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1])\n"
+                   "print(importlib.import_module('try').Server.pick().network)")
+        environment = {**os.environ, "AYW_STATE": str(self.state / "new")}
+        environment.pop("AYW_NET", None)
+        environment.pop("AYW_RANGE", None)
+        run = subprocess.run(["python3", "-I", "-c", program, str(HERE)], env=environment, capture_output=True, text=True)
+        return run.stdout.strip() + run.stderr.strip()[-200:]
+
+    def test_the_next_number_with_free_addresses_is_taken(self):
+        self.assertEqual(self.picked(), "88")
+        subprocess.run(["ip", "address", "add", "198.18.88.1/24", "dev", self.card], check=True)
+        self.assertEqual(self.picked(), "89")
+        subprocess.run(["ip", "route", "add", "198.18.88.0/21", "dev", self.card, "table", "77"], check=True)
+        self.assertEqual(self.picked(), "96")
+        subprocess.run(["ip", "route", "add", "198.18.0.0/15", "dev", self.card], check=True)
+        self.assertIn("a use for all addresses", self.picked())
+        # The way to everything is no reason, also when a VPN has cut it into halves.
+        subprocess.run(["ip", "route", "delete", "198.18.0.0/15", "dev", self.card], check=True)
+        subprocess.run(["ip", "route", "add", "128.0.0.0/1", "dev", self.card, "table", "77"], check=True)
+        self.assertEqual(self.picked(), "96")
+
+    def test_server_sh_does_not_take_addresses_that_are_in_use(self):
+        subprocess.run(["ip", "address", "add", f"192.168.{NET}.1/24", "dev", self.card], check=True)
+        environment = {**os.environ, "AYW_STATE": str(self.state / "new"), "AYW_NET": NET}
+        run = subprocess.run(["bash", HERE / "server.sh", "up", "1", "--virtax", "none"], env=environment, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True)
+        made = os.path.exists(f"/sys/class/net/ayw{NET}")
+        subprocess.run(["bash", HERE / "server.sh", "forget", "1"], env=environment)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn(f"{self.card} has the address 192.168.{NET}.1/24", run.stderr)
+        self.assertFalse(made, "a bridge with the same addresses was made")
+
+
+class Follow(unittest.TestCase):
+    """What try does around the scripts, with small ones in their place."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+
+    def test_a_full_disk_ends_it_and_is_named(self):
+        full = self.folder / "full"
+        full.mkdir()
+        subprocess.run(["mount", "-t", "tmpfs", "-o", "size=16k", "none", full], check=True)
+        self.addCleanup(subprocess.run, ["umount", full], check=True)
+        program = ("import importlib, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try')\n"
+                   "s = t.Screen(); s.begin('a test', '')\n"
+                   "print(t.follow(['bash', '-c', sys.argv[3]], sys.argv[2] + '/log', s, lambda line: None, lambda: '')[1])")
+        script = (f"trap 'echo cleaned; touch {self.folder}/cleaned; exit 1' INT\n"
+                  "for i in {1..2000}; do echo a line of the log, number $i; done; sleep 60 & wait")
+        run = subprocess.run(["timeout", "20", "python3", "-I", "-c", program, str(HERE), str(full), script], capture_output=True, text=True)
+        self.assertIn("The disk is full", run.stdout, f"code {run.returncode} {run.stderr}")
+        self.assertTrue((self.folder / "cleaned").exists(), "the script could not clean up")
+
+    def test_it_looks_before_it_says_that_the_server_is_down(self):
+        server = try_py.Server(NET)
+        self.assertEqual(server.left(), [])
+        subprocess.run(["ip", "tuntap", "add", "dev", server.name, "mode", "tap"], check=True)
+        self.addCleanup(subprocess.run, ["ip", "link", "delete", server.name], check=True)
+        # A program with the words by which a server of ours is known.
+        run = subprocess.Popen(["python3", "-I", "-c", "import time; time.sleep(30)", "-name", server.name])
+        self.addCleanup(run.wait)
+        self.addCleanup(run.kill)
+        self.assertEqual(server.left(), [f"its cable {server.name}", f"its process {run.pid}"])
+
+
 class Round(unittest.TestCase):
     """These start the real thing and break it off."""
 
@@ -186,16 +287,19 @@ class Round(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state)
 
     def test_a_round_that_breaks_off_says_why(self):
-        subprocess.run(["ip", "tuntap", "add", "dev", f"ayw{NET}-1", "mode", "tap"], check=True)
+        subprocess.run(["ip", "tuntap", "add", "dev", NAME, "mode", "tap"], check=True)
         try:
             run = subprocess.run([TRY], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-            self.assertTrue(os.path.exists(f"/sys/class/net/ayw{NET}-1"), "somebody else's cable was taken away")
+            self.assertTrue(os.path.exists(f"/sys/class/net/{NAME}"), "somebody else's cable was taken away")
         finally:
-            subprocess.run(["ip", "link", "delete", f"ayw{NET}-1"], check=True)
+            subprocess.run(["ip", "link", "delete", NAME], check=True)
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn("belongs to somebody else", run.stdout)
 
-    def test_ctrl_c_takes_the_server_down(self):
+    def processes(self):
+        return subprocess.run(["pgrep", "-f", f"^qemu-system.* -name {NAME} "], capture_output=True, text=True).stdout.split()
+
+    def test_ctrl_c_takes_the_server_down_and_a_second_try_does_not(self):
         log = self.state / "said.txt"
         with open(log, "w") as out:
             run = subprocess.Popen([TRY], env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
@@ -205,13 +309,22 @@ class Round(unittest.TestCase):
             self.assertIsNone(run.poll(), log.read_text())
             time.sleep(0.5)
         time.sleep(3)
-        self.assertTrue(os.path.exists(f"/sys/class/net/ayw{NET}-1"), "there was no server yet: the test shows nothing")
+        self.assertTrue(os.path.exists(f"/sys/class/net/{NAME}"), "there was no server yet: the test shows nothing")
+        running = self.processes()
+        self.assertEqual(running, [(self.state / NAME / "qemu.pid").read_text().strip()], "the test does not find its server")
+
+        for words in ([], ["forget"]):
+            second = subprocess.run([TRY, *words], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            self.assertEqual(self.processes(), running, "it touched the server of the other one")
+            self.assertEqual(second.returncode, 2, second.stdout)
+            self.assertRegex(second.stderr, rf"{NAME} is in use \(\./try, process {run.pid}, since ")
+
         run.send_signal(signal.SIGINT)
         self.assertEqual(run.wait(60), 2, log.read_text())
         self.assertIn("The server is down", log.read_text())
-        self.assertFalse(os.path.exists(f"/sys/class/net/ayw{NET}-1"), "its cable is left")
-        left = subprocess.run(["pgrep", "-f", f"^qemu-system.* -name ayw{NET}-1 "], capture_output=True, text=True).stdout
-        self.assertEqual(left, "", "its server runs on")
+        self.assertFalse(os.path.exists(f"/sys/class/net/{NAME}"), "its cable is left")
+        self.assertEqual(self.processes(), [], "its server runs on")
+        self.assertFalse(os.path.exists(f"/proc/{running[0]}"))
 
 
 if __name__ == "__main__":
