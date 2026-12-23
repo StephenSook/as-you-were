@@ -19,18 +19,64 @@ LOOK = (
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
+OWN = "raise-first: the server's own system starts beside the machines\n"
+DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1\n[   14.1] reboot: Restarting system\n"
+SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
+USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
+STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": []}
 
 
-def judged(kind, console, wake=WAKE, segfaults=""):
+OTHER_BOOT = "the disks in /keep/storage were kept by boot another-boot, and boot b1 crashed"
+OLD = """table before the crash 0x1f000000
+card 0000:00:04.0 driver none
+bus after the first program: 0
+old: first
+0x1f000000 2097152 table of devices
+0x2000000 8192 ring of commands
+0x2002000 8192 log of events
+0x3000000 4096 page tables of 0000:00:04.0
+4 areas with 2117632 bytes
+old: whole
+bus given back: 1
+old: second
+card 0000:00:04.0 (8086:10d3) has no driver here and was on the bus: off now
+0x1f000000 2097152 table of devices
+4 areas with 2117632 bytes
+old: whole
+bus after raise old: 0
+area: 8 of 8 pages as they were marked
+the dead Linux had nothing at 0xffffc90000008000
+leave for the disks of boot b1
+"""
+
+
+STEPS = ["start", "later", "reload", "reexec", "service-start", "service-restart", "service-stop"]
+GROUPS = [("placed", "/system.slice/still-monitors.service"), ("loose", "/init.scope")]
+MONITORS = "running\n" + "".join(
+    f"{step} {name} beats {10 + 10 * number} file 0 socket 0 kvm 0 tun 0 kept 0 signals 0 group {group}\n"
+    for number, step in enumerate(STEPS)
+    for name, group in GROUPS
+)
+ENDS = "".join(
+    f"look: monitor {name} ends by signal 15 after 90 beats, not opened: file 0 socket 0 kvm 0 tun 0 kept 0\n"
+    for name, _ in GROUPS
+)
+GONE = ENDS.replace("file 0 socket 0 kvm 0 tun 0 kept 0", "file 80 socket 80 kvm 80 tun 80 kept 80")
+
+
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors=""):
     """The word that count.py has for this round."""
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
-        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "processors": 4}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "processors": 4, "boot": "b1"}))
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
+        (to / "system.txt").write_text(system)
+        (to / "old.txt").write_text(old)
+        (to / "monitors.txt").write_text(monitors)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -49,7 +95,61 @@ CASES = [
     ("own marked pages are gone", "WRONG", ("whole", PANIC + LOOK.replace("whole 1000;", "whole 999;"))),
     ("somebody wrote", "WRONG", ("whole", PANIC + LOOK.replace(" 0 of 917210", " 1 of 917210"))),
     ("it did not go on", "WRONG", ("whole", PANIC, {**WAKE, "went_on": False, "reasons": ["a"]})),
+    ("the server's own system stays", "as it has to be", ("system", PANIC + LOOK + OWN, WAKE, "", SECOND + STAYED)),
+    ("it never started", "INCOMPLETE", ("system", PANIC + LOOK, WAKE, "", SECOND + STAYED)),
+    ("it is gone after a while", "WRONG", ("system", PANIC + LOOK + OWN, WAKE, "", SECOND + AWAY)),
+    ("it was gone before the first login", "WRONG", ("system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
+    ("it stays, but the dump tool is on", "WRONG", ("system", PANIC + LOOK + OWN, WAKE, "", SECOND.replace("masked", "enabled") + STAYED)),
+    ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
+    ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
+    ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
+    ("disks of another boot", "as it has to be", ("disks", PANIC, {**WAKE, "went_on": False, "reasons": [OTHER_BOOT]})),
+    ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
+]
+
+
+# Each of these takes away one thing that has to be there.
+CASES += [("what is still in use", "as it has to be", ("old", PANIC + LOOK, WAKE, "", "", OLD))] + [
+    (f"without: {line}", "WRONG", ("old", PANIC + LOOK, WAKE, "", "", OLD.replace(line, other)))
+    for line, other in [
+        ("0x1f000000 2097152 table", "0x1f001000 2097152 table"),
+        ("ring of commands", "ring"),
+        ("log of events", "log"),
+        ("page tables of 0000:00:04.0", "page tables of 0000:00:05.0"),
+        ("driver none", "driver e1000e"),
+        ("program: 0", "program: 1"),
+        ("back: 1", "back: 0"),
+        ("raise old: 0", "raise old: 1"),
+        ("card 0000:00:04.0 (8086", "card 0000:00:05.0 (8086"),
+        ("area: 8 of 8", "area: 7 of 8"),
+        ("had nothing at", "had"),
+        ("disks of boot b1", "disks of boot b2"),
+        ("old: whole", "NOTHING MAY BE GIVEN AWAY"),
+    ]
+]
+
+
+def beside(kind="monitors", text=MONITORS, ends=ENDS):
+    return kind, PANIC + LOOK + OWN + ends, WAKE, "", "", "", text
+
+
+CASES += [("two monitors", "as it has to be", beside())] + [
+    (f"with: {other!r}", "WRONG", beside(text=MONITORS.replace(line, other)))
+    for line, other in [
+        ("reexec placed beats 40", "reexec placed beats 30"),
+        ("30 file 0 socket 0 kvm 0 tun 0 kept 0 signals 0", "30 file 0 socket 0 kvm 0 tun 0 kept 0 signals 1"),
+        ("signals 0 group /system.slice/still-monitors.service\nlater", "signals 0 group /init.scope\nlater"),
+        ("service-stop placed beats 70", "service-stop placed is gone"),
+    ]
+] + [
+    ("monitors beside nothing", "INCOMPLETE", ("monitors", PANIC + LOOK + ENDS, WAKE, "", "", "", MONITORS)),
+    ("monitors that do not end", "WRONG", beside(ends="")),
+    ("a monitor without the tunnel once", "WRONG", beside(ends=ENDS.replace("tun 0", "tun 1", 1))),
+    ("the old change of root", "as it has to be", beside("CONTROL-monitors", ends=GONE)),
+    ("the old change of root that takes nothing away", "WRONG", beside("CONTROL-monitors")),
+    ("one that takes only one name away", "WRONG", beside("CONTROL-monitors", ends=GONE.replace("kvm 80", "kvm 0"))),
+    ("one where a name was never there", "WRONG", beside("CONTROL-monitors", ends=GONE.replace("tun 80", "tun 90"))),
 ]
 
 

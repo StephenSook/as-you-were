@@ -84,6 +84,15 @@ need 'boot menu' 'GRUB with /etc/default/grub.d' grub
 # With our areas in force the memory is taken already, and to ask for it again would be wrong.
 if [ -f /var/lib/raise/areas ]; then
   need memory 'set aside by an earlier install' true
+  # shellcheck source=/dev/null
+  asked=$(. /var/lib/raise/areas && echo "$SECOND_MIB")
+  has=$(($(cat /sys/kernel/kexec_crash_size) >> 20))
+  # Before the restart that puts it in force, there is nothing to compare.
+  if grep -qF "crashkernel=${asked}M" /proc/cmdline; then
+    # Another crashkernel= may count instead of ours, or there was no piece of memory of that size.
+    words=$(grep -o 'crashkernel=[^ ]*' /proc/cmdline | xargs)
+    need 'its place' "$asked MiB were asked for the second Linux, the kernel has set aside $has MiB ($words)" test "$has" -ge "$asked"
+  fi
 else
   foreign=$(grep -owE 'memmap=[^ ]*' /proc/cmdline | xargs)
   need 'kernel line' "areas of others on it: ${foreign:-none}" test -z "$foreign"

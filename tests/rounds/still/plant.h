@@ -9,6 +9,8 @@
 #define PLANT_MAGIC 0x31544e414c504157ULL
 #define PLANT_PAGES 1000
 #define PLANT_LISTS 2
+/* So many of the marked pages of the dead Linux are also one area of its own addresses. */
+#define PLANT_AREA 8
 #define PLANT_SIZE ((1 + PLANT_LISTS + PLANT_PAGES) * 4096UL)
 
 struct plant_head {

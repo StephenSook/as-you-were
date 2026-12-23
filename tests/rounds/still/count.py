@@ -13,7 +13,70 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+OWN = "raise-first: the server's own system starts beside the machines"
+# The dump tool of the server's own system, in the second Linux.
+DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
+
+
+def old_memory(text):
+    """What is not as it has to be in the words of `server.sh old`."""
+    first, _, second = text.partition("old: second\n")
+    before, _, first = first.partition("old: first\n")
+    areas = re.findall(r"^(0x[0-9a-f]+) (\d+) (.+)$", first, re.M)
+    table = re.search(r"^table before the crash (0x[0-9a-f]+)$", before, re.M)
+    card = re.search(r"^card (\S+) driver none$", before, re.M)
+    if not table or not card:
+        return ["no table of devices before the crash, or no card without a driver after it"]
+    off = "(8086:10d3) has no driver here and was on the bus: off now"
+    found = {
+        "the first list is not whole": "\nold: whole\n" in first and off not in first,
+        "the table of devices is not where it was": (table[1], "table of devices") in [(at, what) for at, _, what in areas],
+        "no ring of commands": any(what == "ring of commands" for *_, what in areas),
+        "no log of events": any(what == "log of events" for *_, what in areas),
+        "no page tables of the card": any(what.startswith("page tables of ") and card[1] in what for *_, what in areas),
+        "the first program left the card on the bus": "bus after the first program: 0" in before,
+        "the card did not get the bus back": "bus given back: 1" in first,
+        "raise old left the card on the bus": "bus after raise old: 0" in second,
+        "raise old did not name the card": f"card {card[1]} {off}\n" in second and "\nold: whole\n" in second,
+        "the area cannot be read": "area: 8 of 8 pages as they were marked\n" in second,
+        "the hole behind the area was read": "the dead Linux had nothing at 0x" in second,
+    }
+    return [what for what, right in found.items() if not right]
+
+
+NAMES = "file", "socket", "kvm", "tun", "kept"
+
+
+def not_opened(console):
+    """For each of the two programs, as it says when it ends: how often it tried, and how often each name failed."""
+    counts = " ".join(rf"{name} (\d+)" for name in NAMES)
+    found = re.findall(rf"look: monitor (\w+) ends by signal 15 after (\d+) beats, not opened: {counts}", console)
+    return {line[0]: (int(line[1]), dict(zip(NAMES, map(int, line[2:])))) for line in found}
+
+
+def monitors_wrong(text, console):
+    """What is not as it has to be with the two programs beside the server's own system."""
+    steps = ["start", "later", "reload", "reexec", "service-start", "service-restart", "service-stop"]
+    counts = " ".join(rf"{name} \d+" for name in NAMES)
+    found = re.findall(rf"^(\S+) (placed|loose) beats (\d+) {counts} signals (\d+) group (\S*)$", text, re.M)
+    ends = not_opened(console)
+    wrong = []
+    for name, group in [("placed", "/system.slice/still-monitors.service"), ("loose", "/init.scope")]:
+        mine = [line for line in found if line[1] == name]
+        beats = [int(line[2]) for line in mine]
+        if [line[0] for line in mine] != steps or any(b <= a for a, b in zip(beats, beats[1:])):
+            wrong.append(f"{name} did not run on through every step")
+        if any(line[3] != "0" for line in mine):
+            wrong.append(f"{name} got signals")
+        # Nobody has put the other one anywhere, so systemd takes it along. This shows that a move would be seen.
+        if any(line[4] != group for line in mine):
+            wrong.append(f"{name} was in {sorted({line[4] for line in mine})}")
+        if name not in ends:
+            wrong.append(f"{name} did not end with the server")
+        elif any(ends[name][1].values()):
+            wrong.append(f"{name} could not open everything")
+    return wrong
 
 
 def judge(folder):
@@ -59,10 +122,31 @@ def judge(folder):
     system, uptime = "", 0
     if kind.endswith("system"):
         system = (folder / "system.txt").read_text()
-        if "raise.still=" not in system or "/proc/vmcore" not in system:
+        if OWN not in console:
             return False, False, seen + ", and the server's own system did not start in the second Linux"
         uptime = int(re.search(r"^up for (\d+) s", system, re.M).group(1))
-        seen += f", its own system: {system.splitlines()[-1]}"
+        # The dump tool may have restarted the server before anybody could log in to the second Linux.
+        second = "raise.still=" in system and re.search(r"^-r.* /proc/vmcore$", system, re.M)
+        gone, dumped = not second or "another Linux" in system, bool(DUMPED.search(console))
+        seen += f", its own system: {'a restart took it away' if gone else system.splitlines()[-1]}"
+        seen += ", after the dump tool had saved the dead Linux' memory" if dumped else ", no dump tool ran"
+
+    missing = []
+    if kind == "old":
+        text = (folder / "old.txt").read_text()
+        missing = old_memory(text)
+        if f"leave for the disks of boot {meta['boot']}\n" not in text:
+            missing.append("the storage server has no leave to use what this boot kept")
+        total = re.search(r"^\d+ areas with \d+ bytes$", text, re.M)
+        seen += f", {total[0] if total else 'no areas'} still in use, {'; '.join(missing) or 'each as it has to be'}"
+
+    if kind.endswith("monitors"):
+        if OWN not in console:
+            return False, False, seen + ", and the server's own system did not start in the second Linux"
+        missing = monitors_wrong((folder / "monitors.txt").read_text(), console)
+        for name, (tries, failed) in sorted(not_opened(console).items()):
+            seen += f", {name} tried {tries} times and could not open " + " ".join(f"{one} {failed[one]}" for one in NAMES)
+        seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
     refused = not wake["went_on"] and machines == 0
@@ -83,7 +167,11 @@ def judge(folder):
         and wake["reasons"][0].startswith("the processor is not the same for machines as before the crash")
         and any(line.startswith("only before the crash: cpuid") for line in wake["differences"]),
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
-        "system": lambda: whole and "the same Linux" in system and uptime >= 600,
+        "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
+        "old": lambda: whole and not missing,
+        "monitors": lambda: whole and OWN in console and not missing,
+        "disks": lambda: refused
+        and wake["reasons"] == [f"the disks in /keep/storage were kept by boot another-boot, and boot {meta['boot']} crashed"],
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
@@ -91,7 +179,12 @@ def judge(folder):
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
-        "CONTROL-system": lambda: whole and "another Linux" in system,
+        # Each name was there before the change, so it has to fail less often than it was tried.
+        "CONTROL-monitors": lambda: whole
+        and OWN in console
+        and sorted(not_opened(console)) == ["loose", "placed"]
+        and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
+        "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
     return True, right and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
 

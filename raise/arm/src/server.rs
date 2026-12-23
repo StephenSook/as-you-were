@@ -10,6 +10,9 @@ const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
 const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
 
+/// How many bytes the kernel has set aside for the second Linux, and how many MiB the installer asked for.
+const PLACE: &str = "/sys/kernel/kexec_crash_size";
+const AREAS: &str = "/var/lib/raise/areas";
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
 
@@ -25,11 +28,26 @@ pub fn reasons() -> Vec<String> {
         }
         Err(error) => reasons.push(format!("{LATE}: {error}")),
     }
+    match (fs::read_to_string(PLACE), fs::read_to_string(AREAS)) {
+        (Ok(place), Ok(areas)) => reasons.extend(too_small(&place, &areas)),
+        (Err(error), _) => reasons.push(format!("{PLACE}: {error}")),
+        (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
+    }
     // Only kvm_amd has it, so a server without the file is fine.
     if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
         reasons.push("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into());
     }
     reasons
+}
+
+fn too_small(place: &str, areas: &str) -> Option<String> {
+    let has = place.trim().parse::<u64>().unwrap_or(0) >> 20;
+    let asked = areas.lines().find_map(|line| line.strip_prefix("SECOND_MIB=")?.parse::<u64>().ok());
+    match asked {
+        Some(asked) if has >= asked => None,
+        Some(asked) => Some(format!("the second Linux has a place of {has} MiB, and {asked} MiB were asked for")),
+        None => Some(format!("{AREAS} does not say how large the place of the second Linux has to be")),
+    }
 }
 
 fn kept(mounts: &str) -> bool {
@@ -60,6 +78,15 @@ fn said(check: &str, output: &[u8], status: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_small_place_is_named_with_both_sizes() {
+        assert_eq!(too_small("536870912\n", "KEEP_ID=1\nSECOND_MIB=512\n"), None);
+        let reason = too_small("268435456\n", "SECOND_MIB=512\n").expect("too small");
+        assert!(reason.contains("256 MiB") && reason.contains("512 MiB"), "{reason}");
+        assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
+        assert!(too_small("", "SECOND_MIB=512\n").is_some());
+    }
 
     #[test]
     fn only_a_kept_disk_counts() {

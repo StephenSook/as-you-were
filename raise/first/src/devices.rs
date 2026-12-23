@@ -191,6 +191,28 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
     done
 }
 
+/// In the second Linux, before any of the dead one's memory is given away: each card that no driver of this Linux has
+/// taken still has the dead one's page tables, so the bus is taken from it, also when somebody has given it back.
+pub fn without_driver(pci: &Path) -> Quiet {
+    let mut done = Quiet::default();
+    let cards = match writers(pci) {
+        Ok(cards) => cards,
+        Err(error) => {
+            done.reasons.push(format!("the cards cannot be listed: {error}"));
+            return done;
+        }
+    };
+    for card in cards.iter().filter(|card| card.driver.is_none()) {
+        let Card { at, id, .. } = card;
+        match card.quiet() {
+            Ok(true) => done.said.push(format!("card {at} ({id}) has no driver here and was on the bus: off now")),
+            Ok(false) => done.reasons.push(format!("card {at} ({id}) has no driver here and does not leave the bus")),
+            Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
+        }
+    }
+    done
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,6 +311,20 @@ mod tests {
         );
         // Only the one bit is taken away.
         assert_eq!(fs::read(nvme.join("config")).expect("config")[4], 3);
+    }
+
+    #[test]
+    fn a_card_without_a_driver_loses_the_bus_again() {
+        let bus = Bus::new();
+        let port = bus.card("0000:01:00.1", "0x020000", None, 7);
+        let taken = bus.card("0000:01:00.0", "0x020000", Some("ice"), 7);
+        let done = without_driver(&bus.0);
+        assert_eq!(done.reasons, Vec::<String>::new());
+        assert_eq!(done.said, ["card 0000:01:00.1 (8086:159b) has no driver here and was on the bus: off now"]);
+        let command = |card: &Path| fs::read(card.join("config")).expect("config")[4];
+        assert_eq!((command(&port), command(&taken)), (3, 7));
+        assert_eq!(without_driver(&bus.0).said, Vec::<String>::new());
+        assert_eq!(without_driver(&bus.0.join("none")).reasons.len(), 1);
     }
 
     #[test]

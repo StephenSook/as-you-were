@@ -20,10 +20,19 @@
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
 #                   what KVM offers to machines: the second Linux offers the very same
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
+#   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
+#   monitors        two programs that were started before the server's own system go on beside it: all the time they
+#                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
+#                   signal and stay in the control group that they were put into
+#   old             only with IOMMU=amd-iommu: the second Linux has no driver for the second network card. `raise old` names
+#                   what the IOMMU still uses of the dead Linux' memory, with the page tables of that card, and takes
+#                   the bus from the card when somebody has given it back; an area of single pages can be read
 #   CONTROL-deaf    as deaf, with the check taken out of the first program: it goes on beside a processor that writes
+#   CONTROL-monitors the change to the server's own system goes round the programs that run, as switch_root does it:
+#                   these names have to be gone for them
 #   CONTROL-cards   as whole, but the cards are left alone: it goes on beside a network card that writes
 #   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
 #   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
@@ -38,7 +47,9 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
+kinds=(whole oops less deaf late stranger switches other disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+  CONTROL-monitors)
+[ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
@@ -63,14 +74,14 @@ build() { # build <folder>: everything the server gets, made from this tree
 
   release=${CARGO_TARGET_DIR:-$repo/raise/target}/x86_64-unknown-linux-musl/release
   cd "$repo/raise"
-  for control in go-on-anyway leave-cards; do
+  for control in go-on-anyway leave-cards move-root; do
     "$cargo" build --release --locked --quiet -p raise-first --features "control-$control"
     cp "$release/raise-first" "$to/first-$control"
   done
   "$cargo" build --release --locked --quiet
   cp "$release/raise-first" "$release/raise" "$to/"
   cd "$OLDPWD"
-  for first in raise-first first-go-on-anyway first-leave-cards; do
+  for first in raise-first first-go-on-anyway first-leave-cards first-move-root; do
     bash "$repo/raise/image/build.sh" --first "$to/$first" --out "$to/$first.img" --add "$to/image" > "$to/$first.txt"
   done
 }
@@ -97,12 +108,10 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
   server down "$n"
-  # nousershstk: on some computers every program of a virtual one now and then gets a fault of a shadow stack that it
-  # does not use, and dies. It happens without any code of ours.
-  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --append nousershstk --qemu "$more"
+  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
-    first-leave-cards.img | on 'mkdir -p /root/still && tar -x -C /root/still'
+    first-leave-cards.img first-move-root.img | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
   on "bash /root/still/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
@@ -121,6 +130,7 @@ round() { # round <kind> <number>
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
   esac
+  [ "$kind" != CONTROL-monitors ] || first='first-move-root'
   case $kind in
     late) late=1500 ;;
     CONTROL-deaf) first='first-go-on-anyway' ;;
@@ -136,6 +146,8 @@ round() { # round <kind> <number>
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     system | CONTROL-system) over="look.how 'real /dev/vda1'" ;;
+    *monitors) over="look.how 'monitor real /dev/vda1'" ;;
+    old) over="look.how 'leave e1000e real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
   case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
@@ -149,6 +161,16 @@ round() { # round <kind> <number>
   server ssh "$n" 'cat > /dev/null' < /dev/zero > /dev/null 2>&1 &
   flood=$!
   sleep 2
+  # A stand-in for the storage server, which writes there in which boot it runs.
+  case $kind in
+    old) on 'bash /root/still/server.sh kept this' ;;
+    disks) on 'bash /root/still/server.sh kept another-boot' ;;
+  esac
+  if [ "$kind" = old ]; then
+    on 'bash /root/still/server.sh table' > "$to/old.txt"
+    # For the second Linux only: this one has its driver already.
+    on 'echo "blacklist e1000e" > /etc/modprobe.d/still.conf; sync'
+  fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
@@ -157,7 +179,11 @@ round() { # round <kind> <number>
     > /dev/null 2>&1 < /dev/null || true
   back "$boot"
   kill "$flood" 2> /dev/null || true
-  case $kind in *system) stays "$to" 600 ;; esac
+  case $kind in
+    *system) stays "$to" 600 ;;
+    old) old "$from" >> "$to/old.txt" 2>&1 ;;
+    *monitors) monitors > "$to/monitors.txt" 2>&1 ;;
+  esac
   # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
@@ -168,6 +194,7 @@ round() { # round <kind> <number>
     "$kind" "$running" "$crash" "$deaf" "$boot" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
+    disks | old) on 'bash /root/still/server.sh kept' ;;
     switches) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
   esac
@@ -185,6 +212,23 @@ again() { # again <words>: restart the server with these words on its kernel lin
   on 'systemctl reboot' || true
   back "$boot"
   [ -z "$1" ] || on "grep -qw '$1' /proc/cmdline"
+}
+
+old() { # old <place on the console>: what `raise` finds in the dead Linux' memory. Then back to a server that started as usual.
+  local area boot
+  area=$(server console "$n" --from "$1" | tr -d '\r' | sed -n 's/.*planted: an area at \(0x[0-9a-f]*\) .*, seed \([0-9]*\)$/\1 \2/p')
+  on "bash /root/still/server.sh old $area" || true
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'rm /etc/modprobe.d/still.conf; systemctl reboot' || true
+  back "$boot"
+}
+
+monitors() { # how the two programs beside the server's own system are, also when it ends
+  local boot
+  on 'bash /root/still/server.sh monitors' || true
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot' || true
+  back "$boot"
 }
 
 stays() { # stays <folder> <seconds>: whether the system that started in the second Linux is the same one after that time
