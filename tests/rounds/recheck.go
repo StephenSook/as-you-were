@@ -125,6 +125,19 @@ func probe(p row, chain string, prev row) {
 	verify(regexp.MustCompile("^6\\.18\\.66[\\w.+-]*$").MatchString(p["kernel"].(string)))
 }
 
+func crash(data []byte, marker string) {
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	require(lines[0] == marker)
+	prefix := `^(?:<[0-9]+>)?(?:\[\s*[0-9.]+\]\s*)?`
+	if regexp.MustCompile(prefix + `Kernel panic - not syncing: sysrq triggered crash$`).MatchString(marker) {
+		require(len(lines) == 1)
+		return
+	}
+	require(len(lines) == 3 && regexp.MustCompile(prefix+`(?:Oops\b|BUG:)`).MatchString(marker))
+	require(regexp.MustCompile(prefix + `Linux version \S+`).MatchString(lines[1]))
+	require(regexp.MustCompile(prefix + `Kernel command line: (?:.* )?elfcorehdr=(?:(?:0x)?[0-9a-fA-F]+[KMG]?@)?(?:0x)?0*[1-9a-fA-F][0-9a-fA-F]*[KMG]?(?: |$)`).MatchString(lines[2]))
+}
+
 func replay(dir string) string {
 	manifest(dir)
 	meta := one(dir, "server.json")
@@ -214,8 +227,8 @@ func replay(dir string) string {
 		p, k := steps["panic"], steps["kernel_changed"]
 		server := strconv.FormatInt(number(meta["server"]), 10)
 		log := "console-" + server + ".log"
-		require(p["console"] == log && string(load(filepath.Join(dir, log))) == p["line"].(string)+"\n")
-		require(strings.HasSuffix(p["line"].(string), "Kernel panic - not syncing: sysrq triggered crash"))
+		require(p["console"] == log)
+		crash(load(filepath.Join(dir, log)), p["line"].(string))
 		require(number(p["hits"]) == 1 && number(p["console_from"]) >= number(steps["dispatch"]["offset"]))
 		for _, s := range []string{"dispatch", "panic", "kernel_changed"} {
 			require(steps[s]["event_id"] == meta["event_id"] && steps[s]["server"] == meta["server"])

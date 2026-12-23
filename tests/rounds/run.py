@@ -13,12 +13,12 @@ import subprocess
 import time
 
 if __package__:
-    from .faults import BARRIERS, boot, catalog, schedule
+    from .faults import BARRIERS, boot, catalog, crash_matches, schedule
     from .judge import judge, read, server_record
     from .virtax import Rig, SERVER, recovery, session, startup
     from .witness import BOOT, IDENTITY, Missing, progress, replay, save
 else:
-    from faults import BARRIERS, boot, catalog, schedule
+    from faults import BARRIERS, boot, catalog, crash_matches, schedule
     from judge import judge, read, server_record
     from virtax import Rig, SERVER, recovery, session, startup
     from witness import BOOT, IDENTITY, Missing, progress, replay, save
@@ -210,8 +210,7 @@ def coverage(path, trial):
             and all(events[name]["event_id"] == meta["event_id"]
                 for name in ("boundary", "dispatch", "panic", "kernel_changed"))
             and panic["hits"] == 1 and panic["console_from"] >= events["dispatch"]["offset"]
-            and panic["line"] + "\n" == console.read_text()
-            and re.fullmatch(r"[\[\] 0-9.]*Kernel panic - not syncing: sysrq triggered crash", panic["line"])
+            and crash_matches(console.read_text(), panic["line"])
             and changed["before"] == meta["server_boot_before"]
             and changed["after"] == meta["server_boot_after"]
             and changed["before"] != changed["after"])

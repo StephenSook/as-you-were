@@ -76,6 +76,41 @@ def boot(rig):
     return value
 
 
+PREFIX = r"^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?"
+PANIC = re.compile(PREFIX + r"Kernel panic - not syncing: sysrq triggered crash$")
+DIRECT = re.compile(PREFIX + r"(?:Oops\b|BUG:)")
+START = re.compile(PREFIX + r"Linux version \S+")
+CMD = re.compile(PREFIX + r"Kernel command line: ")
+CORE = re.compile(r"(?:^|\s)(elfcorehdr=(?:(?:0x)?[0-9a-fA-F]+[KMG]?@)?"
+                  r"(?:0x)?0*[1-9a-fA-F][0-9a-fA-F]*[KMG]?)(?=\s|$)")
+
+
+def crash_lines(console):
+    """Return a minimal excerpt from bytes after the dispatch offset only."""
+    lines = console.replace("\r", "").splitlines()
+    panics = [s for s in lines if re.match(PREFIX + "Kernel panic", s)]
+    if panics:
+        if len(panics) == 1 and PANIC.fullmatch(panics[0]):
+            return panics
+        raise ValueError("unexpected panic")
+    faults = [i for i, s in enumerate(lines) if DIRECT.match(s)]
+    starts = [i for i, s in enumerate(lines) if START.match(s)]
+    if not faults or len(starts) != 1 or starts[0] <= faults[-1]:
+        raise ValueError("missing second kernel start")
+    commands = [s for s in lines[starts[0]+1:] if CMD.match(s)]
+    if len(commands) != 1 or len(tokens := CORE.findall(commands[0])) != 1:
+        raise ValueError("missing crash record")
+    # The remaining kernel arguments can include private endpoints.
+    return [DIRECT.match(lines[faults[0]])[0], START.match(lines[starts[0]])[0],
+            CMD.match(commands[0])[0] + tokens[0]]
+
+
+def crash_matches(console, marker):
+    hits = crash_lines(console)
+    return console.splitlines()[0] == marker and (hits[0] == marker or
+            (len(hits) == 3 and marker.startswith(hits[0])))
+
+
 def random_panic(rig, w, prior, ident):
     print("planted crash on the isolated QEMU server", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
@@ -95,7 +130,17 @@ def random_panic(rig, w, prior, ident):
             except (ConnectionError, TimeoutError) as exc:
                 w.mark("traffic_stopped", {"reason": type(exc).__name__})
                 break
-        reply = dispatch.result()
+        try:
+            reply = dispatch.result()
+        except RuntimeError:
+            # Older drivers wait for a panic banner even after a direct jump.
+            fresh = rig.call("console", "--from", str(offset), timeout=10)
+            if not re.search(PREFIX + r"sysrq: Trigger a crash", fresh, re.M):
+                raise
+            if len(crash_lines(fresh)) != 3:
+                raise
+            reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\n"
+                     "planted=sysrq\nclock_source=dispatch\n")
     fields = dict(s.split("=", 1) for s in reply.splitlines() if "=" in s)
     start = int(fields["console_from"])
     asked = int(fields["asked_ns"])
@@ -103,19 +148,26 @@ def random_panic(rig, w, prior, ident):
             or not at <= asked <= clock()):
         raise ValueError("unmatched dispatch")
     console = rig.call("console", "--from", str(start), timeout=10).replace("\r", "")
-    lines = [line for line in console.splitlines() if "Kernel panic" in line]
-    if (len(lines) != 1 or fields["panic"] != lines[0] or
-            not re.fullmatch(r"[\[\] 0-9.]*Kernel panic - not syncing: sysrq triggered crash", lines[0])):
+    if not any(PANIC.fullmatch(s) for s in console.splitlines()):
+        rig.call("wait", timeout=120)
+        console = rig.call("console", "--from", str(start), timeout=10)
+    lines = crash_lines(console)
+    if len(lines) == 1 and fields.get("panic") != lines[0]:
         raise ValueError("missing fresh panic")
     log = f"console-{rig.number}.log"
     with (w.path / log).open("x") as f:
-        f.write(lines[0] + "\n")
+        f.write("\n".join(lines) + "\n")
         f.flush()
         os.fsync(f.fileno())
     w.mark("panic", dict(server=int(rig.number), event_id=ident, console_from=start,
-           asked_ns=asked, offset_ms=(asked - w.start) // 1_000_000, hits=len(lines),
+           asked_ns=asked, offset_ms=(asked - w.start) // 1_000_000, hits=1,
+           clock_source=fields.get("clock_source", "server driver"),
            line=lines[0], console=log, planted="sysrq"))
-    rig.call("wait", timeout=120)
+    if len(lines) == 1:
+        rig.call("wait", timeout=120)
+    else:
+        w.mark("second_linux", dict(server=int(rig.number), event_id=ident,
+                                    line=lines[2], console=log))
     after = boot(rig)
     if after == prior:
         raise ValueError("kernel did not change")
