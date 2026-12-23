@@ -57,6 +57,12 @@ pub(crate) fn all() -> Vec<Case> {
             found: crate::steps::found,
         },
         Case {
+            name: "steps-laid-twice",
+            made: laid_twice,
+            before: || {},
+            found: crate::steps::found,
+        },
+        Case {
             name: "steps-without-memory",
             made: crate::steps::made,
             before: memory_fails_at_each_request,
@@ -93,6 +99,15 @@ pub(crate) fn armed() {
     let step = std::env::var("VIRTAX_CRASH_AT").unwrap_or_default();
     let step = if step.is_empty() { "0" } else { &step };
     std::fs::write(parameter("crash_at"), step).expect("the module has its test hooks");
+}
+
+/// Each page that a kept layer takes is noted, taken out again for want of
+/// memory and noted a second time.
+fn laid_twice() -> Box<dyn Any> {
+    std::fs::write(parameter("lay_twice"), "1").expect("the module has its test hooks");
+    let made = crate::steps::made();
+    agrees();
+    made
 }
 
 /// How many steps the module passed since `armed`.

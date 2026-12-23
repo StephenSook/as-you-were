@@ -636,7 +636,7 @@ module_param(keep_fail_map, bool, 0400);
 MODULE_PARM_DESC(keep_fail_map, "for tests: the kernel fails to map the kept region");
 static uint keep_fail_at;
 module_param(keep_fail_at, uint, 0400);
-MODULE_PARM_DESC(keep_fail_at, "for tests: which request for memory fails while the machines in the kept region are found again, counted from 1; with fewer of them the last step of finding fails; 0 none");
+MODULE_PARM_DESC(keep_fail_at, "for tests: from which request for memory on, counted from 1, all of them fail while the machines in the kept region are found again; with fewer of them the last step of finding fails; 0 none");
 static uint keep_asked;
 module_param(keep_asked, uint, 0400);
 MODULE_PARM_DESC(keep_asked, "for tests: how many requests for memory there were while the machines in the kept region were found again (read only)");
@@ -646,7 +646,7 @@ bool virtax_refuse_memory(void)
 	if (!virtax_keep_leave)
 		return false;
 	VIRTAX_STEP("memory-asked");
-	return ++keep_asked == keep_fail_at;
+	return ++keep_asked >= keep_fail_at && keep_fail_at;
 }
 
 /* Whether one that is to fail is still to come. */

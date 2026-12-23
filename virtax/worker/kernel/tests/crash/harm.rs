@@ -173,40 +173,52 @@ fn refused_once(fail: &str, why: &str) {
     unload();
 }
 
-/// Loads that fail at the first request for memory while the machines are
-/// found again, at the second and so on, and at last after all of them. What
-/// says which page is whose must be the same after each, byte for byte.
+/// Loads that lack memory from the first request on while the machines are
+/// found again, from the second on and so on to the last, and at last one that
+/// has all of it and fails after that. What says which page is whose, and what
+/// counts, must be the same after each, byte for byte.
 pub(crate) fn memory_fails_at_each_request() {
     // What this first one takes out is lost already.
     refused_once("keep_fail_map=1", "the kernel does not map it");
     let before = Kept::open().said();
-    let mut fail_at = 0;
     let mut changed = Vec::new();
-    loop {
-        fail_at += 1;
-        load_with(&format!(" keep_fail_at={fail_at}"));
+    let mut fails_at = |request: u32| {
+        load_with(&format!(" keep_fail_at={request}"));
         let state = state();
         assert!(
             state.ends_with("there is too little memory to find the machines in it again"),
-            "request {fail_at}: {state}"
+            "request {request}: {state}"
         );
         let asked = asked_for_memory();
         unload();
         let kept = Kept::open();
-        if kept.said() != before {
-            changed.push(fail_at);
+        let used = kept.is_used();
+        if kept.said() != before || used != NOTES_ALONE {
+            changed.push((request, used));
             kept.say(&before);
+            kept.used(NOTES_ALONE);
         }
-        if asked < fail_at {
-            break;
-        }
-    }
-    println!(
-        "virtax-try: each of {} requests for memory failed once",
-        fail_at - 1
+        asked
+    };
+    let requests = fails_at(u32::MAX);
+    let noted = Kept::open().all_noted();
+    assert!(
+        requests as usize > noted && noted > 0,
+        "each of {noted} pages asks once, and more is asked for beside: {requests}"
     );
-    assert!(fail_at > 10, "memory was asked for");
-    assert_eq!(changed, [], "failures that changed notes or tables");
+    for request in 1..=requests {
+        let asked = fails_at(request);
+        assert!(
+            asked >= request,
+            "request {request} of {asked} did not fail"
+        );
+    }
+    println!("virtax-try: memory ran out at each of {requests} requests, and after the last");
+    assert_eq!(
+        changed,
+        [],
+        "failures that changed notes, tables or what counts"
+    );
 }
 
 /// Steps of the module's start that come after the machines are found: its
@@ -491,6 +503,14 @@ impl Kept {
             .collect();
         assert_eq!(found.len(), 1, "one page is noted as page {index}");
         found[0]
+    }
+
+    /// How many pages of the region are noted.
+    fn all_noted(&self) -> usize {
+        let notes = self.part(NOTES);
+        (0..self.size / PAGE as usize)
+            .filter(|at| self.read(notes + at * 8) >> INDEX_BITS != 0)
+            .count()
     }
 
     fn said_at(&self) -> [std::ops::Range<usize>; 2] {
