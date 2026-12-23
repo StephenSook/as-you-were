@@ -28,6 +28,9 @@
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
+#   twice           the server's own system starts in the second Linux, which gets the dead one's memory, loads the next one
+#                   and crashes in turn. This crash is counted on its own, as `again`: as whole, and the line that the
+#                   third Linux got has each word once. What makes the place for the next one is a stand-in (still/next.c)
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -53,7 +56,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other layout unused device disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops less deaf late stranger switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -153,13 +156,21 @@ round() { # round <kind> <number>
     oops) way='oops=1' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
-    system | CONTROL-system) over="look.how 'real /dev/vda1'" ;;
+    system | CONTROL-system | twice) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;
     old) over="look.how 'leave e1000e real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
   case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
-  on "bash /root/still/server.sh module && /root/still/image/next region && bash /root/still/server.sh image $first $over"
+  if [ "$kind" = again ]; then
+    # Here the second Linux runs. virtax's module is there already, and it has one processor less when the crash was not
+    # on the one that a server starts with.
+    crash=$((number % (cpus - 1)))
+    on 'bash /root/still/server.sh further' > "$to/further.txt"
+  else
+    on 'bash /root/still/server.sh module'
+  fi
+  on "/root/still/image/next region && bash /root/still/server.sh image $first $over"
   on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
   [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
   # Another card may write from now on, and the loader has not seen it.
@@ -206,6 +217,7 @@ round() { # round <kind> <number>
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
+    twice) round again "$number" ;;
   esac
 }
 

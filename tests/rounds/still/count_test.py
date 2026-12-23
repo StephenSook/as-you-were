@@ -14,11 +14,13 @@ OOPS = (
     "[   14.9] BUG: kernel NULL pointer dereference, address: 0000000000000000\n"
     "[   14.9] Oops: Oops: 0002 [#1] SMP NOPTI\n"
 )
+LINE = "look: my line is elfcorehdr=0x1f000000 memmap=1M$0x10 memmap=1M!0x20 maxcpus=1 panic=-1 raise.still=1@0x10 raise.boot=b1\n"
 LOOK = (
     "look: the machines would go on now\n"
-    "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
+    + LINE
+    + "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
     "look: 6 devices of machines work\n"
-    "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
+    "look: the region of kept memory is there again, with 64 of 64 pages as they were, and 0 of 0 older ones\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
@@ -27,8 +29,11 @@ DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
-FOUND = {"regions": 1, "layers": 1, "bytes": 278528}
+FOUND = {"regions": 1, "layers": 1, "bytes": 262144}
 WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
+# The second crash of two: what was kept over the first one is there again too.
+BOTH = {**WAKE, "found": {"regions": 2, "layers": 2, "bytes": 524288}}
+LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older")
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
@@ -145,6 +150,16 @@ CASES = [
     ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
     ("a copy that is of another crash", "WRONG", ("whole", PANIC + LOOK.replace("crash: 1", "crash: 0"))),
     ("a region with a page that is not as it was", "WRONG", ("whole", PANIC + LOOK.replace("64 of", "63 of"))),
+    ("two crashes, the first of them", "as it has to be", ("twice", PANIC + LOOK + OWN)),
+    ("two crashes, and no own system between", "WRONG", ("twice", PANIC + LOOK)),
+    ("two crashes, the second of them", "as it has to be", ("again", PANIC + LOOK2, BOTH)),
+    ("the second one without what was kept over the first", "WRONG", ("again", PANIC + LOOK, WAKE)),
+    ("the second one with what was kept before, but not as it was", "WRONG", ("again", PANIC + LOOK2.replace("1 of 1", "0 of 1"), BOTH)),
+    ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
+    ("a line with a word twice", "WRONG", ("whole", PANIC + LOOK.replace("panic=-1", "x=1 x=1 panic=-1"))),
+    ("a line without a place of the dead one's memory", "WRONG", ("whole", PANIC + LOOK.replace("elfcorehdr=0x1f000000 ", ""))),
+    ("a line for another crash", "WRONG", ("whole", PANIC + LOOK.replace("raise.boot=b1", "raise.boot=b2"))),
+    ("no line at all", "WRONG", ("whole", PANIC + LOOK.replace(LINE, ""))),
     ("a module that found no region", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": {**FOUND, "regions": 0}})),
     ("a module that did not find all", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": None})),
     ("another layout of the kept memory", "as it has to be", ("layout", PANIC + TAKEN, no(LAYOUT))),
@@ -155,6 +170,7 @@ CASES = [
     ("another reason than that", "WRONG", ("device", PANIC, no(UNUSED))),
     ("the own system is not told", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", "")),
     ("it is told of another crash", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(OTHER_BOOT), "b0"))),
+    ("it is told another time", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason({**no(OTHER_BOOT), "utc": 1}))),
     ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
     ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
     ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
