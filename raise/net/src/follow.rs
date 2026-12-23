@@ -55,7 +55,7 @@ impl Keeper {
     /// Writes the list if it is not what the file says, and gives it then.
     pub fn take(&mut self) -> Result<Option<Known>, String> {
         let kernel = match self.kernel.take() {
-            Some(kernel) if kernel.stands() => kernel,
+            Some(kernel) if known::stands(&kernel) => kernel,
             _ => known::kernel()?,
         };
         let mut now = Known::now(kernel)?;

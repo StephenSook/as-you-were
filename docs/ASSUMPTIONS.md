@@ -26,6 +26,9 @@ Network after a crash:
   another size of key or value is refused, another meaning of the same size is not seen. `tests/rounds/network.sh`.
 - What `virtax-worker` finds in a second Linux is what it finds after a mere restart, when the list of
   `tests/rounds/objects.py` is the same. Shown for the list; that the worker then changes nothing is not tested yet.
+- The pins of a server say what it is. `VIRTAX_PUBLIC` is pinned with virtax' network on an ingress node and on no worker,
+  because `Network::open` unpins it when there is no edge; the ports in `/sys/fs/bpf/virtax-single-node` are there only on
+  a server by itself. Shown false by: `raise-net take`, which prints the kind, on a server of another kind.
 - Whatever changes in the network of a virtax server either makes the kernel send a message about a device, an IPv4 address,
   a route or a rule, or is an entry in one of the tables that `raise-net follow` looks at, or a setting that it reads every
   5 s. Shown false by: `tests/rounds/follow.sh`, for public ports and nets of machines. <!-- not a result: a setting -->

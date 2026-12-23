@@ -134,11 +134,14 @@ fn answer_to(kind: u8) -> u8 {
     }
 }
 
+/// The kernel's part that keeps the table.
+pub const MODULE: &str = "nf_conntrack";
+
 /// What `find` has to know about the kernel before it dies.
 pub const WANTED: [Wanted; 2] = [
     Wanted { module: None, variables: &["init_net", "jiffies_64"], members: &[] },
     Wanted {
-        module: Some("nf_conntrack"),
+        module: Some(MODULE),
         variables: &["nf_conntrack_hash", "nf_conntrack_htable_size"],
         members: &[
             "nf_conn",
@@ -358,7 +361,8 @@ impl Message {
 /// Takes the connections of machines out of the dead kernel's table and gives them to this one. `machines` knows their
 /// addresses.
 pub fn carry(dead: &Dead<Vmcore>, known: &Known, machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
-    let found = find(dead, &known.kernel, known.connections[0])?;
+    let Some([most, _]) = known.connections else { return Ok(Counted::default()) };
+    let found = find(dead, &known.kernel, most)?;
     dead.is_untouched()?;
     let counted = put(&found.connections, machines)?;
     Ok(Counted { broken: found.broken.rows, why: found.broken.why.or(counted.why), ..counted })
@@ -366,7 +370,8 @@ pub fn carry(dead: &Dead<Vmcore>, known: &Known, machines: impl Fn(Ipv4Addr) -> 
 
 /// This Linux has less memory than the other one had, and by itself would refuse connections long before that one did.
 pub fn make_room(known: &Known) -> Result<(), String> {
-    for (path, number) in [CONNECTION_ROWS, MOST_CONNECTIONS].into_iter().zip(known.connections.iter().rev()) {
+    let Some([most, rows]) = known.connections else { return Ok(()) };
+    for (path, number) in [(CONNECTION_ROWS, rows), (MOST_CONNECTIONS, most)] {
         fs::write(path, number.to_string()).map_err(|error| format!("{path}: {error}"))?;
     }
     Ok(())

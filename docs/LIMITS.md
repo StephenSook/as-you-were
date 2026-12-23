@@ -30,9 +30,15 @@ Test servers:
 
 Network after a crash:
 
-- Only a server that runs all of virtax by itself is put back. `raise-net take` refuses a machine in a connected network, a
-  server in a fabric, a way to the outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses
-  its routes by rules of its own (`ip rule`), as many VPN programs make them.
+- The network of three kinds of servers is put back: one that runs all of virtax by itself, a worker of a cluster, and an
+  ingress node of a cluster. `raise-net take` refuses a machine in a connected network, a server in a fabric, a way to the
+  outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses its routes by rules of its own
+  (`ip rule`), as many VPN programs make them.
+- A worker of a cluster has no list of the public ports. When it comes back, a caller's connection is taken for right if its
+  machine is on this server and it came in by an ingress node of the cluster. On the other two kinds it also has to have
+  come in by a public port that leads to that machine and port.
+- A machine that moved to another worker still sends the connections it opened before over the card of the first one. When
+  the first one crashes and the machine has been taken away since, those connections are lost.
 - Connections through `vx host` (ports 80, 443 and 53) end in a program of the dead Linux and are lost. The caller has to
   connect again.
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.

@@ -211,6 +211,7 @@ NOT_YET = [
      r"inet_peer_threshold) ",
      "Linux takes them from the size of its memory"),
     (r"sysctl .*\.en\w+\.(promote_secondaries|accept_ra) ", "the server's own network service sets them"),
+    (r"sysctl .*\.tcp_available_ulp ", "it lists modules, and tls comes with the first program that asks for it"),
     (r"address host en\w+ \S*:|route host 6 .* dev en", "IPv6 of a card; virtax' packets are IPv4 alone"),
 ]
 OTHERWISE = [

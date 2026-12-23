@@ -1,5 +1,6 @@
 //! What the second Linux has to know to make the network again, taken from the one that runs.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
 use std::net::Ipv4Addr;
@@ -48,22 +49,29 @@ pub struct Known {
     pub boot: String,
     pub number: u64,
     pub cards: Vec<Card>,
-    /// The words after `virtax-ingress single-node up`.
-    pub single_node: Vec<String>,
-    /// The network namespace of the ingress node.
-    pub namespace: String,
-    pub worker: Node,
-    pub ingress: Node,
+    /// What only a server has that is a whole virtax by itself. It has both networks.
+    pub alone: Option<Alone>,
+    /// The network of the machines here, and that by which callers come in. A server of a cluster has one of them.
+    pub worker: Option<Node>,
+    pub ingress: Option<Node>,
     pub taps: Vec<Tap>,
-    /// The public ports that the host hands to the ingress node.
-    pub ports: Table,
     /// The kernel's settings for networks, by their place in /proc/sys/net.
     pub settings: Vec<(String, String)>,
     /// How many connections the kernel's table may hold, and in how many rows. The second Linux has less memory and
-    /// would take fewer than there can be.
-    pub connections: [u32; 2],
+    /// would take fewer than there can be. Without a way to the outside for machines virtax does not use that table.
+    pub connections: Option<[u32; 2]>,
     /// Where the table of connections lies in the memory of the kernel that runs now.
     pub kernel: Shape,
+}
+
+/// A server that is worker and ingress node at once. The ingress node then has a network namespace of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Alone {
+    /// The words after `virtax-ingress single-node up`.
+    pub up: Vec<String>,
+    pub namespace: String,
+    /// The public ports that the host hands to the ingress node.
+    pub ports: Table,
 }
 
 /// A card of the server, not a device that a program made.
@@ -85,7 +93,7 @@ pub struct Outside {
     pub ports: Option<RangeInclusive<u16>>,
 }
 
-/// One of the two networks that virtax opens on a single server.
+/// One of the two networks that virtax opens: a worker's or an ingress node's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Node {
     pub addresses: String,
@@ -97,6 +105,8 @@ pub struct Node {
     pub outside: Option<Outside>,
     /// The devices on which callers of public ports arrive.
     pub edges: Vec<String>,
+    /// The blocks of public addresses for which the worker answers by itself, past the ingress node.
+    pub answered_from: Vec<String>,
     pub tables: Vec<Table>,
     /// The maps with the connections. They are read out of the dead kernel's memory, since they change with each packet.
     pub flows: Vec<Map>,
@@ -112,50 +122,60 @@ impl Known {
     /// Reads the network of the running server. What this cannot make again is an error, because a server with it
     /// would come back with less than it had.
     pub fn now(kernel: Shape) -> Result<Self, String> {
-        let single_node = words(&setting("single-node.env", "VIRTAX_SINGLE_NODE_ARGS")?);
-        let outside = outside(&words(&setting("worker.env", "VIRTAX_WORKER_ARGS")?))?;
-        let cards = cards()?;
-        if let Some(Outside { card, .. }) = &outside
-            && !cards.iter().any(|known| known.name == *card)
-        {
-            return Err(format!("{card} is no card of this server with an IPv4 address, and nothing else is put back"));
-        }
         let pins = Path::new(PIN_DIRECTORY);
+        let single = Path::new(SINGLE_NODE_PIN_DIRECTORY);
+        let here = Networks::of(pins, Path::new(INGRESS_PINS), single)?;
+        let cards = cards()?;
         if !Table::read(pins, names::SCOPED_TAPS)?.entries.is_empty() {
             return Err("a machine here is in a connected network, and that is not put back".to_owned());
         }
         if Table::read(pins, names::FABRIC)?.entries.iter().any(|(_, value)| value.iter().any(|byte| *byte != 0)) {
             return Err("this server is part of a fabric, and that is not put back".to_owned());
         }
-        let devices = devices()?;
-        let mut taps = Vec::new();
-        for (key, value) in Table::read(pins, names::TAPS)?.entries {
-            let index = number(&key)?;
-            // A tap that is taken away right now has lost its device before its entry.
-            if let Some((_, name)) = devices.iter().find(|(number, _)| *number == index) {
-                taps.push(Tap { name: name.clone(), address: address(&value)? });
+        let (mut taps, mut worker) = (Vec::new(), None);
+        if let Some(pins) = here.worker {
+            let outside = outside(&words(&setting("worker.env", "VIRTAX_WORKER_ARGS")?))?;
+            if let Some(Outside { card, .. }) = &outside
+                && !cards.iter().any(|known| known.name == *card)
+            {
+                return Err(format!(
+                    "{card} is no card of this server with an IPv4 address, and nothing else is put back"
+                ));
             }
+            taps = tapped(pins)?;
+            let mut node = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
+            node.keep_only(&taps);
+            worker = Some(node);
         }
-        taps.sort_by(|one, two| one.name.cmp(&two.name));
-        let mut worker = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
-        worker.keep_only(&taps);
+        let ingress = here
+            .ingress
+            .map(|pins| Node::take(pins, &[STATE.as_slice(), &PUBLIC].concat(), &flows::OF_INGRESS, None))
+            .transpose()?;
+        let alone = here.alone.then(|| {
+            let up = words(&setting("single-node.env", "VIRTAX_SINGLE_NODE_ARGS")?);
+            Ok::<_, String>(Alone {
+                namespace: flag(&up, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
+                up,
+                ports: Table::read(single, names::SINGLE_NODE_PORTS)?,
+            })
+        });
+        let connections = match &worker {
+            Some(Node { outside: Some(_), .. }) if !kernel.has(nat::MODULE) => {
+                return Err(format!("the module {} is not loaded, and machines need it to the outside", nat::MODULE));
+            }
+            Some(Node { outside: Some(_), .. }) => Some([number_in(MOST_CONNECTIONS)?, number_in(CONNECTION_ROWS)?]),
+            _ => None,
+        };
         Ok(Self {
             boot: read(BOOT)?,
             number: 0,
             settings: ground::settings(cards.iter().map(|card| card.name.as_str()))?,
             cards,
-            namespace: flag(&single_node, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
-            single_node,
+            alone: alone.transpose()?,
             worker,
-            ingress: Node::take(
-                Path::new(INGRESS_PINS),
-                &[STATE.as_slice(), &PUBLIC].concat(),
-                &flows::OF_INGRESS,
-                None,
-            )?,
+            ingress,
             taps,
-            ports: Table::read(Path::new(SINGLE_NODE_PIN_DIRECTORY), names::SINGLE_NODE_PORTS)?,
-            connections: [number_in(MOST_CONNECTIONS)?, number_in(CONNECTION_ROWS)?],
+            connections,
             kernel,
         })
     }
@@ -170,8 +190,8 @@ impl Known {
             found
                 .push(format!("the machine at {} came after the last list, and its network is not in it", tap.address));
         }
-        let had = self.ingress.entries_in(names::PUBLIC);
-        for (key, entry) in now.ingress.entries_in(names::PUBLIC) {
+        let had = self.public();
+        for (key, entry) in now.public() {
             match had.iter().find(|(known, _)| known == key) {
                 Some((_, known)) if known == entry => {}
                 Some(_) => found.push(format!("the public port {} leads elsewhere since the last list", port(key))),
@@ -185,9 +205,38 @@ impl Known {
         found
     }
 
-    /// The ports that callers from outside can have been given.
+    /// What this server is, for a person to read.
+    pub fn kind(&self) -> &'static str {
+        match (&self.alone, &self.worker) {
+            (Some(_), _) => "by itself",
+            (None, Some(_)) => "worker of a cluster",
+            (None, None) => "ingress node of a cluster",
+        }
+    }
+
+    /// Where callers from outside are led to.
+    fn public(&self) -> &[(Vec<u8>, Vec<u8>)] {
+        self.ingress.as_ref().map_or(&[], |node| node.entries_in(names::PUBLIC))
+    }
+
+    /// The ports that callers from outside can have been given: a server by itself knows all of them, an ingress node of a
+    /// cluster those that are in use.
     pub(crate) fn public_ports(&self) -> Result<Vec<RangeInclusive<u16>>, String> {
-        spans(&self.single_node)
+        match &self.alone {
+            Some(alone) => spans(&alone.up),
+            None => Ok(joined(self.public().iter().filter_map(|(key, _)| match key[..] {
+                [_, _, _, _, high, low, of, _] if i32::from(of) == libc::IPPROTO_TCP => {
+                    Some(u16::from_be_bytes([high, low]))
+                }
+                _ => None,
+            }))),
+        }
+    }
+
+    /// Whether this address is that of a machine: of one here, or of one elsewhere that can have been here.
+    pub(crate) fn is_a_machines(&self, address: Ipv4Addr) -> bool {
+        let known = |node: &Node| node.entries_in(names::NETS).iter().any(|(key, _)| *key == address.octets());
+        self.worker.as_ref().is_some_and(known)
     }
 
     /// Refuses a list of another start than the one that crashed: machines and ports came and went since. `dead` is that
@@ -248,6 +297,7 @@ impl Node {
             }
         }
         edges.sort();
+        let answered = Table::read(pins, names::ANSWERED_FROM)?;
         Ok(Self {
             addresses: format!("{first}/{}", mask.leading_ones()),
             gateway: config.gateway.into(),
@@ -257,6 +307,7 @@ impl Node {
             name_servers: config.name_servers.iter().take(config.servers.into()).map(|at| (*at).into()).collect(),
             outside,
             edges,
+            answered_from: answered.entries.first().map_or(Ok(Vec::new()), |(_, value)| blocks(value))?,
             tables: tables.iter().map(|name| Table::read(pins, name)).collect::<Result<_, _>>()?,
             flows: maps(pins, flows)?,
         })
@@ -284,19 +335,74 @@ impl Node {
     }
 }
 
-/// Where things lie in the memory of the kernel that runs now.
-pub fn kernel() -> Result<Shape, String> {
-    Shape::take(&[&nat::WANTED[..], &[hash::WANTED, flows::WANTED, WANTED]].concat())
+/// Which of virtax' networks a server has, each by the folder with its pins.
+#[derive(Debug, PartialEq, Eq)]
+struct Networks<'a> {
+    worker: Option<&'a Path>,
+    ingress: Option<&'a Path>,
+    alone: bool,
 }
 
-/// Everything of virtax' tables that goes into the list, in a fraction of a millisecond.
-pub fn look() -> Result<Vec<Table>, String> {
-    let (worker, ingress) = (Path::new(PIN_DIRECTORY), Path::new(INGRESS_PINS));
-    let of = |pins, names: &[&str]| names.iter().map(|name| Table::read(pins, name)).collect::<Vec<_>>();
-    let mut found = of(worker, &[&STATE[..], &[names::TAPS, names::SCOPED_TAPS, names::FABRIC]].concat());
-    found.extend(of(ingress, &[&STATE[..], &PUBLIC].concat()));
-    found.extend(of(Path::new(SINGLE_NODE_PIN_DIRECTORY), &[names::SINGLE_NODE_PORTS]));
-    found.into_iter().collect()
+impl<'a> Networks<'a> {
+    /// The pins say what runs here. A file with settings can be left over from what the server was before.
+    fn of(pins: &'a Path, own: &'a Path, single: &Path) -> Result<Self, String> {
+        let alone = single.join(names::SINGLE_NODE_PORTS).exists();
+        if !pins.join(names::CONFIG).exists() {
+            return Err("virtax has opened no network on this server".to_owned());
+        }
+        if alone {
+            return Ok(Self { worker: Some(pins), ingress: Some(own), alone });
+        }
+        if own.exists() {
+            return Err(format!("{} belongs to no kind of server that is put back", own.display()));
+        }
+        // virtax takes this map away whenever it opens a network that has no edge.
+        let edge = pins.join(names::PUBLIC).exists();
+        Ok(Self { worker: (!edge).then_some(pins), ingress: edge.then_some(pins), alone })
+    }
+}
+
+/// Where things lie in the memory of the kernel that runs now.
+pub fn kernel() -> Result<Shape, String> {
+    let nat: &[Wanted] = if has_connections() { &nat::WANTED } else { &[] };
+    Shape::take(&[nat, &[hash::WANTED, flows::WANTED, WANTED]].concat())
+}
+
+/// Whether that is still where they lie, and all that there is to know.
+pub fn stands(kernel: &Shape) -> bool {
+    kernel.stands() && kernel.has(nat::MODULE) == has_connections()
+}
+
+/// An ingress node of a cluster can do without the kernel's table of connections.
+fn has_connections() -> bool {
+    Path::new("/sys/module").join(nat::MODULE).exists()
+}
+
+/// Everything of virtax' tables that goes into the list, in a fraction of a millisecond. What this server does not have
+/// is an error that stays the same.
+pub fn look() -> Vec<Result<Table, String>> {
+    let of =
+        |pins: &str, names: &[&str]| names.iter().map(|name| Table::read(Path::new(pins), name)).collect::<Vec<_>>();
+    let mut found =
+        of(PIN_DIRECTORY, &[&STATE[..], &PUBLIC, &[names::TAPS, names::SCOPED_TAPS, names::FABRIC]].concat());
+    found.extend(of(INGRESS_PINS, &[&STATE[..], &PUBLIC].concat()));
+    found.extend(of(SINGLE_NODE_PIN_DIRECTORY, &[names::SINGLE_NODE_PORTS]));
+    found
+}
+
+/// The machines here, each by its tap.
+fn tapped(pins: &Path) -> Result<Vec<Tap>, String> {
+    let devices = devices()?;
+    let mut taps = Vec::new();
+    for (key, value) in Table::read(pins, names::TAPS)?.entries {
+        let index = number(&key)?;
+        // A tap that is taken away right now has lost its device before its entry.
+        if let Some((_, name)) = devices.iter().find(|(number, _)| *number == index) {
+            taps.push(Tap { name: name.clone(), address: address(&value)? });
+        }
+    }
+    taps.sort_by(|one, two| one.name.cmp(&two.name));
+    Ok(taps)
 }
 
 /// These maps, if no packet goes through others than the ones that are pinned under their names. While virtax is replaced
@@ -326,6 +432,30 @@ pub(crate) fn address(bytes: &[u8]) -> Result<Ipv4Addr, String> {
 
 fn number(bytes: &[u8]) -> Result<u32, String> {
     <[u8; 4]>::try_from(bytes).map(u32::from_ne_bytes).map_err(|_| format!("{bytes:?} is no number of a device"))
+}
+
+/// The blocks in the entry of virtax' map for them, each as "192.0.2.0/24".
+fn blocks(value: &[u8]) -> Result<Vec<String>, String> {
+    let wrong = || format!("{} is of another build of virtax", names::ANSWERED_FROM);
+    let [count, _, _, _, blocks @ ..] = value else { return Err(wrong()) };
+    let blocks = blocks.as_chunks::<8>().0;
+    let written = |[a, b, c, d, mask @ ..]: &[u8; 8]| {
+        format!("{}/{}", Ipv4Addr::new(*a, *b, *c, *d), u32::from_be_bytes(*mask).leading_ones())
+    };
+    Ok(blocks.get(..usize::from(*count)).ok_or_else(wrong)?.iter().map(written).collect())
+}
+
+/// Ports that follow each other become one span.
+fn joined(ports: impl Iterator<Item = u16>) -> Vec<RangeInclusive<u16>> {
+    let ports: BTreeSet<u16> = ports.collect();
+    let mut spans: Vec<RangeInclusive<u16>> = Vec::new();
+    for port in ports {
+        match spans.last_mut() {
+            Some(last) if last.end().checked_add(1) == Some(port) => *last = *last.start()..=port,
+            _ => spans.push(port..=port),
+        }
+    }
+    spans
 }
 
 /// A boot id as Linux writes it.
@@ -518,6 +648,7 @@ mod tests {
             name_servers: Vec::new(),
             outside: None,
             edges: Vec::new(),
+            answered_from: Vec::new(),
             tables,
             flows: Vec::new(),
         };
@@ -525,14 +656,12 @@ mod tests {
             boot: written(ID),
             number: 3,
             cards: Vec::new(),
-            single_node: Vec::new(),
-            namespace: "vx-ingress".to_owned(),
-            worker: node(Vec::new()),
-            ingress: node(vec![table(names::PUBLIC, &[(&[192, 0, 2, 7, 0x78, 0xa8, 6, 0], &[1])])]),
+            alone: None,
+            worker: Some(node(Vec::new())),
+            ingress: Some(node(vec![table(names::PUBLIC, &[(&[192, 0, 2, 7, 0x78, 0xa8, 6, 0], &[1])])])),
             taps: vec![Tap { name: "virtax-x1".to_owned(), address: Ipv4Addr::new(10, 64, 0, 2) }],
-            ports: table(names::SINGLE_NODE_PORTS, &[]),
             settings: Vec::new(),
-            connections: [1, 1],
+            connections: None,
             kernel,
         }
     }
@@ -560,7 +689,7 @@ mod tests {
         assert_eq!(list.lacks(&Known { number: 0, ..list.clone() }), [""; 0]);
         let mut now = list.clone();
         now.taps.push(Tap { name: "virtax-x2".to_owned(), address: Ipv4Addr::new(10, 64, 0, 3) });
-        now.ingress.tables[0].entries =
+        now.ingress.as_mut().expect("it has one").tables[0].entries =
             vec![(vec![192, 0, 2, 7, 0x78, 0xa8, 6, 0], vec![2]), (vec![192, 0, 2, 7, 0x78, 0xa8, 17, 0], vec![1])];
         let found = list.lacks(&now);
         assert_eq!(found.len(), 3, "{found:?}");
@@ -594,6 +723,56 @@ mod tests {
         // Then nothing is known about it, and the answer of `put` says that no connection was found.
         assert_eq!(list.is_of(unread(), None), Ok(()));
         assert_eq!(list.is_of(unread(), Some("")), Ok(()));
+    }
+
+    #[test]
+    fn the_pins_say_what_a_server_is() {
+        let root = std::env::temp_dir().join(format!("raise-net-pins-{}", std::process::id()));
+        let (pins, own, single) = (root.join("virtax-net"), root.join("virtax-ingress"), root.join("single"));
+        let of = || Networks::of(&pins, &own, &single);
+        fs::create_dir_all(&pins).expect("a folder");
+        assert_eq!(of(), Err("virtax has opened no network on this server".to_owned()));
+        let pin = |folder: &Path, name: &str| fs::write(folder.join(name), "").expect("a file");
+        pin(&pins, names::CONFIG);
+        assert_eq!(of(), Ok(Networks { worker: Some(&pins), ingress: None, alone: false }));
+        pin(&pins, names::PUBLIC);
+        assert_eq!(of(), Ok(Networks { worker: None, ingress: Some(&pins), alone: false }));
+        // An ingress node in a namespace of its own, and nothing by which the host leads packets there.
+        fs::create_dir(&own).expect("a folder");
+        assert!(of().is_err());
+        fs::remove_file(pins.join(names::PUBLIC)).expect("it was there");
+        fs::create_dir(&single).expect("a folder");
+        pin(&single, names::SINGLE_NODE_PORTS);
+        assert_eq!(of(), Ok(Networks { worker: Some(&pins), ingress: Some(&own), alone: true }));
+        fs::remove_dir_all(&root).expect("the folder goes away");
+    }
+
+    #[test]
+    fn an_ingress_node_of_a_cluster_is_silent_on_the_ports_in_use() {
+        let mut list = a_list(Shape::of(&[], &[]));
+        let port = |port: u16, protocol: u8| {
+            let [high, low] = port.to_be_bytes();
+            (vec![192, 0, 2, 7, high, low, protocol, 0], vec![1])
+        };
+        list.ingress.as_mut().expect("it has one").tables[0].entries =
+            vec![port(30002, 6), port(30000, 6), port(30001, 6), port(65535, 6), port(30003, 17)];
+        assert_eq!(list.public_ports(), Ok(vec![30000..=30002, 65535..=65535]));
+        list.ingress = None;
+        assert_eq!(list.public_ports(), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_blocks_are_read_as_virtax_writes_them() {
+        use virtax_network_maps::{Block, Blocks, MOST_BLOCKS};
+        let mut value = vec![0; size_of::<Blocks>()];
+        assert_eq!(blocks(&value), Ok(Vec::new()));
+        value[0] = 2;
+        value[4..20].copy_from_slice(&[192, 0, 2, 0, 255, 255, 255, 0, 198, 51, 100, 7, 255, 255, 255, 255]);
+        assert_eq!(blocks(&value), Ok(vec!["192.0.2.0/24".to_owned(), "198.51.100.7/32".to_owned()]));
+        assert_eq!((size_of::<Block>(), size_of::<Blocks>()), (8, 4 + 8 * MOST_BLOCKS));
+        value[0] = 17;
+        assert!(blocks(&value).is_err());
+        assert!(blocks(&[]).is_err());
     }
 
     #[test]
