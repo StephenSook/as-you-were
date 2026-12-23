@@ -451,7 +451,9 @@ claims_group() {
 merge_group() {
   local ok="$here/../merge-ok.sh" sha=0123456789012345678901234567890123456789 job
   local all="$work/all.tsv" some="$work/some.tsv" changed="$work/changed" said="$work/said" n
-  export AYW_CHANGED="$work/changed" AYW_RECORD="$work/said"
+  local main="$work/main-jobs"
+  export AYW_CHANGED="$work/changed" AYW_RECORD="$work/said" AYW_MAIN_JOBS="$work/main-jobs"
+  cp "$here/jobs.txt" "$main"
   printf 'docs/LIMITS.md\n' > "$changed"
   : > "$said"
   n=$(grep -c -v -e '^#' -e '^$' "$here/left-out.txt")
@@ -486,7 +488,21 @@ merge_group() {
   want 1 'no record' 'merge: a run of fewer tests than are left out' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
   printf 'left-out: 0 of %s passed, of 012345678\n' "$n" > "$said"
   want 0 "left-out: 0 of $n passed" 'merge: the run is shown to whoever merges' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
-  unset AYW_CHANGED AYW_RECORD
+
+  # The list of jobs is main's as much as the commit's: here main has a job that the commit dropped.
+  printf 'docs/LIMITS.md\n' > "$changed"
+  { cat "$here/jobs.txt"; printf 'suite (dropped)\n'; } > "$main"
+  want 1 'main asks for suite (dropped)' 'merge: a commit that dropped a job' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 0 'none failed' 'merge: a dropped job that was named' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha" --dropped 'suite (dropped)'
+  want 1 'main asks for suite (dropped)' 'merge: another name does not lift it' env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha" --dropped 'zig'
+  cp "$here/jobs.txt" "$main"
+  grep -v '^zig' "$all" > "$some"
+  want 1 'missing: zig' 'merge: a name on the command line does not lift a job that the commit still has' \
+    env "AYW_CHECK_RUNS=$some" bash "$ok" "$sha" --dropped zig
+  printf 'tests/ci/jobs.txt\n.github/workflows/ci.yml\n' > "$changed"
+  want 0 'READ THE DIFF of .github/workflows/ci.yml tests/ci/jobs.txt' 'merge: a change of the list or the workflow is said' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  unset AYW_CHANGED AYW_RECORD AYW_MAIN_JOBS
 }
 
 site_base() { # a copy of the repository with the page as it is
@@ -957,7 +973,7 @@ case $group in
     site_group
     ;;
   merge)
-    planned=13
+    planned=18
     merge_group
     ;;
   claims)
