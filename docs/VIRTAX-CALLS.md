@@ -30,13 +30,8 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/vmm/src/storage.rs`, `Storage::attach`: the refusal `virtax.storage.NotServed` is told apart from the ones that are tried again. `Joins::ends` in `worker/vmm/src/vm/mod.rs` ends a machine that came back on that word. virtax lets a machine run on without a disk that another server has (`worker/bin/src/work.rs`, `runs_elsewhere_by_mistake`), and any machine that did not come back still does. Without it a machine could run on two servers.
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
-- `storage/src/engine/store.rs` writes live batches through in `LayerStore::write_local`; `write_chunk` still buffers fetched data.
-- `storage/src/engine/layer.rs` starts a spare segment in `Layer::new` and releases it in `seal`.
 
-- `storage/src/vhost/queue.rs` submits reads and changes through one `room::Gate` per disk. A span stays busy through `add_used`. Flush, discard and write zeroes fence all spans.
 
-- `storage/src/vhost/inflight.rs` creates and checks the kept inode. `Device::set_vring_enable` in `vhost/mod.rs` rejects an uncovered queue.
-- `virtax/worker/kernel/zig/control.zig`, `createRegion` and `putAway`: a machine larger than what is free is refused with both numbers, and putting pages away is not permitted.
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.
 - `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.
 - `worker/bin/src/work.rs`, `pass`: calls `take_back` before it hands out work and before the worker answers whether it runs a machine, and hands out none for a machine that is left alone. Without it a machine that did not come back is started from its disks at once.
@@ -48,6 +43,9 @@ In work. One line per virtax function that is called or changed on the path of a
 - `control/bin/src/channels.rs`, `Channels::to`: the connection to a worker is one with pings (`virtax_program::watched_tcp_channel`). Without them an open exec or console of a machine waits for ever for a worker whose server's Linux ended.
 - `client/src/route.rs`, `endpoint`: a connection to a control node has pings while a call is open. Without them `vx` itself waits for ever when the server it asked stops; with one server that is always the case.
 - `cli/src/inside.rs`, `broken`, and `cli/src/machine.rs`: what `vx` says when an exec or a console that was open breaks off. Without it a person reads only that the connection broke, and may start again what still runs.
+- Cluster installation uses `installer/src/up.rs:502` for preflight and `:565` to install controls. Each control needs its own address beside a worker or ingress (`:1542-1581`).
+- `control/bin/src/network.rs:73-90` proposes a network and reads it from local state. Reading its ID through each control checks the same committed change on all three. Control health is empty in `cli/src/cluster.rs:135-145`.
+- `control/bin/src/cluster.rs:328-336` returns membership and the observed leader. Check the running units too. A stopped member can still read as alive (`control/bin/src/health.rs:18-36`).
 - The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs:505,619,859,809` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
 - Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:686,748` and `storage.rs:397,412,707,722`.
 - With the prepared guest disk, `virtax/cli/src/storage.rs:653` copies it before the witness writes its marker.
@@ -76,11 +74,10 @@ Network after a crash (`raise/net`), called and not changed:
 
 The crash and the kept memory:
 
-- `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_still_start` and `virtax_still_end`. Without them the crash path writes down nothing and the server counts as not protected.
-- `virtax/worker/kernel/c/page.c`, `virtax_page_new` and `virtax_page_put`: every page of a machine comes from the kept region and goes back to it. Without this a second Linux finds no machine's memory.
-- `virtax/worker/kernel/c/store.c`, `virtax_store_offer`, `_lay`, `_set`, `_unzero`, `_take` and `_free`: a page gets its note before it can be found in its layer, and loses it when no layer has it. Without this a page is there and its place is not known.
-- `virtax/worker/kernel/zig/write.zig`, `pages`: zeros laid over a page of a layer below are a page of their own, since the shared page of zeros has no note.
-- `virtax/worker/kernel/c/fault.c`, `virtax_answer`: a page fault that finds the region full fails (SIGBUS). virtax's own answer would let the fault come again without end.
-- `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.
 
 - `storage/src/lib.rs` `serve` takes the local store by `alone.rs` before anything else, and its last push does not wait after a crash while no worker came. Without the first, the storage server of the comeback and the one of the unit write to the same disks; without the second, the change from one to the other takes up to `push_before_stop_seconds`.
+- `virtax/cli/src/machine.rs:936-964` requests the live move to the requested worker. The caller reads placement and challenges the original sockets after each move.
+- After a guest reset, `virtax/control/bin/src/cluster.rs:328-337` reads the elected leader and members. Check new Linux boot IDs and running workers separately because the member state can predate a reset.
+- The plain cluster control requests two processors per guest and checks placement on each worker. `virtax/cluster/src/apply/place.rs:180-196` checks processor count per machine and free memory per worker.
+- `virtax/sdk/rust/src/machine.rs:576-580,743-751` names the boot disk in the machine shape. The one-disk test records that ID separately from the marker read from the filesystem.
+- After recording all eight outcomes, request the stops together by label and ID. `virtax/worker/bin/src/work.rs:36,11038-11051` waits up to ten seconds per busy region before another attempt. Waiting for one guest can delay the stop of the guest still using that region.

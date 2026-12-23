@@ -240,7 +240,8 @@ def test_the_picture_shows_the_crash_in_its_silence(recovered, tmp_path, checker
     crash = next(e for e in rows(run / "events.jsonl") if e["step"] == "panic")["t_ms"]
     counts = [line.split(",") for line in (run / "count.csv").read_text().splitlines()[1:]]
     empty = [int(t) for t, n in counts if not n]
-    assert min(empty) - 150 <= crash <= max(empty)
+    # A server answers for a moment after its last line.
+    assert min(empty) - 500 <= crash <= max(empty)
 
 
 # Can somebody else work the proofs out again?

@@ -163,4 +163,8 @@ def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):
     for name in ("counted", "superseded/old", "early"):
         (tmp_path / "results" / name).mkdir(parents=True)
         (tmp_path / "results" / name / "log.txt").write_text(fact % name)
-    assert list(read()) == ["counted"]
+    found = read()
+    assert list(found) == ["counted"]
+    # A sample above the line that changes later is seen by the hash of the file.
+    (tmp_path / "results/counted/log.txt").write_text("sample 2\n" + fact % "counted")
+    assert read()["counted"]["source_sha256"] != found["counted"]["source_sha256"]

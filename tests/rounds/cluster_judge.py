@@ -1,0 +1,233 @@
+"""What a crash of three servers at once shows, from the files of cluster.py alone.
+
+The round of each machine is judged as any other one (README.md), and here is what they have in common. PASS: all eight
+machines went on, the three crashes were one, every server came back in a second Linux, the control plane has a leader
+and says what it said before, and every machine runs exactly once.
+
+  cluster_judge.py <folder>...      judge.py and recheck.go read every round again, and have to agree"""
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
+from cluster_crash import SECOND, bound
+from judge import Round, read, report
+import record
+from run import observed
+from witness import Missing, Violation
+
+WORKERS = {"worker-2": 2, "worker-3": 3}
+NODES = {"ingress-1", *WORKERS}
+QUIET = 30 * 10**9  # virtax gives up a silent server after this time.
+
+
+def together(said):
+    """All three control nodes tell the same, name one leader, and every member serves."""
+    first = said["ctl-1"]
+    return (first is not None and all(one == first for one in said.values()) and first["leader"] in said
+            and {n["name"] for n in first["node"] if (n["health"], n["membership"]) == ("alive", "serving")} == NODES)
+
+
+class Run:
+    def __init__(self, root):
+        self.root = root
+        self.plan = json.loads((root / "cases.json").read_text())
+        self.takeover = self.plan[0]["takeover"]
+        self.servers, _ = read(root / "servers.jsonl")
+        self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
+        self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
+        self.ready = {row["id"]: row["ready_ns"] for row in read(root / "machines.jsonl")[0]}
+        self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan if trial["case"] == "panic"}
+
+    def machine(self, trial):
+        path = self.root / f"{trial['round']}-panic"
+        r, found = Round(path), report(path)
+        before, panic, again = r.meta.get("before", {}), r.steps.get("panic", {}), None
+        if "guest_restarted" in found["reasons"] and "inspection" in r.steps:
+            again = r.stamps["inspection"] - panic["asked_ms"]
+        ready, asked = self.ready.get(before.get("id")), panic.get("asked_ns")
+        return dict(id=before.get("id"), on=before.get("on"), asked_ns=asked,
+                    age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
+                    seen_ms=panic.get("seen_ms"), start_ns=r.meta.get("start_ns"), **found,
+                    counts=observed(path, trial), again_ms=again,
+                    disk_survived=r.meta.get("disk_survived"))
+
+
+def rounds(c):
+    """Eight machines, four on each worker. All of them were well just before, and each round tells of this one crash."""
+    for trial in c.plan:
+        if trial["case"] == "live" and report(c.root / f"{trial['round']}-live")["verdict"] != "PASS":
+            raise Missing("not_well_before")
+    if (Counter(m["on"] for m in c.machines.values()) != dict.fromkeys(WORKERS, 4)
+            or len({m["id"] for m in c.machines.values()}) != 8):
+        raise Missing("other_machines")
+    crash = {row["server"]: (int(row["asked_ns"]), int(row["panic_seen_ns"])) for row in c.crashes}
+    for m in c.machines.values():
+        asked, seen = crash[WORKERS[m["on"]]]
+        if (m["asked_ns"], m["seen_ms"]) != (asked, (seen - m["start_ns"]) // 1_000_000):
+            raise Missing("another_crash")
+    if not all(m["counts"] for m in c.machines.values()):
+        raise Missing("round_does_not_count")
+
+
+def one_crash(c):
+    try:
+        bound(c.crashes)
+    except ValueError as exc:
+        raise Missing("not_one_crash") from exc
+
+
+def comeback(c):
+    if [s["server"] for s in c.servers] != [1, 2, 3]:
+        raise Missing("missing_servers")
+    if any(row["back"] == SECOND and not s["second_linux"] for row, s in zip(c.crashes, c.servers, strict=True)):
+        raise Missing("unknown_second_linux")
+    if c.takeover and any(row["back"] != SECOND for row in c.crashes):
+        raise Violation("server_started_again")
+
+
+def control_plane(c):
+    before, after = (c.control[when]["said"] for when in ("before", "after"))
+    if not together(before):
+        raise Missing("control_plane_before")
+    if c.control["after"]["at_ns"] < max(int(row["panic_seen_ns"]) for row in c.crashes) + QUIET:
+        raise Missing("asked_too_early")
+    if not together(after):
+        raise Violation("control_plane_lost")
+    # Any of the three may lead now. All else has to be as it was.
+    if any(before["ctl-1"][kind] != now for kind, now in after["ctl-1"].items() if kind != "leader"):
+        raise Violation("control_plane_changed")
+
+
+def once(c):
+    """One process for each machine, on its own server. The machine's own count of starts is in its round."""
+    if c.control["before"]["guests"] != dict.fromkeys(WORKERS, 4):
+        raise Missing("other_guests")
+    for name, n in c.control["after"]["guests"].items():
+        if n != 4:
+            raise Violation("started_twice" if n > 4 else "guest_gone")
+
+
+def platform(c):
+    if any(json.loads((c.root / "faults.json").read_text()).values()):
+        raise Missing("unchecked_server")
+
+
+CHECKS = (rounds, one_crash, comeback, control_plane, once, platform)
+
+
+def judge(root, checks=CHECKS):
+    c = Run(root)
+    wrong, gaps = [], []
+    for check in checks:
+        try:
+            check(c)
+        except Violation as exc:
+            wrong.append(str(exc))
+        except Missing as exc:
+            gaps.append(str(exc))
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError, OSError):
+            gaps.append("missing_" + check.__name__)
+    said = Counter(m["verdict"] for m in c.machines.values())
+    of_machines = Counter(reason for m in c.machines.values() if m["verdict"] == "FAIL" for reason in m["reasons"])
+    faults, _ = read(root / "faults.json")
+    if said["INVALID"] or faults and 3 in faults[0].values():
+        verdict = "INVALID"
+    elif wrong or said["FAIL"]:
+        verdict = "FAIL"
+    else:
+        verdict = "INCOMPLETE" if gaps or said["INCOMPLETE"] or not c.machines else "PASS"
+    return dict(verdict=verdict, reasons=wrong + [name for name, _ in of_machines.most_common()], gaps=gaps,
+                takeover=c.takeover, kept=said["PASS"], of=len(c.machines), machines=c.machines,
+                second_linux={str(s["server"]): s["second_linux"] for s in c.servers},
+                back={str(row["server"]): row["back"] for row in c.crashes},
+                up_s={str(row["server"]): uptime(row["panic"]) for row in c.crashes},
+                leader={when: (row["said"]["ctl-1"] or {}).get("leader") for when, row in c.control.items()},
+                times=when(c))
+
+
+def uptime(line):
+    """For how long that Linux ran when it wrote this line, by its own clock."""
+    found = re.match(r"\[ *([0-9]+\.[0-9]+)\]", line)
+    return found and round(float(found[1]), 1)
+
+
+def when(c):
+    """Seconds from the order to crash until each part was seen again."""
+    rows, _ = read(c.root / "times.json")
+    if not rows or not c.crashes:
+        return {}
+    t, start = rows[0], rows[0]["asked_ns"]
+    took = {"last panic": max(row["panic_seen_ns"] for row in c.crashes), "leader": t["leader_ns"]}
+    for row in t["servers"]:
+        took[f"server {row['server']} login"] = row["login_ns"]
+        took[f"server {row['server']} virtax"] = row["unit_ns"]
+    return {name: ns and round((ns - start) / 1e9, 2) for name, ns in took.items()}
+
+
+LOST = ("original_connection_lost", "connection_silent")
+
+
+def expected(found):
+    """Did it come out as it has to? A machine goes on if a second Linux was ready on its server and on the one that all
+    connections come in by. Any other one is lost, by name. This is about the plan and changes no verdict."""
+    ready = found["second_linux"]
+    if found["gaps"] or found["of"] != 8:
+        return False
+    for m in found["machines"].values():
+        if not ready[str(WORKERS[m["on"]])]:
+            good = (m["verdict"], m["reasons"][0]) == ("FAIL", "guest_restarted")
+        elif not ready["1"]:
+            good = m["verdict"] == "FAIL" and m["reasons"][0] in LOST
+        else:
+            good = m["verdict"] == "PASS"
+        if not good:
+            return False
+    of_machines = {reason for m in found["machines"].values() for reason in m["reasons"]}
+    planned = {"server_started_again"} if found["takeover"] and not all(ready.values()) else set()
+    return set(found["reasons"]) - of_machines == planned
+
+
+def words(found):
+    lines = []
+    for i, m in found["machines"].items():
+        # A comeback is over when the caller hears something again, and a new start when it finds the new one.
+        time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]
+        lines.append(f"machine {i} on {m['on']}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
+                     f"{m['confirmed']}, on its disk {m['on_disk']}; marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
+                     f"{'?' if time is None else round(time / 1000, 1)} s")
+    lines += [f"server {n}: crashed after {found['up_s'][n]} s, came back by {how}" for n, how in found["back"].items()]
+    lines.append(", ".join(f"{name} {s} s" for name, s in found["times"].items()))
+    lines.append(f"leader: {found['leader'].get('before')} before, {found['leader'].get('after')} after")
+    lines.append(f"{found['verdict']}: {found['kept']} of {found['of']} machines went on"
+                 + "".join(f"; {name}" for name in found["reasons"])
+                 + (f"; not shown: {', '.join(found['gaps'])}" if found["gaps"] else ""))
+    return "\n".join(lines)
+
+
+def main(folders):
+    good = bool(folders)
+    with tempfile.TemporaryDirectory() as d:
+        checker = record.build(Path(d) / "recheck")
+        for n, root in enumerate(map(Path, folders)):
+            found = judge(root)
+            print(f"{root}\n{words(found)}")
+            for trial in json.loads((root / "cases.json").read_text()):
+                name = f"{trial['round']}-{trial['case']}"
+                try:
+                    record.pack(root / name, Path(d) / f"run-{n}-{name}", checker)
+                except (ValueError, OSError) as exc:
+                    good = False
+                    print(f"{name}: the two judges do not agree or cannot read it: {exc}")
+            as_planned = expected(found)
+            print("as planned" if as_planned else "NOT as planned", flush=True)
+            good &= as_planned
+    return 0 if good else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -122,7 +122,7 @@ def recovered(tmp_path_factory):
     """PLAYED, on Linux loopback: two crashes that the guest survives, one for each side that speaks
     first. Made anew for each run of the tests and never saved: a record of a real one comes from
     a real server only."""
-    return play(tmp_path_factory.mktemp("recovered"), 2, "panic", away=1, takeover=True)
+    return play(tmp_path_factory.mktemp("recovered"), 2, "panic", away=1, takeover=True, lingers=0.1, boots=2)
 
 
 @pytest.fixture
