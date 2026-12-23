@@ -61,9 +61,10 @@ pub fn forgetRefused() void {
 /// all there with every page they had is not made: a machine never gets
 /// memory that is not what it was.
 ///
-/// Until all are made the notes and the tables go on saying what they said:
-/// where this kernel stops, or finds too little memory, another one begins
-/// again. Only `finish` takes out what has no use any more.
+/// Until all are made the notes and the tables are only read
+/// (`virtax_keep_leave` in c/keep.h): where this kernel stops, or finds too
+/// little memory, another one begins again. Only then are they changed, by
+/// `allFound` and `finish`, which need no memory.
 const Finding = struct {
     /// By number, null where there is none.
     layers: [*]?*Layer,
@@ -163,9 +164,7 @@ const Finding = struct {
             // What a crash cut off after the write that counted: these are
             // no longer a machine's own, or one that was being made.
             for (made.chain.layers[0 .. made.chain.depth - 1]) |layer| {
-                if (layer.is != .own) continue;
-                layer.is = .shared;
-                tables.writeLayer(layer, .listed);
+                if (layer.is == .own) layer.is = .shared;
             }
         }
     }
@@ -216,10 +215,19 @@ const Finding = struct {
         return region;
     }
 
+    /// Not all could be made: what `virtax_host_forget` does not know of goes.
+    fn giveUp(finding: *Finding) void {
+        for (finding.layers[0..tables.most_layers]) |made| {
+            const layer = made orelse continue;
+            if (!layer.isListed()) layer.putLater();
+        }
+    }
+
     /// Once this kernel's own struct pages say which page has a layer: takes
     /// out what was refused, a machine's own layer whose region is not there,
     /// a merged one that was being made or that has a part no more, and those
-    /// that only merged layers had pages of.
+    /// that only merged layers had pages of. What a crash left tied to a
+    /// region that has another own layer by now is listed.
     fn finish(finding: *Finding) void {
         for (1..tables.most_regions) |at| {
             const number: u32 = @intCast(at);
@@ -237,6 +245,10 @@ const Finding = struct {
                     layer.putLater();
                 } else if (finding.why[number] != .none or (layer.is == .own and layer.under == 0)) {
                     layer.unlistLater();
+                } else if (layer.is != .own) {
+                    var damaged = false;
+                    const entry = tables.readLayer(number, &damaged) orelse continue;
+                    if (entry.slot.state == .tied) tables.writeLayer(layer, .listed);
                 }
                 continue;
             }
@@ -268,6 +280,7 @@ export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refusals: *
         finding.finish();
         break :found true;
     };
+    if (!found) finding.giveUp();
     const gone = Layer.takeGone();
     var count: u32 = 0;
     var listed = Layer.all;

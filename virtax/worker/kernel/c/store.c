@@ -125,7 +125,7 @@ static u64 virtax_slot_of(void *entry)
 
 void *virtax_store_new(u32 layer)
 {
-	struct virtax_store *store = kzalloc(sizeof(*store), GFP_KERNEL);
+	struct virtax_store *store = virtax_refuse_memory() ? NULL : kzalloc(sizeof(*store), GFP_KERNEL);
 
 	if (!store)
 		return NULL;
@@ -176,6 +176,8 @@ static void *virtax_store_swap(struct xarray *store, u64 index, void *was, struc
 
 	if (!virtax_store_of(store)->layer)
 		return xa_cmpxchg(store, index, was, page, GFP_KERNEL);
+	if (virtax_refuse_memory())
+		return XA_ERROR(-ENOMEM);
 	do {
 		xas_lock(&xas);
 		old = xas_load(&xas);

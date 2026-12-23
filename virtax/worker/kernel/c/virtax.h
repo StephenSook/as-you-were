@@ -59,6 +59,12 @@ bool virtax_kept_copy(u64 slot, struct page *into);
 bool virtax_fail_writeback(void);
 void virtax_hold_writeback(void);
 bool virtax_refuse_runs_buffer(void);
+/* Whether a test has this request for memory fail, as a kernel short of it would. */
+#ifdef VIRTAX_TEST_HOOKS
+bool virtax_refuse_memory(void);
+#else
+#define virtax_refuse_memory() false
+#endif
 void virtax_step(const char *name);
 #ifdef VIRTAX_TEST_HOOKS
 void virtax_stores_look(void (*store_is)(void *context, u32 layer),
