@@ -671,6 +671,7 @@
     "n": 2,
     "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
     "source_line": "results/module/layers.txt:17",
+    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
     "unit": "ms until the module had found 10 machines, 22 layers and 238179 pages again",
     "value": 22.7,
     "worst": 60.9
@@ -680,6 +681,7 @@
     "n": 20,
     "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
     "source_line": "results/module/layers.txt:16",
+    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
     "unit": "of 20 machines with the same names and the same SHA-256 of their memory after the crash, in 2 rounds",
     "value": 20,
     "worst": 10
