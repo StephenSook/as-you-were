@@ -21,6 +21,17 @@ def test_complete_table():
     assert not bench.validate(plan + [plan[0]])
 
 
+def test_pairs_reverse_in_replication():
+    rows = list(bench.plan(replica=True))
+    assert bench.validate(rows, replica=True)
+    assert not bench.validate(rows[:-2], replica=True)
+    for row in bench.RULES["rows"]:
+        pairs = [p for p in rows if p["row"] == row and p["repeat"] == 1]
+        assert len(pairs) == 2 * bench.REPLICA["batches"][row]
+        assert [p["arm"] for p in pairs[:4]] == ["stock", "stock_repeat", "stock_repeat", "stock"]
+        assert bench.spec(pairs[0])["count"] == bench.REPLICA["per_batch"][row]
+
+
 def test_worst_and_failed_attempt():
     late = dict(phase="warm", elapsed_ns=100000, samples=[1, 11, 7, 9], verdict="PASS")
     failed = dict(phase="warm", verdict="FAIL")
@@ -38,6 +49,7 @@ def test_worst_and_failed_attempt():
 def test_control_files(tmp_path):
     root = Path(__file__).resolve().parents[2] / "results/bench-plain"
     assert bench.render(root, verify=True)
+    assert bench.render(root.with_name("bench-paired"), verify=True)
     for name in ("raw.jsonl", "meta.json"):
         (tmp_path / name).write_bytes((root / name).read_bytes())
     broken = (root / "raw.jsonl").read_bytes().splitlines(keepends=True)
