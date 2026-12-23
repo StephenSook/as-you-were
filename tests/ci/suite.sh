@@ -13,7 +13,7 @@ lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
 parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
-  worker-1 worker-2 worker-3 worker-alone worker-root rest-1 rest-2 rest-3)
+  worker-1 worker-2 worker-3 worker-alone-1 worker-alone-2 worker-root rest-1 rest-2 rest-3)
 
 case ${1:-} in
   parts)
@@ -126,7 +126,7 @@ takes() { # takes <package> <crate folder>
     worker-[123])
       if [ "$home" = worker ]; then echo "$name bins${part##*-}"; fi
       ;;
-    worker-alone) if [ "$home" = worker ]; then echo "$name alone"; fi ;;
+    worker-alone-[12]) if [ "$home" = worker ]; then echo "$name alone${part##*-}"; fi ;;
     worker-root) if [ "$home" = worker ]; then echo "$name root"; fi ;;
     *) if [ "$home" = "$part" ]; then echo "$name all"; fi ;;
   esac
@@ -253,11 +253,13 @@ run_programs() { # run_programs <package> <lines of programs_of>
   ran cargo test --locked --no-fail-fast --package "$1" "${words[@]}" -- "${skip[@]}"
 }
 
-run_alone() { # run_alone <package>: its tests of alone.txt, one at a time
-  local package words test out
+run_alone() { # run_alone <package> [1|2]: its tests of alone.txt, one at a time, all of them or every second
+  local package words test out rows
   out=$(mktemp)
+  rows=$(alone_rows | awk -F '\t' -v p="$1" '$1 == p')
+  if [ -n "${2:-}" ]; then rows=$(every "$2" 2 "$rows"); fi
   while IFS=$'\t' read -r package words test; do
-    [ "$package" = "$1" ] || continue
+    [ -n "$package" ] || continue
     # shellcheck disable=SC2086 # two words name a program
     if cargo test --locked --package "$package" $words -- --exact "$test" > "$out" 2>&1 &&
       grep -q '^test result: ok\. 1 passed' "$out"; then
@@ -267,7 +269,7 @@ run_alone() { # run_alone <package>: its tests of alone.txt, one at a time
       broke=1
     fi
     tee -a "$log" < "$out"
-  done <<< "$(alone_rows)"
+  done <<< "$rows"
 }
 
 run_rooted() { # run_rooted <package>: its tests of as-root.txt, each as root by its name
@@ -431,7 +433,7 @@ for line in "${selected[@]}"; do
       found=$(programs_of "$name")
       run_programs "$name" "$(grep -xF -- "--example $long" <<< "$found" || true)"
       ;;
-    root | alone) ;;
+    root | alone*) ;;
     others)
       found=$(programs_of "$name")
       run_programs "$name" "$(grep -vxF -- "--test $large" <<< "$found" || true)"
@@ -440,7 +442,8 @@ for line in "${selected[@]}"; do
   esac
   # One part of a cut crate runs its tests that run alone.
   # The worker's take minutes each, so they have a part.
-  if [[ $what == all || $what == lib1 || $what == alone ]]; then run_alone "$name"; fi
+  if [[ $what == all || $what == lib1 ]]; then run_alone "$name"; fi
+  if [[ $what == alone* ]]; then run_alone "$name" "${what#alone}"; fi
   if [ "$broke" = 1 ]; then
     failed+=("$name")
     continue

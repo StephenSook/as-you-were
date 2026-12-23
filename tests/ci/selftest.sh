@@ -664,13 +664,16 @@ suite_group() {
   suite_base slowpart
   mkdir -p "$repo/virtax/worker/bin/src"
   printf '[package]\nname = "virtax-worker"\nedition = "2024"\n' > "$repo/virtax/worker/bin/Cargo.toml"
-  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn heavy() { panic!("planted"); }\n' > "$repo/virtax/worker/bin/src/main.rs"
+  printf 'fn main() {}\n#[test]\nfn a() {}\n#[test]\nfn heavy() { panic!("planted"); }\n#[test]\nfn second() {}\n' > "$repo/virtax/worker/bin/src/main.rs"
   sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   printf 'virtax-worker\t--bin virtax-worker\theavy\n' >> "$repo/tests/ci/alone.txt"
   want 1 'run alone: virtax-worker heavy: FAILED' 'suite: the worker tests that run alone have a part of their own' \
-    bash "$suite" part worker-alone "$repo"
+    bash "$suite" part worker-alone-1 "$repo"
   want 0 '1 tests in this part' 'suite: and the thirds do not run them' bash "$suite" part worker-1 "$repo"
+  printf 'virtax-worker\t--bin virtax-worker\tsecond\n' >> "$repo/tests/ci/alone.txt"
+  want 0 'run alone: virtax-worker second: ok' 'suite: the second part of them runs the second test' \
+    bash "$suite" part worker-alone-2 "$repo"
 
   suite_base early
   printf 'fn is_root() -> bool { std::env::var_os("PLANT").is_some() }\n#[test]\nfn quiet() {\n    if !is_root() {\n        return;\n    }\n    panic!("planted");\n}\n' \
@@ -923,7 +926,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=48
+    planned=49
     suite_group
     ;;
   workflow)
