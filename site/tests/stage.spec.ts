@@ -127,6 +127,33 @@ test('a run with one server draws one server and never says "all"', async ({ pag
   expect(await page.locator('.road h2, .rail').allInnerTexts()).not.toContainEqual(expect.stringMatching(/\ball\b/i))
 })
 
+// The headline for one server of virtax is the longest one.
+for (const servers of [1, 3])
+  test(`with ${servers} server${servers === 1 ? '' : 's'} the headline stays clear of the name and inside the screen, at every width`, async ({ page, run }) => {
+    const id = servers === 1 ? 'sample-one' : 'sample'
+    await page.route(`**/data/${id}.json`, (route) => route.fulfill({ json: { ...run(id), virtax: true } }))
+    await page.goto(`/?run=${id}`)
+    await expect(page.locator(`.stage[data-run="${id}"]`)).toBeVisible()
+    if (servers === 1) await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machines go on.')
+    // The name flies in with the entrance.
+    await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+    for (const width of [1920, 1440, 1280, 1024, 901, 768, 390, 360]) {
+      await page.setViewportSize({ width, height: width > 900 ? 900 : 844 })
+      const { name, line } = await page.evaluate(() => {
+        const box = (el: Element) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const { left, right, top, bottom } = range.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
+        return { name: box(document.querySelector('.name')!), line: box(document.querySelector('h1')!) }
+      })
+      expect(line.left, `left at ${width}`).toBeGreaterThanOrEqual(8)
+      expect(line.right, `right at ${width}`).toBeLessThanOrEqual(width - 8)
+      expect(line.left - name.right >= 12 || line.top >= name.bottom, `name and headline at ${width}: ${JSON.stringify({ name, line })}`).toBe(true)
+    }
+  })
+
 test('two fast presses give one replay, and the number never goes back', async ({ page, run }) => {
   const { after } = aroundPause(run('sample'))
   await page.goto('/')

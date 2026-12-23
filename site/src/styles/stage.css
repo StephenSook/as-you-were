@@ -175,6 +175,18 @@
   margin-top: 0;
 }
 
+/* The headline is so many times as long as its letters are high. Above the width of a phone it is one line. */
+@media (min-width: 641px) {
+  .stage h1 {
+    --ems: 17;
+    --beside: calc((100vw - 40px) / var(--ems));
+  }
+
+  .stage[data-servers='1'] h1 {
+    --ems: 20.5;
+  }
+}
+
 /* Beside the headline where both have room, over it where not. */
 @media (min-width: 1100px) {
   .stage .name {
@@ -185,15 +197,9 @@
     margin: 0;
   }
 
-  /* It is so many times as long as its letters are high, and leaves the room beside it to the name. */
   .stage h1 {
-    --ems: 16.4;
+    --beside: calc((100vw - 460px) / var(--ems));
     margin-top: var(--s-12);
-    font-size: min(var(--type-headline-size), 6.6svh, (100vw - 430px) / var(--ems));
-  }
-
-  .stage[data-servers='1'] h1 {
-    --ems: 18.6;
   }
 
   .stage:not([data-sample]) h1 {
@@ -205,7 +211,7 @@
   font-family: var(--type-display);
   font-weight: var(--type-headline-weight);
   font-stretch: var(--type-headline-width);
-  font-size: min(var(--type-headline-size), 6.6svh);
+  font-size: min(var(--type-headline-size), 6.6svh, var(--beside, 100vw));
   line-height: var(--type-headline-line);
   letter-spacing: -0.005em;
   text-wrap: balance;
@@ -359,7 +365,7 @@ html:not(.js) .crash,
 /* Between phone and desk the headline takes the width that it has alone. */
 @media (min-width: 641px) and (max-width: 1099px) {
   .stage h1 {
-    font-size: min(5.2vw, 6.2svh);
+    font-size: min(5.2vw, 6.2svh, var(--beside));
   }
 }
 
@@ -431,7 +437,7 @@ html:not(.js) .crash,
   }
 
   .stage h1 {
-    font-size: 5.2vw;
+    font-size: min(5.2vw, var(--beside));
   }
 
   .stage h1 br {
