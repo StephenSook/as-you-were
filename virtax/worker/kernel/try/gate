@@ -52,7 +52,7 @@ parts=(worker/kernel release/build-host-dkms release/package-digest)
 changes() {
     local part
     for part in "${parts[@]}"; do
-        git -C "$repository" rev-parse "HEAD:./$part"
+        git -C "$repository" rev-parse "HEAD:$part"
     done
     git -C "$repository" status --porcelain -- "${parts[@]}"
 }
