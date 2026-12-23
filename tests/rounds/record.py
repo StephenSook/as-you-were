@@ -263,10 +263,23 @@ def facts(root, checker, other=None, verify=False):
     print(f"facts: {len(found)} facts, as the result files say")
 
 
+def ask(folder, checker):
+    """Both judges on one folder, as it was recorded or packed. The folder stays as it is."""
+    if (folder / "SHA256SUMS").exists():
+        return replays(folder, checker)
+    with tempfile.TemporaryDirectory() as d:
+        pack(folder, Path(d) / "run-asked", checker)
+        return replays(Path(d) / "run-asked", checker)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("output", type=Path)
+    parser = argparse.ArgumentParser(description="Ask both judges about the folder of one round.")
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("output", type=Path, nargs="?", help="pack the round into this new folder too, named run-...")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
-        print(pack(args.source, args.output, build(Path(d) / "recheck")))
+        checker = build(Path(d) / "recheck")
+        if args.output:
+            pack(args.folder, args.output, checker)
+        for name, answer in zip(("judge.py", "recheck.go"), ask(args.output or args.folder, checker)):
+            print(json.dumps(dict(judge=name, **answer)))

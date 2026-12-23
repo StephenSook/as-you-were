@@ -1,5 +1,13 @@
 # One round, and who decides about it
 
+To ask both judges about one folder yourself, from the root of the repository:
+
+    python3 tests/rounds/record.py results/witness-checks/1-panic
+
+It needs Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
+reasons. The folder can be one that was recorded (like this one) or a packed one (results/run-plain).
+It is only read.
+
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of
 the whole server (`panic`). Two more rounds have no crash and a guest that does not answer: all its
@@ -37,6 +45,8 @@ whole, of this form, from one server and one planned round, and in order? Their 
 `server_replaced` `server_restarted` `missing_meta` `missing_server` `missing_trial`
 `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` and
 `missing_` with the name of a file or check. A folder whose checksums do not fit is `wrong_checksum`.
+`recheck.go` alone reads packed folders only, and calls one without checksums `not_packed`. That is no
+sign of a change: `record.py` packs it.
 
 All checks run, in the order of the list `CHECKS`, and every violation is named: after a crash of a
 plain server `guest_restarted` and `disk_lost_writes` stand side by side. The one that is found

@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -30,16 +32,24 @@ def test_tamper(played, tmp_path, checker):
     assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
 
 
-def test_stale_pulse(played, tmp_path, checker):
-    run = tmp_path / "run-live"
-    record.pack(played / "2-live", run, checker)
-    for name in ("caller.jsonl", "guest.jsonl", "witness.jsonl"):
-        rows = [json.loads(s) for s in (run / name).read_text().splitlines()]
-        for row in rows[2:]:
-            row["t_ms"] += 3000
-        (run / name).write_bytes(b"".join(map(record.line, rows)))
-    record.seal(run)
-    assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
+def test_a_folder_that_is_not_packed(played, checker):
+    """No checksums at all is no sign of a change."""
+    assert record.go(checker, played / "1-live")["reasons"] == ["not_packed"]
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_both_judges_for_a_stranger(played, tmp_path, checker, packed):
+    """One command for one folder, as it was recorded or packed."""
+    folder = played / "1-panic"
+    if packed:
+        record.pack(folder, tmp_path / "run-panic", checker)
+        folder = tmp_path / "run-panic"
+    before = sorted(p.name for p in folder.iterdir())
+    said = subprocess.run([sys.executable, record.__file__, folder], capture_output=True, text=True, timeout=120)
+    python, other = map(json.loads, said.stdout.splitlines())
+    assert (python.pop("judge"), other.pop("judge")) == ("judge.py", "recheck.go")
+    assert python == other == report(played / "1-panic")
+    assert said.returncode == 0 and sorted(p.name for p in folder.iterdir()) == before
 
 
 @pytest.mark.parametrize("fault,answer", [

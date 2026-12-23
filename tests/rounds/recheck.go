@@ -952,6 +952,9 @@ func judge(dir string) (a answer) {
 	if waited, silence, by, met := r.meeting(); met {
 		a.Waited, a.Silence, a.MetBy = &waited, &silence, &by
 	}
+	if _, err := os.Lstat(filepath.Join(dir, "SHA256SUMS")); os.IsNotExist(err) {
+		return say("INCOMPLETE", "not_packed")
+	}
 	if !manifest(dir) {
 		return say("INCOMPLETE", "wrong_checksum")
 	}
