@@ -304,6 +304,9 @@ pub(crate) fn run(program: &str, arguments: &[&str], input: &str) -> Result<Stri
 /// Each card with an IPv4 address. The packets of virtax are IPv4 alone; what else a card has comes back with the
 /// server's own system.
 fn cards() -> Result<Vec<Card>, String> {
+    if let Some(rule) = own_rule(&run("ip", &["-4", "rule", "show"], "")?) {
+        return Err(format!("this server chooses routes by a rule of its own ({rule}), and that is not put back"));
+    }
     let text = run("ip", &["-4", "-j", "address", "show"], "")?;
     let links: Vec<Value> = serde_json::from_str(&text).map_err(|error| format!("ip address: {error}"))?;
     let routes = run("ip", &["-4", "route", "show", "table", "main"], "")?;
@@ -329,6 +332,14 @@ fn cards() -> Result<Vec<Card>, String> {
         });
     }
     Ok(found)
+}
+
+/// The first rule for routes that a Linux does not have by itself.
+fn own_rule(text: &str) -> Option<&str> {
+    const EVERY_LINUX_HAS: [&str; 3] =
+        ["0: from all lookup local", "32766: from all lookup main", "32767: from all lookup default"];
+    let plain = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
+    text.lines().map(str::trim).find(|line| !line.is_empty() && !EVERY_LINUX_HAS.contains(&plain(line).as_str()))
 }
 
 /// The routes over a card in an order in which they can be made: first those that need no other router.
@@ -378,6 +389,18 @@ mod tests {
         assert_eq!(
             routes_of(text, "eth0"),
             ["203.0.113.1 dev eth0 proto dhcp scope link", "default via 192.0.2.1 dev eth0 proto static onlink"]
+        );
+    }
+
+    #[test]
+    fn a_rule_of_its_own_for_routes_is_seen() {
+        let plain = "0:\tfrom all lookup local\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default\n";
+        assert_eq!(own_rule(plain), None);
+        let more = format!("{plain}5210:\tfrom all fwmark 0x80000/0xff0000 lookup main\n");
+        assert_eq!(own_rule(&more), Some("5210:\tfrom all fwmark 0x80000/0xff0000 lookup main"));
+        assert_eq!(
+            own_rule("0:\tfrom all lookup local\n100:\tfrom all lookup 100\n"),
+            Some("100:\tfrom all lookup 100")
         );
     }
 

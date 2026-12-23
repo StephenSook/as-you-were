@@ -5,7 +5,8 @@ In work. What this does not do, and what it costs.
 Network after a crash:
 
 - Only a server that runs all of virtax by itself is put back. `raise-net take` refuses a machine in a connected network, a
-  server in a fabric, and a way to the outside that is not a card itself (a bond, a bridge or a VLAN).
+  server in a fabric, a way to the outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses
+  its routes by rules of its own (`ip rule`), as many VPN programs make them.
 - Connections through `vx host` (ports 80, 443 and 53) end in a program of the dead Linux and are lost. The caller has to
   connect again.
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.
