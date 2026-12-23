@@ -44,12 +44,12 @@ Network after a crash:
   counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
 - A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
-  connections: nothing that is known says where they may lead. In the running server a new one was in the list 237 ms after
+  connections: nothing that is known says where they may lead. In the running server a new one was in the list 220 ms after
   `vx` was done at the latest (`tests/rounds/follow.sh` with 20 ports and 5 nets on a test server; a little later in one of
   the rounds before, `results/net`). While it is not,
   `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.
 - A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before. <!-- not a result: how often it is read -->
-- To keep the list takes 1.15 % of one processor while nothing changes.
+- To keep the list takes 0.94 % of one processor while nothing changes.
 - Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
   a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
   (`no_room`), and which ones they are is chance.

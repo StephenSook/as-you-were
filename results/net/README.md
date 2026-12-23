@@ -50,7 +50,8 @@ at the latest, and one that was given back was out of it after 293 ms. `journal.
 Between the first two, a check of the code found that any user could make `raise-net status` say that the list is kept: a lock for
 reading on the file beside it was enough, and everybody could open that file. `follow-2` has three more checks for this, and
 the same is in the tests of `raise/net/src/follow.rs`, which failed with the program of `follow-1`.
-`follow-3` is the round from which `results/facts.json` takes its numbers.
+`follow-3` is the round from which `results/facts.json` takes its numbers. It has one more check, for a server on which no
+machine runs: before, such a server had no list at all.
 
 Three runs before `follow-1` do not count, or are not kept. In one the test asked for a net before virtax had taken the old one
 away, and for a port before virtax had it. In the next the test counted its own checks wrongly. The third passed, and was run

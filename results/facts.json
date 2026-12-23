@@ -110,21 +110,21 @@
     "worst": 0
   },
   "network-list-idle": {
-    "commit": "281d71431b6a0fa91f57252efb6f11c35c250d1d",
+    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
     "n": 1,
     "run": "tests/rounds/follow.sh 1 20",
     "source_line": "results/net/follow-3/follow.txt:11",
     "unit": "% of one processor while nothing changes",
-    "value": 1.15,
-    "worst": 1.15
+    "value": 0.94,
+    "worst": 0.94
   },
   "network-list-new": {
-    "commit": "281d71431b6a0fa91f57252efb6f11c35c250d1d",
+    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
     "n": 25,
     "run": "tests/rounds/follow.sh 1 20",
     "source_line": "results/net/follow-3/follow.txt:8",
     "unit": "ms until a new port or net is in the list",
-    "value": 204,
-    "worst": 237
+    "value": 203,
+    "worst": 220
   }
 }
