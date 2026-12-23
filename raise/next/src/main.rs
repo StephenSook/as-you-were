@@ -11,6 +11,7 @@ mod steps;
 
 use drive::{REAL, SETTING, Setting};
 use files::Files;
+use machines::Way;
 use programs::MACHINES;
 use raise_first::host;
 use raise_first::order::Order;
@@ -23,6 +24,7 @@ use std::process::{Child, Command, ExitCode};
 use std::sync::Arc;
 use std::time::Duration;
 use steps::Steps;
+use tokio::sync::watch;
 
 const USAGE: &str = "usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
@@ -34,7 +36,7 @@ const NET_FILE: &str = "/keep/raise/net.json";
 const NET_LOG: &str = "/run/raise/net.txt";
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
-/// How long one machine may take.
+/// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 fn main() -> ExitCode {
@@ -135,11 +137,20 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let refused = runtime.block_on(async {
         let mut storage = programs::storage();
         steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
-        let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
-        let network = network.unwrap_or_else(|error| Err(error.to_string()));
-        // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
-        steps.done(network.as_ref().map_or_else(|why| &**why, |()| "the network is there"));
-        let record = Arc::new(Room::open(room)?.to_vec());
+        let (over, heard) = watch::channel(false);
+        let network = async {
+            let network = tokio::task::spawn_blocking(move || network.and_then(wait)).await;
+            let network = network.unwrap_or_else(|error| Err(error.to_string()));
+            // A machine without a network goes on all the same. The monitor refuses one whose way is not there.
+            steps.done(network.as_ref().map_or_else(|why| &**why, |()| "the network is there"));
+            over.send_replace(true);
+        };
+        let way = Way {
+            room: Arc::new(Room::open(room)?.to_vec()),
+            number: order.number,
+            patience: PATIENCE,
+            network: heard,
+        };
         let said = |machine: &str, result: &Result<(), String>| match result {
             Ok(()) => steps.done(&format!("machine {machine} goes on")),
             Err(why) => {
@@ -149,8 +160,8 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
                 }
             }
         };
-        let one = |machine: String| machines::go_on(machine, record.clone(), order.number);
-        let refused = machines::each(kept, PATIENCE, one, said).await;
+        let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
+        let ((), refused) = tokio::join!(network, machines);
         if let Ok(server) = &mut storage
             && let Ok(Some(status)) = server.try_wait()
         {
