@@ -10,7 +10,8 @@
 # With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
 # goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
 # control too: in it the list of open requests is thrown away at the crash. So is each cut-...-plain.
-# With RESULTS=FOLDER, a new one, what each life said is put there too, with its sums.
+# disk_judge.py says what a round has shown, from what each of its lives said. With RESULTS=FOLDER,
+# a new one, that is put there with its sums, and disk_judge.py FOLDER says it again.
 # Every crash is in a virtual server of this script. Needs KVM, QEMU, a static BusyBox and a kernel
 # with virtio-blk and ext4 built in. What a crash must not lose is on a disk in the server's own
 # memory (memmap=SIZE!AT) with DAX, which QEMU keeps in a file from one life to the next.
@@ -71,17 +72,6 @@ server,attach-again,settle" ;;
     storm-used-index) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,forget-open,attach-again,settle" ;;
     *) echo "no scenario $1" >&2; exit 2 ;;
-  esac
-}
-# The words of the refusal that such a round has to end in, and nothing where none may come.
-refusal() {
-  local before="NOT STARTED .* is not what it was before this server's Linux crashed: .*"
-  case $1 in
-    elsewhere) echo 'REFUSED .*: server w2 has it open' ;;
-    short-log | no-log) echo 'REFUSED .*: its log ends after [0-9]+ batches, and [0-9]+ were answered' ;;
-    no-pool) echo "$before is not there" ;;
-    short-pool) echo "$before has [0-9]+ bytes of [0-9]+" ;;
-    other-pool) echo "$before is another file" ;;
   esac
 }
 [[ $1 == latency ]] || for scenario; do lives "$scenario" > /dev/null; done
@@ -221,9 +211,7 @@ INIT
 chmod 755 "$root/init"
 (cd "$root" && find . -print0 | cpio --null -o -H newc --quiet) > "$out/initrd"
 
-# A life is steps for the server that is told so; "sum FILE WORD" adds the numbers after WORD= that
-# its checks said, and has no answer when none was said.
-sum() { grep -aoE "(CHECK|SETTLE) .*" "$1" | grep -oE "\b$2=[0-9]+" | cut -d= -f2 | awk '{ n += $1; seen = 1 } END { if (!seen) exit 1; print n }'; }
+# A life is steps for the server that is told so.
 life() {
   # Each write waits for the drive, and other work on it makes that several times slower.
   timeout 300 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2G -machine memory-backend=ram \
@@ -244,7 +232,8 @@ cut_life() {
   if [[ -n $began ]]; then sleep "$3"; fi
   kill -KILL "$(cat "$1/pid")"
   wait "$ended" || true
-  if [[ -n $began ]]; then echo "CUT after $3 s" >> "$1/1"; fi
+  # What it said last can be half a line.
+  if [[ -n $began ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
   empty_memory "$1/memory"
 }
 empty_memory() {
@@ -272,48 +261,27 @@ for scenario; do
   empty_memory "$dir/memory"
   lives "$scenario" > "$dir/lives"
   mapfile -t plan < "$dir/lives"
-  verdict='' number=0
+  number=0 confirmed=0
   for steps in "${plan[@]}"; do
-    number=$((number + 1)) rc=0
+    number=$((number + 1))
     if [[ $steps == *pace:* ]]; then
       seconds=${scenario#cut-}
       : > "$dir/$number"
       cut_life "$dir" "$steps" "${seconds%%-*}" >> "$dir/$number" 2>&1
-      if ! grep -aq '^CUT after' "$dir/$number"; then verdict="life $number wrote nothing"; break; fi
       confirmed=$(grep -aoE '^CONFIRMED [0-9]+\.' "$dir/$number" | tail -n 1 | tr -dc 0-9) || confirmed=0
-      echo "confirmed $confirmed" >> "$dir/lives"
-      if (( confirmed == 0 )); then verdict="life $number confirmed nothing"; break; fi
+      if (( confirmed == 0 )); then break; fi
       continue
     fi
-    life "$dir" "${steps/CONFIRMED/${confirmed:-}}" > "$dir/$number" 2>&1 || rc=$?
-    # A life that ended in another way than it should proves nothing about a crash.
-    if (( number < ${#plan[@]} )); then
-      if ! grep -aq 'planting a panic of this Linux' "$dir/$number" || ! grep -aqE 'Kernel panic.*sysrq' "$dir/$number"; then
-        verdict="life $number did not come to its crash (qemu $rc)"; break
-      fi
-    elif ! grep -aq 'LIFE ended' "$dir/$number"; then
-      verdict="life $number did not end (qemu $rc)"
-    fi
+    life "$dir" "${steps/CONFIRMED/$confirmed}" > "$dir/$number" 2>&1 || echo "QEMU ended with $?" >> "$dir/$number"
+    # After a life that did not come to its crash the next one would show nothing.
+    if (( number < ${#plan[@]} )) && ! grep -aqE 'Kernel panic.*sysrq' "$dir/$number"; then break; fi
   done
-  cat "$dir"/[0-9]* > "$dir/said"
-  # A virtual server that died by itself, seen on this kind of host, says nothing about the disk.
-  if grep -aqE 'segfault at .* error (44|46)|exitcode=0x0000008b' "$dir/said"; then verdict=INVALID; fi
-  blocks=$(sum "$dir/said" blocks) || blocks=none
-  lost=$(sum "$dir/said" lost) || lost=none
-  unanswered=$(sum "$dir/said" unanswered) || unanswered=0
-  twice=$(sum "$dir/said" twice) || twice=0
   rm -f "$dir/data.raw" "$dir/memory" "$dir/pid"
-  wanted=$(refusal "$scenario")
-  if [[ -z $verdict && -n $wanted ]]; then
-    if grep -aqE "^$wanted" "$dir/$number"; then verdict='refused, as it must be'; else verdict='SERVED, and must not be'; fi
-  fi
-  if [[ -z $verdict ]] && grep -aq 'REFUSED ' "$dir/said"; then verdict=refused; fi
-  if [[ -z $verdict ]] && grep -aq 'NOT SERVED ' "$dir/said"; then verdict='LOST, the whole disk'; fi
-  if [[ -z $verdict ]]; then
-    if [[ $lost == 0 && $unanswered == 0 && $twice == 0 ]]; then verdict='nothing lost'; else verdict=LOST; fi
-  fi
-  echo "$round $scenario${broken:+ broken by $broken}: blocks=$blocks lost=$lost unanswered=$unanswered twice=$twice: $verdict"
-done | tee "$out/verdicts"
+  python3 -I "$here/disk_judge.py" "$dir"
+done
+judged=0
+python3 -I "$here/disk_judge.py" "$out" > "$out/verdicts" || judged=$?
+tail -n +$(( $# + 1 )) "$out/verdicts"
 
 if [[ -n ${RESULTS:-} ]]; then
   cp "$out/meta" "$out/verdicts" "$RESULTS/"
@@ -325,16 +293,4 @@ if [[ -n ${RESULTS:-} ]]; then
   seal
 fi
 
-invalid=$(grep -c ': INVALID$' "$out/verdicts") || true
-valid=$(( $# - invalid ))
-if (( invalid )); then echo "$invalid of $# rounds are INVALID: the virtual server died by itself"; fi
-# A control has to go wrong: not in each crash, as chance has a say, but in one at least.
-if [[ -n $broken || " $* " == *' storm-used-index '* || " $* " == *'-plain '* ]]; then
-  found=$(grep -cE ': (LOST|SERVED)' "$out/verdicts") || true
-  echo "a control: something went wrong in $found of $valid rounds"
-  (( found > 0 ))
-else
-  good=$(grep -cE ': (nothing lost|refused, as it must be)$' "$out/verdicts") || true
-  echo "nothing went wrong in $good of $valid rounds"
-  (( valid > 0 && good == valid ))
-fi
+exit "$judged"

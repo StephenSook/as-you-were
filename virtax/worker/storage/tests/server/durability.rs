@@ -766,9 +766,35 @@ fn crash() -> ! {
     panic!("this Linux did not crash");
 }
 
+/// What the storage server warns of, for whoever reads why a round went wrong.
+struct Warnings;
+
+impl tracing::Subscriber for Warnings {
+    fn enabled(&self, about: &tracing::Metadata<'_>) -> bool {
+        *about.level() <= tracing::Level::WARN
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut said = String::new();
+        event.record(
+            &mut |field: &tracing::field::Field, value: &dyn std::fmt::Debug| {
+                said += &format!(" {field}={value:?}");
+            },
+        );
+        println!("WARNED{said}");
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "run by disk.sh on a fresh scratch drive"]
 async fn disk_round() {
+    tracing::subscriber::set_global_default(Warnings).unwrap();
     // Without a folder that outlives this Linux, one for this life alone.
     let own = tempfile::tempdir().unwrap();
     let root = std::env::var_os("ROUND_ROOT").map_or(own.path().to_owned(), PathBuf::from);
@@ -972,6 +998,7 @@ async fn disk_round() {
             }
             other => panic!("no step {other}"),
         }
+        println!("DID {step}");
     }
     drop(machine);
     println!("LIFE ended");
