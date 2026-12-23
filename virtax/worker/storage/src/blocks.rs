@@ -61,8 +61,8 @@ pub enum LetGo {
     /// Given up: it was released at a move's switch and another worker has
     /// it now; the vmm here is the one of a machine that left.
     GivenUp,
-    /// Open on another server by the record: it was served here since a crash
-    /// of this server's Linux, before the worker could be asked.
+    /// Not this server's any more by the record: it was served here since a
+    /// crash of this server's Linux, before the worker could be asked.
     Elsewhere,
 }
 
@@ -82,7 +82,7 @@ impl LetGo {
             ),
             Self::Elsewhere => (
                 tracing::Level::WARN,
-                "the volume was opened on another server while this one had crashed; it is no longer served here",
+                "the volume became another server's, or none's, while this one had crashed; it is no longer served here",
             ),
         }
     }
@@ -452,6 +452,11 @@ impl Blocks {
                 watcher: Some(watcher),
             },
         );
+        // The worker's word can have come since the disk was warmed.
+        if let Err(refused) = self.inner.engine.still_ours(&volume) {
+            self.let_go(&volume, LetGo::Elsewhere);
+            return Err(Refused::NotServed(refused));
+        }
         tracing::info!(%volume, %pid, attachment = generation + 1, "attached");
         self.inner
             .link

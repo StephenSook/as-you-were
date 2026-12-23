@@ -26,3 +26,5 @@ Without either, everything another boot left in the folder is moved to `before` 
 
 - `UNAVAILABLE`: not now. Try again.
 - `FAILED_PRECONDITION` with reason `virtax.storage.NotServed` and the detail `CannotServe`: this disk is refused after the crash and its machine must not go on. The message says why. Trying again changes nothing.
+
+It can also come in the middle of a run: the worker is back after the crash and says that the disk is another server's by now. Then the server closes the disk's link, takes no write of it any more, and answers each new attach in this way. The machine must end then, not wait for its disk.

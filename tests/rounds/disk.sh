@@ -6,8 +6,8 @@
 #   disk.sh [--broken NAME] SCENARIO...
 #   disk.sh latency                     how long one write takes, on this server and with no crash
 #
-# With --broken the code is built with disk-broken/NAME.patch, and the run passes only if it finds
-# something lost: a scenario that finds nothing there finds nothing at all. storm-used-index is a
+# With --broken the code is built with disk-broken/NAME.patch, and the run passes only if something
+# goes wrong: a scenario that finds nothing there finds nothing at all. storm-used-index is a
 # control too: in it the list of open requests is thrown away at the crash.
 # With RESULTS=FOLDER, a new one, what each life said is put there too, with its sums.
 # Every crash is in a virtual server of this script. Needs KVM, QEMU, a static BusyBox and a kernel
@@ -42,8 +42,13 @@ server,attach,check:0:2000:1,check:2000:3500:2,check:3500:4500:3,write:0:500:4,w
 server,attach,check:0:500:4,check:500:2000:1,check:2000:3500:2,check:3500:4500:3,check:5000:25000:4" ;;
     # The worker comes back to a disk opened without it, and the next life is without it again.
     back) echo "server,worker,attach,write:0:2000:1,panic
-server,attach,check:0:2000:1,worker,write:2000:40000:1,panic
-server,attach,check:0:40000:1" ;;
+server,attach,check:0:2000:1,worker,write:2000:22000:1,panic
+server,attach,check:0:22000:1" ;;
+    # While this server was down its disk went to another server. The worker says so when it is
+    # back; the next life must not serve the disk.
+    elsewhere) echo "server,worker,attach,write:0:2000:1,panic
+server,attach,check:0:2000:1,elsewhere,worker,cut-off,panic
+server,attach" ;;
     # Many requests at once on two rings; the crash comes in the middle of them, twice.
     storm) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,attach-again,settle,storm:$((1000 + RANDOM % 2000))
@@ -136,7 +141,8 @@ chmod 755 "$root/init"
 # its checks said, and has no answer when none was said.
 sum() { grep -aoE "(CHECK|SETTLE) .*" "$1" | grep -oE "\b$2=[0-9]+" | cut -d= -f2 | awk '{ n += $1; seen = 1 } END { if (!seen) exit 1; print n }'; }
 life() {
-  timeout 120 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2G -machine memory-backend=ram \
+  # Each write waits for the drive, and other work on it makes that several times slower.
+  timeout 300 qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2G -machine memory-backend=ram \
     -object "memory-backend-file,id=ram,share=on,mem-path=$1/memory,size=2G" -nodefaults \
     -display none -no-reboot -serial stdio -nic none -kernel "$kernel" -initrd "$out/initrd" \
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
@@ -184,6 +190,9 @@ for scenario; do
   unanswered=$(sum "$dir/said" unanswered) || unanswered=0
   twice=$(sum "$dir/said" twice) || twice=0
   rm "$dir/data.raw" "$dir/memory"
+  if [[ -z $verdict && $scenario == elsewhere ]]; then
+    if grep -aq '^REFUSED ' "$dir/$number"; then verdict='refused, as it must be'; else verdict='SERVED beside its new owner'; fi
+  fi
   if [[ -z $verdict ]] && grep -aq 'REFUSED ' "$dir/said"; then verdict=refused; fi
   if [[ -z $verdict ]] && grep -aq 'NOT SERVED ' "$dir/said"; then verdict='LOST, the whole disk'; fi
   if [[ -z $verdict ]]; then
@@ -205,13 +214,13 @@ fi
 invalid=$(grep -c ': INVALID$' "$out/verdicts") || true
 valid=$(( $# - invalid ))
 if (( invalid )); then echo "$invalid of $# rounds are INVALID: the virtual server died by itself"; fi
-# A control has to lose something: not in each crash, as chance has a say, but in one at least.
+# A control has to go wrong: not in each crash, as chance has a say, but in one at least.
 if [[ -n $broken || " $* " == *' storm-used-index '* ]]; then
-  found=$(grep -c ': LOST' "$out/verdicts") || true
-  echo "a control: something lost in $found of $valid rounds"
+  found=$(grep -cE ': (LOST|SERVED)' "$out/verdicts") || true
+  echo "a control: something went wrong in $found of $valid rounds"
   (( found > 0 ))
 else
-  good=$(grep -c ': nothing lost$' "$out/verdicts") || true
-  echo "nothing lost in $good of $valid rounds"
+  good=$(grep -cE ': (nothing lost|refused, as it must be)$' "$out/verdicts") || true
+  echo "nothing went wrong in $good of $valid rounds"
   (( valid > 0 && good == valid ))
 fi

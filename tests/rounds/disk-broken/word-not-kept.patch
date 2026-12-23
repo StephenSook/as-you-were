@@ -1,0 +1,12 @@
+The worker's word that another server has the disk is obeyed and not kept.
+--- a/virtax/worker/storage/src/keep.rs
++++ b/virtax/worker/storage/src/keep.rs
+@@ -799,7 +799,7 @@ impl Keep {
+             records.open.insert(volume.clone(), record.clone());
+         }
+         match on {
+-            Some(_) => self.write_or_forget(volume, &record),
++            Some(_) => Ok(()),
+             None => self.forget(volume),
+         }
+     }

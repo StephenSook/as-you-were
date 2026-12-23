@@ -461,6 +461,8 @@ struct Cluster {
     chain: Vec<String>,
     /// With whether the layer is whole there.
     places: Vec<(String, bool)>,
+    /// The server that has the disk.
+    open: String,
 }
 
 impl Cluster {
@@ -471,12 +473,14 @@ impl Cluster {
             size: 1 << 30,
             chain: vec![format!("{NAME}-live")],
             places: Vec::new(),
+            open: "worker-test".to_owned(),
         };
         let kept = fs::read_to_string(&cluster.path).unwrap_or_default();
         for line in kept.lines() {
             let words: Vec<&str> = line.split(' ').collect();
             match words[0] {
                 "size" => cluster.size = words[1].parse().unwrap(),
+                "open" => cluster.open = words[1].to_owned(),
                 "chain" => cluster.chain = words[1..].iter().map(ToString::to_string).collect(),
                 _ => cluster
                     .places
@@ -487,7 +491,12 @@ impl Cluster {
     }
 
     fn keep(&self) {
-        let mut kept = format!("size {}\nchain {}\n", self.size, self.chain.join(" "));
+        let mut kept = format!(
+            "size {}\nopen {}\nchain {}\n",
+            self.size,
+            self.open,
+            self.chain.join(" ")
+        );
         for (layer, whole) in &self.places {
             kept += &format!("{} {layer}\n", if *whole { "whole" } else { "held" });
         }
@@ -532,7 +541,7 @@ impl Cluster {
                         name: volume,
                         size: self.size,
                         chain: chain.collect(),
-                        open: Some("worker-test".to_owned()),
+                        open: Some(self.open.clone()),
                         left: None,
                     }),
                     segments: (0..self.places.len()).map(|at| self.segment(at)).collect(),
@@ -657,6 +666,23 @@ fn copy_unsynced(from: &Path, to: &Path) {
     File::open(to).unwrap().sync_all().unwrap();
 }
 
+/// Attaches the disk; answers why not, and whether that word is final.
+async fn attach(server: &Server) -> Result<(), (bool, String)> {
+    let attaching = AttachRequest {
+        volume: NAME.into(),
+        r#as: "data".into(),
+    };
+    let attached = tokio::time::timeout(PATIENCE, server.storage().attach(attaching)).await;
+    let Err(refused) = attached.expect("the disk waits for a worker") else {
+        return Ok(());
+    };
+    let details = String::from_utf8_lossy(refused.details());
+    Err((
+        details.contains("virtax.storage.NotServed"),
+        format!("{:?}: {}", refused.code(), refused.message()),
+    ))
+}
+
 /// Says that a crash is coming, and waits until all that was said is out: a
 /// panic takes what the console still holds with it.
 fn announce(what: &str) {
@@ -700,21 +726,9 @@ async fn disk_round() {
             // memory the crash left.
             "attach" | "attach-again" => {
                 let server = server.as_ref().unwrap();
-                let attaching = AttachRequest {
-                    volume: NAME.into(),
-                    r#as: "data".into(),
-                };
-                let attached =
-                    tokio::time::timeout(PATIENCE, server.storage().attach(attaching)).await;
-                if let Err(refused) = attached.expect("the disk waits for a worker") {
-                    let why = String::from_utf8_lossy(refused.details());
-                    let refusal = why.contains("virtax.storage.NotServed");
-                    println!(
-                        "{} {:?}: {}",
-                        if refusal { "REFUSED" } else { "NOT SERVED" },
-                        refused.code(),
-                        refused.message()
-                    );
+                if let Err((refusal, why)) = attach(server).await {
+                    let said = if refusal { "REFUSED" } else { "NOT SERVED" };
+                    println!("{said} {why}");
                     break;
                 }
                 let socket = virtax_storage::vhost_socket(&server.blocks(), &NAME.into());
@@ -767,6 +781,24 @@ async fn disk_round() {
                         places.next().is_some_and(|(_, whole)| *whole)
                     };
                     worker.until(whole).await;
+                }
+            }
+            // While this Linux was down another server got the disk.
+            "elsewhere" => {
+                let mut cluster = Cluster::of(&root);
+                cluster.open = "w2".to_owned();
+                cluster.keep();
+            }
+            // The worker's word on it has come.
+            "cut-off" => {
+                let start = Instant::now();
+                loop {
+                    if let Err((true, why)) = attach(server.as_ref().unwrap()).await {
+                        println!("CUT OFF {why}");
+                        break;
+                    }
+                    assert!(start.elapsed() < PATIENCE, "the disk is still served");
+                    tokio::time::sleep(Duration::from_millis(5)).await;
                 }
             }
             "size" => {

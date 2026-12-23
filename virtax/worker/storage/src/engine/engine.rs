@@ -558,28 +558,32 @@ impl Engine {
         self.shared.keep.get()
     }
 
-    /// Asks the worker, back after a crash, about a disk opened without it.
-    /// Until it answers that the disk is still open here, nothing of the disk
-    /// is pushed, cleaned or given back; one another server has open takes no
-    /// write here any more, and what it has here stays as it is.
-    pub fn agree(&self, volume: &VolumeName) -> Result<(), EngineError> {
-        let (record, _) = self.shared.cluster.volume(volume)?;
-        if let Some(on) = record.open
-            && on != self.shared.pools.node
-        {
-            if let Some(disk) = self.disk(volume) {
-                disk.hold();
-            }
-            return Err(EngineError::OpenElsewhere {
-                volume: volume.clone(),
-                on,
-            });
+    /// Asks the worker, back after a crash, whose a disk is that was kept
+    /// through it, open here or not. Answers whether the word is final: an
+    /// open one that the cluster has open nowhere is asked about again. Until
+    /// it is this server's, nothing of the disk is pushed, cleaned or given
+    /// back; one that is not takes no write here any more, and what it has
+    /// here stays as it is.
+    pub fn agree(&self, volume: &VolumeName) -> Result<bool, EngineError> {
+        let answer = self.shared.cluster.volume(volume);
+        let disk = self.disk(volume);
+        let ours = self.still_ours(volume);
+        if let (Some(disk), Err(_)) = (&disk, &ours) {
+            disk.hold();
         }
-        if let Some(keep) = self.kept() {
-            keep.agreed(volume);
+        let (record, _) = answer?;
+        ours?;
+        if record.open.is_none() {
+            return Ok(disk.is_none());
         }
         self.give_back_held_strays(volume);
-        Ok(())
+        Ok(true)
+    }
+
+    /// An error once the worker, back after a crash, said that `volume`,
+    /// served here since, is not this server's any more.
+    pub fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.kept().map_or(Ok(()), |keep| keep.still_ours(volume))
     }
 
     /// A worker ordered the store named `id` known, with the volumes the
@@ -873,6 +877,7 @@ impl Engine {
             let slot = self.slot(volume)?;
             let slot = slot.lock().map_err(|_| EngineError::Stopped)?;
             if let Some(disk) = slot.as_ref() {
+                self.still_ours(volume)?;
                 return Ok(Arc::clone(disk));
             }
         }

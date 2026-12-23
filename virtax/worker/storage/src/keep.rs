@@ -5,13 +5,14 @@
 //! An answer that is missing, damaged or not of this very crash is refused,
 //! never guessed.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::Duration;
 
 use prost::Message as _;
 use sha2::{Digest, Sha256};
@@ -33,6 +34,9 @@ const MAGIC: [u8; 8] = *b"ayw-ans1";
 /// What the folder must have left for a disk it does not hold yet: two
 /// copies of a large disk's answer, its request table and its marks.
 pub const RESERVE: u64 = 16 << 20;
+/// How long until what could not be kept is tried again, and a word the
+/// worker could not give yet asked for again.
+pub const AGAIN: Duration = Duration::from_secs(1);
 
 /// Why a disk is not served from what was kept of it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -47,6 +51,10 @@ pub enum Refusal {
     OtherStore(String),
     #[error("it was on its way to another server")]
     Moving,
+    #[error("server {0} has it open")]
+    Elsewhere(String),
+    #[error("the cluster has it open nowhere, or no such disk")]
+    Gone,
     #[error("what was kept is of boot {kept}, and boot {crashed} crashed")]
     OtherLife { kept: String, crashed: String },
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
@@ -77,6 +85,18 @@ struct Saved {
     moving: bool,
     #[prost(bool, tag = "11")]
     froze: bool,
+}
+
+impl Saved {
+    /// What the `bytes` of a file say, if they are whole.
+    fn checked(bytes: &[u8]) -> Result<Self, Refusal> {
+        let body = bytes
+            .strip_prefix(&MAGIC)
+            .and_then(|rest| rest.split_at_checked(32))
+            .and_then(|(sum, body)| (Sha256::digest(body).as_slice() == sum).then_some(body))
+            .ok_or(Refusal::Damaged)?;
+        Self::decode(body).map_err(|_| Refusal::Damaged)
+    }
 }
 
 #[derive(Clone, PartialEq, prost::Message)]
@@ -285,12 +305,7 @@ impl Record {
     }
 
     fn decode(bytes: &[u8], volume: &VolumeName, node: &str, store: &str) -> Result<Self, Refusal> {
-        let body = bytes
-            .strip_prefix(&MAGIC)
-            .and_then(|rest| rest.split_at_checked(32))
-            .and_then(|(sum, body)| (Sha256::digest(body).as_slice() == sum).then_some(body))
-            .ok_or(Refusal::Damaged)?;
-        let saved = Saved::decode(body).map_err(|_| Refusal::Damaged)?;
+        let saved = Saved::checked(bytes)?;
         if saved.volume != volume.as_str() {
             return Err(Refusal::Damaged);
         }
@@ -347,6 +362,24 @@ struct Records {
     /// be older than that.
     asking: BTreeMap<u64, Vec<Change>>,
     questions: u64,
+    /// The disks open here that the worker said are not this server's any
+    /// more, until they are dropped.
+    lost: HashMap<VolumeName, Refusal>,
+    /// The disks whose file is older than their record here, and could be
+    /// neither written nor removed.
+    stale: HashSet<VolumeName>,
+}
+
+impl Records {
+    fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        match self.lost.get(volume) {
+            None => Ok(()),
+            Some(why) => Err(EngineError::Refused {
+                volume: volume.clone(),
+                why: why.clone(),
+            }),
+        }
+    }
 }
 
 pub struct Keep {
@@ -535,9 +568,12 @@ impl Keep {
             }
         };
         let record = Record::decode(&bytes, volume, &self.node, self.store()).map_err(refused)?;
-        match record.moving {
-            true => Err(refused(Refusal::Moving)),
-            false => Ok(record),
+        match &record.volume.open {
+            _ if record.moving => Err(refused(Refusal::Moving)),
+            Some(on) if on.as_str() != self.node => {
+                Err(refused(Refusal::Elsewhere(on.as_str().to_owned())))
+            }
+            _ => Ok(record),
         }
     }
 
@@ -585,6 +621,12 @@ impl Keep {
         moving: bool,
     ) -> Result<(), EngineError> {
         let mut records = self.records();
+        if let Err(lost) = records.still_ours(volume) {
+            // The word came while it was being opened, so it is not open now.
+            records.lost.remove(volume);
+            records.open.remove(volume);
+            return Err(lost);
+        }
         let (asked, open) = (records.asked.get(volume), records.open.get(volume));
         let answer = match self.raised() {
             true => open.or(asked),
@@ -667,32 +709,55 @@ impl Keep {
     }
 
     /// Nothing of the disk is kept any more.
-    fn dropped(&self, volume: &VolumeName) {
+    fn dropped(&self, volume: &VolumeName) -> io::Result<()> {
         let mut records = self.records();
         records.asked.remove(volume);
-        records.open.remove(volume);
+        records.lost.remove(volume);
+        records.stale.remove(volume);
+        if let Some(record) = records.open.remove(volume) {
+            self.no_longer_wait(record.layers());
+        }
         self.may_make
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(volume);
-        let removed = match fs::remove_dir_all(self.disk(volume)) {
+        // First: a crash in between must not find it without the rest.
+        self.forget(volume)?;
+        match fs::remove_dir_all(self.disk(volume)) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error),
             Ok(()) => sync_dir(&self.root),
-        };
-        if let Err(error) = removed {
-            tracing::error!(%volume, %error, "what was kept of a dropped volume cannot be removed");
         }
     }
 
-    /// Keeps `change` for each open disk it is of. One that cannot be written
-    /// is forgotten: no answer is refused after a crash, a stale one is
-    /// served. An error when it cannot be forgotten either.
+    /// No answer about `volume` is there for a crash to find.
+    fn forget(&self, volume: &VolumeName) -> io::Result<()> {
+        let dir = self.disk(volume);
+        match fs::remove_file(dir.join(ANSWER)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+            Ok(()) => sync_dir(&dir),
+        }
+    }
+
+    /// Keeps `record`. One that cannot be written is forgotten: no answer is
+    /// refused after a crash, a stale one is served. An error when it cannot
+    /// be forgotten either.
+    fn write_or_forget(&self, volume: &VolumeName, record: &Record) -> io::Result<()> {
+        let Err(error) = self.write(volume, record) else {
+            return Ok(());
+        };
+        tracing::error!(%volume, %error, "what is known of the volume cannot be kept: a crash now has it refused");
+        self.forget(volume)
+    }
+
+    /// Keeps `change` for each open disk it is of.
     fn note(&self, change: &Change) -> io::Result<()> {
         if !matches!(change.layer(), AnyLayer::Disk(_)) {
             return Ok(());
         }
         let mut records = self.records();
+        let records = &mut *records;
         for since in records.asking.values_mut() {
             since.push(change.clone());
         }
@@ -700,26 +765,76 @@ impl Keep {
             record.apply(change);
         }
         for (volume, record) in &mut records.open {
-            if !record.apply(change) {
-                continue;
-            }
-            let Err(error) = self.write(volume, record) else {
-                continue;
-            };
-            tracing::error!(%volume, %error, "the volume's places cannot be kept: a crash now has it refused");
-            let answer = self.disk(volume).join(ANSWER);
-            match fs::remove_file(&answer) {
-                Err(gone) if gone.kind() == io::ErrorKind::NotFound => {}
-                Err(stuck) => return Err(stuck),
-                Ok(()) => sync_dir(&self.disk(volume))?,
+            if record.apply(change) || records.stale.contains(volume) {
+                records.stale.insert(volume.clone());
+                self.write_or_forget(volume, record)?;
+                records.stale.remove(volume);
             }
         }
         Ok(())
     }
 
+    /// The worker's word on whose `volume` is, or that there is `None`. One
+    /// that is not this server's any more is kept as that before anything
+    /// else is done about it: else the next crash has it served here beside
+    /// its new owner.
+    fn word(&self, volume: &VolumeName, answer: Option<&Volume>) -> io::Result<()> {
+        let mut records = self.records();
+        let here = records.open.contains_key(volume);
+        let on = answer.and_then(|answer| answer.open.as_ref());
+        match (answer, on) {
+            (Some(answer), Some(on)) if on.as_str() == self.node => {
+                if records.lost.contains_key(volume) {
+                    return Ok(());
+                }
+                if let Some(record) = records.open.get(volume) {
+                    self.no_longer_wait(record.layers());
+                }
+                self.no_longer_wait(answer.chain.frozen.iter().chain(&answer.chain.live));
+                return Ok(());
+            }
+            // Its machine can have started here a moment before the crash,
+            // and the cluster not heard of it yet.
+            (Some(_), None) if here => return Ok(()),
+            _ => {}
+        }
+        let mut record = match records.open.get(volume) {
+            Some(record) => record.clone(),
+            None => match self.read(volume) {
+                Ok(record) => record,
+                Err(EngineError::Io { source, .. }) => return Err(source),
+                // Refused already, whatever for.
+                Err(_) => return Ok(()),
+            },
+        };
+        // A move keeps by its own steps whose it is.
+        if record.moving {
+            return Ok(());
+        }
+        record.volume.open = on.cloned();
+        if here {
+            let why = on.map_or(Refusal::Gone, |on| {
+                Refusal::Elsewhere(on.as_str().to_owned())
+            });
+            records.lost.insert(volume.clone(), why);
+            records.open.insert(volume.clone(), record.clone());
+        }
+        match on {
+            Some(_) => self.write_or_forget(volume, &record),
+            None => self.forget(volume),
+        }
+    }
+
+    /// An error once the worker said that `volume`, open here, is not this
+    /// server's any more.
+    pub fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.records().still_ours(volume)
+    }
+
     /// A worker opened the link: the disks opened next are asked of it.
-    /// Answers those that are open here without its word, or none when a
-    /// worker had opened the link before.
+    /// Answers each disk of which an answer is kept, open here or not, for
+    /// the worker to be asked whose it is by now; none when a worker had
+    /// opened the link before.
     pub fn worker_is_back(&self) -> Vec<VolumeName> {
         // With the records held, so that a disk is opened wholly before or after.
         let records = self.records();
@@ -729,20 +844,41 @@ impl Keep {
         if let Err(error) = fs::remove_file(&self.permission) {
             tracing::error!(path = %self.permission.display(), %error, "what allows the kept answers cannot be removed");
         }
-        records.open.keys().cloned().collect()
+        let mut volumes: BTreeSet<VolumeName> = records.open.keys().cloned().collect();
+        match self.kept() {
+            Ok(kept) => volumes.extend(kept),
+            Err(error) => {
+                tracing::error!(%error, "the folder of the kept answers cannot be read: the worker is asked about the disks open here alone")
+            }
+        }
+        volumes.into_iter().collect()
     }
 
-    /// The worker agrees that `volume`, opened without it, is still this
-    /// server's.
-    pub fn agreed(&self, volume: &VolumeName) {
-        let records = self.records();
+    /// Each disk of which an answer is in the folder.
+    fn kept(&self) -> io::Result<Vec<VolumeName>> {
+        let mut volumes = Vec::new();
+        for entry in fs::read_dir(&self.root)? {
+            match fs::read(entry?.path().join(ANSWER)) {
+                // A damaged one is refused as it is.
+                Ok(bytes) => volumes.extend(
+                    Saved::checked(&bytes)
+                        .ok()
+                        .map(|saved| VolumeName::from(saved.volume.as_str())),
+                ),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                    ) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(volumes)
+    }
+
+    fn no_longer_wait<'a>(&self, layers: impl Iterator<Item = &'a LayerName>) {
         let mut unagreed = self.unagreed();
-        for layer in records
-            .open
-            .get(volume)
-            .into_iter()
-            .flat_map(Record::layers)
-        {
+        for layer in layers {
             unagreed.remove(layer);
         }
     }
@@ -784,12 +920,28 @@ fn put_aside(root: &Path) -> io::Result<()> {
 /// The worker as `link` asks it, with every answer and change about a disk
 /// kept on its way: a place before the engine gets it, and one given back,
 /// or a volume dropped, before the worker is told.
+#[derive(Clone)]
 pub struct Kept {
     pub keep: Arc<Keep>,
     pub link: Arc<dyn Cluster>,
 }
 
 impl Kept {
+    /// Keeps what the worker is about to be told.
+    fn keeps(&self, told: &Told) -> io::Result<()> {
+        match told {
+            Told::GivenBack { layer, segments } => self
+                .keep
+                .note(&Change::GivenBack(layer.clone(), segments.clone())),
+            Told::Whole {
+                layer,
+                of: Some(of),
+            } => self.keep.note(&Change::Whole(layer.clone(), of.clone())),
+            Told::Dropped(volume) | Told::LetGo(volume) => self.keep.dropped(volume),
+            _ => Ok(()),
+        }
+    }
+
     fn granted(&self, layer: &AnyLayer, segments: &[Segment]) -> bool {
         match self
             .keep
@@ -814,8 +966,18 @@ impl Cluster for Kept {
             question
         };
         let answer = self.link.volume(volume);
+        let kept = match &answer {
+            Ok((record, _)) => self.keep.word(volume, Some(record)),
+            Err(Asking::No(_)) => self.keep.word(volume, None),
+            Err(Asking::Unanswered(_)) => Ok(()),
+        };
         let mut records = self.keep.records();
         let since = records.asking.remove(&question).unwrap_or_default();
+        if let Err(error) = kept {
+            return Err(Asking::Unanswered(format!(
+                "what it says cannot be kept: {error}"
+            )));
+        }
         if let Ok((record, segments)) = &answer {
             let mut record = Record::of(record.clone(), segments.clone());
             for change in &since {
@@ -873,26 +1035,25 @@ impl Cluster for Kept {
     }
 
     fn tell(&self, told: Told) {
-        let kept = match &told {
-            Told::GivenBack { layer, segments } => self
-                .keep
-                .note(&Change::GivenBack(layer.clone(), segments.clone())),
-            Told::Whole {
-                layer,
-                of: Some(of),
-            } => self.keep.note(&Change::Whole(layer.clone(), of.clone())),
-            Told::Dropped(volume) | Told::LetGo(volume) => {
-                self.keep.dropped(volume);
-                Ok(())
-            }
-            _ => Ok(()),
+        let Err(error) = self.keeps(&told) else {
+            return self.link.tell(told);
         };
-        match kept {
-            Ok(()) => self.link.tell(told),
-            Err(error) => {
-                tracing::error!(?told, %error, "a stale answer stays kept, so the worker is not told")
+        tracing::error!(?told, %error, "a stale answer stays kept: the worker is told once it is gone");
+        let this = self.clone();
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(AGAIN);
+                // Opened again since: it is not dropped any more.
+                if let Told::Dropped(volume) | Told::LetGo(volume) = &told
+                    && this.keep.records().open.contains_key(volume)
+                {
+                    return;
+                }
+                if this.keeps(&told).is_ok() {
+                    return this.link.tell(told);
+                }
             }
-        }
+        });
     }
 }
 
