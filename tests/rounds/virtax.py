@@ -73,12 +73,13 @@ class Rig:
         if base:
             disk = make("disk", "copy", base.strip())["id"]
         else:
-            disk = make("disk", "from-image", "docker.io/library/python:3.12-alpine")["id"]
+            disk = make("disk", "from-image", "docker.io/library/python:3.12-alpine@sha256:"
+                        "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")["id"]
         self.vx("disk", "wait", disk, timeout=300)
         net = make("network", "create")["id"]
         machine = make(
             "machine", "create", disk, "--name", owner.run, "--cpus", "2", "--memory", "512M",
-            "--net", "eth0=" + net, "--wait", command=("--", "python", "-c",
+            "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c",
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text()))["id"]
         port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
@@ -86,7 +87,23 @@ class Rig:
         if not re.fullmatch(r"vx 0\.1\.18, built from 0f4ed9dc[0-9a-f]{32}\.", self.version):
             raise ValueError("unexpected virtax build")
         self.target = f"{port['address']}:{port['port']}"
-        inspect(self.target)
+        self.inspection()
+
+    def console(self, line):
+        try:
+            logs = self.vx("machine", "logs", self.machine, "--tail", "64", timeout=5)
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            return None
+        return logs.splitlines().count(line) == 1
+
+    def inspection(self):
+        data = inspect(self.target)
+        data["printed"] = self.console(data["devices"]["console"])
+        return data
+
+    def witness(self, path, first):
+        return Witness.open(self.target, path, first=first, timeout=5,
+                            cpus=2, console=self.console)
 
     def state(self):
         row = json.loads(self.vx("machine", "get", self.machine, "--json"))
@@ -99,12 +116,12 @@ class Rig:
     def restart(self):
         self.vx("machine", "stop", self.machine, "--force", "--wait")
         self.vx("machine", "start", self.machine, "--wait")
-        return inspect(self.target)
+        return self.inspection()
 
 
 def control(rig, path, case, first):
     before = rig.state()
-    w = Witness.open(rig.target, path, first=first, timeout=5)
+    w = rig.witness(path, first)
     try:
         w.mark("boundary", {"case": case})
         if case == "restart":
@@ -115,7 +132,7 @@ def control(rig, path, case, first):
         else:
             raise ValueError("case")
         result = w.check(diagnostic=diagnostic)
-        save(path / "meta.json", dict(case=case, first=first, virtax=rig.version,
+        save(path / "meta.json", dict(case=case, first=first, virtax=rig.version, schema=2,
              before=before, after=rig.state(),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         return result

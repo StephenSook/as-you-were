@@ -14,12 +14,12 @@ if __package__:
     from .faults import BARRIERS, boot, catalog, schedule
     from .judge import judge
     from .virtax import Rig, SERVER, session, startup
-    from .witness import Witness, inspect, replay, save
+    from .witness import replay, save
 else:
     from faults import BARRIERS, boot, catalog, schedule
     from judge import judge
     from virtax import Rig, SERVER, session, startup
-    from witness import Witness, inspect, replay, save
+    from witness import replay, save
 
 
 def target(rig):
@@ -67,7 +67,7 @@ def run_trial(rig, bound, trial, out):
     ident = secrets.token_hex(16)
     if target(rig) != bound:
         raise ValueError("server changed")
-    w = Witness.open(rig.target, out, first=trial["first"], timeout=5)
+    w = rig.witness(out, trial["first"])
     try:
         # Keep the boundary in the caller's clock domain.
         delay = trial["delay_ms"] / 1000
@@ -78,13 +78,14 @@ def run_trial(rig, bound, trial, out):
             diagnostic = rig.restart()
         elif case == "panic":
             BARRIERS["random_panic"](rig, w, prior, ident)
-            diagnostic = inspect(rig.target)
+            diagnostic = rig.inspection
         elif case != "live":
             raise ValueError("unsupported case")
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
+        diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
         now = target(rig)
         after = rig.state()
-        save(out / "meta.json", dict(case=case, first=w.first, trial=trial,
+        save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=2,
              event_id=ident, virtax=rig.version, before=before, after=after,
              server_boot_before=prior, server_boot_after=boot(rig),
              qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],

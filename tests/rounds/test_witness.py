@@ -106,3 +106,39 @@ def test_imports_from_repository_root():
                     "from tests.qemu.owned import Owned; "
                     "from tests.metal.targets import require_target"],
                    cwd=Path(__file__).resolve().parents[2], check=True, timeout=5)
+
+
+@pytest.mark.parametrize("first", ["guest", "caller"])
+def test_guest_connection_and_devices(service, tmp_path, first):
+    w = Witness.open(service(), tmp_path / first, first=first)
+    assert w.reverse.getpeername() != w.sock.getpeername()
+    w.mark("boundary", {"case": "live"})
+    assert w.check()["verdict"] == "PASS"
+    before, after = [row[1]["devices"] for row in w.records if "devices" in row[1]]
+    assert set(before["cpus"]) == {str(n) for n in os.sched_getaffinity(0)}
+    assert all(after["cpus"][k] > n for k, n in before["cpus"].items())
+    assert before["readback"] != after["readback"]
+    assert after["timer_ns"] > before["timer_ns"]
+    assert before["console"] != after["console"]
+    assert len({r[1]["reverse"] for r in w.records}) == len(w.records)
+
+
+def test_lost_guest_connection(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "reverse")
+    w.mark("boundary", {})
+    w.reverse.shutdown(2)
+    assert w.check()["verdict"] == "FAIL"
+
+
+def test_no_console_print(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "silent", console=lambda line: False)
+    w.mark("boundary", {})
+    assert w.check() == {"verdict": "FAIL", "reason": "console_stalled"}
+
+
+def test_truncated_last_reply(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "last")
+    w.mark("boundary", {})
+    file = w.path / "guest.jsonl"
+    file.write_bytes(file.read_bytes().rstrip())
+    assert w.check()["verdict"] == "INCOMPLETE"

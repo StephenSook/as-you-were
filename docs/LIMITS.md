@@ -5,3 +5,5 @@ In work. What this does not do, and what it costs.
 - A continuous guest without a crash is a control only. The witness checks an honest guest from outside. A party that controls the guest or can rewrite all caller files is outside this test.
 - The Linux test harness needs private storage with user extended attributes, process file descriptors and permission to create a network namespace. Setup allows 600 seconds, recovery 120 and shutdown 30. An unverified resource stays in the journal.
 - The seeded rounds cover one isolated QEMU server. A planted panic on plain virtax is a negative control. Cluster, database and physical recovery need separate evidence.
+- The caller uses `vx port` and a second TCP connection opened by the guest. `vx host` connections on ports 80, 443 and 53 end in the ingress process and cannot survive its loss.
+- A synchronized write and readback test guest disk progress. They do not test a power failure. A fresh boot can read that disk and still fail the memory check.

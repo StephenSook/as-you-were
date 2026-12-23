@@ -5,11 +5,11 @@ from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from .witness import BOOT, DIGEST, IDENTITY, replay, validate
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, validate
     from .work import sha
     from .faults import catalog, schedule
 else:
-    from witness import BOOT, DIGEST, IDENTITY, replay, validate
+    from witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, validate
     from work import sha
     from faults import catalog, schedule
 
@@ -100,7 +100,8 @@ def evaluate(path):
         if step in steps or step in {"guest_error", "reconnect"}:
             return "FAIL"
         if step == "stream" and data.get("result") not in (
-                None, "continuous", "missing_reply", "missing_boundary", "missing_transcript"):
+                None, "continuous", "missing_reply", "missing_boundary", "missing_transcript",
+                "missing_processor", "missing_console", "missing_devices", "missing_timer"):
             return "FAIL"
         if not {"count", "server", "step", "line", "file", "kind", "text"} <= event.keys():
             missing = True
@@ -131,6 +132,7 @@ def evaluate(path):
                 missing = True
             last = n
     previous = sent = -1
+    probes = []
     for row in answers:
         if row.get("proof_ok") is False or row.get("proof") == "0" * 64:
             return "FAIL"
@@ -138,11 +140,23 @@ def evaluate(path):
             missing = True
             continue
         try:
-            validate({k: v for k, v in row.items() if k not in ("t_ms", "proof_ok")},
+            validate({k: v for k, v in row.items() if k not in ("t_ms", "proof_ok", "reverse", "devices")},
                      {"clock", "count", "op", "chain"})
         except ValueError:
             return "FAIL"
         missing |= row["proof_ok"] is not True
+        if "reverse" not in row:
+            missing = True
+        elif row["reverse"] != row["chain"]:
+            return "FAIL"
+        if row["count"] == 1 or row["op"] == "challenge":
+            try:
+                progress(row.get("devices"), row["chain"], probes[0] if probes else None, cpus=2)
+                probes.append(row["devices"])
+            except Missing:
+                missing = True
+            except ValueError:
+                return "FAIL"
         if row["clock"] <= previous:
             return "FAIL"
         previous = row["clock"]
@@ -160,7 +174,9 @@ def evaluate(path):
                 return "FAIL"
             if msg["op"] == "pulse" and msg["nonce"] != sha(bytes.fromhex(messages[i-2]["nonce"])):
                 return "FAIL"
-            if "expected_proof" in msg and msg["expected_proof"] != ans["proof"]:
+            if "expected_proof" not in msg:
+                missing = True
+            elif msg["expected_proof"] != ans["proof"]:
                 return "FAIL"
             sent = ans["t_ms"]
         except (KeyError, TypeError, ValueError, IndexError):
@@ -176,7 +192,10 @@ def evaluate(path):
         return "INCOMPLETE"
     ops = ["work", "arm", "pulse"] if first == "guest" else ["work", "work"]
     ops += ["challenge", "finish"]
-    if (len(answers) != len(ops) or len(messages) != len(ops)
+    if (meta.get("schema") != 2 or initial.get("cpus") != 2 or initial.get("streams") != 2
+            or len(probes) != 2 or result.get("console") != [p["console"] for p in probes]
+            or len(answers) != len(ops) or len(messages) != len(ops)
+            or "disk_survived" not in meta or len(events) != 4
             or result.get("verdict") != "PASS" or steps.get("close") != result
             or steps.get("stream") != {"count": len(ops), "result": "continuous"}
             or list(steps) != ["open", "boundary", "stream", "close"]
@@ -187,7 +206,13 @@ def evaluate(path):
         return "INCOMPLETE"
     if not re.fullmatch(r"vx 0\.1\.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d\.", meta["virtax"]):
         return "INCOMPLETE"
-    if (result["chain"] != answers[-1]["chain"] or result["last_count"] != len(ops)
+    if (not events[0]["t_ms"] <= messages[0]["t_ms"]
+            or not answers[1]["t_ms"] <= events[1]["t_ms"] <= messages[2]["t_ms"]
+            or answers[-1]["t_ms"] > events[2]["t_ms"]
+            or [e["count"] for e in events] != [None, 2, len(ops), len(ops)]
+            or any(e["server"] != 0 or e["file"] != "events.jsonl" or e["kind"] != "witness"
+                   or e["text"] != e["step"] for e in events)
+            or result["chain"] != answers[-1]["chain"] or result["last_count"] != len(ops)
             or result["first_count"] != 3 or result["reason"] != "continuous"
             or any(result[k] != initial[k] for k in IDENTITY)
             or [m["op"] for m in messages] != ops or len({m["nonce"] for m in messages}) != len(ops)

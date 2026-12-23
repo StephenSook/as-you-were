@@ -1,4 +1,4 @@
-"""One TCP stream. A later inspection can explain failure but cannot repair it."""
+"""Both original TCP streams. A later inspection can explain failure but cannot repair it."""
 import json
 import os
 from pathlib import Path
@@ -78,14 +78,49 @@ def validate(row, extra):
             raise ValueError("guest_fields")
 
 
-def handshake(sock, mode, session, deadline):
+class Missing(Exception):
+    pass
+
+
+def progress(devices, chain, previous=None, *, cpus=None):
+    if not isinstance(devices, dict) or set(devices) != {
+            "cpus", "timer_start", "timer_ns", "readback", "console", "kernel"}:
+        raise Missing("missing_devices")
+    counts = devices["cpus"]
+    if (not isinstance(counts, dict) or not counts
+            or any(not k.isdecimal() or type(n) is not int for k, n in counts.items())
+            or (cpus is not None and set(counts) != {str(i) for i in range(cpus)})
+            or (previous and counts.keys() != previous["cpus"].keys())):
+        raise Missing("missing_processor")
+    if any(n <= (previous["cpus"][k] if previous else 0) for k, n in counts.items()):
+        raise ValueError("processor_stalled")
+    if any(type(devices[k]) is not int for k in ("timer_start", "timer_ns")):
+        raise Missing("missing_timer")
+    if (devices["timer_ns"] - devices["timer_start"] < 10_000_000
+            or previous and devices["timer_start"] <= previous["timer_ns"]):
+        raise ValueError("timer_stalled")
+    if devices["readback"] != sha(bytes.fromhex(chain) * 128):
+        raise ValueError("disk_readback")
+    line = "witness-" + chain
+    if devices["console"] != line:
+        raise ValueError("console_stalled")
+    if cpus and not re.fullmatch(r"6\.18\.66[\w.+-]*", devices["kernel"]):
+        raise ValueError("guest_kernel")
+
+
+def handshake(sock, mode, session, deadline, port=None):
     word = sha(os.environ.get("TRY_WORD", "").encode())
-    sock.sendall(json.dumps(dict(mode=mode, session=session, word=word)).encode() + b"\n")
+    sock.sendall(json.dumps(dict(mode=mode, session=session, word=word, port=port)).encode() + b"\n")
     row = packet(sock, deadline)
+    if mode == "inspect":
+        devices = row.pop("devices", None)
+        progress(devices, session)
     validate(row, {"verifier"})
     verifier = row.pop("verifier")
     if row.pop("proof") != sha((verifier + session).encode()):
         raise ValueError("shell_challenge")
+    if mode == "inspect":
+        row.update(devices=devices, challenge=session)
     return row, verifier
 
 
@@ -105,7 +140,7 @@ def inspect(target, timeout=15):
 
 class Witness:
     @classmethod
-    def open(cls, target: str, output: Path, *, first="caller", timeout=120):
+    def open(cls, target: str, output: Path, *, first="caller", timeout=120, console=None, cpus=None):
         if first not in ("caller", "guest") or timeout <= 0:
             raise ValueError("first or timeout")
         self = cls()
@@ -118,13 +153,22 @@ class Witness:
         self.interrupted = None
         self.sock = connect(target, min(timeout, 5))
         self.original = self.sock
+        self.reverse = self.peer = None
+        self.console, self.cpus = console, cpus
+        self.probes = []
         self.start = clock()
         self.records = []
         self.steps = []
         try:
-            self.identity, self.verifier = handshake(
-                self.sock, "open", self.session, time.monotonic() + timeout)
-            self.mark("open", dict(**self.identity, session=self.session, first=first))
+            with socket.create_server((self.sock.getsockname()[0], 0)) as listener:
+                end = time.monotonic() + timeout
+                self.identity, self.verifier = handshake(
+                    self.sock, "open", self.session, end, listener.getsockname()[1])
+                listener.settimeout(max(0.001, end - time.monotonic()))
+                self.reverse, _ = listener.accept()
+                self.peer = self.reverse
+            self.mark("open", dict(**self.identity, session=self.session, first=first,
+                                   streams=2, cpus=cpus))
             self.exchange("work")
             self.exchange("arm" if first == "guest" else "work")
             self.before = dict(**self.identity, last_count=self.count, chain=self.chain)
@@ -149,7 +193,7 @@ class Witness:
         self.steps.append(row)
 
     def exchange(self, op):
-        if self.sock is not self.original:
+        if self.sock is not self.original or self.reverse is not self.peer:
             raise ValueError("reconnected")
         end = time.monotonic() + self.timeout
         count = self.count + 1
@@ -164,13 +208,22 @@ class Witness:
             if op != "pulse":
                 self.sock.settimeout(self.timeout)
                 self.sock.sendall(json.dumps(msg).encode() + b"\n")
+                self.reverse.settimeout(self.timeout)
+                self.reverse.sendall(bytes.fromhex(nonce))
             answer = packet(self.sock, end)
+            reverse = packet(self.reverse, end)
         except (TimeoutError, ConnectionError) as exc:
             self.interrupted = type(exc)
             raise
+        if reverse != {"chain": chain, "count": count} or type(reverse["count"]) is not int:
+            raise ValueError("reverse_sequence")
+        probe = count == 1 or op == "challenge"
+        devices = answer.pop("devices", None) if probe else None
         validate(answer, {"clock", "count", "op", "chain"})
         proof_ok = answer["proof"] == caller["expected_proof"]
-        observed = dict(**answer, t_ms=self.elapsed(), proof_ok=proof_ok)
+        observed = dict(**answer, t_ms=self.elapsed(), proof_ok=proof_ok, reverse=reverse["chain"])
+        if probe:
+            observed["devices"] = devices
         save(self.path / "guest.jsonl", observed)
         self.records.append((caller, observed))
         for key in sorted(IDENTITY):
@@ -183,6 +236,9 @@ class Witness:
         if answer["chain"] != chain or not proof_ok:
             raise ValueError("chain_or_challenge")
         self.chain, self.count, self.last_clock = chain, count, answer["clock"]
+        if probe:
+            progress(devices, chain, self.probes[0] if self.probes else None, cpus=self.cpus)
+            self.probes.append(devices)
         if op == "arm":
             self.pulse = sha(bytes.fromhex(nonce))
 
@@ -191,7 +247,10 @@ class Witness:
                                ("guest.jsonl", [pair[1] for pair in self.records]),
                                ("events.jsonl", self.steps)):
             try:
-                lines = (self.path / name).read_text().splitlines()
+                raw = (self.path / name).read_text()
+                if not raw.endswith("\n"):
+                    return False
+                lines = raw.splitlines()
                 if [json.loads(s) for s in lines] != expected:
                     return False
             except (ValueError, OSError):
@@ -200,6 +259,8 @@ class Witness:
 
     def close(self):
         self.original.close()
+        if self.peer is not None:
+            self.peer.close()
         self.verifier = None
 
     def check(self, *, diagnostic=None, recovery=False) -> dict:
@@ -212,12 +273,27 @@ class Witness:
                     self.exchange("pulse")
                 self.exchange("challenge")
                 self.exchange("finish")
-                self.sock.shutdown(socket.SHUT_WR)
-                if self.sock.recv(1):
-                    raise ValueError("extra_reply")
+                for stream in (self.sock, self.reverse):
+                    stream.shutdown(socket.SHUT_WR)
+                    if stream.recv(1):
+                        raise ValueError("extra_reply")
+                if len(self.probes) != 2:
+                    raise Missing("missing_devices")
+                if self.console:
+                    for probe in self.probes:
+                        printed = self.console(probe["console"])
+                        if printed is False:
+                            raise ValueError("console_stalled")
+                        if printed is not True:
+                            raise Missing("missing_console")
+                elif self.cpus:
+                    raise Missing("missing_console")
                 result = dict(**self.identity, first_count=self.before["last_count"] + 1,
                               last_count=self.count, chain=self.chain,
+                              console=[d["console"] for d in self.probes] if self.console else [],
                               verdict="PASS", reason="continuous")
+        except Missing as exc:
+            result = dict(verdict="INCOMPLETE", reason=str(exc))
         except TimeoutError:
             result = dict(verdict="INCOMPLETE", reason="missing_reply")
         except (ConnectionError, OSError):
@@ -231,12 +307,22 @@ class Witness:
         if result["verdict"] == "PASS" and not self.complete():
             result = dict(verdict="INCOMPLETE", reason="missing_transcript")
         self.mark("stream", {"result": result["reason"], "count": self.count})
+        if callable(diagnostic):
+            try:
+                diagnostic = diagnostic()
+            except (OSError, ValueError, Missing):
+                diagnostic = None
+                if result["verdict"] != "FAIL":
+                    result = dict(verdict="INCOMPLETE", reason="missing_inspection")
         if diagnostic is not None:
             self.mark("inspection", diagnostic)
             if diagnostic["boot"] != self.identity["boot"]:
                 result.update(verdict="FAIL", reason="guest_restarted")
             elif any(diagnostic[k] != self.identity[k] for k in IDENTITY):
                 result.update(verdict="FAIL", reason="identity_changed")
+        if result["verdict"] == "PASS" and any(
+                row["data"].get("case") == "restart" for row in self.steps):
+            result = dict(verdict="INCOMPLETE", reason="restart_not_observed")
         recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
                         or e["data"].get("case") == "panic" for e in self.steps)
         if recovery and result["verdict"] == "PASS":

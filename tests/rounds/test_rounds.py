@@ -8,7 +8,7 @@ import pytest
 from judge import judge
 from faults import catalog, schedule, verify_barriers
 
-RAW = Path(__file__).resolve().parents[2] / "results/witness-identity"
+RAW = Path(__file__).resolve().parents[2] / "results/witness-duplex"
 
 
 def change(path, name, mutate):
@@ -110,9 +110,17 @@ def test_stale_console(seeded):
 @pytest.mark.parametrize("field", ["start_ticks", "server_boot_after", "event_id"])
 def test_missing_server_evidence(seeded, field):
     path = seeded / "1-live"
-    assert judge(path) == "PASS"
-    change(path, "meta.json", lambda rows: rows[0].pop(field))
-    assert judge(path) == "INCOMPLETE"
+    from judge import check_trial
+    meta = json.loads((path / "meta.json").read_text())
+    boundary = json.loads((path / "events.jsonl").read_text().splitlines()[1])["data"]
+    messages = [json.loads(s) for s in (path / "caller.jsonl").read_text().splitlines()]
+    assert check_trial(meta, boundary, messages) == "PASS"
+    meta.pop(field)
+    assert check_trial(meta, boundary, messages) == "INCOMPLETE"
+
+
+def test_old_single_connection_is_insufficient(seeded):
+    assert judge(seeded / "1-live") == "INCOMPLETE"
 
 
 def test_mismatched_challenge(seeded):
@@ -161,3 +169,36 @@ def test_unsupported_dispatch(tmp_path, monkeypatch):
 def test_failure_needs_evidence(tmp_path):
     (tmp_path / "verdict.json").write_text('{"verdict":"FAIL"}\n')
     assert judge(tmp_path) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("field", ["processor", "timer", "readback", "console", "reverse"])
+def test_one_stalled_device(good, field):
+    assert judge(good) == "PASS"
+    def stall(rows):
+        before = rows[0]["devices"]
+        row = rows[-2]
+        after = row["devices"]
+        if field == "processor":
+            after["cpus"]["1"] = before["cpus"]["1"]
+        elif field == "timer":
+            after["timer_ns"] = after["timer_start"]
+        elif field == "reverse":
+            row["reverse"] = rows[0]["reverse"]
+        else:
+            after[field] = before[field]
+    change(good, "guest.jsonl", stall)
+    (good / "meta.json").unlink()
+    assert judge(good) == "FAIL"
+
+
+@pytest.mark.parametrize("field", ["cpus", "timer_ns", "readback", "console", "kernel"])
+def test_missing_device(good, field):
+    change(good, "guest.jsonl", lambda rows: rows[-2]["devices"].pop(field))
+    assert judge(good) == "INCOMPLETE"
+
+
+def test_missing_reverse_and_proof(good):
+    change(good, "guest.jsonl", lambda rows: rows[-1].pop("reverse"))
+    assert judge(good) == "INCOMPLETE"
+    change(good, "caller.jsonl", lambda rows: rows[-1].pop("expected_proof"))
+    assert judge(good) == "INCOMPLETE"

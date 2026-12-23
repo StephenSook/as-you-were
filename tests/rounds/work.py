@@ -37,7 +37,33 @@ def marker():
     return sha(data)
 
 
-def serve(conn, shell, identity):
+def devices(chain, counters):
+    # A runnable task on one healthy processor says nothing about the others.
+    allowed = os.sched_getaffinity(0)
+    try:
+        for cpu in sorted(allowed):
+            os.sched_setaffinity(0, {cpu})
+            counters[str(cpu)] = counters.get(str(cpu), 0) + 1
+    finally:
+        os.sched_setaffinity(0, allowed)
+
+    start = time.monotonic_ns()
+    time.sleep(0.01)
+    fired = time.monotonic_ns()
+    block = bytes.fromhex(chain) * 128
+    with open("witness.write", "wb", buffering=0) as disk:
+        if disk.write(block) != len(block):
+            raise OSError("short write")
+        os.fsync(disk.fileno())
+        os.posix_fadvise(disk.fileno(), 0, len(block), os.POSIX_FADV_DONTNEED)
+    readback = sha(Path("witness.write").read_bytes())
+    line = "witness-" + chain
+    print(line, flush=True)
+    return dict(cpus=counters.copy(), timer_start=start, timer_ns=fired,
+                readback=readback, console=line, kernel=os.uname().release)
+
+
+def serve(conn, shell, identity, counters):
     def send(**record):
         conn.sendall(json.dumps(record).encode() + b"\n")
 
@@ -48,15 +74,23 @@ def serve(conn, shell, identity):
         return dict(shell_hash=a, ram_hash=b, proof=proof), verifier
 
     conn.settimeout(150)
-    with conn.makefile("rb") as stream:
+    with conn.makefile("rb") as stream, socket.socket() as reverse:
         hello = json.loads(stream.readline(1024))
         session, word = hello["session"], hello["word"]
         if any(len(bytes.fromhex(x)) != 32 or len(x) != 64 for x in (session, word)):
             raise ValueError("bad handshake")
         hashes, verifier = ask(session)
-        send(**identity, **hashes, verifier=verifier)
         if hello["mode"] == "inspect":
+            send(**identity, **hashes, verifier=verifier,
+                 devices=devices(session, counters))
             return
+        port = hello["port"]
+        if not 1024 <= port <= 65535:
+            raise ValueError("listener")
+        reverse.settimeout(5)
+        reverse.connect((conn.getpeername()[0], port))
+        reverse.settimeout(150)
+        send(**identity, **hashes, verifier=verifier)
         chain = session
         count = 0
         pulse = None
@@ -74,9 +108,15 @@ def serve(conn, shell, identity):
                     raise ValueError("bad message")
             count += 1
             chain = advance(chain, count, nonce)
+            if op != "pulse" and reverse.recv(32, socket.MSG_WAITALL) != bytes.fromhex(nonce):
+                raise ValueError("reverse request")
             hashes, _ = ask(chain)
+            progress = {}
+            if count == 1 or op == "challenge":
+                progress["devices"] = devices(chain, counters)
+            reverse.sendall(json.dumps(dict(count=count, chain=chain)).encode() + b"\n")
             send(**identity, **hashes, clock=time.monotonic_ns(),
-                 count=count, chain=chain, op=op)
+                 count=count, chain=chain, op=op, **progress)
             if op == "arm":
                 pulse = sha(bytes.fromhex(nonce))
             if op == "finish":
@@ -99,11 +139,12 @@ def main():
                         pid=shell.pid, disk=marker(), build=sha(source.encode()))
         with socket.create_server(("localhost" if not port else "", port)) as server:
             print(server.getsockname()[1], flush=True)
+            counters = {}
             while shell.poll() is None:
                 conn, _ = server.accept()
                 with conn:
                     try:
-                        serve(conn, shell, identity)
+                        serve(conn, shell, identity, counters)
                     except (OSError, ValueError, KeyError, TypeError):
                         try:
                             conn.sendall(b'{"error":"guest_error"}\n')
