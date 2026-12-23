@@ -8,3 +8,4 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/bin/src/work.rs`, `in_use`: the disks of a machine that is left alone stay held here. Without it they are let go as idle.
 - `worker/bin/src/cluster.rs`, `Cluster::kept_strictly`, and `worker/bin/src/real.rs`: the worker reads a machine's label `recovery` from the cluster's record. Without it a machine that is to stand still is started from its disks after a reset.
 - `worker/bin/src/waiting.rs`, `Source::Again`: the text a machine shows while it runs again without what it had. Without it a comeback and a start look the same.
+- `control/bin/src/channels.rs`, `Channels::to`: the connection to a worker is one with pings (`virtax_program::watched_tcp_channel`). Without them an open exec or console of a machine waits for ever for a worker whose server's Linux ended.
