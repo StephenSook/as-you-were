@@ -13,7 +13,7 @@ lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
 parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
-  worker-1 worker-2 worker-root rest-1 rest-2 rest-3)
+  worker-1 worker-2 worker-3 worker-root rest-1 rest-2 rest-3)
 
 case ${1:-} in
   parts)
@@ -79,7 +79,7 @@ fi
 # Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
 # crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
 # engine1/engine2 halves of the tests of storage's largest test program, quarter1 to quarter4 every
-# fourth one of the cluster's programs, bins1/bins2 halves of the worker's tests, root its tests for
+# fourth one of the cluster's programs, bins1 to bins3 thirds of the worker's tests, root its tests for
 # root alone, others is storage's programs without the largest.
 large=engine
 # One program of the cluster takes six minutes on a runner by itself, so it has the part cluster-order.
@@ -118,7 +118,7 @@ takes() { # takes <package> <crate folder>
         if [ "$name" = virtax-storage ]; then echo "$name others"; else echo "$name all"; fi
       fi
       ;;
-    worker-[12])
+    worker-[123])
       if [ "$home" = worker ]; then echo "$name bins${part##*-}"; fi
       ;;
     worker-root) if [ "$home" = worker ]; then echo "$name root"; fi ;;
@@ -219,7 +219,7 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
     [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
     stop "suite $part: $name $* lists no test"
   fi
-  names=$(every "$n" 2 "$all")
+  names=$(every "$n" "${CUT:-2}" "$all")
   echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
   # shellcheck disable=SC2086 # one word a test
   if [ -n "$names" ]; then ran cargo test --locked --no-fail-fast --package "$name" "$@" -- --exact $names; fi
@@ -380,7 +380,7 @@ for line in "${selected[@]}"; do
     bins*)
       found=$(programs_of "$name")
       while read -r -a words; do
-        MAY_BE_EMPTY=1 run_half "$name" "${what#bins}" "${words[@]}"
+        MAY_BE_EMPTY=1 CUT=3 run_half "$name" "${what#bins}" "${words[@]}"
       done <<< "$found"
       ;;
     order)

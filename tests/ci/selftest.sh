@@ -550,8 +550,8 @@ suite_group() {
   sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
-  want 1 'planted' 'suite: a failing test of the worker is in one half' bash "$suite" part worker-2 "$repo"
-  want 0 '2 tests in this part' 'suite: and the other half runs its own' bash "$suite" part worker-1 "$repo"
+  want 1 'planted' 'suite: a failing test of the worker is in one third' bash "$suite" part worker-2 "$repo"
+  want 0 '1 tests in this part' 'suite: and another third runs its own' bash "$suite" part worker-1 "$repo"
   want 0 '0 listed ignored tests not run' 'suite: the worker tests for root have a part of their own' \
     "${root[@]}" bash "$suite" part worker-root "$repo"
   sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
