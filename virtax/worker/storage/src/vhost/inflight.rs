@@ -17,9 +17,12 @@ use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use vhost::vhost_user::message::VhostUserInflight;
+
+use super::Owed;
+use super::queue::locked;
 
 const HEADER: usize = 16;
 const ENTRY: usize = 16;
@@ -156,7 +159,8 @@ pub struct Region {
 /// has to find them.
 struct Left {
     heads: Mutex<BTreeSet<(u16, u16)>>,
-    may_make: Arc<AtomicBool>,
+    done: AtomicBool,
+    owed: Arc<Mutex<Owed>>,
 }
 
 // SAFETY: the mapping is shared memory the region owns until dropped; every
@@ -264,18 +268,21 @@ impl Region {
             }
         }
         if let Some(table) = kept
-            && !table.may_make.load(Ordering::Acquire)
+            && let mut owed = locked(&table.owed)
+            && *owed != Owed::Nothing
         {
             let heads: BTreeSet<_> = (0..queues)
                 .flat_map(|queue| (0..size).map(move |head| (queue, head)))
                 .filter(|(queue, head)| region.marks(*queue, *head))
                 .collect();
             if heads.is_empty() {
-                table.may_make.store(true, Ordering::Release);
+                *owed = Owed::Nothing;
             } else {
+                *owed = Owed::Open;
                 region.left = Some(Left {
                     heads: Mutex::new(heads),
-                    may_make: table.may_make.clone(),
+                    done: AtomicBool::new(false),
+                    owed: table.owed.clone(),
                 });
             }
         }
@@ -289,12 +296,12 @@ impl Region {
     /// Request `head` of `queue` is in the used ring.
     fn answered(&self, queue: u16, head: u16) {
         if let Some(left) = &self.left
-            && !left.may_make.load(Ordering::Relaxed)
+            && !left.done.load(Ordering::Relaxed)
         {
-            let mut heads = left.heads.lock().unwrap_or_else(PoisonError::into_inner);
-            heads.remove(&(queue, head));
-            if heads.is_empty() {
-                left.may_make.store(true, Ordering::Release);
+            let mut heads = locked(&left.heads);
+            if heads.remove(&(queue, head)) && heads.is_empty() {
+                *locked(&left.owed) = Owed::Nothing;
+                left.done.store(true, Ordering::Relaxed);
             }
         }
     }
@@ -517,7 +524,7 @@ mod tests {
         let (given, file) = create(&dir, 2, 256, 2).unwrap();
         let table = super::super::Table {
             dir: dir.clone(),
-            may_make: Arc::new(true.into()),
+            owed: Arc::new(Mutex::new(Owed::Nothing)),
         };
         let region = Arc::new(Region::take_for(&given, file, 2, Some(&table)).unwrap());
         let queue = region.queue(1, 128).unwrap();

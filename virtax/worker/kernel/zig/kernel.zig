@@ -195,7 +195,6 @@ pub const keep = struct {
     extern fn virtax_keep_free() u64;
     extern fn virtax_keep_had(at: *u64, layer: *u32, index: *u64) ?*Page;
     extern fn virtax_keep_unnote(page: *Page) void;
-    extern fn virtax_keep_all_found() bool;
     pub const armed = virtax_keep_armed;
     pub const found = virtax_keep_found;
     pub const size = virtax_keep_size;
@@ -203,7 +202,6 @@ pub const keep = struct {
     pub const free = virtax_keep_free;
     pub const had = virtax_keep_had;
     pub const unnote = virtax_keep_unnote;
-    pub const allFound = virtax_keep_all_found;
     extern fn virtax_keep_say_refused(region: [*]const u8, own: [*]const u8, why: u32) void;
     pub const sayRefused = virtax_keep_say_refused;
 

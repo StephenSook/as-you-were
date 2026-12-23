@@ -33,7 +33,9 @@ In work. What this does not do, and what it costs.
 - After a reset no machine goes on from what a crash wrote down, because the time counter began again and how long the machines stood is not known.
 - What a machine wrote to its serial port in the last moment before its monitor or its server ended can be missing from the console. It is never there twice.
 - Connections through vsock (`vx run`, `vx ssh` through the console's own channel) end with the monitor. The machine is told so and new ones work.
+- A machine is not protected, and its record says why, when it was started by firmware, when one of its disks is a plain file of the server, when its assets cannot be put beside what is kept of it, when its disks' tables do not lie there, when one of its devices has no place in the record, or when the host module's kept region is not in use, for whatever reason. An arm64 machine is not protected.
 - A machine is not protected, and its record says why, when it was started by firmware, when one of its disks is a plain file of the server, when its assets cannot be put beside what is kept of it, when its disks' tables do not lie there, or when one of its devices has no place in the record. An arm64 machine is not protected.
+- A machine that came back runs before its server's worker can be asked whether it still belongs here. When the answer is no, the machine here ends at once, and what it had answered in between cannot be called back. Only an operator can bring this about, by taking the server out of its cluster or by moving its machines away by force while it was down.
 - A processor that the crash stopped inside KVM while KVM moved it past a write, or handed it the answers of a string instruction, makes the comeback of that machine a refusal with the reason, not a guess.
 - The stops in the middle of an access (`tests/rounds/stops.sh`) are made by a debugger, which finds a processor's thread only outside KVM. What the new monitor does with a processor that a crash finds inside KVM is tried only by a real crash.
 - A string instruction on a port of a kept machine is carried out for every element. virtax itself passes on only the first byte.
@@ -41,12 +43,11 @@ In work. What this does not do, and what it costs.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them. With them, on QEMU 8.2 and an AMD EPYC 4345P, 3 of 3 idle test servers died by themselves within an hour; without them, 0 of 3 did in 2 h 7 min.
 - `./try` was run on Ubuntu 24.04 on two computers, both with AMD processors. Intel, another Linux and the desktop version of Ubuntu are not tried. It can install what is missing only where `apt-get` is.
 - `./try` shows the control so far: what a crash does to a machine on virtax without our parts.
+- The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
 - Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
-
 - A disk that was on its way to another server when the Linux crashed is refused. So is one whose kept answer is missing, damaged, or of another server, local store or boot.
-
 - Between the crash and the worker's word a disk is served on trust. If an operator gave it to another server meanwhile, what its machine here answered is out, and what it wrote stays on this server's drive alone. A second crash while that word is being written down is the same as one a moment before it came: the disk is served again until the worker repeats it.
-
 - After a crash and until a worker is back, writes stay on the server's own drive alone. Past the bound of what the log may have outside the pool, virtax slows each write.
 - The kept areas and the place of the second Linux are taken from the server for good: nothing else can use that memory. `/keep` is memory too, so it is empty after lost power and is then made again.
 - A kept disk that a crash has damaged beyond a simple repair is never made anew by itself, because it may hold the only copy of machines. The server starts, but it is not protected until a person has repaired the disk or thrown it away (`raise/install/keep.sh new`).
@@ -130,3 +131,5 @@ The crash and the second Linux:
 - Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
 - The image of the second Linux holds virtax's module, and it has to be the very build that runs. After an update of the module the server is not protected until the image is made again and loaded; `raise arm` says so.
 - When no machine goes on, the reason is left for the server's own system in `/var/lib/virtax/raised/last.json` (`boot`, the Linux that died, `utc`, `why`), but only when all processors of the dead Linux stopped and no card of its can write any more. A processor that does not answer is therefore named on the console and in `/keep` only, and `/keep` may be gone after a restart. The restart waits 10 s at most for the drive. The file is about the last restart only when its `boot` is the one that ran before.
+- After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.
+- On a server set up to keep disks through a crash the storage server does not start while `/keep` is not mounted, so virtax runs no machine there until it is.

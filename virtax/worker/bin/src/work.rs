@@ -8847,11 +8847,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         // What this worker's view lacked when this start began is in it once
         // it follows the cluster. A storage server that opens a disk waits for
-        // that (`answer_when_known`); one that kept the disk open does not.
+        // that (`answer_when_known`); one that kept the disk open does not, and
+        // a machine without a disk asks none.
         if adopted.is_none() {
-            if !volumes.is_empty() {
-                self.shared.view_follows(id).await?;
-            }
+            self.shared.view_follows(id).await?;
             if let Some(why) = self.shared.not_from_disks(id) {
                 bail!("{why}");
             }

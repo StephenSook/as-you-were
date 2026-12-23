@@ -13,6 +13,25 @@ Before the storage server starts, write the boot id of the Linux that crashed, o
 
 Without it, everything another boot left in the folder is moved to `before` and not used.
 
+Start it as its unit does, in the root of the server's own system, with `/run` and `/keep` as that system will have them:
+
+    VIRTAX_KEEP_STORAGE=/keep/storage virtax-worker storage --config /etc/virtax/storage.toml --blocks /run/virtax/storage/blocks.sock --link /run/virtax/storage/link.sock
+
+The drives of the local store and of the pool must be mounted before. Start it once: when it ends without an error it was told to, and its unit has the disks.
+
+## How the unit takes over
+
+`virtax/worker/storage/systemd/keep.conf` goes to `/etc/systemd/system/virtax-storage.service.d/keep.conf`. It names the kept folder and sets `VIRTAX_STORAGE_TAKES_OVER=1`. The unit itself stays as virtax ships it.
+
+A storage server that keeps disks locks the directory of its local store (`flock`) before it reads anything there, and has the lock until its process has ended. One that finds it locked does this:
+
+- With `VIRTAX_STORAGE_TAKES_OVER=1` it sends one SIGTERM to the process that listens at its `blocks.sock`, waits for the lock, and only then opens the store. The other one stops as virtax stops it: what it took it carries out or leaves open in `inflight`. It pushes nothing if no worker came since the crash.
+- Without the variable, or without a kept folder, it ends at once with an error.
+
+The monitor sees its disk's link end, attaches again as after every restart of the storage server, and SETs the same table. What was open is done again, and each request is answered once. The file `raised` stays until a worker opens the link of either server, so the second one, too, serves from `answer` before that.
+
+A second SIGTERM makes a storage server end at once. No other program may send one during the change.
+
 ## What the monitor does
 
 1. A new machine: require INFLIGHT_SHMFD. GET_INFLIGHT_FD with the negotiated queue count and the largest queue size, then SET_INFLIGHT_FD, before any queue is enabled. Save the exact description, the disk's name, capacity, feature bits, queue indices and sizes.

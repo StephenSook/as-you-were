@@ -1,3 +1,4 @@
+mod alone;
 mod blocks;
 pub use virtax_bucket as bucket;
 pub mod config;
@@ -110,6 +111,8 @@ pub enum Error {
     Store(#[source] std::io::Error),
     #[error("cannot keep what a crash of this server's Linux must not lose: {0}")]
     Keep(#[source] std::io::Error),
+    #[error("cannot have the local store alone: {0}")]
+    Taken(#[source] std::io::Error),
 }
 
 type Pools = std::collections::HashMap<engine::PoolName, Arc<dyn engine::PoolIo>>;
@@ -318,6 +321,25 @@ pub async fn serve(
     sockets: &Sockets,
     stop: CancellationToken,
 ) -> Result<(), Error> {
+    // Before anything of the store is read: until then it is another's.
+    if config.keep.is_some() {
+        let within = config.stopping_at_most();
+        let taken = alone::take(
+            &config.local,
+            &sockets.blocks,
+            config.takes_over,
+            within,
+            &stop,
+        );
+        let Some(taken) = taken.await.map_err(Error::Taken)? else {
+            return Ok(());
+        };
+        // Had until this process has ended: a thread that still writes can
+        // outlast this function.
+        std::mem::forget(taken);
+    } else {
+        alone::is_free(&config.local).map_err(Error::Taken)?;
+    }
     let link = link::Link::new();
     let keep = config
         .keep
@@ -543,7 +565,11 @@ pub async fn serve(
     }
     link.stop();
     let stopping = blocks.clone();
-    let left = push_before_stop.saturating_sub(signalled.get_or_init(Instant::now).elapsed());
+    // After a crash nothing is pushed before a worker came.
+    let left = match engine.kept().is_some_and(|keep| keep.raised()) {
+        true => Duration::ZERO,
+        false => push_before_stop.saturating_sub(signalled.get_or_init(Instant::now).elapsed()),
+    };
     let _ = tokio::task::spawn_blocking(move || {
         stopping.stop();
         match marked.get() {

@@ -74,12 +74,14 @@ The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT
 
 ```
 pub fn protection(directory: &Path) -> Result<kept::Protection, Refused>;
-message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 written = 3; uint64 started = 4; uint64 since = 5; }
+message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 written = 3; uint64 started = 4; uint64 since = 5; string ended = 6; }
 ```
 
 `Keeping.Protection{}` answers the same from the monitor. The machine is protected when `lacks` is empty, and only then. Otherwise each entry is one reason, the ones `load` with `After::Panic` would give at this moment. `processors` counts the machine's processors, also those that are not switched on, and `written` how many of them the host module writes down. It is 0 or all of them: a machine with one processor missing cannot go on. `order` holds both numbers. `started` is when this monitor had the machine ready to run, and `since` when the last reason went away, in milliseconds since 1970 by the server's clock. `since` is 0 while `lacks` is not empty, so `since - started` is how long the machine ran without protection after its start, and `since` moves when it lost its protection later and got it back. A machine that comes back starts anew in both. Both answers read what is written, not what the monitor remembers. `Refused::Nothing` means that no machine is kept in the directory.
 
 A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing.
+
+A machine whose memory comes from the host module is protected only when that module says `armed` in `/sys/module/virtax_host/parameters/keep_state`. The monitor reads it as it begins to keep the machine, and gives what stands there as the reason when it is anything else, and when it does not read. The module sets it as it is loaded and not again.
 
 ## Machines of a worker
 
@@ -105,6 +107,8 @@ In the directory or beside it, on the same file system: the files the machine wa
 What the storage server has to do for this: answer SET_INFLIGHT_FD with an error when it refuses (REPLY_ACK), and make a new table each time it is asked with GET_INFLIGHT_FD, also in the second Linux: a machine that starts its disk again, after its own restart, has nothing in flight and asks again.
 
 A machine does not wait for its storage server to come back: `Vmm.Restore` returns, the machine runs, and a disk whose server is not there yet keeps the size, features and queues it had. Its requests wait. When the server is there, the monitor compares what it offers with what the machine knows, and only then starts the queues. A larger disk is the same disk; a smaller one, another shape or a missing feature is refused and tried again.
+
+One refusal is final: `FAILED_PRECONDITION` with `virtax.storage.NotServed`, which the storage server gives when the disk is another server's or on its way to one, or when what it kept of the disk is missing, damaged or of another boot. It can come when the monitor asks for the disk for the first time, or later, after the storage server dropped the disk's link because the worker had said so. A machine that came back ends on that word: its nets and its vsock stop first, then its processors, and the disk is not asked for again. Its phase is `STOPPED` then, `Protection.ended` of `Keeping.Protection` has the reason, and nothing of it is kept any more. A `Vmm.Resume` of a machine that was held is refused with the same reason. A machine that did not come back was placed here by a worker that knew where it belongs; for it such a refusal is tried again like every other, as virtax does.
 
 ## A record
 

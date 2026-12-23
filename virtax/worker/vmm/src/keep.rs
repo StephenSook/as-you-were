@@ -181,6 +181,7 @@ fn ended(word: u32) -> Option<Ending> {
         0 => None,
         1 => Some(Ending::PowerOff),
         2 => Some(Ending::Reset),
+        4 => Some(Ending::NotServed(String::from("its vmm had said why"))),
         _ => Some(Ending::Crash(String::from("its vmm had said why"))),
     }
 }
@@ -269,6 +270,7 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
         written: order.written,
         started: order.started,
         since,
+        ended: String::new(),
     })
 }
 
@@ -432,6 +434,26 @@ impl std::fmt::Debug for Keep {
 
 const NOT_KEPT: &str = "what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system)";
 const NOT_BESIDE: &str = "its assets are not beside what is kept of it";
+/// Where the host module says whether the memory it gives machines outlives
+/// the host's kernel: `armed`, or why it does not. That stands from the
+/// module's start to its end. A module from before it kept any has no such
+/// file.
+const REGION: &str = "/sys/module/virtax_host/parameters/keep_state";
+const ENDS: &str = "its memory ends with the host's kernel";
+/// Why the memory a machine has from the host module ends with the host's
+/// kernel, by what that module says at [`REGION`]; none when it does not.
+fn memory_ends(region: std::io::Result<String>) -> Option<String> {
+    let why = match region.as_deref().map(str::trim_end) {
+        Ok("armed") => return None,
+        Ok(said) => format!("the host module's kept region: {said}"),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            String::from("the host module has no kept region")
+        }
+        Err(error) => format!("the host module does not say that it keeps it: {error}"),
+    };
+    Some(format!("{ENDS}: {why}"))
+}
+
 pub const NOT_WRITTEN: &str = "nothing writes its processors down as the host's kernel ends";
 
 impl Keep {
@@ -443,10 +465,20 @@ impl Keep {
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
+        Self::begin_told(directory, prepare, memory, std::fs::read_to_string(REGION))
+    }
+
+    /// [`Keep::begin`], with what the host module says at [`REGION`].
+    fn begin_told(
+        directory: &Path,
+        prepare: proto::PrepareRequest,
+        memory: Option<u64>,
+        region: std::io::Result<String>,
+    ) -> anyhow::Result<Self> {
         let held = std::fs::create_dir_all(directory).and_then(|()| held::hold(directory));
         let begun = held.map_err(anyhow::Error::new).and_then(|held| {
             // What is half made would take the room there is.
-            Self::begin_in(directory, held, prepare, memory)
+            Self::begin_in(directory, held, prepare, memory, region)
                 .inspect_err(|_| drop(discard(directory)))
         });
         begun.with_context(|| format!("cannot keep the machine in {}", directory.display()))
@@ -457,6 +489,7 @@ impl Keep {
         held: Arc<File>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
+        region: std::io::Result<String>,
     ) -> anyhow::Result<Self> {
         discard(directory)?;
         let order = kept::Order {
@@ -484,6 +517,13 @@ impl Keep {
                 why: NOT_KEPT.to_owned(),
                 by_panic: true,
             });
+        }
+        if memory.is_none()
+            && let Some(why) = memory_ends(region)
+        {
+            let by_panic = true;
+            let lack = kept::Unprotected { why, by_panic };
+            ordered.order.unprotected.push(lack);
         }
         ordered.record.put(&ordered.order.encode_to_vec());
         let numbers = Numbers::create(&directory.join(ACCESS), PROCESSORS)?;
@@ -749,6 +789,7 @@ impl Keep {
             Ending::PowerOff => 1,
             Ending::Reset => 2,
             Ending::Crash(_) => 3,
+            Ending::NotServed(_) => 4,
         });
     }
 

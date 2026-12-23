@@ -31,6 +31,10 @@ message Protection {
   // while it is not.
   uint64 started = 4;
   uint64 since = 5;
+  // Why this vmm ended the machine, in the storage server's words, when that
+  // refused one of its disks for good: it must not run here. Its phase is
+  // STOPPED then. Empty otherwise.
+  string ended = 6;
 }
 
 // The next machine this vmm takes or prepares is kept: what a new vmm needs

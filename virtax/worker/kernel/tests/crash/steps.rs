@@ -11,7 +11,7 @@ use std::fs::File;
 use virtax_host_module::{Control, Incoming, MemoryLayerName, PAGE, Pages, RegionName, Storage};
 use virtax_machine::Bytes;
 
-use crate::cases::{agrees, armed, control, passed, status};
+use crate::cases::{agrees, armed, control, free_pages_come_as_zeros, passed, status};
 use crate::machine::{Machine, bytes, handed_in, layer, memory};
 
 const PAGES: u64 = 8;
@@ -357,6 +357,7 @@ pub(crate) fn made() -> Box<dyn Any> {
 
 pub(crate) fn found() -> String {
     agrees();
+    free_pages_come_as_zeros();
     let done = Machine::found(&control(), DONE, "done-own", 1);
     let acts = usize::try_from(done.number()).expect("a small number");
     drop(done);

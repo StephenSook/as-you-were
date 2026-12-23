@@ -126,19 +126,15 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     }
 
     /// Waits until this worker's view of the cluster follows it, for a machine
-    /// that ended with a Linux before this one: as long as its storage server
-    /// would wait to open its disks, and saying so.
+    /// that ended with a Linux before this one: as long as a storage server
+    /// that opens its disks would wait, and saying so.
     pub(super) async fn view_follows(&self, id: &MachineId) -> anyhow::Result<()> {
         let cluster = &self.parts.cluster;
         if !lock(&self.ended).contains_key(id) || cluster.follows_now() {
             return Ok(());
         }
         let what = "this worker's view of the cluster to catch up";
-        waiting::says(
-            id,
-            waiting::Source::View,
-            format!("its disks wait for {what}"),
-        );
+        waiting::says(id, waiting::Source::View, format!("it waits for {what}"));
         let followed = tokio::time::timeout(WARMING, cluster.follows()).await;
         waiting::over(id, waiting::Source::View);
         followed.map_err(|_| anyhow::anyhow!("waited {WARMING:?} for {what}"))

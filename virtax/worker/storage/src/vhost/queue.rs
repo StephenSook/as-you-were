@@ -81,7 +81,7 @@ fn chain_at(memory: &GuestMemoryMmap, table: u64, size: u16, head: u16) -> Optio
     }
 }
 
-fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

@@ -10,7 +10,8 @@ use virtax_host_module::{Control, PAGE, RegionName};
 use virtax_machine::HostFile;
 
 use crate::cases::{
-    Case, agrees, asked_for_memory, control, load, load_with, state, status, unload,
+    Case, agrees, asked_for_memory, control, load, load_with, start_steps, state, status,
+    try_load_with, unload,
 };
 use crate::machine::{Machine, bytes, handed_in, layer};
 
@@ -99,7 +100,8 @@ pub(crate) fn cases() -> Vec<Case> {
             "notes-alone",
             || {
                 let kept = Kept::open();
-                kept.used(2);
+                assert_eq!(kept.is_used(), 1);
+                kept.used(NOTES_ALONE);
                 kept.no_struct_pages();
             },
             || found(&[]),
@@ -109,6 +111,11 @@ pub(crate) fn cases() -> Vec<Case> {
             || refused_once("keep_fail_map=1", "the kernel does not map it"),
             || found(&[]),
         ),
+        case("start-fails", start_fails_at_each_step, || {
+            let found = found(&[]);
+            assert_eq!(start_steps(), START_STEPS);
+            found
+        }),
         case(
             "memory-fails",
             || {
@@ -118,7 +125,7 @@ pub(crate) fn cases() -> Vec<Case> {
             || found(&["region-1 first-own first LostPage"]),
         ),
         case(
-            // With a second crash after the machines were found (^loaded).
+            // With a second crash after the machines were found.
             "lost-and-crashed-again",
             || Kept::open().note(3, |_| 0),
             lost_and_crashed_again,
@@ -202,13 +209,43 @@ pub(crate) fn memory_fails_at_each_request() {
     assert_eq!(changed, [], "failures that changed notes or tables");
 }
 
+/// Steps of the module's start that come after the machines are found: its
+/// three devices and its thread.
+const START_STEPS: u32 = 4;
+
+/// The module finds the machines and cannot start all the same, for each of
+/// its steps that is left then. The region must be as it was after each.
+pub(crate) fn start_fails_at_each_step() {
+    // As with memory: what the first load takes out is lost already.
+    refused_once("keep_fail_map=1", "the kernel does not map it");
+    let before = Kept::open().said();
+    let mut changed = Vec::new();
+    for step in 1..=START_STEPS {
+        let failed = try_load_with(&format!(" fail_start={step}")).expect_err("no start");
+        assert_eq!(failed.raw_os_error(), Some(libc::ENOMEM), "{failed}");
+        let kept = Kept::open();
+        let used = kept.is_used();
+        if kept.said() != before || used != NOTES_ALONE {
+            changed.push((step, used));
+            kept.say(&before);
+            kept.used(NOTES_ALONE);
+        }
+    }
+    println!("virtax-try: each of {START_STEPS} steps of the start failed once");
+    assert_eq!(
+        changed,
+        [],
+        "failures that changed notes, tables or what counts"
+    );
+}
+
 /// The kernel before this one refused what was over the layer that they
 /// share: its name is free, and no empty layer has it.
 fn lost_and_crashed_again() -> String {
     let control = &control();
     assert!(status(control).found);
     let told = told_of_refused(control);
-    if std::env::var("VIRTAX_CRASH_AGAIN").as_deref() == Ok("loaded") {
+    if std::env::var("VIRTAX_CRASH_AGAIN").as_deref() == Ok("0") {
         assert_eq!(told, [""; 0]);
     }
     // One that crashed on its way had told of them, or this one does.
@@ -376,6 +413,8 @@ const STRUCTS: usize = 80;
 const STRUCTS_SIZE: usize = 88;
 const PAGE_STRUCT: usize = 108;
 const USED: usize = 124;
+/// What the head says there while a page's note alone says whose it is.
+const NOTES_ALONE: u32 = 2;
 const LAYER_SLOT: usize = 1024;
 const REGIONS_AT: usize = 8 << 20;
 const REGION_SLOT: usize = 512;
@@ -516,8 +555,11 @@ impl Kept {
             .count()
     }
 
+    fn is_used(&self) -> u32 {
+        (self.read(USED - 4) >> 32) as u32
+    }
+
     fn used(&self, used: u32) {
-        assert_eq!(self.read(USED - 4) >> 32, 1);
         let kept = self.read(USED - 4) & u64::from(u32::MAX);
         // SAFETY: a word of the live mapping.
         unsafe {

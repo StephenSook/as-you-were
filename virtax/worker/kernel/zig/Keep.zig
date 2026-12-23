@@ -61,10 +61,11 @@ pub fn forgetRefused() void {
 /// all there with every page they had is not made: a machine never gets
 /// memory that is not what it was.
 ///
-/// Until all are made the notes and the tables are only read
-/// (`virtax_keep_leave` in c/keep.h): where this kernel stops, or finds too
-/// little memory, another one begins again. Only then are they changed, by
-/// `allFound` and `finish`, which need no memory.
+/// Until all are made, and all of the module besides, the notes and the tables
+/// are only read (`virtax_keep_leave` in c/keep.h): where this kernel stops,
+/// finds too little memory or cannot start the module, another one begins
+/// again. Only then are they changed, by `virtax_keep_take_over` and `finish`,
+/// which cannot fail.
 const Finding = struct {
     /// By number, null where there is none.
     layers: [*]?*Layer,
@@ -115,8 +116,7 @@ const Finding = struct {
                 continue;
             };
             const has = layer.keep(index, page) catch return error.OutOfMemory;
-            if (has != page) kernel.keep.unnote(page);
-            finding.pages += 1;
+            if (has == page) finding.pages += 1 else kernel.keep.unnote(page);
             if (finding.pages % 4096 == 0) kernel.page.resched();
         }
     }
@@ -200,27 +200,18 @@ const Finding = struct {
     fn makeRegion(finding: *Finding, entry: *const tables.RegionEntry, number: u32) error{OutOfMemory}!*Region {
         var chain: [abi.most_layers]*Layer = undefined;
         for (entry.chain[0..entry.depth], chain[0..entry.depth]) |of, *layer| layer.* = finding.layers[of].?;
-        const existing = if (entry.memory[0] == 0) null else Memory.find(&entry.memory);
+        // Before the region: where the region cannot be made, a memory without one is no harm.
+        const memory = if (entry.memory[0] == 0) null else Memory.find(&entry.memory) orelse Memory.create(entry.memory) orelse return error.OutOfMemory;
         const region = try Region.make(chain[0 .. entry.depth - 1], chain[entry.depth - 1], entry.name, number);
         // Which pages were written since is not known: all of them count.
         region.markAllWritten();
-        if (entry.memory[0] != 0) {
-            const memory = existing orelse Memory.create(entry.memory) orelse {
-                region.unlist();
-                region.destroy();
-                return error.OutOfMemory;
-            };
-            memory.add(region, entry.at);
-        }
+        if (memory) |of| of.add(region, entry.at);
         return region;
     }
 
-    /// Not all could be made: what `virtax_host_forget` does not know of goes.
-    fn giveUp(finding: *Finding) void {
-        for (finding.layers[0..tables.most_layers]) |made| {
-            const layer = made orelse continue;
-            if (!layer.isListed()) layer.putLater();
-        }
+    fn end(finding: *Finding) void {
+        kernel.heap.free(@ptrCast(finding.layers));
+        kernel.heap.free(@ptrCast(finding.why));
     }
 
     /// Once this kernel's own struct pages say which page has a layer: takes
@@ -261,35 +252,52 @@ const Finding = struct {
     }
 };
 
+/// What was found and does not count yet.
+var provisional: ?Finding = null;
+
 /// Before the module's devices are there: nothing else runs. False when there
-/// is too little memory; what was made until then stays for `virtax_host_forget`.
-export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refusals: *u32) callconv(.c) bool {
+/// is too little memory. What was made until then stays for `virtax_host_forget`,
+/// and so does all of it when the module cannot start.
+export fn virtax_keep_find() callconv(.c) bool {
     const made = kernel.heap.many(?*Layer, tables.most_layers) orelse return false;
-    defer kernel.heap.free(@ptrCast(made));
-    const why = kernel.heap.many(abi.Why, tables.most_layers) orelse return false;
-    defer kernel.heap.free(@ptrCast(why));
-    var finding: Finding = .{ .layers = made, .why = why };
-    kernel.lock.hold();
-    names.made = table.named();
-    const found = found: {
-        finding.makeLayers() catch break :found false;
-        finding.takePages() catch break :found false;
-        finding.makeUnions() catch break :found false;
-        finding.makeRegions() catch break :found false;
-        if (!kernel.keep.allFound()) break :found false;
-        finding.finish();
-        break :found true;
+    const why = kernel.heap.many(abi.Why, tables.most_layers) orelse {
+        kernel.heap.free(@ptrCast(made));
+        return false;
     };
-    if (!found) finding.giveUp();
-    const gone = Layer.takeGone();
-    var count: u32 = 0;
+    provisional = .{ .layers = made, .why = why };
+    const all = &provisional.?;
+    kernel.lock.hold();
+    defer kernel.lock.release();
+    names.made = table.named();
+    all.makeLayers() catch return false;
+    all.takePages() catch return false;
+    all.makeUnions() catch return false;
+    all.makeRegions() catch return false;
+    return true;
+}
+
+/// What was found counts from now on. Under the module's lock.
+export fn virtax_keep_finish(layers: *u32, regions: *u32, pages: *u64, refusals: *u32) callconv(.c) void {
+    const all = &provisional.?;
+    all.finish();
+    Layer.freeGone(Layer.takeGone());
+    layers.* = 0;
     var listed = Layer.all;
-    while (listed) |layer| : (listed = layer.next) count += 1;
-    kernel.lock.release();
-    Layer.freeGone(gone);
-    layers.* = count;
-    regions.* = finding.regions;
-    pages.* = finding.pages;
+    while (listed) |layer| : (listed = layer.next) layers.* += 1;
+    regions.* = all.regions;
+    pages.* = all.pages;
     refusals.* = refused_count;
-    return found;
+    all.end();
+    provisional = null;
+}
+
+/// What was found and never counted goes, as far as it is on no list.
+pub fn giveUp() void {
+    const all = if (provisional) |*found| found else return;
+    for (all.layers[0..tables.most_layers]) |made| {
+        const layer = made orelse continue;
+        if (!layer.isListed()) layer.putLater();
+    }
+    all.end();
+    provisional = null;
 }

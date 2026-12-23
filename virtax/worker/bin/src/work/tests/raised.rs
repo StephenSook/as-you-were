@@ -1204,6 +1204,15 @@ async fn a_vmm_started_for_a_machine_is_not_taken_for_a_spare_one() {
 const OLDER: [&str; 3] = ["elsewhere", "stopped", "unknown"];
 
 impl Host {
+    fn without_disks(&self) {
+        self.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&self.machine).unwrap();
+                machine.disks.clear();
+            })
+            .unwrap();
+    }
+
     /// Has the worker's view be an older one, which does not follow yet, and
     /// answers what the cluster agreed since.
     fn older(&self, what: &str) -> State {
@@ -1276,19 +1285,23 @@ async fn a_strict_machine_waits_for_a_view_that_follows() {
 }
 
 /// The label is not in the older view: the start that began without it waits
-/// until the view follows, whether the storage server opens the machine's
-/// disk only then or has it open already, and looks at the label once more.
+/// until the view follows and looks at the label once more, whether the
+/// storage server opens the machine's disk only then, has it open already, or
+/// the machine has none.
 #[tokio::test]
 async fn a_label_that_an_older_view_lacks_stops_the_start_that_began_without_it() {
-    for open in [false, true] {
-        let name = format!("older-label-{open}");
+    for disk in ["opened then", "open", "none"] {
+        let name = format!("older-label-{}", disk.replace(' ', "-"));
         let host = Host::new(&name).await;
         host.lose_the_vmms();
         host.local.behind(true);
-        if !open {
+        if disk == "opened then" {
             let mut here = host.here.lock().unwrap();
             here.warmed.clear();
             here.warming_slowly.insert(format!("{name}.root"));
+        }
+        if disk == "none" {
+            host.without_disks();
         }
         let working = host.work_with(Some(host.records(NOW, true)), &host.local);
         working.passes(10, &host).await;
@@ -1305,27 +1318,21 @@ async fn a_label_that_an_older_view_lacks_stops_the_start_that_began_without_it(
     }
 }
 
-/// An ordinary machine whose disk is open already waits for the view as it
-/// would for its storage server to open it, says so, can be stopped meanwhile
-/// and starts once the view follows. One without a disk waits for nothing, and
-/// on a host without the folder nothing is asked of the view.
+/// An ordinary machine that ended with the Linux before waits for the view
+/// too, since that it is one shows only there: it says so, and starts once the
+/// view follows. On a host without the folder nothing is asked of the view.
 #[tokio::test]
-async fn an_ordinary_machine_waits_for_the_view_no_longer_than_its_disks_do() {
+async fn an_ordinary_machine_starts_once_the_view_follows() {
     for (knows, disk) in [(true, true), (true, false), (false, true)] {
         let host = Host::new(&format!("never-follows-{knows}-{disk}")).await;
         host.lose_the_vmms();
         host.local.behind(true);
         if !disk {
-            host.local
-                .change(|state| {
-                    let machine = state.machines.get_mut(&host.machine).unwrap();
-                    machine.disks.clear();
-                })
-                .unwrap();
+            host.without_disks();
         }
         let records = knows.then(|| host.records(NOW, true));
         let working = host.work_with(records, &host.local);
-        if knows && disk {
+        if knows {
             let waits = || crate::waiting::reason(&host.machine, Source::View).unwrap_or_default();
             soon("it says that it waits", || {
                 waits().contains("view of the cluster to catch up")
