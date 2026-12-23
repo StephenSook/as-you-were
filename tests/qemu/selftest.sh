@@ -205,24 +205,39 @@ PY
 }
 spoil quiet 'no answers in the last second before the crash' 'no answer in the last half second' \
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
-spoil open 'nothing says how the connection ended' 'nothing says how the connection ended' 'x = [y for y in x if "end" not in y]'
+spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
 spoil itself 'a panic that is not the planted one' '1 panics on the console, 0 of them by sysrq' \
   'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
 spoil twice 'one more panic' '2 panics on the console, 1 of them' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
 spoil early 'a new connection that the old server still answered' 'the new connection was answered before' \
-  'lines("after.jsonl", lambda said: [y.update(ns=m["crash_ns"] + 300_000_000) for y in said if "answer" in y])'
+  'lines("after.jsonl", lambda said: [said.__delitem__(slice(-3)), *(y.update(ns=m["crash_ns"] + 300_000_000) for y in said)])'
 # On the open connection one machine answers, each question once.
 spoil lie 'a wrong answer among right ones' 'a wrong answer on the open connection' 'x[41]["answer"]["proof"] = "0" * 64'
 spoil other 'an answer of another machine among them' 'not one machine' 'x[41]["answer"]["boot"] = m["server_boot_after"]'
-spoil jumped 'a question that was not asked in its turn' 'questions and answers on the open connection' 'x[40]["asked"]["q"] = 7'
+spoil jumped 'a question that was not asked in its turn' 'caller.jsonl: line 41 of' 'x[40]["asked"]["q"] = 7'
+spoil unasked 'an answer without its question' 'caller.jsonl: line 41 of' 'del x[40]'
+spoil given 'a value that was never handed over' 'caller.jsonl: line 1 of' 'del x[0]["asked"]["keep"]'
+spoil strange 'a line that says something else' 'caller.jsonl: line 42 of' 'x[41]["note"] = "by hand"'
+spoil backwards 'a clock that goes back' 'caller.jsonl: its times' 'x[40]["ns"] = x[30]["ns"]'
 spoil recounted 'a machine that counts one question twice' 'the machine did not count' 'x[41]["answer"]["count"] += 1'
 # The first caller of all, who shows that the machine was new.
 spoil used 'a machine that had a value before' 'start.jsonl does not show a new machine' 'answers("start.jsonl", proof="0" * 64)'
-spoil mute 'no first caller' 'start.jsonl does not show a new machine' 'lines("start.jsonl", lambda said: said.clear())'
+spoil mute 'no first caller' 'start.jsonl: nothing is in it' 'lines("start.jsonl", lambda said: said.clear())'
+spoil half 'a first answer to no question' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said.__delitem__(-3))'
+spoil cut 'a first caller without an ending' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said.pop())'
+spoil broken 'a first caller that ended badly' 'start.jsonl: line' 'lines("start.jsonl", lambda said: said[-1].update(end="ConnectionResetError: reset"))'
+spoil later 'a first caller that came after the others' 'the three callers and the crash' \
+  'lines("start.jsonl", lambda said: [y.update(ns=y["ns"] + 10 ** 10) for y in said])'
 spoil nameless 'a server without a boot id' 'a boot id is none' 'm["server_boot_before"] = ""'
 # The first answer of the new machine: what it says of itself decides whether the value is gone.
 spoil blank 'a new machine without a boot id' 'a boot id is none' 'answers("after.jsonl", boot="")'
+spoil half-new 'an answer to no question of the new caller' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.__delitem__(-3))'
+spoil cut-new 'a new caller without an ending' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.pop())'
+spoil broken-new 'a new caller that ended badly' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said[-1].update(end="TimeoutError: timed out"))'
+spoil other-new 'an answer to another question of the new caller' 'after.jsonl: line' 'answers("after.jsonl", q=7)'
+spoil sooner 'a new caller that came before the crash' 'the three callers and the crash' \
+  'lines("after.jsonl", lambda said: said[0].update(ns=m["crash_ns"] - 10 ** 9))'
 spoil wrong 'a wrong proof is not a lost value' 'what the machine says afterwards' 'answers("after.jsonl", proof="0" * 64)'
 spoil counted 'a machine that counts on is not a new one' 'what the machine says afterwards' 'answers("after.jsonl", count=80)'
 spoil calm-lie 'a wrong answer in a round without a crash' 'a wrong answer on the open connection' 'x[-2]["answer"]["proof"] = "0" * 64'
@@ -285,4 +300,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 72
+finish selftest 85
