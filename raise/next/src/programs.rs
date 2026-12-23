@@ -15,8 +15,6 @@ const CONFIG: &str = "/etc/virtax/storage.toml";
 const KEPT: &str = "/keep/storage";
 pub const MACHINES: &str = "/keep/machines";
 const STORAGE_LOG: &str = "/run/raise/storage.txt";
-/// By this its unit finds it, which ends it and starts its own.
-const STORAGE_PROCESS: &str = "/run/raise/storage.pid";
 
 /// A program in the group of a unit. Whatever is in no group when the server's own system starts is taken along by
 /// systemd; what is in a unit's group stays there when that unit starts.
@@ -68,17 +66,14 @@ impl Program<'_> {
 pub fn storage() -> Result<Child, String> {
     let folder = Path::new(BLOCKS).parent().unwrap_or(Path::new("/"));
     fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
-    let server = Program {
+    Program {
         path: "/usr/local/bin/virtax-worker",
         words: vec!["storage", "--config", CONFIG, "--blocks", BLOCKS, "--link", LINK],
         environment: &[("VIRTAX_KEEP_STORAGE", KEPT)],
         unit: "virtax-storage.service",
         log: Path::new(STORAGE_LOG),
     }
-    .start()?;
-    let process = server.id().map(|id| format!("{id}\n")).unwrap_or_default();
-    fs::write(STORAGE_PROCESS, process).map_err(|error| format!("{STORAGE_PROCESS}: {error}"))?;
-    Ok(server)
+    .start()
 }
 
 /// Where the monitor of this machine listens. The worker takes in every socket that it finds in this folder.

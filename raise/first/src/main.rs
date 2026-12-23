@@ -6,7 +6,8 @@ mod sys;
 
 use std::cell::Cell;
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::Command;
 use std::thread::sleep;
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
-use raise_first::{devices, disks, host, last, needed, processor, still, watchdogs};
+use raise_first::{devices, disks, host, last, named, needed, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -135,6 +136,9 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
         fs::create_dir_all(to).map_err(|error| format!("{to}: {error}"))?;
         sys::mount(kind, to, kind, 0, options)?;
     }
+    for line in named::lines(kernel_log().iter().map(String::as_str)) {
+        println!("{line}");
+    }
 
     let list = read(CARDS);
     let quiet = if LEAVE_CARDS {
@@ -164,6 +168,24 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
 
 fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))
+}
+
+/// The kernel's own log so far, a record each. An empty one takes nothing from the machines.
+fn kernel_log() -> Vec<String> {
+    let mut log = match OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open("/dev/kmsg") {
+        Ok(log) => log,
+        Err(error) => {
+            say(&format!("/dev/kmsg: {error}"));
+            return Vec::new();
+        }
+    };
+    // One read gives one record, and there is an error at the end of them.
+    let mut record = vec![0; 8192];
+    std::iter::from_fn(|| match log.read(&mut record) {
+        Ok(size @ 1..) => Some(String::from_utf8_lossy(&record[..size]).into_owned()),
+        _ => None,
+    })
+    .collect()
 }
 
 /// Loads a driver of this image and what it needs, each module with the settings that `settings` has for it.
