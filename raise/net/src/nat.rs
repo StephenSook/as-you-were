@@ -11,6 +11,7 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
 use crate::dead::{Dead, Memory, Vmcore};
 use crate::known::{CONNECTION_ROWS, Known, MOST_CONNECTIONS};
+use crate::rows::{self, Broken};
 use crate::shape::{Shape, Wanted};
 
 /// One entry.
@@ -169,10 +170,7 @@ pub struct Found {
     pub connections: Vec<Connection>,
     /// Entries of other networks of that server and of IPv6.
     pub others: usize,
-    /// Rows whose chain breaks off at something that is no entry. What came behind it is lost.
-    pub broken: usize,
-    /// The first of these.
-    pub why: Option<String>,
+    pub broken: Broken,
 }
 
 /// Bytes at their places in what was read as one piece.
@@ -188,9 +186,8 @@ impl Piece {
 /// Reads the table of a dead kernel. A chain of it ends at the first entry that cannot be one, and that is counted.
 /// `most` is how many connections that kernel would have kept.
 pub fn find<M: Memory>(dead: &Dead<M>, shape: &Shape, most: u32) -> Result<Found, String> {
-    /// More rows than any server has, and more entries in one row than the kernel itself lets grow there.
+    /// More rows than any server has.
     const ROWS: u32 = 1 << 24;
-    const CHAIN: usize = 512;
     let rows = dead.u32(shape.address("nf_conntrack_htable_size")?)?;
     if !(1..=ROWS).contains(&rows) {
         return Err(format!("the table of connections says that it has {rows} rows"));
@@ -200,39 +197,9 @@ pub fn find<M: Memory>(dead: &Dead<M>, shape: &Shape, most: u32) -> Result<Found
     let now = dead.u64(shape.address("jiffies_64")?)?;
     let walk = Walk::new(dead, shape, now)?;
     let mut found = Found::default();
-    // Each connection is in the table twice, once for each direction. A table that is damaged may lead in a circle.
-    let mut steps = 4 * u64::from(rows.max(most));
-    let mut links = Vec::new();
-    for (row, first) in (0_u64..).zip(table.as_chunks::<8>().0) {
-        let mut next = u64::from_ne_bytes(*first);
-        links.clear();
-        let ended = (0..CHAIN).find_map(|_| {
-            // The end of a chain is no address but the number of its row.
-            if next & 1 == 1 {
-                return Some(if next >> 1 == row { Ok(()) } else { Err("a chain ends in another row".to_owned()) });
-            }
-            if links.contains(&next) {
-                return Some(Err("a chain leads in a circle".to_owned()));
-            }
-            links.push(next);
-            steps = match steps.checked_sub(1) {
-                Some(steps) => steps,
-                None => return Some(Err("the table has more entries than it can have".to_owned())),
-            };
-            match walk.step(next, &mut found) {
-                Ok(then) => next = then,
-                Err(error) => return Some(Err(error)),
-            }
-            None
-        });
-        if let Err(error) = ended.unwrap_or_else(|| Err(format!("a chain of more than {CHAIN} entries"))) {
-            found.broken += 1;
-            found.why.get_or_insert(format!("row {row}: {error}"));
-        }
-        if steps == 0 {
-            break;
-        }
-    }
+    // Each connection is in the table twice, once for each direction.
+    let first = table.as_chunks::<8>().0.iter().map(|first| u64::from_ne_bytes(*first));
+    found.broken = rows::walk(first, 4 * u64::from(rows.max(most)), |_, link| walk.step(link, &mut found));
     Ok(found)
 }
 
@@ -389,16 +356,19 @@ impl Message {
 
 /// Takes the connections of machines out of the dead kernel's table and gives them to this one. `machines` knows their
 /// addresses.
-pub fn carry(known: &Known, machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
-    // This Linux has less memory and by itself would refuse connections long before the other one did.
+pub fn carry(dead: &Dead<Vmcore>, known: &Known, machines: impl Fn(Ipv4Addr) -> bool) -> Result<Counted, String> {
+    let found = find(dead, &known.kernel, known.connections[0])?;
+    dead.is_untouched()?;
+    let counted = put(&found.connections, machines)?;
+    Ok(Counted { broken: found.broken.rows, why: found.broken.why.or(counted.why), ..counted })
+}
+
+/// This Linux has less memory than the other one had, and by itself would refuse connections long before that one did.
+pub fn make_room(known: &Known) -> Result<(), String> {
     for (path, number) in [CONNECTION_ROWS, MOST_CONNECTIONS].into_iter().zip(known.connections.iter().rev()) {
         fs::write(path, number.to_string()).map_err(|error| format!("{path}: {error}"))?;
     }
-    let (memory, told) = Vmcore::open()?;
-    let dead = Dead::new(memory, &told, &known.kernel)?;
-    let found = find(&dead, &known.kernel, known.connections[0])?;
-    let counted = put(&found.connections, machines)?;
-    Ok(Counted { broken: found.broken, why: found.why.or(counted.why), ..counted })
+    Ok(())
 }
 
 /// Gives this kernel every connection that a machine opened. Has to be done before the card is up:
@@ -585,7 +555,7 @@ mod tests {
         let entries = [[entry(1) + THERE, end(2)], [end(0), entry(0) + BACK]];
         let (pages, shape) = table(rows, &entries);
         let all = found(&pages, &shape);
-        assert_eq!((all.broken, all.others, all.why), (0, 0, None));
+        assert_eq!((all.broken, all.others), (Broken::default(), 0));
         // The clock's lower half stands at 0x1000, and the entry was to end 5000 ticks later.
         assert_eq!(all.connections, [Connection { left: 5, ..one() }; 2]);
     }
@@ -602,8 +572,8 @@ mod tests {
         ] {
             let (pages, shape) = table(rows, &entries);
             let all = found(&pages, &shape);
-            assert_eq!((all.connections.len(), all.broken), (1, 1), "{what}: {all:?}");
-            assert!(all.why.as_deref().is_some_and(|why| why.starts_with("row 1: ")), "{what}: {all:?}");
+            assert_eq!((all.connections.len(), all.broken.rows), (1, 1), "{what}: {all:?}");
+            assert!(all.broken.why.as_deref().is_some_and(|why| why.starts_with("row 1: ")), "{what}: {all:?}");
         }
     }
 
@@ -612,7 +582,7 @@ mod tests {
         let rows = [entry(0) + THERE, end(1), end(2), end(3)];
         let (pages, shape) = table(rows, &[[entry(0) + THERE, end(2)]]);
         let all = found(&pages, &shape);
-        assert_eq!((all.connections.len(), all.broken), (1, 1), "{all:?}");
+        assert_eq!((all.connections.len(), all.broken.rows), (1, 1), "{all:?}");
     }
 
     #[test]

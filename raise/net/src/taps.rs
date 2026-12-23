@@ -14,9 +14,11 @@ use std::{io, thread};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
+use crate::dead::Dead;
+use crate::flows::{self, Flows, REMEMBERED};
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
-use crate::nat::{self, Counted};
-use crate::tables::Table;
+use crate::nat;
+use crate::tables::{Table, write};
 
 /// The device of virtax by which this host reaches the machines, and the mark of the routes that are virtax' own.
 const DEVICE: &str = "virtax-net0";
@@ -32,7 +34,9 @@ pub struct Done {
     pub steps: Steps,
     /// What became of the connections that machines had opened to the outside. If they cannot be had, that is no reason
     /// to give up the machines: their far ends are told, and everything else goes on.
-    pub opened: Result<Counted, String>,
+    pub opened: Result<nat::Counted, String>,
+    /// The same for the connections that virtax' packet programs lead themselves.
+    pub led: Result<Vec<flows::Counted>, String>,
 }
 
 struct Watch {
@@ -52,6 +56,8 @@ impl Watch {
     }
 }
 
+/// Has to come before this Linux takes any of the dead one's memory for itself: the connections are read out of it. What
+/// was given away already is refused, and then the machines come back without those connections.
 pub fn put(known: &Known) -> Result<Done, String> {
     let mut watch = Watch::new("");
     run("nft", &["-f", "-"], &silence(known)?)?;
@@ -65,18 +71,33 @@ pub fn put(known: &Known) -> Result<Done, String> {
         return Err("forwarding is off".to_owned());
     }
     watch.done("host and namespace");
-    let opened = nat::carry(known, |from| known.taps.iter().any(|tap| tap.address == from));
+    nat::make_room(known)?;
+    let dead = Dead::open(&known.kernel);
+    let opened = dead
+        .as_ref()
+        .map_err(String::clone)
+        .and_then(|dead| nat::carry(dead, known, |from| known.taps.iter().any(|tap| tap.address == from)));
     watch.done("connections of machines to the outside");
-    let parts = thread::scope(|both| {
+    let found = dead.as_ref().map_err(String::clone).and_then(|dead| {
+        let found = flows::find(dead, known)?;
+        dead.is_untouched().map(|()| found)
+    });
+    let ([of_worker, of_ingress], led) = match found {
+        Ok((flows, counted)) => (flows, Ok(counted)),
+        Err(why) => (<[Flows; 2]>::default(), Err(why)),
+    };
+    watch.done("connections of callers read");
+    let (parts, led) = thread::scope(|both| {
         let ingress = both.spawn(|| {
             enter(&known.namespace)?;
-            node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[])
+            node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[], &of_ingress)
         });
-        let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps);
+        let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps, &of_worker);
         let ingress = ingress.join().unwrap_or_else(|_| Err("it stopped by itself".to_owned()));
-        let mut parts = worker.map_err(|error| format!("the worker's network: {error}"))?;
-        parts.extend(ingress.map_err(|error| format!("the ingress node's network: {error}"))?);
-        Ok::<_, String>(parts)
+        let (mut parts, carried) = worker.map_err(|error| format!("the worker's network: {error}"))?;
+        let (more, entered) = ingress.map_err(|error| format!("the ingress node's network: {error}"))?;
+        parts.extend(more);
+        Ok::<_, String>((parts, led.and_then(|led| carried.and(entered).map(|()| led))))
     })?;
     known.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY))?;
     watch.done("taps, programs and tables");
@@ -85,7 +106,7 @@ pub fn put(known: &Known) -> Result<Done, String> {
     run("nft", &["delete", "table", "ip", SILENCE], "")?;
     watch.done("heard again");
     watch.steps.extend(parts);
-    Ok(Done { steps: watch.steps, opened })
+    Ok(Done { steps: watch.steps, opened, led })
 }
 
 /// While a connection of a machine is not known here, this Linux would answer its packets with a reset, and that ends
@@ -180,8 +201,15 @@ fn enter(namespace: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Opens one of the two networks as virtax does it, and fills its maps.
-fn node(name: &'static str, node: &Node, pins: &Path, taps: &[Tap]) -> Result<Steps, String> {
+/// Opens one of the two networks as virtax does it, and fills its maps. Connections that it does not take are no reason
+/// to give up the network.
+fn node(
+    name: &'static str,
+    node: &Node,
+    pins: &Path,
+    taps: &[Tap],
+    flows: &Flows,
+) -> Result<(Steps, Result<(), String>), String> {
     let mut watch = Watch::new(name);
     let mut network = Network::open(settings(node, pins)?).map_err(|error| error.to_string())?;
     watch.done("opened");
@@ -192,6 +220,9 @@ fn node(name: &'static str, node: &Node, pins: &Path, taps: &[Tap]) -> Result<St
         numbers.push((tap.address, index));
     }
     watch.done("taps");
+    let carried = network.carry(&flows.connections, REMEMBERED).map_err(|error| error.to_string());
+    let entered = write(&pins.join(names::ENTERED), &flows.entered);
+    watch.done("connections");
     let machines = node.addresses_in(names::NETS)?;
     let mut lines: Vec<String> = Vec::new();
     for service in node.addresses_in(names::SERVICES)?.iter().filter(|at| **at != node.gateway) {
@@ -217,7 +248,7 @@ fn node(name: &'static str, node: &Node, pins: &Path, taps: &[Tap]) -> Result<St
         if table.name == names::NETS { with_numbers(table, &numbers)?.write(pins)? } else { table.write(pins)? }
     }
     watch.done("tables");
-    Ok(watch.steps)
+    Ok((watch.steps, carried.and(entered)))
 }
 
 fn settings(node: &Node, pins: &Path) -> Result<Settings, String> {

@@ -83,8 +83,8 @@ this second network loses every connection through a public port: the answers of
 | Which ingress node a caller's connection came through | worker `VIRTAX_FLOWS` | the machine's answers have no way back |
 | The public address and port that a connection entered by | ingress `VIRTAX_ENTERED` | the machine's answers are dropped until the caller speaks (`ingress/ebpf/src/back.rs:28-30`) |
 | Answers that leave straight from the worker | worker `VIRTAX_ANSWERS` | as above, on a fleet |
-| Connections that a machine opened | worker `VIRTAX_OPENED`: time of the last packet | what comes back is refused |
-| Connections of a machine that moved away | `VIRTAX_LEFT`: until when | as above |
+| Connections that a machine opened | worker `VIRTAX_OPENED`: time of the last packet | they do not go along when the machine moves to another server later; the packet programs only write it |
+| Connections of a machine that came from another server, which still leave by that one | `VIRTAX_LEFT`: until when | what the machine sends on them leaves here instead, and the far end refuses it |
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
 | **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset |

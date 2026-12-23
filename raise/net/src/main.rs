@@ -7,6 +7,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
+use raise_net::dead::Dead;
 use raise_net::known::Known;
 use raise_net::nat::{self, Counted};
 use raise_net::taps;
@@ -16,7 +17,9 @@ fn nat(file: &str, block: &str) -> Result<Counted, String> {
     let (first, length): (Ipv4Addr, u32) = of.ok_or_else(|| format!("{block} is no block of addresses"))?;
     let mask = 32_u32.checked_sub(length).map(|rest| u32::MAX.checked_shl(rest).unwrap_or(0));
     let mask = mask.ok_or_else(|| format!("{block} is no block of addresses"))?;
-    nat::carry(&Known::read(Path::new(file))?, |from| u32::from(from) & mask == u32::from(first) & mask)
+    let known = Known::read(Path::new(file))?;
+    nat::make_room(&known)?;
+    nat::carry(&Dead::open(&known.kernel)?, &known, |from| u32::from(from) & mask == u32::from(first) & mask)
 }
 
 fn main() -> ExitCode {
@@ -33,13 +36,13 @@ fn main() -> ExitCode {
         }),
         ["put", file] => Known::read(Path::new(file)).and_then(|known| {
             let done = taps::put(&known)?;
+            let or_lost =
+                |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
                 "put": file,
                 "taps": known.taps.len(),
-                "opened": match &done.opened {
-                    Ok(counted) => serde_json::json!(counted),
-                    Err(why) => serde_json::json!({ "lost": why }),
-                },
+                "opened": or_lost(done.opened.map(|counted| serde_json::json!(counted))),
+                "led": or_lost(done.led.map(|counted| serde_json::json!(counted))),
                 "steps_us": done.steps,
                 "us": started.elapsed().as_micros(),
             }))

@@ -17,3 +17,7 @@ Network after a crash:
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
   counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
+- A caller's connection through a public port that was given out after the last `raise-net take` is not put back: nothing
+  that is known says where it may lead.
+- The dead Linux' memory has to be read before the second one takes any of it for itself. After that `raise-net put` still
+  makes the network, but without the connections.

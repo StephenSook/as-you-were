@@ -5,8 +5,11 @@
 //! mere restart. docs/NETWORK-OBJECTS.md is the list.
 
 pub mod dead;
+pub mod flows;
+pub mod hash;
 pub mod known;
 pub mod nat;
+pub mod rows;
 pub mod shape;
 pub mod tables;
 pub mod taps;

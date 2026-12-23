@@ -1,6 +1,8 @@
 //! The pinned maps of virtax' packet programs, read and written as plain bytes.
 
+use std::collections::BTreeSet;
 use std::ffi::CString;
+use std::fs;
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
@@ -25,13 +27,17 @@ pub struct Pinned {
     map: OwnedFd,
     pub key: usize,
     pub value: usize,
-    most: usize,
+    pub most: u32,
+    /// Its number in this kernel, which no other map gets as long as the kernel runs.
+    pub id: u32,
 }
 
 const MAP_LOOKUP: libc::c_long = 1;
 const MAP_UPDATE: libc::c_long = 2;
 const MAP_NEXT_KEY: libc::c_long = 4;
 const OBJECT_GET: libc::c_long = 7;
+const PROGRAM_BY_ID: libc::c_long = 13;
+const MAP_BY_ID: libc::c_long = 14;
 const OBJECT_INFO: libc::c_long = 15;
 
 #[repr(C)]
@@ -70,6 +76,31 @@ struct Shape {
     value: u32,
     most: u32,
     flags: u32,
+    name: [u8; 16],
+}
+
+/// The beginning of what it tells about a program (struct bpf_prog_info).
+#[repr(C)]
+#[derive(Default)]
+struct Program {
+    kind: u32,
+    id: u32,
+    tag: [u8; 8],
+    lengths: [u32; 2],
+    code: [u64; 2],
+    loaded: u64,
+    by: u32,
+    /// How many maps it uses, and where their numbers go.
+    maps: u32,
+    to: u64,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Number {
+    id: u32,
+    next: u32,
+    flags: u32,
 }
 
 fn bpf<T>(command: libc::c_long, argument: &mut T) -> io::Result<i32> {
@@ -83,21 +114,69 @@ fn at(bytes: &[u8]) -> u64 {
     bytes.as_ptr() as u64
 }
 
+fn descriptor(command: libc::c_long, argument: &mut impl Sized) -> io::Result<OwnedFd> {
+    let fd = bpf(command, argument)?;
+    // SAFETY: the kernel just made this descriptor for us, and nothing else has it.
+    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+}
+
+/// Whatever is pinned here.
+fn pinned(path: &Path) -> Result<OwnedFd, String> {
+    let name = CString::new(path.as_os_str().as_bytes()).map_err(|error| format!("{}: {error}", path.display()))?;
+    descriptor(OBJECT_GET, &mut Object { path: name.as_ptr() as u64, ..Object::default() })
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// What the kernel tells about a map or a program goes into `to`.
+fn ask<T>(of: &OwnedFd, to: &mut T) -> io::Result<()> {
+    let mut asked = Info {
+        fd: u32::try_from(of.as_raw_fd()).unwrap_or(0),
+        length: u32::try_from(size_of::<T>()).unwrap_or(0),
+        to: std::ptr::from_mut(to) as u64,
+    };
+    bpf(OBJECT_INFO, &mut asked).map(drop)
+}
+
+/// The names and numbers of the maps that packets go through now: those of the programs whose links are pinned in this
+/// folder and in the folders within it.
+pub fn in_use(folder: &Path) -> Result<BTreeSet<(String, u32)>, String> {
+    let failed = |error: io::Error| format!("{}: {error}", folder.display());
+    let mut found = BTreeSet::new();
+    for file in fs::read_dir(folder).map_err(failed)? {
+        let file = file.map_err(failed)?;
+        if file.file_type().map_err(failed)?.is_dir() {
+            found.append(&mut in_use(&file.path())?);
+            continue;
+        }
+        let object = pinned(&file.path())?;
+        let told = fs::read_to_string(format!("/proc/self/fdinfo/{}", object.as_raw_fd())).map_err(failed)?;
+        let word = |name: &str| told.lines().find_map(|line| line.strip_prefix(name)?.trim().parse::<u32>().ok());
+        let (Some(_), Some(id)) = (word("link_id:"), word("prog_id:")) else { continue };
+        let program = descriptor(PROGRAM_BY_ID, &mut Number { id, ..Number::default() }).map_err(failed)?;
+        let mut numbers = [0_u32; 256];
+        let mut about = Program {
+            maps: u32::try_from(numbers.len()).unwrap_or(0),
+            to: numbers.as_mut_ptr() as u64,
+            ..Program::default()
+        };
+        ask(&program, &mut about).map_err(failed)?;
+        for id in numbers.into_iter().take(about.maps as usize) {
+            let map = descriptor(MAP_BY_ID, &mut Number { id, ..Number::default() }).map_err(failed)?;
+            let mut shape = Shape::default();
+            ask(&map, &mut shape).map_err(failed)?;
+            let name = shape.name.split(|byte| *byte == 0).next().unwrap_or_default();
+            found.insert((String::from_utf8_lossy(name).into_owned(), id));
+        }
+    }
+    Ok(found)
+}
+
 impl Pinned {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let failed = |error: io::Error| format!("{}: {error}", path.display());
-        let name = CString::new(path.as_os_str().as_bytes()).map_err(|error| format!("{}: {error}", path.display()))?;
-        let fd = bpf(OBJECT_GET, &mut Object { path: name.as_ptr() as u64, ..Object::default() }).map_err(failed)?;
-        // SAFETY: the kernel just made this descriptor for us, and nothing else has it.
-        let map = unsafe { OwnedFd::from_raw_fd(fd) };
+        let map = pinned(path)?;
         let mut shape = Shape::default();
-        let mut asked = Info {
-            fd: u32::try_from(fd).unwrap_or(0),
-            length: u32::try_from(size_of::<Shape>()).unwrap_or(0),
-            to: std::ptr::from_mut(&mut shape) as u64,
-        };
-        bpf(OBJECT_INFO, &mut asked).map_err(failed)?;
-        Ok(Self { map, key: shape.key as usize, value: shape.value as usize, most: shape.most as usize })
+        ask(&map, &mut shape).map_err(|error| format!("{}: {error}", path.display()))?;
+        Ok(Self { map, key: shape.key as usize, value: shape.value as usize, most: shape.most, id: shape.id })
     }
 
     fn element(&self, key: u64, value_or_next: u64) -> Element {
@@ -163,11 +242,20 @@ impl Table {
         let path = folder.join(&self.name);
         let map = Pinned::open(&path)?;
         self.fits(map.key, map.value).map_err(|error| format!("{}: {error}", path.display()))?;
-        for (key, value) in &self.entries {
-            map.put(key, value).map_err(|error| format!("{}: {error}", path.display()))?;
-        }
-        Ok(())
+        write(&path, &self.entries)
     }
+}
+
+/// Puts these entries into the map that is pinned here.
+pub fn write(path: &Path, entries: &[(Vec<u8>, Vec<u8>)]) -> Result<(), String> {
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let map = Pinned::open(path)?;
+    entries
+        .iter()
+        .try_for_each(|(key, value)| map.put(key, value))
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// Entries as lines of "key value" in a file that a person can read.

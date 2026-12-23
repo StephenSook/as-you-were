@@ -126,6 +126,42 @@ impl<M: Memory> Dead<M> {
     }
 }
 
+impl Dead<Vmcore> {
+    pub fn open(shape: &Shape) -> Result<Self, String> {
+        let (memory, told) = Vmcore::open()?;
+        let dead = Self::new(memory, &told, shape)?;
+        dead.is_untouched()?;
+        Ok(dead)
+    }
+
+    /// Whether this Linux still keeps out of the dead one's memory. Once it was given some of it, that may hold anything,
+    /// so all of it has to be read before, and this has to be asked again after.
+    pub fn is_untouched(&self) -> Result<(), String> {
+        const MEMORY: &str = "/proc/iomem";
+        let text = std::fs::read_to_string(MEMORY).map_err(|error| format!("{MEMORY}: {error}"))?;
+        let own = own(&text).ok_or(format!("{MEMORY} does not tell which memory this Linux uses"))?;
+        let given = own.iter().find(|(first, last)| {
+            self.memory.parts.iter().any(|part| *first < part.physical + part.length && part.physical <= *last)
+        });
+        given.map_or(Ok(()), |(first, _)| {
+            Err(format!("the memory at {first:#x} was the dead Linux', and this one uses it already"))
+        })
+    }
+}
+
+/// The first and the last byte of each piece of memory that a Linux uses as its own.
+fn own(text: &str) -> Option<Vec<(u64, u64)>> {
+    let lines =
+        text.lines().filter(|line| line.split_once(" : ").is_some_and(|(_, what)| what.starts_with("System RAM")));
+    let pieces = lines.map(|line| {
+        let (first, last) = line.split_once(" : ")?.0.trim().split_once('-')?;
+        let number = |text: &str| u64::from_str_radix(text, 16).ok();
+        // Whoever may not know the addresses is told zeros.
+        Some((number(first)?, number(last).filter(|last| *last != 0)?))
+    });
+    pieces.collect::<Option<Vec<_>>>().filter(|pieces| !pieces.is_empty())
+}
+
 /// The dead Linux' memory as this kernel shows it. What this Linux runs in is not in it, and neither is the first MiB.
 pub struct Vmcore {
     file: File,
@@ -352,6 +388,15 @@ mod tests {
         assert!(refused(&TOLD.replace("81000000", "91000000")).contains("another start"));
         assert!(refused(&TOLD.replace("sme_mask)=0", "sme_mask)=140737488355328")).contains("encrypted"));
         assert!(refused(&TOLD.replace("NUMBER(phys_base)", "x")).contains("phys_base"));
+    }
+
+    #[test]
+    fn the_memory_that_a_linux_uses_is_told_in_bytes() {
+        let text = "00000000-00000fff : Reserved\n00001000-0009fbff : System RAM\n6f000000-7effffff : System RAM (more)\n  \
+                    70000000-70ffffff : Kernel code\n";
+        assert_eq!(own(text), Some(vec![(0x1000, 0x9_fbff), (0x6f00_0000, 0x7eff_ffff)]));
+        assert_eq!(own("00000000-00000000 : System RAM\n"), None);
+        assert_eq!(own(""), None);
     }
 
     #[test]

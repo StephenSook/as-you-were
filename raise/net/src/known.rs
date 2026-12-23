@@ -11,9 +11,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use virtax_network_maps::{Config, PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names, place};
 
+use crate::flows;
+use crate::hash::{self, Map};
 use crate::nat;
 use crate::shape::Shape;
-use crate::tables::Table;
+use crate::tables::{self, Pinned, Table};
 
 /// Where the ingress node of a single server pins its own network.
 pub const INGRESS_PINS: &str = "/sys/fs/bpf/virtax-ingress";
@@ -82,6 +84,8 @@ pub struct Node {
     /// The devices on which callers of public ports arrive.
     pub edges: Vec<String>,
     pub tables: Vec<Table>,
+    /// The maps with the connections. They are read out of the dead kernel's memory, since they change with each packet.
+    pub flows: Vec<Map>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,18 +123,23 @@ impl Known {
             }
         }
         taps.sort_by(|one, two| one.name.cmp(&two.name));
-        let mut worker = Node::take(pins, &STATE, outside)?;
+        let mut worker = Node::take(pins, &STATE, &flows::OF_WORKER, outside)?;
         worker.keep_only(&taps);
         Ok(Self {
             cards,
             namespace: flag(&single_node, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
             single_node,
             worker,
-            ingress: Node::take(Path::new(INGRESS_PINS), &[STATE.as_slice(), &PUBLIC].concat(), None)?,
+            ingress: Node::take(
+                Path::new(INGRESS_PINS),
+                &[STATE.as_slice(), &PUBLIC].concat(),
+                &flows::OF_INGRESS,
+                None,
+            )?,
             taps,
             ports: Table::read(Path::new(SINGLE_NODE_PIN_DIRECTORY), names::SINGLE_NODE_PORTS)?,
             connections: [number_in(MOST_CONNECTIONS)?, number_in(CONNECTION_ROWS)?],
-            kernel: Shape::take(&nat::WANTED)?,
+            kernel: Shape::take(&[&nat::WANTED[..], &[hash::WANTED, flows::WANTED]].concat())?,
         })
     }
 
@@ -158,7 +167,7 @@ impl Known {
 }
 
 impl Node {
-    fn take(pins: &Path, tables: &[&str], outside: Option<Outside>) -> Result<Self, String> {
+    fn take(pins: &Path, tables: &[&str], flows: &[&str], outside: Option<Outside>) -> Result<Self, String> {
         let config = Table::read(pins, names::CONFIG)?;
         let Some((_, value)) = config.entries.first().filter(|(_, value)| value.len() == size_of::<Config>()) else {
             return Err(format!("{}/{} is of another build of virtax", pins.display(), names::CONFIG));
@@ -186,6 +195,7 @@ impl Node {
             outside,
             edges,
             tables: tables.iter().map(|name| Table::read(pins, name)).collect::<Result<_, _>>()?,
+            flows: maps(pins, flows)?,
         })
     }
 
@@ -205,6 +215,22 @@ impl Node {
         found.sort();
         Ok(found)
     }
+}
+
+/// These maps, if packets go through the ones that are pinned under their names. While virtax is replaced by another
+/// build, there can be two of a name.
+fn maps(pins: &Path, names: &[&str]) -> Result<Vec<Map>, String> {
+    let used = tables::in_use(pins)?;
+    let one = |name: &&str| {
+        let path = pins.join(name);
+        let Pinned { id, key, value, most, .. } = Pinned::open(&path)?;
+        let mut same = used.iter().filter(|(called, _)| called == name).map(|(_, id)| *id);
+        if (same.next(), same.next()) != (Some(id), None) {
+            return Err(format!("{} is not the map that packets go through", path.display()));
+        }
+        Ok(Map { name: (*name).to_owned(), id, key, value, most })
+    };
+    names.iter().map(one).collect()
 }
 
 /// Is this the entry of a net that is on this server?
