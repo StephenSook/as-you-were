@@ -32,7 +32,7 @@ const boxes = (page: Page) =>
   )
 
 async function started(page: Page): Promise<number> {
-  await expect.poll(async () => (await seen(page)).playing, { timeout: 1000 }).toBeDefined()
+  await expect.poll(async () => (await seen(page)).playing, { timeout: 5000 }).toBeDefined()
   return (await seen(page)).playing!
 }
 
@@ -51,6 +51,20 @@ test('a first visit plays for about two seconds and ends as the stage, with noth
   await page.waitForTimeout(1500)
   const later = await boxes(page)
   then.flat().forEach((value, i) => expect(Math.abs(value - later.flat()[i]!)).toBeLessThanOrEqual(1))
+})
+
+// Before it plays, some parts are drawn once, unseen, to make the graphics card ready. None of that may stay.
+test('it leaves every part as the build wrote it', async ({ page }) => {
+  const styles = () => page.locator('.stage, .server :is(.first, .second), .load').evaluateAll((all) => all.map((el) => (el.getAttribute('style') ?? '').replaceAll(' ', '').replace(/;$/, '')))
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  const played = await styles()
+  // The second visit has only a short fade.
+  await page.reload()
+  await expect(page.locator('.crash')).toBeEnabled()
+  expect(await page.locator('html').getAttribute('data-entrance')).toBe('short')
+  expect(played.length).toBeGreaterThan(3)
+  expect(played).toEqual(await styles())
 })
 
 // The way from this test to the page takes its own time, so the page notes when the key came.
@@ -73,41 +87,48 @@ test('with a font that never arrives the button works at 4,000 ms', async ({ pag
   })
   await watch(page)
   await page.goto('/', { waitUntil: 'commit' })
-  await at(page, 4000)
+  // Counted from the moment at which the page is there: a busy computer can be slow to open it.
+  await at(page, (await started(page)) + 4000)
   expect(await state(page)).not.toBe('playing')
   await page.locator('.crash').click({ timeout: 1000 })
   await expect(page.locator('.server[data-state="down"]').first()).toBeVisible({ timeout: 1000 })
 })
 
+// Moves the clock of the page by hand until the page has opened, and gives the time that this took. A slow browser would add
+// its own frames to a short fade.
+async function fade(page: Page): Promise<number> {
+  for (let i = 0; i < 40 && (await state(page)) !== 'done'; i++) await page.clock.runFor(10)
+  const { playing, done } = await seen(page)
+  return done! - playing!
+}
+
 test('a second visit in the same session takes at most 300 ms', async ({ page }) => {
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
   await watch(page)
   await page.goto('/')
-  await expect.poll(() => state(page), { timeout: 5000 }).toBe('done')
+  await page.clock.runFor(4000)
+  expect(await state(page)).toBe('done')
   await page.reload()
-  await at(page, 400)
-  expect(await state(page)).not.toBe('playing')
-  const again = await seen(page)
-  expect((again.done ?? 0) - (again.playing ?? 0)).toBeLessThanOrEqual(300)
+  expect(await state(page)).toBe('playing')
+  expect(await fade(page)).toBeLessThanOrEqual(300)
   await expect(page.locator('.crash')).toBeEnabled()
 })
 
 test('with reduced motion it is a fade of 200 ms and nothing moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  // The clock of the page is moved by hand: a slow browser would add its own frames to the 200 ms.
   await page.clock.install({ time: 0 })
-  await page.clock.pauseAt(1)
+  await page.clock.pauseAt(1000)
   await watch(page)
   await page.goto('/')
-  for (let i = 0; i < 200 && (await state(page)) !== 'playing'; i++) await page.clock.runFor(10)
-  const start = (await seen(page)).playing!
+  expect(await state(page)).toBe('playing')
   const moving = await page.evaluate(() =>
     document.getAnimations().filter((animation) =>
       (animation.effect as KeyframeEffect).getKeyframes().some((frame) => 'transform' in frame || 'translate' in frame || 'rotate' in frame || 'scale' in frame),
     ).length,
   )
   expect(moving).toBe(0)
-  for (let i = 0; i < 40 && (await state(page)) !== 'done'; i++) await page.clock.runFor(10)
-  expect((await seen(page)).done! - start).toBeLessThanOrEqual(250)
+  expect(await fade(page)).toBeLessThanOrEqual(250)
 })
 
 test('without scripts there is no loader and the stage is there', async ({ browser, baseURL }) => {

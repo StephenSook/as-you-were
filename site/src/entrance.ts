@@ -16,8 +16,22 @@ const LASTS_MS = 1850
 const AT_LEAST_MS = 600
 const HURRY_MS = 220
 const FONT_MS = 450
+const WARM_MS = 1500
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, Math.max(0, ms)))
+
+// A graphics card needs a moment for each new way of drawing, once: up to 0.3 s were measured. So the parts that come later
+// are drawn before the entrance for a few frames, as good as unseen. Then that moment is not in the middle of the crash.
+async function warm(stage: HTMLElement, until: number): Promise<void> {
+  const parts = [...stage.querySelectorAll<HTMLElement>('.server:first-child :is(.first, .second), .load')].map((el) => ({ el, was: el.style.cssText }))
+  for (const { el } of parts) el.style.cssText += ';opacity:0.01;--up:0.3'
+  const drawn = async (): Promise<void> => {
+    for (let i = 0; i < 3 && !window.entrance.hurry; i++) await new Promise(requestAnimationFrame)
+  }
+  // A page in the background draws nothing.
+  await Promise.race([drawn(), wait(until - performance.now())])
+  for (const { el, was } of parts) el.style.cssText = was
+}
 
 export async function enter(stage: HTMLElement, scene: Scene): Promise<void> {
   const root = document.documentElement
@@ -25,7 +39,8 @@ export async function enter(stage: HTMLElement, scene: Scene): Promise<void> {
   const playing = (): boolean => root.dataset.loader === 'playing' && root.dataset.entrance === 'full'
   if (!playing()) return
   // The name is set in the display type, so it waits for it, but not for long.
-  await Promise.race([document.fonts.load('900 20px Anybody'), wait(since + FONT_MS - performance.now())]).catch(() => {})
+  const fonts = document.fonts.load('900 20px Anybody').catch(() => {})
+  await Promise.all([Promise.race([fonts, wait(since + FONT_MS - performance.now())]), warm(stage, since + WARM_MS)])
   if (!playing()) return
 
   await new Promise<void>((done) => {
