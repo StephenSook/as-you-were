@@ -2177,6 +2177,9 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        // What the log goes on behind must be on the drive before it: a server
+        // that did not write through can have left it in the page cache alone.
+        store.sync_log(replayed.from, replayed.end)?;
         let pooled = match store.local_from() {
             0 => BLOCK_U64,
             from => from + BLOCK_U64,
