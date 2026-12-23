@@ -43,7 +43,6 @@
   --time-press: 100ms;
   --time-hover: 160ms;
   --time-fall: 380ms;
-  --time-fall-apart: 140ms;
   --time-rise: 700ms;
   --time-ground: 480ms;
   --ease: cubic-bezier(.2, .8, .3, 1);
