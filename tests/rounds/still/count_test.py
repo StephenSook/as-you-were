@@ -51,7 +51,21 @@ card 0000:00:04.0 (8086:10d3) has no driver here and was on the bus: off now
 old: whole
 bus after raise old: 0
 area: 8 of 8 pages as they were marked
-the dead Linux had nothing at 0xffffc90000008000
+one byte more: 0xffffc90000008000 is no address of the dead kernel
+as another build: the dead kernel is build 12ab, and what is known is about 12a
+as another start: what is known is from another start of this server
+with the mark: memory of the dead Linux was given away already: by a test
+used: pages: read as before
+used: named: the memory at 0x1b0000000 was the dead Linux', and this one uses it already
+used: crash: the memory at 0x1a8000000 was the dead Linux', and this one uses it already
+used: added: the memory at 0x1a0000000 was the dead Linux', and this one uses it already
+used: managed: the memory at 0x198000000 was the dead Linux', and this one uses it already
+raise old then: NOTHING MAY BE GIVEN AWAY: the memory at 0x198000000 was the dead Linux', and this one uses it already
+[   70.1] give: 134217728 bytes at 0x1b8000000: pages
+[   70.2] give: 134217728 bytes at 0x1b0000000: named
+[   70.3] give: 134217728 bytes at 0x1a8000000: crash
+[   70.4] give: 134217728 bytes at 0x1a0000000: added
+[   70.5] give: 134217728 bytes at 0x198000000: managed
 leave for the disks of boot b1
 """
 
@@ -141,7 +155,17 @@ CASES += [("what is still in use", "as it has to be", ("old", PANIC + LOOK, WAKE
         ("raise old: 0", "raise old: 1"),
         ("card 0000:00:04.0 (8086", "card 0000:00:05.0 (8086"),
         ("area: 8 of 8", "area: 7 of 8"),
-        ("had nothing at", "had"),
+        ("one byte more: 0xffffc90000008000 is no address of the dead kernel", "one byte more: read as before"),
+        ("as another build: the", "as another build: read as before, the"),
+        ("as another start: what", "as another start: read as before, what"),
+        ("with the mark: memory", "with the mark: read as before, memory"),
+        ("used: pages: read as before", "used: pages: "),
+        ("bytes at 0x1b8000000: pages", "bytes at 0x1b8000000: nothing"),
+        ("used: named: the memory at 0x1b0000000", "used: named: the memory at 0x1b8000000"),
+        ("used: crash: the memory at 0x1a8000000", "used: crash: read as before, 0x1a8000000"),
+        ("used: added: the memory at 0x1a0000000", "used: added: read as before, 0x1a0000000"),
+        ("used: managed: the memory at 0x198000000", "used: managed: read as before, 0x198000000"),
+        ("raise old then: NOTHING MAY BE GIVEN AWAY", "raise old then: 16 areas"),
         ("disks of boot b1", "disks of boot b2"),
         ("old: whole", "NOTHING MAY BE GIVEN AWAY"),
     ]

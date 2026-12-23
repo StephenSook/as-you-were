@@ -40,7 +40,20 @@ def old_memory(text):
         "raise old left the card on the bus": "bus after raise old: 0" in second,
         "raise old did not name the card": f"card {card[1]} {off}\n" in second and "\nold: whole\n" in second,
         "the area cannot be read": "area: 8 of 8 pages as they were marked\n" in second,
-        "the hole behind the area was read": "the dead Linux had nothing at 0x" in second,
+        "the hole behind the area was read": re.search(r"^one byte more: 0x[0-9a-f]+ is no address of the dead kernel$", second, re.M),
+        "it was read as another build": "\nas another build: the dead kernel is build " in second,
+        "it was read as another start": "\nas another start: what is known is from another start of this server\n" in second,
+        "it was read after the mark": "\nwith the mark: memory of the dead Linux was given away already: by a test\n" in second,
+        # The mark is there for this one: without a name nobody can see it.
+        "nameless pages were seen, or never used": re.search(r"^used: pages: read as before$", second, re.M)
+        and re.search(r"give: \d+ bytes at 0x[0-9a-f]+: pages$", second, re.M),
+    }
+    for way in "named", "crash", "added", "managed":
+        given = re.search(rf"give: \d+ bytes at (0x[0-9a-f]+): {way}$", second, re.M)
+        seen = f"used: {way}: the memory at {given[1] if given else None} was the dead Linux', and this one uses it already\n"
+        found[f"{way} memory was not seen"] = given and seen in second
+    found |= {
+        "raise old did not notice": "raise old then: NOTHING MAY BE GIVEN AWAY: the memory at " in second,
     }
     return [what for what, right in found.items() if not right]
 

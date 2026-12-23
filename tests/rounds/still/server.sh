@@ -63,9 +63,20 @@ while True:
     find /keep/storage -delete 2> /dev/null || true
     [ $# -lt 2 ] || { mkdir -m 700 /keep/storage; echo "${2/#this/$(cat /proc/sys/kernel/random/boot_id)}" > /keep/storage/life; sync; }
     ;;
-  table) # where the IOMMU of this server finds its table of devices, read from its own register
+  table) # what a reader of this Linux' memory has to know of it, and where the IOMMU finds its table of devices, read from
+    # its own register
     python3 -I - << 'PY'
 import mmap, struct
+notes, build = open("/sys/kernel/notes", "rb").read(), ""
+while notes:
+    name, length, kind = struct.unpack_from("<3I", notes)
+    value = 12 + (name + 3 & ~3)
+    if (kind, notes[12:16]) == (3, b"GNU\0"):
+        build = notes[value : value + length].hex()
+    notes = notes[value + (length + 3 & ~3) :]
+begins, = (line.split()[0] for line in open("/proc/kallsyms") if line.split()[2] == "_stext")
+open("known", "w").write(f"{build} 0x{begins}\n")
+print("known before the crash", build, "0x" + begins)
 list = open("/sys/firmware/acpi/tables/IVRS", "rb").read()
 place, = struct.unpack_from("<Q", list, 48 + 8)
 with open("/dev/mem", "rb") as memory:
@@ -88,7 +99,8 @@ PY
       ./raise old && echo 'old: whole'
       bus 'after raise old'
     done
-    ./raise read "$2" $((8 * 4096)) > area
+    read -r build begins < known
+    ./raise read "$build" "$begins" "$2" $((8 * 4096)) > area
     python3 -I - "$3" << 'PY'
 import struct, sys
 seed, ALL = int(sys.argv[1]), (1 << 64) - 1
@@ -100,7 +112,29 @@ area = open("area", "rb").read()
 right = [struct.unpack_from("<512Q", area, at * 4096) == tuple(word(1007 - at, n) for n in range(512)) for at in range(8)]
 print(f"area: {sum(right)} of {len(area) // 4096} pages as they were marked")
 PY
-    ./raise read "$2" $((8 * 4096 + 1)) > past || true
+    try() { echo "$1: $(./raise read "$2" "$3" "$4" "$5" 2>&1 > again && cmp -n "$5" area again && echo 'read as before')"; }
+    try 'one byte more' "$build" "$begins" "$2" $((8 * 4096 + 1))
+    try 'as another build' "${build%?}" "$begins" "$2" 4096
+    try 'as another start' "$build" 0xffffffff81000000 "$2" 4096
+    mkdir -p /run/raise
+    echo 'by a test' > /run/raise/given
+    try 'with the mark' "$build" "$begins" "$2" 4096
+    rm /run/raise/given
+    # Then this Linux uses memory of the dead one in each way that there is.
+    end=$(python3 -I - << 'PY'
+import struct
+with open("/proc/vmcore", "rb") as core:
+    entries = [core.read(56) for _ in range(struct.unpack_from("<H", core.read(64), 56)[0])]
+print(max(sum(struct.unpack_from("<QQ", entry, 24)) for entry in entries))
+PY
+)
+    insmod plant/give.ko at="$end"
+    for way in pages named crash added managed; do
+      echo "$way" > /sys/module/give/parameters/way
+      try "used: $way" "$build" "$begins" "$2" 4096
+    done
+    echo "raise old then: $(./raise old | tail -n 1)"
+    dmesg | grep 'give: '
     echo "leave for the disks of boot $(cat /run/virtax/storage/raised)"
     dmesg | grep -i 'AMD-Vi' || true
     ;;

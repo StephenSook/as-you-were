@@ -102,6 +102,7 @@ name = "raise-arm"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "raise-dead",
  "raise-first",
  "serde",
  "serde_json",
@@ -109,10 +110,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "raise-dead"
+version = "0.0.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "raise-first"
 version = "0.0.0"
 dependencies = [
  "libc",
+ "raise-dead",
  "serde",
  "serde_json",
 ]

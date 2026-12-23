@@ -31,7 +31,8 @@
 #                   signal and stay in the control group that they were put into
 #   old             only with IOMMU=amd-iommu: the second Linux has no driver for the second network card. `raise old` names
 #                   what the IOMMU still uses of the dead Linux' memory, with the page tables of that card, and takes
-#                   the bus from the card when somebody has given it back; an area of single pages can be read
+#                   the bus from the card when somebody has given it back; an area of single pages can be read, by a
+#                   reader that knows this very start, and only until this Linux uses memory of the dead one itself
 #   CONTROL-deaf    as deaf, with the check taken out of the first program: it goes on beside a processor that writes
 #   CONTROL-monitors the change to the server's own system goes round the programs that run, as switch_root does it:
 #                   these names have to be gone for them
@@ -112,7 +113,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
-  tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
+  tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko plant/give.ko raise raise-first.img first-go-on-anyway.img \
     first-leave-cards.img first-move-root.img | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
