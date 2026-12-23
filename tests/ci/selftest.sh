@@ -700,6 +700,18 @@ suite_group() {
   want 0 '1 tests in this part' 'suite: a changed file that belongs to no crate runs every crate' \
     bash "$suite" part rest-3 "$repo"
 
+  suite_base nested
+  printf '#[test]\nfn one() {}\n#[test]\nfn again() {\n    if std::env::var_os("INSIDE").is_none() {\n        let me = std::env::current_exe().unwrap();\n        std::process::Command::new(me).args(["--exact", "one", "--nocapture"]).env("INSIDE", "1").status().unwrap();\n    }\n}\n' \
+    > "$repo/virtax/newplace/src/lib.rs"
+  want 0 ' 2 tests in this part' 'suite: a test that runs its own program again is counted once' \
+    bash "$suite" part rest-3 "$repo"
+
+  suite_base quits
+  mkdir -p "$repo/virtax/newplace/tests"
+  printf '#[test]\nfn quits() {\n    std::process::exit(0);\n}\n' > "$repo/virtax/newplace/tests/quits.rs"
+  want 1 'ended without its summary' 'suite: a test program that ends with 0 before its summary' \
+    bash "$suite" part rest-3 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-3 "$repo"
@@ -911,7 +923,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=46
+    planned=48
     suite_group
     ;;
   workflow)

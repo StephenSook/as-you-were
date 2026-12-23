@@ -190,6 +190,14 @@ trap '[ -z "$memory_tmp" ] || rm -rf -- "$memory_tmp"' EXIT
 # A test of virtax that cannot run on a machine writes a line "SKIPPED <test>: why" here and says ok.
 skipped=$(mktemp)
 export VIRTAX_CHECK_SKIPPED=$skipped
+# Every test program runs through run-one.sh, which counts it from its own summary.
+export AYW_TALLY
+# A folder of its own: the tests for root write here too, and Linux refuses root a file of another in /tmp.
+AYW_TALLY=$(mktemp -d)/tally
+: > "$AYW_TALLY"
+host=$(rustc -vV | sed -n 's/^host: //p' | tr 'a-z-' 'A-Z_')
+[ -n "$host" ] || stop "suite $part: rustc does not say what it builds for"
+export "CARGO_TARGET_${host}_RUNNER=bash $lib/run-one.sh"
 # A failure does not end the part at once: the crates after it are tested too, so one run shows all.
 broke=0 failed=() memory_tmp='' first_tmp=${TMPDIR:-/tmp}
 ran() { # ran <command...>: runs it, keeps what it said
@@ -317,7 +325,7 @@ as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
   read -r -a sudo <<< "${AYW_SUDO:-sudo -n}"
   while read -r program; do
     # sudo drops the variables of this run, so the file of skipped tests is named again.
-    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "$@" "$program" --ignored ${filter:+"$filter"}
+    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "AYW_TALLY=$AYW_TALLY" "$@" bash "$lib/run-one.sh" "$program" --ignored ${filter:+"$filter"}
   done <<< "$found"
 }
 
@@ -346,9 +354,8 @@ listed() { # listed <package> <where>: how many ignored tests of it the list put
   awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $4 == w' "$list" | wc -l
 }
 
-counted() { # counted: tests that the log holds so far, those that passed, failed and are ignored
-  sed -n 's/^test result: [a-zA-Z]*\. \([0-9]*\) passed; \([0-9]*\) failed; \([0-9]*\) ignored.*/\1 \2 \3/p' "$log" |
-    awk '{ n += $1 + $2 + $3 } END { print n + 0 }'
+counted() { # counted: tests that the programs run so far hold, those that passed, failed and are ignored
+  awk '{ n += $1 + $2 + $3 } END { print n + 0 }' "$AYW_TALLY"
 }
 
 # A crate without any test is named in virtax-no-tests.txt, and only such a crate is.
@@ -473,7 +480,7 @@ done
 echo "suite $part: $out_named tests left out by name (tests/ci/left-out.txt)"
 [ ${#failed[@]} = 0 ] || stop "suite $part: tests failed in ${failed[*]}"
 
-passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
+passed=$(awk '{ n += $1 } END { print n + 0 }' "$AYW_TALLY")
 # A test that skipped itself said ok and checked nothing: it is named here, and it is a failure unless
 # virtax-skips.txt allows it (a line: the test, a tab, why).
 self=0 bad=0
