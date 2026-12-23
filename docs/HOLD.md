@@ -73,7 +73,9 @@ A strict machine has no way out that the gate does not hold, except two. Its con
 
 Two calls stay open, because without them virtax cannot start or end the machine at all: `/virtax.init.Init/Begin` and `/virtax.init.Init/Stop`. They are answered by virtax's own first program in the machine, to the worker of the same server. Their answers do leave the machine before any save holds them. What can be read from them is that the machine has begun or has stopped; a machine that goes on from an older save may contradict that for a moment and begin again. The other calls of the worker into a machine (`Told`, `Root/Which`, `Root/Replace`) are refused; virtax starts the machine without them and logs a warning.
 
-**Not looked at yet:** connections that the machine itself opens over vsock to its server.
+The machine's vsock is no further way out. virtax's device opens connections only from the server's side, and those are the calls above. A connection that the machine itself asks for is answered with a reset (`virtax/worker/vmm/src/vm/virtio/vsock/connections.rs`, `receive`: a request for a connection that the host did not open); the one thing the server takes from such a request is the sign that the machine has come up. So no byte of a program in the machine leaves over vsock except in the answers of `Begin` and `Stop`.
+
+Each of the three refusals has a test that was red before it was there and is red again when it is taken out (`virtax/worker/vmm/tests/strict.rs`), and so has the setting written wrong.
 
 ## A take-over from a save is a step back
 

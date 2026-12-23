@@ -1536,6 +1536,26 @@ impl vmm_server::Vmm for Orders {
         &self,
         request: Request<Streaming<proto::CallRequest>>,
     ) -> Result<Response<Answers<proto::Characters>>, Status> {
+        let parent = request
+            .extensions()
+            .get::<virtax_program::telemetry::grpc::ExtractedContext>()
+            .map(|cx| cx.0.clone());
+        let mut said = request.into_inner();
+        // Only the calls about a strict machine's own start and end go into it, and that is said before
+        // anything else about the machine, so that the answer does not depend on what the machine does.
+        let first = if lock(&self.shared.gate).is_some() {
+            let first = said.message().await?.ok_or_else(|| {
+                Status::invalid_argument("a call names its method in its first message")
+            })?;
+            if !crate::hold::CALLS.contains(&first.method.as_str()) {
+                return Err(Status::failed_precondition(
+                    crate::hold::not_for_a_strict_machine(&format!("the call {}", first.method)),
+                ));
+            }
+            Some(first)
+        } else {
+            None
+        };
         let (run, channel) = self
             .blocking(|shared| {
                 let mut holding = lock(&shared.holding);
@@ -1559,25 +1579,12 @@ impl vmm_server::Vmm for Orders {
                 Ok((held.run, channel))
             })
             .await?;
-        let parent = request
-            .extensions()
-            .get::<virtax_program::telemetry::grpc::ExtractedContext>()
-            .map(|cx| cx.0.clone());
-        let called = if lock(&self.shared.gate).is_some() {
-            // Only the calls about the machine's own start and end go into a strict machine.
-            let mut said = request.into_inner();
-            let first = said.message().await?.ok_or_else(|| {
-                Status::invalid_argument("a call names its method in its first message")
-            })?;
-            if !crate::hold::CALLS.contains(&first.method.as_str()) {
-                return Err(Status::failed_precondition(
-                    crate::hold::not_for_a_strict_machine(&format!("the call {}", first.method)),
-                ));
+        let called = match first {
+            Some(first) => {
+                let said = tokio_stream::once(Ok(first)).chain(said);
+                crate::call::call_with_parent(channel, said, parent).await
             }
-            let said = tokio_stream::once(Ok(first)).chain(said);
-            crate::call::call_with_parent(channel, said, parent).await
-        } else {
-            crate::call::call_with_parent(channel, request.into_inner(), parent).await
+            None => crate::call::call_with_parent(channel, said, parent).await,
         };
         if let Err(status) = &called
             && broken(status)

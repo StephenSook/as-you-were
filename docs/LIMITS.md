@@ -9,5 +9,5 @@ In work. What this does not do, and what it costs.
 - Nothing opens the gate by itself yet, and no save is tied to it: it is opened by an order that names a place.
 - A monitor learns that its machines are strict from the setting `VIRTAX_STRICT_OWNER` in its environment, because virtax's worker does not pass a machine's recovery mode yet. The setting goes away when the worker does (`virtax/worker/vmm/src/hold.rs`, `STRICT_OWNER`).
 - After two take-overs in a row, a frame that still waited from the first owner is dropped and never sent (`docs/HOLD.md`, owner numbers). TCP sends it again by itself; a UDP datagram or a ping is lost.
-- A strict machine has no console, takes no call that runs a program in it (`vx exec`), and no file shared after its start (`docs/HOLD.md`). Connections that it opens itself over vsock to its server are not looked at yet.
+- A strict machine has no console, takes no call that runs a program in it (`vx exec`), and no file shared after its start (`docs/HOLD.md`). Connections that it opens itself over vsock are refused by virtax's own device, for every machine.
 - The answers of the two calls that start and end a strict machine leave it before a save holds them (`docs/HOLD.md`).
