@@ -10,6 +10,8 @@ echo "$out"
 [ "$rc" = 0 ] || { echo 'a secret was found, or gitleaks broke'; exit 1; }
 
 seen=$(grep -oE '[0-9]+ commits scanned' <<< "$out" | grep -oE '^[0-9]+' || echo 0)
-all=$(git rev-list --all --count)
-[ "$seen" -ge "$all" ] || { echo "gitleaks saw $seen of $all commits"; exit 1; }
-echo "secrets: $seen of $all commits"
+# It counts only commits with a line of text that it can read, so not a new file mode, a new name, a deleted file or a picture.
+text=$(git log --all -m --diff-filter=d --numstat --format='commit %H' |
+  awk '$1 == "commit" { commit = $2; next } $1 + $2 > 0 { print commit }' | sort -u | wc -l)
+[ "$text" -gt 0 ] && [ "$seen" -ge "$text" ] || { echo "gitleaks saw $seen of $text commits with text"; exit 1; }
+echo "secrets: $seen commits read, $(($(git rev-list --all --count) - text)) have no text"
