@@ -99,7 +99,7 @@ Message `Exit` of `kept.proto`, one for every processor of the machine, as the l
 | `reason` | `vcpu->run->exit_reason`, with the monitor's mark |
 | `port`, `write`, `place`, `size`, `count`, `data` | `run->io` with its data at `run->io.data_offset` when the reason without the mark is 2, `run->mmio` when it is 6; `count` is 1 for memory |
 | `part`, `parts` | `vcpu->mmio_cur_fragment` and `vcpu->mmio_nr_fragments`; 0 and 0 for a port |
-| `open` | `vcpu->arch.pio.count != 0` for a port, `vcpu->mmio_needed` for memory |
+| `open` | `vcpu->arch.pio.count != 0 \|\| vcpu->mmio_needed != 0`, whatever the reason |
 | `instruction` | the processor's `rip` |
 | `inside` | whether the processor was stopped inside the KVM_RUN call |
 
@@ -111,6 +111,21 @@ For any other reason the fields of the access stay empty. What is done then:
 |---|---|
 | a read that changed the device | the recorded answer is given, once |
 | a read that changed nothing, or was not begun | the processor makes it again |
-| a write to memory not carried out | the monitor makes it, once: the processor is past it |
-| a write that was carried out | nothing |
+| a write to memory, or a string of a port, not carried out | the monitor makes it, once: the processor is past it |
+| a write to a port not carried out | the processor makes it again: KVM left it on the instruction |
+| a write to a port that was carried out | the processor is moved past it, and the device sees nothing |
+| a write to memory, or a string of a port, that was carried out | nothing: the processor is past it |
 | anything that does not fit together | the comeback is refused, with the reason |
+
+Two places decide it, and they are opposite for the two kinds of write. How often an access was made, with the processor stopped exactly there (`tests/kept.rs`, `stopped_at`):
+
+| the monitor ends when | access | with the notes | without `Exit` | without the monitor's mark |
+|---|---|---|---|---|
+| KVM has given it the access | OUT, one | 1 | 1 | 1 |
+| | write to memory, OUT of a string | 1 | 0 | 1 |
+| | IN | 1 | 1 | 1 |
+| it has made the access, and KVM has not gone on | OUT, one | 1 | 2 | 2 |
+| | write to memory, OUT of a string | 1 | 1 | 2 |
+| | IN of a byte that is gone then | 1 | 0 | 0 |
+
+So the monitor's mark and numbers say whether the effect has happened, and only the saved registers with `open` say whether the processor has moved on. Neither is enough alone.

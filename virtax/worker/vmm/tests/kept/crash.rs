@@ -1,11 +1,13 @@
 //! Ends a vmm as a panic of the host ends it: all its threads stop where
 //! they are, at any instruction, and nothing of it runs again. What a second
 //! kernel finds of its processors is read from KVM first, by calls that one
-//! of the stopped threads is made to make: KVM answers no other process.
+//! of the stopped threads is made to make (KVM answers no other process), and
+//! from KVM's own memory (`open.bt`). No processor is entered for it.
 
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::os::unix::fs::FileExt;
+use std::process::Command;
 
 use kvm_bindings::{
     KVM_EXIT_IO, KVM_EXIT_MMIO, kvm_clock_data, kvm_cpuid_entry2, kvm_debugregs, kvm_irqchip,
@@ -18,8 +20,7 @@ use virtax_vmm::proto::saved;
 use zerocopy::IntoBytes;
 
 const SCRATCH: usize = 1 << 20;
-const KVMIO: u64 = 0xae;
-const RUN: u64 = (KVMIO << 8) | 0x80;
+pub const KVMIO: u64 = 0xae;
 
 /// The number of an ioctl that reads (2), writes (1) or does both (3) `size`
 /// bytes.
@@ -44,7 +45,92 @@ pub struct Frozen {
     scratch: u64,
 }
 
-fn traced(request: libc::c_uint, thread: libc::pid_t, address: usize, data: usize) {
+/// What a processor's kvm_run says of how it left KVM last.
+pub fn named(page: &[u8]) -> Exit {
+    // SAFETY: a kvm_run is plain numbers, and the page is larger.
+    let run: kvm_run = unsafe { std::ptr::read_unaligned(page.as_ptr().cast()) };
+    let mut exit = Exit {
+        reason: run.exit_reason,
+        ..Default::default()
+    };
+    // SAFETY: each field is the one KVM fills for the reason.
+    unsafe {
+        match run.exit_reason & !BEGUN {
+            KVM_EXIT_IO => {
+                let io = run.__bindgen_anon_1.io;
+                exit.port = true;
+                exit.write = u32::from(io.direction) == kvm_bindings::KVM_EXIT_IO_OUT;
+                exit.place = io.port.into();
+                exit.size = io.size.into();
+                exit.count = io.count;
+                if exit.write {
+                    let length = (exit.size * exit.count) as usize;
+                    let at = usize::try_from(io.data_offset).unwrap();
+                    exit.data = page[at..][..length].to_vec();
+                }
+            }
+            KVM_EXIT_MMIO => {
+                let mmio = run.__bindgen_anon_1.mmio;
+                exit.write = mmio.is_write != 0;
+                exit.place = mmio.phys_addr;
+                exit.size = mmio.len;
+                exit.count = 1;
+                if exit.write {
+                    exit.data = mmio.data[..mmio.len as usize].to_vec();
+                }
+            }
+            _ => {}
+        }
+    }
+    exit
+}
+
+/// What KVM holds of each processor, by its number: how many elements of a
+/// port's access wait, whether one to memory does, its fragment of how many,
+/// and whether the processor is inside KVM_RUN.
+fn held(process: libc::pid_t) -> BTreeMap<u32, [u32; 5]> {
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kept/open.bt");
+    let said = Command::new("bpftrace")
+        .args([script, &process.to_string()])
+        .output()
+        .expect("bpftrace runs");
+    let text = String::from_utf8_lossy(&said.stdout);
+    let held: BTreeMap<_, _> = text
+        .lines()
+        .filter_map(|line| {
+            let numbers: Result<Vec<u32>, _> = line.split(' ').map(str::parse).collect();
+            let [id, held @ ..] = <[u32; 6]>::try_from(numbers.ok()?).ok()?;
+            Some((id, held))
+        })
+        .collect();
+    let why = String::from_utf8_lossy(&said.stderr);
+    assert!(!held.is_empty(), "bpftrace says {text} and {why}");
+    held
+}
+
+/// Where the process has the kvm_run of its processor `id`.
+pub fn page_of(process: libc::pid_t, id: u32) -> u64 {
+    let maps = std::fs::read_to_string(format!("/proc/{process}/maps")).unwrap();
+    let name = format!("anon_inode:kvm-vcpu:{id}");
+    let line = maps.lines().find(|line| line.ends_with(&name)).unwrap();
+    u64::from_str_radix(line.split('-').next().unwrap(), 16).unwrap()
+}
+
+pub fn read(memory: &File, at: u64, length: usize) -> Vec<u8> {
+    let mut bytes = vec![0; length];
+    memory.read_exact_at(&mut bytes, at).unwrap();
+    bytes
+}
+
+pub fn registers_of(thread: libc::pid_t) -> libc::user_regs_struct {
+    // SAFETY: a user_regs_struct is plain numbers.
+    let mut registers: libc::user_regs_struct = unsafe { std::mem::zeroed() };
+    let into = (&raw mut registers).addr();
+    traced(libc::PTRACE_GETREGS, thread, 0, into);
+    registers
+}
+
+pub fn traced(request: libc::c_uint, thread: libc::pid_t, address: usize, data: usize) {
     // SAFETY: the requests used here take plain numbers or a pointer that the caller holds.
     let done = unsafe { libc::ptrace(request, thread, address, data) };
     assert_eq!(
@@ -55,7 +141,7 @@ fn traced(request: libc::c_uint, thread: libc::pid_t, address: usize, data: usiz
     );
 }
 
-fn waited(thread: libc::pid_t) -> libc::c_int {
+pub fn waited(thread: libc::pid_t) -> libc::c_int {
     let mut status = 0;
     // SAFETY: `status` is a valid place for the answer.
     let of = unsafe { libc::waitpid(thread, &raw mut status, libc::__WALL) };
@@ -67,7 +153,7 @@ fn waited(thread: libc::pid_t) -> libc::c_int {
     status
 }
 
-fn threads(process: libc::pid_t) -> Vec<libc::pid_t> {
+pub fn threads(process: libc::pid_t) -> Vec<libc::pid_t> {
     std::fs::read_dir(format!("/proc/{process}/task"))
         .expect("the vmm runs")
         .map(|entry| {
@@ -85,8 +171,11 @@ fn threads(process: libc::pid_t) -> Vec<libc::pid_t> {
 impl Frozen {
     /// Stops every thread of the vmm where it is.
     pub fn new(process: u32) -> Self {
-        let process = libc::pid_t::try_from(process).unwrap();
-        let mut stopped = Vec::new();
+        Self::with(libc::pid_t::try_from(process).unwrap(), Vec::new())
+    }
+
+    /// The same, where some of them are `stopped` already.
+    pub fn with(process: libc::pid_t, mut stopped: Vec<libc::pid_t>) -> Self {
         loop {
             let new: Vec<_> = threads(process)
                 .into_iter()
@@ -109,10 +198,9 @@ impl Frozen {
             .write(true)
             .open(format!("/proc/{process}/mem"))
             .unwrap();
-        let hand = stopped[0];
-        // SAFETY: a user_regs_struct is plain numbers.
-        let mut registers: libc::user_regs_struct = unsafe { std::mem::zeroed() };
-        traced(libc::PTRACE_GETREGS, hand, 0, (&raw mut registers).addr());
+        // The process's own first thread runs no processor.
+        let hand = process;
+        let mut registers = registers_of(hand);
         registers.rip = syscall_in(process, &memory);
         let mut frozen = Self {
             process,
@@ -165,13 +253,7 @@ impl Frozen {
                 break;
             }
         }
-        traced(
-            libc::PTRACE_GETREGS,
-            self.hand,
-            0,
-            (&raw mut registers).addr(),
-        );
-        registers.rax.cast_signed()
+        registers_of(self.hand).rax.cast_signed()
     }
 
     fn ioctl(&self, of: u64, number: u64, argument: u64) -> i64 {
@@ -199,9 +281,22 @@ impl Frozen {
     }
 
     fn read(&self, at: u64, length: usize) -> Vec<u8> {
-        let mut bytes = vec![0; length];
-        self.memory.read_exact_at(&mut bytes, at).unwrap();
-        bytes
+        read(&self.memory, at, length)
+    }
+
+    /// How the processor left KVM last, and whether KVM still waits.
+    fn exit(&self, id: u32, registers: &[u8], held: [u32; 5]) -> Exit {
+        let [port, memory, part, parts, inside] = held;
+        let mut exit = named(&self.read(page_of(self.process, id), 0x2000));
+        exit.processor = id;
+        let at = std::mem::offset_of!(kvm_regs, rip);
+        exit.instruction = u64::from_le_bytes(registers[at..at + 8].try_into().unwrap());
+        exit.open = port != 0 || memory != 0;
+        exit.inside = inside != 0;
+        if exit.reason & !BEGUN == KVM_EXIT_MMIO {
+            (exit.part, exit.parts) = (part, parts);
+        }
+        exit
     }
 
     fn msrs(&self, vcpu: u64, indices: &[u32]) -> Vec<saved::Msr> {
@@ -257,69 +352,6 @@ impl Frozen {
         }
     }
 
-    /// How the processor left KVM last. Whether KVM still waits for its
-    /// access is seen by letting it go on with it, without a step further:
-    /// its registers are read before.
-    fn exit(&self, id: u32, vcpu: u64, page: u64, registers: &[u8]) -> Exit {
-        let bytes = self.read(page, 0x2000);
-        // SAFETY: a kvm_run is plain numbers, and the page is larger.
-        let run: kvm_run = unsafe { std::ptr::read_unaligned(bytes.as_ptr().cast()) };
-        let instruction = |registers: &[u8]| {
-            let at = std::mem::offset_of!(kvm_regs, rip);
-            u64::from_le_bytes(registers[at..at + 8].try_into().unwrap())
-        };
-        let mut exit = Exit {
-            processor: id,
-            reason: run.exit_reason,
-            instruction: instruction(registers),
-            ..Default::default()
-        };
-        // SAFETY: each field is the one KVM fills for the reason.
-        unsafe {
-            match run.exit_reason & !BEGUN {
-                KVM_EXIT_IO => {
-                    let io = run.__bindgen_anon_1.io;
-                    exit.port = true;
-                    exit.write = u32::from(io.direction) == kvm_bindings::KVM_EXIT_IO_OUT;
-                    exit.place = io.port.into();
-                    exit.size = io.size.into();
-                    exit.count = io.count;
-                    if exit.write {
-                        let length = (exit.size * exit.count) as usize;
-                        exit.data =
-                            bytes[usize::try_from(io.data_offset).unwrap()..][..length].to_vec();
-                    }
-                }
-                KVM_EXIT_MMIO => {
-                    let mmio = run.__bindgen_anon_1.mmio;
-                    exit.write = mmio.is_write != 0;
-                    exit.place = mmio.phys_addr;
-                    exit.size = mmio.len;
-                    exit.count = 1;
-                    if exit.write {
-                        exit.data = mmio.data[..mmio.len as usize].to_vec();
-                    }
-                    exit.open = exit.write;
-                }
-                _ => return exit,
-            }
-        }
-        self.memory
-            .write_all_at(
-                &[1],
-                page + std::mem::offset_of!(kvm_run, immediate_exit) as u64,
-            )
-            .unwrap();
-        let entered = self.ioctl(vcpu, RUN, 0);
-        assert_eq!(entered, -i64::from(libc::EINTR), "KVM leaves at once");
-        // A read by a string instruction leaves the processor on it, with
-        // its counts moved on.
-        if self.get::<kvm_regs>(vcpu, 0x81) != registers {
-            exit.open = true;
-        }
-        exit
-    }
-
     /// Reads what KVM has of the machine, and ends the vmm.
     pub fn end(self, msrs: &[u32]) -> Left {
         let mut vm = None;
@@ -338,12 +370,6 @@ impl Frozen {
             }
         }
         let vm = vm.expect("the vmm has a machine");
-        let maps = std::fs::read_to_string(format!("/proc/{}/maps", self.process)).unwrap();
-        let page = |id: u32| {
-            let name = format!("anon_inode:kvm-vcpu:{id}");
-            let line = maps.lines().find(|line| line.ends_with(&name)).unwrap();
-            u64::from_str_radix(line.split('-').next().unwrap(), 16).unwrap()
-        };
         let chips = saved::Chips {
             clock: self.get::<kvm_clock_data>(vm, 0x7c),
             irqchips: (0u32..3)
@@ -358,10 +384,11 @@ impl Frozen {
             .values()
             .map(|vcpu| self.processor(*vcpu, msrs))
             .collect();
+        let held = held(self.process);
         let exits = vcpus
-            .iter()
+            .keys()
             .zip(&processors)
-            .map(|((id, vcpu), processor)| self.exit(*id, *vcpu, page(*id), &processor.regs))
+            .map(|(id, processor)| self.exit(*id, &processor.regs, held[id]))
             .collect();
         // SAFETY: the vmm is this test's own child.
         unsafe { libc::kill(self.process, libc::SIGKILL) };
