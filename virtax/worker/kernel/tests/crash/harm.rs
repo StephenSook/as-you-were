@@ -7,9 +7,10 @@ use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
 
 use virtax_host_module::{Control, PAGE, RegionName};
+use virtax_machine::HostFile;
 
 use crate::cases::{Case, agrees, control, load, load_with, state, status, unload};
-use crate::machine::{Machine, handed_in, layer};
+use crate::machine::{Machine, bytes, handed_in, layer};
 
 const PAGES: u64 = 32;
 const BASE: u64 = 16;
@@ -122,6 +123,12 @@ pub(crate) fn cases() -> Vec<Case> {
             || Kept::open().note(3, |_| 0),
             lost_and_crashed_again,
         ),
+        Case {
+            name: "layer-of-a-file",
+            made: over_a_file,
+            before: || {},
+            found: over_a_file_found,
+        },
         case(
             "layer-damaged",
             || Kept::open().damage_layer(FIRST[0]),
@@ -186,6 +193,40 @@ fn lost_and_crashed_again() -> String {
         "one machine, {} refused again, and nothing of those left",
         told.len()
     )
+}
+
+/// A machine over a layer that comes from a file, of which one page was read.
+fn over_a_file() -> Box<dyn Any> {
+    let control = control();
+    let file: Vec<u8> = (0..BASE)
+        .flat_map(|index| bytes("filed", index, 1))
+        .collect();
+    std::fs::write("/filed", file).expect("the file is written");
+    let path = HostFile::from(std::path::PathBuf::from("/filed"));
+    control
+        .import(&layer("filed"), &path)
+        .expect("the module answers")
+        .expect("the layer is there");
+    let first = Machine::made(&control, "first", PAGES, &[layer("filed")]);
+    first.holds(3, "filed", 1);
+    first.write(FIRST[0], "first", 1);
+    let alone = Machine::made(&control, "alone", PAGES, &[]);
+    alone.write(ALONE, "alone", 1);
+    Box::new((first, alone))
+}
+
+fn over_a_file_found() -> String {
+    let control = &control();
+    assert_eq!(
+        told_of_refused(control),
+        ["region-1 first-own first NoFile"]
+    );
+    let alone = Machine::found(control, "alone", "alone-own", PAGES);
+    alone.holds(ALONE, "alone", 1);
+    assert_eq!((status(control).layers, status(control).regions), (1, 1));
+    alone.gone(control);
+    agrees();
+    "the machine over a file's layer refused, and the other one whole".to_owned()
 }
 
 fn told_of_refused(control: &Control) -> Vec<String> {

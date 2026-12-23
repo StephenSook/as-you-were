@@ -580,6 +580,7 @@ impl Control {
                         abi::LOST_PAGE => RefusedFor::LostPage,
                         abi::DAMAGED => RefusedFor::Damaged,
                         abi::NO_LAYER => RefusedFor::NoLayer,
+                        abi::NO_FILE => RefusedFor::NoFile,
                         other => return Err(unknown(other)),
                     },
                 });
@@ -610,6 +611,8 @@ pub enum RefusedFor {
     Damaged,
     /// One of its layers is not there.
     NoLayer,
+    /// One of its layers comes from a file, whose pages are not all in memory.
+    NoFile,
 }
 
 /// The kept region: whether there is one, its bytes, those of the pages it

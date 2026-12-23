@@ -206,6 +206,8 @@ pub const Why = enum(u32) {
     damaged = 2,
     /// One of its layers is not there.
     no_layer = 3,
+    /// One of its layers comes from a file, whose pages are not all in memory.
+    no_file = 4,
     _,
 };
 

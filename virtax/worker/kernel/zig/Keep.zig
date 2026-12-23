@@ -86,6 +86,10 @@ const Finding = struct {
                 finding.why[number] = .lost_page;
                 continue;
             }
+            if (found.origin == @backingInt(Layer.Origin.file)) {
+                finding.why[number] = .no_file;
+                continue;
+            }
             const is: abi.Is = if (found.provided != 0) .provided else if (found.slot.state == .tied) .own else .shared;
             const layer = Layer.make(found.name, is, @fromBackingInt(@intCast(found.origin)), found.pages, number) orelse {
                 table.put(table.layers, number);
@@ -238,7 +242,7 @@ const Finding = struct {
             }
             switch (finding.why[number]) {
                 .damaged => table.wipe(table.layers, number),
-                .lost_page => table.put(table.layers, number),
+                .lost_page, .no_file => table.put(table.layers, number),
                 else => {},
             }
         }

@@ -257,6 +257,7 @@ pub struct Refused {
 pub const LOST_PAGE: u32 = 1;
 pub const DAMAGED: u32 = 2;
 pub const NO_LAYER: u32 = 3;
+pub const NO_FILE: u32 = 4;
 
 #[repr(C)]
 pub struct Take {
