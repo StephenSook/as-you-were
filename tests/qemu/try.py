@@ -14,6 +14,7 @@ invalid. The scripts under it take more options: tests/qemu/server.sh, tests/rou
 import datetime
 import errno
 import fcntl
+import ipaddress
 import json
 import os
 import pathlib
@@ -22,6 +23,7 @@ import re
 import shlex
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -111,6 +113,23 @@ def own_folder(folder):
         stop(f"{folder} is open to others: look at what lies in it, then chmod 700 it")
 
 
+def made_up(ask=lambda: socket.gethostbyname("github.com")):
+    """Whether names are answered with addresses out of the range that ./try takes. A VPN or proxy does that for programs that
+    it wants to catch, and no address and no route of this computer has to show it."""
+    said = []
+
+    def look():
+        try:
+            said.append(ask())
+        except OSError:
+            pass  # no internet: then nothing is made up either
+
+    looking = threading.Thread(target=look, daemon=True)
+    looking.start()
+    looking.join(3)
+    return bool(said) and ipaddress.ip_address(said[0]) in free.FOR_TESTS
+
+
 def alias(interface):
     try:
         return pathlib.Path(f"/sys/class/net/{interface}/ifalias").read_text().strip()
@@ -125,6 +144,7 @@ class Server:
         self.network = str(network)
         self.name = f"{BRIDGE}{network}-1"
         self.folder = STATE / self.name
+        self.sign = STATE / f"{self.name}.try"  # it was made by ./try, and not by hand with server.sh
         self.environment = {**os.environ, "AYW_RANGE": RANGE, "AYW_NET": self.network}
         self.lock = None
 
@@ -133,8 +153,8 @@ class Server:
         """Those that are here already."""
         if "AYW_NET" in os.environ:
             return [Server(os.environ["AYW_NET"])]
-        found = STATE.glob(f"{BRIDGE}[0-9]*-1") if STATE.is_dir() else []
-        return [Server(x.name[len(BRIDGE):-2]) for x in sorted(found) if x.is_dir()]
+        found = STATE.glob(f"{BRIDGE}[0-9]*-1.try") if STATE.is_dir() else []
+        return [Server(x.name[len(BRIDGE):-len("-1.try")]) for x in sorted(found)]
 
     @staticmethod
     def pick():
@@ -142,14 +162,20 @@ class Server:
         made = Server.made()
         if "AYW_NET" in os.environ or not shutil.which("ip"):
             return made[0] if made else Server(88)
-        ways = free.ways()
+        other = "Start it with others: AYW_RANGE=192.168 ./try" if RANGE == "198.18" else "Name a free number: AYW_NET=<n> ./try"
+        if RANGE == "198.18" and made_up():
+            stop(f"a VPN or proxy on this computer answers names with addresses in {free.FOR_TESTS}, where ./try wants to have its server. {other}")
+        ways, who = free.ways(), "other servers have them all"
         for server in [*made, *map(Server, (*range(88, 256), *range(88)))]:
             bridge = f"{BRIDGE}{server.network}"
             if alias(bridge) not in (None, MARK) or alias(server.name) not in (None, f"{MARK} {server.folder}"):
                 continue
-            if not free.taken(f"{RANGE}.{server.network}.0/24", ways, bridge if alias(bridge) else ""):
+            if server.folder.exists() and not server.sign.exists():
+                continue  # somebody's own, made with server.sh
+            who = free.taken(f"{RANGE}.{server.network}.0/24", ways, bridge if alias(bridge) else "")
+            if not who:
                 return server
-        stop(f"this computer has a use for all addresses {RANGE}.0.0/16 already: take others with AYW_RANGE and AYW_NET, see tests/qemu/server.sh")
+        stop(f"no addresses in {RANGE}.0.0/16 are free on this computer ({who}). {other}")
 
     def take(self):
         """Nobody else can use it until this program ends, see session in server.sh."""
@@ -164,6 +190,7 @@ class Server:
         self.lock.truncate(0)
         self.lock.write(f"./try, process {os.getpid()}, since {datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} UTC")
         self.lock.flush()
+        self.sign.touch()
         self.environment["AYW_SESSION"] = str(self.folder)
 
     def run(self, *words):
@@ -469,11 +496,13 @@ def forget():
     worst = 0
     for server in Server.made():
         server.take()
-        worst = max(worst, server.run("forget", "1").returncode)
+        code = server.run("forget", "1").returncode
         if server.left():
             print(f"Still there: {', '.join(server.left())}")
-            worst = max(worst, 1)
-        elif not worst:
+            code = code or 1
+        worst = max(worst, code)
+        if not code:
+            server.sign.unlink(missing_ok=True)
             print(f"{server.name} and its disk are gone. What it was made from is still in {CACHE}.")
     return worst
 
