@@ -85,6 +85,9 @@ check 'the kept disk is mounted by its id' "/keep ext4 $id" "$(on 'findmnt -no T
 check 'every write goes to it at once' 'dax=always sync' \
   "$(on 'findmnt -no OPTIONS /keep' | tr , '\n' | grep -xE 'dax=always|sync' | sort | xargs)"
 check 'no service failed' 0 "$(on 'systemctl --failed --no-legend' | wc -l)"
+# systemd leaves out one part of a circle, and not always the same one. So the circle counts, not what was left out.
+check 'no unit waits for itself in a circle' '0 1' \
+  "$(on 'sudo journalctl -b -o cat | grep -c "ordering cycle"; sudo journalctl -b -o cat | grep -c "Finished raise-keep"' | xargs)"
 on 'echo here | sudo tee /keep/mark > /dev/null'
 two=$(state)
 out=$(install '--region 1 --keep 1 --second 512'); rc=$?

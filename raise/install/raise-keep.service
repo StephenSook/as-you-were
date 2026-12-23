@@ -1,7 +1,12 @@
 [Unit]
 Description=The kept disk has its file system
+# A mount comes before local-fs.target, and a usual service after it: with the usual order this would wait for itself.
+DefaultDependencies=no
 Wants=systemd-udev-settle.service
-After=systemd-udev-settle.service
+After=systemd-udev-settle.service systemd-remount-fs.service
+RequiresMountsFor=/usr /var
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Service]
 Type=oneshot
