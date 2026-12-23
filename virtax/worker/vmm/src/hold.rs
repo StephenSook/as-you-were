@@ -52,7 +52,74 @@ pub struct Lane {
     open_to: AtomicU64,
     lost: AtomicU64,
     looks: AtomicU64,
+    skip: AtomicU64,
+    began: AtomicU64,
+    skipped: AtomicU64,
     wake: EventFd,
+}
+
+/// One transmit queue at the gate, as a state of the machine holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Stood {
+    /// The place of the next frame to leave.
+    pub next: u64,
+    /// Frames below this place were made before the owner before.
+    pub skip: u64,
+    /// The place at which the owner of the state began.
+    pub began: u64,
+    /// The place up to which frames waited when the state was taken.
+    pub end: u64,
+}
+
+/// The gate of one net, as a state of the machine holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Kept {
+    pub owner: u64,
+    pub before: u64,
+    pub queues: Vec<Stood>,
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotTaken {
+    #[error(
+        "the state was saved under owner {saved}, above this gate's owner {gate}: a newer owner has the machine"
+    )]
+    NewerOwner { saved: u64, gate: u64 },
+}
+
+impl Kept {
+    /// The state as `owner` goes on from it.
+    ///
+    /// The owner that saved it goes on as it was. Another one takes the
+    /// machine over, and then the rule holds that keeps a frame without an
+    /// identity of its own from leaving more than twice: a new owner sends
+    /// again only what was made under the owner it took the machine from.
+    /// What waits and is older than that was perhaps sent by that owner
+    /// already, and no state says so: the new owner takes it from the ring
+    /// and does not send it.
+    pub fn taken_by(self, owner: u64) -> Result<Self, NotTaken> {
+        match self.owner.cmp(&owner) {
+            std::cmp::Ordering::Equal => Ok(self),
+            std::cmp::Ordering::Greater => Err(NotTaken::NewerOwner {
+                saved: self.owner,
+                gate: owner,
+            }),
+            std::cmp::Ordering::Less => Ok(Self {
+                owner,
+                before: self.owner,
+                queues: self
+                    .queues
+                    .into_iter()
+                    .map(|queue| Stood {
+                        next: queue.next,
+                        skip: queue.began,
+                        began: queue.end,
+                        end: queue.end,
+                    })
+                    .collect(),
+            }),
+        }
+    }
 }
 
 impl Lane {
@@ -123,6 +190,43 @@ impl Lane {
         self.lost.fetch_add(1, Ordering::AcqRel);
     }
 
+    /// Whether the frame at `place` is sent when it is taken from the ring:
+    /// not one that was made before the owner before (see [`Kept::taken_by`]).
+    pub fn sends(&self, place: u64) -> bool {
+        place >= self.skip.load(Ordering::Acquire)
+    }
+
+    /// A frame was taken from the ring and not sent again.
+    pub fn skip(&self) {
+        self.skipped.fetch_add(1, Ordering::AcqRel);
+    }
+
+    pub fn skipped(&self) -> u64 {
+        self.skipped.load(Ordering::Acquire)
+    }
+
+    pub fn began(&self) -> u64 {
+        self.began.load(Ordering::Acquire)
+    }
+
+    fn stood(&self) -> Stood {
+        Stood {
+            next: self.next(),
+            skip: self.skip.load(Ordering::Acquire),
+            began: self.began(),
+            end: self.waiting_to(),
+        }
+    }
+
+    /// Goes on from a state: nothing of it may leave until the gate is opened.
+    fn go_on_from(&self, stood: Stood) {
+        self.next.store(stood.next, Ordering::Release);
+        self.skip.store(stood.skip, Ordering::Release);
+        self.began.store(stood.began, Ordering::Release);
+        self.waiting_to.store(stood.end, Ordering::Release);
+        self.open_to.store(stood.next, Ordering::Release);
+    }
+
     /// What wakes the queue's thread when the gate opens further.
     pub fn wake(&self) -> RawFd {
         self.wake.as_raw_fd()
@@ -160,9 +264,20 @@ pub fn owner_from(value: &std::ffi::OsStr) -> Result<u64, String> {
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum GoOn {
+    #[error(transparent)]
+    NotTaken(#[from] NotTaken),
+    #[error("the state has more transmit queues than a net can have")]
+    TooManyQueues,
+    #[error("a transmit queue cannot be watched: {0}")]
+    NoLane(std::io::Error),
+}
+
 /// The gate of one machine. Closed when it is made.
 pub struct Gate {
     owner: u64,
+    before: AtomicU64,
     lanes: Mutex<Vec<Arc<Lane>>>,
 }
 
@@ -170,12 +285,50 @@ impl Gate {
     pub fn closed(owner: u64) -> Arc<Self> {
         Arc::new(Self {
             owner,
+            before: AtomicU64::new(0),
             lanes: Mutex::default(),
         })
     }
 
     pub fn owner(&self) -> u64 {
         self.owner
+    }
+
+    /// The owner this one took the machine from; 0 when there was none.
+    pub fn before(&self) -> u64 {
+        self.before.load(Ordering::Acquire)
+    }
+
+    /// How the transmit queues of `net` stand, for a state of the machine.
+    /// Asked when the queues' threads have ended, as around a save: then the
+    /// places are those of that instant.
+    pub fn kept(&self, net: &str) -> Kept {
+        let mut lanes: Vec<Arc<Lane>> = self
+            .lanes()
+            .into_iter()
+            .filter(|lane| lane.net == net)
+            .collect();
+        lanes.sort_by_key(|lane| lane.queue);
+        Kept {
+            owner: self.owner,
+            before: self.before(),
+            queues: lanes.iter().map(|lane| lane.stood()).collect(),
+        }
+    }
+
+    /// Goes on from a state of the machine with the net `net`: as its own
+    /// owner, or as the one that takes the machine over ([`Kept::taken_by`]).
+    /// A state of a newer owner is refused.
+    pub fn go_on_from(&self, net: &str, kept: Kept) -> Result<(), GoOn> {
+        let kept = kept.taken_by(self.owner)?;
+        self.before.store(kept.before, Ordering::Release);
+        for (queue, stood) in kept.queues.into_iter().enumerate() {
+            let queue = u16::try_from(queue).map_err(|_| GoOn::TooManyQueues)?;
+            self.lane(net, queue)
+                .map_err(GoOn::NoLane)?
+                .go_on_from(stood);
+        }
+        Ok(())
     }
 
     /// The lane of one transmit queue. It is made at the first asking and
@@ -198,6 +351,9 @@ impl Gate {
             open_to: AtomicU64::new(0),
             lost: AtomicU64::new(0),
             looks: AtomicU64::new(0),
+            skip: AtomicU64::new(0),
+            began: AtomicU64::new(0),
+            skipped: AtomicU64::new(0),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
         lanes.push(lane.clone());
@@ -293,6 +449,126 @@ mod tests {
             let refused = owner_from(OsStr::new(wrong)).expect_err("refused");
             assert!(refused.contains(STRICT_OWNER), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_new_owner_sends_again_only_what_was_made_under_the_owner_before() {
+        // Owner 1 made six frames; the frame at place 5 waits when its state is taken.
+        let first = Kept {
+            owner: 1,
+            before: 0,
+            queues: vec![Stood {
+                next: 5,
+                skip: 0,
+                began: 0,
+                end: 6,
+            }],
+        };
+        assert_eq!(
+            first.clone().taken_by(1),
+            Ok(first.clone()),
+            "its own owner goes on as it was"
+        );
+        let second = first.clone().taken_by(2).expect("owner 2 takes it over");
+        assert_eq!(
+            second,
+            Kept {
+                owner: 2,
+                before: 1,
+                queues: vec![Stood {
+                    next: 5,
+                    skip: 0,
+                    began: 6,
+                    end: 6
+                }]
+            },
+            "what waited was made under owner 1: owner 2 may send it"
+        );
+        let third = second.clone().taken_by(3).expect("owner 3 takes it over");
+        assert_eq!(
+            third.queues,
+            vec![Stood {
+                next: 5,
+                skip: 6,
+                began: 6,
+                end: 6
+            }],
+            "owner 2 has perhaps sent it: owner 3 does not send it a third time"
+        );
+        assert_eq!(
+            third.taken_by(2),
+            Err(NotTaken::NewerOwner { saved: 3, gate: 2 }),
+            "an older owner does not go on from a newer owner's state"
+        );
+    }
+
+    #[test]
+    fn a_gate_goes_on_from_a_state_closed_and_refuses_a_newer_owner_s() {
+        let saved = Kept {
+            owner: 4,
+            before: 2,
+            queues: vec![Stood {
+                next: 9,
+                skip: 3,
+                began: 7,
+                end: 12,
+            }],
+        };
+        let own = Gate::closed(4);
+        own.go_on_from("eth0", saved.clone())
+            .expect("its own state");
+        let lane = own.lane("eth0", 0).expect("the lane");
+        assert_eq!((lane.next(), lane.waiting_to(), lane.open_to()), (9, 12, 9));
+        assert_eq!(
+            lane.may_send(),
+            None,
+            "nothing leaves before the gate is opened"
+        );
+        assert_eq!(
+            own.kept("eth0"),
+            saved,
+            "what it keeps is what it went on from"
+        );
+        assert_eq!(own.before(), 2);
+
+        let older = Gate::closed(3);
+        assert!(matches!(
+            older.go_on_from("eth0", saved),
+            Err(GoOn::NotTaken(NotTaken::NewerOwner { saved: 4, gate: 3 }))
+        ));
+    }
+
+    #[test]
+    fn an_opening_of_the_owner_before_that_arrives_late_is_refused_by_its_number() {
+        // Owner 1 saved with three frames waiting, and its word "open to place 3" is still on its way.
+        let saved = Kept {
+            owner: 1,
+            before: 0,
+            queues: vec![Stood {
+                next: 0,
+                skip: 0,
+                began: 0,
+                end: 3,
+            }],
+        };
+        // Owner 2 has the machine now. The late word of owner 1 reaches its gate.
+        let gate = Gate::closed(2);
+        gate.go_on_from("eth0", saved).expect("taken over");
+        let lane = gate.lane("eth0", 0).expect("the lane");
+        assert_eq!(
+            gate.open(1, "eth0", 0, 3),
+            Err(Unopened::NotTheOwner { has: 2, asked: 1 }),
+            "refused by number, whatever place it names"
+        );
+        assert_eq!(lane.may_send(), None, "and nothing leaves on it");
+        assert_eq!(
+            gate.open(1, "eth0", 0, 1),
+            Err(Unopened::NotTheOwner { has: 2, asked: 1 }),
+            "also for a place the new owner has passed"
+        );
+        gate.open(2, "eth0", 0, 3)
+            .expect("the owner's own word opens it");
+        assert_eq!(lane.may_send(), Some(0));
     }
 
     #[test]

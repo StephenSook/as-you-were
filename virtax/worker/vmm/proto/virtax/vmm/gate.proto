@@ -39,6 +39,8 @@ message LookRequest {}
 message Standing {
   uint64 owner = 1;
   repeated Lane lanes = 2;
+  // The owner this one took the machine from; 0 when there was none.
+  uint64 before = 3;
 }
 
 // One transmit queue. A place counts the frames of this queue since the
@@ -56,4 +58,10 @@ message Lane {
   uint64 open_to = 5;
   // Frames the tap did not take: gone, as on a wire.
   uint64 lost = 6;
+  // The place at which this owner began: waiting frames below it were made
+  // under the owner before.
+  uint64 began = 7;
+  // Frames that were made before the owner before and were therefore taken
+  // from the ring without being sent again.
+  uint64 skipped = 8;
 }

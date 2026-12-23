@@ -347,3 +347,71 @@ fn a_frame_the_way_does_not_take_is_counted_lost_and_the_next_one_follows() {
     );
     assert_eq!(used(&mock), 2);
 }
+
+#[test]
+fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_time() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, b"ping")], 0)
+        .expect("a frame");
+    let stop = Stop::new().expect("a stop");
+
+    // Owner 1 made the frame. It waits when the state is taken.
+    let first = Gate::closed(1);
+    let lane = first.lane("eth0", 0).expect("a lane");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &Seen::default(),
+        &mut Vec::new(),
+    );
+    let state = first.kept("eth0");
+    assert_eq!((state.queues[0].next, state.queues[0].end), (0, 1));
+
+    // Owner 2 takes the machine from that state and may send the frame: perhaps a second time.
+    let second = Gate::closed(2);
+    second.go_on_from("eth0", state.clone()).expect("taken");
+    let lane = second.lane("eth0", 0).expect("a lane");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let way = Seen::default();
+    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    assert_eq!(
+        way.places(),
+        Vec::<u64>::new(),
+        "its gate is closed until it is opened"
+    );
+    second.open(2, "eth0", 0, 1).expect("opened");
+    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    assert_eq!(
+        way.places(),
+        vec![0],
+        "the owner after the one that made it sends it"
+    );
+    assert_eq!(
+        way.0.lock().expect("unpoisoned")[0].0,
+        2,
+        "under its own number"
+    );
+
+    // Owner 2 ends before any state says that the frame left. Owner 3 takes the machine from what owner 2
+    // went on from: the frame still waits there, and it is taken from the ring without being sent.
+    let accepted = state.taken_by(2).expect("what owner 2 went on from");
+    let third = Gate::closed(3);
+    third.go_on_from("eth0", accepted).expect("taken");
+    let lane = third.lane("eth0", 0).expect("a lane");
+    memory
+        .write_obj(0u16, GuestAddress(mock.used_addr().0 + 2))
+        .expect("the used ring as the state had it");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let way = Seen::default();
+    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    third.open(3, "eth0", 0, 1).expect("opened");
+    let took = pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    assert!(took, "the frame is taken from the ring");
+    assert_eq!(way.places(), Vec::<u64>::new(), "and not sent a third time");
+    assert_eq!((lane.next(), lane.skipped()), (1, 1));
+    assert_eq!(used(&mock), 1, "the machine is told that the frame is gone");
+}

@@ -16,7 +16,8 @@ use super::{
     Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
     VERSION_1,
 };
-use crate::hold::{Gate, ToTap};
+use crate::hold::{Gate, Kept, Stood, ToTap};
+use crate::proto::saved;
 
 const QUEUE_SIZE: u16 = 256;
 const CSUM: u64 = 1 << 0;
@@ -309,6 +310,55 @@ impl Backend for Net {
             }
         }
         Ok(positions)
+    }
+
+    fn save_more(&self, device: &mut saved::Device) {
+        if let Some((name, gate)) = &self.gate {
+            let kept = gate.kept(name);
+            device.held = Some(saved::Held {
+                owner: kept.owner,
+                before: kept.before,
+                queues: kept
+                    .queues
+                    .iter()
+                    .map(|queue| saved::HeldQueue {
+                        next: queue.next,
+                        skip: queue.skip,
+                        began: queue.began,
+                        end: queue.end,
+                    })
+                    .collect(),
+            });
+        }
+    }
+
+    fn restore_more(&mut self, device: &saved::Device) -> anyhow::Result<()> {
+        match (&self.gate, &device.held) {
+            (None, None) => Ok(()),
+            (None, Some(_)) => anyhow::bail!(
+                "its state is a strict machine's and this monitor has no gate for it: what waits in its transmit ring would leave unheld"
+            ),
+            (Some(_), None) => anyhow::bail!(
+                "its state says nothing of a gate and the machine is strict: under which owner the frames that wait were made is not known"
+            ),
+            (Some((name, gate)), Some(held)) => {
+                let kept = Kept {
+                    owner: held.owner,
+                    before: held.before,
+                    queues: held
+                        .queues
+                        .iter()
+                        .map(|queue| Stood {
+                            next: queue.next,
+                            skip: queue.skip,
+                            began: queue.began,
+                            end: queue.end,
+                        })
+                        .collect(),
+                };
+                Ok(gate.go_on_from(name, kept)?)
+            }
+        }
     }
 
     fn reset(&mut self) -> Ending {

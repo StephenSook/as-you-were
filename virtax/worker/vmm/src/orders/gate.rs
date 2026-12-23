@@ -32,6 +32,7 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
     }
     proto::Standing {
         owner: gate.owner(),
+        before: gate.before(),
         lanes: lanes
             .iter()
             .map(|lane| proto::Lane {
@@ -41,6 +42,8 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
                 waiting_to: lane.waiting_to(),
                 open_to: lane.open_to(),
                 lost: lane.lost(),
+                began: lane.began(),
+                skipped: lane.skipped(),
             })
             .collect(),
     }

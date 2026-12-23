@@ -67,6 +67,8 @@ fn serve(
             continue;
         }
         if polled[1].revents != 0 {
+            // A last look, so that a state taken now says how far frames wait.
+            look(&mut active.queue, memory, lane);
             return active.queue;
         }
         let _ = active.kick.read();
@@ -79,6 +81,19 @@ fn serve(
     }
 }
 
+/// Tells the gate how far frames wait in the ring now. False for a ring that
+/// cannot be followed.
+fn look(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) -> bool {
+    if !ring::reachable(queue, memory) {
+        return false;
+    }
+    let waiting = queue
+        .avail_idx(memory, Ordering::Acquire)
+        .map_or(0, |available| available.0.wrapping_sub(queue.next_avail()));
+    lane.seen(waiting);
+    true
+}
+
 /// One look at the ring: tells the gate how far frames wait, and sends those
 /// that may leave, in the order of the ring. Whether it took any.
 pub(super) fn pass(
@@ -89,13 +104,9 @@ pub(super) fn pass(
     way: &dyn Way,
     frame: &mut Vec<u8>,
 ) -> bool {
-    if !ring::reachable(queue, memory) {
+    if !look(queue, memory, lane) {
         return false;
     }
-    let waiting = queue
-        .avail_idx(memory, Ordering::Acquire)
-        .map_or(0, |available| available.0.wrapping_sub(queue.next_avail()));
-    lane.seen(waiting);
     let mut took = false;
     let mut pass = ring::Pass::new(stop);
     while let Some(place) = lane.may_send() {
@@ -133,7 +144,9 @@ pub(super) fn pass(
             ring::wrong(queue, why);
             break;
         }
-        if way.send(lane.owner(), lane.queue(), place, frame).is_err() {
+        if !lane.sends(place) {
+            lane.skip();
+        } else if way.send(lane.owner(), lane.queue(), place, frame).is_err() {
             lane.lose();
         }
         if queue.add_used(memory, head, 0).is_err() {

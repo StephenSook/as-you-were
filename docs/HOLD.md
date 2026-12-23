@@ -24,6 +24,20 @@ A place counts the frames of one transmit queue since the machine was made. It i
 
 The gate is closed when it is made, and it never opens by itself. Whoever opens it names its owner number and a place. An opening reaches no frame that came to wait after the monitor looked at the ring for it.
 
+## Owner numbers, and what a new owner sends again
+
+A machine has one owner at a time, known by a number that only rises. The gate is made under its owner's number, every frame leaves with that number, and an order to open that names another number opens nothing. So a word of an old owner that arrives late, such as "open to place 3" after a newer owner has the machine, is refused by its number, whatever place it names.
+
+Each state of the machine holds, for each net (`Held` in `saved.proto`): the owner number under which it was saved, the owner before, and for each transmit queue the place of the next frame, the place up to which frames waited, the place at which this owner began, and the place below which nothing is sent again.
+
+A monitor goes on from a state in one of three ways (`Kept::taken_by`):
+
+- Same owner number: as it was.
+- A higher number in the state than its own: refused. A newer owner has the machine.
+- A lower number in the state: it takes the machine over. What waited in that state was made under the owner it takes the machine from, and it may send that. What waited there already when THAT owner took the machine is older, and that owner has perhaps sent it without any state saying so: the new owner takes such a frame from the ring and does not send it. This keeps a frame that the outside cannot tell from its double, a ping or a UDP datagram, from leaving more than twice. The price: after two take-overs in a row such a frame can be dropped without ever having left. TCP sends its own again.
+
+A monitor without a gate refuses a state that has one, and a strict machine's monitor refuses a state that has none.
+
 ## Orders
 
 Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto/virtax/vmm/gate.proto`):
