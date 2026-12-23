@@ -68,7 +68,7 @@ pub const lock = struct {
 pub const store = struct {
     extern fn virtax_store_counts(of: *Store, held: *u64, away: *u64) void;
     pub const counts = virtax_store_counts;
-    extern fn virtax_store_new() ?*Store;
+    extern fn virtax_store_new(layer: u32) ?*Store;
     extern fn virtax_store_free(of: *Store) void;
     extern fn virtax_store_get(of: *Store, index: u64) ?*Page;
     extern fn virtax_store_absent(of: *Store, index: u64) bool;
@@ -114,6 +114,8 @@ pub const store = struct {
 
 pub const page = struct {
     extern fn virtax_page_new() ?*Page;
+    extern fn virtax_page_spare() ?*Page;
+    pub const spare = virtax_page_spare;
     extern fn virtax_page_copy(to: *Page, from: *Page) void;
     extern fn virtax_page_put(put: *Page) void;
     extern fn virtax_page_to_user(to: u64, page: *Page) c_int;
@@ -182,6 +184,28 @@ pub const inode = struct {
     pub const free = virtax_inode_free;
     pub const zap = virtax_zap;
     pub const protect = virtax_protect;
+};
+
+/// The kept region (c/keep.h).
+pub const keep = struct {
+    extern fn virtax_keep_armed() bool;
+    extern fn virtax_keep_size() u64;
+    extern fn virtax_keep_pages() u64;
+    extern fn virtax_keep_free() u64;
+    extern fn virtax_keep_number() c_int;
+    extern fn virtax_keep_number_free(layer: u32) void;
+    pub const armed = virtax_keep_armed;
+    pub const size = virtax_keep_size;
+    pub const pages = virtax_keep_pages;
+    pub const free = virtax_keep_free;
+    pub const freeNumber = virtax_keep_number_free;
+
+    /// What a new layer is called in its pages' notes, 0 when nothing is
+    /// kept; null when no number is left.
+    pub fn number() ?u32 {
+        const made = virtax_keep_number();
+        return if (made < 0) null else @intCast(made);
+    }
 };
 
 /// How a fault that must wait for room may wait, and its answers.
