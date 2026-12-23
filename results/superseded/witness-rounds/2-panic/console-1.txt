@@ -1,0 +1,1 @@
+[   11.953076] Kernel panic - not syncing: sysrq triggered crash
