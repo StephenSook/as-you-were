@@ -208,13 +208,36 @@ papers_group() {
   want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
 }
 
-rust_base() { # virtax with two crates, one of which has a test that fails, and a workspace of ours
+plant_ebpf() { # an eBPF program as virtax has them: a workspace of its own whose program has no tests
+  local e="$repo/virtax/worker/ebpf"
+  mkdir -p "$e/src"
+  printf '[workspace]\n\n[package]\nname = "planted-ebpf"\nedition = "2024"\n\n[[bin]]\nname = "planted-ebpf"\npath = "src/main.rs"\ntest = false\n' > "$e/Cargo.toml"
+  printf 'fn main() {}\n' > "$e/src/main.rs"
+  (cd "$e" && cargo generate-lockfile --offline -q)
+}
+
+dep_commit() { # dep_commit <text>: one more commit in the planted library that comes through git
+  printf '// %s\npub fn v() {}\n' "$1" > "$dep/src/lib.rs"
+  git -C "$dep" add -A
+  git -C "$dep" -c user.name=T -c user.email=t@users.noreply.github.com commit -qm "$1"
+}
+
+plant_dep() { # plant_dep <member>: that member gets a library from a git repository on this disk
+  dep="$work/dep-$1-$ran"
+  mkdir -p "$dep/src"
+  printf '[package]\nname = "planted-dep"\nedition = "2024"\n' > "$dep/Cargo.toml"
+  git -C "$dep" init -q
+  dep_commit one
+  printf 'planted-dep = { git = "file://%s" }\n' "$dep" >> "$repo/virtax/$1/Cargo.toml"
+}
+
+rust_base() { # rust_base <name> [plant...]: virtax with two crates, one of which has a test that fails, and ours
   fresh "$1"
   export CARGO_TARGET_DIR="$work/target-$1"
   local v="$repo/virtax" c
   mkdir -p "$v/a/src" "$v/b/src" "$repo/raise/src"
   cp "$here/../../virtax/rust-toolchain.toml" "$v/"
-  printf '[workspace]\nresolver = "3"\nmembers = ["a", "b"]\n' > "$v/Cargo.toml"
+  printf '[workspace]\nresolver = "3"\nmembers = ["a", "b"]\nexclude = ["worker/ebpf"]\n' > "$v/Cargo.toml"
   for c in a b; do
     printf '[package]\nname = "planted-%s"\nedition = "2024"\n\n[dependencies]\n' "$c" > "$v/$c/Cargo.toml"
   done
@@ -222,7 +245,9 @@ rust_base() { # virtax with two crates, one of which has a test that fails, and 
   printf '#[test]\nfn broken() {\n    panic!("planted");\n}\n' > "$v/b/src/lib.rs"
   printf '[package]\nname = "planted-ours"\nedition = "2024"\n\n[dependencies]\n\n[workspace]\n' > "$repo/raise/Cargo.toml"
   printf '#[test]\nfn works() {}\n' > "$repo/raise/src/lib.rs"
-  (cd "$v" && cargo generate-lockfile --offline -q)
+  shift
+  if [ $# -gt 0 ]; then "$@"; fi
+  (cd "$v" && cargo generate-lockfile -q)
   (cd "$repo/raise" && RUSTUP_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$v/rust-toolchain.toml") cargo generate-lockfile --offline -q)
   git -C "$repo" add virtax raise
   git -C "$repo" commit -qm 'Import'
@@ -255,6 +280,27 @@ rust_group() {
   rust_base changed
   printf '// changed\n' >> "$repo/virtax/b/src/lib.rs"
   want 1 'planted' 'rust: a changed crate of virtax is found and tested' bash "$rust" "$repo"
+
+  rust_base ebpf plant_ebpf
+  rm -r "$repo/raise" # no test of ours, so that none can stand in for the program
+  printf '// changed\n' >> "$repo/virtax/worker/ebpf/src/main.rs"
+  want 0 - 'rust: a change to an eBPF program only, which can have no tests' bash "$rust" "$repo"
+
+  rust_base shared
+  printf '\n[profile.dev]\ndebug = 0\n' >> "$repo/virtax/Cargo.toml"
+  want 1 'planted' 'rust: a changed build file of the whole workspace selects every crate' bash "$rust" "$repo"
+
+  local which
+  for which in b a; do
+    rust_base "library-$which" plant_dep "$which"
+    dep_commit two
+    (cd "$repo/virtax" && cargo update -q -p planted-dep)
+    if [ "$which" = b ]; then
+      want 1 'planted' 'rust: a new version of a library selects the crate that uses it' bash "$rust" "$repo"
+    else
+      want 0 - 'rust: a new version of a library leaves a crate alone that does not use it' bash "$rust" "$repo"
+    fi
+  done
 
   rust_base stray
   mkdir -p "$repo/door2"
@@ -322,7 +368,7 @@ module_group() {
 
 case $group in
   rust)
-    planned=7
+    planned=11
     rust_group
     ;;
   zig)
