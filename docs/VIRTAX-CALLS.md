@@ -3,6 +3,7 @@
 In work. One line per virtax function that is called or changed on the path of a crash: file, line, and what breaks without it.
 
 - `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_still_start` and `virtax_still_end`. Without them the crash path writes down nothing and the server counts as not protected.
+- `virtax/worker/kernel/c/main.c`, start and end of the module: call `virtax_crash_start` and `virtax_crash_end` (`c/crash.c`). Without them the machines' processors, interrupt controllers and clocks die with the server's Linux.
 - `virtax/worker/kernel/c/page.c`, `virtax_page_new` and `virtax_page_put`: every page of a machine comes from the kept region and goes back to it. Without this a second Linux finds no machine's memory.
 - `virtax/worker/kernel/c/store.c`, `virtax_store_offer`, `_lay`, `_set`, `_unzero`, `_take` and `_free`: a page gets its note before it can be found in its layer, and loses it when no layer has it. Without this a page is there and its place is not known.
 - `virtax/worker/kernel/zig/Region.zig`, `create` and `destroy`, `zig/freeze.zig`, `region`, `zig/control.zig`, `importLayer`, `receiveLayer` and `mapRegion`, `zig/storage.zig`, `virtax_storage_finish`, and `zig/Layer.zig`, `unlist`: each writes the change into the kept region's tables before it counts. Without this a second Linux finds pages and does not know whose they are.
@@ -24,9 +25,17 @@ In work. One line per virtax function that is called or changed on the path of a
 - `worker/vmm/src/vm/vcpu.rs`, `run`: every access of a processor to a device goes through `Buses::access`, which numbers it. Without the number a new monitor cannot tell an access that was made from one that was not.
 - `worker/vmm/src/vm/pci.rs` (`Root`), `serial.rs` (`Port`), `hotplug.rs`, `processors.rs`, `virtio/mem.rs` (`Plugged`), `arch/x86_64/legacy.rs` (`Clock`), `virtio/vsock/connections.rs`: each writes its state down where it changes, under its own lock. Without one of them its device comes back as it was at the start.
 - `worker/vmm/src/vm/mod.rs`, `Prepared::restore`: a machine that comes back is not told, its processors' open accesses are carried out before one of them runs, each queue is called once, and a disk whose storage server is missing does not stop it.
+- `worker/vmm/src/vm/arch/x86_64/state.rs`, `restore_processor`, `processor_as` and `restore_chips`: after a crash the machine's time counter goes on from the crash (`crashed.rs`, field `crashed_at` of the state) and does not start again where it stood. Without it the machine's date is behind by the pause.
 - `worker/vmm/src/vm/virtio/vhost_user.rs`, `VhostUserBlock::start`: the table of a kept machine's disk goes to the storage server with an answer asked for, before any queue. Without the answer a refusal would only be in the storage server's log, and requests could be made twice.
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
+- `storage/src/engine/store.rs` writes live batches through in `LayerStore::write_local`; `write_chunk` still buffers fetched data.
+- `storage/src/engine/layer.rs` starts a spare segment in `Layer::new` and releases it in `seal`.
+
+- `storage/src/vhost/queue.rs` submits reads and changes through one `room::Gate` per disk. A span stays busy through `add_used`. Flush, discard and write zeroes fence all spans.
+
+- `storage/src/vhost/inflight.rs` creates and checks the kept inode. `Device::set_vring_enable` in `vhost/mod.rs` rejects an uncovered queue.
+- `virtax/worker/kernel/zig/control.zig`, `createRegion` and `putAway`: a machine larger than what is free is refused with both numbers, and putting pages away is not permitted.
 - `worker/vmm/src/vm/vcpu.rs`, `Processors::ask_to_write_down`: they are offered again while the machine runs, and `Gate` holds one processor back for each call. Without it a module that comes after the machine would never have it.
 - `/dev/virtax-control`, request 17 (`keep_status` in `virtax/worker/kernel/zig/Keep.zig`), and `/sys/module/virtax_host/parameters/keep_state`: the second Linux loads the module with the `keep_at`, `keep_size` and `keep_room` of the one that ran, and these say whether it found what that one kept. Without them no machine goes on.
 - `worker/bin/src/work.rs`, `pass`: calls `take_back` before it hands out work and before the worker answers whether it runs a machine, and hands out none for a machine that is left alone. Without it a machine that did not come back is started from its disks at once.

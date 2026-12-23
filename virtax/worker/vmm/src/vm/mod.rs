@@ -1013,7 +1013,7 @@ impl Built {
 
     /// Sets the machine's devices, interrupt controllers, clock, serial port
     /// and processors from `state`.
-    fn set(&mut self, state: &saved::State) -> anyhow::Result<()> {
+    fn set(&mut self, state: &saved::State, how: How) -> anyhow::Result<()> {
         let legacy = state
             .legacy
             .as_ref()
@@ -1022,8 +1022,18 @@ impl Built {
             .chips
             .as_ref()
             .context("the state has no interrupt controllers")?;
+        // Only on the server that crashed is its time counter of any meaning.
+        let line = match &self.fittings.boot {
+            crate::fitting::Boot::Kernel { command_line, .. } => Some(command_line.as_str()),
+            crate::fitting::Boot::Firmware { .. } => None,
+        };
+        let crash = match how {
+            How::Back => arch::Crash::of(state, &self.vcpus, line)?,
+            _ => None,
+        };
+        let crash = crash.as_ref();
         if arch::CHIPS_BEFORE_DEVICES {
-            arch::restore_chips(&self.vm, &self.irqchip, chips)?;
+            arch::restore_chips(&self.vm, &self.irqchip, chips, crash)?;
         }
         {
             let mut root = lock(&self.root);
@@ -1032,7 +1042,7 @@ impl Built {
         }
         lock(&self.clock).set_index(u8::try_from(legacy.clock_index)?);
         if !arch::CHIPS_BEFORE_DEVICES {
-            arch::restore_chips(&self.vm, &self.irqchip, chips)?;
+            arch::restore_chips(&self.vm, &self.irqchip, chips, crash)?;
         }
         let port = serial::Port::restore(
             legacy
@@ -1052,11 +1062,11 @@ impl Built {
         }
         for (id, vcpu) in self.vcpus.iter().enumerate() {
             match saved.iter().find(|(at, _)| *at == id) {
-                Some((_, saved)) => arch::restore_processor(vcpu, saved, &self.host)
+                Some((_, saved)) => arch::restore_processor(vcpu, saved, &self.host, crash)
                     .with_context(|| format!("processor {id}"))?,
                 None => match saved.first() {
                     Some((_, first)) => {
-                        arch::processor_as(vcpu, first, u8::try_from(id)?, self.room.cpus)
+                        arch::processor_as(vcpu, first, u8::try_from(id)?, self.room.cpus, crash)
                             .with_context(|| format!("processor {id}"))?;
                     }
                     None => arch::processor(
@@ -1276,7 +1286,7 @@ impl Prepared {
         if how == How::Back {
             self.0.keep(true).map_err(NotRestored::Failed)?;
         }
-        self.0.set(state).map_err(NotRestored::Failed)?;
+        self.0.set(state, how).map_err(NotRestored::Failed)?;
         self.0.keep(false).map_err(NotRestored::Failed)?;
         if let (How::Back, Some(keep)) = (how, &self.0.keep) {
             vcpu::come_back(&mut self.0.vcpus, &self.0.buses, keep).map_err(NotRestored::Failed)?;
@@ -1346,7 +1356,7 @@ impl Vm {
                 fits(state, shape.room.cpus, setup.memory)?;
                 let mut built = Built::make(setup, shape, false, keep)?;
                 comeback::carried(&built.guest)?;
-                built.set(state)?;
+                built.set(state, How::Carried)?;
                 built.keep(false)?;
                 built.finish(wanted, How::Carried)
             }
