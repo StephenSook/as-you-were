@@ -197,10 +197,18 @@ for row in rows:
     if row['state'] == 'PROVEN':
         check_numbers(f'CLAIMS.md:{row["line"]}', row['sentence'], facts)
 
-# Our own code on the path of a real run: not virtax's, not a test.
+# Our own code on the path of a real run: not virtax's, not a test. The folders under tests/ hold what a
+# real run uses (./try starts tests/qemu/try.py), except tests/ci/. The scripts directly in tests/ are the
+# repository's own checks. A folder test/ or tests/ further down, and a file named as a test, hold tests.
+def is_test(path):
+    *folders, name = path.split('/')
+    return bool(folders == ['tests'] or folders[:2] == ['tests', 'ci'] or {'test', 'tests'} & set(folders[1:])
+                or re.search(r'^test_|_test\.|^conftest\.py$|^selftest\.|^servertest\.|\.(test|spec)\.[tj]s$', name))
+
+
 ours = [p for p in everything if not p.startswith('virtax/')
         and (p.endswith(CODE) or ('.' not in Path(p).name and read(p).startswith('#!')))
-        and not re.search(r'(^|/)tests?/|\.(test|spec)\.[tj]s$', p)]
+        and not is_test(p)]
 ALLOWED = Path('tests/claims-allowed.txt')
 allowed = []
 for line in ALLOWED.read_text(encoding='utf-8').splitlines() if ALLOWED.is_file() else []:

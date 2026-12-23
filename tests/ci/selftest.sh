@@ -458,6 +458,18 @@ claims_group() {
   cp "$repo/docs/LIMITS.md" "$repo/README.md"
   want 0 'README.md:' 'claims: the list of a branch that is not checked out' "${list[@]}" "$repo" "$python" main
 
+  # What a real run uses stands under tests/ too: ./try starts a program there.
+  claims_base real-run
+  mkdir -p "$repo/tests/qemu"
+  printf 'start_server || true\n' > "$repo/tests/qemu/run.sh"
+  want 1 'a result is thrown away' 'claims: an error swallowed in a program under tests/ that a run uses' "${claims[@]}" "$repo" "$python"
+
+  claims_base real-test
+  mkdir -p "$repo/tests/qemu" "$repo/raise/tests"
+  printf 'start_server || true\n' > "$repo/tests/qemu/test_run.py"
+  printf 'start_server || true\n' > "$repo/raise/tests/any.sh"
+  want 0 '1 PROVEN' 'claims: a test may swallow one' "${claims[@]}" "$repo" "$python"
+
   claims_base result
   sed -i 's#| results/pause.txt | PROVEN#| raw files not published | PROVEN#' "$repo/CLAIMS.md"
   want 1 'PROVEN needs a result file' 'claims: proven without a result file' "${claims[@]}" "$repo" "$python"
@@ -1039,7 +1051,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=27
+    planned=29
     claims_group
     ;;
   suite)
