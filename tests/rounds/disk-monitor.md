@@ -9,3 +9,4 @@ The directory component is the lowercase SHA-256 hex digest of the UTF-8 volume 
 3. Send SET_INFLIGHT_FD before enabling any queue, including on reconnect. Require the backend to acknowledge setup. Refuse any mismatch, missing table or error. The server checks the descriptor against the file on the current mount by device and inode.
 4. Give each ring its saved addresses, base, call and kick. Enable only queues covered by the table. The row stride uses the largest queue size. A smaller queue can use its own prefix of that row.
 5. Record when the machine runs and when its first disk answer arrives. A missing link must leave disk requests pending.
+6. After a device reset, GET gives a new table in place of the one before, if no ring runs. In a server started with VIRTAX_RAISED it is refused until the table that the crash left was given back by SET.

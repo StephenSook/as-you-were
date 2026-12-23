@@ -184,6 +184,9 @@ pub struct Device<B> {
     /// vmm that gives none, which is served as before.
     inflight: Option<Arc<inflight::Region>>,
     kept: Option<std::path::PathBuf>,
+    /// The table in `kept` is of a Linux that crashed, and a vmm has to give
+    /// it back before it may ask for a new one.
+    owed: bool,
 }
 
 fn queue_error(error: impl std::fmt::Display) -> Error {
@@ -199,8 +202,14 @@ impl<B: Block> Device<B> {
         mapped: Arc<Mapped>,
         volume: String,
     ) -> std::io::Result<Self> {
+        let kept = std::env::var_os("VIRTAX_KEEP_STORAGE")
+            .map(|root| crate::kept_disk(std::path::Path::new(&root), &volume));
+        let owed = std::env::var_os("VIRTAX_RAISED").is_some()
+            && kept
+                .as_ref()
+                .is_some_and(|dir| dir.join("inflight").exists());
         Ok(Self {
-            volume: volume.clone(),
+            volume,
             disk,
             id,
             workers: Arc::new(Workers::new(IO_THREADS)?),
@@ -212,8 +221,8 @@ impl<B: Block> Device<B> {
             slots: (0..queues).map(|_| Slot::default()).collect(),
             landed: false,
             inflight: None,
-            kept: std::env::var_os("VIRTAX_KEEP_STORAGE")
-                .map(|root| crate::kept_disk(std::path::Path::new(&root), &volume)),
+            kept,
+            owed,
         })
     }
 
@@ -610,8 +619,12 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
     fn get_inflight_fd(&mut self, asked: &VhostUserInflight) -> Result<(VhostUserInflight, File)> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
         if let Some(dir) = &self.kept {
-            if std::env::var_os("VIRTAX_RAISED").is_some() {
-                return Err(Error::InvalidParam);
+            if self.owed {
+                tracing::error!(volume = %self.volume, "a new request table is refused: the one kept through the crash was not given back");
+                return Err(Error::InvalidOperation("the kept table is not given back"));
+            }
+            if self.slots.iter().any(|slot| slot.running.is_some()) {
+                return Err(Error::InvalidOperation("a ring runs with the kept table"));
             }
             return inflight::create(dir, asked.num_queues, asked.queue_size, most)
                 .map_err(queue_error);
@@ -635,6 +648,7 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
         let region = inflight::Region::take_for(given, file, most, self.kept.as_deref())
             .map_err(queue_error)?;
         self.inflight = Some(Arc::new(region));
+        self.owed = false;
         Ok(())
     }
 

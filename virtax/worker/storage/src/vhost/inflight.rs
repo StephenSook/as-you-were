@@ -97,8 +97,8 @@ pub fn make(queues: u16, size: u16, most: u16) -> Result<(VhostUserInflight, Fil
     ))
 }
 
-/// GET creates a table only for a new disk. A reconnect must SET the
-/// existing descriptor. Never truncate the inode under a running queue.
+/// A new table in `dir`, a disk's folder, in place of the one there: an inode
+/// of its own, so that a ring that still has the one before harms nothing.
 pub fn create(
     dir: &Path,
     queues: u16,
@@ -112,12 +112,17 @@ pub fn create(
         fs::create_dir(dir)?;
         File::open(dir.parent().ok_or(Refused::Foreign)?)?.sync_all()?;
     }
+    let aside = dir.join("inflight.next");
+    match fs::remove_file(&aside) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
+    }
     let mut file = File::options()
         .read(true)
         .write(true)
         .create_new(true)
         .mode(0o600)
-        .open(dir.join("inflight"))?;
+        .open(&aside)?;
     let stride = queue_bytes(size);
     let mut row = vec![0; stride];
     row[8..10].copy_from_slice(&VERSION.to_le_bytes());
@@ -126,6 +131,7 @@ pub fn create(
         file.write_all(&row)?;
     }
     file.sync_all()?;
+    fs::rename(&aside, dir.join("inflight"))?;
     File::open(dir)?.sync_all()?;
     let bytes = u64::from(queues) * stride as u64;
     Ok((VhostUserInflight::new(bytes, 0, queues, size), file))
@@ -454,7 +460,6 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("volume");
         let (given, file) = create(&dir, 2, 256, 2).unwrap();
-        assert!(create(&dir, 2, 256, 2).is_err());
         let region = Arc::new(Region::take_for(&given, file, 2, Some(&dir)).unwrap());
         let queue = region.queue(1, 128).unwrap();
         queue.taken(5, 1);
