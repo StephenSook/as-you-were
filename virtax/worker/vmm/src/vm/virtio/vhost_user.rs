@@ -23,7 +23,7 @@ use super::{
     RING_INDIRECT_DESC, VERSION_1,
 };
 use crate::proto::{kept, saved};
-use crate::storage::Lease;
+use crate::storage::{Lease, Refused};
 use crate::vm::memory;
 
 const QUEUE_SIZE: u16 = 256;
@@ -498,6 +498,8 @@ pub struct Join {
     queues: u16,
     /// The disk of a kept machine while it has no link.
     was: Arc<Mutex<Option<Was>>>,
+    /// Why the storage server, asked last, does not serve it here any more.
+    refused: Arc<Mutex<Option<String>>>,
 }
 
 /// A block served with a different count of queues than the machine was
@@ -516,7 +518,12 @@ impl Join {
     /// Asks the storage server for the volume and opens a new link to it,
     /// served with the queues the block was made with.
     fn open(&self) -> anyhow::Result<(Link, Lease)> {
-        let lease = self.storage.attach(&self.volume, &self.block)?;
+        let lease = self.storage.attach(&self.volume, &self.block);
+        *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = match &lease {
+            Err(refused @ Refused::NotServed { .. }) => Some(refused.to_string()),
+            _ => None,
+        };
+        let lease = lease?;
         let stream = connect(lease.socket())?;
         let link = Link::open(stream, self.volume.clone(), self.cpus)?;
         if link.queues != self.queues {
@@ -637,6 +644,7 @@ impl VhostUserBlock {
                 cpus,
                 queues: link.queues,
                 was: Arc::default(),
+                refused: Arc::default(),
             },
             link: Some(link),
             region: None,
@@ -677,6 +685,7 @@ impl VhostUserBlock {
                 cpus,
                 queues,
                 was: Arc::default(),
+                refused: Arc::default(),
             },
             changes: None,
             ready: Ready::default(),
@@ -1097,6 +1106,11 @@ impl Backend for VhostUserBlock {
         }));
         self.away = true;
         Ok(())
+    }
+
+    fn refused(&self) -> Option<String> {
+        let refused = self.join.refused.lock();
+        refused.unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn before_start(&mut self, largest: u16) {

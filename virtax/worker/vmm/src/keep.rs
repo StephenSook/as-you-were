@@ -181,6 +181,7 @@ fn ended(word: u32) -> Option<Ending> {
         0 => None,
         1 => Some(Ending::PowerOff),
         2 => Some(Ending::Reset),
+        4 => Some(Ending::NotServed(String::from("its vmm had said why"))),
         _ => Some(Ending::Crash(String::from("its vmm had said why"))),
     }
 }
@@ -269,6 +270,7 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
         written: order.written,
         started: order.started,
         since,
+        ended: String::new(),
     })
 }
 
@@ -787,6 +789,7 @@ impl Keep {
             Ending::PowerOff => 1,
             Ending::Reset => 2,
             Ending::Crash(_) => 3,
+            Ending::NotServed(_) => 4,
         });
     }
 

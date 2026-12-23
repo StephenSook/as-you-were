@@ -57,6 +57,11 @@ pub trait Function: Send {
     fn away(&self) -> bool {
         false
     }
+    /// Why what serves the function says that it must not be used here any
+    /// more, if it does.
+    fn refused(&self) -> Option<String> {
+        None
+    }
     fn rejoiner(&self) -> Option<Rejoin> {
         None
     }
@@ -360,6 +365,28 @@ impl Root {
             }
         }
         Ok(())
+    }
+
+    /// Why one of the functions must not be used here any more, if one is
+    /// so.
+    pub fn refused(&self) -> Option<String> {
+        self.functions
+            .iter()
+            .flatten()
+            .find_map(|function| function.refused())
+    }
+
+    /// Lets nothing more of the machine out: its nets and its vsock stop,
+    /// for good.
+    pub fn cut_off(&mut self) {
+        let outside = [saved::Kind::Net, saved::Kind::Vsock];
+        for function in self.functions() {
+            if outside.contains(&function.label().kind)
+                && let Err(error) = function.quiesce()
+            {
+                tracing::error!(error = format!("{error:#}"), device = %function.label().name, "a device cannot be stopped before its machine ends");
+            }
+        }
     }
 
     /// The functions that came back and whose server is not there yet, each
