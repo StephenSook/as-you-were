@@ -135,7 +135,9 @@ def end(machines):
             **until("taken_back", lambda: not (FILES / f"{stays}.json").exists(), 90),
             **until("lost_says_so", lambda: WHY in waiting(lost), 60),
             **until("strict_says_so", lambda: WHY_ALL in waiting(strict), 60),
-            **until("plain_says_so", lambda: WHY_ALL in waiting(plain) and get(plain)["phase"] == "running", 60)}
+            **until("plain_says_so", lambda: WHY_ALL in waiting(plain) and get(plain)["phase"] == "running", 60),
+            # virtax calls a machine running as soon as its processors run. Its disk is mounted a moment later.
+            **until("plain_answers", lambda: inside(plain)["code"] == 0, 60)}
 
 
 def again(_):
