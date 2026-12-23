@@ -11,6 +11,7 @@
   --tilt: var(--time-tilt);
   --look: calc(90deg - var(--tilt));
   --lens: 1700px;
+  --back: 130px;
   /* The line where the servers stand, from the top of the stage. The camera looks at it. */
   --ground-y: calc(var(--stage-h) - var(--front) - var(--foot));
   /* How far a fallen server reaches down the screen, and the room for button and label under it. */
@@ -46,6 +47,7 @@
   :root {
     --tilt: var(--time-tilt-phone);
     --lens: 1100px;
+    --back: 300px;
     --u: 1vw;
     --pitch-u: 28.6;
     --w: calc(var(--u) * 20.5);
@@ -103,6 +105,14 @@
   height: var(--stage-h);
   display: block;
   overflow: hidden;
+}
+
+/* The part of the ground that belongs to the stage: dark, and lit while the work runs. */
+.here {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  overflow: hidden;
   background: var(--deep);
 }
 
@@ -118,7 +128,7 @@
   transition: opacity 0s linear var(--time-ground);
 }
 
-.ground[data-ground='silent'] .lit {
+.here[data-ground='silent'] .lit {
   opacity: 0;
   transition: opacity calc(var(--time-ground) * 0.6) var(--ease-ground);
 }
@@ -134,7 +144,7 @@
   transition: transform var(--time-ground) cubic-bezier(0.5, 0, 0.6, 1);
 }
 
-.ground[data-ground='silent'] .flood {
+.here[data-ground='silent'] .flood {
   transform: scale(0);
   transition: none;
 }

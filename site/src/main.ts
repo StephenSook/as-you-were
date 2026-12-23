@@ -3,9 +3,11 @@ import './styles/base.css'
 import './styles/stage.css'
 import './styles/room.css'
 import './styles/road.css'
+import './styles/space.css'
 import { loadRun } from './data/run.ts'
 import { roadHtml } from './road/road.ts'
 import { stageHtml } from './stage/render.ts'
+import { roomy, space } from './space/tilt.ts'
 import { mount } from './stage/stage.ts'
 
 async function open(): Promise<void> {
@@ -23,6 +25,7 @@ async function open(): Promise<void> {
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
   mount(stage, run)
+  if (roomy()) space(run)
 }
 
 void open()

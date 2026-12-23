@@ -12,7 +12,7 @@ export function mount(stage: HTMLElement, run: Run): void {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // The light comes back out of the memory of each server.
-  const ground = document.querySelector<HTMLElement>('.ground')
+  const ground = document.querySelector<HTMLElement>('.here')
   for (let i = 0; ground && i < run.servers; i++) {
     const flood = document.createElement('i')
     flood.className = 'flood'
@@ -60,6 +60,7 @@ export function mount(stage: HTMLElement, run: Run): void {
   button.addEventListener('click', () => {
     if (pressed) return
     pressed = true
+    stage.dataset.pressed = ''
     button.setAttribute('aria-disabled', 'true')
     before?.stop()
     show(standing)

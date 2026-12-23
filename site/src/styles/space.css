@@ -1,0 +1,339 @@
+/* The page in space: only with scripts, and only for someone who wants motion. tilt.ts sets the class "space".
+   Ground, marks and sheet are three layers of one plane. They get the same move, and the ground is always under the rest. */
+.space {
+  background: var(--ink);
+}
+
+.space body {
+  position: relative;
+}
+
+.space .world {
+  --flat: 1;
+  --tipped: 0;
+  --late: 0;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.space main,
+.space .marks {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  transform-origin: 50% var(--ground-y);
+}
+
+.tipped main,
+.tipped .stage,
+.tipped .view,
+.tipped .road,
+.tipped .events,
+.tipped .ruler {
+  transform-style: preserve-3d;
+}
+
+/* Page and room are one space now. */
+.tipped .view {
+  perspective: none;
+}
+
+/* Count and beam stand before the night now, so they take the colours that they have in the dark. */
+.tipped .number {
+  color: color-mix(in oklab, currentColor, var(--frost) calc(var(--tipped) * 100%));
+}
+
+.tipped .beam .front {
+  background: color-mix(in oklab, var(--ink), var(--server) calc(var(--tipped) * 100%));
+}
+
+.tipped .beam .top {
+  background: color-mix(in oklab, var(--server), var(--line) calc(var(--tipped) * 60%));
+}
+
+.tipped .stage > :is(.name, h1, .act, .label, .sample-flag) {
+  opacity: var(--flat);
+}
+
+.space .ground {
+  overflow: visible;
+  background: var(--teal);
+  transform-origin: 50% var(--line);
+}
+
+.space .here {
+  height: var(--stage-end);
+}
+
+.space .flood {
+  top: calc(var(--line) - 400px);
+}
+
+/* The far end of the road goes into the night. */
+.space .world::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24%;
+  background: linear-gradient(var(--ink) 18%, transparent);
+  opacity: var(--tipped);
+  pointer-events: none;
+}
+
+/* The band stays in sight when the first screen has tipped away. */
+.space[data-sample] .world::before {
+  content: 'Sample data. Not a run.';
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  padding: 3px 0 7px;
+  background: var(--amber);
+  color: var(--ink);
+  font: 900 28px/1 var(--type-display);
+  font-stretch: 78%;
+  text-align: center;
+  opacity: calc(1 - var(--flat));
+  visibility: hidden;
+}
+
+.tipped[data-sample] .world::before {
+  visibility: visible;
+}
+
+.marks > * {
+  position: absolute;
+  opacity: var(--tipped);
+}
+
+.hush {
+  background: var(--deep);
+}
+
+.answers path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+
+.space .road {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  padding: 0;
+  background: none;
+  visibility: hidden;
+}
+
+.tipped .road {
+  visibility: visible;
+}
+
+.space .road > * {
+  max-width: none;
+  margin: 0;
+}
+
+/* Words on the ground are drawn long, so that they look right to someone who sees them from the side. */
+.space .road h2,
+.space .events > li {
+  --long: 1.95;
+  position: absolute;
+  transform-origin: 50% 0;
+  transform: scaleY(var(--long));
+}
+
+.space .road h2 {
+  top: calc(var(--stage-h) + 60px);
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0 24px;
+  background: var(--teal);
+  color: var(--ink);
+  font-size: calc(var(--u) * 6);
+  font-weight: 900;
+  font-stretch: 66%;
+  line-height: 1;
+  text-align: center;
+}
+
+.space .events > li {
+  display: block;
+  padding: 12px 18px 0;
+  border: 0;
+  color: var(--ink);
+}
+
+.space .events > li:is([data-step='panic'], [data-step='second_linux']) {
+  color: var(--frost);
+}
+
+.space .events :is(.t, .who, .what, .kind, .at-count, code, a) {
+  display: block;
+  margin-left: 0;
+}
+
+.space .events :is(.who, a, .kind, .at-count) {
+  color: inherit;
+}
+
+.space .events .t {
+  font-weight: 900;
+  font-stretch: 78%;
+  font-size: calc(var(--u) * 3.2);
+  line-height: 1.05;
+}
+
+.space .events .what {
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.space .events code {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.space .events a {
+  font-size: 13px;
+  line-height: 22px;
+}
+
+/* The ruler: the time of each step stands beside the road, like a milestone. */
+.space .ruler {
+  display: block;
+}
+
+.space .ruler li {
+  position: absolute;
+  right: calc(50% + var(--shoulder) + var(--u) * 1.6);
+  height: 0.7em;
+  margin-top: -0.7em;
+  color: var(--frost);
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 50%;
+  font-size: calc(var(--u) * 7.6);
+  line-height: 0.7em;
+  white-space: nowrap;
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+  text-shadow: 0 -1px var(--line), 0 -2px var(--line), 0 -3px var(--line), 0 -4px var(--line), 0 -5px var(--line), 0 -6px var(--line), 0 -7px var(--line), 0 -8px var(--line);
+}
+
+/* A line of the ruler for every 100 ms of the run, on both sides of the road. */
+.ticks {
+  background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px var(--every));
+}
+
+
+/* The steps of the run, in front of everything. */
+.space .rail {
+  position: absolute;
+  z-index: 3;
+  right: var(--s-24);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--frost);
+  opacity: var(--late);
+  visibility: hidden;
+}
+
+.tipped .rail {
+  visibility: visible;
+}
+
+.space .rail ol {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  margin: 0;
+}
+
+.space .rail a {
+  display: block;
+  padding-block: var(--s-8);
+  text-decoration: none;
+  text-align: right;
+}
+
+.space .rail .t {
+  display: block;
+  line-height: 18px;
+}
+
+.space .rail a[aria-current] {
+  color: var(--teal);
+}
+
+.space .rail a:hover {
+  text-decoration: underline;
+}
+
+/* A phone has no room for lanes. The events lie one after the other over the whole road: dark while a server is silent. */
+@media (max-width: 640px) {
+  .space .ruler {
+    display: none;
+  }
+
+  .space .road h2 {
+    top: calc(var(--stage-h) + 20px);
+    padding: 0;
+    font-size: 11.4vw;
+    text-wrap: balance;
+  }
+
+  .space .events > li {
+    left: 0;
+    right: 0;
+    padding: 18px 9vw 22px;
+  }
+
+  .space .events > li:is([data-step='panic'], [data-step='second_linux']) {
+    background: var(--deep);
+  }
+
+  .space .events .t {
+    font-size: 40px;
+  }
+
+  .space .events .what {
+    font-size: 20px;
+  }
+
+  .space .events :is(code, a) {
+    font-size: 14px;
+  }
+
+  .space .rail {
+    inset: auto 0 0;
+    padding: 0 var(--s-4) env(safe-area-inset-bottom);
+    transform: none;
+    background: var(--ink);
+  }
+
+  .space .rail ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .space .rail a {
+    display: grid;
+    place-content: center;
+    height: 52px;
+    padding: 0 var(--s-4);
+    font-size: 13px;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  .space .rail .t {
+    display: none;
+  }
+}
