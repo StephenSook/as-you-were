@@ -1,0 +1,7 @@
+# Tests of virtax with a time limit of their own that fail when others run beside them. suite.sh runs
+# each alone, after the other tests of its crate: no longer limit, no second try. Tab separated:
+#   package, cargo's words for the test program, full test name
+virtax-storage	--test engine	a_place_kept_for_a_put_and_found_here_as_another_layers_keeps_what_that_layer_writes
+virtax-storage	--test engine	follow::a_follower_reading_ahead_reads_again_from_the_checkpoint_when_its_log_is_given_back
+virtax-storage	--test server	stop_stall::a_machine_writing_through_the_stop_neither_stalls_nor_holds_the_stop
+virtax-control	--test usage_reports	a_cluster_whose_receiver_refuses_works_as_always

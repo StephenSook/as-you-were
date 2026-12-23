@@ -488,6 +488,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   : > "$repo/tests/ci/virtax-no-tests.txt"
   : > "$repo/tests/ci/virtax-skips.txt"
   : > "$repo/tests/ci/left-out.txt"
+  : > "$repo/tests/ci/alone.txt"
 }
 
 suite_group() {
@@ -566,6 +567,18 @@ suite_group() {
   sed -i '/\tgone\t/d' "$repo/tests/ci/left-out.txt"
   printf '#[test]\nfn unsteady_too() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'is not the name of one test' 'suite: a name that would leave out two tests' bash "$suite" part net "$repo"
+
+  suite_base alone
+  printf '#[test]\nfn slow() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  printf 'planted-new\t--lib\tslow\n' >> "$repo/tests/ci/alone.txt"
+  want 0 'run alone: planted-new slow: ok' 'suite: a test that runs alone says so' \
+    bash "$suite" part rest-3 "$repo"
+  want 0 '2 tests in this part' 'suite: and it is counted with its crate' bash "$suite" part rest-3 "$repo"
+  sed -i 's/fn slow() {}/fn slow() { panic!("planted"); }/' "$repo/virtax/newplace/src/lib.rs"
+  want 1 'run alone: planted-new slow: FAILED' 'suite: a test that runs alone and fails' \
+    bash "$suite" part rest-3 "$repo"
+  printf 'planted-new\t--lib\tgone\n' >> "$repo/tests/ci/alone.txt"
+  want 1 'is not the name of one test' 'suite: a name in the list of tests that run alone' bash "$suite" part net "$repo"
 
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
@@ -778,7 +791,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=32
+    planned=36
     suite_group
     ;;
   tools)

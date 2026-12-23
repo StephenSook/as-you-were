@@ -3,6 +3,7 @@
 # suite.sh part <name> [root of the repository]; suite.sh parts names the parts.
 # The tests that virtax marks as ignored, and where they run, are in virtax-ignored.txt.
 # The tests that a runner does not run are in left-out.txt; suite.sh left-out [package] runs them.
+# The tests that run one at a time, after the others of their crate, are in alone.txt.
 #   AYW_SUITE_ALL=1     every crate of virtax counts as changed
 #   AYW_PREPARE=1       installs what the build needs first (a throwaway machine: it uses sudo)
 #   AYW_ROOT_TESTS=1    runs the tests that need root or /dev/kvm too (a throwaway machine only:
@@ -31,20 +32,26 @@ no_tests=$PWD/tests/ci/virtax-no-tests.txt
 skips=$PWD/tests/ci/virtax-skips.txt
 left=$PWD/tests/ci/left-out.txt
 [ -f "$no_tests" ] && [ -f "$skips" ] && [ -f "$left" ] || stop 'a list beside virtax-ignored.txt is missing'
+alone=$PWD/tests/ci/alone.txt
+[ -f "$alone" ] || stop 'a list beside virtax-ignored.txt is missing'
 left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
+alone_rows() { grep -v -e '^#' -e '^$' "$alone" || true; }
+# Neither of the two lists' tests runs beside the others of its crate.
+apart() { { left_rows; alone_rows; } | cut -f3; }
 
-# Each name in left-out.txt is still one test of its crate, and begins no other: --skip would drop both.
-if [ -n "$(left_rows)" ]; then
+# Each name in left-out.txt and alone.txt is still one test of its crate, and begins no other: --skip
+# would drop both.
+if [ -n "$(apart)" ]; then
   folders=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
 import json, os, sys
 for p in json.load(sys.stdin)["packages"]:
     print(p["name"], os.path.dirname(p["manifest_path"]), sep="\t")' | tr -d '\r') || stop 'cargo cannot list virtax'
   while IFS=$'\t' read -r package _ test _; do
     folder=$(awk -F '\t' -v p="$package" '$1 == p { print $2 }' <<< "$folders")
-    [ -n "$folder" ] || stop "left-out.txt: no crate of virtax is called $package"
+    [ -n "$folder" ] || stop "left-out.txt or alone.txt: no crate of virtax is called $package"
     found=$({ grep -rhE "fn ${test##*::}[A-Za-z0-9_]*[(<]" --include='*.rs' "$folder" || true; } | wc -l)
-    [ "$found" = 1 ] || stop "left-out.txt: $test of $package is not the name of one test ($found functions)"
-  done <<< "$(left_rows)"
+    [ "$found" = 1 ] || stop "left-out.txt or alone.txt: $test of $package is not the name of one test ($found functions)"
+  done <<< "$(left_rows; alone_rows)"
 fi
 
 if [ "$part" = left-out ]; then
@@ -203,7 +210,7 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
   local name=$1 n=$2 all names
   shift 2
   all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort |
-    { grep -vxF -f <(left_rows | cut -f3) || true; })
+    { grep -vxF -f <(apart) || true; })
   if [ -z "$all" ]; then
     [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
     stop "suite $part: $name $* lists no test"
@@ -220,6 +227,23 @@ run_programs() { # run_programs <package> <lines of programs_of>
   # shellcheck disable=SC2086 # two words a program
   read -r -d '' -a words <<< "$2" || true
   ran cargo test --locked --no-fail-fast --package "$1" "${words[@]}" -- "${skip[@]}"
+}
+
+run_alone() { # run_alone <package>: its tests of alone.txt, one at a time
+  local package words test out
+  out=$(mktemp)
+  while IFS=$'\t' read -r package words test; do
+    [ "$package" = "$1" ] || continue
+    # shellcheck disable=SC2086 # two words name a program
+    if cargo test --locked --package "$package" $words -- --exact "$test" > "$out" 2>&1 &&
+      grep -q '^test result: ok\. 1 passed' "$out"; then
+      echo "suite $part: run alone: $package $test: ok"
+    else
+      echo "suite $part: run alone: $package $test: FAILED"
+      broke=1
+    fi
+    tee -a "$log" < "$out"
+  done <<< "$(alone_rows)"
 }
 
 programs() { # programs <cargo test words...>: the test programs that these words build
@@ -312,6 +336,9 @@ for line in "${selected[@]}"; do
     out_named=$((out_named + 1))
     echo "suite $part: LEFT OUT by name, not run here: $name $test (failed $rate)"
   done <<< "$(left_rows)"
+  while IFS=$'\t' read -r package _ test; do
+    if [ "$package" = "$name" ]; then skip+=(--skip "$test"); fi
+  done <<< "$(alone_rows)"
   # virtax-vmm's test of the requests kept in flight tells two memory regions apart by their inode
   # numbers (worker/vmm/src/vm/virtio/vhost_user.rs, set_region). ext4 gives a freed number out again at
   # once, tmpfs does not: on ext4 the test fails every time, so this crate's temporary files are in memory.
@@ -359,6 +386,8 @@ for line in "${selected[@]}"; do
       ran cargo test --locked --no-fail-fast --package "$name" --doc
       ;;
   esac
+  # One part of a cut crate runs its tests that run alone.
+  if [[ $what == all || $what == lib1 || $what == bins1 ]]; then run_alone "$name"; fi
   if [ "$broke" = 1 ]; then
     failed+=("$name")
     continue
