@@ -198,6 +198,21 @@ def judge(folder):
     late_no = "layout", "unused"
     refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
+    # Every later Linux has the number of the first one, and does not add an error of its own.
+    khz, counter = meta["khz"], wake["counter_khz"]
+    measured = [int(line) for line in (folder / "measured.txt").read_text().split()]
+    if kind == "CONTROL-clock":
+        handed_on = khz is None
+    else:
+        handed_on = khz is not None and counter == khz
+    if kind == "switches":
+        handed_on = handed_on and measured == [khz]
+    if kind == "again":
+        before = json.loads((folder.parent / folder.name.replace("again", "twice") / "round.json").read_text())
+        handed_on = handed_on and before["khz"] == khz
+    whole = whole and handed_on
+    if measured or not handed_on:
+        seen += f", counter measured {measured} kHz, handed on {khz}, used {counter}"
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
@@ -249,6 +264,7 @@ def judge(folder):
         # The two that have to go wrong.
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
+        "CONTROL-clock": lambda: whole and len(measured) == 1 and counter not in (None, measured[0]),
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
         # Each name was there before the change, so it has to fail less often than it was tried.
         "CONTROL-monitors": lambda: whole

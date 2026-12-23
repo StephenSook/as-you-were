@@ -61,6 +61,8 @@ struct Wake {
     quiet: bool,
     /// What this Linux' KVM offers to machines and the dead one's did not, and the other way round.
     differences: Vec<String>,
+    /// How fast the time counter runs for the clocks of machines, in kHz.
+    counter_khz: Option<u32>,
     /// What virtax's module found in the kept memory. Empty when it was not loaded, because there was a reason before.
     found: Option<host::Found>,
     went_on: bool,
@@ -208,6 +210,10 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
     let loaded = load(maker, &there);
     take("1")?;
     loaded?;
+    match processor::rate() {
+        Ok(rate) => wake.counter_khz = Some(rate),
+        Err(error) => say(&format!("the clocks of machines may be a little wrong: {error}")),
+    }
     let mut here = processor::settings(Path::new(processor::MODULES))?;
     here.extend(processor::abilities()?);
     wake.differences = processor::differences(&there, &here.join("\n"));

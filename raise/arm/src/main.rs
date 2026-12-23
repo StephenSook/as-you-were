@@ -23,6 +23,9 @@ const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n      
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
+/// Set only in a control of tests/rounds/still.sh.
+const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
+
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -81,7 +84,6 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
     let order = load::order().map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
-    let line = line::line(&running, &areas, &order).map_err(one)?;
     same_build(&kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
@@ -90,6 +92,8 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     reasons.extend(server::reasons());
     let same = processor().map_err(|reason| reasons.push(reason));
     let (Ok(same), true) = (same, reasons.is_empty()) else { return Err(reasons) };
+    let rate = if MEASURE_AGAIN { None } else { processor::rate().ok() };
+    let line = line::line(&running, &areas, &order, rate).map_err(one)?;
 
     let module = host::settings(Path::new(host::SYS)).map_err(one)?;
     let list = devices::list(&cards);
@@ -124,12 +128,19 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     })?;
     println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
     println!("line: {}", record.line);
+    if MEASURE_AGAIN {
+        println!("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
+    }
     notes(&record);
     Ok(())
 }
 
 /// What is no reason against protection, but what a person should know.
 fn notes(record: &load::Record) {
+    if !record.line.contains(line::RATE) {
+        let why = processor::rate().err().unwrap_or("its own words for the processor leave no room for ours".into());
+        println!("note: after a crash the clocks of machines run a little too fast or too slow: {why}");
+    }
     for note in record.reach.iter().chain(&server::notes()) {
         println!("note: {note}");
     }
