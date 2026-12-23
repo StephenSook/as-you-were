@@ -39,7 +39,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 }
 
 run() {
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=60 tree
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=150 tree
+  # A question that is not answered is sent again after 25, 51 and 102 s: only then the new Linux can say no to it.
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   mkdir "$out"
   server down "$n"
