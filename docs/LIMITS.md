@@ -12,3 +12,5 @@ In work. What this does not do, and what it costs.
 - A merged layer names the layers that its pages came from, at most 228. A merge over more is refused (ENOSPC), and the machine runs on over the layers it has.
 - The tables have room for 1023 regions of machines' memory and 4095 layers.
 - Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.
+- The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
+- The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
