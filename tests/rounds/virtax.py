@@ -4,22 +4,68 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 import time
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
 if __package__:
-    from .judge import platform_faults, totals
-    from .witness import Witness, inspect, save
+    from .judge import KERNEL, OURS, SCHEMA, VERSION, platform_faults, totals
+    from .witness import BOOT, Witness, inspect, save, tell
     from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
     from session import recovery, session, startup
-    from judge import platform_faults, totals
-    from witness import Witness, inspect, save
+    from judge import KERNEL, OURS, SCHEMA, VERSION, platform_faults, totals
+    from witness import BOOT, Witness, inspect, save, tell
+
+# To reach the guest's serial port at a busy server. The guest repeats its line for longer.
+ATTACH = 20  # seconds
+
+
+class Ear:
+    """The host's end of the guest's serial port. What was printed before is lost to it."""
+
+    def __init__(self, command):
+        self.child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, start_new_session=True)
+        self.heard, self.news = set(), threading.Condition()
+        self.thread = threading.Thread(target=self.listen, daemon=True)
+        self.thread.start()
+
+    def listen(self):
+        for raw in self.child.stdout:
+            with self.news:
+                self.heard.add(raw.decode(errors="replace").strip("\r\n"))
+                self.news.notify()
+
+    def hears(self, line, seconds):
+        with self.news:
+            return self.news.wait_for(lambda: line in self.heard, seconds)
+
+    def close(self):
+        try:
+            os.killpg(self.child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        self.child.wait(timeout=5)
+        self.thread.join(timeout=5)
+
+
+def halt(process, seconds=5):
+    """Stop a process and wait until all of it stands still. If it does not, let it go again."""
+    return (f"kill -STOP {process} || exit 1; n=0; "
+            f"while grep -L '^State:.T' /proc/{process}/task/*/status | grep -q .; do "
+            f"n=$((n+1)); [ $n -le {seconds * 10} ] || {{ kill -CONT {process}; exit 1; }}; sleep 0.1; done")
+
+
+class NoImage(RuntimeError):
+    """There is no disk to start the guest from. The text says what to do and holds no address."""
 
 
 class Rig:
@@ -31,6 +77,10 @@ class Rig:
             raise ValueError("server number")
         self.number = str(number)
         self.script = str(script)
+        self.cpus = 2
+        self.takeover = False  # Does this server hold a second Linux of ours?
+        self.word = secrets.token_hex(16)
+        self.session = None  # The newest one: a later look asks for its numbers.
         self.deadline = None
 
     def call(self, action, *args, timeout=120):
@@ -93,52 +143,141 @@ class Rig:
                                       "--json", *command))
         return owner.provision(kind, send)
 
+    def disk(self, owner):
+        """A copy of the disk that was prepared on the server, or a new one from the image. A server
+        without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
+        made of exactly this image, which its name says by hash."""
+        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
+        if base:
+            row = json.loads(self.vx("disk", "get", base, "--json"))
+            if row["says"]["image"] != self.image or row["ready"] is not True:
+                raise NoImage("the disk that ~/python.disk names is not a ready one of " + self.image)
+            disk = self.make(owner, "disk", "copy", base)["id"]
+        else:
+            disk = self.make(owner, "disk", "from-image", self.image)["id"]
+        try:
+            self.vx("disk", "wait", disk, timeout=120)
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            if base:
+                raise
+            raise NoImage("virtax did not get the guest's image within 120 s. With no network there, make "
+                          "a disk of it before and write its ID into ~/python.disk: vx disk from-image "
+                          + self.image) from exc
+        return disk
+
     def create(self, owner):
         def make(kind, *args, command=()):
             return self.make(owner, kind, *args, command=command)
 
-        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi')
-        if base:
-            disk = make("disk", "copy", base.strip())["id"]
-        else:
-            disk = make("disk", "from-image", self.image)["id"]
-        self.vx("disk", "wait", disk, timeout=300)
+        disk = self.disk(owner)
         net = make("network", "create")["id"]
         machine = make(
-            "machine", "create", disk, "--name", owner.run, "--cpus", "2", "--memory", "512M",
+            "machine", "create", disk, "--name", owner.run, "--cpus", str(self.cpus), "--memory", "512M",
             "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c",
-            (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text()))["id"]
+            (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
         port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
         self.machine = machine
         self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
-        if not re.fullmatch(r"vx 0\.1\.18, built from 0f4ed9dc[0-9a-f]{32}\.", self.version):
+        if not (OURS.fullmatch(self.version) if self.takeover else self.version == VERSION):
             raise ValueError("unexpected virtax build")
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()
 
-    def console(self, line):
-        try:
-            logs = self.vx("machine", "logs", self.machine, "--tail", "64", timeout=5)
-        except (RuntimeError, OSError, subprocess.SubprocessError):
-            return None
-        return logs.splitlines().count(line) == 1
+    def ear(self):
+        """A program that writes what comes out of the guest's serial port. It ends by itself."""
+        cmd = shlex.join(["timeout", "60", "vx", "machine", "console", self.machine])
+        return ["bash", self.script, "ssh", self.number,
+                "if test -r ./env; then . ./env; fi; exec " + cmd]
 
-    def inspection(self):
-        data = inspect(self.target)
+    def console(self, line):
+        """Did the host's end of the serial port show this line? None: there was no way to listen."""
+        end = time.monotonic() + ATTACH
+        ear = None
+        try:
+            while time.monotonic() < end:
+                if ear is None or ear.child.poll() is not None:
+                    if ear:
+                        ear.close()
+                        time.sleep(0.2)
+                    ear = Ear(self.ear())
+                if ear.hears(line, 0.2):
+                    return True
+            # Before the guest gets the blame: is the machine there for virtax, and was somebody
+            # listening for one more second?
+            there = self.state(after=True)["phase"] == "running"
+            if ear.hears(line, 1):
+                return True
+            return False if there and ear.child.poll() is None else None
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            return None
+        finally:
+            if ear:
+                ear.close()
+
+    def inspection(self, timeout=15):
+        data = inspect(self.target, timeout, self.word, self.session)
         data["printed"] = self.console(data["devices"]["console"])
         return data
 
     def witness(self, path, first):
-        return Witness.open(self.target, path, first=first, timeout=5,
-                            cpus=2, console=self.console)
+        # Before the round, so that a guest that is new in the middle of one cannot know the word.
+        tell(self.target, self.word)
+        w = Witness.open(self.target, path, first=first, timeout=5, cpus=self.cpus,
+                         console=self.console, word=self.word)
+        self.session = w.session
+        if not KERNEL.fullmatch(w.probes[0]["kernel"]):
+            w.close()
+            raise ValueError("unexpected guest kernel")
+        return w
 
-    def state(self):
-        row = json.loads(self.vx("machine", "get", self.machine, "--json"))
+    def stop_guest(self):
+        """All processors of the guest stand still, from outside: the process that runs it is stopped.
+        There is one process with processors of a guest on this server, or none is touched."""
+        found = self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
+                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+        if len(found) != 1 or not found[0].isdecimal():
+            raise ValueError("the machine's process")
+        self.call("ssh", halt(found[0]), timeout=15)
+        return found[0]
+
+    def go_on(self, process):
+        self.call("ssh", f"kill -CONT {process}", timeout=10)
+
+    def second(self):
+        """Which Linux runs there, if a crash started it: only such a one has the crash's memory."""
+        lines = self.call("ssh", "test -e /proc/vmcore || exit 0; uname -r; uname -v; "
+                          "cat /proc/sys/kernel/random/boot_id", timeout=10).splitlines()
+        if not lines:
+            return None
+        release, build, start = lines
+        if not BOOT.fullmatch(start):
+            raise ValueError("server boot ID")
+        return dict(release=release, build=build, boot=start)
+
+    def state(self, after=False):
+        """A guest that is down after a crash is a result. Before one it stops the run."""
+        try:
+            row = json.loads(self.vx("machine", "get", self.machine, "--json"))
+        except RuntimeError:
+            if not after:
+                raise
+            return {"id": self.machine, "phase": "unknown"}
         if row["id"] != self.machine:
             raise ValueError("wrong machine")
         if row["phase"] != "running" or not re.fullmatch(r"[\w-]+", row["on"]):
-            raise ValueError("machine not running")
-        return {k: row[k] for k in ("id", "phase", "on", "made")}
+            if not after:
+                raise ValueError("machine not running")
+            return {k: row[k] for k in ("id", "phase")}
+        return dict({k: row[k] for k in ("id", "phase", "on", "made")}, cpus=row["shape"]["cpus"])
+
+    def revive(self):
+        """A guest that was lost in one round has to run again for the next."""
+        try:
+            self.vx("machine", "stop", self.machine, "--force", "--wait")
+        except RuntimeError:
+            pass  # One that is down already needs no stop. The start below has to work.
+        self.vx("machine", "start", self.machine, "--wait")
+        self.inspection()
 
     def restart(self):
         self.vx("machine", "stop", self.machine, "--force", "--wait")
@@ -159,7 +298,7 @@ def control(rig, path, case, first):
         else:
             raise ValueError("case")
         result = w.check(diagnostic=diagnostic)
-        save(path / "meta.json", dict(case=case, first=first, virtax=rig.version, schema=2,
+        save(path / "meta.json", dict(case=case, first=first, virtax=rig.version, schema=SCHEMA,
              before=before, after=rig.state(),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         return result

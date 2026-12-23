@@ -1,5 +1,4 @@
 """Seeded external faults. A marker from an earlier boot cannot count."""
-from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import os
 import json
@@ -8,9 +7,9 @@ import random
 import re
 
 if __package__:
-    from .witness import BOOT, clock, unique_fields
+    from .witness import BOOT, Missing, clock, unique_fields
 else:
-    from witness import BOOT, clock, unique_fields
+    from witness import BOOT, Missing, clock, unique_fields
 
 HERE = Path(__file__).resolve().parent
 
@@ -49,18 +48,25 @@ def verify_barriers(cases, claimed=()):
         raise ValueError("missing catalog entry")
 
 
-def schedule(cases, seeds, rounds):
-    if sorted(item["name"] for item in cases["cases"]) != ["live", "panic", "restart"]:
+SUITES = {"A": ("cases", ["live", "panic", "restart"]), "S": ("silent", ["cut", "stopped"])}
+
+
+def schedule(cases, seeds, rounds, takeover=False, suite="A"):
+    """With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
+    Suite S has the rounds in which nothing crashes and no answer comes."""
+    key, names = SUITES[suite]
+    if sorted(item["name"] for item in cases[key]) != names:
         raise ValueError("incomplete or duplicate control coverage")
     if not 0 < rounds <= len(seeds):
         raise ValueError("rounds exceed seed list")
     for i, seed in enumerate(seeds[:rounds]):
         rng = random.Random(seed)
-        ordered = cases["cases"].copy()
+        ordered = cases[key].copy()
         rng.shuffle(ordered)
         for item in ordered:
-            yield dict(case=item["name"], expected=item["expected"], reason=item["reason"],
-                       seed=seed, first=("caller", "guest")[i % 2],
+            answer = item.get("takeover", item) if takeover else item
+            yield dict(case=item["name"], expected=answer["expected"], reason=answer["reason"],
+                       takeover=takeover, seed=seed, first=("caller", "guest")[i % 2],
                        round=i + 1, delay_ms=rng.randint(10, 100))
 
 
@@ -79,100 +85,139 @@ def boot(rig):
 PREFIX = r"^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?"
 PANIC = re.compile(PREFIX + r"Kernel panic - not syncing: sysrq triggered crash$")
 DIRECT = re.compile(PREFIX + r"(?:Oops\b|BUG:)")
-START = re.compile(PREFIX + r"Linux version \S+")
+LOCKUP = re.compile(PREFIX + r"(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP)")
+ANY = re.compile(PREFIX + r"Kernel panic.*")
+START = re.compile(PREFIX + r"Linux version (\S+)")
 CMD = re.compile(PREFIX + r"Kernel command line: ")
 CORE = re.compile(r"(?:^|\s)(elfcorehdr=(?:(?:0x)?[0-9a-fA-F]+[KMG]?@)?"
                   r"(?:0x)?0*[1-9a-fA-F][0-9a-fA-F]*[KMG]?)(?=\s|$)")
 
 
-def crash_lines(console):
-    """Return a minimal excerpt from bytes after the dispatch offset only."""
-    lines = console.replace("\r", "").splitlines()
-    panics = [s for s in lines if re.match(PREFIX + "Kernel panic", s)]
+class Life:
+    """What one Linux wrote on the server's console, as far as it matters here."""
+
+    def __init__(self, start=None, release=None):
+        self.release = release
+        self.lines = [start] if start else []
+        self.crashes = []
+        self.record = False  # Was it started by a crash, with the record of it?
+
+
+def lives(console):
+    """One for each Linux that ran since the order to crash. The first one is the one that had to die."""
+    found = [Life()]
+    for s in console.replace("\r", "").splitlines():
+        life = found[-1]
+        if m := START.match(s):
+            found.append(Life(m[0], m[1]))
+        elif m := CMD.match(s):
+            # The other arguments can include private endpoints.
+            tokens = CORE.findall(s)
+            life.record |= len(tokens) == 1
+            life.lines.append(m[0] + " ".join(tokens))
+        elif m := ANY.match(s) or LOCKUP.match(s) or DIRECT.match(s):
+            life.crashes.append(m[0])
+            life.lines.append(m[0])
+    return found
+
+
+def planted_line(ran):
+    """The line that shows the planted crash. An Oops alone can leave its Linux alive, so there the
+    start of another one with the record of the crash has to follow."""
+    panics = [s for s in ran[0].crashes if ANY.match(s)]
     if panics:
         if len(panics) == 1 and PANIC.fullmatch(panics[0]):
-            return panics
+            return panics[0]
         raise ValueError("unexpected panic")
-    faults = [i for i, s in enumerate(lines) if DIRECT.match(s)]
-    starts = [i for i, s in enumerate(lines) if START.match(s)]
-    if not faults or len(starts) != 1 or starts[0] <= faults[-1]:
-        raise ValueError("missing second kernel start")
-    commands = [s for s in lines[starts[0]+1:] if CMD.match(s)]
-    if len(commands) != 1 or len(tokens := CORE.findall(commands[0])) != 1:
-        raise ValueError("missing crash record")
-    # The remaining kernel arguments can include private endpoints.
-    return [DIRECT.match(lines[faults[0]])[0], START.match(lines[starts[0]])[0],
-            CMD.match(commands[0])[0] + tokens[0]]
+    if not ran[0].crashes or len(ran) < 2 or not ran[1].record:
+        raise ValueError("missing crash")
+    return ran[0].crashes[0]
 
 
-def crash_matches(console, marker):
-    hits = crash_lines(console)
-    return console.splitlines()[0] == marker and (hits[0] == marker or
-            (len(hits) == 3 and marker.startswith(hits[0])))
+def crash_lines(console):
+    """The excerpt that goes into the record, the planted crash first."""
+    ran = lives(console)
+    line = planted_line(ran)
+    return [line] + [s for life in ran[1:] for s in life.lines]
+
+
+def second_look(rig, w, talk):
+    """A request on its way is given up early for one reason only: the guest has started anew."""
+    while talk.join(1) or talk.is_alive():
+        try:
+            found = rig.inspection(5)
+        except (OSError, ValueError, Missing):
+            found = None  # Nothing answers yet, or the guest still waits on the old connection.
+        if found and found["boot"] != w.identity["boot"]:
+            w.over.set()
+            return found
+    return None
 
 
 def random_panic(rig, w, prior, ident):
+    """Crash the server while numbered requests run. Returns the look that showed a new start."""
     print("planted crash on the isolated QEMU server", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
     w.mark("dispatch", dict(event_id=ident, offset=offset, server=int(rig.number)))
     at = clock()
-    # Keep requests in flight while the separate control connection dispatches.
-    # Do not retry an unanswered message or replace the TCP connection.
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        dispatch = pool.submit(rig.call, "crash", "--restart", "2", timeout=30)
-        for _ in range(64):
-            if dispatch.done():
-                break
-            try:
-                w.exchange("work" if w.first == "caller" else "pulse")
-                if w.first == "guest":
-                    w.exchange("arm")
-            except (ConnectionError, TimeoutError) as exc:
-                w.mark("traffic_stopped", {"reason": type(exc).__name__})
-                break
+    # The control connection is another one. No unanswered message is sent again and no
+    # connection of the witness is replaced.
+    with w.traffic() as talk:
         try:
-            reply = dispatch.result()
+            reply = rig.call("crash", "--restart", "2", timeout=30)
         except RuntimeError:
             # Older drivers wait for a panic banner even after a direct jump.
             fresh = rig.call("console", "--from", str(offset), timeout=10)
             if not re.search(PREFIX + r"sysrq: Trigger a crash", fresh, re.M):
                 raise
-            if len(crash_lines(fresh)) != 3:
-                raise
+            planted_line(lives(fresh))
             reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\n"
-                     "planted=sysrq\nclock_source=dispatch\n")
+                     "planted=sysrq\nclock_source=dispatch\nseen_by=search\n")
+        seen = w.elapsed()
+        w.enough.set()
+        crashed(rig, w, prior, ident, offset, at, seen, reply)
+        return second_look(rig, w, talk)
+
+
+def excerpt(rig, w, start):
+    lines = crash_lines(rig.call("console", "--from", str(start), timeout=10))
+    log = w.path / f"console-{rig.number}.log"
+    fresh = log.with_suffix(".new")
+    with fresh.open("w") as f:
+        f.write("\n".join(lines) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    fresh.replace(log)
+    return lines[0]
+
+
+def crashed(rig, w, prior, ident, offset, at, seen, reply):
     fields = dict(s.split("=", 1) for s in reply.splitlines() if "=" in s)
     start = int(fields["console_from"])
     asked = int(fields["asked_ns"])
     if (start < offset or fields["boot_before"] != prior or fields["planted"] != "sysrq"
             or not at <= asked <= clock()):
         raise ValueError("unmatched dispatch")
-    console = rig.call("console", "--from", str(start), timeout=10).replace("\r", "")
-    if not any(PANIC.fullmatch(s) for s in console.splitlines()):
-        rig.call("wait", timeout=120)
-        console = rig.call("console", "--from", str(start), timeout=10)
-    lines = crash_lines(console)
-    if len(lines) == 1 and fields.get("panic") != lines[0]:
+    about = dict(server=int(rig.number), event_id=ident)
+    line = excerpt(rig, w, start)
+    if PANIC.fullmatch(line) and fields.get("panic") != line:
         raise ValueError("missing fresh panic")
-    log = f"console-{rig.number}.log"
-    with (w.path / log).open("x") as f:
-        f.write("\n".join(lines) + "\n")
-        f.flush()
-        os.fsync(f.fileno())
-    w.mark("panic", dict(server=int(rig.number), event_id=ident, console_from=start,
-           asked_ns=asked, offset_ms=(asked - w.start) // 1_000_000, hits=1,
+    # The caller knows of the crash from here on: seen_ms. What it asked for lies before, asked_ms.
+    # The driver answers as soon as the line is there. After a search it can be there for longer.
+    w.mark("panic", dict(**about, console_from=start, asked_ns=asked,
+           asked_ms=(asked - w.start) // 1_000_000, seen_ms=seen,
+           seen_by=fields.get("seen_by", "driver"), hits=1,
            clock_source=fields.get("clock_source", "server driver"),
-           line=lines[0], console=log, planted="sysrq"))
-    if len(lines) == 1:
-        rig.call("wait", timeout=120)
-    else:
-        w.mark("second_linux", dict(server=int(rig.number), event_id=ident,
-                                    line=lines[2], console=log))
+           line=line, console=f"console-{rig.number}.log", planted="sysrq"))
+    rig.call("wait", timeout=120)
+    excerpt(rig, w, start)
+    second = rig.second()
+    if second:
+        w.mark("second_linux", dict(**about, **second))
     after = boot(rig)
     if after == prior:
         raise ValueError("kernel did not change")
-    w.mark("kernel_changed", dict(server=int(rig.number), event_id=ident,
-                                   before=prior, after=after))
+    w.mark("kernel_changed", dict(**about, before=prior, after=after))
 
 
 BARRIERS = {"random_panic": random_panic}

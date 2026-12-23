@@ -1,60 +1,67 @@
-"""Keep the existing FACT records and derive the round facts from original replies."""
-import argparse
-import json
+#!/usr/bin/env python3
+# results/facts.json holds every measured number that a public text may name. It is made from the
+# result files and never typed. A fact comes from one of two places:
+#   a line "FACT {json}" in a file under results/, but not in results/early/ (what throwaway programs
+#   gave) and not in results/superseded/ (what was set aside);
+#   the recorded rounds in results/witness-checks/, which both judges in tests/rounds/ read again.
+#   facts.py          writes results/facts.json again, and the run that it names beside it
+#   facts.py check    fails when one of them differs from what the result files say
+import json, subprocess, sys, tempfile
 from pathlib import Path
-import tempfile
 
-import os
-import subprocess
-import sys
+WANTED = ('id', 'value', 'unit', 'n', 'worst', 'commit', 'run')
+ROOT, TARGET = Path('results'), Path('results/facts.json')
+ROUNDS = Path(__file__).with_name('rounds')
 
 
-def read(root):
+def read():
     found = {}
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.name == "facts.json" or "early" in path.parts:
+    for path in sorted(ROOT.rglob('*')):
+        if not path.is_file() or path.name == 'facts.json' or {'early', 'superseded'} & set(path.parts):
             continue
-        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            if not line.startswith("FACT "):
+        for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+            if not line.startswith('FACT '):
                 continue
-            where = f"{path.as_posix()}:{number}"
-            fact = json.loads(line[5:])
-            if set(fact) != {"id", "value", "unit", "n", "worst", "commit", "run"}:
-                raise ValueError(where + ": unexpected fact fields")
-            name = fact.pop("id")
+            where = f'{path.as_posix()}:{number}'
+            try:
+                fact = json.loads(line[5:])
+            except ValueError as error:
+                sys.exit(f'{where}: not JSON: {error}')
+            if not isinstance(fact, dict) or sorted(fact) != sorted(WANTED):
+                sys.exit(f'{where}: a fact has exactly these names: {", ".join(WANTED)}')
+            name = fact.pop('id')
             if name in found:
-                raise ValueError(where + ": duplicate " + name)
+                sys.exit(f'{where}: the fact {name} is already at {found[name]["source_line"]}')
             found[name] = dict(fact, source_line=where)
     return found
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    parser.add_argument("mode", choices=["check"], nargs="?")
-    args = parser.parse_args()
-    root = Path("results")
-    verify = args.check or bool(args.mode)
-    markers = read(root)
-    target = root / "facts.json"
-    rounds = Path(__file__).with_name("rounds")
-    if rounds.is_dir() or (root / "witness-checks").exists():
+def main(check):
+    lines = read()
+    if ROUNDS.is_dir():
         from rounds import record
-        for report in sorted(root.glob("bench-*/meta.json")):
-            subprocess.run([sys.executable, rounds / "bench.py", "--check", "--run", report.parent.name],
+        for made in sorted(ROOT.glob('bench-*/meta.json')):
+            subprocess.run([sys.executable, ROUNDS / 'bench.py', '--check', '--run', made.parent.name],
                            check=True, timeout=30)
         with tempfile.TemporaryDirectory() as d:
-            record.facts(root, record.build(Path(d) / "recheck"), markers, verify)
+            try:
+                record.facts(ROOT, record.build(Path(d) / 'recheck'), lines, check)
+            except (ValueError, OSError) as error:
+                sys.exit(f'{error}: python3 tests/facts.py')
+        return
+    # selftest.sh tries this script in a repository without any rounds.
+    if TARGET.is_file() and 'control-plain' in json.loads(TARGET.read_text(encoding='utf-8')):
+        sys.exit('results/facts.json has facts of rounds, and tests/rounds is not there')
+    text = json.dumps(lines, indent=2, sort_keys=True) + '\n'
+    if check:
+        if not TARGET.is_file() or TARGET.read_text(encoding='utf-8') != text:
+            sys.exit('results/facts.json differs from the result files: python3 tests/facts.py')
+        print(f'facts: {len(lines)} facts, as the result files say')
     else:
-        # The standalone claims checker also runs on repositories with only FACT lines.
-        if not markers or target.exists() and "control-plain" in json.loads(target.read_bytes()):
-            sys.exit("missing raw results")
-        data = (json.dumps(markers, indent=2, sort_keys=True) + "\n").encode()
-        if verify:
-            if not target.is_file() or target.read_bytes() != data:
-                sys.exit("facts.json differs from the result files")
-        else:
-            with tempfile.TemporaryDirectory(dir=root) as d:
-                tmp = Path(d) / "facts.json"
-                tmp.write_bytes(data)
-                os.replace(tmp, target)
+        TARGET.write_text(text, encoding='utf-8', newline='\n')
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] not in ([], ['check']):
+        sys.exit('facts.py [check]')
+    main(bool(sys.argv[1:]))

@@ -1,0 +1,239 @@
+"""A whole crash round on loopback, with the server played by stand.py."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import threading
+import time
+from uuid import uuid4
+
+import pytest
+
+from conftest import change, play
+import faults
+import judge
+import run
+import witness
+from stand import LINE
+from virtax import halt
+from witness import Witness
+
+
+def crash(rig, path, first="caller"):
+    prior = rig.boot
+    w = rig.witness(path, first)
+    w.mark("boundary", dict(case="panic", event_id="1", seed=1))
+    look = faults.random_panic(rig, w, prior, "1")
+    result = w.check(diagnostic=look or rig.inspection, recovery=True)
+    return result, {e["step"]: e["data"] for e in rows(path / "events.jsonl")}
+
+
+def said(result):
+    return result["verdict"], result["reason"]
+
+
+def rows(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def requests(path):
+    return [r["t_ms"] for r in rows(path / "caller.jsonl") if r["sender"] == "caller"]
+
+
+@pytest.fixture
+def short(monkeypatch):
+    """The tests cannot wait for two minutes each time. One below holds the real figure."""
+    for module in (witness, judge, run):
+        monkeypatch.setattr(module, "RECOVERY", 2)
+
+
+@pytest.mark.parametrize("first", ["caller", "guest"])
+def test_slow_comeback(stand, tmp_path, first):
+    """The guest stands still for longer than one ordinary reply may take, then goes on."""
+    result, steps = crash(stand(away=6), tmp_path / "slow", first)
+    assert steps["stream"]["result"] == "continuous"
+    assert said(result) == ("INCOMPLETE", "recovery_checks_pending")
+    assert steps["traffic_stopped"]["reason"] == "answered"
+    assert 5500 < steps["traffic_stopped"]["silence_ms"] < 30_000
+
+
+@pytest.mark.parametrize("first", ["caller", "guest"])
+def test_numbers_run_until_the_crash_is_seen(stand, tmp_path, first):
+    """A server that takes long to crash must not be hit while the connection is silent."""
+    path = tmp_path / "late"
+    result, steps = crash(stand(away=1, slow=5), path, first)
+    asked = steps["panic"]["asked_ms"]
+    assert asked > 4900
+    assert any(asked < t < asked + 100 for t in requests(path))
+    assert result["reason"] == "recovery_checks_pending"
+
+
+def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
+    """A direct jump into the second Linux has no panic line. The caller finds the crash itself. Then
+    its time is a latest one, and the event says so."""
+    rig = stand(away=1, takeover=True)
+    call = rig.call
+
+    def older(action, *args, timeout=120):
+        answer = call(action, *args, timeout=timeout)
+        if action == "crash":
+            rig.text = rig.text.replace(LINE, "[   12.000000] sysrq: Trigger a crash\n"
+                                        "[   12.000000] BUG: kernel NULL pointer") + rig.after_crash
+            rig.after_crash = ""
+            time.sleep(0.5)
+            raise RuntimeError("no panic banner")
+        return answer
+
+    monkeypatch.setattr(rig, "call", older)
+    _, steps = crash(rig, tmp_path / "older")
+    panic = steps["panic"]
+    assert (panic["seen_by"], panic["clock_source"]) == ("search", "dispatch")
+    assert panic["seen_ms"] - panic["asked_ms"] >= 500
+
+
+@pytest.fixture
+def busy(tmp_path):
+    """A process that cannot stop at once: its Linux holds it until the child of its vfork ends."""
+    source, program, started = tmp_path / "busy.c", tmp_path / "busy", []
+    source.write_text("#include <stdlib.h>\n#include <unistd.h>\nint main(int n, char **a) {\n"
+                      "  if (!vfork()) { write(1, \"x\", 1); sleep(atoi(a[1])); _exit(0); }\n"
+                      "  pause();\n}\n")
+    subprocess.run(["cc", "-o", program, source], check=True, timeout=30)
+
+    def start(seconds):
+        started.append(subprocess.Popen([program, str(seconds)], stdout=subprocess.PIPE,
+                                        start_new_session=True))
+        assert started[-1].stdout.read(1) == b"x"
+        return started[-1].pid
+    yield start
+    for child in started:
+        os.killpg(child.pid, signal.SIGKILL)
+        child.wait(timeout=5)
+
+
+def states(pid):
+    return {re.search(r"^State:\s(\S)", p.read_text(), re.M)[1] for p in Path(f"/proc/{pid}/task").glob("*/status")}
+
+
+def test_a_process_that_takes_a_moment_to_stop(busy):
+    pid = busy(1)
+    subprocess.run(["sh", "-c", halt(pid)], check=True, timeout=10)
+    assert states(pid) == {"T"}
+
+
+def test_a_process_that_does_not_stop_is_let_go(busy):
+    """Else it would stand still later, when no one waits for it any more."""
+    pid = busy(3)
+    assert subprocess.run(["sh", "-c", halt(pid, 1)], timeout=10).returncode == 1
+    time.sleep(3)
+    assert states(pid) == {"S"}
+
+
+def test_a_silent_crash_is_no_evidence(stand, tmp_path):
+    """Everything goes on, but no number was on its way when the server was told to die."""
+    w = Witness.open(stand().target, tmp_path / "silent", timeout=5)
+    w.mark("boundary", {"case": "panic"})
+    w.mark("dispatch", {})
+    time.sleep(0.05)
+    w.mark("panic", {"seen_ms": w.elapsed()})
+    assert said(w.check()) == ("INCOMPLETE", "no_request_in_crash")
+
+
+def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
+    """Without the traffic of run.py, the closing questions meet the same silence."""
+    rig = stand()
+    w = Witness.open(rig.target, tmp_path / "own", timeout=1)
+    w.mark("boundary", {"case": "panic"})
+    w.mark("dispatch", {})
+    time.sleep(0.01)
+    guest = rig.children[0]
+    guest.send_signal(signal.SIGSTOP)
+    threading.Timer(2, guest.send_signal, [signal.SIGCONT]).start()
+    w.exchange("work")
+    w.mark("panic", {})
+    assert said(w.check()) == ("INCOMPLETE", "recovery_checks_pending")
+    end = w.steps[-2]["data"]
+    assert (end["result"], end["count"]) == ("continuous", 7)
+
+
+def test_new_start_ends_the_wait(stand, tmp_path):
+    began = time.monotonic()
+    result, steps = crash(stand(new=True), tmp_path / "new")
+    assert result == {"verdict": "FAIL", "reason": "guest_restarted"}
+    assert steps["traffic_stopped"]["reason"] == "new_start"
+    assert time.monotonic() - began < 30
+
+
+def test_reset_ends_the_wait(stand, tmp_path):
+    result, steps = crash(stand(reset=True), tmp_path / "reset")
+    assert result == {"verdict": "FAIL", "reason": "original_connection_lost"}
+    assert steps["traffic_stopped"]["reason"].startswith("Connection")
+
+
+@pytest.mark.parametrize("away,reason,answer", [
+    (1, "answered", ("INCOMPLETE", "recovery_checks_pending")),
+    (3.5, "TimeoutError", ("FAIL", "connection_silent"))])
+def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, answer):
+    result, steps = crash(stand(away=away), tmp_path / "limit")
+    assert steps["traffic_stopped"]["reason"] == reason
+    assert (steps["traffic_stopped"]["silence_ms"] >= 2000) == (reason == "TimeoutError")
+    assert said(result) == answer
+
+
+def test_no_answer_after_the_server_came_back(stand, tmp_path, short):
+    result, steps = crash(stand(), tmp_path / "gone")
+    assert result == {"verdict": "FAIL", "reason": "guest_silent"}
+    assert steps["stream"]["result"] == "missing_reply" and steps["stream"]["waited_ms"] >= 2000
+    assert steps["no_inspection"] == {"reason": "TimeoutError"}
+
+
+def test_no_answer_while_the_server_is_away(stand, tmp_path, short):
+    """Without proof that the server came back the guest is not to blame."""
+    rig = stand()
+    w = rig.witness(tmp_path / "away", "caller")
+    w.mark("boundary", {"case": "panic"})
+    w.mark("dispatch", {})
+    rig.children[0].send_signal(signal.SIGSTOP)
+    result = w.check(diagnostic=rig.inspection)
+    assert result == {"verdict": "INCOMPLETE", "reason": "missing_inspection"}
+
+
+def test_silence_is_counted_and_the_run_goes_on(tmp_path):
+    root = play(tmp_path, 2, "panic", "live", recovery=2, lost=True)
+    found = [(r["case"], r["verdict"], r["observed"], r["hits"]) for r in rows(root / "rounds.jsonl")]
+    dead, alive = ("panic", "FAIL", "guest_silent", 1), ("live", "PASS", "no_crash_continuous", 1)
+    assert sorted(found) == [alive, alive, dead, dead]
+    assert found[-1] == alive  # The guest was brought back for the rounds after a loss.
+
+
+@pytest.mark.parametrize("case,answer", [("stopped", "guest_silent"), ("cut", "connection_silent")])
+def test_silence_without_a_crash(hushed, case, answer):
+    row, = [r for r in rows(hushed / "rounds.jsonl") if r["case"] == case]
+    assert (row["verdict"], row["reasons"], row["hits"]) == ("FAIL", [answer], 1)
+
+
+@pytest.mark.parametrize("waited,same,answer", [
+    (120_000, True, ("FAIL", "guest_silent")), (119_999, True, ("INCOMPLETE", "missing_reply")),
+    (120_000, False, ("FAIL", "server_restarted"))])
+def test_silence_needs_its_time_and_the_server(played, tmp_path, replay, waited, same, answer):
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    asked = rows(raw / "caller.jsonl")[-1]["t_ms"]
+    change(raw, "guest.jsonl", lambda lines: lines.pop())
+    def silent(lines):
+        for e in lines[2:]:
+            e["t_ms"] = asked + waited
+        lines[2]["data"].update(result="missing_reply", waited_ms=waited)
+    change(raw, "events.jsonl", silent)
+    if not same:
+        change(raw, "meta.json", lambda m: m[0].update(server_boot_after=str(uuid4())))
+    assert replay(raw) == answer
+
+
+def test_a_round_is_longer_than_the_recovery_time():
+    import session
+    assert witness.RECOVERY == session.RECOVERY == 120
+    # The crash, the last wait for a reply and the server's own return have to fit in.
+    assert session.ROUND >= 2 * session.RECOVERY + session.SHUTDOWN

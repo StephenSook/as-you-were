@@ -3,36 +3,15 @@ import json
 import os
 from pathlib import Path
 import selectors
+import socket
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
-from witness import Witness, replay
-
-
-@pytest.fixture
-def service(tmp_path):
-    children = []
-
-    def start():
-        child = subprocess.Popen(
-            [sys.executable, str(Path(__file__).with_name("work.py")), "0"],
-            cwd=tmp_path, stdout=subprocess.PIPE,
-            env={"PATH": os.environ["PATH"]},
-        )
-        children.append(child)
-        with selectors.DefaultSelector() as ready:
-            ready.register(child.stdout, selectors.EVENT_READ)
-            assert ready.select(5)
-        return f"localhost:{int(child.stdout.readline())}"
-
-    try:
-        yield start
-    finally:
-        for child in children:
-            child.terminate()
-            child.wait(timeout=5)
+from witness import Missing, Witness, replay
 
 
 @pytest.mark.parametrize("first", ["guest", "caller"])
@@ -115,10 +94,11 @@ def test_guest_connection_and_devices(service, tmp_path, first):
     w.mark("boundary", {"case": "live"})
     assert w.check()["verdict"] == "PASS"
     before, after = [row[1]["devices"] for row in w.records if "devices" in row[1]]
-    assert set(before["cpus"]) == {str(n) for n in os.sched_getaffinity(0)}
+    assert set(before["cpus"]) == {str(n) for n in range(len(os.sched_getaffinity(0)))}
     assert all(after["cpus"][k] > n for k, n in before["cpus"].items())
     assert before["readback"] != after["readback"]
-    assert after["timer_ns"] > before["timer_ns"]
+    assert after["timers"].keys() == before["cpus"].keys()
+    assert all(start > before["timers"][k][1] for k, (start, _) in after["timers"].items())
     assert before["console"] != after["console"]
     assert len({r[1]["reverse"] for r in w.records}) == len(w.records)
 
@@ -130,10 +110,16 @@ def test_lost_guest_connection(service, tmp_path):
     assert w.check()["verdict"] == "FAIL"
 
 
-def test_no_console_print(service, tmp_path):
-    w = Witness.open(service(), tmp_path / "silent", console=lambda line: False)
+@pytest.mark.parametrize("heard,answer", [
+    (False, ("FAIL", "console_stalled")), (None, ("INCOMPLETE", "missing_console"))])
+def test_no_console_print(service, tmp_path, heard, answer):
+    told = [True, heard]
+    target = service()
+    w = Witness.open(target, tmp_path / "silent", console=lambda line: told.pop(0))
     w.mark("boundary", {})
-    assert w.check() == {"verdict": "FAIL", "reason": "console_stalled"}
+    assert tuple(w.check().values()) == answer
+    with pytest.raises((ValueError, Missing), match=answer[1]):
+        Witness.open(target, tmp_path / "deaf", console=lambda line: heard)
 
 
 def test_truncated_last_reply(service, tmp_path):
@@ -142,3 +128,55 @@ def test_truncated_last_reply(service, tmp_path):
     file = w.path / "guest.jsonl"
     file.write_bytes(file.read_bytes().rstrip())
     assert w.check()["verdict"] == "INCOMPLETE"
+
+
+def test_buffered_pulse(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "buffered", first="guest")
+    with selectors.DefaultSelector() as ready:
+        ready.register(w.sock, selectors.EVENT_READ)
+        assert ready.select(2)  # The whole pulse can already be waiting.
+    w.mark("boundary", {"case": "live"})
+    assert w.check()["verdict"] == "INCOMPLETE"
+
+
+def test_event_after_the_mark(service, tmp_path):
+    """Without run.py the mark can come first and the event later. The mark proves no order."""
+    w = Witness.open(service(), tmp_path / "early-mark", first="guest")
+    w.mark("boundary", {"case": "live"})
+    with selectors.DefaultSelector() as ready:
+        ready.register(w.sock, selectors.EVENT_READ)
+        assert ready.select(2)  # The guest spoke. What the caller does now comes after it.
+    assert w.check() == {"verdict": "INCOMPLETE", "reason": "unproven_pulse"}
+
+
+def test_dead_timer_of_one_processor(stand, tmp_path):
+    """Processor 1 still runs programs, but nothing that sleeps on it wakes up again."""
+    rig = stand()
+    w = rig.witness(tmp_path / "timer", "caller")
+    w.timeout = 1
+    w.mark("boundary", {"case": "live"})
+    (rig.folder / "timer-1-dead").touch()
+    assert w.check() == {"verdict": "INCOMPLETE", "reason": "missing_reply"}
+
+
+def test_slow_goodbye(service, tmp_path):
+    """A busy computer may close the connection a while after the last answer. That is no silence."""
+    host, port = service().split(":")
+
+    def relay(listener):
+        near, _ = listener.accept()
+        with near, socket.create_connection((host, int(port))) as far:
+            back = threading.Thread(target=lambda: [near.sendall(b) for b in iter(lambda: far.recv(4096), b"")])
+            back.start()
+            for data in iter(lambda: near.recv(4096), b""):
+                far.sendall(data)
+            back.join()
+            time.sleep(1)
+
+    with socket.create_server(("localhost", 0)) as listener:
+        middle = threading.Thread(target=relay, args=[listener])
+        middle.start()
+        w = Witness.open(f"localhost:{listener.getsockname()[1]}", tmp_path / "slow", timeout=5)
+        w.mark("boundary", {"case": "live"})
+        assert w.check()["reason"] == "continuous"
+        middle.join()

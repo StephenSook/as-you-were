@@ -3,7 +3,33 @@ text
 secrets
 history
 papers
+claims
+site
 rust
 zig
 module
 witness
+suite (cluster-lib-1)
+suite (cluster-lib-2)
+suite (cluster-rest-1)
+suite (cluster-rest-2)
+suite (cluster-rest-3)
+suite (cluster-rest-4)
+suite (cluster-order)
+suite (storage-1)
+suite (storage-2)
+suite (storage-engine-1)
+suite (storage-engine-2)
+suite (storage-rest)
+suite (vm)
+suite (net)
+suite (node)
+suite (worker-1)
+suite (worker-2)
+suite (worker-3)
+suite (worker-alone)
+suite (worker-root)
+suite (rest-1)
+suite (rest-2)
+suite (rest-3)
+virtax-suite

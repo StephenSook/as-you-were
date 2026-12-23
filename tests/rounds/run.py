@@ -13,15 +13,17 @@ import subprocess
 import time
 
 if __package__:
-    from .faults import BARRIERS, boot, catalog, crash_matches, schedule
-    from .judge import judge, read, server_record, totals
-    from .virtax import Rig, SERVER, recovery, session, startup
-    from .witness import BOOT, IDENTITY, Missing, progress, replay, save
+    from .faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
+    from . import judge as judges
+    from .judge import SCHEMA, Round, read, report, totals
+    from .virtax import NoImage, Rig, SERVER, recovery, session, startup
+    from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
-    from faults import BARRIERS, boot, catalog, crash_matches, schedule
-    from judge import judge, read, server_record, totals
-    from virtax import Rig, SERVER, recovery, session, startup
-    from witness import BOOT, IDENTITY, Missing, progress, replay, save
+    from faults import BARRIERS, SUITES, boot, catalog, excerpt, schedule
+    import judge as judges
+    from judge import SCHEMA, Round, read, report, totals
+    from virtax import NoImage, Rig, SERVER, recovery, session, startup
+    from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
 
 def target(rig):
@@ -69,8 +71,11 @@ def locked_server(rig):
 
 def provenance(rig):
     values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
-                      "sha256sum /root/cluster/SHA256SUMS", timeout=10).splitlines()
-    kernel, cpu, release = values
+                      "sha256sum /root/cluster/SHA256SUMS; cat /proc/cmdline", timeout=10).splitlines()
+    kernel, cpu, release, arguments = values
+    if "nousershstk" not in arguments.split():
+        # Without it a server inside a server dies now and then by itself, see docs/ASSUMPTIONS.md.
+        raise ValueError("the server runs with shadow stacks")
     digest = release.split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
@@ -82,10 +87,12 @@ def provenance(rig):
               for p in sorted(Path(__file__).parent.glob("*.py"))}
     return dict(commit=revision, source_sha256=source, release_sha256=digest,
                 date_utc=datetime.now(timezone.utc).isoformat(), kernel=kernel,
-                cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image)
+                cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image, nousershstk=True)
 
 
-def run_trial(rig, bound, trial, out):
+def run_trial(rig, bound, trial, out, by_hand=()):
+    """`by_hand`: what a person or a script did to help a comeback, one line each. With any the round
+    is shown and does not count."""
     case = trial["case"]
     prior = boot(rig)
     build = provenance(rig)
@@ -94,6 +101,7 @@ def run_trial(rig, bound, trial, out):
     if target(rig) != bound:
         raise ValueError("server changed")
     w = rig.witness(out, trial["first"])
+    stopped = None
     try:
         # Keep the boundary in the caller's clock domain.
         delay = trial["delay_ms"] / 1000
@@ -105,173 +113,175 @@ def run_trial(rig, bound, trial, out):
         elif case == "panic":
             if target(rig) != bound:
                 raise ValueError("server changed before dispatch")
-            BARRIERS["random_panic"](rig, w, prior, ident)
+            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident) or rig.inspection
+        elif case in ("stopped", "cut"):
+            stopped = rig.stop_guest() if case == "stopped" else w.cut()
+            w.mark("silenced", dict(what="guest" if stopped else "connection", event_id=ident,
+                   server=int(rig.number)))
             diagnostic = rig.inspection
         elif case != "live":
             raise ValueError("unsupported case")
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
         now = target(rig)
-        after = rig.state()
-        save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=2,
+        after = rig.state(after=True)
+        steps = {e["step"]: e["data"] for e in w.steps}
+        if "panic" in steps:
+            excerpt(rig, w, steps["panic"]["console_from"])  # Did it crash once more since?
+        save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=SCHEMA,
              event_id=ident, provenance=build, virtax=rig.version, before=before, after=after,
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
              server=int(rig.number), start_ns=w.start,
              qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],
+             stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
+             silence_ms=steps.get("traffic_stopped", {}).get("silence_ms"),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
-        stream = next(e["data"]["result"] for e in w.steps if e["step"] == "stream")
-        return result["reason"], stream
+        return result["reason"], steps["stream"]["result"]
     finally:
         w.close()
+        if stopped:
+            rig.go_on(stopped)
 
 
 def observed(path, trial):
-    """Coverage is separate from a known failure of continuity."""
+    """Did the event of this trial reach the guest? Another question than what became of it."""
     try:
         return coverage(path, trial)
-    except (KeyError, TypeError, IndexError, ValueError, OSError, Missing):
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError, OSError, Missing):
         return False
 
 
 def coverage(path, trial):
-    def load(name):
-        rows, ok = read(path / name)
-        if not ok:
-            raise Missing(name)
-        return rows
-
-    meta, = load("meta.json")
-    result, = load("verdict.json")
-    rows = load("events.jsonl")
-    events = {row["step"]: row["data"] for row in rows}
-    if (len(events) != len(rows) or result != events["close"]
-            or result["reason"] != trial["reason"] or result["verdict"] != trial["expected"]
-            or trial not in schedule(*catalog(), trial["round"])
-            or meta["first"] != trial["first"] or events["open"]["first"] != trial["first"]
-            or not server_record(meta)):
+    r = Round(path)
+    judges.files(r)
+    judges.events(r)
+    meta, steps = r.meta, r.steps
+    found = report(path)
+    verdict, reason = found["verdict"], found["reasons"][0]
+    if (meta["trial"] != trial or r.events[-1]["step"] != "close" or r.events[-1]["data"] != r.result
+            or meta["by_hand"] != [] or meta["before"]["phase"] != "running"):
         return False
-    if (meta["trial"] != trial or meta["case"] != trial["case"] or
-            meta["start_ticks"] != meta["end_ticks"] or not meta["disk_survived"]
-            or meta["before"] != meta["after"] or meta["before"]["phase"] != "running"):
-        return False
-    initial = events["open"]
-    if (events["boundary"]["event_id"] != meta["event_id"] or
-            events["boundary"]["seed"] != trial["seed"] or
-            events["boundary"]["case"] != trial["case"]):
-        return False
-    caller, guest = load("caller.jsonl"), load("guest.jsonl")
-    if len(guest) < 2 or len(caller) not in (len(guest), len(guest) + 1):
-        return False
-    if (initial["cpus"] != 2 or initial["streams"] != 2 or caller[2]["sender"] != trial["first"]
-            or not guest[1]["t_ms"] <= rows[1]["t_ms"] <= caller[2]["t_ms"]):
-        return False
-    progress(guest[0]["devices"], guest[0]["chain"], cpus=2)
-    for n, reply in enumerate(guest, 1):
-        msg = caller[n - 1]
-        if (reply["reverse"] != reply["chain"] or any(reply[k] != initial[k] for k in IDENTITY)
-                or reply["count"] != n or reply["op"] != msg["op"] or
-                msg["session"] != initial["session"] or replay(caller[:n]) != reply["chain"]
-                or msg["expected_proof"] != reply["proof"] or reply["proof_ok"] is not True):
-            return False
-    if trial["case"] in ("restart", "panic"):
-        new = events["inspection"]
-        # Probe the new boot too, but never credit it as old-machine progress.
-        progress(new["devices"], new["challenge"], cpus=2)
-        if new["printed"] is not True or not BOOT.fullmatch(new["boot"]):
-            return False
-        if (any(new[k] == initial[k] for k in ("boot", "ram_hash", "shell_hash"))
-                or initial["disk"] != new["disk"] or events["close"]["reason"] != "guest_restarted"):
-            return False
-        # A quiet socket gives no reset evidence. Only count the independent
-        # console and boot observations in that case, never infer a reset.
-        stream = events["stream"]["result"]
-        timed_out = (trial["case"] == "panic" and stream == "missing_reply"
-                     and events.get("traffic_stopped", {}).get("reason") == "TimeoutError"
-                     and len(caller) == len(guest) + 1)
-        if stream != "original_connection_lost" and not timed_out:
-            return False
-    if judge(path) != trial["expected"]:
-        return False
+    # Up to the event everything has to be well, and what was said on the old connection is true.
+    # What a new connection found says what became of the guest. That is not asked here.
+    r.looked = []
+    for check in (judges.server, judges.same_guest, judges.numbers, judges.replies,
+                  judges.proofs, judges.word, judges.order):
+        check(r)
+    progress(r.probes[0][1], r.chains[0], written=r.chains[:1], cpus=steps["open"]["cpus"],
+             starts=steps["open"]["starts"])
     if trial["case"] != "panic":
-        return meta["server_boot_before"] == meta["server_boot_after"] and "panic" not in events
-    panic, changed = events["panic"], events["kernel_changed"]
-    stamps = {row["step"]: row["t_ms"] for row in rows}
-    server = meta["server"]
-    console = path / f"console-{server}.log"
-    return (type(server) is int and 1 <= server <= 99 and not console.is_symlink()
-            and console.is_file() and panic["console"] == console.name
-            and panic["planted"] == "sysrq"
-            and stamps["dispatch"] <= panic["offset_ms"] <= stamps["panic"] <= stamps["kernel_changed"]
-            and panic["offset_ms"] == (panic["asked_ns"] - meta["start_ns"]) // 1_000_000
-            and all(events[k]["server"] == server for k in ("dispatch", "panic", "kernel_changed"))
-            and all(events[name]["event_id"] == meta["event_id"]
-                for name in ("boundary", "dispatch", "panic", "kernel_changed"))
-            and panic["hits"] == 1 and panic["console_from"] >= events["dispatch"]["offset"]
-            and crash_matches(console.read_text(), panic["line"])
-            and changed["before"] == meta["server_boot_before"]
-            and changed["after"] == meta["server_boot_after"]
-            and changed["before"] != changed["after"])
+        if (verdict, reason) != (trial["expected"], trial["reason"]) or "panic" in steps:
+            return False
+        # An orderly restart keeps the disk. So a loss after a crash comes from the crash and not from
+        # the way in which it is measured.
+        if trial["case"] == "restart" and "disk_lost_writes" in found["reasons"]:
+            return False
+    else:
+        if verdict not in ("PASS", "FAIL"):
+            return False
+        judges.crash(r)
+        judges.requests(r)
+    return reason != "guest_restarted" or started_anew(r, trial["case"])
+
+
+def started_anew(r, case):
+    """The guest that answers now is another start of the same machine, with the same disk."""
+    first, new, meta = r.open, r.steps["inspection"], r.meta
+    # Probe the new start too, but never credit it as progress of the old one.
+    progress(new["devices"], new["challenge"], cpus=first["cpus"])
+    if (new["printed"] is not True or new["word_ok"] is not False or not BOOT.fullmatch(new["boot"])
+            or any(new[k] == first[k] for k in ("boot", "ram_hash", "shell_hash"))
+            or first["disk"] != new["disk"] or not meta["disk_survived"] or meta["before"] != meta["after"]):
+        return False
+    # An orderly restart is counted on the disk. A crash of the server can take that number with it,
+    # see docs/LIMITS.md. There the other marks have to do.
+    if case == "restart" and new["starts"] != first["starts"] + 1:
+        return False
+    # A quiet socket gives no reset evidence. Only count the independent console and boot
+    # observations in that case, never infer a reset.
+    stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
+    waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
+              and stopped["silence_ms"] >= RECOVERY * 1000)
+    return stream == "original_connection_lost" or (
+        case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
+
+
+def rounds(rig, bound, trials, root, answers=None):
+    """Every trial that reached the guest counts. One that missed it ends the run."""
+    ok, answers = True, [] if answers is None else answers
+    for trial in trials:
+        out = root / f"{trial['round']}-{trial['case']}"
+        offset, stream, error = -1, None, None
+        try:
+            offset = int(rig.call("console", "--size", timeout=5))
+            with recovery():
+                _, stream = run_trial(rig, bound, trial, out)
+        except (Exception, KeyboardInterrupt) as e:
+            error = e
+        scan = rig.scan(out, offset)
+        found = report(out)
+        verdict, reason = found["verdict"], found["reasons"][0]
+        if scan == "INVALID":
+            verdict, reason = "INVALID", "server_fault"
+        elif error and verdict != "INVALID":
+            reason = type(error).__name__
+            verdict = "INCOMPLETE" if verdict == "PASS" else verdict
+        answers.append(verdict)
+        hit = not error and scan == "checked" and observed(out, trial)
+        rows, _ = read(out / "meta.json")
+        beside = {k: rows[0].get(k) if rows else None for k in ("silence_ms", "stage", "by_hand")}
+        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk")})
+        save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
+             hits=int(hit), stream=stream, console_scan=scan))
+        if error:
+            raise error
+        print(out.name, verdict, reason, "hits", int(hit), flush=True)
+        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
+        if not hit:
+            break
+        if reason in SILENT:
+            with recovery():
+                rig.revive()
+    return ok, answers
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--run", required=True)
     p.add_argument("--rig", choices=["qemu", "metal"], required=True)
-    p.add_argument("--suite", choices=["A", "B", "D", "all"], required=True)
+    p.add_argument("--suite", choices=["A", "B", "D", "S", "all"], required=True)
     p.add_argument("--rounds", required=True, type=int)
+    p.add_argument("--takeover", action="store_true",
+                   help="the server holds a second Linux of ours, so a crash has to be survived")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
     args = p.parse_args()
     cases, seeds = catalog()
     if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= len(seeds):
         p.error("run ID or rounds")
-    if args.rig != "qemu" or args.suite != "A" or not args.server:
-        print("INCOMPLETE: these controls require --rig qemu --suite A and an explicit server")
+    if args.rig != "qemu" or args.suite not in SUITES or not args.server:
+        print("INCOMPLETE: these controls require --rig qemu, --suite A or S and an explicit server")
         return 2
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    trials = list(schedule(cases, seeds, args.rounds))
+    trials = list(schedule(cases, seeds, args.rounds, args.takeover, args.suite))
     save(root / "cases.json", trials, "x")
     rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
-    ok = True
+    rig.takeover = args.takeover
     answers = []
     try:
         with locked_server(rig) as bound, session(args.run) as owner:
             with startup():
                 rig.create(owner)
-            for trial in trials:
-                out = root / f"{trial['round']}-{trial['case']}"
-                offset, stream, error = -1, None, None
-                try:
-                    offset = int(rig.call("console", "--size", timeout=5))
-                    with recovery():
-                        reason, stream = run_trial(rig, bound, trial, out)
-                except (Exception, KeyboardInterrupt) as e:
-                    error, reason = e, type(e).__name__
-                scan = rig.scan(out, offset)
-                verdict = judge(out)
-                if scan == "INVALID" or verdict == "INVALID":
-                    verdict, reason = "INVALID", "server_fault"
-                elif scan == "unchecked" or (error and verdict == "PASS"):
-                    verdict = "INCOMPLETE"
-                answers.append(verdict)
-                hit = not error and scan == "checked" and observed(out, trial)
-                save(root / "rounds.jsonl", dict(**trial, verdict=verdict, observed=reason,
-                     hits=int(hit), stream=stream, console_scan=scan))
-                if error:
-                    raise error
-                print(out.name, verdict, reason, "hits", int(hit), flush=True)
-                ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
-                if not hit:
-                    break
+            ok, _ = rounds(rig, bound, trials, root, answers)
     except (Exception, KeyboardInterrupt) as e:
         save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__), "x")
-        print("INCOMPLETE", type(e).__name__, "check the session journal", flush=True)
+        print("INCOMPLETE", e if isinstance(e, NoImage) else type(e).__name__,
+              "check the session journal", flush=True)
         return 2
     finally:
         save(root / "totals.json", totals(answers), "x")
-    print("Plain controls only. Recovery is INCOMPLETE.")
     return 0 if ok else 1
 
 
