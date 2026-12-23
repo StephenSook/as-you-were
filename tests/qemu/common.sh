@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 # Words that image.sh and server.sh share. Read in by them, not run by itself.
+# Else a command that fails inside $(...) is passed over there, and what comes after it is taken for its result.
+shopt -s inherit_errexit
 
 die() { say "$*"; exit 1; }
 may_kvm() {

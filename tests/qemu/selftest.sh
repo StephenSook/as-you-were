@@ -55,10 +55,23 @@ mkdir -p "$at" "$dir/at/virtax/release" "$made/raise"
 cp "$here"/*.sh "$at/"
 cp "$here/../../virtax/release/install-vx.sh" "$dir/at/virtax/release/"
 echo 'no program either' | tee "$made/virtax-vmm" > "$made/raise/first"
+sum=$(sha256sum < "$made/raise/first" | cut -d' ' -f1)
+printf '{"files": {"virtax-vmm": {"sha256": "%s"}, "raise/first": {"sha256": "%s"}}}' "$sum" "$sum" > "$made/manifest.json"
 tar -C "$made" -cJf "$dir/$name" .
+listed() { # listed <archive>: the list then names this one, with its true hash
+  printf 'virtax none\nfrom file://%s\nfile %s %s %s\n' "$dir" "$(sha256sum < "$dir/$1" | cut -d' ' -f1)" "$(stat -c %s "$dir/$1")" "$1" > "$at/release.txt"
+}
 theirs() { bash "$at/image.sh" "$@"; }
 stops 'no list of a release' 'no release of our build yet' theirs ours
-printf 'virtax none\nfrom file://%s\nfile %s %s %s\n' "$dir" "$(sha256sum < "$dir/$name" | cut -d' ' -f1)" "$(stat -c %s "$dir/$name")" "$name" > "$at/release.txt"
+# Two that are what their hash says, and are not whole all the same: one was cut off, in one a part is missing.
+head -c "$(($(stat -c %s "$dir/$name") - 60))" "$dir/$name" > "$dir/as-you-were-1111-x86_64.tar.xz"
+tar -C "$made" --exclude ./raise -cJf "$dir/as-you-were-2222-x86_64.tar.xz" .
+listed as-you-were-1111-x86_64.tar.xz
+stops 'a build that was cut off' 'could not be unpacked' theirs virtax ours
+stops 'and also the next time' 'could not be unpacked' theirs virtax ours
+listed as-you-were-2222-x86_64.tar.xz
+stops 'a build without one of its parts' 'raise/first is not there' theirs virtax ours
+listed "$name"
 cp "$dir/$name" "$dir/kept"
 change "$dir/$name"
 stops 'one byte changed in the build on its way' 'another hash' theirs ours
@@ -253,4 +266,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 63
+finish selftest 66

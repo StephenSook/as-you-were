@@ -138,7 +138,11 @@ RECIPE
 }
 
 script() { recipe | sed "s/@PACKAGES_OF@/$packages_of/g; s/@KERNEL@/$kernel/g"; }
-finished() { echo "$cache/base-$(printf '%s %s' "$ubuntu_sha" "$(script)" | sha256sum | cut -c1-12).qcow2"; }
+finished() {
+  local id
+  id=$(printf '%s %s' "$ubuntu_sha" "$(script)" | sha256sum | cut -c1-12)
+  echo "$cache/base-$id.qcow2"
+}
 
 there() { # by their exact names: what an older version of this file left behind is of no use
   local out
@@ -270,6 +274,18 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   echo "$to"
 }
 
+complete() { # complete <folder>: is each file there that the manifest of our build names, as it names it?
+  python3 -I - "$1" << 'PY'
+import hashlib, json, pathlib, sys
+at = pathlib.Path(sys.argv[1])
+files = json.loads((at / "manifest.json").read_text())["files"]
+for name, wanted in files.items():
+    if not (at / name).is_file() or hashlib.sha256((at / name).read_bytes()).hexdigest() != wanted["sha256"]:
+        sys.exit(f"image: {name} is not there, or not as the manifest has it")
+sys.exit(not files)
+PY
+}
+
 ours() { # our build, as release.sh made it
   local list=$here/release.txt from='' sum='' name='' to work now
   [ -f "$list" ] || die 'no release of our build yet: make one with release.sh, or name a folder with your own'
@@ -282,7 +298,8 @@ ours() { # our build, as release.sh made it
   if [ ! -d "$to" ]; then
     fetch "$from/$name" "$sum" "$cache/$name"
     work=$(mktemp -d "$cache/making.XXXXXX")
-    tar -xJf "$cache/$name" -C "$work" --no-same-owner
+    tar -xJf "$cache/$name" -C "$work" --no-same-owner || die "$name could not be unpacked, see $work"
+    complete "$work" || die "$name is not whole, see $work"
     (cd "$work" && find . -type f -exec sha256sum -- {} + > "$cache/ours-${sum:0:12}.sha256")
     mv "$work" "$to"
   fi
@@ -315,9 +332,13 @@ module() { # module <folder>
 }
 
 virtax() {
+  local folder
   case $1 in
     release) release ;;
-    ours) own "$(ours)" ;;
+    ours)
+      folder=$(ours) # by itself: as a word of own it could fail, and own would go on with no folder
+      own "$folder"
+      ;;
     *) [ -d "$1" ] || die "$1 is not a folder"; own "$1" ;;
   esac
 }
