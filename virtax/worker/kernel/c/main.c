@@ -2,6 +2,7 @@
 #include <linux/module.h>
 
 #include "abi.h"
+#include "still.h"
 #include "virtax.h"
 
 /*
@@ -57,6 +58,7 @@ static int __init virtax_host_init(void)
 	error = virtax_away_start();
 	if (error)
 		goto storage;
+	virtax_still_start();
 	return 0;
 storage:
 	misc_deregister(&virtax_storage_device);
@@ -73,6 +75,7 @@ pages:
 
 static void __exit virtax_host_exit(void)
 {
+	virtax_still_end();
 	virtax_away_stop();
 	misc_deregister(&virtax_storage_device);
 	misc_deregister(&virtax_memory_device);
