@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Run, RunEvent } from '../src/data/run.ts'
+import { span } from '../src/stage/render.ts'
 import { stateAt, type State } from '../src/stage/state.ts'
 
 // The fixture as the build reads it: rows with a count are answers, rows without one are moments without an answer.
@@ -106,4 +107,18 @@ test('a run with one server and a run with the caller as a source work the same'
   expect(stateAt(outside, t - 1, Infinity).light).toBe(0)
   expect(stateAt(outside, t, Infinity).light).toBe(1)
   expect(stateAt(outside, t).servers[0]!.said).toBe('second_linux')
+})
+
+// A recorded panic has the time at which it was asked for. The last answers come after that.
+test('before the press nothing has fallen, also when answers came after the crash was asked for', () => {
+  const pause_ms = 1200
+  for (const earlier of [0, 300, 900]) {
+    const events = run.events.map((e) => (e.step === 'panic' ? { ...e, t_ms: e.t_ms - earlier } : e))
+    const real = { ...run, events, pause_ms } as Run
+    const { lead, from } = span(real)
+    expect(from).toBeGreaterThan(lead)
+    const waits = stateAt(real, from, Infinity)
+    expect(waits.light, `${earlier} ms`).toBe(1)
+    expect(waits.servers.map((server) => server.state), `${earlier} ms`).toEqual(['running', 'running', 'running'])
+  }
 })

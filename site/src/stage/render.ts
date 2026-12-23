@@ -52,7 +52,8 @@ const LEAD_MS = 2000
 export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number; last: number } {
   const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
   const panic = run.events.find((e) => e.step === 'panic')!.t_ms
-  const from = Math.min(run.samples[at - 1]![0], panic)
+  // The press comes before all of it. A panic has the time at which it was asked for, and answers can come after that.
+  const from = Math.max(run.samples[0]![0], Math.min(run.samples[at - 1]![0], panic - 1))
   const lead = Math.max(run.samples[0]![0], from - LEAD_MS)
   const to = Math.max(run.events.at(-1)!.t_ms, Math.min(run.samples.at(-1)![0], run.samples[at]![0] + 5000))
   const countAt = (time: number) => run.samples.findLast(([t]) => t <= time)![1]
