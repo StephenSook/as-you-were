@@ -487,6 +487,7 @@ suite_base() { # virtax with three crates: one that runs in halves, one with a t
   (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
   : > "$repo/tests/ci/virtax-no-tests.txt"
   : > "$repo/tests/ci/virtax-skips.txt"
+  : > "$repo/tests/ci/left-out.txt"
 }
 
 suite_group() {
@@ -549,6 +550,22 @@ suite_group() {
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   want 0 '1 tests in this part' 'suite: virtax-vmm is tested with temporary files in memory' \
     bash "$suite" part vm "$repo"
+
+  suite_base leftout
+  out() { printf '%s\t%s\t%s\t1/1\t2026-01-01\there\tplanted\n' "$@" >> "$repo/tests/ci/left-out.txt"; }
+  printf '#[test]\nfn unsteady() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
+  sed -i 's/fn d() {}/fn d() { panic!("planted"); }/' "$repo/virtax/worker/storage/src/lib.rs"
+  out planted-new --lib unsteady
+  out virtax-storage --lib d
+  want 0 '1 tests left out by name' 'suite: a test left out by name is not run, and is counted' \
+    bash "$suite" part rest-3 "$repo"
+  want 0 '1 tests left out by name' 'suite: nor in a half' bash "$suite" part storage-2 "$repo"
+  want 1 'planted' 'suite: the command for them runs them' bash "$suite" left-out planted-new "$repo"
+  out planted-new --lib gone
+  want 1 'is not the name of one test' 'suite: a name in the list that is no test' bash "$suite" part net "$repo"
+  sed -i '/\tgone\t/d' "$repo/tests/ci/left-out.txt"
+  printf '#[test]\nfn unsteady_too() {}\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 1 'is not the name of one test' 'suite: a name that would leave out two tests' bash "$suite" part net "$repo"
 
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
@@ -761,7 +778,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=27
+    planned=32
     suite_group
     ;;
   tools)

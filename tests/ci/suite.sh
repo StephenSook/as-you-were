@@ -2,6 +2,7 @@
 # The tests of every crate of virtax that we changed (changed.py), in parts that run side by side.
 # suite.sh part <name> [root of the repository]; suite.sh parts names the parts.
 # The tests that virtax marks as ignored, and where they run, are in virtax-ignored.txt.
+# The tests that a runner does not run are in left-out.txt; suite.sh left-out [package] runs them.
 #   AYW_SUITE_ALL=1     every crate of virtax counts as changed
 #   AYW_PREPARE=1       installs what the build needs first (a throwaway machine: it uses sudo)
 #   AYW_ROOT_TESTS=1    runs the tests that need root or /dev/kvm too (a throwaway machine only:
@@ -19,15 +20,54 @@ case ${1:-} in
     exit 0
     ;;
   part) part=${2:-} ;;
-  *) stop 'suite.sh part <name> | suite.sh parts' ;;
+  left-out) part='left-out' ;;
+  *) stop 'suite.sh part <name> | suite.sh parts | suite.sh left-out [package]' ;;
 esac
-[[ " ${parts[*]} " == *" $part "* ]] || stop "no part called $part"
+[[ $part == left-out || " ${parts[*]} " == *" $part "* ]] || stop "no part called $part"
 cd "${3:-$lib/../..}"
 python=$(command -v python3 || command -v python)
 list=$PWD/tests/ci/virtax-ignored.txt
 no_tests=$PWD/tests/ci/virtax-no-tests.txt
 skips=$PWD/tests/ci/virtax-skips.txt
-[ -f "$no_tests" ] && [ -f "$skips" ] || stop 'a list beside virtax-ignored.txt is missing'
+left=$PWD/tests/ci/left-out.txt
+[ -f "$no_tests" ] && [ -f "$skips" ] && [ -f "$left" ] || stop 'a list beside virtax-ignored.txt is missing'
+left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
+
+# Each name in left-out.txt is still one test of its crate, and begins no other: --skip would drop both.
+if [ -n "$(left_rows)" ]; then
+  folders=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, os, sys
+for p in json.load(sys.stdin)["packages"]:
+    print(p["name"], os.path.dirname(p["manifest_path"]), sep="\t")' | tr -d '\r') || stop 'cargo cannot list virtax'
+  while IFS=$'\t' read -r package _ test _; do
+    folder=$(awk -F '\t' -v p="$package" '$1 == p { print $2 }' <<< "$folders")
+    [ -n "$folder" ] || stop "left-out.txt: no crate of virtax is called $package"
+    found=$({ grep -rhE "fn ${test##*::}[A-Za-z0-9_]*[(<]" --include='*.rs' "$folder" || true; } | wc -l)
+    [ "$found" = 1 ] || stop "left-out.txt: $test of $package is not the name of one test ($found functions)"
+  done <<< "$(left_rows)"
+fi
+
+if [ "$part" = left-out ]; then
+  [ "${2:-all}" != all ] && wanted=$2 || wanted=''
+  cd virtax
+  ran=0 passed=0 out=$(mktemp)
+  while IFS=$'\t' read -r package words test _; do
+    if [ -z "$package" ] || { [ -n "$wanted" ] && [ "$package" != "$wanted" ]; }; then continue; fi
+    ran=$((ran + 1))
+    # shellcheck disable=SC2086 # two words name a program
+    if cargo test --locked --package "$package" $words -- --exact "$test" > "$out" 2>&1 &&
+      grep -q '^test result: ok\. 1 passed' "$out"; then
+      passed=$((passed + 1))
+      echo "left out, run here: $package $test: passed"
+    else
+      tail -n 30 "$out"
+      echo "left out, run here: $package $test: FAILED"
+    fi
+  done <<< "$(left_rows)"
+  echo "left-out: $passed of $ran passed, of $(git rev-parse --short HEAD)"
+  [ "$passed" = "$ran" ]
+  exit
+fi
 
 # Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
 # crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
@@ -162,7 +202,8 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
   # With MAY_BE_EMPTY=1 a program without tests is passed over: the crate is judged as a whole.
   local name=$1 n=$2 all names
   shift 2
-  all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort)
+  all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort |
+    { grep -vxF -f <(left_rows | cut -f3) || true; })
   if [ -z "$all" ]; then
     [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
     stop "suite $part: $name $* lists no test"
@@ -178,7 +219,7 @@ run_programs() { # run_programs <package> <lines of programs_of>
   [ -n "$2" ] || return 0
   # shellcheck disable=SC2086 # two words a program
   read -r -d '' -a words <<< "$2" || true
-  ran cargo test --locked --no-fail-fast --package "$1" "${words[@]}"
+  ran cargo test --locked --no-fail-fast --package "$1" "${words[@]}" -- "${skip[@]}"
 }
 
 programs() { # programs <cargo test words...>: the test programs that these words build
@@ -261,10 +302,16 @@ has_its_tests() { # has_its_tests <package> <what ran> <count before>
   fi
 }
 
-not_run=0 tests=0
+not_run=0 tests=0 out_named=0 skip=()
 for line in "${selected[@]}"; do
   read -r name what <<< "$line"
-  before=$(counted) broke=0
+  before=$(counted) broke=0 skip=()
+  while IFS=$'\t' read -r package _ test rate _; do
+    [ "$package" = "$name" ] || continue
+    skip+=(--skip "$test")
+    out_named=$((out_named + 1))
+    echo "suite $part: LEFT OUT by name, not run here: $name $test (failed $rate)"
+  done <<< "$(left_rows)"
   # virtax-vmm's test of the requests kept in flight tells two memory regions apart by their inode
   # numbers (worker/vmm/src/vm/virtio/vhost_user.rs, set_region). ext4 gives a freed number out again at
   # once, tmpfs does not: on ext4 the test fails every time, so this crate's temporary files are in memory.
@@ -280,7 +327,7 @@ for line in "${selected[@]}"; do
       # A test may load a shared library that cargo test does not make, so such a crate is built first, as
       # virtax's own check does. Only such a crate: the build takes minutes.
       if loaded_by_tests "$name"; then ran cargo build --locked --package "$name"; fi
-      ran cargo test --locked --no-fail-fast --package "$name"
+      ran cargo test --locked --no-fail-fast --package "$name" -- "${skip[@]}"
       ;;
     lib*)
       run_half "$name" "${what#lib}" --lib
@@ -345,6 +392,7 @@ for line in "${selected[@]}"; do
   fi
   if [ "$broke" = 1 ]; then failed+=("$name"); fi
 done
+echo "suite $part: $out_named tests left out by name (tests/ci/left-out.txt)"
 [ ${#failed[@]} = 0 ] || stop "suite $part: tests failed in ${failed[*]}"
 
 passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
