@@ -14,7 +14,7 @@ import time
 LIST = "/keep/raise/net.json"
 LOCK = "/keep/raise/net.lock"
 PROGRAM = "/usr/lib/raise/raise-net"
-CHECKS = 15
+CHECKS = 16
 checks = []
 
 
@@ -215,6 +215,22 @@ for _ in range(300):
 over.set()
 thread.join()
 check("CONTROL, a list written in place", reads["broken"] > 0, f"{reads}")
+
+# A server that has no machine yet has a list as well, and the machine that comes is in the next one.
+run("rm", "-f", "/root/in-place.json")
+running = [m["id"] for m in vx("machine", "list")["machines"] if m["phase"] == "running"]
+for one in running:
+    vx("machine", "stop", one)
+until(lambda: not taps(), 60)
+run("systemctl", "stop", "raise-net")
+run("rm", "-f", LIST)
+run("systemctl", "start", "raise-net")
+empty = until(lambda: status()[0] == 0) is not None and not taps() and not nets()
+found = status()
+for one in running:
+    vx("machine", "start", one)
+back = until(lambda: len(taps()) >= len(running) and status()[0] == 0 and nets() == taps(), 60)
+check("a list without a machine, and then with it", empty and back is not None, found)
 
 journal = run("journalctl", "-u", "raise-net", "-o", "cat", "--no-pager", "--since", "-10min").stdout
 print("reasons in the journal:", sorted(set(re.findall(r"NOT PROTECTED: .*", journal))))

@@ -299,15 +299,15 @@ pub fn look() -> Result<Vec<Table>, String> {
     found.into_iter().collect()
 }
 
-/// These maps, if packets go through the ones that are pinned under their names. While virtax is replaced by another
-/// build, there can be two of a name.
+/// These maps, if no packet goes through others than the ones that are pinned under their names. While virtax is replaced
+/// by another build, there can be two of a name. Before the first machine is there, none goes through some of them.
 fn maps(pins: &Path, names: &[&str]) -> Result<Vec<Map>, String> {
     let used = tables::in_use(pins)?;
     let one = |name: &&str| {
         let path = pins.join(name);
         let Pinned { id, key, value, most, .. } = Pinned::open(&path)?;
         let mut same = used.iter().filter(|(called, _)| called == name).map(|(_, id)| *id);
-        if (same.next(), same.next()) != (Some(id), None) {
+        if same.any(|used| used != id) {
             return Err(format!("{} is not the map that packets go through", path.display()));
         }
         Ok(Map { name: (*name).to_owned(), id, key, value, most })
