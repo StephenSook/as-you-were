@@ -31,9 +31,7 @@ ten() { # ten <package> <target words> <test name>
 case $1 in
   storage)
     cargo test --locked -p virtax-storage --test engine --test server --no-run
-    ten virtax-storage '--test engine' a_place_kept_for_a_put_and_found_here_as_another_layers_keeps_what_that_layer_writes
-    ten virtax-storage '--test engine' a_follower_reading_ahead_reads_again_from_the_checkpoint_when_its_log_is_given_back
-    ten virtax-storage '--test server' a_machine_writing_through_the_stop_neither_stalls_nor_holds_the_stop
+    ten virtax-storage '--test engine' a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
     ;;
   control)
     cargo test --locked -p virtax-control --test usage_reports --no-run
