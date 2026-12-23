@@ -102,4 +102,24 @@ else
   no "Python without -I, $(grep -c . <<< "$open") of $(wc -l <<< "$calls"): $(head -1 <<< "${open#"$here"/}" | cut -c1-90)"
 fi
 
-finish selftest 21
+# The check of the main control tells the four ends of a round apart. It gets copies of a recorded one.
+rounds=$here/../rounds results=$here/../../results
+ends() { bash "$rounds/plain.sh" check "$@" > /dev/null 2>&1; echo $?; }
+copy_of() { # copy_of <round> <new name>
+  mkdir "$dir/$2"
+  cp "$results/$1"/* "$dir/$2/"
+}
+again() { (cd "$dir/$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS); }
+says 'a round that lost everything ends with 0' 0 ends "$results/plain-1"
+says 'a round without a crash ends with 1' 1 ends "$results/plain-calm"
+copy_of plain-1 changed
+change "$dir/changed/caller.jsonl"
+says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
+copy_of plain-1 sick
+echo '[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.so.6 (planted)' > "$dir/sick/faults.txt"
+again sick
+says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/sick"
+says 'and all of them are counted' '4 rounds: 1 lost everything, 1 did not, 1 incomplete, 1 invalid' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
+
+finish selftest 26

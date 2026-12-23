@@ -128,7 +128,8 @@ if grep -qw user_shstk /proc/cpuinfo && [ "$(qemu-system-x86_64 -cpu help | grep
   least=$((least + 2))
   takes 'a server with shadow stacks by half' server up "$n" --virtax none --mem 1024 --shadow-stacks --cpu host,migratable=off,+invtsc
   timeout 15 bash "$here/server.sh" ssh "$n" "taskset -c 1 python3 -I -c '$ask'; for _ in \$(seq 50); do taskset -c 1 true; done" > /dev/null 2>&1 || true
-  stops 'one program kills it, and the console says so' 'error [4-7][0-9a-f] ' server faults "$n"
+  # Either line can come alone: when init itself is hit before the others, Linux panics at once.
+  stops 'one program kills it, and the console says so' 'error [4-7][0-9a-f] \|Attempted to kill init' server faults "$n"
   server forget "$n"
 else
   echo 'NOT RUN  the control for shadow stacks: this computer has none, or this QEMU knows them'
