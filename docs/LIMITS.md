@@ -25,13 +25,13 @@ Network after a crash:
 - A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
   connections: nothing that is known says where they may lead. In the running server a new one was in the list 286 ms after
   `vx` was done at the latest (`tests/rounds/follow.sh`, twice 20 ports and 5 nets, on a test server). While it is not,
-  `raise-net status` says `NOT PROTECTED` with its name. It looks twice, 400 ms apart, and tells what is missing both times.
-- A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before.
+  `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.
+- A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before. <!-- not a result: how often it is read -->
 - To keep the list takes about 1 % of one processor.
 - Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
   a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
   (`no_room`), and which ones they are is chance.
-- virtax' packet programs have tables of 537 MB together, and the second Linux needs them as well. One with 1 GiB had
+- virtax' packet programs have tables of 537 MB together, and the second Linux needs them as well. One with 1 GiB had <!-- not a result: a setting of the test -->
   185 MB left after `raise-net put`, with nothing else in it. They are that large however few machines there are, because
   the kernel takes the memory of such a table when it is made, for as many entries as it may ever have: 1,048,576 for the
   connections of nodes (92 MB), and 262,144 each for the nets (25 MB), for three kinds of connections (23 MB each) and for

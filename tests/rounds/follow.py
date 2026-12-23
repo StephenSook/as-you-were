@@ -79,6 +79,13 @@ def status():
     return done.returncode, done.stdout.strip()
 
 
+def fact(name, value, unit, n, worst):
+    """A measured number that a text may name (tests/facts.py)."""
+    if COMMIT:
+        print("FACT " + json.dumps({"id": name, "value": value, "unit": unit, "n": n, "worst": worst, "commit": COMMIT,
+                                    "run": f"tests/rounds/follow.sh 1 {many}"}))
+
+
 def told(name, times, after="vx was done"):
     """Every one was seen, and how late the latest was."""
     seen = [t for t in times if t is not None]
@@ -88,7 +95,7 @@ def told(name, times, after="vx was done"):
     check(name, len(seen) == len(times), text)
 
 
-many = int(sys.argv[1])
+many, COMMIT = int(sys.argv[1]), sys.argv[2]
 machine = next(m for m in vx("machine", "list")["machines"] if m["phase"] == "running")
 net = next(d for d in machine["shape"]["devices"] if d["kind"] == "net")
 machine, network, net = machine["id"], net["network"], net["name"]
@@ -117,6 +124,7 @@ for _ in range(many):
     vx("port", "release", port)
     went.append(until(lambda: name not in ports()))
 told("new public ports in the list", came)
+new = came
 told("public ports given back", went)
 
 came, went = [], []
@@ -128,6 +136,9 @@ for _ in range(max(many // 4, 1)):
     gone = until(lambda: taps() == before) is not None
     went.append(until(lambda: nets() == before) if gone else None)
 told("new nets of a machine in the list", came)
+new = [round(t * 1000) for t in new + came if t is not None]
+if new:
+    fact("network-list-new", round(statistics.median(new)), "ms until a new port or net is in the list", len(new), max(new))
 told("nets taken away", went, "their tap was gone")
 
 
@@ -138,8 +149,9 @@ def used():
 
 number, before = read()["number"], used()
 time.sleep(30)
-lists = read()["number"] - number
-check("30 s without a change", lists <= 4, f"{lists} lists, {(used() - before) / 30e9:.2%} of a processor")
+lists, share = read()["number"] - number, round((used() - before) / 30e7, 2)
+check("30 s without a change", lists <= 4, f"{lists} lists, {share} % of a processor")
+fact("network-list-idle", share, "% of one processor while nothing changes", 1, share)
 
 # Without the program a new port is not in the list, and that has to be said with its name.
 run("systemctl", "stop", "raise-net")

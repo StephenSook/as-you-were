@@ -270,6 +270,7 @@ mod hex {
 
     fn text(bytes: &[u8]) -> String {
         bytes.iter().fold(String::new(), |mut text, byte| {
+            // ignored: to write into a String cannot fail
             let _ = write!(text, "{byte:02x}");
             text
         })
