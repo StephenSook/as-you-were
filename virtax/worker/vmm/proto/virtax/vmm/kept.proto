@@ -42,6 +42,16 @@ message KeepRequest {
   // prepared and restored on it, and is not told. Unset, the directory is
   // made new.
   optional ComeBack back = 2;
+  // When it cannot be kept, a new machine runs all the same, and Protection
+  // says why it is not protected. Unset, it does not start, and is refused
+  // with NotKept.
+  bool or_unprotected = 3;
+}
+
+// The detail `virtax.vmm.kept.NotKept` of a refused Start or Prepare: nothing
+// is wrong with the machine, but what is told of it cannot be written.
+message NotKept {
+  string why = 1;
 }
 
 message ComeBack {
