@@ -388,6 +388,30 @@ impl Gate {
         self.refused.load(Ordering::Acquire)
     }
 
+    /// Whether a word that comes under the owner number `owner` is this
+    /// gate's owner's. A refused gate takes no word. A word under a higher
+    /// number says that a newer owner has the machine: it refuses the gate.
+    /// A word under a lower number is an old one that arrives late.
+    pub fn word_of(&self, owner: u64) -> Result<(), Unopened> {
+        if let Some(why) = self.why().refused {
+            return Err(Unopened::Refused(why));
+        }
+        if owner > self.owner {
+            let _ = self.refuse(owner, &format!("owner {owner} was seen"));
+            return Err(Unopened::NewerOwner {
+                has: self.owner,
+                seen: owner,
+            });
+        }
+        if owner != self.owner {
+            return Err(Unopened::NotTheOwner {
+                has: self.owner,
+                asked: owner,
+            });
+        }
+        Ok(())
+    }
+
     pub fn owner(&self) -> u64 {
         self.owner
     }
@@ -488,23 +512,7 @@ impl Gate {
     /// taken back, and it reaches no frame that comes to wait after the
     /// queue's thread has looked at the ring for it.
     pub fn open(&self, owner: u64, net: &str, queue: u16, place: u64) -> Result<(), Unopened> {
-        if let Some(why) = self.why().refused {
-            return Err(Unopened::Refused(why));
-        }
-        if owner > self.owner {
-            // A word of a newer owner reached this gate: this monitor is not the owner any more.
-            let _ = self.refuse(owner, &format!("owner {owner} was seen"));
-            return Err(Unopened::NewerOwner {
-                has: self.owner,
-                seen: owner,
-            });
-        }
-        if owner != self.owner {
-            return Err(Unopened::NotTheOwner {
-                has: self.owner,
-                asked: owner,
-            });
-        }
+        self.word_of(owner)?;
         let lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(lane) = lanes
             .iter()

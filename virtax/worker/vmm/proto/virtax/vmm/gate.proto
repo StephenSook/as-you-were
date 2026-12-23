@@ -20,6 +20,34 @@ service Gate {
   // is kept whole as it stood. Asked by whoever saw the owner number named,
   // the gate's own or a higher one.
   rpc Refuse(RefuseRequest) returns (Standing);
+  // Makes the machine stand still for the instant of a save and answers its
+  // state of that instant: processors paused, devices quiet, and for each
+  // transmit queue the place up to which frames wait. Nothing of the machine
+  // changes until GoOn.
+  rpc Still(StillRequest) returns (Stilled);
+  // Lets a machine that stands still for a save run on. It is not told that
+  // it was resumed.
+  rpc GoOn(GoOnRequest) returns (Standing);
+}
+
+message StillRequest {
+  uint64 owner = 1;
+}
+
+message Stilled {
+  // The machine's state, as Vmm.Save answers it; each net of it says how its
+  // queues stand at the gate (saved.Device.held).
+  bytes state = 1;
+  Standing standing = 2;
+  // What it took: until the processors stood, and to take the state.
+  uint64 pause_us = 3;
+  uint64 state_us = 4;
+  // The steps of the state, as the monitor counts them: name=microseconds.
+  string steps = 5;
+}
+
+message GoOnRequest {
+  uint64 owner = 1;
 }
 
 message WaitRequest {

@@ -1418,6 +1418,17 @@ impl Vm {
     /// link went down meanwhile is joined again; the names of those that
     /// cannot be had back, and the machine stays paused.
     pub fn resume(&self) -> Result<(), Vec<String>> {
+        self.resume_as(true)
+    }
+
+    /// As [`Vm::resume`], for a machine that stood still only for the
+    /// instant of a save: it is not told that it was resumed, because no
+    /// time is missing for it that it would have to make up for.
+    pub fn go_on(&self) -> Result<(), Vec<String>> {
+        self.resume_as(false)
+    }
+
+    fn resume_as(&self, told: bool) -> Result<(), Vec<String>> {
         self.maker.joins.let_go();
         let lost = {
             let mut root = lock(&self.root);
@@ -1429,7 +1440,8 @@ impl Vm {
             self.maker.joins.hold();
             return Err(lost);
         }
-        if self.kernel
+        if told
+            && self.kernel
             && let Err(error) = self.tell_resumed()
         {
             tracing::warn!("the machine is resumed without its clock put right: {error:#}");

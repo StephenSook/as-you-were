@@ -61,6 +61,9 @@ struct Shared {
     /// The gate of the machine this vmm is given next or has, when that
     /// machine is strict (`crate::hold`): closed before the machine is given.
     gate: Mutex<Option<Arc<crate::hold::Gate>>>,
+    /// The machine stands still for the instant of a save (`Gate.Still`),
+    /// and not because somebody paused it.
+    still: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Clone)]
@@ -573,6 +576,7 @@ impl Orders {
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
                 gate: Mutex::default(),
+                still: std::sync::atomic::AtomicBool::new(false),
             }),
             console,
             stopping,
@@ -1360,6 +1364,10 @@ impl vmm_server::Vmm for Orders {
             };
             vm.pause();
             held.phase = Phase::Paused;
+            // Paused by an order: it does not stand still for a save, whatever stood before.
+            shared
+                .still
+                .store(false, std::sync::atomic::Ordering::Release);
             let reply = busy(held);
             shared.publish(&holding);
             Ok(Response::new(reply))
@@ -1394,6 +1402,9 @@ impl vmm_server::Vmm for Orders {
                 shared.publish(&holding);
                 return Err(blocks_lost(&lost));
             }
+            shared
+                .still
+                .store(false, std::sync::atomic::Ordering::Release);
             held.phase = Phase::Running;
             let reply = busy(held);
             shared.publish(&holding);

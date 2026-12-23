@@ -12,6 +12,32 @@ use crate::proto::gate as proto;
 /// before it answers with what they saw last.
 const LOOK: std::time::Duration = std::time::Duration::from_millis(50);
 
+/// The gate as its queues' threads saw their rings last: for a machine that
+/// stands still, whose threads have ended with a last look.
+fn as_seen(gate: &hold::Gate) -> proto::Standing {
+    let why = gate.why();
+    proto::Standing {
+        owner: gate.owner(),
+        before: gate.before(),
+        waiting: why.waiting,
+        refused: why.refused.unwrap_or_default(),
+        lanes: gate
+            .lanes()
+            .iter()
+            .map(|lane| proto::Lane {
+                net: lane.net().to_owned(),
+                queue: u32::from(lane.queue()),
+                next: lane.next(),
+                waiting_to: lane.waiting_to(),
+                open_to: lane.open_to(),
+                lost: lane.lost(),
+                began: lane.began(),
+                skipped: lane.skipped(),
+            })
+            .collect(),
+    }
+}
+
 /// The gate after each queue's thread has looked at its ring once more, so
 /// that the answer counts the frames that wait now. A thread that is stopped
 /// around a pause does not look: then the answer is what it saw last.
@@ -30,26 +56,7 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
     {
         std::thread::sleep(std::time::Duration::from_micros(200));
     }
-    let why = gate.why();
-    proto::Standing {
-        owner: gate.owner(),
-        before: gate.before(),
-        waiting: why.waiting,
-        refused: why.refused.unwrap_or_default(),
-        lanes: lanes
-            .iter()
-            .map(|lane| proto::Lane {
-                net: lane.net().to_owned(),
-                queue: u32::from(lane.queue()),
-                next: lane.next(),
-                waiting_to: lane.waiting_to(),
-                open_to: lane.open_to(),
-                lost: lane.lost(),
-                began: lane.began(),
-                skipped: lane.skipped(),
-            })
-            .collect(),
-    }
+    as_seen(gate)
 }
 
 /// Pauses the machine of a gate that is refused, at once, and keeps it as it
@@ -157,6 +164,116 @@ impl proto::gate_server::Gate for Orders {
             gate.refuse(seen, &why)
                 .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
             stand_still(shared, &gate);
+            Ok(Response::new(standing(&gate)))
+        })
+        .await
+    }
+
+    async fn still(
+        &self,
+        request: Request<proto::StillRequest>,
+    ) -> Result<Response<proto::Stilled>, Status> {
+        let owner = request.into_inner().owner;
+        self.blocking(move |shared| {
+            let Some(gate) = lock(&shared.gate).clone() else {
+                return Err(not_strict());
+            };
+            if let Err(unopened) = gate.word_of(owner) {
+                stand_still(shared, &gate);
+                return Err(Status::failed_precondition(unopened.to_string()));
+            }
+            let mut holding = lock(&shared.holding);
+            let Holding::Busy(held) = &mut *holding else {
+                return Err(super::unoccupied());
+            };
+            if held.ending {
+                return Err(super::ending());
+            }
+            let (super::Phase::Running, Some(vm)) = (held.phase, &held.vm) else {
+                return Err(super::wrong_phase(held.phase));
+            };
+            let started = std::time::Instant::now();
+            vm.pause();
+            let pause_us = started.elapsed().as_micros();
+            let taking = std::time::Instant::now();
+            let taken = vm
+                .save_timed()
+                .map_err(|error| super::cannot_save(format!("{error:#}")));
+            let taken = taken.and_then(|(mut state, steps)| {
+                if let Some(shown) = held.shown(&shared.assets).map_err(super::unshown)? {
+                    let (name, _) = shown.seen(&shared.assets).map_err(super::unseen)?;
+                    state.assets = name.to_string();
+                }
+                Ok((crate::saved::encode(&state), steps))
+            });
+            let (bytes, steps) = match taken {
+                Ok(taken) => taken,
+                Err(status) => {
+                    // A state that cannot be taken is no reason to leave the machine standing. If it
+                    // cannot go on either, it is paused, and the phase says so.
+                    if held.vm.as_ref().is_some_and(|vm| vm.go_on().is_err()) {
+                        held.phase = super::Phase::Paused;
+                        shared.publish(&holding);
+                    }
+                    return Err(status);
+                }
+            };
+            let state_us = taking.elapsed().as_micros();
+            held.phase = super::Phase::Paused;
+            shared
+                .still
+                .store(true, std::sync::atomic::Ordering::Release);
+            Ok(Response::new(proto::Stilled {
+                state: bytes,
+                standing: Some(as_seen(&gate)),
+                pause_us: u64::try_from(pause_us).unwrap_or(u64::MAX),
+                state_us: u64::try_from(state_us).unwrap_or(u64::MAX),
+                steps: steps
+                    .iter()
+                    .map(|(step, us)| format!("{step}={us}"))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            }))
+        })
+        .await
+    }
+
+    async fn go_on(
+        &self,
+        request: Request<proto::GoOnRequest>,
+    ) -> Result<Response<proto::Standing>, Status> {
+        let owner = request.into_inner().owner;
+        self.blocking(move |shared| {
+            let Some(gate) = lock(&shared.gate).clone() else {
+                return Err(not_strict());
+            };
+            if let Err(unopened) = gate.word_of(owner) {
+                return Err(Status::failed_precondition(unopened.to_string()));
+            }
+            {
+                let mut holding = lock(&shared.holding);
+                let Holding::Busy(held) = &mut *holding else {
+                    return Err(super::unoccupied());
+                };
+                if !shared.still.load(std::sync::atomic::Ordering::Acquire) {
+                    return Err(Status::failed_precondition(
+                        "the machine does not stand still for a save",
+                    ));
+                }
+                let (super::Phase::Paused, Some(vm)) = (held.phase, &held.vm) else {
+                    return Err(super::wrong_phase(held.phase));
+                };
+                if let Err(lost) = vm.go_on() {
+                    return Err(super::blocks_lost(&lost));
+                }
+                held.phase = super::Phase::Running;
+                shared
+                    .still
+                    .store(false, std::sync::atomic::Ordering::Release);
+                // `Still` did not say the pause to those who watch this vmm: an instant is no pause that an
+                // order made. If something else said it meanwhile, they now hear that the machine runs.
+                shared.publish(&holding);
+            }
             Ok(Response::new(standing(&gate)))
         })
         .await

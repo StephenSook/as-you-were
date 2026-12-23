@@ -53,6 +53,8 @@ Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto
 | `Close{owner}` | before the monitor is given a machine: that machine is strict, its gate is closed from its first instruction on |
 | `Open{owner, upto[]}` | lets the waiting frames of the named queues leave, up to a place each; another owner number opens nothing |
 | `Look{}` | owner number and, for each queue, the three places and the frames the tap did not take |
+| `Still{owner}` | the machine stands still for one instant of a save; the answer is its state of that instant and how the gate stood then |
+| `GoOn{owner}` | a machine that stands still for a save runs on |
 
 A monitor that is not told `Close` builds and runs its machine as virtax does, with the transmit ring at vhost.
 
@@ -61,6 +63,30 @@ A monitor that is not told `Close` builds and runs its machine as virtax does, w
 `Look` and `Open` ask each queue's thread to look at its ring before they answer, so the places they give are those of that moment.
 
 **A strict machine without a worker that knows of it.** Until virtax's worker passes a machine's recovery mode, a monitor reads `VIRTAX_STRICT_OWNER=<owner number>` from its environment and closes the gate of each machine it is given. A value that is empty, 0 or not a number stops the monitor at its start. This setting is marked in the code as to be removed.
+
+## One instant for a save
+
+A save needs the memory, the processors, the devices and the places of the gate of ONE moment. `Still` makes that moment and `GoOn` ends it (`virtax/worker/vmm/src/orders/gate.rs`).
+
+`Still` pauses the processors and takes the state with virtax's own `Vm::save_timed`, unchanged: it makes every device quiet first, so the kernel's vhost writes no frame into the machine after the instant either. The state says for each transmit queue of a strict net which frame is the next to leave and up to which place frames wait (`saved.Device.held`). The same answer says how the gate stood, and what the pause and the state took.
+
+The order of work of a saver:
+
+1. `Still`.
+2. Ask the host module which pages were written since the last instant; copy those pages and the state. **This step is not built: no save exists yet.**
+3. `GoOn`.
+4. When the save is agreed, `Open` each queue up to the place that the state of step 1 holds, and never up to where frames wait by then: those belong to the next instant.
+
+`tests/strict/save-cost still` does these steps as a stand-in, without step 2's copy.
+
+What holds:
+
+- Only the owner's word makes the machine stand still or go on. An old owner's word that arrives late changes nothing. A word under a higher owner number refuses the gate for good, as with `Open`.
+- A machine that goes on after an instant is not told that it was resumed. After `Vmm.Resume` virtax writes a page of the machine and sends it an interrupt, so that it puts its clock right; after an instant there is nothing to put right, because its clock is the host's counter and that went on.
+- Inside the monitor a machine that stands still is paused, so every other order treats it as virtax treats a paused machine. The monitor does not tell its watchers of each instant. `Vmm.Resume` lets such a machine go on too: the worker does that for a machine that it finds paused and that it did not pause itself, so a saver that dies between `Still` and `GoOn` does not leave the machine standing. **That last case is not tested.**
+- A state that cannot be taken lets the machine go on at once, and `Still` answers the reason.
+
+Tested at the monitor's socket, without a running machine (`virtax/worker/vmm/tests/strict.rs`): whose word is taken, and that a machine that is not strict has no such order.
 
 ## Closed for two reasons
 

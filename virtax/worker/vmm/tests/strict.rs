@@ -6,7 +6,7 @@ use tonic::Code;
 use virtax_machine::proto as machine;
 use virtax_program::testing::{Running, unix};
 use virtax_vmm::proto::gate::gate_client::GateClient;
-use virtax_vmm::proto::gate::{CloseRequest, LookRequest};
+use virtax_vmm::proto::gate::{CloseRequest, GoOnRequest, LookRequest, StillRequest};
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::*;
 
@@ -192,6 +192,59 @@ async fn a_machine_that_is_not_strict_is_refused_none_of_this() {
     // Refused, but for the old reason: the machine does not run yet.
     let call = refusal(vmm.call(said("/virtax.init.Init/Call")).await);
     assert!(!call.message().contains(STRICT), "{call:?}");
+}
+
+#[tokio::test]
+async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_word_refuses_the_gate()
+ {
+    let (_directory, _running, _vmm, mut gate) = with_a_machine(Some("3")).await;
+
+    // The owner's own word is taken, and then only the machine's phase speaks: it does not run yet.
+    let early = refusal(gate.still(StillRequest { owner: 3 }).await);
+    assert!(early.message().contains("phase"), "{early:?}");
+    let not_still = refusal(gate.go_on(GoOnRequest { owner: 3 }).await);
+    assert!(
+        not_still
+            .message()
+            .contains("does not stand still for a save"),
+        "{not_still:?}"
+    );
+
+    // An old owner's word that arrives late changes nothing.
+    for old in [
+        refusal(gate.still(StillRequest { owner: 2 }).await),
+        refusal(gate.go_on(GoOnRequest { owner: 2 }).await),
+    ] {
+        assert!(old.message().contains("belongs to owner 3"), "{old:?}");
+    }
+    let standing = gate.look(LookRequest {}).await.unwrap().into_inner();
+    assert_eq!(standing.refused, "", "an old word does not refuse the gate");
+
+    // A newer owner's word says that this monitor is not the owner any more: the gate is refused for good.
+    let newer = refusal(gate.still(StillRequest { owner: 4 }).await);
+    assert!(newer.message().contains("owner 4 was seen"), "{newer:?}");
+    let standing = gate.look(LookRequest {}).await.unwrap().into_inner();
+    assert!(standing.refused.contains("owner 4"), "{standing:?}");
+    for after in [
+        refusal(gate.still(StillRequest { owner: 3 }).await),
+        refusal(gate.go_on(GoOnRequest { owner: 3 }).await),
+    ] {
+        assert!(
+            after.message().contains("refused and stays so"),
+            "{after:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
+    let (_directory, _running, _vmm, mut gate) = with_a_machine(None).await;
+    for answer in [
+        refusal(gate.still(StillRequest { owner: 1 }).await),
+        refusal(gate.go_on(GoOnRequest { owner: 1 }).await),
+    ] {
+        assert!(answer.message().contains("not strict"), "{answer:?}");
+    }
 }
 
 #[test]
