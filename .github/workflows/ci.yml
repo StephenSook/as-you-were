@@ -50,6 +50,7 @@ jobs:
       - run: bash tests/ci/selftest.sh rounds
       - run: bash tests/ci/selftest.sh faults
       - run: bash tests/ci/selftest.sh chance
+      - run: bash tests/ci/selftest.sh keys
 
   history:
     runs-on: ubuntu-24.04

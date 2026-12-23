@@ -910,6 +910,31 @@ CARGO
     '[ "$(grep -c "ours	failed" "$1")" = 10 ] && [ "$(grep -c "unchanged	passed" "$1")" = 10 ]' - "$work/run.tsv"
 }
 
+keys_group() {
+  local key="$work/key" body=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU2
+  # A planted key, made here: its marks are put together so that no scanner takes this file for one.
+  printf '%s\n' "-----BEGIN OPENSSH PRIVATE ""KEY-----" b3BlbnNzaC1rZXktdjEAAAAABG5vbmU "$body" abc== \
+    "-----END OPENSSH PRIVATE ""KEY-----" > "$key"
+  : > "$work/short-key"
+  run() { bash "$here/keys.sh" "$key" "$work/$1"; }
+  code() { # code <key file> <folder>: prints what it ended with in front of what it said
+    local rc=0 said
+    said=$(bash "$here/keys.sh" "$1" "$2") || rc=$?
+    echo "$rc: $said"
+    return 1
+  }
+  mkdir -p "$work/clean/sub" "$work/text" "$work/packed" "$work/empty"
+  printf 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmU\nabc==\n' > "$work/clean/console.txt"
+  printf 'nothing\n' > "$work/clean/sub/journal"
+  want 0 'no line of the key is in 2 files' 'keys: marks and short ends of a key are not the key' run clean
+  printf 'x %s y\n' "$body" > "$work/text/console-1.txt"
+  want 1 'console-1.txt' 'keys: a line of the key in a log' run text
+  printf '\0\0%s\0' "$body" | gzip > "$work/packed/journal.gz"
+  want 1 'journal.gz' 'keys: a line of the key in a compressed file' run packed
+  want 1 '2: keys: ' 'keys: an empty folder is not a clean one' code "$key" "$work/empty"
+  want 1 '2: keys: the key file holds no line' 'keys: a key file that holds nothing' code "$work/short-key" "$work/clean"
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -1309,6 +1334,10 @@ case $group in
   chance)
     planned=8
     chance_group
+    ;;
+  keys)
+    planned=5
+    keys_group
     ;;
   faults)
     planned=5
