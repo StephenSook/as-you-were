@@ -430,9 +430,11 @@ module_group() {
   echo '6.17.0-1-planted' > "$other/include/config/kernel.release"
   want 1 'not the pinned kernel' 'module: headers of another kernel' env "AYW_HEADERS=$other" bash "$module" "$here/../.."
 
-  # One headers tree for the two builds that follow.
+  # One headers tree for the builds that follow.
   local headers
   headers=${AYW_HEADERS:-$(bash "$here/headers.sh")}
+  want 1 'parameters for tests' 'module: a module built with test hooks, which the installer refuses' \
+    env "AYW_HEADERS=$headers" VIRTAX_MODULE_TEST_HOOKS=1 bash "$module" "$here/../.."
   repo="$work/broken"
   mkdir -p "$repo"
   cp -R "$here/../../virtax" "$repo/virtax"
@@ -510,7 +512,7 @@ case $group in
     zig_group
     ;;
   module)
-    planned=3
+    planned=4
     module_group
     ;;
   papers)
