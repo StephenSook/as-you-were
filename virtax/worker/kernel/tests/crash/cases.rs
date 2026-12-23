@@ -32,22 +32,55 @@ pub(crate) fn all() -> Vec<Case> {
             made: names,
             found: names_found,
         },
+        Case {
+            name: "steps",
+            made: crate::steps::made,
+            found: crate::steps::found,
+        },
     ]
 }
 
-fn status(control: &Control) -> KeepStatus {
+pub(crate) fn status(control: &Control) -> KeepStatus {
     control
         .keep_status()
         .expect("the module says what it keeps")
 }
 
-fn control() -> Control {
+pub(crate) fn control() -> Control {
     Control::open().expect("the host module is loaded")
+}
+
+fn parameter(name: &str) -> String {
+    format!("/sys/module/virtax_host/parameters/{name}")
+}
+
+/// The module crashes the kernel at the step that VIRTAX_CRASH_AT names,
+/// counted from now on; without one it only counts.
+pub(crate) fn armed() {
+    let step = std::env::var("VIRTAX_CRASH_AT").unwrap_or_default();
+    let step = if step.is_empty() { "0" } else { &step };
+    std::fs::write(parameter("crash_at"), step).expect("the module has its test hooks");
+}
+
+/// How many steps the module passed since `armed`.
+pub(crate) fn passed() -> u64 {
+    std::fs::read_to_string(parameter("crash_at"))
+        .expect("the module has its test hooks")
+        .trim()
+        .parse()
+        .expect("a number")
+}
+
+/// Fails unless the region's notes, counts and tables say what its layers have.
+pub(crate) fn agrees() {
+    let differences =
+        std::fs::read_to_string(parameter("keep_check")).expect("the module has its test hooks");
+    assert_eq!(differences.trim(), "0", "places in the kept region differ");
 }
 
 /// What became of the region the module was given.
 fn state() -> String {
-    std::fs::read_to_string("/sys/module/virtax_host/parameters/keep_state")
+    std::fs::read_to_string(parameter("keep_state"))
         .expect("the host module is loaded")
         .trim()
         .to_owned()

@@ -5,6 +5,7 @@
 
 mod cases;
 mod machine;
+mod steps;
 
 fn case() -> cases::Case {
     let name = std::env::var("VIRTAX_CRASH_CASE").expect("try/crash names the case");
@@ -21,6 +22,8 @@ fn made() {
     // What a case gives back stays open: its memory is taken and mapped, as a vmm has it.
     let _open = (case.made)();
     println!("virtax-try: {} is made", case.name);
+    // SAFETY: waits until the console has all of it; the crash would cut it off.
+    unsafe { libc::tcdrain(libc::STDOUT_FILENO) };
     std::fs::write("/proc/sysrq-trigger", "c").expect("the kernel can be crashed");
 }
 

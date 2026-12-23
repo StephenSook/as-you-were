@@ -50,6 +50,7 @@ pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Error!void 
     tables.writeRegion(merging, chain);
     tables.writeLayer(merged, .listed);
     @atomicStore(*Chain, &merging.chain, chain, .release);
+    kernel.hooks.step("merged");
     freeze.waitForFaults(merging);
     for (old.layers[at .. at + count]) |layer| {
         layer.under -= 1;

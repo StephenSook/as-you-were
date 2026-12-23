@@ -256,7 +256,10 @@ pub const fault = struct {
 /// module without them would, unless a test set it.
 pub const hooks = struct {
     extern fn virtax_refuse_runs_buffer() bool;
+    extern fn virtax_step(name: [*:0]const u8) void;
     pub const refuseRunsBuffer = virtax_refuse_runs_buffer;
+    /// Between two writes that a second kernel tells apart: tests stop this one here.
+    pub const step = virtax_step;
 };
 
 pub const away = struct {

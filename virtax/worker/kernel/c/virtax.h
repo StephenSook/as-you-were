@@ -59,6 +59,12 @@ bool virtax_kept_copy(u64 slot, struct page *into);
 bool virtax_fail_writeback(void);
 void virtax_hold_writeback(void);
 bool virtax_refuse_runs_buffer(void);
+void virtax_step(const char *name);
+#ifdef VIRTAX_TEST_HOOKS
+void virtax_stores_look(void (*store_is)(void *context, u32 layer),
+			void (*page_is)(void *context, u32 layer, u64 index, struct page *page), void *context);
+u32 virtax_keep_users(u32 table, u32 number);
+#endif
 void virtax_fault_release(struct vm_fault *vmf);
 u32 virtax_fault_retry(void);
 u32 virtax_fault_nopage(void);

@@ -2,6 +2,8 @@
 #include <linux/spinlock.h>
 #include <linux/refcount.h>
 #include <linux/highmem.h>
+#include <linux/list.h>
+#include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/xarray.h>
 
@@ -21,6 +23,10 @@ struct virtax_store {
 	atomic64_t away;
 	/* What its layer is called in the notes of its pages; 0 when they have none. */
 	u32 layer;
+#ifdef VIRTAX_TEST_HOOKS
+	/* Among all that are not emptied yet. */
+	struct list_head among;
+#endif
 	/* Its layer's, and one for each slot of a batch not yet written back. */
 	refcount_t refs;
 	/* Set once the store is emptied: nothing is put back in it after. */
@@ -32,6 +38,46 @@ static struct virtax_store *virtax_store_of(struct xarray *store)
 {
 	return container_of(store, struct virtax_store, pages);
 }
+
+#ifdef VIRTAX_TEST_HOOKS
+static LIST_HEAD(virtax_stores);
+static DEFINE_MUTEX(virtax_stores_change);
+
+static void virtax_store_known(struct virtax_store *store, bool known)
+{
+	mutex_lock(&virtax_stores_change);
+	if (known)
+		list_add_tail(&store->among, &virtax_stores);
+	else
+		list_del(&store->among);
+	mutex_unlock(&virtax_stores_change);
+}
+
+/* For keep_check: every store and every page in it, by the number of its layer. */
+void virtax_stores_look(void (*store_is)(void *context, u32 layer),
+			void (*page_is)(void *context, u32 layer, u64 index, struct page *page), void *context)
+{
+	struct virtax_store *store;
+
+	mutex_lock(&virtax_stores_change);
+	list_for_each_entry(store, &virtax_stores, among) {
+		unsigned long index;
+		void *entry;
+
+		store_is(context, store->layer);
+		xa_for_each(&store->pages, index, entry) {
+			if (!xa_is_value(entry))
+				page_is(context, store->layer, index, entry);
+			cond_resched();
+		}
+	}
+	mutex_unlock(&virtax_stores_change);
+}
+#else
+static void virtax_store_known(struct virtax_store *store, bool known)
+{
+}
+#endif
 
 u64 virtax_held_pages(void)
 {
@@ -87,6 +133,7 @@ void *virtax_store_new(u32 layer)
 	store->layer = layer;
 	refcount_set(&store->refs, 1);
 	spin_lock_init(&store->emptying);
+	virtax_store_known(store, true);
 	return &store->pages;
 }
 
@@ -185,6 +232,7 @@ void virtax_store_free(struct xarray *store)
 	spin_lock(&virtax_store_of(store)->emptying);
 	virtax_store_of(store)->empty = true;
 	spin_unlock(&virtax_store_of(store)->emptying);
+	virtax_store_known(virtax_store_of(store), false);
 
 	xa_for_each(store, index, entry) {
 		u64 slot = virtax_slot_of(entry);
@@ -430,11 +478,16 @@ struct page *virtax_store_take(struct xarray *store, u64 index)
 
 bool virtax_store_drop(struct xarray *store, u64 index, struct page *page)
 {
-	void *old = xa_cmpxchg(store, index, page, NULL, GFP_KERNEL);
+	void *old;
 
+	xa_lock(store);
+	old = __xa_cmpxchg(store, index, page, NULL, GFP_KERNEL);
+	if (old == page && virtax_store_of(store)->layer)
+		virtax_keep_unplace(page);
+	xa_unlock(store);
 	if (old != page)
 		return false;
-	put_page(page);
+	virtax_page_put(page);
 	virtax_gone(store, virtax_counted(page));
 	return true;
 }

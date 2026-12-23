@@ -23,6 +23,7 @@ pub fn region(frozen: *Region, name: abi.Name) Error!void {
     old.top().is = .shared;
     tables.writeLayer(old.top(), .listed);
     @atomicStore(*Chain, &frozen.chain, chain, .release);
+    kernel.hooks.step("frozen");
     waitForFaults(frozen);
     retire(old);
     protectAll(frozen);
