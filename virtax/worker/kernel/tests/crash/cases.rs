@@ -5,7 +5,7 @@ use std::os::fd::AsRawFd;
 use virtax_host_module::{Control, CreateFailure, KeepStatus, PAGE, RegionName, Storage};
 use virtax_machine::Bytes;
 
-use crate::harm::{Kept, memory_fails_at_each_request, room_is_left};
+use crate::harm::{Kept, memory_fails_at_each_request, room_is_left, start_fails_at_each_step};
 use crate::machine::{Machine, bytes, handed_in, layer, memory};
 
 /// One case: `made` makes what is there at the crash and gives back what must
@@ -62,6 +62,12 @@ pub(crate) fn all() -> Vec<Case> {
             before: memory_fails_at_each_request,
             found: crate::steps::found,
         },
+        Case {
+            name: "steps-without-start",
+            made: crate::steps::made,
+            before: start_fails_at_each_step,
+            found: crate::steps::found,
+        },
     ];
     all.extend(crate::harm::cases());
     all
@@ -115,7 +121,16 @@ pub(crate) fn state() -> String {
 
 /// How often memory was asked for while the machines were found again.
 pub(crate) fn asked_for_memory() -> u32 {
-    std::fs::read_to_string(parameter("keep_asked"))
+    count("keep_asked")
+}
+
+/// How many steps the module's start has after they were found.
+pub(crate) fn start_steps() -> u32 {
+    count("start_steps")
+}
+
+fn count(name: &str) -> u32 {
+    std::fs::read_to_string(parameter(name))
         .expect("the module has its test hooks")
         .trim()
         .parse()
@@ -134,6 +149,10 @@ pub(crate) fn load() {
 }
 
 pub(crate) fn load_with(more: &str) {
+    try_load_with(more).expect("the module loads");
+}
+
+pub(crate) fn try_load_with(more: &str) -> std::io::Result<()> {
     let module = std::fs::File::open("/virtax_host.ko").expect("try/crash put it there");
     let mut parameters = std::fs::read("/parameters").expect("try/crash put them there");
     parameters.retain(|byte| *byte != b'\n');
@@ -148,7 +167,10 @@ pub(crate) fn load_with(more: &str) {
             0,
         )
     };
-    assert_eq!(answer, 0, "{}", std::io::Error::last_os_error());
+    match answer {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
 }
 
 fn crash_at() -> String {

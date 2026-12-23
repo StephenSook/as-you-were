@@ -68,6 +68,8 @@ static struct {
 	unsigned long *held;
 	/* What the kernel that crashed had in it is to be found again. */
 	bool find;
+	/* When this kernel began to look for it. */
+	ktime_t began;
 	/* How many notes say nothing any more, and go once all is found. */
 	unsigned long stale;
 } keep;
@@ -820,18 +822,31 @@ void virtax_keep_unnote(struct page *page)
 	keep.stale++;
 }
 
-/*
- * All that the kernel that crashed had is found: notes and tables are this
- * kernel's from now on. The notes that say nothing go first, while the notes
- * alone count still: this kernel's struct pages do not know them. False only
- * when a test has the memory run out before that.
- */
-bool virtax_keep_all_found(void)
+/* Which region is not made again: its machine is gone, and whoever looks for it finds this. */
+void virtax_keep_say_refused(const char *region, const char *own, u32 why)
 {
-	unsigned long at;
+	static const char *const said[] = { "", "a page of it is lost", "what the tables say of it is damaged",
+					    "a layer of it is not there",
+					    "a layer of it comes from a file, and not all of that was in memory" };
 
-	if (virtax_keep_fails_yet())
-		return false;
+	pr_err("virtax_host: %.64s with the layer %.64s is not made again: %s\n", *region ? region : "a region without a name",
+	       *own ? own : "(none is known)", why < ARRAY_SIZE(said) ? said[why] : "");
+}
+
+/*
+ * All that the kernel that crashed had is found, and nothing of the module can
+ * fail to start any more: notes and tables are this kernel's from now on. The
+ * notes that say nothing go first, while the notes alone count still: this
+ * kernel's struct pages do not know them. Under the module's lock.
+ */
+void virtax_keep_take_over(void)
+{
+	u32 layers, regions, refused;
+	unsigned long at;
+	u64 pages;
+
+	if (!virtax_keep_leave)
+		return;
 	virtax_keep_look_left();
 	VIRTAX_STEP("before-found");
 	if (keep.stale)
@@ -846,36 +861,9 @@ bool virtax_keep_all_found(void)
 	smp_store_release(&keep.head->used, 1);
 	virtax_keep_leave = false;
 	VIRTAX_STEP("found");
-	return true;
-}
-
-/* Which region is not made again: its machine is gone, and whoever looks for it finds this. */
-void virtax_keep_say_refused(const char *region, const char *own, u32 why)
-{
-	static const char *const said[] = { "", "a page of it is lost", "what the tables say of it is damaged",
-					    "a layer of it is not there",
-					    "a layer of it comes from a file, and not all of that was in memory" };
-
-	pr_err("virtax_host: %.64s with the layer %.64s is not made again: %s\n", *region ? region : "a region without a name",
-	       *own ? own : "(none is known)", why < ARRAY_SIZE(said) ? said[why] : "");
-}
-
-/* Makes the layers and regions again that the kernel that crashed had; false when there is not enough memory for them. */
-static bool virtax_keep_find_again(void)
-{
-	ktime_t began = ktime_get();
-	u32 layers, regions, refused;
-	u64 pages;
-
-	if (!virtax_keep_find(&layers, &regions, &pages, &refused)) {
-		/* Notes and tables stay: with more memory they are found another time. */
-		virtax_host_forget();
-		virtax_keep_look_left();
-		return false;
-	}
-	pr_info("virtax_host: found %u regions, %u layers and %llu pages of the kernel that crashed again in %lld us; %u regions are refused\n",
-		regions, layers, pages, ktime_us_delta(ktime_get(), began), refused);
-	return true;
+	virtax_keep_finish(&layers, &regions, &pages, &refused);
+	pr_info("virtax_host: found %u regions, %u layers and %llu pages of the kernel that crashed again in %lld us; %u regions are refused, %lu pages were in no layer any more\n",
+		regions, layers, pages, ktime_us_delta(ktime_get(), keep.began), refused, keep.stale);
 }
 
 /*
@@ -888,16 +876,20 @@ void virtax_keep_init(void)
 
 	if (!keep_size)
 		return;
+	keep.began = ktime_get();
 	refused = virtax_keep_begin();
-	if (!refused) {
+	if (refused) {
+		virtax_keep_unmap();
+	} else {
 		static_branch_enable(&virtax_keep_on);
-		if (keep.find && !virtax_keep_find_again()) {
-			static_branch_disable(&virtax_keep_on);
+		if (keep.find && (!virtax_keep_find() || virtax_keep_fails_yet())) {
+			/* Notes and tables stay: with more memory they are found another time. */
+			virtax_host_forget();
+			virtax_keep_exit();
 			refused = "there is too little memory to find the machines in it again";
 		}
 	}
 	if (refused) {
-		virtax_keep_unmap();
 		scnprintf(keep_state, sizeof(keep_state), "%llu bytes at %#llx are not used: %s", keep_size, keep_at, refused);
 		pr_err("virtax_host: the kept region: %s\n", keep_state);
 		return;
@@ -1085,6 +1077,12 @@ void virtax_keep_exit(void)
 	if (!virtax_keeps())
 		return;
 	static_branch_disable(&virtax_keep_on);
+	/* What was found never counted, and nothing was handed out: the next one to look finds it. */
+	if (virtax_keep_leave) {
+		virtax_keep_look_left();
+		virtax_keep_unmap();
+		return;
+	}
 	virtax_keep_tables_end();
 	for (tries = 0; !virtax_keep_unheld(); tries++) {
 		if (tries == 100) {
@@ -1182,9 +1180,8 @@ void virtax_keep_unnote(struct page *page)
 {
 }
 
-bool virtax_keep_all_found(void)
+void virtax_keep_take_over(void)
 {
-	return true;
 }
 
 void virtax_keep_say_refused(const char *region, const char *own, u32 why)

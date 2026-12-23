@@ -23,6 +23,8 @@ export fn virtax_host_ready() callconv(.c) c_int {
 
 export fn virtax_host_forget() callconv(.c) void {
     kernel.lock.hold();
+    // Before the regions: a layer that one of them takes off the list is put with it.
+    Keep.giveUp();
     while (Memory.all) |memory| {
         Memory.all = memory.next;
         memory.destroy();
