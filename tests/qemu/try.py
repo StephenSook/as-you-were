@@ -90,7 +90,7 @@ STEPS = [
     ("end", "reading the server's side of it", r"round: the old connection",
      ["its console, its boot id, and whether anything else went wrong"]),
 ]
-# How long each took on a boxd machine with 8 processors, written there by this program. It is what is said until this
+# How long each took on a boxd machine, written there by this program. It is what is said until this
 # computer has times of its own.
 ELSEWHERE = HERE / "times.json"
 
@@ -471,7 +471,7 @@ def report(folder, said, disk):
 
 
 def look(memory, server):
-    # Measured on a new boxd machine and rounded up: 3.5 GB of files in the cache, 0.1 GB of that virtax, 0.6 GB of the server's own.
+    # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
     disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
     report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)

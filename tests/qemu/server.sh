@@ -49,7 +49,7 @@
 #             it has to be ours alone.
 # AYW_CACHE   what they are made from, see image.sh
 # AYW_RANGE   the first two parts of their addresses: 192.168, or 198.18, which is kept for tests of networks (RFC 2544) and
-#             is therefore in no home: ./try takes that one
+#             is less likely in a home: ./try takes that one, and looks first whether somebody uses it
 # AYW_NET     third part of their addresses (88): server n is 192.168.<net>.<10+n> on the bridge ayw<net>. Whoever
 #             works beside others on one computer takes a number of their own; then nothing is shared.
 # AYW_MEM     memory of a server in MiB, where --mem does not say it
