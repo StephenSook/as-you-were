@@ -43,7 +43,9 @@ A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one
 
 A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
 
-`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`.
+`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there).
+
+A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
 The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
 

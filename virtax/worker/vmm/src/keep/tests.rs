@@ -493,3 +493,26 @@ fn a_machine_whose_state_does_not_fit_is_not_protected_until_it_does() {
         std::thread::sleep(std::time::Duration::from_millis(3));
     }
 }
+
+/// What a vmm keeps is its own while it lives: another one neither begins
+/// there nor takes the machine up, and leaves it as it is.
+#[test]
+fn a_directory_whose_vmm_lives_is_refused_to_another() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    let read = || load(directory.path(), After::Vmm).unwrap().state;
+    let before = read();
+    // From here on this is another vmm.
+    held::forget(directory.path());
+    let begun = Keep::begin(directory.path(), prepare(), None);
+    let why = format!("{:#}", begun.unwrap_err());
+    assert!(why.contains("another vmm that lives keeps"), "{why}");
+    let taken = Keep::take_up(directory.path(), Vec::new());
+    assert!(matches!(taken, Err(Refused::Held(..))), "{taken:?}");
+    assert_eq!(read(), before);
+    drop(keep);
+    // Its own next start is not another vmm's.
+    let first = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    let second = Keep::begin(directory.path(), prepare(), None).unwrap();
+    drop((first, second));
+}
