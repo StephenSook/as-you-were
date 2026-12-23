@@ -14,9 +14,10 @@ use std::{io, thread};
 use virtax_network::{Edge, Network, Outside, Scope, Settings};
 use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
-use crate::flows::{self, Flows, REMEMBERED};
+use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
+use crate::left::LeftOut;
 use crate::nat;
 use crate::tables::{Pinned, Table, write};
 
@@ -39,6 +40,8 @@ pub struct Done {
     pub opened: Result<nat::Counted, String>,
     /// The same for the connections that virtax' packet programs lead themselves.
     pub led: Result<Vec<flows::Counted>, String>,
+    /// One line for each machine that lost connections, and for what nobody can know of.
+    pub left_out: Vec<String>,
 }
 
 /// Says which step failed, and how long each one took.
@@ -63,9 +66,11 @@ impl Watch {
 }
 
 /// Has to come before this Linux takes any of the dead one's memory for itself: the connections are read out of it. What
-/// was given away already is refused, and then the machines come back without those connections.
-pub fn put(known: &Known) -> Result<Done, String> {
+/// was given away already is refused, and then the machines come back without those connections. `back` are the taps of
+/// the machines that go on, or nothing if all of them do.
+pub fn put(known: &Known, back: &[&str]) -> Result<Done, String> {
     let mut watch = Watch::new("");
+    let mut left_out = LeftOut::new(&known.taps, back);
     let dead = known.kernel.dead();
     let dead = || dead.as_ref().map_err(String::clone);
     watch.step("the right list", || known.is_of(dead(), std::env::var("RAISE_BOOT").ok().as_deref()))?;
@@ -85,10 +90,10 @@ pub fn put(known: &Known) -> Result<Done, String> {
         nat::make_room(known)
     })?;
     let opened = watch.step("connections of machines to the outside", || {
-        nat::carry(dead()?, known, |from| known.is_a_machines(from))
+        nat::carry(dead()?, known, |from| known.is_a_machines(from), &mut left_out)
     });
     let found = watch.step("connections of callers read", || {
-        let found = flows::find(dead()?, known)?;
+        let found = flows::find(dead()?, known, &mut left_out)?;
         dead()?.is_untouched().map(|()| found)
     });
     let ([of_worker, of_ingress], led) = match found {
@@ -116,9 +121,11 @@ pub fn put(known: &Known) -> Result<Done, String> {
                 let Some((steps, carried)) = done.transpose()? else { continue };
                 parts.extend(steps);
                 led = led.and_then(|mut led| {
-                    for (map, entries) in carried? {
+                    for (map, machines) in carried? {
                         let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
-                        of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(entries);
+                        of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(machines.len());
+                        let why = format!("{map} is smaller here");
+                        machines.into_iter().for_each(|machine| left_out.add(machine, &why));
                     }
                     Ok(led)
                 });
@@ -131,7 +138,50 @@ pub fn put(known: &Known) -> Result<Done, String> {
     watch.step("cards up", || known.cards.iter().try_for_each(raise))?;
     watch.step("silence ended", || run("nft", &["delete", "table", "ip", SILENCE], ""))?;
     watch.steps.extend(parts);
-    Ok(Done { steps: watch.steps, refused, opened, led })
+    let not_there = back.iter().filter(|name| !known.taps.iter().any(|tap| tap.name == **name));
+    let not_there = not_there.map(|name| format!("{name} is not in the list, so its machine has no network"));
+    let left_out = left_out.lines(&known.taps, missing(&opened, &led)).into_iter().chain(not_there).collect();
+    Ok(Done { steps: watch.steps, refused, opened, led, left_out })
+}
+
+/// Tables that could not be read, or not to their end. Which machines had what was there, nobody knows.
+fn missing(opened: &Result<nat::Counted, String>, led: &Result<Vec<flows::Counted>, String>) -> Vec<String> {
+    let table = |name: &str, broken: usize, why: &Option<String>| {
+        (broken > 0).then(|| format!("{broken} rows of {name} break off: {}", why.as_deref().unwrap_or("no reason")))
+    };
+    let opened = match opened {
+        Ok(counted) => table(nat::MODULE, counted.broken, &counted.why),
+        Err(why) => Some(why.clone()),
+    };
+    let led = match led {
+        Ok(maps) => maps
+            .iter()
+            .filter_map(|map| match &map.lost {
+                Some(why) => Some(format!("{}: {why}", map.map)),
+                None => table(&map.map, map.broken, &map.why),
+            })
+            .collect(),
+        Err(why) => vec![why.clone()],
+    };
+    opened.into_iter().chain(led).collect()
+}
+
+/// Takes the connections of a machine away that did not go on after all. Nobody would answer in them, and their far ends
+/// would wait. Says how many there were.
+pub fn end(known: &Known, tap: &str) -> Result<usize, String> {
+    let tap = known.taps.iter().find(|one| one.name == tap).ok_or_else(|| format!("{tap} is not in the list"))?;
+    let ingress = if known.alone.is_some() { INGRESS_PINS } else { PIN_DIRECTORY };
+    let maps = [
+        known.worker.iter().flat_map(|_| OF_WORKER).map(|map| (PIN_DIRECTORY, map)).collect::<Vec<_>>(),
+        known.ingress.iter().flat_map(|_| OF_INGRESS).map(|map| (ingress, map)).collect(),
+    ];
+    let mut ended = nat::end(&known.kernel.dead()?, known, tap.address)?;
+    for (pins, map) in maps.concat() {
+        let path = Path::new(pins).join(map);
+        let failed = |error: io::Error| format!("{}: {error}", path.display());
+        ended += Pinned::open(&path)?.without(&tap.address.octets()).map_err(failed)?;
+    }
+    Ok(ended)
 }
 
 /// While a connection of a machine is not known here, this Linux would answer its packets with a reset, and that ends
@@ -235,9 +285,6 @@ fn enter(namespace: &str) -> Result<(), String> {
     }
     Ok(())
 }
-
-/// Entries that a map had no place for.
-type NoRoom = Vec<(&'static str, usize)>;
 
 /// Opens one of the two networks as virtax does it, and fills its maps. Connections that it does not take are no reason
 /// to give up the network. A worker on a server by itself also has a folder (`single`) with what the host does there.
