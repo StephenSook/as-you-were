@@ -24,5 +24,8 @@ Network after a crash:
   memory or does not tell its kernel's addresses, the machines go on without those connections.
 - A caller's connection through a public port that was given out after the last `raise-net take` is not put back: nothing
   that is known says where it may lead.
+- Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
+  a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
+  (`no_room`), and which ones they are is chance.
 - The dead Linux' memory has to be read before the second one takes any of it for itself. After that `raise-net put` still
   makes the network, but without the connections.

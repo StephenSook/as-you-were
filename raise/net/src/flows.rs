@@ -54,12 +54,60 @@ pub struct Counted {
     pub unfit: usize,
     /// Connections that were over, or not used for so long that virtax itself would forget them.
     pub over: usize,
+    /// Entries for which the map of this Linux has no place, because it is smaller than that of the dead one.
+    pub no_room: usize,
     /// Rows of the map that break off. What was behind that is lost.
     pub broken: usize,
     /// The first reason for one that is unfit or broken.
     pub why: Option<String>,
     /// Why nothing of this map could be read.
     pub lost: Option<String>,
+}
+
+impl Flows {
+    /// Leaves out what the maps of this Linux have no place for, and says how many of which map. A full map takes an entry
+    /// more all the same and forgets another one, and nobody would know of it.
+    pub fn fit(&mut self, room: impl Fn(&str) -> Result<u32, String>) -> Result<Vec<(&'static str, usize)>, String> {
+        let mut beyond = Vec::new();
+        let mut places = |map: &'static str, have: usize| {
+            if have == 0 {
+                return Ok::<_, String>(0);
+            }
+            let room = room(map)? as usize;
+            if have > room {
+                beyond.push((map, have - room));
+            }
+            Ok(room)
+        };
+        let Connections { public, outside } = &mut self.connections;
+        public.truncate(places(names::FLOWS, public.len())?);
+        let mut answers = places(names::ANSWERS, public.iter().filter(|flow| flow.answers.is_some()).count())?;
+        for flow in public.iter_mut().filter(|flow| flow.answers.is_some()) {
+            if answers == 0 {
+                flow.answers = None;
+            }
+            answers = answers.saturating_sub(1);
+        }
+        let here = outside.iter().filter(|flow| flow.left.is_none()).count();
+        let mut opened = places(names::OPENED, here)?;
+        let mut left = places(names::LEFT, outside.len() - here)?;
+        outside.retain(|flow| {
+            let places = if flow.left.is_none() { &mut opened } else { &mut left };
+            let fits = *places > 0;
+            *places = places.saturating_sub(1);
+            fits
+        });
+        self.entered.truncate(places(names::ENTERED, self.entered.len())?);
+        Ok(beyond)
+    }
+}
+
+impl Counted {
+    /// Counts what had no place after all.
+    pub fn without(&mut self, no_room: usize) {
+        self.kept = self.kept.saturating_sub(no_room);
+        self.no_room += no_room;
+    }
 }
 
 /// Reads the maps of both networks. A map that cannot be read is no reason to leave out the others.
@@ -345,6 +393,60 @@ mod tests {
         fits.sort(&node, names::ANSWERS, vec![(good, public)], &mut flows, &mut count);
         assert_eq!((count.kept, count.unfit), (2, 0));
         assert_eq!(flows.connections.public[0].answers, Some("192.0.2.7:30888".parse().expect("an address")));
+    }
+
+    #[test]
+    fn what_a_smaller_map_has_no_place_for_is_left_out_and_counted() {
+        let caller = |number: u16| {
+            let mut key = key(MACHINE, 8080, protocol::TCP);
+            key[10..12].copy_from_slice(&number.to_be_bytes());
+            key
+        };
+        let public = [&PUBLIC[..], &[0x78, 0xa8, 0, 0]].concat();
+        let full = || {
+            let (fits, node) = (fits(), node());
+            let (mut flows, mut count) = (Flows::default(), Counted::default());
+            let mut sort = |map: &str, value: &[u8]| {
+                let entries = (1..=5).map(|number| (caller(number), value.to_vec())).collect();
+                fits.sort(&node, map, entries, &mut flows, &mut count);
+            };
+            sort(names::FLOWS, &INGRESS);
+            sort(names::ANSWERS, &public);
+            sort(names::ENTERED, &public);
+            sort(names::OPENED, &(90 * SECOND).to_ne_bytes());
+            sort(names::LEFT, &[&WORKER[..], &[0; 4], &(160 * SECOND).to_ne_bytes()].concat());
+            assert_eq!((count.kept, count.unfit), (25, 0));
+            flows
+        };
+        let sizes = |flows: &Flows| {
+            let Connections { public, outside } = &flows.connections;
+            let answers = public.iter().filter(|flow| flow.answers.is_some()).count();
+            let left = outside.iter().filter(|flow| flow.left.is_some()).count();
+            [public.len(), answers, flows.entered.len(), outside.len() - left, left]
+        };
+        let mut flows = full();
+        assert_eq!((flows.fit(|_| Ok(5)), sizes(&flows)), (Ok(vec![]), [5; 5]));
+
+        let room = |map: &str| {
+            Ok(match map {
+                names::FLOWS => 4,
+                names::ANSWERS => 3,
+                names::ENTERED => 2,
+                names::OPENED => 1,
+                _ => 0,
+            })
+        };
+        let beyond = flows.fit(room).expect("each map is known");
+        let expected =
+            [(names::FLOWS, 1), (names::ANSWERS, 1), (names::OPENED, 4), (names::LEFT, 5), (names::ENTERED, 3)];
+        assert_eq!((&beyond[..], sizes(&flows)), (&expected[..], [4, 3, 2, 1, 0]));
+
+        assert!(full().fit(|map| Err(format!("no {map}"))).is_err());
+        assert_eq!(Flows::default().fit(|map| Err(format!("no {map}"))), Ok(vec![]), "nothing needs no place");
+
+        let mut count = Counted { kept: 5, ..Counted::default() };
+        count.without(3);
+        assert_eq!((count.kept, count.no_room), (2, 3));
     }
 
     #[test]

@@ -18,7 +18,7 @@ use crate::dead::Dead;
 use crate::flows::{self, Flows, REMEMBERED};
 use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, run};
 use crate::nat;
-use crate::tables::{Table, write};
+use crate::tables::{Pinned, Table, write};
 
 /// The device of virtax by which this host reaches the machines, and the mark of the routes that are virtax' own.
 const DEVICE: &str = "virtax-net0";
@@ -90,14 +90,23 @@ pub fn put(known: &Known) -> Result<Done, String> {
     let (parts, led) = thread::scope(|both| {
         let ingress = both.spawn(|| {
             enter(&known.namespace)?;
-            node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[], &of_ingress)
+            node("ingress: ", &known.ingress, Path::new(INGRESS_PINS), &[], of_ingress)
         });
-        let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps, &of_worker);
+        let worker = node("worker: ", &known.worker, Path::new(PIN_DIRECTORY), &known.taps, of_worker);
         let ingress = ingress.join().unwrap_or_else(|_| Err("it stopped by itself".to_owned()));
         let (mut parts, carried) = worker.map_err(|error| format!("the worker's network: {error}"))?;
         let (more, entered) = ingress.map_err(|error| format!("the ingress node's network: {error}"))?;
         parts.extend(more);
-        Ok::<_, String>((parts, led.and_then(|led| carried.and(entered).map(|()| led))))
+        let led = led.and_then(|mut led| {
+            for (whose, no_room) in [("worker: ", carried?), ("ingress: ", entered?)] {
+                for (map, entries) in no_room {
+                    let of = led.iter_mut().find(|count| count.map.strip_prefix(whose) == Some(map));
+                    of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(entries);
+                }
+            }
+            Ok(led)
+        });
+        Ok::<_, String>((parts, led))
     })?;
     known.ports.write(Path::new(SINGLE_NODE_PIN_DIRECTORY))?;
     watch.done("taps, programs and tables");
@@ -201,6 +210,9 @@ fn enter(namespace: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Entries that a map had no place for.
+type NoRoom = Vec<(&'static str, usize)>;
+
 /// Opens one of the two networks as virtax does it, and fills its maps. Connections that it does not take are no reason
 /// to give up the network.
 fn node(
@@ -208,8 +220,8 @@ fn node(
     node: &Node,
     pins: &Path,
     taps: &[Tap],
-    flows: &Flows,
-) -> Result<(Steps, Result<(), String>), String> {
+    mut flows: Flows,
+) -> Result<(Steps, Result<NoRoom, String>), String> {
     let mut watch = Watch::new(name);
     let mut network = Network::open(settings(node, pins)?).map_err(|error| error.to_string())?;
     watch.done("opened");
@@ -220,8 +232,10 @@ fn node(
         numbers.push((tap.address, index));
     }
     watch.done("taps");
-    let carried = network.carry(&flows.connections, REMEMBERED).map_err(|error| error.to_string());
-    let entered = write(&pins.join(names::ENTERED), &flows.entered);
+    let carried = flows.fit(|map| Ok(Pinned::open(&pins.join(map))?.most)).and_then(|no_room| {
+        let carried = network.carry(&flows.connections, REMEMBERED).map_err(|error| error.to_string());
+        write(&pins.join(names::ENTERED), &flows.entered).and(carried).map(|()| no_room)
+    });
     watch.done("connections");
     let machines = node.addresses_in(names::NETS)?;
     let mut lines: Vec<String> = Vec::new();
@@ -248,7 +262,7 @@ fn node(
         if table.name == names::NETS { with_numbers(table, &numbers)?.write(pins)? } else { table.write(pins)? }
     }
     watch.done("tables");
-    Ok((watch.steps, carried.and(entered)))
+    Ok((watch.steps, carried))
 }
 
 fn settings(node: &Node, pins: &Path) -> Result<Settings, String> {
