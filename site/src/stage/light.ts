@@ -36,7 +36,8 @@ function between(from: string, to: string, share: number): string {
 export type Sheet = {
   // Reads the sizes of the screen and of the scene again.
   measure(): void
-  paint(amount: number, camera: Camera): void
+  // Tells whether the full light is there where the words stand.
+  paint(amount: number, camera: Camera): boolean
 }
 
 export function sheet(world: HTMLElement): Sheet {
@@ -49,6 +50,7 @@ export function sheet(world: HTMLElement): Sheet {
   let line = 0
   let pitch = 0
   let feet: number[] = []
+  let words = 0
   let full = ''
   let half = ''
   let dark = ''
@@ -66,18 +68,20 @@ export function sheet(world: HTMLElement): Sheet {
     line = world.querySelector<HTMLElement>('.room')!.offsetTop
     pitch = servers[0]!.offsetWidth
     feet = servers.map((_, i) => (i - (servers.length - 1) / 2) * pitch)
+    const headline = world.querySelector<HTMLElement>('h1')!
+    words = headline.offsetTop + headline.offsetHeight / 2
     full = look.getPropertyValue('--teal').trim()
     dark = look.getPropertyValue('--deep').trim()
     half = between(dark, full, HALF)
     empty = false
   }
 
-  function paint(amount: number, camera: Camera): void {
+  function paint(amount: number, camera: Camera): boolean {
     // In full light the ground of the page is all there is to see.
     if (amount >= 1) {
       if (!empty) pen.clearRect(0, 0, canvas.width, canvas.height)
       empty = true
-      return
+      return true
     }
     empty = false
     const [sin, cos] = [Math.sin(rad(camera.look)), Math.cos(rad(camera.look))]
@@ -122,6 +126,8 @@ export function sheet(world: HTMLElement): Sheet {
         pen.fill()
       }
     }
+    // At the top of the page one reads the headline. On the road one reads what lies in front of the servers.
+    return radius >= reach(middle, camera.back === 0 ? words : (foot + high) / 2)
   }
 
   measure()

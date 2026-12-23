@@ -22,8 +22,6 @@ export type Scene = {
 
 // The moves of the last event may end after the last answer of the run.
 const TAIL_MS = 600
-// The words change their colour when the edge of the light goes by behind them.
-const DARK = 0.6
 
 export function mount(stage: HTMLElement, run: Run): Scene {
   const world = stage.closest<HTMLElement>('.world')!
@@ -41,11 +39,14 @@ export function mount(stage: HTMLElement, run: Run): Scene {
   let lit = 1
   let last: State | undefined
 
+  // The words change their colour when the edge of the light goes by behind them.
+  const relight = (): void => {
+    world.dataset.ground = floor.paint(lit, camera) ? 'running' : 'silent'
+  }
   const light = (amount: number): void => {
     lit = amount
     world.style.setProperty('--lit', amount.toFixed(3))
-    world.dataset.ground = amount < DARK ? 'silent' : 'running'
-    floor.paint(amount, camera)
+    relight()
   }
 
   const parts = { fall: '--fall', up: '--up', gone: '--gone', next: '--next' } as const
@@ -140,13 +141,13 @@ export function mount(stage: HTMLElement, run: Run): Scene {
       room.style.setProperty('--seen', `${camera.look.toFixed(3)}deg`)
       room.style.setProperty('--turn', `${camera.turn.toFixed(3)}deg`)
       room.style.setProperty('--near', `${camera.near.toFixed(1)}px`)
-      floor.paint(lit, camera)
+      relight()
     },
     light,
     measure() {
       floor.measure()
       camera.look = parseFloat(getComputedStyle(world).getPropertyValue('--look'))
-      floor.paint(lit, camera)
+      relight()
     },
   }
 }

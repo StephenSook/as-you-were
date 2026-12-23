@@ -38,6 +38,7 @@ export async function enter(stage: HTMLElement, scene: Scene): Promise<void> {
       for (const part of line.getChildren())
         for (const el of (part as gsap.core.Tween).targets<HTMLElement>()) if (el instanceof Element) el.style.cssText = own.get(el) ?? ''
       line.kill()
+      stage.style.color = ''
       scene.aim({ turn: 0, near: 0 })
       scene.light(1)
       hands.abort()
@@ -118,8 +119,12 @@ function build(stage: HTMLElement, scene: Scene): gsap.core.Timeline {
 
   // The blow lets the light out of the memory.
   const sky = { light: 0 }
-  line.to(sky, { light: 1, duration: 0.42, ease: 'power1.in', onUpdate: () => scene.light(sky.light) }, LAND)
-  line.set(stage, { color: 'var(--ink)' }, LAND + 0.27)
+  const world = stage.closest<HTMLElement>('.world')!
+  const shine = (): void => {
+    scene.light(sky.light)
+    stage.style.color = world.dataset.ground === 'running' ? 'var(--ink)' : ''
+  }
+  line.to(sky, { light: 1, duration: 0.42, ease: 'power1.in', onUpdate: shine }, LAND)
   line.to(all('.word'), { opacity: 1, duration: 0.12, ease: 'none' }, LAND + 0.02)
   line.fromTo('.stage h1', { y: -46, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'power3.out' }, LAND + 0.24)
   line.fromTo('.stage .act', { y: 120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: 'back.out(1.5)' }, LAND + 0.18)
