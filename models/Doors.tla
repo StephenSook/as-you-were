@@ -43,6 +43,8 @@ VARIABLES pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, my, h
 mems  == <<lane, valid, fly>>
 recv  == <<floor, disk, seen>>
 count == <<fails, lates>>
+(* what a writer knows by itself *)
+own   == <<st, rr, my, xs, kn, be, src, pb, sv, ph, hi, bs>>
 (* the node where the callers come in: see Hush *)
 inn   == <<hush, att, rst>>
 vars  == <<pc, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, my, inn,
@@ -92,6 +94,21 @@ Started(b, d) == IF b.ram = b.cpu /\ b.cpu = d THEN restored
 Forget(c) == /\ hi' = [hi EXCEPT ![c] = NoHead] /\ bs' = [bs EXCEPT ![c] = NoBase]
              /\ src' = [src EXCEPT ![c] = ""]
 
+(* A writer that was refused, or that is dead, keeps only what can still
+   happen to it: a write on its way, its number, and its stopped copy if it is
+   the owner of the start (a later panic catches that copy) or may come back.
+   All else is set back, so that two such writers that differ only in what
+   does not count any more are one state. *)
+Tidy(c, keep) ==
+  /\ st' = [st EXCEPT ![c] = IF keep THEN @ ELSE <<>>]
+  /\ rr' = [rr EXCEPT ![c] = IF keep THEN @ ELSE 0]
+  /\ my' = [my EXCEPT ![c] = IF keep THEN @ ELSE 0]
+  /\ xs' = [xs EXCEPT ![c] = 0] /\ kn' = [kn EXCEPT ![c] = 0] /\ be' = [be EXCEPT ![c] = 1]
+  /\ src' = [src EXCEPT ![c] = ""] /\ pb' = [pb EXCEPT ![c] = FALSE]
+  /\ sv' = [sv EXCEPT ![c] = [s |-> <<>>, r |-> 0]] /\ ph' = [ph EXCEPT ![c] = Blank]
+  /\ hi' = [hi EXCEPT ![c] = NoHead] /\ bs' = [bs EXCEPT ![c] = NoBase]
+Refused(c) == pc' = [pc EXCEPT ![c] = "closed"] /\ Tidy(c, c = "old" \/ c \in Back)
+
 Init ==
   /\ pc = [c \in W |-> IF c = "old" THEN "run" ELSE IF c = "l2" THEN "off" ELSE "idle"]
   /\ ep = [c \in W |-> 1] /\ st = [c \in W |-> <<>>] /\ rr = [c \in W |-> 0]
@@ -123,10 +140,10 @@ DiskLand(c) ==
   /\ IF direct[c] \/ V = "no-floor" \/ dq[c].e >= floor
      THEN /\ disk' = dq[c].s
           /\ effects' = Effect(dq[c].e)
-          /\ pc' = pc
-     ELSE /\ pc' = [pc EXCEPT ![c] = IF @ = "run" /\ dq[c].e = ep[c] THEN "closed" ELSE @]
-          /\ UNCHANGED <<disk, effects>>
-  /\ UNCHANGED <<inn, my, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, direct, mems, floor, seen, img,
+          /\ UNCHANGED <<pc, own>>
+     ELSE /\ UNCHANGED <<disk, effects>>
+          /\ IF pc[c] = "run" /\ dq[c].e = ep[c] THEN Refused(c) ELSE UNCHANGED <<pc, own>>
+  /\ UNCHANGED <<inn, ep, direct, mems, floor, seen, img,
                  times, passed, chain, restored, bad, count>>
 
 (* ---- Publish(epoch, save, digest): the owner writes a save, then looks ---- *)
@@ -149,14 +166,15 @@ LookPub(c, m) ==
   /\ pc[c] = "run" /\ pb[c] /\ ph[c][m] = "w" /\ m \in valid
   /\ LET ok == V = "no-look" \/ (lane[m][c].h = MyHead(c) /\ NoNewer(c, m)) IN
      IF ~ok
-     THEN /\ pc' = [pc EXCEPT ![c] = "closed"] /\ pb' = [pb EXCEPT ![c] = FALSE]
-          /\ UNCHANGED <<kn, ph, chain, bad>>
+     THEN Refused(c) /\ UNCHANGED <<chain, bad>>
      ELSE IF OkCount(c) + 1 >= Q
      THEN /\ pb' = [pb EXCEPT ![c] = FALSE] /\ kn' = [kn EXCEPT ![c] = Len(sv[c].s)]
           /\ ph' = [ph EXCEPT ![c] = Blank] /\ pc' = pc
           /\ Agree(ep[c], sv[c].s)
-     ELSE /\ ph' = [ph EXCEPT ![c][m] = "ok"] /\ UNCHANGED <<pc, pb, kn, chain, bad>>
-  /\ UNCHANGED <<inn, my, ep, st, rr, xs, be, src, sv, hi, bs, dq, direct, mems, recv, img,
+          /\ UNCHANGED <<st, rr, my, xs, be, src, sv, hi, bs>>
+     ELSE /\ ph' = [ph EXCEPT ![c][m] = "ok"]
+          /\ UNCHANGED <<pc, pb, kn, chain, bad, st, rr, my, xs, be, src, sv, hi, bs>>
+  /\ UNCHANGED <<inn, ep, dq, direct, mems, recv, img,
                  times, passed, effects, restored, count>>
 
 (* ---- Release(epoch, save): one answer goes to the receiver ----
@@ -170,25 +188,26 @@ CanSend(c) ==
   ELSE kn[c]
 Release(c) ==
   /\ pc[c] = "run" /\ xs[c] = 0 /\ rr[c] < CanSend(c)
-  /\ LET k == rr[c] + 1
+  /\ LET rest == <<st, my, kn, be, src, pb, sv, ph, hi, bs>>
+         k == rr[c] + 1
          (* an answer without identity is sent again only by the owner that
             made it and by the owner that took the machine from that one *)
          skip == k \in Raw /\ ~direct[c] /\ V # "resend-all" /\ st[c][k] \notin {ep[c], be[c]}
          pass == direct[c] \/ V = "no-floor" \/ ep[c] >= floor
          dup  == ~direct[c] /\ k \notin Raw /\ k \in seen IN
      IF skip
-     THEN /\ rr' = [rr EXCEPT ![c] = k] /\ UNCHANGED <<pc, xs, seen, times, passed, effects>>
+     THEN /\ rr' = [rr EXCEPT ![c] = k] /\ UNCHANGED <<pc, xs, seen, times, passed, effects, rest>>
      ELSE IF ~pass
-     THEN /\ pc' = [pc EXCEPT ![c] = "closed"] /\ UNCHANGED <<rr, xs, seen, times, passed, effects>>
+     THEN Refused(c) /\ UNCHANGED <<seen, times, passed, effects>>
      ELSE IF dup
-     THEN /\ xs' = [xs EXCEPT ![c] = 1] /\ UNCHANGED <<pc, rr, seen, times, passed, effects>>
+     THEN /\ xs' = [xs EXCEPT ![c] = 1] /\ UNCHANGED <<pc, rr, seen, times, passed, effects, rest>>
      ELSE /\ xs' = [xs EXCEPT ![c] = 1]
           /\ times' = [times EXCEPT ![k] = @ + 1]
           /\ passed' = passed \cup {[k |-> k, g |-> st[c][k]]}
           /\ seen' = IF k \in Raw \/ direct[c] THEN seen ELSE seen \cup {k}
           /\ effects' = Effect(ep[c])
-          /\ UNCHANGED <<pc, rr>>
-  /\ UNCHANGED <<inn, my, ep, st, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, floor, disk, img,
+          /\ UNCHANGED <<pc, rr, rest>>
+  /\ UNCHANGED <<inn, ep, dq, direct, mems, floor, disk, img,
                  chain, restored, bad, count>>
 Note(c) ==
   /\ pc[c] = "run" /\ xs[c] = 1
@@ -400,7 +419,8 @@ Panic ==
   (* a copy that stands still while its owner claims a new number is caught
      under the number under which it ran *)
   /\ img' = [k |-> "taking", e |-> IF my["old"] > 0 THEN my["old"] ELSE ep["old"], s |-> st["old"], r |-> rr["old"]]
-  /\ UNCHANGED <<inn, my, ep, st, rr, xs, kn, be, src, pb, sv, ph, hi, bs, dq, direct, mems, recv,
+  /\ Tidy("old", FALSE)
+  /\ UNCHANGED <<inn, ep, dq, direct, mems, recv,
                  times, passed, chain, effects, restored, bad, count>>
 Settle ==
   /\ img.k = "taking" /\ img' = [img EXCEPT !.k = "ready"]
@@ -485,7 +505,7 @@ NeverStoppedHealthy == ~(pc["old"] = "closed" /\ pc["nb"] = "fenced" /\ pc["l2"]
 (* Not a rule either: a vote counts a memory that it read before that memory
    was lost. So with two memories lost an owner can still end one vote. *)
 NeverAfterTwoLost ==
-  [][Cardinality(valid) < 2 => (chain' = chain /\ kn' = kn /\ \A c \in W : pc'[c] = "run" => pc[c] = "run")]_vars
+  [][Cardinality(valid) < 2 => (chain' = chain /\ \A c \in W : kn'[c] <= kn[c] /\ (pc'[c] = "run" => pc[c] = "run"))]_vars
 (* the way out of that state: the refused owner runs the machine again *)
 NeverBackAgain == ~(pc["old"] = "run" /\ src["old"] = "own" /\ pc["nb"] = "fenced")
 (* a packet from outside meets silence: no one is attached, a rule stands *)
@@ -494,14 +514,5 @@ NeverLocal == pc["l2"] # "run"
 NeverTwiceRaw == \A k \in Raw : times[k] < 2
 NeverTwiceAny == \A k \in 1..MaxAns : times[k] < 2
 
-(* What a search tells states apart by. A writer that is dead, or was refused
-   for good, keeps only what can still happen to it: a write on its way, and
-   for the first Linux the state that a later panic catches, and for a writer
-   that may come back its stopped copy. *)
-Seen(c) ==
-  IF pc[c] = "dead" \/ (pc[c] = "closed" /\ c # "old" /\ c \notin Back) THEN <<pc[c], ep[c], dq[c], direct[c]>>
-  ELSE IF pc[c] = "closed" THEN <<pc[c], ep[c], dq[c], direct[c], st[c], rr[c], my[c]>>
-  ELSE <<pc[c], ep[c], dq[c], direct[c], st[c], rr[c], xs[c], kn[c], be[c], src[c], pb[c], sv[c], ph[c], hi[c], bs[c], my[c]>>
-View == <<[c \in W |-> Seen(c)], mems, recv, img, inn, times, passed, chain, effects, restored, bad, count>>
 Symm == Permutations(Mem)
 =============================================================================

@@ -124,7 +124,7 @@ cfg() {
       doors-*)
         printf ' m1 = m1\n m2 = m2\n m3 = m3\n Mem = {m1, m2, m3}\n'
         printf ' MaxEpoch = %s\n MaxAns = %s\n Raw = %s\n MaxFail = %s\n MaxLate = %s\n Mode = "%s"\n Who = %s\n Back = %s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8"
-        printf ' V = "%s"\nSYMMETRY Symm\nVIEW View\n' "$v"
+        printf ' V = "%s"\nSYMMETRY Symm\n' "$v"
         shift 9 ;;
       log-*)
         printf ' None = None\n Server = {"a", "b", "c"}\n'
