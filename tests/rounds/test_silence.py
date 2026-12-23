@@ -78,7 +78,7 @@ def test_a_pause_of_the_caller(lingering, tmp_path, replay, rest, answer):
     move = begin + rest - asked[n]["t_ms"]
     def later(lines):
         for row in lines:
-            if row["t_ms"] > begin or row.get("count") == n + 1:
+            if row["count"] > n if "step" not in row else row["t_ms"] > begin:
                 row["t_ms"] += move
     for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
         change(raw, name, later)
@@ -101,7 +101,7 @@ def test_a_long_wait_before_the_last_line(lingering, tmp_path, replay):
         e.update(t_ms=answers[n+2]["t_ms"] + 700) for e in lines if e["step"] == "panic"])
     def later(lines):
         for row in lines:
-            if row["t_ms"] > answers[n+1]["t_ms"]:
+            if row["count"] > n + 2 if "step" not in row else row["t_ms"] > answers[n+1]["t_ms"]:
                 row["t_ms"] += 700
     for name in ("caller.jsonl", "guest.jsonl", "events.jsonl"):
         change(raw, name, later)

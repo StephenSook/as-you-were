@@ -47,10 +47,6 @@ def silence(path):
                            steps["traffic_stopped"]["t_ms"])[1]
 
 
-def requests(path):
-    return [r["t_ms"] for r in rows(path / "caller.jsonl") if r["sender"] == "caller"]
-
-
 @pytest.fixture
 def short(monkeypatch):
     """The tests cannot wait for two minutes each time. One below holds the real figure."""
@@ -73,9 +69,8 @@ def test_numbers_run_until_the_server_crashes(stand, tmp_path, first):
     """A server that takes long to crash must not be hit while the connection is silent."""
     path = tmp_path / "late"
     result, steps = crash(stand(away=1, slow=5), path, first)
-    asked = steps["panic"]["asked_ms"]
-    assert asked > 4900
-    assert any(asked < t < asked + 100 for t in requests(path))
+    assert steps["panic"]["asked_ms"] > 4900
+    assert 900 < silence(path) < 30_000
     assert result["reason"] == "recovery_checks_pending"
 
 
