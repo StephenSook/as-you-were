@@ -9,7 +9,9 @@ use std::os::fd::AsRawFd;
 use virtax_host_module::{Control, PAGE, RegionName};
 use virtax_machine::HostFile;
 
-use crate::cases::{Case, agrees, control, load, load_with, state, status, unload};
+use crate::cases::{
+    Case, agrees, asked_for_memory, control, load, load_with, state, status, unload,
+};
 use crate::machine::{Machine, bytes, handed_in, layer};
 
 const PAGES: u64 = 32;
@@ -104,18 +106,16 @@ pub(crate) fn cases() -> Vec<Case> {
         ),
         case(
             "map-fails-once",
-            || refused_once(1, "the kernel does not map it"),
+            || refused_once("keep_fail_map=1", "the kernel does not map it"),
             || found(&[]),
         ),
         case(
-            "memory-runs-out-once",
+            "memory-fails",
             || {
-                refused_once(
-                    2,
-                    "there is too little memory to find the machines in it again",
-                )
+                Kept::open().note(FIRST[0], |_| 0);
+                memory_fails_at_each_request();
             },
-            || found(&[]),
+            || found(&["region-1 first-own first LostPage"]),
         ),
         case(
             // With a second crash after the machines were found (^loaded).
@@ -159,11 +159,47 @@ fn made() -> Box<dyn Any> {
 }
 
 /// A load that fails to find the machines, for a reason that may be gone at the next.
-fn refused_once(fail: u32, why: &str) {
-    load_with(&format!(" keep_fail={fail}"));
+fn refused_once(fail: &str, why: &str) {
+    load_with(&format!(" {fail}"));
     let state = state();
     assert!(state.ends_with(why), "{state}");
     unload();
+}
+
+/// Loads that fail at the first request for memory while the machines are
+/// found again, at the second and so on, and at last after all of them. What
+/// says which page is whose must be the same after each, byte for byte.
+pub(crate) fn memory_fails_at_each_request() {
+    // What this first one takes out is lost already.
+    refused_once("keep_fail_map=1", "the kernel does not map it");
+    let before = Kept::open().said();
+    let mut fail_at = 0;
+    let mut changed = Vec::new();
+    loop {
+        fail_at += 1;
+        load_with(&format!(" keep_fail_at={fail_at}"));
+        let state = state();
+        assert!(
+            state.ends_with("there is too little memory to find the machines in it again"),
+            "request {fail_at}: {state}"
+        );
+        let asked = asked_for_memory();
+        unload();
+        let kept = Kept::open();
+        if kept.said() != before {
+            changed.push(fail_at);
+            kept.say(&before);
+        }
+        if asked < fail_at {
+            break;
+        }
+    }
+    println!(
+        "virtax-try: each of {} requests for memory failed once",
+        fail_at - 1
+    );
+    assert!(fail_at > 10, "memory was asked for");
+    assert_eq!(changed, [], "failures that changed notes or tables");
 }
 
 /// The kernel before this one refused what was over the layer that they
@@ -416,6 +452,38 @@ impl Kept {
             .collect();
         assert_eq!(found.len(), 1, "one page is noted as page {index}");
         found[0]
+    }
+
+    fn said_at(&self) -> [std::ops::Range<usize>; 2] {
+        let part = |at| self.part(at)..self.part(at) + self.part(at + 8);
+        [part(TABLES), part(NOTES)]
+    }
+
+    /// The bytes of the tables and the notes.
+    fn said(&self) -> Vec<u8> {
+        let mut said = Vec::new();
+        for part in self.said_at() {
+            // SAFETY: inside the live mapping, which nothing writes while the module is not loaded.
+            let bytes = unsafe { std::slice::from_raw_parts(self.at.add(part.start), part.len()) };
+            said.extend_from_slice(bytes);
+        }
+        said
+    }
+
+    fn say(&self, said: &[u8]) {
+        let mut from = 0;
+        for part in self.said_at() {
+            // SAFETY: inside the live mapping, which nothing else uses while the module is not loaded.
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    said[from..].as_ptr(),
+                    self.at.add(part.start),
+                    part.len(),
+                )
+            };
+            from += part.len();
+        }
+        assert_eq!(from, said.len());
     }
 
     fn note(&self, index: u64, changed: impl Fn(u64) -> u64) {

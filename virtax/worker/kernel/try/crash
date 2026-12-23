@@ -137,7 +137,7 @@ one() {
 
 cases=()
 for given in "$@"; do
-    if [[ $given =~ ^(.*[@^])([0-9]+)-([0-9]+)$ ]]; then
+    if [[ $given =~ ^(.*[@^:])([0-9]+)-([0-9]+)$ ]]; then
         for step in $(seq "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"); do cases+=("${BASH_REMATCH[1]}$step"); done
     else
         cases+=("$given")
