@@ -22,6 +22,8 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
 use crate::assets::Mapping;
 use crate::fitting::{Fittings, Tap};
+use crate::keep::access::Word;
+use crate::keep::{Keep, Part};
 use crate::proto::saved;
 use crate::storage::Storage;
 use bus::{Bus, lock};
@@ -144,6 +146,9 @@ pub enum Unplugging {
 /// doubled after each try that fails up to [`MEND_MOST`].
 const MEND_FIRST: std::time::Duration = std::time::Duration::from_millis(50);
 const MEND_MOST: std::time::Duration = std::time::Duration::from_secs(2);
+/// The same for a device that came back before what serves it: that is being
+/// started too.
+const AWAY_MOST: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Whether the machine's processors are held: a block whose link broke is
 /// not joined again meanwhile, by the mend or by anything else, but at the
@@ -217,6 +222,7 @@ fn mend(
 ) {
     let began = std::time::Instant::now();
     let mut wait = MEND_FIRST;
+    let mut said = String::new();
     for tries in 1u64.. {
         if tries > 1 {
             let Some(root) = root.upgrade() else {
@@ -258,12 +264,18 @@ fn mend(
                 true
             }
             Err(virtio::Unjoined::Failed(error)) => {
-                if tries == 1 {
-                    tracing::warn!(device = %label.name, error = format!("{error:#}"), "a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile");
+                let error = format!("{error:#}");
+                if said != error {
+                    tracing::warn!(device = %label.name, error, "a device whose link broke cannot be joined again yet: it is lost, and tried again until it can be had, its requests waiting meanwhile");
+                    said = error;
                 }
                 root.lose(slot);
                 root.lost_at(slot)
             }
+        };
+        let most = match root.away_at(slot) {
+            true => AWAY_MOST,
+            false => MEND_MOST,
         };
         drop(root);
         if !lost {
@@ -273,7 +285,7 @@ fn mend(
             return;
         }
         std::thread::sleep(wait);
-        wait = (wait * 2).min(MEND_MOST);
+        wait = (wait * 2).min(most);
     }
 }
 
@@ -556,7 +568,7 @@ pub struct Shape {
 }
 
 impl Shape {
-    fn of_machine(machine: &Machine) -> anyhow::Result<Self> {
+    pub fn of_machine(machine: &Machine) -> anyhow::Result<Self> {
         let size = machine.memory.0;
         let queues = u8::try_from(machine.cpus)
             .ok()
@@ -627,6 +639,8 @@ enum How {
     Booted,
     Carried,
     Restored,
+    /// From what is kept of it: the machine is not told.
+    Back,
 }
 
 impl How {
@@ -635,6 +649,7 @@ impl How {
             Self::Booted => "booted",
             Self::Carried => "carried on",
             Self::Restored => "restored",
+            Self::Back => "come back",
         }
     }
 }
@@ -674,6 +689,7 @@ struct Built {
     irqchip: arch::Irqchip,
     room: Room,
     giver: Arc<memory::Giver>,
+    keep: Option<Arc<Keep>>,
     steps: Steps,
 }
 
@@ -696,7 +712,12 @@ fn processors(
 }
 
 impl Built {
-    fn make(setup: Setup<'_>, shape: Shape, defer: bool) -> anyhow::Result<Self> {
+    fn make(
+        setup: Setup<'_>,
+        shape: Shape,
+        defer: bool,
+        keep: Option<Arc<Keep>>,
+    ) -> anyhow::Result<Self> {
         let Setup {
             machine,
             fittings,
@@ -886,6 +907,7 @@ impl Built {
             ports,
             memory: mmio,
             psci: arch::Psci::new(&vm, room.cpus, presence.clone())?,
+            keep: keep.clone(),
         });
 
         steps.mark("devices");
@@ -924,8 +946,66 @@ impl Built {
             irqchip,
             room,
             giver,
+            keep,
             steps,
         })
+    }
+
+    /// Has what changes of the machine written down from now on, before its
+    /// processors run. In a machine that comes back this is asked twice: what
+    /// a device goes on from is `early`, before its queues are served.
+    fn keep(&self, early: bool) -> anyhow::Result<()> {
+        let Some(keep) = &self.keep else {
+            return Ok(());
+        };
+        let back = keep.comes_back();
+        if early == back {
+            if let Some(plugged) = &self.memory {
+                plugged.keep(keep.plugged()?, back);
+            }
+            self.connector.keep(keep.word(Word::VsockPort), back);
+        }
+        if early {
+            return Ok(());
+        }
+        lock(&self.clock).keep(keep.word(Word::ClockIndex));
+        let given = {
+            let answers = keep.answers(Part::Processors)?;
+            let before = back.then(|| keep.processors()).transpose()?;
+            self.presence.keep(answers, before.as_ref())
+        };
+        if back {
+            let unseen = lock(&self.root).unseen();
+            self.hotplug
+                .ask_again(&keep.hotplug()?, &unseen, given)
+                .context("cannot ask the machine again to look at its slots")?;
+        }
+        self.hotplug.keep(keep.answers(Part::Hotplug)?);
+        lock(&self.serial).keep(keep.answers(Part::Serial)?);
+        let untold = lock(&self.root).keep(
+            keep.answers(Part::Devices)?,
+            keep.word(Word::PciAddress),
+            keep.file_system()?,
+        );
+        for device in untold {
+            keep.unprotected(&format!("nothing is written of its device {device}"), false);
+        }
+        if let Some(why) = arch::NOT_KEPT {
+            keep.unprotected(why, false);
+        }
+        if let crate::fitting::Boot::Firmware { .. } = self.fittings.boot {
+            keep.unprotected(
+                "it was started by firmware, whose timer and host bridge are not written down",
+                false,
+            );
+        }
+        for block in self.fittings.files.keys() {
+            keep.unprotected(
+                &format!("its block {block} is a file its vmm writes by itself"),
+                true,
+            );
+        }
+        Ok(())
     }
 
     /// Sets the machine's devices, interrupt controllers, clock, serial port
@@ -1024,6 +1104,7 @@ impl Built {
             irqchip,
             room,
             giver,
+            keep: _,
             mut steps,
         } = self;
         giver.seal()?;
@@ -1039,11 +1120,18 @@ impl Built {
         gate.set(wanted);
         let processors = Processors::start(gate, vcpus, buses.clone(), endings)?;
         steps.mark("started");
+        let away = lock(&root).away();
+        for (label, rejoin) in away {
+            let (root, joins) = (Arc::downgrade(&root), maker.joins.clone());
+            std::thread::Builder::new()
+                .name(format!("join-{}", label.name))
+                .spawn(move || mend(&root, &joins, &label, rejoin.as_ref()))?;
+        }
         if how == How::Carried {
             arch::tell(&vm, &hotplug, &fittings.boot, comeback::known(&guest)?)
                 .context("cannot tell the machine it was carried on")?;
         }
-        if how != How::Booted {
+        if !matches!(how, How::Booted | How::Back) {
             let changed: Vec<usize> = lock(&root)
                 .stale()
                 .into_iter()
@@ -1149,7 +1237,19 @@ impl Prepared {
         }
         fits_here(state, self.0.shape.room.cpus).map_err(NotRestored::Failed)?;
         self.0.giver.seal().map_err(NotRestored::Failed)?;
-        let joined = lock(&self.0.root).join();
+        let how = match &self.0.keep {
+            Some(keep) if keep.comes_back() => How::Back,
+            _ => How::Restored,
+        };
+        let joined = match (how, &self.0.keep) {
+            // A disk's storage server may come after the machine: it is
+            // compared with what is kept of the disk once it is there.
+            (How::Back, Some(keep)) => keep
+                .devices()
+                .map_err(anyhow::Error::from)
+                .and_then(|kept| lock(&self.0.root).recall(&kept)),
+            _ => lock(&self.0.root).join(),
+        };
         if let Err(error) = joined {
             return Err(
                 match error.downcast_ref::<virtio::vhost_user::OtherQueues>() {
@@ -1159,35 +1259,57 @@ impl Prepared {
             );
         }
         self.0.steps.mark("joined");
+        if how == How::Back {
+            self.0.keep(true).map_err(NotRestored::Failed)?;
+        }
         self.0.set(state).map_err(NotRestored::Failed)?;
+        self.0.keep(false).map_err(NotRestored::Failed)?;
+        if let (How::Back, Some(keep)) = (how, &self.0.keep) {
+            vcpu::come_back(&mut self.0.vcpus, &self.0.buses, keep).map_err(NotRestored::Failed)?;
+            self.0.steps.mark("answered");
+        }
         let wanted = match paused {
             true => Wanted::Pause,
             false => Wanted::Run,
         };
-        self.0
-            .finish(wanted, How::Restored)
-            .map_err(NotRestored::Failed)
+        self.0.finish(wanted, how).map_err(NotRestored::Failed)
     }
 }
 
 impl Vm {
     pub fn start(setup: Setup<'_>, beginning: Beginning<'_>) -> anyhow::Result<Self> {
-        Self::start_as(setup, beginning, Wanted::Run)
+        Self::start_as(setup, beginning, Wanted::Run, None)
     }
 
     pub fn start_paused(setup: Setup<'_>, beginning: Beginning<'_>) -> anyhow::Result<Self> {
-        Self::start_as(setup, beginning, Wanted::Pause)
+        Self::start_as(setup, beginning, Wanted::Pause, None)
+    }
+
+    /// As [`Vm::start`], or held `paused`, with the machine kept in `keep`
+    /// while it runs.
+    pub fn start_kept(
+        setup: Setup<'_>,
+        beginning: Beginning<'_>,
+        paused: bool,
+        keep: Arc<Keep>,
+    ) -> anyhow::Result<Self> {
+        let wanted = match paused {
+            true => Wanted::Pause,
+            false => Wanted::Run,
+        };
+        Self::start_as(setup, beginning, wanted, Some(keep))
     }
 
     fn start_as(
         setup: Setup<'_>,
         beginning: Beginning<'_>,
         wanted: Wanted,
+        keep: Option<Arc<Keep>>,
     ) -> anyhow::Result<Self> {
         match beginning {
             Beginning::Boot => {
                 let shape = Shape::of_machine(setup.machine)?;
-                let mut built = Built::make(setup, shape, false)?;
+                let mut built = Built::make(setup, shape, false, keep)?;
                 comeback::booted(&built.guest)?;
                 let entry = arch::boot(
                     &built.guest,
@@ -1201,15 +1323,17 @@ impl Vm {
                 for (id, vcpu) in built.vcpus.iter().enumerate() {
                     arch::processor(&built.kvm, vcpu, u8::try_from(id)?, built.room.cpus, entry)?;
                 }
+                built.keep(false)?;
                 built.steps.mark("set");
                 built.finish(wanted, How::Booted)
             }
             Beginning::Carry(state) => {
                 let shape = Shape::of_state(state)?;
                 fits(state, shape.room.cpus, setup.memory)?;
-                let mut built = Built::make(setup, shape, false)?;
+                let mut built = Built::make(setup, shape, false, keep)?;
                 comeback::carried(&built.guest)?;
                 built.set(state)?;
+                built.keep(false)?;
                 built.finish(wanted, How::Carried)
             }
         }
@@ -1218,11 +1342,29 @@ impl Vm {
     /// Builds a machine of `shape` with all but its state, to be restored
     /// from a state of a machine built the same.
     pub fn prepare(setup: Setup<'_>, shape: Shape) -> anyhow::Result<Prepared> {
+        Self::prepare_as(setup, shape, None)
+    }
+
+    /// As [`Vm::prepare`], for a machine that is kept in `keep` while it
+    /// runs, or comes back from there.
+    pub fn prepare_kept(
+        setup: Setup<'_>,
+        shape: Shape,
+        keep: Arc<Keep>,
+    ) -> anyhow::Result<Prepared> {
+        Self::prepare_as(setup, shape, Some(keep))
+    }
+
+    fn prepare_as(
+        setup: Setup<'_>,
+        shape: Shape,
+        keep: Option<Arc<Keep>>,
+    ) -> anyhow::Result<Prepared> {
         anyhow::ensure!(
             setup.memory.keeps_contents(),
             "a machine is restored only into memory that holds what was written into it, and plain memory starts empty"
         );
-        let mut built = Built::make(setup, shape, true)?;
+        let mut built = Built::make(setup, shape, true, keep)?;
         built.steps.log("prepared");
         built.steps = Steps::new();
         Ok(Prepared(built))

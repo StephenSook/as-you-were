@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package virtax.vmm.kept;
+
+import "virtax/vmm/vmm.proto";
+import "virtax/vmm/saved.proto";
+
+// What a vmm writes beside a machine while it runs, so that a new vmm can go
+// on with it although this one ended without a save.
+
+// Served beside the service Vmm, by a vmm that holds no machine yet.
+service Keeping {
+  rpc Keep(KeepRequest) returns (virtax.vmm.Spare);
+}
+
+// The next machine this vmm takes or prepares is kept: what a new vmm needs
+// to go on with it, should this one end without a save, is written to files
+// of `directory` while it runs.
+message KeepRequest {
+  string directory = 1;
+  // The machine comes back from what the vmm before kept there: it is
+  // prepared and restored on it, and is not told. Unset, the directory is
+  // made new.
+  optional ComeBack back = 2;
+}
+
+message ComeBack {
+  // How each of the machine's processors left KVM last.
+  repeated Exit exits = 1;
+}
+
+// How a processor left KVM last, as it is found after its vmm ended: from its
+// kvm_run (Linux, include/uapi/linux/kvm.h) and from KVM's own state of it.
+message Exit {
+  uint32 processor = 1;
+  // kvm_run's exit_reason, as it is there.
+  uint32 reason = 2;
+  bool port = 3;
+  bool write = 4;
+  uint64 place = 5;
+  uint32 size = 6;
+  uint32 count = 7;
+  // What is written, `size` * `count` bytes; none for a read.
+  bytes data = 8;
+  // The access is part `part` (from 0) of `parts` that KVM split it into; 0
+  // of 0 when it was not split.
+  uint32 part = 9;
+  uint32 parts = 10;
+  // Whether KVM still waited for the access to be carried out: its pio.count
+  // is not 0, or its mmio_needed is set.
+  bool open = 11;
+  // The processor's instruction pointer.
+  uint64 instruction = 12;
+  // Whether the processor was stopped inside KVM's own code.
+  bool inside = 13;
+}
+
+// The rest are the bodies of the files of the machine's kept directory
+// (src/keep.rs), one message each.
+
+// `order`: what the machine was started with, as a prepare takes it.
+message Order {
+  virtax.vmm.PrepareRequest prepare = 1;
+  Phase phase = 2;
+  Backing backing = 3;
+  // The read-only files the machine is shown or was started from.
+  repeated Asset assets = 4;
+  // Why the machine is not protected; none in one that is.
+  repeated Unprotected unprotected = 5;
+}
+
+enum Phase {
+  // Its memory and devices are being made: there is nothing to go on with.
+  STARTING = 0;
+  RUNNING = 1;
+  // Held by an order: it comes back held.
+  PAUSED = 2;
+  // Its state was handed out, so it may run somewhere else.
+  HANDED_OUT = 3;
+}
+
+enum Backing {
+  // The file `memory` of the kept directory.
+  FILE = 0;
+  // The host module's, by the name in the fittings.
+  MODULE = 1;
+}
+
+message Asset {
+  string file = 1;
+  uint64 size = 2;
+  // The SHA-256 of all of it, in hex.
+  string sha256 = 3;
+}
+
+message Unprotected {
+  string why = 1;
+  // Only a panic of the host's kernel takes what is missing: a new vmm in the
+  // same kernel has it.
+  bool by_panic = 2;
+}
+
+// `devices`: every PCI device as it is, no queue with a position.
+message Devices {
+  repeated virtax.vmm.saved.Device devices = 1;
+  repeated uint32 owed = 2;
+  repeated Access answered = 3;
+  // What a saved device has no place for, of each disk.
+  repeated Disk disks = 4;
+}
+
+message Disk {
+  uint32 slot = 1;
+  // What its storage server offered.
+  uint64 features = 2;
+  // The storage server's table of the requests it has in flight; none before
+  // the machine started the disk.
+  Table table = 3;
+  // Why the disk could not go on, should the vmm end now; empty when it could.
+  string lack = 4;
+}
+
+message Table {
+  string file = 1;
+  uint64 inode = 2;
+  uint64 bytes = 3;
+  uint32 queues = 4;
+  // The most requests one of its queues holds.
+  uint32 size = 5;
+}
+
+// `serial`
+message SerialPort {
+  virtax.vmm.saved.Serial serial = 1;
+  repeated Access answered = 2;
+}
+
+// `hotplug`: what the machine is still to read of the slots and events.
+message Hotplug {
+  uint32 up = 1;
+  uint32 down = 2;
+  uint32 events = 3;
+  repeated Access answered = 4;
+}
+
+// `processors`: each processor's flags, by its number.
+message Processors {
+  repeated uint32 flags = 1;
+  repeated Access answered = 2;
+}
+
+// `plugged`: the memory the machine grew into, with the last request that
+// changed it and the answer it was given.
+message PluggedMemory {
+  virtax.vmm.saved.Plugged plugged = 1;
+  MemoryRequest last = 2;
+}
+
+message MemoryRequest {
+  // The place of the request in the available ring, and its descriptor.
+  uint32 position = 1;
+  uint32 head = 2;
+  bytes request = 3;
+  bytes answer = 4;
+}
+
+// An access of a processor to a device that changed the device: written with
+// the device's new state as one record.
+message Access {
+  uint32 processor = 1;
+  // The access's number, one more for each access of this processor.
+  uint64 number = 2;
+  // Where the processor stood when it left KVM with the access.
+  uint64 instruction = 3;
+  bool port = 4;
+  bool write = 5;
+  uint64 place = 6;
+  uint32 size = 7;
+  uint32 count = 8;
+  // What was read or written so far: `size` bytes for each part done.
+  bytes value = 9;
+}

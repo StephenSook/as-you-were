@@ -19,3 +19,8 @@ In work. What this does not do, and what it costs.
 - A machine that has shadow stacks switched on does not go on: virtax's saved state has no place for their pointer. So does one that runs machines of its own, has encrypted memory, or counts events with the processor's counters handed through.
 - If the server stops between an instruction's effect in KVM and KVM's step past it, the guest runs that instruction again: an interrupt to another processor can come twice.
 - Counters of events (performance monitoring) go on from the value of their last stop, not from the moment of the crash.
+- What a machine wrote to its serial port in the last moment before its monitor or its server ended can be missing from the console. It is never there twice.
+- Connections through vsock (`vx run`, `vx ssh` through the console's own channel) end with the monitor. The machine is told so and new ones work.
+- A machine is not protected, and its record says why, when it was started by firmware, when one of its disks is a plain file of the server, when its assets or its disks' tables do not lie beside what is kept of it, or when one of its devices has no place in the record. An arm64 machine is not protected.
+- A processor that the crash stopped inside KVM while KVM moved it past a write, or handed it the answers of a string instruction, makes the comeback of that machine a refusal with the reason, not a guess.
+- A string instruction on a port of a kept machine is carried out for every element. virtax itself passes on only the first byte.

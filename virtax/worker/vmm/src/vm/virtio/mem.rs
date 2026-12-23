@@ -9,10 +9,11 @@ use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
 
 use super::ring::{self, Stop};
 use super::{
-    Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
-    VERSION_1,
+    Activated, Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX,
+    RING_INDIRECT_DESC, VERSION_1,
 };
-use crate::proto::saved;
+use crate::keep::plugged::Kept;
+use crate::proto::{kept, saved};
 use crate::vm::bus::lock;
 
 pub const BLOCK: u64 = 128 << 20;
@@ -21,6 +22,7 @@ const UNPLUGGED_INACCESSIBLE: u64 = 1 << 1;
 const CONFIG: usize = 56;
 const REQUEST: usize = 24;
 const RESPONSE: u32 = 10;
+const ANSWER: usize = RESPONSE as usize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Request {
@@ -61,7 +63,7 @@ enum Response {
 }
 
 impl Response {
-    fn bytes(self) -> [u8; RESPONSE as usize] {
+    fn bytes(self) -> [u8; ANSWER] {
         let (kind, state) = match self {
             Self::Ack => (0u16, 0u16),
             Self::Nack => (1, 0),
@@ -70,7 +72,7 @@ impl Response {
             Self::State(State::Unplugged) => (0, 1),
             Self::State(State::Mixed) => (0, 2),
         };
-        let mut bytes = [0; RESPONSE as usize];
+        let mut bytes = [0; ANSWER];
         bytes[0..2].copy_from_slice(&kind.to_le_bytes());
         bytes[8..10].copy_from_slice(&state.to_le_bytes());
         bytes
@@ -94,6 +96,19 @@ struct Blocks {
 }
 
 impl Blocks {
+    fn save(&self) -> saved::Plugged {
+        let mut bits = vec![0u8; self.plugged.len().div_ceil(8)];
+        for (index, plugged) in self.plugged.iter().enumerate() {
+            if *plugged {
+                bits[index / 8] |= 1 << (index % 8);
+            }
+        }
+        saved::Plugged {
+            requested: self.requested,
+            blocks: bits,
+        }
+    }
+
     fn size(&self) -> u64 {
         self.plugged.len() as u64 * BLOCK
     }
@@ -184,6 +199,8 @@ impl Blocks {
 
 pub struct Plugged {
     blocks: Mutex<Blocks>,
+    /// Where the blocks are written: taken only with `blocks` held.
+    kept: Mutex<Option<Kept>>,
     changed: Condvar,
     told: tokio::sync::watch::Sender<u64>,
 }
@@ -199,8 +216,25 @@ impl Plugged {
                 giver: region.giver,
                 offset: region.offset,
             }),
+            kept: Mutex::new(None),
             changed: Condvar::new(),
             told,
+        }
+    }
+
+    /// Writes the blocks to `kept`, as they are unless they come back from
+    /// it, and each change of them from now on before the machine sees it.
+    pub fn keep(&self, kept: Kept, back: bool) {
+        let blocks = lock(&self.blocks);
+        *lock(&self.kept) = Some(kept);
+        if !back {
+            self.changed(&blocks);
+        }
+    }
+
+    fn changed(&self, blocks: &Blocks) {
+        if let Some(kept) = &mut *lock(&self.kept) {
+            kept.changed(blocks.save());
         }
     }
 
@@ -213,7 +247,9 @@ impl Plugged {
     }
 
     pub fn request(&self, size: u64) {
-        lock(&self.blocks).requested = size;
+        let mut blocks = lock(&self.blocks);
+        blocks.requested = size;
+        self.changed(&blocks);
     }
 
     pub fn settle(&self, patience: Duration) -> u64 {
@@ -233,12 +269,38 @@ impl Plugged {
         blocks.plugged_size()
     }
 
-    fn answer(&self, request: Request) -> Response {
+    /// Answers the request `bytes`, which stands at `position` of the
+    /// available ring with the descriptor `head`. One that changes the blocks
+    /// is written down with its answer: a machine that comes back asks it
+    /// again when the answer did not reach it, and gets that answer.
+    fn answer(&self, bytes: &[u8; REQUEST], position: u16, head: u16) -> [u8; ANSWER] {
         let (response, changed) = {
             let mut blocks = lock(&self.blocks);
+            let mut kept = lock(&self.kept);
+            if let Some(answer) = kept
+                .as_mut()
+                .and_then(|kept| kept.again(position, head, bytes))
+                .and_then(|answer| answer.try_into().ok())
+            {
+                tracing::info!("a request for memory is given the answer it had");
+                return answer;
+            }
             let before = blocks.plugged_size();
-            let response = blocks.answer(request);
-            (response, blocks.plugged_size() != before)
+            let response =
+                Request::read(bytes).map_or(Response::Error, |request| blocks.answer(request));
+            let changed = blocks.plugged_size() != before;
+            if changed && let Some(kept) = &mut *kept {
+                kept.answered(
+                    blocks.save(),
+                    kept::MemoryRequest {
+                        position: u32::from(position),
+                        head: u32::from(head),
+                        request: bytes.to_vec(),
+                        answer: response.bytes().to_vec(),
+                    },
+                );
+            }
+            (response.bytes(), changed)
         };
         if changed {
             self.changed.notify_all();
@@ -248,16 +310,13 @@ impl Plugged {
     }
 
     pub fn save(&self) -> saved::Plugged {
-        let blocks = lock(&self.blocks);
-        let mut bits = vec![0u8; blocks.plugged.len().div_ceil(8)];
-        for (index, plugged) in blocks.plugged.iter().enumerate() {
-            if *plugged {
-                bits[index / 8] |= 1 << (index % 8);
-            }
-        }
-        saved::Plugged {
-            requested: blocks.requested,
-            blocks: bits,
+        lock(&self.blocks).save()
+    }
+
+    /// The driver starts the device anew.
+    fn anew(&self) {
+        if let Some(kept) = &mut *lock(&self.kept) {
+            kept.anew();
         }
     }
 
@@ -273,6 +332,7 @@ impl Plugged {
             *plugged = saved.blocks[index / 8] & (1 << (index % 8)) != 0;
         }
         blocks.requested = saved.requested.min(blocks.size());
+        self.changed(&blocks);
         Ok(())
     }
 }
@@ -330,6 +390,9 @@ impl Backend for Mem {
 
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
         self.reset().end();
+        if activation.activated == Activated::ByDriver {
+            self.plugged.anew();
+        }
         let Some(active) = activation.queues.into_iter().next().flatten() else {
             return Ok(());
         };
@@ -444,6 +507,7 @@ impl Serving {
             let mut pass = ring::Pass::new(&self.stop);
             while let Some(chain) = pass.next(queue, memory) {
                 let head = chain.head_index();
+                let position = queue.next_avail().wrapping_sub(1);
                 let Some(descriptors) = ring::parts(chain, queue.size()) else {
                     ring::wrong(
                         queue,
@@ -451,7 +515,7 @@ impl Serving {
                     );
                     return Ok(());
                 };
-                let written = answer(memory, &self.plugged, &descriptors);
+                let written = answer(memory, &self.plugged, &descriptors, position, head);
                 queue.add_used(memory, head, written)?;
             }
             if self.stop.is_set() {
@@ -472,6 +536,8 @@ fn answer(
     memory: &GuestMemoryMmap,
     plugged: &Plugged,
     descriptors: &[virtio_queue::desc::split::Descriptor],
+    position: u16,
+    head: u16,
 ) -> u32 {
     let (Some(request), Some(response)) = (descriptors.first(), descriptors.last()) else {
         return 0;
@@ -481,10 +547,10 @@ fn answer(
     }
     let mut bytes = [0u8; REQUEST];
     let answered = match memory.read_slice(&mut bytes, request.addr()) {
-        Ok(()) => Request::read(&bytes).map_or(Response::Error, |request| plugged.answer(request)),
-        Err(_) => Response::Error,
+        Ok(()) => plugged.answer(&bytes, position, head),
+        Err(_) => Response::Error.bytes(),
     };
-    match memory.write_slice(&answered.bytes(), GuestAddress(response.addr().0)) {
+    match memory.write_slice(&answered, GuestAddress(response.addr().0)) {
         Ok(()) => RESPONSE,
         Err(_) => 0,
     }
@@ -503,6 +569,82 @@ mod tests {
                 crate::vm::memory::plain(count as u64 * BLOCK).unwrap(),
             ))),
             offset: 0,
+        }
+    }
+
+    fn grower(count: u64, requested: u64) -> Plugged {
+        let plugged = Plugged::new(
+            Region {
+                at: 4 << 30,
+                size: count * BLOCK,
+                file: Arc::new(crate::vm::memory::plain(BLOCK).unwrap()),
+                offset: 0,
+                giver: blocks(count as usize, 0).giver,
+            },
+            tokio::sync::watch::channel(0).0,
+        );
+        plugged.request(requested);
+        plugged
+    }
+
+    const PLUG: u16 = 0;
+    const UNPLUG: u16 = 1;
+
+    fn asks(kind: u16, at: u64, blocks: u16) -> [u8; REQUEST] {
+        let mut bytes = [0; REQUEST];
+        bytes[..2].copy_from_slice(&kind.to_le_bytes());
+        bytes[8..16].copy_from_slice(&at.to_le_bytes());
+        bytes[16..18].copy_from_slice(&blocks.to_le_bytes());
+        bytes
+    }
+
+    /// The vmm ends after a request was carried out and before its answer
+    /// reached the machine, which asks again: it gets the answer it had. The
+    /// same request without the record is carried out twice, and answers
+    /// with an error.
+    #[test]
+    fn a_request_asked_again_after_a_comeback_is_given_the_answer_it_had() {
+        for (kind, before) in [(PLUG, vec![]), (UNPLUG, vec![asks(PLUG, 4 << 30, 2)])] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("plugged");
+            let first = grower(4, 4 * BLOCK);
+            let record = crate::keep::record::Record::create(&path, 4096).unwrap();
+            first.keep(Kept::new(record, None), false);
+            for (at, request) in before.iter().enumerate() {
+                assert_eq!(first.answer(request, at as u16, 0), Response::Ack.bytes());
+            }
+            let (request, at) = (asks(kind, 4 << 30, 2), before.len() as u16);
+            assert_eq!(first.answer(&request, at, 3), Response::Ack.bytes());
+            let blocks = first.save();
+            drop(first);
+
+            let again = |recorded: bool, position, head, request: &[u8; REQUEST]| {
+                let (record, body) = crate::keep::record::Record::open(&path).unwrap();
+                let read = <kept::PluggedMemory as prost::Message>::decode(&body.unwrap()[..]);
+                let read = read.unwrap();
+                let second = grower(4, 4 * BLOCK);
+                second.restore(read.plugged.as_ref().unwrap()).unwrap();
+                assert_eq!(second.save(), blocks);
+                let last = kept::PluggedMemory {
+                    last: read.last.clone().filter(|_| recorded),
+                    ..read
+                };
+                second.keep(Kept::new(record, Some(last)), true);
+                let answer = second.answer(request, position, head);
+                (answer, second.save())
+            };
+            assert_eq!(
+                again(true, at, 3, &request),
+                (Response::Ack.bytes(), blocks.clone())
+            );
+            // Without the record, and at another place of the ring, it is
+            // a request of its own.
+            for (recorded, position) in [(false, at), (true, at + 1)] {
+                assert_eq!(
+                    again(recorded, position, 3, &request),
+                    (Response::Error.bytes(), blocks.clone())
+                );
+            }
         }
     }
 
