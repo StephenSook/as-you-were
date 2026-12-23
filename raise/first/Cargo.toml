@@ -1,0 +1,25 @@
+[package]
+name = "raise-first"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The controls of tests/rounds/still.sh, each with one check taken out. They say so loudly when they run.
+# It goes on whatever the checks found.
+control-go-on-anyway = []
+# It lets the cards write on.
+control-leave-cards = []
+# It goes over into the server's own system alone, and the programs that run stay behind in the image.
+control-move-root = []
+
+[dependencies]
+libc.workspace = true
+raise-dead.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

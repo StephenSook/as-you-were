@@ -1,0 +1,6 @@
+# The first program of the second Linux has no libraries beside it, and the loader is built the same way.
+[build]
+target = "x86_64-unknown-linux-musl"
+
+[registry]
+global-min-publish-age = "7 days"

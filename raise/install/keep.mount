@@ -1,0 +1,18 @@
+[Unit]
+Description=The kept disk
+# Not wanted by local-fs.target: a server whose kept disk is missing still has to start.
+Requires=raise-keep.service
+After=raise-keep.service
+# Nothing stops it when the server shuts down: the monitors of machines use it until systemd ends the last programs, and
+# after these it takes away all mounts. The usual order would unmount it before.
+DefaultDependencies=no
+Before=local-fs.target
+
+[Mount]
+What=/dev/disk/by-uuid/@KEEP_ID@
+Where=/keep
+Type=ext4
+Options=dax=always,sync
+
+[Install]
+WantedBy=multi-user.target

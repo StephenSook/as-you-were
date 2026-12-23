@@ -1,0 +1,10 @@
+# What the programs that go on with machines open by name, and the kernel module that has it. The image is not built
+# without one of them, the first program does not go on without one of them, and a test of raise/first compares this
+# list with the source of those programs. They come in this order, so virtax's own module is the last one.
+# <name in /dev> <module>
+kvm kvm
+net/tun tun
+vhost-net vhost_net
+virtax-control virtax_host
+virtax-memory virtax_host
+virtax-storage virtax_host
