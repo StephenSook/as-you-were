@@ -444,7 +444,7 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     let (volume, _) = second.saved(&name()).unwrap().unwrap();
     assert_eq!(waits(&second), [true, true]);
     second.opened(&volume, By::Kept, false).unwrap();
-    assert_eq!(second.worker_is_back(), [name()]);
+    assert_eq!(second.worker_is_back().unwrap(), [name()]);
     assert!(second.saved(&name()).is_none());
     assert!(!server.dir.path().join("raised").exists());
     assert_eq!(waits(&second), [true, true]);
@@ -456,7 +456,7 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     let ours = asking(&second, Worker::with(volume, Vec::new()));
     ours.volume(&name()).unwrap();
     assert_eq!(waits(&second), [false, false]);
-    assert_eq!(second.worker_is_back(), []);
+    assert_eq!(second.worker_is_back().unwrap(), []);
     // The next crash has it all again.
     let third = server.boots("c", Some("b"));
     assert_eq!(third.saved(&name()).unwrap().unwrap().1, [held(1, "l1")]);
@@ -494,7 +494,11 @@ fn a_disk_that_went_to_another_server_is_refused_after_the_next_crash() {
         if opened {
             opens_as_kept(&second);
         }
-        assert_eq!(second.worker_is_back(), [name()], "each is asked about");
+        assert_eq!(
+            second.worker_is_back().unwrap(),
+            [name()],
+            "each is asked about"
+        );
         let kept = asking(&second, elsewhere("w2"));
         assert_eq!(
             kept.volume(&name()).unwrap().0.open,
@@ -627,7 +631,7 @@ fn a_disk_dropped_before_the_worker_s_word_waits_for_none_when_it_comes_back() {
     );
     let second = server.boots("b", Some("a"));
     second.saved(&name()).unwrap().unwrap();
-    second.worker_is_back();
+    second.worker_is_back().unwrap();
     let kept = asking(&second, Worker::with(volume(&["l0"], "l1"), Vec::new()));
     let waits = || ["l0", "l1"].map(|layer| second.waits_for_word(&layer.into()));
     assert_eq!(waits(), [true, true]);
@@ -647,7 +651,7 @@ fn a_disk_that_is_lost_while_it_is_opened_stays_closed_until_it_is_ours_again() 
     let opens_as_saved = || second.opened(&answer, By::Kept, false);
     let saved = second.saved(&name()).unwrap().unwrap();
     assert_eq!(saved.0, answer);
-    second.worker_is_back();
+    second.worker_is_back().unwrap();
     asking(&second, elsewhere("w2")).volume(&name()).unwrap();
     match opens_as_saved() {
         Err(EngineError::Refused { why, .. }) => {
@@ -677,7 +681,7 @@ fn a_server_that_starts_again_asks_about_the_disks_kept_before_it() {
         Worker::with(volume(&[], "l1"), Vec::new()),
     );
     let again = server.boots("a", None);
-    assert_eq!(again.worker_is_back(), [name()]);
+    assert_eq!(again.worker_is_back().unwrap(), [name()]);
     asking(&again, elsewhere("w2")).volume(&name()).unwrap();
     assert_eq!(
         why(server.boots("a", Some("a")).saved(&name()).unwrap()).to_string(),
@@ -729,7 +733,7 @@ fn a_disk_once_lost_is_kept_as_lost_whatever_the_worker_says_next() {
     opens(&server.boots("a", None), ours());
     let second = server.boots("b", Some("a"));
     opens_as_kept(&second);
-    second.worker_is_back();
+    second.worker_is_back().unwrap();
     let stale = fs::read(server.answer()).unwrap();
     sticks(&server);
     assert!(asking(&second, elsewhere("w2")).volume(&name()).is_err());
@@ -779,4 +783,27 @@ fn a_drop_told_late_leaves_a_disk_opened_again_alone() {
     drops(&kept);
     assert_eq!(worker.told.lock().unwrap().len(), 1);
     assert!(!server.answer().exists());
+}
+
+/// A storage server started again in the same Linux would take the kept
+/// answers for new ones as long as that file is there.
+#[test]
+fn a_worker_is_back_only_once_what_allows_the_kept_answers_is_gone() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    opens(
+        &first,
+        Worker::with(volume(&["l0"], "l1"), vec![held(1, "l1")]),
+    );
+    let second = server.boots("b", Some("a"));
+    let permission = server.dir.path().join("raised");
+    fs::remove_file(&permission).unwrap();
+    fs::create_dir(&permission).unwrap();
+    assert!(second.worker_is_back().is_err(), "it cannot be removed");
+    assert!(second.raised());
+    assert!(second.saved(&name()).is_some(), "served from what was kept");
+    fs::remove_dir(&permission).unwrap();
+    assert_eq!(second.worker_is_back().unwrap(), [name()]);
+    assert!(!second.raised());
+    assert_eq!(second.worker_is_back().unwrap(), []);
 }

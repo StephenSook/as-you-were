@@ -1018,21 +1018,26 @@ impl Keep {
     /// A worker opened the link: the disks opened next are asked of it.
     /// Answers each disk that is unsure, open here or not, for the worker to
     /// be asked whose it is by now; none when a worker had opened the link
-    /// before.
-    pub fn worker_is_back(&self) -> Vec<VolumeName> {
+    /// before. An error, and disks are still served from what was kept, while
+    /// the file that allows it cannot be removed.
+    pub fn worker_is_back(&self) -> io::Result<Vec<VolumeName>> {
         // With the records held, so that a disk is opened wholly before or after.
         let mut records = self.records();
-        if self.raised.swap(false, Ordering::AcqRel)
-            && let Err(error) = fs::remove_file(&self.permission)
-        {
-            tracing::error!(path = %self.permission.display(), %error, "what allows the kept answers cannot be removed");
+        if self.raised() {
+            // First: a server that starts later in this Linux takes the kept
+            // answers as long as this is there.
+            match fs::remove_file(&self.permission) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => self.permission.parent().map_or(Ok(()), sync_dir)?,
+            }
+            self.raised.store(false, Ordering::Release);
         }
         if std::mem::replace(&mut records.back, true) {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let unsure = records.held.iter().filter(|(_, held)| held.unsure);
         let volumes: BTreeSet<VolumeName> = unsure.map(|(volume, _)| volume.clone()).collect();
-        volumes.into_iter().collect()
+        Ok(volumes.into_iter().collect())
     }
 
     /// Each disk of which an answer is in the folder.

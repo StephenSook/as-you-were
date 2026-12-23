@@ -84,7 +84,10 @@ fn a_disk_that_could_not_be_opened_is_not_served_after_the_next_crash_once_it_is
         place.set_broken(true);
         assert!(second.engine.warm(&volume).is_err(), "the pool is broken");
         place.set_broken(false);
-        assert_eq!(second.keep.worker_is_back(), std::slice::from_ref(&volume));
+        assert_eq!(
+            second.keep.worker_is_back().unwrap(),
+            std::slice::from_ref(&volume)
+        );
         opened_by(&place, node);
         assert!(
             second.engine.agree(&volume).expect("a word"),
@@ -116,7 +119,10 @@ fn a_word_gives_no_stray_back_of_a_disk_that_is_held_for_a_move() {
         first.ends();
 
         let second = Server::boots(&place, "b", Some("a"));
-        assert_eq!(second.keep.worker_is_back(), std::slice::from_ref(&volume));
+        assert_eq!(
+            second.keep.worker_is_back().unwrap(),
+            std::slice::from_ref(&volume)
+        );
         opened_by(&place, None);
         let stray = follow::held_stray(&place, HERE, "v-0");
         let disk = second
@@ -159,7 +165,10 @@ fn a_word_gives_the_strays_back_of_a_disk_served_since_the_crash() {
             segments: vec![(stray.on.clone(), stray.at)],
         })
     };
-    assert_eq!(second.keep.worker_is_back(), std::slice::from_ref(&volume));
+    assert_eq!(
+        second.keep.worker_is_back().unwrap(),
+        std::slice::from_ref(&volume)
+    );
     assert!(!given_back(), "the worker has not said whose the disk is");
     assert!(second.engine.agree(&volume).expect("a word"));
     assert!(given_back());
@@ -191,7 +200,10 @@ fn a_disk_whose_opening_was_refused_writes_nothing_into_the_pool() {
     let (before, places) = (place.pool_snapshot(), place.record.places_of(&live));
     assert!(second.engine.warm(&volume).is_err(), "it cannot be kept");
     std::fs::remove_dir(&blocker).expect("the name again");
-    assert_eq!(second.keep.worker_is_back(), std::slice::from_ref(&volume));
+    assert_eq!(
+        second.keep.worker_is_back().unwrap(),
+        std::slice::from_ref(&volume)
+    );
     opened_by(&place, Some("worker-1"));
     assert!(second.engine.agree(&volume).expect("a word"));
     second.cluster.tell(Told::Dropped(volume));
