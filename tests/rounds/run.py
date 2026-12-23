@@ -14,12 +14,12 @@ import time
 
 if __package__:
     from .faults import BARRIERS, boot, catalog, crash_matches, schedule
-    from .judge import judge, read, server_record, totals
+    from .judge import SCHEMA, judge, read, server_record, totals
     from .virtax import Rig, SERVER, recovery, session, startup
     from .witness import BOOT, IDENTITY, RECOVERY, SILENT, Missing, progress, replay, save, struck
 else:
     from faults import BARRIERS, boot, catalog, crash_matches, schedule
-    from judge import judge, read, server_record, totals
+    from judge import SCHEMA, judge, read, server_record, totals
     from virtax import Rig, SERVER, recovery, session, startup
     from witness import BOOT, IDENTITY, RECOVERY, SILENT, Missing, progress, replay, save, struck
 
@@ -112,7 +112,7 @@ def run_trial(rig, bound, trial, out):
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
         now = target(rig)
         after = rig.state(after=True)
-        save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=2,
+        save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=SCHEMA,
              event_id=ident, provenance=build, virtax=rig.version, before=before, after=after,
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
              server=int(rig.number), start_ns=w.start,

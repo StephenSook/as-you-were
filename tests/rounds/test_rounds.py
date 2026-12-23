@@ -181,7 +181,7 @@ def test_one_stalled_device(good, field):
         if field == "processor":
             after["cpus"]["1"] = before["cpus"]["1"]
         elif field == "timer":
-            after["timer_ns"] = after["timer_start"]
+            after["timers"]["1"][1] = after["timers"]["1"][0]
         elif field == "reverse":
             row["reverse"] = rows[0]["reverse"]
         else:
@@ -191,7 +191,7 @@ def test_one_stalled_device(good, field):
     assert judge(good) == "FAIL"
 
 
-@pytest.mark.parametrize("field", ["cpus", "timer_ns", "readback", "console", "kernel"])
+@pytest.mark.parametrize("field", ["cpus", "timers", "readback", "console", "kernel"])
 def test_missing_device(good, field):
     change(good, "guest.jsonl", lambda rows: rows[-2]["devices"].pop(field))
     assert judge(good) == "INCOMPLETE"

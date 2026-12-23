@@ -41,6 +41,23 @@ def test_stale_pulse(played, tmp_path, checker):
     assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
 
 
+@pytest.mark.parametrize("fault,answer", [
+    ("no timer", "INCOMPLETE"), ("early", "FAIL"), ("old", "FAIL"), ("exact", "PASS")])
+def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
+    """Processor 0 is well each time. Both replays have to look at the other one."""
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    lines = [json.loads(s) for s in (raw / "guest.jsonl").read_text().splitlines()]
+    before, timers = lines[0]["devices"]["timers"], lines[-2]["devices"]["timers"]
+    start, fired = timers["1"]
+    if fault == "no timer":
+        del timers["1"]
+    else:
+        timers["1"] = {"early": [start, start + 9_999_999], "exact": [start, start + 10_000_000],
+                       "old": [before["1"][1], fired]}[fault]
+    (raw / "guest.jsonl").write_bytes(b"".join(map(record.line, lines)))
+    assert record.pack(raw, tmp_path / "run-timer", checker) == answer
+
+
 def test_negative(played, tmp_path, checker):
     run = tmp_path / "run-plain"
     record.pack(played / "2-panic", run, checker)

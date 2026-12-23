@@ -38,18 +38,20 @@ def marker():
 
 
 def devices(chain, counters):
-    # A runnable task on one healthy processor says nothing about the others.
+    # A runnable task on one healthy processor says nothing about the others. Nor does its timer:
+    # a processor that another one wakes up still counts when its own timer is dead.
     allowed = os.sched_getaffinity(0)
+    timers = {}
     try:
         for cpu in sorted(allowed):
             os.sched_setaffinity(0, {cpu})
             counters[str(cpu)] = counters.get(str(cpu), 0) + 1
+            start = time.monotonic_ns()
+            time.sleep(0.01)
+            timers[str(cpu)] = [start, time.monotonic_ns()]
     finally:
         os.sched_setaffinity(0, allowed)
 
-    start = time.monotonic_ns()
-    time.sleep(0.01)
-    fired = time.monotonic_ns()
     block = bytes.fromhex(chain) * 128
     with open("witness.write", "wb", buffering=0) as disk:
         if disk.write(block) != len(block):
@@ -59,8 +61,8 @@ def devices(chain, counters):
     readback = sha(Path("witness.write").read_bytes())
     line = "witness-" + chain
     print(line, flush=True)
-    return dict(cpus=counters.copy(), timer_start=start, timer_ns=fired,
-                readback=readback, console=line, kernel=os.uname().release)
+    return dict(cpus=counters.copy(), timers=timers, readback=readback,
+                console=line, kernel=os.uname().release)
 
 
 def serve(conn, shell, identity, counters):

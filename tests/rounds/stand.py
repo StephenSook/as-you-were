@@ -18,7 +18,7 @@ LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 # One Linux runs every guest here, so each start gets a boot ID and a kernel name of its own.
 GUEST = """
-import os, pathlib, runpy, sys
+import os, pathlib, runpy, sys, time
 work, kernel, boot, cpus = sys.argv[1:5]
 del sys.argv[1:5]
 os.sched_setaffinity(0, range(int(cpus)))
@@ -26,6 +26,12 @@ real, read = os.uname(), pathlib.Path.read_text
 os.uname = lambda: os.uname_result((real[0], real[1], kernel, real[3], real[4]))
 pathlib.Path.read_text = lambda p, *a, **k: (
     boot if str(p) == "/proc/sys/kernel/random/boot_id" else read(p, *a, **k))
+sleep = time.sleep
+def nap(seconds):
+    while pathlib.Path("timer-1-dead").exists() and os.sched_getaffinity(0) == {1}:
+        sleep(0.05)
+    sleep(seconds)
+time.sleep = nap
 runpy.run_path(work, run_name="__main__")
 """
 

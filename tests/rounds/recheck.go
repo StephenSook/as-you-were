@@ -112,17 +112,19 @@ func identity(a, b row) {
 	}
 }
 func probe(p row, chain string, prev row) {
-	cpus := p["cpus"].(row)
-	require(len(cpus) == 2)
+	cpus, timers := p["cpus"].(row), p["timers"].(row)
+	require(len(cpus) == 2 && len(timers) == 2)
 	for _, cpu := range []string{"0", "1"} {
 		var last int64
 		if prev != nil {
 			last = number(prev["cpus"].(row)[cpu])
 		}
 		verify(number(cpus[cpu]) > last)
+		timer := timers[cpu].([]any)
+		require(len(timer) == 2)
+		start, fired := number(timer[0]), number(timer[1])
+		verify(fired-start >= 10000000 && (prev == nil || start > number(prev["timers"].(row)[cpu].([]any)[1])))
 	}
-	start := number(p["timer_start"])
-	verify(number(p["timer_ns"])-start >= 10000000 && (prev == nil || start > number(prev["timer_ns"])))
 	require(p["console"] != nil && p["readback"] != nil && p["kernel"] != nil)
 	verify(p["console"] == "witness-"+chain && p["readback"] == hash(bytes.Repeat(digest(chain), 128)))
 	verify(regexp.MustCompile("^6\\.18\\.66[\\w.+-]*$").MatchString(p["kernel"].(string)))
@@ -232,7 +234,7 @@ func replay(dir string) string {
 	}
 	trial := meta["trial"].(row)
 	boundary := steps["boundary"]
-	require(meta["post_notifiers"] == false && number(meta["schema"]) == 2 && number(meta["qemu_pid"]) > 0 && number(meta["start_ns"]) > 0)
+	require(meta["post_notifiers"] == false && number(meta["schema"]) == 3 && number(meta["qemu_pid"]) > 0 && number(meta["start_ns"]) > 0)
 	require(meta["virtax"] == "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d.")
 	require(meta["event_id"] != nil && boundary["event_id"] == meta["event_id"] && boundary["seed"] == trial["seed"] && boundary["case"] == meta["case"] && trial["case"] == meta["case"])
 	require(reflect.DeepEqual(onePlan(dir), trial))

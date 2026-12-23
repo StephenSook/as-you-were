@@ -49,11 +49,12 @@ def read(path):
     return rows, bool(rows)
 
 
+SCHEMA = 3  # of a round's files. A round in an older form counts for nothing.
 VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
 
 
 def server_record(meta):
-    return (meta.get("schema") == 2 and meta.get("virtax") == VERSION
+    return (meta.get("schema") == SCHEMA and meta.get("virtax") == VERSION
             and meta.get("post_notifiers") is False
             and all(type(meta.get(k)) is int and meta[k] > 0
                     for k in ("server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"))
@@ -238,7 +239,7 @@ def evaluate(path):
         return "INCOMPLETE"
     ops = ["work", "arm", "pulse"] if first == "guest" else ["work", "work"]
     ops += ["challenge", "finish"]
-    if (meta.get("schema") != 2 or initial.get("cpus") != 2 or initial.get("streams") != 2
+    if (meta.get("schema") != SCHEMA or initial.get("cpus") != 2 or initial.get("streams") != 2
             or len(probes) != 2 or result.get("console") != [p["console"] for p in probes]
             or len(answers) != len(ops) or len(messages) != len(ops)
             or "disk_survived" not in meta or len(events) != 4

@@ -101,7 +101,7 @@ class Missing(Exception):
 
 def progress(devices, chain, previous=None, *, cpus=None):
     if not isinstance(devices, dict) or set(devices) != {
-            "cpus", "timer_start", "timer_ns", "readback", "console", "kernel"}:
+            "cpus", "timers", "readback", "console", "kernel"}:
         raise Missing("missing_devices")
     counts = devices["cpus"]
     if (not isinstance(counts, dict) or not counts
@@ -111,10 +111,12 @@ def progress(devices, chain, previous=None, *, cpus=None):
         raise Missing("missing_processor")
     if any(n <= (previous["cpus"][k] if previous else 0) for k, n in counts.items()):
         raise ValueError("processor_stalled")
-    if any(type(devices[k]) is not int for k in ("timer_start", "timer_ns")):
+    timers = devices["timers"]
+    if (not isinstance(timers, dict) or timers.keys() != counts.keys()
+            or any(not isinstance(t, list) or [type(n) for n in t] != [int, int] for t in timers.values())):
         raise Missing("missing_timer")
-    if (devices["timer_ns"] - devices["timer_start"] < 10_000_000
-            or previous and devices["timer_start"] <= previous["timer_ns"]):
+    if any(fired - start < 10_000_000 or previous and start <= previous["timers"][k][1]
+           for k, (start, fired) in timers.items()):
         raise ValueError("timer_stalled")
     if devices["readback"] != sha(bytes.fromhex(chain) * 128):
         raise ValueError("disk_readback")

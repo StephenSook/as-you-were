@@ -12,13 +12,13 @@ import time
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
 if __package__:
-    from .judge import platform_faults, totals
+    from .judge import SCHEMA, platform_faults, totals
     from .witness import Witness, inspect, save
     from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
     from session import recovery, session, startup
-    from judge import platform_faults, totals
+    from judge import SCHEMA, platform_faults, totals
     from witness import Witness, inspect, save
 
 
@@ -173,7 +173,7 @@ def control(rig, path, case, first):
         else:
             raise ValueError("case")
         result = w.check(diagnostic=diagnostic)
-        save(path / "meta.json", dict(case=case, first=first, virtax=rig.version, schema=2,
+        save(path / "meta.json", dict(case=case, first=first, virtax=rig.version, schema=SCHEMA,
              before=before, after=rig.state(),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         return result

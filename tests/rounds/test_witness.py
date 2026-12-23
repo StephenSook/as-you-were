@@ -94,7 +94,8 @@ def test_guest_connection_and_devices(service, tmp_path, first):
     assert set(before["cpus"]) == {str(n) for n in os.sched_getaffinity(0)}
     assert all(after["cpus"][k] > n for k, n in before["cpus"].items())
     assert before["readback"] != after["readback"]
-    assert after["timer_ns"] > before["timer_ns"]
+    assert after["timers"].keys() == before["cpus"].keys()
+    assert all(start > before["timers"][k][1] for k, (start, _) in after["timers"].items())
     assert before["console"] != after["console"]
     assert len({r[1]["reverse"] for r in w.records}) == len(w.records)
 
@@ -137,3 +138,13 @@ def test_event_after_the_mark(service, tmp_path):
         ready.register(w.sock, selectors.EVENT_READ)
         assert ready.select(2)  # The guest spoke. What the caller does now comes after it.
     assert w.check() == {"verdict": "INCOMPLETE", "reason": "unproven_pulse"}
+
+
+def test_dead_timer_of_one_processor(stand, tmp_path):
+    """Processor 1 still runs programs, but nothing that sleeps on it wakes up again."""
+    rig = stand()
+    w = rig.witness(tmp_path / "timer", "caller")
+    w.timeout = 1
+    w.mark("boundary", {"case": "live"})
+    (rig.folder / "timer-1-dead").touch()
+    assert w.check() == {"verdict": "INCOMPLETE", "reason": "missing_reply"}
