@@ -1,0 +1,110 @@
+import type { Page } from '@playwright/test'
+import { aroundPause, expect, shown, test } from './serve.ts'
+
+type Seen = { click: number; counts: [number, string][]; falls: Record<string, number> }
+
+// Notes in the page every number that the stage shows and every fall of a server, with the page's own clock.
+async function watch(page: Page): Promise<void> {
+  await expect(page.locator('.crash')).toBeEnabled()
+  await page.evaluate(() => {
+    const seen = { click: 0, counts: [] as [number, string][], falls: {} as Record<string, number> }
+    Object.assign(window, { seen })
+    const count = document.querySelector('.count')!
+    new MutationObserver(() => seen.counts.push([performance.now(), count.textContent ?? ''])).observe(count, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
+    for (const server of document.querySelectorAll<HTMLElement>('.server')) {
+      new MutationObserver(() => {
+        const n = server.dataset.server!
+        if (server.dataset.state === 'down') seen.falls[n] = (seen.falls[n] ?? 0) + 1
+      }).observe(server, { attributes: true, attributeFilter: ['data-state'] })
+    }
+    document.querySelector('.crash')!.addEventListener('click', () => (seen.click ||= performance.now()), { capture: true })
+  })
+}
+
+const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen)
+const digits = (text: string) => Number(text.replaceAll(',', ''))
+
+test('three servers stand, and after the press the count goes on at the run\'s own time', async ({ page, run }) => {
+  const data = run('sample')
+  const { before, after } = aroundPause(data)
+  await page.goto('/')
+  await expect(page.locator('.server')).toHaveCount(data.servers)
+  await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(3)
+  await expect(page.locator('h1')).toHaveText('Crash all three servers. The work goes on.')
+  await expect(page.locator('.label')).toContainText('3 virtual servers, real time. I crashed them on purpose.')
+
+  await watch(page)
+  await page.locator('.crash').click()
+  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.after')).toContainText(`Pause: ${shown(data.pause_ms)} ms`)
+
+  const { click, counts } = await seen(page)
+  const next = counts.find(([, text]) => digits(text) === after)!
+  // Between the press and the next number the count stands at the last one before the crash.
+  expect(counts.filter(([t]) => t > click && t < next[0]).map(([, text]) => digits(text)).filter((n) => n !== before)).toEqual([])
+  // Not later than the plan allows, and not sooner than the run was silent.
+  expect(next[0] - click).toBeLessThanOrEqual(data.pause_ms + 500)
+  expect(next[0] - click).toBeGreaterThanOrEqual(data.pause_ms - 100)
+  await expect(page.locator('.server[data-state="second"]')).toHaveCount(3)
+})
+
+test('while a server is down its memory bar stays lit and still', async ({ page }) => {
+  await page.goto('/')
+  await watch(page)
+  const looks = await page.evaluate(async () => {
+    const place = (bar: Element) => JSON.stringify(bar.getBoundingClientRect())
+    const bars = [...document.querySelectorAll('.server > .bar')]
+    const first = bars.map(place)
+    document.querySelector<HTMLElement>('.crash')!.click()
+    const looks: { down: number; opacity: string; moving: number; same: boolean }[] = []
+    const until = performance.now() + 3000
+    while (performance.now() < until) {
+      await new Promise(requestAnimationFrame)
+      bars.forEach((bar, i) => {
+        if (bar.parentElement!.dataset.state !== 'down') return
+        looks.push({ down: i, opacity: getComputedStyle(bar).opacity, moving: bar.getAnimations().length, same: place(bar) === first[i] })
+      })
+    }
+    return looks
+  })
+  expect(new Set(looks.map((look) => look.down)).size).toBe(3)
+  expect(looks.length).toBeGreaterThan(30)
+  expect(looks.filter((look) => look.opacity !== '1' || look.moving !== 0 || !look.same)).toEqual([])
+})
+
+test('a run with one server draws one server and never says "all"', async ({ page, run }) => {
+  const data = run('sample-one')
+  expect(data.servers).toBe(1)
+  await page.goto('/?run=sample-one')
+  await expect(page.locator('.stage[data-run="sample-one"]')).toBeVisible()
+  await expect(page.locator('.server')).toHaveCount(1)
+  await expect(page.locator('h1')).toHaveText('Crash the server. The work goes on.')
+  await expect(page.locator('.crash')).toHaveText('Crash it')
+  await expect(page.locator('.label')).toContainText('1 virtual server, real time. I crashed it on purpose. Own small program, not virtax.')
+  expect(await page.locator('body').innerText()).not.toMatch(/\ball\b/i)
+})
+
+test('two fast presses give one replay, and the number never goes back', async ({ page, run }) => {
+  const { after } = aroundPause(run('sample'))
+  await page.goto('/')
+  await watch(page)
+  await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('.crash')!
+    button.click()
+    button.click()
+  })
+  await page.waitForTimeout(700)
+  await page.locator('.crash').click({ force: true })
+  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+
+  const { counts, falls } = await seen(page)
+  const numbers = counts.map(([, text]) => digits(text))
+  expect(numbers.length).toBeGreaterThan(20)
+  expect(numbers).toContain(after)
+  expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+  expect(falls).toEqual({ '1': 1, '2': 1, '3': 1 })
+})

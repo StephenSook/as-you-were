@@ -1,0 +1,54 @@
+// Serves the built page to the tests of one worker. With BASE set, the tests go to that address.
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { extname, join, normalize } from 'node:path'
+import { test as base } from '@playwright/test'
+import type { Run } from '../src/data/run.ts'
+
+export const dist = join(import.meta.dirname, '..', 'dist')
+
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+}
+
+export const test = base.extend<{ run: (id: string) => Run }, { address: string }>({
+  address: [
+    async ({}, use) => {
+      if (process.env.BASE) return use(process.env.BASE)
+      const server = createServer((ask, answer) => {
+        const path = normalize(decodeURIComponent(new URL(ask.url ?? '/', 'http://x').pathname))
+        let file = join(dist, path)
+        if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
+        if (!file.startsWith(dist) || !existsSync(file)) {
+          answer.writeHead(404, { 'content-type': 'text/plain' }).end('not found')
+          return
+        }
+        answer.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file))
+      })
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+      await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+      await new Promise((done) => server.close(done))
+    },
+    { scope: 'worker' },
+  ],
+  baseURL: async ({ address }, use) => use(address),
+  // The run file as the page gets it, so that no test types a number of its own.
+  run: async ({}, use) => use((id) => JSON.parse(readFileSync(join(dist, 'data', `${id}.json`), 'utf8')) as Run),
+})
+
+export { expect } from '@playwright/test'
+
+// The count after the one pause of a run, and the count before it.
+export function aroundPause(run: Run): { before: number; after: number } {
+  const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
+  return { before: run.samples[at - 1]![1], after: run.samples[at]![1] }
+}
+
+export const shown = (count: number): string => count.toLocaleString('en-US')
