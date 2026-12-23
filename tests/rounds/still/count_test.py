@@ -273,4 +273,10 @@ def main():
     sys.exit(failed > 0)
 
 
-main()
+def test_count_sees_what_is_wrong():
+    for what, want, case in CASES:
+        assert judged(*case) == want, what
+
+
+if __name__ == "__main__":
+    main()

@@ -230,12 +230,12 @@ mod tests {
         (FROM + place) | (9 << 56)
     }
 
-    struct Fake {
+    struct Tables {
         memory: Vec<u8>,
         registers: BTreeMap<u64, u64>,
     }
 
-    impl Memory for Fake {
+    impl Memory for Tables {
         fn has(&self, at: u64, bytes: u64) -> bool {
             at >= FROM && at + bytes <= FROM + SIZE as u64
         }
@@ -247,8 +247,8 @@ mod tests {
         }
     }
 
-    impl Fake {
-        fn new() -> Fake {
+    impl Tables {
+        fn new() -> Tables {
             let registers = BTreeMap::from([
                 (DEVICES, TABLE | 3),
                 (CONTROL, 1),
@@ -258,7 +258,7 @@ mod tests {
                 (0xe0, 0),
                 (LOG_END, 0),
             ]);
-            Fake { memory: vec![0; SIZE], registers }
+            Tables { memory: vec![0; SIZE], registers }
         }
 
         fn word(&mut self, at: u64, value: u64) {
@@ -285,58 +285,60 @@ mod tests {
 
     #[test]
     fn a_table_with_nothing_behind_it() {
-        let mut fake = Fake::new();
+        let mut tables = Tables::new();
         // Devices that write without any table.
-        (0..512).for_each(|number| fake.device(number, 0, 3));
-        assert_eq!(fake.areas().expect("areas"), ALWAYS);
-        fake.register(CONTROL, 0);
-        assert_eq!(fake.areas(), Ok(Vec::new()));
+        (0..512).for_each(|number| tables.device(number, 0, 3));
+        assert_eq!(tables.areas().expect("areas"), ALWAYS);
+        tables.register(CONTROL, 0);
+        assert_eq!(tables.areas(), Ok(Vec::new()));
     }
 
     #[test]
     fn page_tables_are_followed_to_their_end() {
-        let mut fake = Fake::new();
+        let mut tables = Tables::new();
         // 00:04.0 has three levels, of which one is left out, and 01:00.1 shares them.
         for number in [0x20, 0x101] {
-            fake.device(number, 0, entry(0x20000, 3) | 2);
+            tables.device(number, 0, entry(0x20000, 3) | 2);
         }
-        fake.word(FROM + 0x20000, entry(0x30000, 2));
-        fake.word(FROM + 0x20ff8, entry(0x31000, 1));
-        fake.word(FROM + 0x30008, entry(0x32000, 1));
+        tables.word(FROM + 0x20000, entry(0x30000, 2));
+        tables.word(FROM + 0x20ff8, entry(0x31000, 1));
+        tables.word(FROM + 0x30008, entry(0x32000, 1));
         // Memory, in both words for it, and an entry that is empty.
-        fake.word(FROM + 0x32000, entry(0x50000, 0));
-        fake.word(FROM + 0x31000, entry(0x60000, 7));
-        fake.word(FROM + 0x31008, entry(0x70000, 1) & !1);
+        tables.word(FROM + 0x32000, entry(0x50000, 0));
+        tables.word(FROM + 0x31000, entry(0x60000, 7));
+        tables.word(FROM + 0x31008, entry(0x70000, 1) & !1);
         // 00:05.0 has its tables in this Linux' own memory.
-        fake.device(0x28, 0, 0x7000_0603);
+        tables.device(0x28, 0, 0x7000_0603);
         // 00:06.0 has 512 interrupts, in the middle of a page.
-        fake.device(0x30, 2, (FROM + 0x40800) | (9 << 1) | 1);
+        tables.device(0x30, 2, (FROM + 0x40800) | (9 << 1) | 1);
         let mut want: Vec<String> = ALWAYS.map(str::to_owned).to_vec();
         want.extend([
             "0x120000 0x1000 page tables of 0000:00:04.0, 0000:01:00.1".into(),
             "0x130000 0x3000 page tables of 0000:00:04.0, 0000:01:00.1".into(),
             "0x140000 0x3000 interrupts of 0000:00:06.0".into(),
         ]);
-        assert_eq!(fake.areas().expect("areas"), want);
+        assert_eq!(tables.areas().expect("areas"), want);
     }
 
     #[test]
     fn what_cannot_be_read_is_an_error() {
-        let broken = |change: &dyn Fn(&mut Fake)| {
-            let mut fake = Fake::new();
-            fake.device(0x20, 0, entry(0x20000, 3) | 2);
-            change(&mut fake);
-            fake.areas().expect_err("nobody knows")
+        let broken = |change: &dyn Fn(&mut Tables)| {
+            let mut tables = Tables::new();
+            tables.device(0x20, 0, entry(0x20000, 3) | 2);
+            change(&mut tables);
+            tables.areas().expect_err("nobody knows")
         };
         // A table that names itself would never end.
-        let why = broken(&|fake| fake.word(FROM + 0x20000, entry(0x20000, 3)));
+        let why = broken(&|tables| tables.word(FROM + 0x20000, entry(0x20000, 3)));
         assert_eq!(why, "the page tables of 0000:00:04.0 are damaged at 0x120000");
-        assert!(broken(&|fake| fake.device(0x21, 0, (1 << 55) | 3)).contains("0000:00:04.1 has page tables of a kind"));
-        assert!(broken(&|fake| fake.device(0x21, 0, 0xe03)).contains("seven levels"));
-        assert!(broken(&|fake| fake.register(CONTROL, (1 << 34) | 1)).contains("several pieces"));
-        let why = broken(&|fake| fake.register(DEVICES, 0x7000_0003));
+        assert!(
+            broken(&|tables| tables.device(0x21, 0, (1 << 55) | 3)).contains("0000:00:04.1 has page tables of a kind")
+        );
+        assert!(broken(&|tables| tables.device(0x21, 0, 0xe03)).contains("seven levels"));
+        assert!(broken(&|tables| tables.register(CONTROL, (1 << 34) | 1)).contains("several pieces"));
+        let why = broken(&|tables| tables.register(DEVICES, 0x7000_0003));
         assert!(why.contains("0x70000000 is not in the dead Linux' memory"), "{why}");
-        assert_eq!(broken(&|fake| fake.registers.retain(|at, _| *at != 0x10)), "no register");
+        assert_eq!(broken(&|tables| tables.registers.retain(|at, _| *at != 0x10)), "no register");
     }
 
     #[test]
