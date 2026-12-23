@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict]
+# Usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict] [--install]
+# --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
-region=0 keep=0 second=0 strict=0
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+region=0 keep=0 second=0 strict=0 install=0
 while [ $# -gt 0 ]; do
   case $1 in
     --region) region=${2:-}; shift 2 ;;
     --keep) keep=${2:-}; shift 2 ;;
     --second) second=${2:-}; shift 2 ;;
     --strict) strict=1; shift ;;
+    --install) install=1; shift ;;
     *) echo "unknown word $1"; exit 2 ;;
   esac
 done
@@ -26,6 +29,16 @@ need() { # need <what> <what was found> <command that succeeds when it is good>
     failures=$((failures + 1))
   fi
 }
+# What the installer changes by itself is no reason to refuse the installation. On an installed server it is one.
+later() { # later <what> <command that says NOT PROTECTED with its reasons>
+  local what=$1 found rc=0
+  shift
+  found=$("$@") || rc=$?
+  found=${found//NOT PROTECTED: /}
+  if [ "$rc" = 0 ]; then need "$what" 'as it has to be' true
+  elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need "$what" "${found//$'\n'/; }" false
+  else printf 'note  %-13s %s (the installer switches it off)\n' "$what" "${found//$'\n'/; }"; fi
+}
 has() { local w; for w in "${@:2}"; do [[ " $1 " == *" $w "* ]] || return 1; done; }
 
 release=$(uname -r)
@@ -42,6 +55,12 @@ need options "missing:${missing:- none}" test -z "$missing"
 lock=$(grep -o '\[.*\]' /sys/kernel/security/lockdown 2> /dev/null || echo '[none]')
 need lockdown "$lock (wanted: none, kept memory is read by its address)" test "$lock" = '[none]'
 
+boot=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2> /dev/null | tr -d ' ')
+need 'secure boot' "${boot:-not there} (wanted: 0 or not there, it locks kept memory)" test "${boot:-0}" = 0
+
+late=$(cat /sys/module/kernel/parameters/crash_kexec_post_notifiers 2> /dev/null)
+need 'crash path' "crash_kexec_post_notifiers is ${late:-unknown} (wanted: N, nothing may run before the second Linux)" test "$late" = N
+
 kvm=$([ -c /dev/kvm ] && echo there || echo 'not there: switch on virtualization in the firmware')
 need /dev/kvm "$kvm" test -c /dev/kvm
 
@@ -56,8 +75,8 @@ need encryption "${encryption:-not switched on} (wanted: off, the second Linux h
 version=$(head -n 1 /var/lib/virtax/installed-server-version-worker 2> /dev/null)
 need virtax "${version:-not installed} (wanted: 0.1.18)" test "$version" = 0.1.18
 
-others=$(systemctl is-enabled kdump-tools.service kdump.service 2> /dev/null | grep -cx enabled)
-need 'crash kernel' "$others services of kdump, which would load their own over ours" test "$others" = 0
+later 'crash dumps' bash "$here/dumps.sh" check
+later 'interrupts' bash "$here/apic.sh" check
 
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub
@@ -66,9 +85,10 @@ need 'boot menu' 'GRUB with /etc/default/grub.d' grub
 if [ -f /var/lib/raise/areas ]; then
   need memory 'set aside by an earlier install' true
 else
-  foreign=$(grep -owE '(memmap|crashkernel)=[^ ]*' /proc/cmdline | xargs)
+  foreign=$(grep -owE 'memmap=[^ ]*' /proc/cmdline | xargs)
   need 'kernel line' "areas of others on it: ${foreign:-none}" test -z "$foreign"
-  total=$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) / 1024))
+  # A place for a dump tool's own second Linux comes back, because ours takes its place.
+  total=$((($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) + $(cat /sys/kernel/kexec_crash_size) / 1024) / 1024))
   # Firmware and the kernel's own tables have taken some already, so half a GiB is forgiven.
   want=$(((region + keep) * 1024 + second + 2048 - 512))
   need memory "wants $((region + keep)) GiB for the kept areas, $second MiB for the second Linux and 2 GiB for this one; has $((total / 1024)) GiB" test "$total" -ge "$want"

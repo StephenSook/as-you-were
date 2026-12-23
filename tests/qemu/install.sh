@@ -31,7 +31,7 @@ restart() {
 # Everything the installer may write: number of files and one sum. Times count too, a file written again is a change.
 state() {
   # shellcheck disable=SC2016 # it runs over there
-  on 'sudo find /etc/default/grub /etc/default/grub.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
+  on 'sudo find /etc/default/grub /etc/default/grub.d /etc/udev/rules.d /boot/grub/grub.cfg /etc/modprobe.d /etc/systemd/system /usr/lib/raise /var/lib/raise ! -type d -printf "%p %s %T@\n" 2> /dev/null | sort > state; echo "$(wc -l < state) files $(sha256sum < state)"'
 }
 put() { tar c -C raise/install . | bash "$server" ssh "$n" 'rm -rf raise-install && mkdir raise-install && tar x -C raise-install'; }
 install() { on "sudo bash raise-install/install.sh $1 2>&1"; }
@@ -39,10 +39,16 @@ areas() { on "sudo sed -n 's/^$1=//p' /var/lib/raise/areas"; }
 
 reach
 put
+# The server has a dump tool, as many have. It brings a place for its own second Linux and loads that one.
+on 'sudo sh -c "apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools"' > /dev/null 2>&1
+restart
+check 'the dump tool has its own second Linux loaded' '1 1' \
+  "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 echo '== needs'
 out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
+check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
 [ "$failed" = 0 ] || exit 1
 
 echo '== refusals before anything is written'
@@ -98,6 +104,20 @@ check 'the kept disk is untouched' here "$(on 'cat /keep/mark')"
 out=$(install '--region 1 --keep 2 --second 512'); rc=$?
 check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
 check 'and nothing is changed' "$two" "$(state)"
+
+echo '== nobody else loads a second Linux'
+check 'no place of the dump tool is on the kernel line' crashkernel=512M "$(on "grep -o 'crashkernel=[^ ]*' /proc/cmdline" | xargs)"
+check 'nothing is loaded' 0 "$(on 'cat /sys/kernel/kexec_crash_loaded')"
+check 'its services are off' masked "$(on 'systemctl is-enabled kdump-tools.service')"
+out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
+check 'and the check agrees' '0 0' "$rc ${#out}"
+on 'sudo systemctl unmask --quiet kdump-tools.service'
+out=$(on 'sudo bash /usr/lib/raise/dumps.sh check'); rc=$?
+check 'one that is switched on again is named' '1 NOT PROTECTED: kdump-tools.service' "$rc $(cut -d' ' -f1-3 <<< "$out")"
+out=$(on 'sudo bash raise-install/preflight.sh --region 1 --keep 1 --second 512')
+check 'the list of needs has it too' '1 failures: 1' "$(grep -c '^FAIL  crash dumps' <<< "$out") $(tail -1 <<< "$out")"
+install '--region 1 --keep 1 --second 512' > /dev/null
+check 'a further installation switches it off again' masked "$(on 'systemctl is-enabled kdump-tools.service')"
 
 echo '== a warm restart keeps the file system'
 restart
