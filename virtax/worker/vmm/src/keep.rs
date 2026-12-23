@@ -34,6 +34,7 @@
 //! it can be asked of KVM.
 
 pub mod access;
+pub mod assets;
 pub mod crash;
 pub mod plugged;
 pub mod record;
@@ -181,8 +182,29 @@ fn ended(word: u32) -> Option<Ending> {
     }
 }
 
+/// Whether the host module writes all of its processors down as the host's
+/// kernel ends. A name is there only once all of them are taken.
+fn all_written(order: &kept::Order) -> bool {
+    order.crash != 0 && order.written >= order.processors
+}
+
+/// Has `when` say since when something `is` so; 0 while it is not.
+pub fn since(is: bool, when: &mut u64) {
+    *when = match (is, *when) {
+        (false, _) => 0,
+        (true, 0) => std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |now| u64::try_from(now.as_millis()).unwrap_or(u64::MAX)),
+        (true, when) => when,
+    };
+}
+
 /// Why the machine could not go on in a new vmm.
 fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<String> {
+    let assets = order
+        .assets
+        .iter()
+        .filter_map(|asset| assets::check(asset).err());
     let known = order
         .unprotected
         .iter()
@@ -192,12 +214,11 @@ fn lacks(order: &kept::Order, devices: &kept::Devices, after: After) -> Vec<Stri
     let mut why: Vec<String> = known
         .chain(disks.filter(|lack| !lack.is_empty()))
         .cloned()
+        .chain(assets)
         .collect();
-    // A name is there only once all of them are taken: without one nothing
-    // was asked yet, or it was a vmm that does not ask.
-    let written = order.crash != 0 && order.written >= order.processors;
+    // Nothing was asked yet, or it was a vmm that does not ask.
     let said = why.iter().any(|why| why.starts_with(NOT_WRITTEN));
-    if after == After::Panic && !written && !said {
+    if after == After::Panic && !all_written(order) && !said {
         why.push(NOT_WRITTEN.to_owned());
     }
     why
@@ -221,10 +242,17 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
         Err(other) => vec![other.to_string()],
     };
     let order = order(directory)?;
+    let disks: Result<kept::Devices, _> = self::read(directory, Part::Devices.file());
+    let since = match lacks.is_empty() {
+        true => order.since.max(disks.map_or(0, |disks| disks.since)),
+        false => 0,
+    };
     Ok(kept::Protection {
         lacks,
         processors: order.processors,
         written: order.written,
+        started: order.started,
+        since,
     })
 }
 
@@ -385,6 +413,7 @@ impl std::fmt::Debug for Keep {
 }
 
 const NOT_KEPT: &str = "what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system)";
+const NOT_BESIDE: &str = "its assets are not beside what is kept of it";
 pub const NOT_WRITTEN: &str = "nothing writes its processors down as the host's kernel ends";
 
 impl Keep {
@@ -412,6 +441,8 @@ impl Keep {
             crash: 0,
             processors: 0,
             written: 0,
+            started: 0,
+            since: 0,
         };
         let mut ordered = Ordered {
             record: Record::create(&directory.join(ORDER), LARGE).with_context(said)?,
@@ -448,7 +479,10 @@ impl Keep {
     /// Takes up what the vmm before kept in `directory`, for the machine to
     /// come back on it; `exits` is how its processors left KVM last.
     pub fn take_up(directory: &Path, exits: Vec<Exit>) -> Result<Self, Refused> {
-        let order = order(directory)?;
+        let mut order = order(directory)?;
+        // It is another run, though until its processors are handed over the
+        // name is still the one the crash before wrote them down by.
+        (order.started, order.since) = (0, 0);
         let refused = |file, why: String| Refused::Unreadable { file, why };
         let (record, _) = Record::open(&directory.join(ORDER))
             .map_err(|error: Unreadable| refused(ORDER, error.to_string()))?;
@@ -545,9 +579,64 @@ impl Keep {
         let mut ordered = lock(&self.order);
         let mut order = ordered.order.clone();
         change(&mut order);
+        let ready = order.phase() != kept::Phase::Starting;
+        let protected = ready
+            && order.phase() != kept::Phase::HandedOut
+            && order.unprotected.is_empty()
+            && all_written(&order)
+            && lock(&self.crash).is_some();
+        since(ready, &mut order.started);
+        since(protected, &mut order.since);
         if order != ordered.order {
             ordered.record.put(&order.encode_to_vec());
             ordered.order = order;
+        }
+    }
+
+    /// The machine has `assets` beside what is kept of it from now on, and is
+    /// started again with them as `prepare` says. `lack` is why one of them
+    /// is not there.
+    pub fn assets(
+        &self,
+        prepare: proto::PrepareRequest,
+        assets: Vec<kept::Asset>,
+        lack: Option<String>,
+    ) {
+        self.order_because(NOT_BESIDE, lack, |order| {
+            order.prepare = Some(prepare);
+            order.assets.clone_from(&assets);
+        });
+        // What it had before is let go only now that the order does not name
+        // it.
+        assets::let_go(&self.directory, &assets);
+    }
+
+    /// As [`Self::order`], with `why` in the place of all that was said
+    /// `about` one thing a panic takes.
+    fn order_because(
+        &self,
+        about: &str,
+        why: Option<String>,
+        change: impl FnOnce(&mut kept::Order),
+    ) {
+        let why = why.map(|why| format!("{about}: {why}"));
+        let mut known = false;
+        self.order(|order| {
+            change(order);
+            known = order
+                .unprotected
+                .iter()
+                .any(|it| Some(&it.why) == why.as_ref());
+            order.unprotected.retain(|it| !it.why.starts_with(about));
+            order
+                .unprotected
+                .extend(why.clone().map(|why| kept::Unprotected {
+                    why,
+                    by_panic: true,
+                }));
+        });
+        if let Some(why) = why.filter(|_| !known) {
+            tracing::warn!(why, "the machine is not protected");
         }
     }
 
@@ -586,36 +675,23 @@ impl Keep {
             Ok(device)
         });
         let all = u32::try_from(count).unwrap_or(u32::MAX);
-        let why = taken.as_ref().err();
-        let why = why.map(|why| format!("{NOT_WRITTEN}: {why}"));
-        let mut said = None;
-        self.order(|order| {
-            let before = order.unprotected.iter().map(|known| &known.why);
-            said = before
-                .clone()
-                .find(|why| why.starts_with(NOT_WRITTEN))
-                .cloned();
-            order
-                .unprotected
-                .retain(|known| !known.why.starts_with(NOT_WRITTEN));
-            order.processors = all;
-            (order.crash, order.written) = if why.is_none() { (name, all) } else { (0, 0) };
-            order
-                .unprotected
-                .extend(why.clone().map(|why| kept::Unprotected {
-                    why,
-                    by_panic: true,
-                }));
-        });
-        match (&why, &said) {
-            (Some(why), said) if said.as_ref() != Some(why) => {
-                tracing::warn!(why, "the machine is not protected");
+        let (crash, written, why) = match taken {
+            Ok(device) => {
+                *lock(&self.crash) = Some(device);
+                (name, all, None)
             }
-            (None, _) => tracing::info!(processors = count, "a crash writes the processors down"),
-            _ => {}
+            Err(why) => (0, 0, Some(why)),
+        };
+        let taken = why.is_none();
+        self.order_because(NOT_WRITTEN, why, |order| {
+            order.processors = all;
+            (order.crash, order.written) = (crash, written);
+        });
+        match taken {
+            true => tracing::info!(processors = count, "a crash writes the processors down"),
+            false => drop(lock(&self.crash).take()),
         }
-        *lock(&self.crash) = taken.ok();
-        why.is_none()
+        taken
     }
 
     /// A name for the machine that no other one has, nor itself before.

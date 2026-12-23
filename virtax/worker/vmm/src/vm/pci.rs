@@ -317,6 +317,8 @@ impl Root {
         if disk_changed {
             at.map(|at| disks.remove(at));
             disks.extend(disk);
+            let whole = disks.iter().all(|disk| disk.lack.is_empty());
+            crate::keep::since(whole, &mut kept.state.since);
         }
         let now = function
             .and_then(|function| function.describe())
