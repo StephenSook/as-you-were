@@ -4,7 +4,7 @@ use std::fs;
 use std::process::Command;
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
-const CHECKS: [&str; 2] = ["/usr/lib/raise/apic.sh", "/usr/lib/raise/dumps.sh"];
+const CHECKS: [&str; 3] = ["/usr/lib/raise/apic.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.

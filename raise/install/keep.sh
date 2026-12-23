@@ -17,6 +17,9 @@ if mountpoint -q /keep; then
   exit 0
 fi
 
+# The files that say which machines must not be started again are there, so virtax's services wait for it.
+trap 'rc=$?; [ "$rc" = 0 ] || echo "No machine starts on this server while /keep is not there."; exit "$rc"' EXIT
+
 device='' seen=''
 for disk in /sys/class/block/pmem*; do
   [ -e "$disk/device/resource" ] || continue
@@ -34,7 +37,7 @@ format() {
 damaged() { # damaged <how that was seen>
   echo "$device is our kept disk and it is damaged: $1. It may hold the only copy of machines, so it stays as it is."
   echo "To look at it and repair it: e2fsck $device"
-  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl restart raise-keep.service keep.mount'
+  echo 'To throw it away: bash /usr/lib/raise/keep.sh new && systemctl start virtax-storage virtax-worker'
   exit 1
 }
 # The second copy of the file system's own record, 128 MiB behind the start: does it have our id?
