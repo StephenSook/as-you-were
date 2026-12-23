@@ -11,6 +11,7 @@ import time
 import pytest
 
 from conftest import change
+from test_lies import Liar, deaf
 import judge
 import record
 import virtax
@@ -310,8 +311,14 @@ def names(value, prefix=""):
                 yield from names(inner, prefix + key + ".")
 
 
-def test_the_page_names_every_field(played, recovered, hushed, silence):
+def test_the_page_names_every_field(played, recovered, hushed, silence, service, tmp_path):
     found = {}
+    half = Liar(service(), deaf("reverse"))
+    w = witness.Witness.open(half.target, tmp_path / "half", timeout=1)
+    assert finish(w) == ("INCOMPLETE", "missing_reply")
+    half.close()
+    cut, = [e["data"] for e in w.steps if e["step"] == "unfinished"]
+    found["events.jsonl"] = set(names({"unfinished": cut}))
     for raw in [p for root in (played, recovered, hushed) for p in root.iterdir() if p.is_dir()] + [silence]:
         for name in judge.FILES:
             for row in rows(raw / name):

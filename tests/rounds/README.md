@@ -134,6 +134,9 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `kernel_changed` | The server answers with another boot ID. |
 | `kernel_changed.before` `kernel_changed.after` | Both boot IDs. |
 | `kernel_changed.server` `kernel_changed.event_id` | The server and the round. |
+| `unfinished` | A request got only a part of its answer, or one that is wrong in its form. Without this step nothing came, or the whole answer is in guest.jsonl. |
+| `unfinished.count` | The number of the request. |
+| `unfinished.from_caller` `unfinished.from_guest` | What was heard on the connection that the caller opened, and on the one that the guest opened. null: nothing. Of a line that broke off only its length is given. The guest's answer about the word is left out. |
 | `traffic_stopped` | The numbered requests around the crash ended: another Linux was there and answered one more of them, or the connections were lost. |
 | `traffic_stopped.reason` | `answered`, `new_start` if another start of the guest was found, or the kind of error. |
 | `stream` | How the two connections ended. |

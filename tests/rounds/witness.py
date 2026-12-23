@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import select
 import socket
 import threading
 import time
@@ -62,9 +63,10 @@ def unique_fields(items):
     return result
 
 
-def packet(sock, deadline, over=None):
+def packet(sock, deadline, over=None, buf=None):
+    """One line. What was heard of it stays in `buf`, also when the rest does not come."""
     # A drip feed must not renew the timeout.
-    buf = bytearray()
+    buf = bytearray() if buf is None else buf
     while len(buf) < REPLY:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or over and over.is_set():
@@ -83,6 +85,19 @@ def packet(sock, deadline, over=None):
             return row
         buf.extend(b)
     raise Violation("oversized_reply")
+
+
+def heard(line):
+    """For the files. The guest's answer about the word is left out: with it a short word could be
+    guessed."""
+    if not line:
+        return None
+    try:
+        row = json.loads(line)
+        row.pop("word", None)
+        return json.dumps(row)
+    except (ValueError, TypeError, AttributeError):
+        return f"{len(line)} bytes that are no whole line"
 
 
 class Missing(Exception):
@@ -260,6 +275,7 @@ class Witness:
         self.boundary = False
         self.broken = None
         self.sent = self.waited = 0
+        self.halves = {}
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
@@ -354,7 +370,20 @@ class Witness:
         except (OSError, ValueError, Missing) as exc:
             self.broken = exc
             self.waited = self.elapsed() - self.sent
+            self.keep_halves()
             raise
+
+    def keep_halves(self):
+        """An answer that came through on one connection only, or that is wrong in its form."""
+        try:
+            # On the second connection it can lie there unread.
+            if self.halves and not self.halves["from_guest"] and select.select([self.reverse], [], [], 0)[0]:
+                self.halves["from_guest"] += self.reverse.recv(REPLY).split(b"\n")[0]
+        except OSError:
+            pass
+        if any(self.halves.values()):
+            self.mark("unfinished", dict(count=self.count + 1, **{
+                name: heard(line) for name, line in self.halves.items()}))
 
     def patience(self):
         silenced = any(e["step"] == "silenced" for e in self.steps)
@@ -380,8 +409,9 @@ class Witness:
             self.sock.sendall(json.dumps(msg).encode() + b"\n")
             self.reverse.settimeout(timeout)
             self.reverse.sendall(bytes.fromhex(nonce))
-        answer = packet(self.sock, end, self.over)
-        reverse = packet(self.reverse, end, self.over)
+        self.halves = dict(from_caller=bytearray(), from_guest=bytearray())
+        answer = packet(self.sock, end, self.over, self.halves["from_caller"])
+        reverse = packet(self.reverse, end, self.over, self.halves["from_guest"])
         if reverse != {"chain": chain, "count": count} or type(reverse["count"]) is not int:
             raise Violation("reverse_sequence")
         probe = count == 1 or op == "challenge"
@@ -394,6 +424,7 @@ class Witness:
         if probe:
             observed["devices"] = devices
         save(self.path / "guest.jsonl", observed)
+        self.halves = {}  # From here on the whole answer is in the files.
         self.records.append((caller, observed))
         for key in sorted(IDENTITY):
             if answer[key] != self.identity[key]:

@@ -129,6 +129,30 @@ def test_a_guest_that_lies(liar, tmp_path, lie, verdict, reason):
     assert (result["verdict"], result["reason"]) == (verdict, reason)
 
 
+def deaf(connection):
+    """From number 3 on nothing comes through on one of the two."""
+    return lambda name, row: [] if name == connection and row["count"] >= 3 else [row]
+
+
+@pytest.mark.parametrize("lie,ours,guests", [
+    (deaf("reverse"), True, False),
+    (deaf("main"), False, True),
+    (about("reverse", 3, chain="0" * 64), True, True),
+    (about("main", 3, extra=1), True, True),
+])
+def test_what_was_heard_of_an_unfinished_answer(liar, tmp_path, lie, ours, guests):
+    """Half an answer explains a failure, so it is kept. The guest's answer about the word is not:
+    with it a short word could be guessed."""
+    w = Witness.open(liar(lie), tmp_path / "round", timeout=1)
+    w.mark("boundary", {"case": "live"})
+    assert w.check()["verdict"] != "PASS"
+    heard, = [e["data"] for e in record.rows(tmp_path / "round/events.jsonl") if e["step"] == "unfinished"]
+    assert heard["count"] == 3
+    for name, there in (("from_caller", ours), ("from_guest", guests)):
+        assert json.loads(heard[name])["count"] == 3 if there else heard[name] is None
+    assert '"word"' not in (heard["from_caller"] or "")
+
+
 def test_only_the_lie_is_red(liar, tmp_path):
     """The sixth answer is the last one, so that an extra one after it is extra."""
     w = Witness.open(liar(about("main", 3)), tmp_path / "round", timeout=5)
