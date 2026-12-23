@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# The message: one subject of at most 100 characters, no tool or co-author trailer.
+set -euo pipefail
+if grep -qiE '^(co-authored-by|generated (with|by))' "$1"; then
+  echo 'commit refused: a co-author or tool trailer'
+  exit 1
+fi
+subject=$(head -1 "$1")
+[ "${#subject}" -le 100 ] || { echo "commit refused: the subject has ${#subject} characters"; exit 1; }

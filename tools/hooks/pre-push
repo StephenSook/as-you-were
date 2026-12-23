@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Before a push: looks for private words in all that would go out, and stops after the end of the contest.
+# The word list stays outside the repository: git config ayw.words <file>.
+set -euo pipefail
+now=$(date -u -d "${AYW_NOW:-now}" +%s)
+end=$(date -u -d 2027-01-02T22:59:00Z +%s)
+[ "$now" -lt "$end" ] || { echo 'push refused: the contest is closed'; exit 1; }
+
+words=$(git config ayw.words || true)
+[ -n "$words" ] && [ -s "$words" ] || { echo 'push refused: no word list (git config ayw.words)'; exit 1; }
+
+while read -r _ tip _ _; do
+  [[ $tip =~ ^0+$ ]] && continue
+  mapfile -t out < <(git rev-list "$tip" --not --remotes=origin)
+  for id in "${out[@]}"; do
+    # What a commit adds, its file names and its message. virtax's own import is not ours to judge.
+    if git show -m --no-color --format='+%an %s%n+%b' "$id" -- . ':!virtax' | grep -E '^\+' | grep -niFf "$words" \
+      || git log -1 --format='%s%n%b' "$id" | grep -niFf "$words"; then
+      echo "push refused: a private word in $id"
+      exit 1
+    fi
+  done
+done

@@ -50,3 +50,4 @@ jobs:
       - run: bash tests/ci/tools.sh gitleaks
       - run: bash tests/ci/secrets.sh
       - run: bash tests/ci/selftest.sh secrets
+      - run: bash tests/ci/hooks.sh
