@@ -202,7 +202,7 @@ def controls(root, checker):
     base = root / "witness-checks"
     reports = rows(base / "rounds.jsonl")
     cases = json.loads((base / "cases.json").read_text())
-    if cases != list(schedule(*catalog(), len(cases)//3)) or len(cases) != len(reports):
+    if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
         raise ValueError("missing attempts")
     grouped, commits = {}, set()
     with tempfile.TemporaryDirectory() as d:

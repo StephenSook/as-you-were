@@ -209,7 +209,7 @@ One line about the server and the plan. In a run folder it is `server.json`.
 |---|---|
 | `schema` | 4 |
 | `case` `first` | As in the plan. |
-| `trial` | One line of the plan, from cases.json and seeds.json. |
+| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. Each round gets a new seed, `run.py --seed` plays given ones again. |
 | `trial.case` `trial.round` `trial.seed` `trial.first` `trial.delay_ms` | What happens, the number of the round, its seed, who speaks next after the event, and the pause before it. |
 | `trial.expected` `trial.reason` | What has to come out. |
 | `trial.takeover` | The server holds a second Linux of ours. Then a crash has to be survived, and the version of virtax may be ours. |
