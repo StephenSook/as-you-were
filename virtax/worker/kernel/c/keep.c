@@ -1,9 +1,12 @@
 #include <linux/bitmap.h>
 #include <linux/cacheflush.h>
+#include <linux/crash_dump.h>
 #include <linux/crc32c.h>
 #include <linux/delay.h>
+#include <linux/fs.h>
 #include <linux/highmem.h>
 #include <linux/idr.h>
+#include <linux/io.h>
 #include <linux/ioport.h>
 #include <linux/memremap.h>
 #include <linux/percpu.h>
@@ -28,6 +31,10 @@ MODULE_PARM_DESC(keep_size, "the bytes of the kept region, from which every page
 static unsigned long long keep_room = 16ULL << 20;
 module_param(keep_room, ullong, 0400);
 MODULE_PARM_DESC(keep_room, "the bytes of the kept region set aside for what the crash path writes down");
+
+static bool keep_anew;
+module_param(keep_anew, bool, 0400);
+MODULE_PARM_DESC(keep_anew, "after a crash: lay the kept region out anew, although the machines of the kernel that crashed are in it and are gone then");
 
 /* What became of the parameters, for whoever tells people whether their machines are kept. */
 static char keep_state[160] = "off";
@@ -76,6 +83,100 @@ static atomic_long_t *virtax_keep_count(struct page *page)
 {
 	return (atomic_long_t *)&page->zone_device_data;
 }
+
+#ifdef VIRTAX_TEST_HOOKS
+struct virtax_keep_look {
+	unsigned long pages;
+	unsigned long wrong;
+	unsigned long notes;
+};
+
+/* What the first look found, before any page was given out. */
+static struct virtax_keep_look virtax_keep_made;
+/* The parts that something written to the end of another one changed. */
+static unsigned int virtax_keep_overrun;
+
+/* Writes tables, notes and room full, each with a byte of its own, before the first look. */
+static void virtax_keep_fill(void)
+{
+	const struct virtax_keep_head head = *keep.head;
+	const struct {
+		u64 at;
+		u64 size;
+	} parts[] = {
+		{ head.tables, head.tables_size },
+		{ head.notes, keep.count * sizeof(*keep.notes) },
+		{ head.room, head.room_size },
+	};
+	unsigned int part;
+
+	for (part = 0; part < ARRAY_SIZE(parts); part++)
+		memset((void *)keep.head + parts[part].at, part + 1, parts[part].size);
+	for (part = 0; part < ARRAY_SIZE(parts); part++)
+		if (memchr_inv((void *)keep.head + parts[part].at, part + 1, parts[part].size))
+			virtax_keep_overrun++;
+	if (memcmp(keep.head, &head, sizeof(head)))
+		virtax_keep_overrun++;
+	for (part = 0; part < ARRAY_SIZE(parts); part++)
+		memset((void *)keep.head + parts[part].at, 0, parts[part].size);
+}
+
+/*
+ * Every struct page that the kernel made, all its bytes, against the last one
+ * of its kind: it makes them all alike, so a stray write to any of them shows.
+ * Two kinds, those of what is given out and those of the pages the struct
+ * pages lie in; the pages before these have none that anything made. `used`
+ * once layers have had pages: `private` then says the last note still. And
+ * the notes that are set, by all pages of the region.
+ */
+static struct virtax_keep_look virtax_keep_look(bool used)
+{
+	const struct page *given = keep.structs + keep.count - 1;
+	const struct page *structs = keep.structs + keep.first - 1;
+	unsigned long first = PHYS_PFN(keep.head->structs);
+	struct virtax_keep_look look = { .pages = keep.count - first };
+	bool right = page_ref_count(given) == 1 && is_zone_device_page(given) &&
+		     page_pgmap(given) == keep.map && !given->zone_device_data &&
+		     page_ref_count(structs) == 1 && PageReserved(structs);
+	unsigned long at;
+
+	for (at = 0; at < keep.count; at++) {
+		const struct page *model = at < keep.first ? structs : given;
+		struct page page = keep.structs[at];
+
+		if (keep.notes[at])
+			look.notes++;
+		if (at < first)
+			continue;
+		if (used)
+			set_page_private(&page, page_private(model));
+		/* These have an empty list, which is one that names itself. */
+		if (at < keep.first && list_empty(&keep.structs[at].lru))
+			page.lru = model->lru;
+		if (!right || memcmp(&page, model, sizeof(page)))
+			if (!look.wrong++)
+				pr_err("virtax_host: the struct page of page %lu of the kept region is not as the kernel made it\n", at);
+		if (!(at % SZ_64K))
+			cond_resched();
+	}
+	return look;
+}
+
+static int virtax_keep_look_get(char *text, const struct kernel_param *parameter)
+{
+	struct virtax_keep_look now;
+
+	if (!virtax_keeps())
+		return -ENXIO;
+	now = virtax_keep_look(true);
+	return sysfs_emit(text, "%lu %lu %lu %lu %lu %u\n", now.pages, virtax_keep_made.wrong,
+			  virtax_keep_made.notes, now.wrong, now.notes, virtax_keep_overrun);
+}
+
+static const struct kernel_param_ops virtax_keep_look_ops = { .get = virtax_keep_look_get };
+module_param_cb(keep_look, &virtax_keep_look_ops, NULL, 0400);
+MODULE_PARM_DESC(keep_look, "for tests: how many struct pages the kernel made for the region, how many of them were not as it makes them and how many notes were set when the region was made, the same two now, which is to be asked while no layer has a page, and how many parts of the region another part reaches into (read only)");
+#endif
 
 static bool virtax_keep_take(struct page *page)
 {
@@ -234,6 +335,7 @@ static u32 virtax_keep_head_check(const struct virtax_keep_head *head)
 	struct virtax_keep_head whole = *head;
 
 	whole.check = 0;
+	whole.used = 0;
 	return crc32c(~0U, &whole, sizeof(whole));
 }
 
@@ -263,6 +365,75 @@ static void virtax_keep_lay_out(struct virtax_keep_head *head)
 	head->check = virtax_keep_head_check(head);
 }
 
+/* What the kernel tells of one entry of the firmware's list of memory: false when there is no such entry. */
+static bool virtax_keep_told(unsigned int entry, const char *what, char *text, size_t size)
+{
+	char path[48];
+	struct file *file;
+	loff_t from = 0;
+	ssize_t length;
+
+	scnprintf(path, sizeof(path), "/sys/firmware/memmap/%u/%s", entry, what);
+	file = filp_open(path, O_RDONLY, 0);
+	if (IS_ERR(file))
+		return false;
+	length = kernel_read(file, text, size - 1, &from);
+	filp_close(file, NULL);
+	if (length < 0)
+		return false;
+	text[length] = '\0';
+	return true;
+}
+
+/*
+ * Why the region is not all memory, or NULL, by the firmware's own list, which
+ * the command line does not change: a hole for the firmware's own use may be a
+ * few pages long. Nothing is written to find out, since what the region has in
+ * it may be all that is left of a kernel's machines. The list is read where
+ * programs read it: the kernel's own question (e820__mapped_raw_any) is for
+ * KVM alone.
+ */
+static const char *virtax_keep_not_memory(void)
+{
+	u64 at = keep_at, start, end;
+	unsigned int entry;
+	char text[32];
+
+	for (entry = 0; at < keep_at + keep_size; entry++) {
+		if (!virtax_keep_told(entry, "start", text, sizeof(text)) || kstrtou64(text, 0, &start) ||
+		    !virtax_keep_told(entry, "end", text, sizeof(text)) || kstrtou64(text, 0, &end) ||
+		    !virtax_keep_told(entry, "type", text, sizeof(text)))
+			return entry ? "it is not all memory" : "/sys/firmware/memmap does not say what is memory";
+		/* The list goes upwards. */
+		if (start <= at && at <= end && !strcmp(text, "System RAM\n"))
+			at = end + 1;
+	}
+	return NULL;
+}
+
+/*
+ * A kernel that started after a crash is told of no memory but its own. That
+ * the region is memory it knows from the head: only a kernel that had asked
+ * the firmware's list wrote one. And it does not lay out anew what the crashed one
+ * had in use, unless it is told to.
+ */
+static const char *virtax_keep_after_crash(void)
+{
+	struct virtax_keep_head *head = memremap(keep_at, sizeof(*head), MEMREMAP_WB);
+	struct virtax_keep_head found;
+
+	if (!head)
+		return "the kernel does not map it";
+	found = *head;
+	memunmap(head);
+	if (found.magic != VIRTAX_KEEP_MAGIC || found.check != virtax_keep_head_check(&found) ||
+	    found.start != keep_at || found.size != keep_size)
+		return "the kernel that crashed had no such region";
+	if (found.used && !keep_anew)
+		return "the kernel that crashed had machines' pages in it";
+	return NULL;
+}
+
 /* Why the parameters name no region that can be used, or NULL. */
 static const char *virtax_keep_refused(const struct virtax_keep_head *head)
 {
@@ -274,32 +445,15 @@ static const char *virtax_keep_refused(const struct virtax_keep_head *head)
 		return "it has no room for pages beside what tells them apart";
 	if (region_intersects(keep_at, keep_size, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
 		return "the kernel uses it: its command line does not leave it alone";
-	return NULL;
+	return is_kdump_kernel() ? virtax_keep_after_crash() : virtax_keep_not_memory();
 }
 
-/* Whether every section of the region holds what is written to it: an address past the memory's end does not. */
-static bool virtax_keep_is_memory(void *region)
-{
-	u64 at;
-
-	for (at = VIRTAX_KEEP_BORDER - sizeof(u64); at < keep_size; at += VIRTAX_KEEP_BORDER) {
-		u64 *word = region + at;
-		u64 mark = VIRTAX_KEEP_MAGIC ^ at;
-
-		WRITE_ONCE(*word, mark);
-		clflush_cache_range(word, sizeof(*word));
-		if (READ_ONCE(*word) != mark)
-			return false;
-	}
-	return true;
-}
-
-/* Whether the kernel put each section's struct pages where the head says they are. */
+/* Whether the kernel put the struct pages where the head says they are, each page of them. */
 static bool virtax_keep_structs_lie(const struct virtax_keep_head *head)
 {
 	unsigned long at;
 
-	for (at = 0; at < keep_size >> PAGE_SHIFT; at += VIRTAX_KEEP_BORDER >> PAGE_SHIFT)
+	for (at = 0; at < keep_size >> PAGE_SHIFT; at += PAGE_SIZE / sizeof(struct page))
 		if (slow_virt_to_phys(pfn_to_page(PHYS_PFN(keep_at) + at)) !=
 		    keep_at + head->structs + at * sizeof(struct page))
 			return false;
@@ -373,8 +527,6 @@ static const char *virtax_keep_begin(void)
 		return refused;
 	if (!virtax_keep_structs_lie(&head))
 		return "the kernel lays its struct pages out in another order";
-	if (!virtax_keep_is_memory(keep.head))
-		return "it is not all memory";
 	virtax_keep_clear(&head);
 	keep.notes = (void *)keep.head + head.notes;
 	keep.structs = pfn_to_page(PHYS_PFN(keep_at));
@@ -384,6 +536,12 @@ static const char *virtax_keep_begin(void)
 	for_each_possible_cpu(cpu)
 		per_cpu(virtax_keep_next, cpu) =
 			keep.first + ALIGN_DOWN((keep.count - keep.first) / nr_cpu_ids * cpu, BITS_PER_LONG);
+#ifdef VIRTAX_TEST_HOOKS
+	virtax_keep_fill();
+	virtax_keep_made = virtax_keep_look(false);
+#endif
+	/* From here on what is in it counts. */
+	smp_store_release(&keep.head->used, 1);
 	return NULL;
 }
 
@@ -434,7 +592,7 @@ void virtax_keep_exit(void)
 	if (!virtax_keeps())
 		return;
 	static_branch_disable(&virtax_keep_on);
-	WRITE_ONCE(keep.head->magic, 0);
+	WRITE_ONCE(keep.head->used, 0);
 	ida_destroy(&virtax_keep_layers);
 	for (tries = 0; !virtax_keep_unheld(); tries++) {
 		if (tries == 100) {

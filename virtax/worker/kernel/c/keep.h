@@ -47,7 +47,7 @@
 struct virtax_keep_head {
 	u64 magic;
 	u32 version;
-	/* crc32c of the head with this field 0. */
+	/* crc32c of the head with this field and `used` 0. */
 	u32 check;
 	/* The region's physical address and its bytes. */
 	u64 start;
@@ -68,7 +68,11 @@ struct virtax_keep_head {
 	u32 count_at;
 	u32 private_at;
 	u32 layers_at;
-	u32 reserved;
+	/*
+	 * 1 while machines' pages are in it, 0 before and after: a valid head says
+	 * that the region is memory and how it is laid out, this that it matters.
+	 */
+	u32 used;
 };
 
 DECLARE_STATIC_KEY_FALSE(virtax_keep_on);
