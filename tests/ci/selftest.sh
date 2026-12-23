@@ -713,6 +713,61 @@ green_group() {
   want 1 'three words or more' 'green: a line allowed without a reason' check
 }
 
+upstream_group() {
+  up() { # up <name>: virtax with three files, its release v0.1.0, and ours with that imported
+    theirs="$work/$1-theirs"
+    git init -q -b main "$theirs"
+    git -C "$theirs" config user.name T
+    git -C "$theirs" config user.email 1+t@users.noreply.github.com
+    printf 'one\ntwo\nthree\n' > "$theirs/a.txt"
+    printf 'b\n' > "$theirs/b.txt"
+    git -C "$theirs" add -A
+    git -C "$theirs" commit -qm 'Release'
+    git -C "$theirs" tag v0.1.0
+    fresh "$1"
+    mkdir -p "$repo/virtax"
+    cp "$theirs/a.txt" "$theirs/b.txt" "$repo/virtax/"
+    git -C "$repo" add virtax
+    git -C "$repo" commit -qm 'Import'
+    # shellcheck disable=SC2016 # the backticks are part of the page
+    printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
+  }
+  ours() { git -C "$repo" add -A virtax && git -C "$repo" commit -qm 'Ours'; }
+  release() { git -C "$theirs" add -A && git -C "$theirs" commit -qm 'Next' && git -C "$theirs" tag "$1"; }
+  run() { AYW_UPSTREAM="$theirs" bash "$repo/tests/ci/upstream.sh" "$repo"; }
+
+  up none
+  want 0 'changed no file of virtax' 'upstream: nothing of ours' run
+  up fits
+  sed -i 's/one/ONE/' "$repo/virtax/a.txt"
+  ours
+  printf 'more\n' >> "$theirs/b.txt"
+  release v0.1.1
+  want 0 '0 do not fit v0.1.1' 'upstream: a change that goes on by itself' run
+  up clash
+  sed -i 's/two/TWO/' "$repo/virtax/a.txt"
+  ours
+  sed -i 's/two/2/' "$theirs/a.txt"
+  release v0.1.10
+  git -C "$theirs" tag v0.1.9 v0.1.0
+  want 1 'virtax/a.txt: 1 places do not fit' 'upstream: a change that does not, in the newest by number' run
+  up gone
+  printf 'ours\n' >> "$repo/virtax/b.txt"
+  ours
+  rm "$theirs/b.txt"
+  release v0.2.0
+  want 1 'no longer has this file' 'upstream: a file that they removed' run
+  up same-name
+  printf 'ours\n' > "$repo/virtax/c.txt"
+  ours
+  printf 'theirs\n' > "$theirs/c.txt"
+  release v0.2.0
+  want 1 'a file of its own by this name' 'upstream: a new file of ours that they have too' run
+  up nowhere
+  theirs="$work/no-such-place"
+  want 1 'cannot read the releases' 'upstream: a repository that cannot be read' bash -c 'AYW_UPSTREAM="$1" bash "$2/tests/ci/upstream.sh" "$2"; [ $? = 2 ] && exit 1' - "$theirs" "$repo"
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -1108,6 +1163,10 @@ case $group in
   workflow)
     planned=8
     workflow_group
+    ;;
+  upstream)
+    planned=6
+    upstream_group
     ;;
   green)
     planned=13

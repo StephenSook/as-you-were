@@ -46,6 +46,7 @@ jobs:
       - run: bash tests/ci/selftest.sh workflow
       - run: python3 tests/ci/green.py
       - run: bash tests/ci/selftest.sh green
+      - run: bash tests/ci/selftest.sh upstream
 
   history:
     runs-on: ubuntu-24.04
