@@ -193,8 +193,8 @@ pub struct Device<B> {
 pub struct Table {
     /// The disk's folder; the table is its file `inflight`.
     pub dir: std::path::PathBuf,
-    /// False while the table there is a crash's, which a vmm has to give
-    /// back before it may ask for a new one.
+    /// False while the table there is a crash's with requests that are not
+    /// done again: a vmm has to give it back and may ask for no new one.
     pub may_make: Arc<AtomicBool>,
 }
 
@@ -620,12 +620,14 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
         if let Some(table) = &self.kept {
             if !table.may_make.load(Ordering::Acquire) {
-                tracing::error!(volume = %self.volume, "a new request table is refused: the one kept through the crash was not given back");
-                return Err(Error::InvalidOperation("the kept table is not given back"));
+                tracing::error!(volume = %self.volume, "a new request table is refused: not all that the crash left open in the one kept is done again");
+                return Err(Error::InvalidOperation("the kept table is still needed"));
             }
             if self.slots.iter().any(|slot| slot.running.is_some()) {
                 return Err(Error::InvalidOperation("a ring runs with the kept table"));
             }
+            // No crash finds the table before from here on: no ring runs with it.
+            self.inflight = None;
             return inflight::create(&table.dir, asked.num_queues, asked.queue_size, most)
                 .map_err(queue_error);
         }
@@ -645,13 +647,10 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
         }
         self.inflight = None;
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        let kept = self.kept.as_ref().map(|table| table.dir.as_path());
-        let region = inflight::Region::take_for(given, file, most, kept).map_err(queue_error)?;
+        let region = inflight::Region::take_for(given, file, most, self.kept.as_ref())
+            .map_err(queue_error)?;
         self.gate.left_open(region.left_open());
         self.inflight = Some(Arc::new(region));
-        if let Some(table) = &self.kept {
-            table.may_make.store(true, Ordering::Release);
-        }
         Ok(())
     }
 
