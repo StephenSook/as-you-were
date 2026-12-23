@@ -40,6 +40,10 @@ mapfile -t scripts < <(printf '%s\n' "${files[@]}" | while read -r f; do
   if [[ $line =~ ^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$) ]]; then echo "$f"; fi
 done)
 [ "${#scripts[@]}" -ge 3 ] || { echo "only ${#scripts[@]} shell scripts seen"; exit 1; }
+# Another version finds other faults, so only the pinned one may say "clean".
+pinned=$(sed -n 's/^shellcheck_version=//p' tests/ci/tools.sh)
+have=$(shellcheck --version | sed -n 's/^version: //p')
+[ "$have" = "$pinned" ] || { echo "shellcheck here is '$have', pinned is '$pinned' (tests/ci/tools.sh)"; exit 1; }
 shellcheck "${scripts[@]}" || bad=1
 
 flows=0
