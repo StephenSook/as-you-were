@@ -341,7 +341,8 @@ pub async fn serve(
         // outlast this function.
         std::mem::forget(taken);
     } else {
-        alone::is_free(&config.local).map_err(Error::Taken)?;
+        // This one as well: a server that keeps disks may be started later.
+        std::mem::forget(alone::share(&config.local).map_err(Error::Taken)?);
     }
     let link = link::Link::new();
     let keep = config

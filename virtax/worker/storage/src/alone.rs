@@ -14,15 +14,16 @@ use tokio_util::sync::CancellationToken;
 
 const LOOKS: Duration = Duration::from_millis(5);
 
-/// What a storage server that keeps nothing through a crash looks at: that no
-/// other has the store at `local`.
-pub fn is_free(local: &Path) -> io::Result<()> {
+/// What a storage server that keeps nothing through a crash has of the store
+/// at `local` for as long as it runs. Others like it may have it too, as in
+/// virtax; one that keeps disks has it alone.
+pub fn share(local: &Path) -> io::Result<Option<File>> {
     let Ok(store) = File::open(local) else {
         // Said where the store is opened.
-        return Ok(());
+        return Ok(None);
     };
     match store.try_lock_shared() {
-        Ok(()) => Ok(()),
+        Ok(()) => Ok(Some(store)),
         Err(TryLockError::WouldBlock) => Err(taken(local)),
         Err(TryLockError::Error(error)) => Err(error),
     }
@@ -147,7 +148,7 @@ mod tests {
         let take = |over| take(local.path(), &none, over, moment, &stop);
         let first = take(false).await.unwrap().expect("nobody has it");
         assert_eq!(
-            is_free(local.path()).unwrap_err().kind(),
+            share(local.path()).unwrap_err().kind(),
             io::ErrorKind::ResourceBusy
         );
         assert_eq!(
@@ -161,7 +162,14 @@ mod tests {
         stop.cancel();
         assert!(take(true).await.unwrap().is_none(), "told to stop itself");
         drop(first);
-        is_free(local.path()).unwrap();
+        let (one, two) = (share(local.path()).unwrap(), share(local.path()).unwrap());
+        assert!(one.is_some() && two.is_some());
+        drop(one);
+        assert_eq!(
+            take(false).await.unwrap_err().kind(),
+            io::ErrorKind::ResourceBusy
+        );
+        drop(two);
         assert!(take(false).await.unwrap().is_some());
     }
 }

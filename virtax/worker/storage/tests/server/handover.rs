@@ -249,7 +249,7 @@ async fn a_folder_on_a_drive_is_not_taken_for_one_that_outlives_a_crash() {
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
-/// Nobody can say any more what its machine still waits for.
+/// What its machine still waits for cannot be known any more.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_disk_without_its_request_table_is_refused_after_a_crash() {
     let (place, run) = (Place::new(), Place::run());
@@ -290,4 +290,32 @@ async fn no_storage_server_starts_beside_one_that_keeps_disks_through_a_crash() 
     }
     assert!(raised.runs());
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
+}
+
+/// An ordinary one, as virtax runs it, had the store first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_that_keeps_disks_does_not_start_beside_an_ordinary_one() {
+    let (place, run, elsewhere) = (Place::new(), Place::run(), Place::run());
+    let mut ordinary = place.starts(&run, &[], Stdio::inherit());
+    listens(&run.link()).await;
+    let second = place.starts(&elsewhere, &KEEPS, Stdio::piped());
+    let why = second.refused().await;
+    assert!(
+        why.contains("another storage server has the local store"),
+        "{why}"
+    );
+    assert!(ordinary.runs());
+}
+
+/// One of a build that locks nothing, or another program.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_that_keeps_disks_leaves_a_socket_alone_at_which_another_listens() {
+    let (place, run) = (Place::new(), Place::run());
+    let listens = std::os::unix::net::UnixListener::bind(run.blocks()).unwrap();
+    for set in [&KEEPS[..], &TAKES_OVER] {
+        let why = place.starts(&run, set, Stdio::piped()).refused().await;
+        assert!(why.contains("cannot listen on"), "{why}");
+        UnixStream::connect(run.blocks()).unwrap();
+    }
+    drop(listens);
 }
