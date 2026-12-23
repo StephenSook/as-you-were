@@ -520,6 +520,17 @@ merge_group() {
   local all="$work/all.tsv" some="$work/some.tsv" changed="$work/changed" said="$work/said" n
   local main="$work/main-jobs"
   export AYW_CHANGED="$work/changed" AYW_RECORD="$work/said" AYW_MAIN_JOBS="$work/main-jobs"
+  # The review threads come from a planted "gh": it prints the file "threads", or fails when "gh-fails" is there.
+  mkdir -p "$work/bin"
+  cat > "$work/bin/gh" <<GH
+#!/bin/sh
+[ ! -e "$work/gh-fails" ] || { echo 'HTTP 502' >&2; exit 1; }
+cat "$work/threads"
+GH
+  chmod +x "$work/bin/gh"
+  local path_before=$PATH
+  export PATH="$work/bin:$PATH" AYW_PULLS=7 AYW_AFTER_SECONDS=0
+  : > "$work/threads"
   cp "$here/jobs.txt" "$main"
   printf 'docs/LIMITS.md\n' > "$changed"
   : > "$said"
@@ -569,7 +580,23 @@ merge_group() {
   printf 'tests/ci/jobs.txt\n.github/workflows/ci.yml\n' > "$changed"
   want 0 'READ THE DIFF of .github/workflows/ci.yml tests/ci/jobs.txt' 'merge: a change of the list or the workflow is said' \
     env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
-  unset AYW_CHANGED AYW_RECORD AYW_MAIN_JOBS
+  # A review comment that nobody answered.
+  printf 'docs/LIMITS.md\n' > "$changed"
+  printf 'tests/rounds/stock.py\t141\treviewer\n' > "$work/threads"
+  want 1 'unresolved review thread: tests/rounds/stock.py:141 (reviewer), pull request 7' 'merge: an open review thread' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 1 'tests/rounds/stock.py:141' 'merge: the look after the merge finds it' bash "$ok" --after 7
+  : > "$work/threads"
+  want 0 'no unresolved review thread on pull request 7' 'merge: the look after the merge' bash "$ok" --after 7
+  want 1 'give the number' 'merge: the look after the merge of nothing' bash "$ok" --after
+  : > "$work/gh-fails"
+  want 1 'did not answer about the review threads' 'merge: a question that fails is no zero' \
+    env "AYW_CHECK_RUNS=$all" bash "$ok" "$sha"
+  want 1 'did not answer about the review threads' 'merge: the same after the merge' bash "$ok" --after 7
+  rm "$work/gh-fails"
+  want 1 'no pull request holds' 'merge: a commit without a pull request' env "AYW_CHECK_RUNS=$all" AYW_PULLS= bash "$ok" "$sha"
+  export PATH=$path_before
+  unset AYW_CHANGED AYW_RECORD AYW_MAIN_JOBS AYW_PULLS AYW_AFTER_SECONDS
 }
 
 site_base() { # a copy of the repository with the page as it is
@@ -1185,7 +1212,7 @@ case $group in
     site_group
     ;;
   merge)
-    planned=18
+    planned=25
     merge_group
     ;;
   claims)

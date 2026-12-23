@@ -5,19 +5,52 @@
 # service failed. A commit that changes virtax/ also needs the record of a run, on a machine of our own,
 # of the tests that a runner leaves out (tests/ci/left-out.txt): the last line that
 # "bash tests/ci/suite.sh left-out" prints, in the pull request or a comment on it by one of the project.
+# No review thread of its pull request may be unresolved.
 # Run it, then: gh pr merge <number> --merge --match-head-commit <commit>
+# then: merge-ok.sh --after <number> [owner/repository]
+# which waits some minutes (AYW_AFTER_SECONDS) and reads the threads once more: review bots write late.
 # AYW_CHECK_RUNS names a file of "name, status, conclusion, service" lines to read in place of GitHub;
 # with it, AYW_CHANGED names a file of the changed paths, AYW_RECORD one of what was written and
-# AYW_MAIN_JOBS main's list of jobs.
+# AYW_MAIN_JOBS main's list of jobs, and AYW_PULLS names the pull requests; "gh" still answers for the threads.
 # A commit cannot take a job out of its own check: a job that main names and the commit does not is a
 # refusal, unless --dropped names it.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 refuse() { echo "merge refused: $1"; exit 1; }
 
+# Names each review thread of a pull request that is not marked resolved, and then fails. A question that
+# GitHub does not answer is a refusal and not "no thread".
+unresolved() { # unresolved <number of the pull request>
+  local number=$1 query found path line who
+  # shellcheck disable=SC2016 # the dollar signs are GraphQL's
+  query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor }
+        nodes { isResolved path line originalLine comments(first: 1) { nodes { author { login } } } } } } } }'
+  found=$(gh api graphql --paginate -f owner="${repo%/*}" -f name="${repo#*/}" -F number="$number" -f query="$query" \
+    --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)
+      | [.path, (.line // .originalLine // 0), (.comments.nodes[0].author.login // "?")] | @tsv') ||
+    refuse "GitHub did not answer about the review threads of pull request $number"
+  found=$(tr -d '\r' <<< "$found")
+  [ -n "$found" ] || return 0
+  while IFS=$'\t' read -r path line who; do
+    echo "unresolved review thread: $path:$line ($who), pull request $number"
+  done <<< "$found"
+  return 1
+}
+
+repo=StephenSook/as-you-were
+if [ "${1:-}" = --after ]; then
+  [[ ${2:-} =~ ^[0-9]+$ ]] && [ $# -le 3 ] || refuse 'give the number of the pull request: --after <number> [owner/repository]'
+  repo=${3:-$repo}
+  sleep "${AYW_AFTER_SECONDS:-420}"
+  unresolved "$2" || { echo "after the merge of pull request $2: read them, they are not answered"; exit 1; }
+  echo "merge-ok: no unresolved review thread on pull request $2"
+  exit 0
+fi
+
 sha=${1:-}
 shift || true
-repo=StephenSook/as-you-were
 if [ $# -gt 0 ] && [[ $1 != --* ]]; then repo=$1; shift; fi
 dropped=''
 while [ $# -gt 0 ]; do
@@ -34,6 +67,7 @@ if [ -n "${AYW_CHECK_RUNS:-}" ]; then
   changed=$(cat "${AYW_CHANGED:?}")
   said=$(cat "${AYW_RECORD:?}")
   main_jobs=$(cat "${AYW_MAIN_JOBS:?}")
+  pulls=${AYW_PULLS?}
 else
   runs=$(gh api --paginate "repos/$repo/commits/$sha/check-runs?per_page=100" \
     --jq '.check_runs[] | [.name, .status, .conclusion // "none", .app.slug] | @tsv') || refuse 'GitHub did not answer'
@@ -96,6 +130,10 @@ while IFS=$'\t' read -r name status conclusion service; do
     bad=1
   fi
 done <<< "$runs"
+[ -n "$pulls" ] || refuse 'no pull request holds this commit, so its review threads cannot be read'
+for number in $pulls; do
+  unresolved "$number" || bad=1
+done
 [ "$seen" -ge "$wanted" ] || refuse "$seen checks for $wanted jobs"
 [ "$bad" = 0 ] || refuse 'see above'
 out_named=$(grep -c -v -e '^#' -e '^$' <<< "$left" || true)
@@ -107,3 +145,4 @@ if [ "$out_named" != 0 ] && grep -q '^virtax/' <<< "$changed"; then
   echo "record of the left-out tests, read it before you merge: $record"
 fi
 echo "merge-ok: $sha, $wanted jobs of the list ran, $seen checks seen, none failed"
+for number in $pulls; do echo "after the merge: bash tests/merge-ok.sh --after $number"; done
