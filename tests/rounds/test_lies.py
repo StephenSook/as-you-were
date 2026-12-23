@@ -20,8 +20,8 @@ class Liar:
     """Sits between the caller and a real guest, on both connections. `lie` gets each answer of the
     guest and returns the ones that the caller is to hear in its place."""
 
-    def __init__(self, target, lie):
-        self.guest = target.split(":")
+    def __init__(self, target, lie, pieces=False):
+        self.guest, self.pieces = target.split(":"), pieces
         self.lie, self.sockets = lie, []
         self.front = socket.create_server(("localhost", 0))
         self.target = f"localhost:{self.front.getsockname()[1]}"
@@ -39,16 +39,19 @@ class Liar:
                 self.sockets += [near, far, near2, far2]
                 for source, sink, name in ((far, near, "main"), (far2, near2, "reverse")):
                     threading.Thread(target=self.answers, args=(source, sink, name), daemon=True).start()
-                threading.Thread(target=self.copy, args=(near2.makefile("rb"), far2), daemon=True).start()
+                threading.Thread(target=self.copy, args=(near2.makefile("rb"), far2, self.pieces),
+                                 daemon=True).start()
                 self.copy(told, far)
         except OSError:
             pass
 
     @staticmethod
-    def copy(source, sink):
+    def copy(source, sink, pieces=False):
         try:
-            while data := source.read1(4096):
+            sink.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            while data := source.read1(5 if pieces else 4096):
                 sink.sendall(data)
+                time.sleep(0.05 if pieces else 0)
             sink.shutdown(socket.SHUT_WR)
         except OSError:
             pass
@@ -73,8 +76,8 @@ class Liar:
 def liar(service):
     made = []
 
-    def make(lie):
-        made.append(Liar(service(), lie))
+    def make(lie, **kind):
+        made.append(Liar(service(), lie, **kind))
         return made[-1].target
     yield make
     for one in made:
@@ -127,6 +130,13 @@ def test_a_guest_that_lies(liar, tmp_path, lie, verdict, reason):
     w.mark("boundary", {"case": "live"})
     result = w.check()
     assert (result["verdict"], result["reason"]) == (verdict, reason)
+
+
+def test_requests_that_come_in_pieces(liar, tmp_path):
+    """TCP may cut everything into pieces, and after a crash it does."""
+    w = Witness.open(liar(about("main", 3), pieces=True), tmp_path / "round", timeout=5)
+    w.mark("boundary", {"case": "live"})
+    assert w.check()["reason"] == "continuous"
 
 
 def deaf(connection):
