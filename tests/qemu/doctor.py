@@ -73,7 +73,7 @@ def virtual_processor(report, device="/dev/kvm"):
     if not os.access(device, os.R_OK | os.W_OK):
         me, what = pwd.getpwuid(os.getuid()).pw_name, os.stat(device)
         kvm_group = next((group for group in grp.getgrall() if group.gr_name == GROUP), None)
-        if not kvm_group or what.st_gid != kvm_group.gr_gid or what.st_mode & 0o060 != 0o060 or what.st_gid in os.getgroups():
+        if not kvm_group or what.st_gid != kvm_group.gr_gid or what.st_mode & 0o060 != 0o060 or what.st_gid in (os.getegid(), *os.getgroups()):
             report.lacks(f"{me} may not open {device}: its owner is {what.st_uid}, its group {what.st_gid}, its mode {what.st_mode & 0o777:o}."
                          f" On Ubuntu the group is {GROUP} and may read and write (660). Look at why it is not so here", by_hand=True)
         elif me in kvm_group.gr_mem:

@@ -69,21 +69,30 @@ class Doctor(unittest.TestCase):
         self.assertIn("KVM runs no virtual processor", report.missing[0])
         self.assertIsNone(report.repair())
 
-    def seen_by_a_stranger(self, group, mode, name="stranger"):
-        """What doctor says to a user without any right here about a device of this group and mode."""
+    def seen_by_a_stranger(self, group, mode, name="stranger", member=False):
+        """What doctor says to a user without any right here about a device of this group and mode. As a member the user is
+        in the group kvm, on paper and in this login, and an access list keeps that group out although the mode lets it in."""
         device = self.folder / "device"
         device.touch()
         shutil.chown(device, "root", group)
         device.chmod(mode)
+        rights = ["--clear-groups"]
+        if member:
+            subprocess.run(["setfacl", "-m", "g::---,m::rw", device], check=True)
+            self.assertEqual(device.stat().st_mode & 0o777, mode)
+            rights = ["--groups", str(device.stat().st_gid)]
         self.folder.chmod(0o755)
         for file in ("doctor.py", "kvm.py", "elsewhere.txt"):
             shutil.copy(HERE / file, self.folder)
         program = ("import sys, types; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import doctor\n"
                    "doctor.pwd.getpwuid = lambda uid: types.SimpleNamespace(pw_name=sys.argv[3])\n"
-                   "report = doctor.Report(); doctor.virtual_processor(report, sys.argv[2]); doctor.show(report)")
-        run = subprocess.run(["setpriv", "--reuid", "65534", "--regid", "65534", "--clear-groups", "python3", "-I", "-c", program,
-                              str(self.folder), str(device), name], capture_output=True, text=True)
-        self.assertIn("stranger may not open" if name == "stranger" else "may not open", run.stdout, run.stderr)
+                   "group = doctor.grp.getgrnam('kvm')\n"
+                   "if sys.argv[4]: doctor.grp.getgrall = lambda: [types.SimpleNamespace(gr_name='kvm', gr_gid=group.gr_gid, gr_mem=[sys.argv[3]])]\n"
+                   "report = doctor.Report(); doctor.virtual_processor(report, sys.argv[2]); doctor.show(report)\n"
+                   "if report.join: print('it would start itself again')")
+        run = subprocess.run(["setpriv", "--reuid", "65534", "--regid", "65534", *rights, "python3", "-I", "-c", program,
+                              str(self.folder), str(device), name, "yes" if member else ""], capture_output=True, text=True)
+        self.assertEqual(run.stderr, "")
         return run.stdout
 
     def test_the_group_kvm_is_offered(self):
@@ -94,6 +103,20 @@ class Doctor(unittest.TestCase):
             said = self.seen_by_a_stranger(group, mode)
             self.assertNotIn("sudo", said, f"{group} {mode:o}")
             self.assertNotIn("usermod", said, f"{group} {mode:o}")
+
+    def test_a_member_who_is_kept_out_all_the_same_is_told_so(self):
+        said = self.seen_by_a_stranger("kvm", 0o660, member=True)
+        self.assertNotIn("start itself again", said)
+        self.assertIn("may not open", said)
+
+    def test_it_starts_itself_again_only_once(self):
+        environment = {**os.environ, "AYW_JOINED": "1", "AYW_STATE": str(self.folder / "state"), "AYW_NET": NET}
+        program = ("import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import doctor, runpy\n"
+                   "report = doctor.Report(); report.join = True; doctor.look = lambda *_: report\n"
+                   "sys.argv = ['try']; runpy.run_path(sys.path[0] + '/try.py', run_name='__main__')")
+        run = subprocess.run(["python3", "-I", "-c", program, str(HERE)], env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("still does not open", run.stderr)
 
     def test_a_name_with_a_quote_stays_a_name(self):
         name = f"o'; touch {self.folder}/broken; '"

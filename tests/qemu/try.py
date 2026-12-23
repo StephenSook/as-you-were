@@ -253,6 +253,9 @@ def prepare(yes, memory):
             stop("the line ran, and this is still missing")
     if report.join:
         # The group was given after this login began. sg starts this once more as a member, so no new login is needed.
+        if "AYW_JOINED" in os.environ:
+            stop(f"started again as a member of the group {doctor.GROUP}, and /dev/kvm still does not open: log out and in, then try again")
+        os.environ["AYW_JOINED"] = "1"
         words = [sys.executable, "-I", str(HERE / "try.py"), *sys.argv[1:]]
         sys.stdout.flush()
         os.execvp("sg", ["sg", doctor.GROUP, "-c", shlex.join(words)])
