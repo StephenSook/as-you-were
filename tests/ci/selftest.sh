@@ -39,7 +39,7 @@ want() { # want <0|1> <text that must be in the output, or -> <name> <command...
   shift 3
   out=$("$@" 2>&1) || rc=$?
   ran=$((ran + 1))
-  if [ "$code" = 0 ] && [ "$rc" = 0 ]; then
+  if [ "$code" = 0 ] && [ "$rc" = 0 ] && { [ "$text" = - ] || grep -qF -- "$text" <<< "$out"; }; then
     echo "ok   $name"
   elif [ "$code" = 1 ] && [ "$rc" = 1 ] && grep -qF -- "$text" <<< "$out"; then
     echo "ok   $name"
@@ -217,8 +217,15 @@ papers_group() {
   git -C "$repo" config user.name T
   git -C "$repo" config user.email 1+t@users.noreply.github.com
   git -C "$repo" config core.autocrlf false
+  # Our own changes to virtax do not count here: the planted one stands on the folder as it was imported.
+  local start
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  start=$(grep -oE '^Import commit: `[0-9a-f]{40}`' "$repo/docs/VIRTAX-IMPORT.md" | grep -oE '[0-9a-f]{40}')
+  git -C "$repo" rm -rq virtax
+  git -C "$repo" checkout -q "$start" -- virtax
   printf 'x\n' >> "$repo/virtax/NOTICE"
-  git -C "$repo" commit -qam 'Planted change'
+  git -C "$repo" add -A virtax
+  git -C "$repo" commit -qm 'Planted change'
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
@@ -389,6 +396,7 @@ headers_base() { # a copy of headers.sh with a planted package in a folder of th
   : > "$h/package/usr/src/linux-headers-planted-1/Makefile"
   dpkg-deb --root-owner-group --build "$h/package" "$h/from/planted.deb" > /dev/null
   printf 'release planted-1\npackage planted.deb %s\n' "$(sha256sum "$h/from/planted.deb" | cut -d' ' -f1)" > "$h/kernel.txt"
+  cp "$here/fetch.sh" "$h/"
   sed "s|https://launchpad.net/ubuntu/+archive/primary/+files|file://$h/from|" "$here/headers.sh" > "$h/headers.sh"
   get=(env "AYW_KERNEL_CACHE=$h/cache" bash "$h/headers.sh")
   at=$h
@@ -425,7 +433,53 @@ headers_group() {
   want 0 - 'headers: and it is not left in the folder' test ! -e "$at/cache/planted.deb"
 }
 
+tools_group() { # a download from one of several places, without the network
+  local d="$work/from" sum port server
+  mkdir -p "$d"
+  echo 'the file' > "$d/right"
+  echo 'another file' > "$d/wrong"
+  sum=$(sha256sum "$d/right" | cut -d' ' -f1)
+  # shellcheck disable=SC2016 # the inner shell expands these
+  local any=(bash -c '. "$1"; shift; fetch_any "$@"' - "$here/fetch.sh" "$sum" "$d/got")
+  want 0 "not from file://$d/wrong" 'tools: a missing place and a wrong file are passed over' \
+    "${any[@]}" "file://$d/none" "file://$d/wrong" "file://$d/right"
+  want 0 - 'tools: and the file taken is the right one' cmp "$d/got" "$d/right"
+  rm "$d/got"
+  want 1 'FAILED' 'tools: a wrong file is refused' "${any[@]}" "file://$d/wrong"
+  want 0 - 'tools: and it is not left behind' test ! -e "$d/got"
+
+  # A server that sends its first bytes and then nothing: the download ends and the next place is asked.
+  python3 - "$work/port" <<'PY' &
+import socket, sys, time
+s = socket.socket()
+s.bind(('127.0.0.1', 0))
+s.listen()
+open(sys.argv[1], 'w').write(str(s.getsockname()[1]))
+held = []
+while True:
+    c, _ = s.accept()
+    c.recv(4096)
+    open(sys.argv[1] + '.asked', 'w').write('asked')
+    c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\nstart')
+    held.append(c)
+PY
+  server=$!
+  for _ in $(seq 1 100); do
+    [ -s "$work/port" ] && break
+    sleep 0.1
+  done
+  port=$(cat "$work/port")
+  want 0 "not from http://127.0.0.1:$port/file" 'tools: a stalled transfer is given up and the next place asked' \
+    env AYW_STALL_SECONDS=2 timeout 60 "${any[@]}" "http://127.0.0.1:$port/file" "file://$d/right"
+  want 0 - 'tools: and that place was really asked' test -s "$work/port.asked"
+  kill "$server"
+}
+
 case $group in
+  tools)
+    planned=6
+    tools_group
+    ;;
   headers)
     planned=7
     headers_group
