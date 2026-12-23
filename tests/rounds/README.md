@@ -262,6 +262,13 @@ The names that the caller can write besides those above: `guest_error` `oversize
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
 
+## Rounds of the memory alone
+
+`layers.sh` is a round of another kind. It has no caller and no connection, and no machine runs on. It
+makes ten machines that share layers, crashes the server, and compares a SHA-256 of each machine's
+whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
+judges here do not read them.
+
 ## Tests
 
 `stand.py` plays a server on Linux loopback. The guest's program, both connections and all files are

@@ -10,6 +10,7 @@ mod harm;
 mod machine;
 mod merges;
 mod steps;
+mod sums;
 mod ten;
 
 fn case() -> cases::Case {
@@ -49,4 +50,10 @@ fn before() {
 fn found() {
     let case = case();
     println!("\nvirtax-crash: {}: found {}", case.name, (case.found)());
+}
+
+#[test]
+#[ignore = "needs the host module loaded, and that nothing writes what it has"]
+fn sums() {
+    sums::print();
 }

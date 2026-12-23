@@ -87,3 +87,4 @@ The crash and the kept memory:
 - `worker/bin/src/work.rs`, `take`: a machine with the label `recovery=strict` is kept by a call of its own, started held and let run once it is protected (`worker/bin/src/work/protection.rs`). Without it such a machine runs unprotected on a full `/keep`.
 - `worker/bin/src/work.rs`, the work of each machine: asks its monitor at every look whether the machine is protected, and `worker/bin/src/waiting.rs`, `Source::Unprotected`, shows why not. Without it an unprotected machine looks like a protected one.
 - `worker/bin/src/work.rs`, `pass`: tells again what a machine shows for as long as it runs. The cluster forgets a machine's `waiting` text each time its phase changes.
+- `tests/rounds/layers.sh` makes its ten machines with `virtax/cli/src/machine.rs`: `create`, also with `--point`, `capture`, and `pause --wait`; and reads the disk of a point from `vx point get --json`. If one of them changes, the round ends as INCOMPLETE.
