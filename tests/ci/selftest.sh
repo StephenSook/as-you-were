@@ -139,7 +139,7 @@ base() { # a repository that stands for ours right after virtax came in
   printf '[workspace]\n' > "$v/Cargo.toml"
   printf 'version = 4\n' > "$v/Cargo.lock"
   printf 'pub fn a() {}\n' > "$v/worker/storage/src/a.rs"
-  printf '// SPDX-License-Identifier: GPL-2.0-only\nint a;\n' > "$v/worker/kernel/c/main.c"
+  printf '// SPDX-License-%s: GPL-2.0-only\nint a;\n' Identifier > "$v/worker/kernel/c/main.c"
   printf 'pub fn b() {}\n' > "$v/sdk/b.rs"
   git -C "$repo" add virtax LICENSE NOTICE REUSE.toml
   git -C "$repo" commit -qm 'Import'
