@@ -231,7 +231,8 @@ class Server:
     def there(self):
         """Which parts of it are made already: base, virtax, installed. And why that could not be seen, if so."""
         said = subprocess.run(["bash", str(SERVER), "there", "1"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        return {line.split()[0] for line in said.stdout.splitlines() if line}, said.stderr.strip()[-300:] if said.returncode else ""
+        why = said.stderr.strip()[-300:] or f"the look ended with {said.returncode} and without a word"
+        return {line.split()[0] for line in said.stdout.splitlines() if line}, why if said.returncode else ""
 
     def left(self):
         """What of it is on this computer now, for a person. What cannot be looked at counts as left."""
@@ -500,6 +501,10 @@ def prepare(yes, memory):
         print("\nroot is needed for the server's network cable, and for the line above if there is one. It is asked for once.")
         if subprocess.run(["sudo", "-v"]).returncode:
             sys.exit(2)
+        now = doctor.Report()
+        doctor.cable(now, asked=True)
+        if now.missing:
+            stop(now.missing[0])
     if report.missing:
         screen, last, times = Screen(), [""], Times(STATE / "times.json")
         screen.begin("running that line", times.said("repair"))
@@ -646,7 +651,7 @@ def main(words):
             yes, words = True, words[1:]
         elif words[0] == "--step":
             step, words = True, words[1:]
-        elif words[0] == "--mem" and len(words) > 1 and words[1].isdigit():
+        elif words[0] == "--mem" and len(words) > 1 and re.fullmatch("[1-9][0-9]*", words[1]):
             memory, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)

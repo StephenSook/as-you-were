@@ -196,6 +196,18 @@ class Doctor(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertRegex(run.stdout, "could not be looked at: .*planted")
 
+    def test_a_look_that_fails_without_a_word(self):
+        (self.folder / "bash").write_text(f"#!/bin/sh\n[ \"$2\" != there ] || exit 9\nexec {shutil.which('bash')} \"$@\"\n")
+        (self.folder / "bash").chmod(0o755)
+        run = subprocess.run([TRY, "doctor"], env={**os.environ, "PATH": f"{self.folder}:{os.environ['PATH']}", "AYW_STATE": str(self.folder / "state"),
+                                                   "AYW_NET": NET}, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout)
+        self.assertIn("could not be looked at: the look ended with 9 and without a word", run.stdout)
+
+    def test_no_memory_is_no_size(self):
+        run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((run.returncode, (self.folder / "state").exists()), (2, False), run.stdout)
+
     def test_a_network_device_that_does_not_open(self):
         for device in (self.folder / "none", self.folder):
             report = doctor.Report()
@@ -210,9 +222,58 @@ class Doctor(unittest.TestCase):
             status = self.folder / "status"
             status.write_text(f"Name:\tx\nCapPrm:\t{rights}\nCapEff:\t{rights}\n")
             report = doctor.Report()
-            doctor.network(report, "/dev/null", status)
+            doctor.cable(report, status)
             self.assertEqual(len(report.missing), missing, report.missing)
             self.assertIsNone(report.repair())
+
+    def as_a_stranger(self, sudo, *words, typed=None):
+        """./try as a user without any right, who has this sudo. jq is missing, so there is something to repair before the rest."""
+        self.folder.chmod(0o755)
+        checkout, tools, state = (self.folder / x for x in ("checkout", "tools", "state"))
+        shutil.copytree(HERE, checkout / "tests/qemu", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(TRY, checkout)
+        tools.mkdir()
+        for tool in {*doctor.TOOLS, "sh", "bash", "python3", "dirname", "uname", "cat", "env", "sha256sum", "touch"} - {"jq"}:
+            if shutil.which(tool):
+                (tools / tool).symlink_to(shutil.which(tool))
+        (tools / "sudo").write_text(f"#!/bin/sh\nhere={self.folder}/own\n{sudo}")
+        (tools / "apt-get").write_text(f"#!/bin/sh\ntouch {self.folder}/own/loaded\nexit 1\n")
+        for tool in ("sudo", "apt-get"):
+            (tools / tool).chmod(0o755)
+        for own in (self.folder / "own", state):
+            own.mkdir(mode=0o700)
+            shutil.chown(own, 65534, 65534)
+        pid, terminal = pty.fork()
+        if pid == 0:
+            os.chdir("/")
+            os.execvp("setpriv", ["setpriv", "--reuid", "65534", "--regid", "65534", "--clear-groups", "env", f"PATH={tools}", f"AYW_STATE={state}",
+                                  f"AYW_CACHE={state}", f"AYW_NET={NET}", str(checkout / "try"), *words])
+        said, answered = b"", not typed
+        while True:
+            try:
+                more = os.read(terminal, 4096)
+            except OSError:
+                break
+            if not more:
+                break
+            said += more
+            if not answered and b"[Y/n]" in said:
+                os.write(terminal, typed)
+                answered = True
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), said.decode(), (self.folder / "own/loaded").exists()
+
+    def test_what_root_may_do_is_seen_by_somebody_who_is_not_root(self):
+        # This sudo lets the program run as who it is, and that is a user without the right to put up a cable.
+        code, said, _ = self.as_a_stranger('[ "$1" != -n ] || shift\nexec "$@"\n', "doctor")
+        self.assertEqual(code, 2, said)
+        self.assertIn("root may not put up a network cable here", said)
+
+    def test_and_before_anything_is_loaded_when_sudo_wants_a_password(self):
+        sudo = 'case $1 in\n -v) touch $here/given ;;\n -n) [ -e $here/given ] || exit 1; shift; exec "$@" ;;\n *) exec "$@" ;;\nesac\n'
+        code, said, loaded = self.as_a_stranger(sudo, typed=b"y\n")
+        self.assertEqual((code, loaded), (2, False), said)
+        self.assertIn("not yet  whether root may put up a network cable", said)
+        self.assertIn("root may not put up a network cable here", said)
 
     def test_too_little_room(self):
         report = doctor.Report()
