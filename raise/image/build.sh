@@ -21,7 +21,7 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-[ -n "$first" ] && [ -n "$out" ] || usage
+if [ -z "$first" ] || [ -z "$out" ]; then usage; fi
 
 tree=$(mktemp -d)
 trap 'rm -r -- "$tree"' EXIT

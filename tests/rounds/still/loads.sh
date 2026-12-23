@@ -32,6 +32,20 @@ refused() { # refused <what> <the kernel's own word> <text of the reason> <comma
 bash server.sh module
 bash server.sh image raise-first
 
+echo '== an image that is not made'
+unmade() { # unmade <what> <text of the reason> <build.sh> <its words...>
+  local what=$1 reason=$2 out rc
+  shift 2
+  out=$(bash "$@" --first raise-first --out none.img 2>&1); rc=$?
+  check "$what" '1 yes no' "$((rc != 0)) $(grep -q "$reason" <<< "$out" && echo yes) $([ -e none.img ] && echo yes || echo no)"
+}
+mkdir other
+cp build.sh other/
+{ cat devices; echo 'nothing no_such_module'; } > other/devices
+unmade 'a device of machines whose module this kernel does not have' no_such_module other/build.sh --module virtax_host.ko
+LC_ALL=C sed s/vermagic=./vermagic=9/ virtax_host.ko > other/virtax_host.ko
+unmade 'our kernel module for another kernel' "is built for Linux 9.*, not for $release" build.sh --module other/virtax_host.ko
+
 echo '== a load that is as it has to be'
 good
 ./raise loaded > /dev/null
