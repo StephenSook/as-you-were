@@ -511,6 +511,73 @@ print("ended with", code, stopped)
         self.assertGreater(second[0] - first[0], 0.2)
 
 
+class Cards(unittest.TestCase):
+    """What a start makes in the network, tried in a network of its own that ends with the test. In the place of the disks is
+    an empty one, and virtax is not there: so the start breaks off after the network, and takes down again what it put up."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        for file in ("server.sh", "common.sh", "free.py", "alive.py"):
+            if (HERE / file).exists():
+                shutil.copy(HERE / file, self.folder)
+        (self.folder / "disk").write_text("empty")
+        (self.folder / "disk.sha256").write_text("none")
+        (self.folder / "image.sh").write_text(f"[ $1 = base ] && echo {self.folder}/disk\n")
+        self.server = f"AYW_STATE={self.folder}/state AYW_NET=251 bash {self.folder}/server.sh"
+
+    def alone(self, script):
+        """The lines run in a network that has nothing but a loopback. What they say, and their code."""
+        inside = f"mount -t sysfs none /sys\nip link set lo up\ncards() {{ ls /sys/class/net | grep -v '^lo$' | tr '\\n' ' '; }}\n{script}"
+        run = subprocess.run(["unshare", "--net", "--mount", "bash", "-c", inside], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        return run.stdout.strip(), run.stderr
+
+    def test_a_start_makes_both_and_takes_both_away(self):
+        said, errors = self.alone(f"""
+            (while :; do cards; echo; done > {self.folder}/seen) & seen=$!
+            {self.server} up 1 || echo it broke off
+            kill $seen; cards""")
+        self.assertEqual(said, "it broke off", errors)
+        self.assertIn("ayw251 ayw251-1", (self.folder / "seen").read_text(), errors)
+
+    def test_a_card_of_somebody_else_stays_whatever_its_name_is(self):
+        said, errors = self.alone(f"""
+            ip link add ayw-making type dummy; ip link set ayw-making alias theirs
+            {self.server} up 1 || true
+            {self.server} forget 1 || true
+            cards""")
+        self.assertEqual(said, "ayw-making", errors)
+
+    def test_a_start_that_was_killed_while_it_made_a_card(self):
+        # Before the mark is on it, and after that. The shim kills the script that called it.
+        for number, words in enumerate(("*alias*", "*name\\ ayw251", "*alias*ayw251-1", "*name\\ ayw251-1")):
+            shim = self.folder / f"shim{number}"
+            shim.mkdir()
+            (shim / "ip").write_text(f"#!/bin/bash\n[[ $* != {words} ]] || {{ kill -9 $PPID; exit; }}\nexec {shutil.which('ip')} \"$@\"\n")
+            (shim / "ip").chmod(0o755)
+            look = ("import importlib, sys; sys.path.insert(0, sys.argv[1])\n"
+                    "print('left:', '; '.join(importlib.import_module('try').Server(251).left()))")
+            said, errors = self.alone(f"""
+                PATH={shim}:$PATH {self.server} up 1
+                echo "code $?"
+                AYW_STATE={self.folder}/state AYW_RANGE=192.168 python3 -I -B -c "{look}" {HERE}
+                {self.server} forget 1; echo "forget $?"
+                cards""")
+            lines = said.splitlines()
+            self.assertEqual(lines[0], "code 137", said + errors)
+            self.assertRegex(lines[1], "left: .*its network card ayw-[0-9a-f]{10}, half made", words)
+            self.assertEqual(lines[2:], ["forget 0"], f"{words}: something is left\n{errors}")
+
+    def test_a_half_made_card_with_a_strange_mark_stays(self):
+        said, errors = self.alone(f"""
+            mkdir -m 700 -p {self.folder}/state/ayw251-1
+            echo ayw-0123456789 > {self.folder}/state/ayw251-1/half-made
+            ip link add ayw-0123456789 type dummy; ip link set ayw-0123456789 alias theirs
+            {self.server} forget 1; echo "forget $?"
+            cards; ls -d {self.folder}/state/ayw251-1""")
+        self.assertEqual(said.splitlines(), ["forget 1", f"ayw-0123456789 {self.folder}/state/ayw251-1"], errors)
+
+
 class Forget(unittest.TestCase):
     """Which servers it takes away, with folders in the place of servers."""
 

@@ -231,6 +231,9 @@ class Server:
         """What of it is on this computer now, for a person."""
         bridge, ours = f"{BRIDGE}{self.network}", str(self.folder / "qemu.pid").encode()
         found = [f"its cable {self.name}"] if alias(self.name) == f"{MARK} {self.folder}" else []
+        half = self.folder / "half-made"  # see card in server.sh
+        if half.exists() and alias(half.read_text().strip()) is not None:
+            found.append(f"its network card {half.read_text().strip()}, half made")
         # With the cable of another server on it, the bridge is that one's too.
         if alias(bridge) == MARK and set(os.listdir(f"/sys/class/net/{bridge}/brif")) <= {self.name}:
             found.append(f"its bridge {bridge}")

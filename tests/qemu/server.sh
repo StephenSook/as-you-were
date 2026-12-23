@@ -188,23 +188,45 @@ room() { # Nobody else here has these addresses. Or a bridge of ours cuts this c
     die "the addresses $range.$net.0/24 are not free on this computer (${who:-it cannot say why}): take another AYW_NET"
 }
 
-card() { # card <name> <our mark> <words for ip...>: a network card that gets its name last, when our mark is on it already
-  [ ! -e /sys/class/net/ayw-making ] || admin ip link delete ayw-making # left by a start that broke off right here
-  admin ip "${@:3}"
-  admin ip link set ayw-making alias "$2"
-  admin ip link set ayw-making name "$1"
+card() { # card <name> <our mark> bridge|cable: a network card that gets its name last, when our mark is on it already
+  local new
+  half_made
+  # Until then it has a name drawn by chance, which was written down before the card is there: so it is known also without a mark.
+  new=ayw-$(od -An -N5 -tx1 /dev/urandom | tr -d ' \n')
+  [ ! -e "/sys/class/net/$new" ] || die "there is a network card $new already, and we did not make it: start again"
+  echo "$new" > "$dir/half-made"
+  case $3 in
+    bridge) admin ip link add "$new" type bridge ;;
+    cable) admin ip tuntap add dev "$new" mode tap user "$(id -un)" ;;
+  esac
+  admin ip link set "$new" alias "$2"
+  admin ip link set "$new" name "$1"
+  rm -- "$dir/half-made"
+}
+
+half_made() { # takes away the card that a start left behind which broke off between the lines of card
+  local new
+  [ -f "$dir/half-made" ] || return 0
+  new=$(cat "$dir/half-made")
+  if [[ $new =~ ^ayw-[0-9a-f]{10}$ ]] && [ -e "/sys/class/net/$new" ]; then
+    case $(made_by "$new") in
+      '' | "$mark" | "$mark $dir") admin ip link delete "$new" ;;
+      *) die "the network card $new has a mark that is not ours: look at it. Nothing was changed" ;;
+    esac
+  fi
+  rm -- "$dir/half-made"
 }
 
 network() { # the bridge and this server's cable, in the network that we stand in
   cables
   room
   if [ ! -e "/sys/class/net/$bridge" ]; then
-    card "$bridge" "$mark" link add ayw-making type bridge
+    card "$bridge" "$mark" bridge
   fi
   admin ip address replace "$range.$net.1/24" dev "$bridge"
   admin ip link set "$bridge" up
   if [ ! -e "/sys/class/net/$name" ]; then
-    card "$name" "$mark $dir" tuntap add dev ayw-making mode tap user "$(id -un)"
+    card "$name" "$mark $dir" cable
   elif [ "$(made_by "$name")" != "$mark $dir" ]; then
     die "the cable $name belongs to somebody else ($(made_by "$name")): take another number or another AYW_NET"
   fi
@@ -216,6 +238,7 @@ network() { # the bridge and this server's cable, in the network that we stand i
 
 unplug() { # the cable, and the bridge after the last one: only what has our mark on it
   cables
+  half_made
   if [ "$(made_by "$name")" = "$mark $dir" ]; then
     admin ip link delete "$name"
   fi
