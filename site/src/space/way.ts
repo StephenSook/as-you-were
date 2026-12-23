@@ -9,8 +9,8 @@ import { comeback } from '../stage/render.ts'
 export type Way = {
   // For each step: where its statement begins, where its first and its last rule lie, and where its last word ends.
   steps: { el: HTMLElement; top: number; rule: number; last: number; end: number }[]
-  // The statements and the items, each with its place.
-  parts: { el: HTMLElement; top: number }[]
+  // The statements, the items and the closing line, each with its place.
+  parts: { el: HTMLElement; top: number; end: number }[]
   end: number
   // The time of the run at a place of the ground.
   timeAt(y: number): number
@@ -96,7 +96,10 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
     })
     before = knots.at(-1)!.t
     free = end + (quiet(before) ? QUIET * innerHeight : GAP)
-    for (const part of [words, ...items]) parts.push({ el: part, top: top + part.offsetTop * stretch })
+    for (const part of [words, ...items]) {
+      const begins = top + part.offsetTop * stretch
+      parts.push({ el: part, top: begins, end: begins + part.offsetHeight * stretch })
+    }
     return { el, top, rule, last: knots.at(-1)!.y, end }
   })
 
@@ -106,7 +109,7 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const closing = close.offsetHeight * long(close)
   const end = Math.max(free + closing, Math.min(last.y + AFTER * innerHeight, last.y + (done - last.t) * PX_PER_MS))
   close.style.top = px(end - closing)
-  parts.push({ el: close, top: end - closing })
+  parts.push({ el: close, top: end - closing, end })
   // The count has come to its end when the closing line is read, not at the last pixel under it.
   if (done > last.t) knots.push({ t: done, y: end - closing })
 

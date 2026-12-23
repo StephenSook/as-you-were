@@ -1,5 +1,6 @@
 // What the page gives to someone who does not see it.
-import { aroundPause, expect, shown, test } from './serve.ts'
+import type { Page } from '@playwright/test'
+import { aroundPause, expect, shown, still, test } from './serve.ts'
 
 test('a screen reader gets the count before and after the crash once, and not the running number', async ({ page, browser, baseURL, run }) => {
   const { before, after } = aroundPause(run('sample'))
@@ -15,4 +16,74 @@ test('a screen reader gets the count before and after the crash once, and not th
     expect(heard).not.toContain((await view.locator('.count').textContent())!.trim() + '\n')
   }
   await plain.close()
+})
+
+// The lowest of the wide screens, a tablet and the smallest phone: there the lanes have the least room.
+const screens = [[1280, 720], [768, 1024], [360, 740]] as const
+
+// Where the focus is: its name, whether it shows, and whether the reader can see the thing itself.
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    if (el === document.body) return null
+    const box = el.getBoundingClientRect()
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
+    const over = document.elementFromPoint(x, y)
+    const ring = getComputedStyle(el)
+    return {
+      name: el.getAttribute('href') ?? el.className,
+      ring: ring.outlineStyle !== 'none' && parseFloat(ring.outlineWidth) >= 2,
+      seen: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && !!over && (el.contains(over) || over.contains(el)),
+    }
+  })
+
+for (const [width, height] of screens)
+  test(`at ${width} x ${height} everything can be reached and used with the keyboard alone`, async ({ page, run }) => {
+    test.slow()
+    const events = run('sample').events.length
+    const steps = new Set(run('sample').events.map((e) => e.step)).size
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+    const stops: string[] = []
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab')
+      await still(page)
+      const at = await focused(page)
+      if (!at) break
+      expect.soft(at, `stop ${i + 1}`).toMatchObject({ ring: true, seen: true })
+      stops.push(at.name)
+      // The button plays the run, and the arrow leads down to the road. Until then the road is not there for the focus.
+      if (at.name === 'crash' || at.name === '#run') await page.keyboard.press('Enter')
+      if (at.name === 'crash') await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+      if (at.name === '#run') await still(page)
+    }
+    expect(stops[0]).toBe('crash')
+    expect(stops.filter((name) => name.includes('/blob/'))).toHaveLength(events)
+    expect(stops.filter((name) => name.startsWith('#at-'))).toHaveLength(steps)
+    expect(stops).toContain('evidence/')
+  })
+
+test('a press on a link of the road does not drive the page away under the pointer', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+  await page.evaluate(() => window.scrollTo(0, 1.35 * innerHeight))
+  await still(page)
+  const pressed = await page.evaluate(() => {
+    ;(window as { clicked?: string }).clicked = ''
+    document.addEventListener('click', (click) => {
+      click.preventDefault()
+      ;(window as { clicked?: string }).clicked = (click.target as Element).closest('a')?.href ?? 'no link'
+    })
+    const seen = [...document.querySelectorAll<HTMLAnchorElement>('.road .events a')].map((link) => ({ link, box: link.getBoundingClientRect() }))
+      .find(({ link, box }) => box.top > innerHeight / 2 && box.bottom < innerHeight && link.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)))
+    return seen && { href: seen.link.href, x: seen.box.left + seen.box.width / 2, y: seen.box.top + seen.box.height / 2, place: scrollY }
+  })
+  expect(pressed, 'a link must be in sight').toBeTruthy()
+  // A hand holds the button for about a tenth of a second.
+  await page.mouse.move(pressed!.x, pressed!.y)
+  await page.mouse.down()
+  await page.waitForTimeout(120)
+  await page.mouse.up()
+  expect(await page.evaluate(() => [(window as { clicked?: string }).clicked, scrollY])).toEqual([pressed!.href, pressed!.place])
 })

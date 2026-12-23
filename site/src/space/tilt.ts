@@ -276,12 +276,20 @@ export function space(run: Run, scene: Scene): void {
     history.replaceState(null, '', link!.hash)
     go(place(i), 900)
   })
+  // A pointer focuses too when it is pressed, and must not lose the link that it is on.
+  const byKey = (focus: FocusEvent): boolean => (focus.target as Element).matches(':focus-visible')
   road.addEventListener('focusin', (focus) => {
-    const i = steps.findIndex((step) => step.contains(focus.target as Node))
-    if (i >= 0) go(place(i), 500)
+    if (!byKey(focus)) return
+    const link = focus.target as Node
+    const part = way.parts.find(({ el }) => el.contains(link))
+    if (!part) return
+    // The step is driven to its place, and farther when the link lies below what can be seen there.
+    const i = steps.findIndex((step) => step.contains(link))
+    const seen = scrollFor(part.end + 36 - eye - line)
+    go(i < 0 ? seen : Math.max(place(i), seen), 500)
   })
-  stage.addEventListener('focusin', () => {
-    if (window.scrollY > 0) go(0, 500)
+  stage.addEventListener('focusin', (focus) => {
+    if (byKey(focus) && window.scrollY > 0) go(0, 500)
   })
 
   // The room turns a little with the pointer. From the press to the end of the run the camera is still.
