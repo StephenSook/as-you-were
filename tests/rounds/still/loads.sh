@@ -185,6 +185,11 @@ refused 'a card that nothing knows' 1 '1234:11e8' ./raise loaded
 calm
 ./raise loaded > /dev/null
 check 'and without it' 0 $?
+insmod plant/channel.ko
+refused 'somebody who uses old-style DMA' 1 'old-style DMA is in use (channel 1: planted)' ./raise loaded
+refused 'and nothing is loaded then' 0 'old-style DMA is in use' "${arm[@]}"
+rmmod channel
+good
 modprobe i6300esb
 refused 'a watchdog' 1 'the watchdog of i6300esb came only after' ./raise loaded
 good

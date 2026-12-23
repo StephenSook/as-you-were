@@ -10,36 +10,11 @@ use std::path::{Path, PathBuf};
 
 pub const PCI: &str = "/sys/bus/pci/devices";
 
-/// Drivers whose cards write only where their driver told them to: into memory of the dead Linux, or into pages that
-/// a program or a machine was waiting for.
-const KNOWN: [&str; 22] = [
-    "ahci",
-    "amdgpu",
-    "ast",
-    "bnxt_en",
-    "ccp",
-    "e1000e",
-    "ehci-pci",
-    "i40e",
-    "ice",
-    "igb",
-    "igc",
-    "ixgbe",
-    "megaraid_sas",
-    "mgag200",
-    "mlx5_core",
-    "mpt3sas",
-    "nvme",
-    "ohci-pci",
-    "tg3",
-    "uhci_hcd",
-    "virtio-pci",
-    "xhci_hcd",
-];
-
 /// Drivers that are part of the second Linux' kernel and have their card before the first program runs. Each of them
 /// ends whatever the card was asked for before, so its card keeps the bus: the driver would not take it a second time.
-/// Where Linux 7.0 does it stands beside the name. A driver that is not here proves nothing about the old orders.
+/// Where Linux 7.0 does it stands beside the name. A driver that is not here proves nothing about the old orders. One
+/// that is a module has no card yet at that moment, so its card is only taken off the bus. All of these are built into
+/// Ubuntu's 7.0.0-56-generic.
 const RESETS: [&str; 5] = [
     "ehci-pci",   // drivers/usb/host/ehci-hcd.c:698 and 704, ehci_setup: halt and reset
     "ohci-pci",   // drivers/usb/host/ohci-hcd.c:601, ohci_run: reset
@@ -62,8 +37,10 @@ pub struct Card {
     /// Maker and kind, for example 8086:159b.
     pub id: String,
     pub driver: Option<String>,
-    /// Other computers may write into this one's memory through it.
-    pub remote: bool,
+    /// That driver is part of the kernel and no module.
+    built_in: bool,
+    /// Who says where it writes, when that is not its driver.
+    others: Option<&'static str>,
     /// Its writes go through the tables of an IOMMU, so they land only where Linux let it write.
     pub held: bool,
     folder: PathBuf,
@@ -73,14 +50,15 @@ impl Card {
     /// Why nobody can say where this card writes.
     pub fn unknown(&self) -> Option<String> {
         let Card { at, id, .. } = self;
-        match &self.driver {
+        match (self.others, self.driver.as_deref()) {
             // The tables do not help here: what they allow is just what is not known.
-            _ if self.remote => Some(format!("card {at} ({id}) lets other computers write into this one's memory")),
-            None => Some(format!("card {at} ({id}) may write into memory and has no driver")),
-            Some(driver) if !KNOWN.contains(&driver.as_str()) => {
-                Some(format!("card {at} ({id}) may write into memory, and where {driver} lets it write is not known"))
-            }
-            Some(_) => None,
+            (Some(others), _) => Some(format!("card {at} ({id}) writes where {others} says")),
+            (None, None) => Some(format!("card {at} ({id}) may write into memory and has no driver")),
+            // Better said now than after the crash.
+            (None, Some(driver)) if self.built_in && !RESETS.contains(&driver) => Some(format!(
+                "card {at} ({id}) has {driver}, a part of the kernel, and nothing says that this resets it"
+            )),
+            (None, Some(_)) => None,
         }
     }
 
@@ -156,10 +134,12 @@ fn all(pci: &Path) -> Result<Vec<Card>, String> {
             .ok()
             .and_then(|to| Some(to.file_name()?.to_string_lossy().into_owned()));
         let group = fs::read_to_string(folder.join("iommu_group/type"));
+        let others = [("infiniband", "another computer"), ("vfio-dev", "a program"), ("uio", "a program")];
         let card = Card {
             at: folder.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             id: format!("{:04x}:{:04x}", hex("vendor")?, hex("device")?),
-            remote: folder.join("infiniband").exists(),
+            others: others.iter().find(|(kind, _)| folder.join(kind).exists()).map(|(_, who)| *who),
+            built_in: driver.is_some() && !folder.join("driver/module/initstate").exists(),
             // The computer below writes for a virtio card, usually past these tables.
             held: group.is_ok_and(|kind| kind.starts_with("DMA")) && driver.as_deref() != Some("virtio-pci"),
             driver,
@@ -218,7 +198,7 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
         let reach = was.map_or("the loader did not see it", |(.., reach)| reach);
         let driver = card.driver.as_deref();
         if let Some(driver) = driver.filter(|driver| RESETS.contains(driver)) {
-            done.said.push(format!("{at} reset by {driver}, {reach}"));
+            done.said.push(format!("{at} reset by {driver}, a part of this kernel, {reach}"));
             continue;
         }
         if let Some(driver) = driver {
@@ -276,8 +256,8 @@ mod tests {
         fn new() -> Bus {
             static NEXT: AtomicU32 = AtomicU32::new(0);
             let name = format!("raise-bus-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-            let path = std::env::temp_dir().join(name);
-            fs::create_dir(&path).expect("a new folder");
+            let path = std::env::temp_dir().join(name).join("devices");
+            fs::create_dir_all(&path).expect("a new folder");
             Bus(path)
         }
 
@@ -291,7 +271,12 @@ mod tests {
             config[4] = command;
             fs::write(folder.join("config"), config).expect("config");
             if let Some(driver) = driver {
-                symlink(format!("../../../bus/pci/drivers/{driver}"), folder.join("driver")).expect("driver");
+                let from = self.0.with_file_name("drivers").join(driver);
+                fs::create_dir_all(from.join("module")).expect("a driver");
+                if !RESETS.contains(&driver) && driver != "ata_piix" {
+                    fs::write(from.join("module/initstate"), "live\n").expect("a module");
+                }
+                symlink(&from, folder.join("driver")).expect("driver");
             }
             folder
         }
@@ -299,7 +284,7 @@ mod tests {
 
     impl Drop for Bus {
         fn drop(&mut self) {
-            drop(fs::remove_dir_all(&self.0));
+            drop(self.0.parent().map(fs::remove_dir_all));
         }
     }
 
@@ -358,14 +343,25 @@ mod tests {
     #[test]
     fn nobody_knows_where_these_write() {
         let bus = Bus::new();
-        bus.card("0000:01:00.0", "0x020000", Some("vfio-pci"), 6);
+        fs::create_dir(bus.card("0000:01:00.0", "0x020000", Some("vfio-pci"), 6).join("vfio-dev")).expect("vfio");
         bus.card("0000:02:00.0", "0x020000", None, 6);
         fs::create_dir(bus.card("0000:03:00.0", "0x020000", Some("mlx5_core"), 6).join("infiniband")).expect("rdma");
+        fs::create_dir(bus.card("0000:04:00.0", "0x020000", Some("igb_uio"), 6).join("uio")).expect("uio");
+        bus.card("0000:05:00.0", "0x010180", Some("ata_piix"), 6);
+        // These two are as they have to be.
+        bus.card("0000:06:00.0", "0x020000", Some("r8169"), 6);
+        bus.card("0000:07:00.0", "0x0c0330", Some("xhci_hcd"), 6);
         let why: Vec<_> = writers(&bus.0).expect("a list").iter().filter_map(Card::unknown).collect();
-        assert_eq!(why.len(), 3, "{why:?}");
-        assert!(why[0].contains("where vfio-pci lets it write is not known"));
-        assert!(why[1].contains("has no driver"));
-        assert!(why[2].contains("other computers"));
+        assert_eq!(
+            why,
+            [
+                "card 0000:01:00.0 (8086:159b) writes where a program says",
+                "card 0000:02:00.0 (8086:159b) may write into memory and has no driver",
+                "card 0000:03:00.0 (8086:159b) writes where another computer says",
+                "card 0000:04:00.0 (8086:159b) writes where a program says",
+                "card 0000:05:00.0 (8086:159b) has ata_piix, a part of the kernel, and nothing says that this resets it",
+            ]
+        );
     }
 
     #[test]
@@ -381,7 +377,7 @@ mod tests {
             done.said,
             [
                 "0000:03:00.0 off the bus, until then the dead Linux' IOMMU tables held it",
-                "0000:04:00.0 reset by virtio-pci, until then it could write anywhere",
+                "0000:04:00.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere",
                 "0000:05:00.0 is off already, until then it could write anywhere"
             ]
         );
@@ -400,11 +396,12 @@ mod tests {
             done.reasons,
             ["card 0000:00:1f.2 (8086:159b) has ata_piix already, and nothing says that this resets it"]
         );
-        assert_eq!(done.said[0], "0000:00:1d.0 reset by xhci_hcd, until then the dead Linux' IOMMU tables held it");
+        assert_eq!(
+            done.said[0],
+            "0000:00:1d.0 reset by xhci_hcd, a part of this kernel, until then the dead Linux' IOMMU tables held it"
+        );
         // It is taken off the bus all the same.
         assert_eq!(fs::read(disk.join("config")).expect("config")[4], 3);
-        // Whoever is trusted there is also one whose card the loader knows.
-        assert_eq!(RESETS.iter().find(|driver| !KNOWN.contains(driver)), None);
     }
 
     #[test]

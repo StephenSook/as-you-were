@@ -1,6 +1,7 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
 use std::fs;
+use std::io;
 use std::process::Command;
 
 use crate::release::{self, Release};
@@ -11,6 +12,9 @@ const CHECKS: [&str; 3] = ["/usr/lib/raise/apic.sh", "/usr/lib/raise/dumps.sh", 
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
 const ENCRYPTED: &str = "/sys/module/kvm_amd/parameters/sev";
+/// The channels of old-style DMA that somebody uses, a line each. The kernel itself has the one that joins the two chips.
+const CHANNELS: &str = "/proc/dma";
+const JOINS: &str = "4: cascade";
 
 /// How many bytes the kernel has set aside for the second Linux, and how many MiB the installer asked for.
 const PLACE: &str = "/sys/kernel/kexec_crash_size";
@@ -45,6 +49,12 @@ pub fn reasons() -> Vec<String> {
             reasons.extend(release::running(release.as_ref()));
         }
         Err(error) => reasons.push(error),
+    }
+    match fs::read_to_string(CHANNELS) {
+        Ok(channels) => reasons.extend(old_style(&channels)),
+        // This kernel has no such DMA.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => reasons.push(format!("{CHANNELS}: {error}")),
     }
     // Only kvm_amd has it, so a server without the file is fine.
     if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
@@ -93,6 +103,13 @@ fn too_small(place: &str, areas: &str) -> Option<String> {
         Some(asked) => Some(format!("the second Linux has a place of {has} MiB, and {asked} MiB were asked for")),
         None => Some(format!("{AREAS} does not say how large the place of the second Linux has to be")),
     }
+}
+
+/// Such a card is behind a bridge that stays on, and writes without having the bus itself.
+fn old_style(channels: &str) -> Vec<String> {
+    let used = channels.lines().map(str::trim).filter(|line| *line != JOINS);
+    used.map(|line| format!("old-style DMA is in use (channel {line}), and after a crash nobody could stop it"))
+        .collect()
 }
 
 fn kept(mounts: &str) -> bool {
@@ -146,6 +163,16 @@ mod tests {
         assert!(with("", "1", "1")[0].contains("panic_on_oops"));
         assert!(with("1", "1", "0")[0].contains("hardlockup_panic"));
         assert_eq!(with("0", "1", "0").len(), 2);
+    }
+
+    #[test]
+    fn a_channel_of_old_style_dma_is_a_reason() {
+        assert_eq!(old_style(" 4: cascade\n"), [""; 0]);
+        assert_eq!(
+            old_style(" 1: planted\n 4: cascade\n"),
+            ["old-style DMA is in use (channel 1: planted), and after a crash nobody could stop it"]
+        );
+        assert_eq!(old_style(" 4: floppy\n").len(), 1);
     }
 
     #[test]
