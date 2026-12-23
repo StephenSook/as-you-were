@@ -97,9 +97,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
   server down "$n"
-  # nousershstk: on some computers every program of a virtual one now and then gets a fault of a shadow stack that it
-  # does not use, and dies. It happens without any code of ours.
-  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --append nousershstk --qemu "$more"
+  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c install server.sh loads.sh virtax_host.ko plant/plant.ko raise raise-first.img first-go-on-anyway.img \
     first-leave-cards.img | on 'mkdir -p /root/still && tar -x -C /root/still'
