@@ -1,0 +1,11 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "run_id": "sample",
+  "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+  "date_utc": "2026-12-23T00:00:00Z",
+  "servers": 3,
+  "real": false,
+  "virtax": true,
+  "clock": "caller"
+}

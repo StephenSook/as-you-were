@@ -1,0 +1,5 @@
+{"sample":true,"t_ms":3003,"server":1,"step":"panic","count":null,"text":"Kernel panic - not syncing: sysrq triggered crash","file":"console-1.log","line":2,"kind":"planted crash"}
+{"sample":true,"t_ms":3612,"server":1,"step":"second_linux","count":null,"text":"Linux version 7.0.0 (second kernel)","file":"console-1.log","line":3,"kind":"recorded"}
+{"sample":true,"t_ms":4100,"server":1,"step":"machine_runs","count":1626,"text":"machine m-1 runs where it was","file":"console-1.log","line":4,"kind":"recorded"}
+{"sample":true,"t_ms":4380,"server":1,"step":"full_server","count":null,"text":"all processors and all memory are back","file":"console-1.log","line":5,"kind":"recorded"}
+{"sample":true,"t_ms":6900,"server":1,"step":"protected","count":null,"text":"next second kernel loaded","file":"console-1.log","line":6,"kind":"recorded"}
