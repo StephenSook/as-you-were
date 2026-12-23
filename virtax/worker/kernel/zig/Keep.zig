@@ -1,6 +1,7 @@
 const abi = @import("abi.zig");
 const kernel = @import("kernel.zig");
 const names = @import("names.zig");
+const merge = @import("merge.zig");
 const tables = @import("tables.zig");
 const Layer = @import("Layer.zig");
 const Memory = @import("Memory.zig");
@@ -52,14 +53,18 @@ const Finding = struct {
             const entry = tables.readLayer(number, &damaged);
             if (damaged) table.wipe(table.layers, number);
             const found = entry orelse continue;
-            if (kernel.keep.lost(number)) continue;
             if (!table.again(table.layers, number)) return error.OutOfMemory;
+            if (kernel.keep.lost(number)) {
+                table.put(table.layers, number);
+                continue;
+            }
             const is: abi.Is = if (found.provided != 0) .provided else if (found.slot.state == .tied) .own else .shared;
             const layer = Layer.make(found.name, is, @fromBackingInt(@intCast(found.origin)), found.pages, number) orelse {
                 table.put(table.layers, number);
                 return error.OutOfMemory;
             };
             if (found.whole != 0) layer.markWhole();
+            if (found.slot.state == .hidden) layer.delist();
             finding.layers[number] = layer;
         }
     }
@@ -77,6 +82,30 @@ const Finding = struct {
             _ = layer.keep(index, page) catch return error.OutOfMemory;
             finding.pages += 1;
             if (finding.pages % 4096 == 0) kernel.page.resched();
+        }
+    }
+
+    /// A merged layer has the pages of its own number and then those of its
+    /// parts, the highest first. One that has a part no more is not made.
+    fn makeUnions(finding: *Finding) error{OutOfMemory}!void {
+        for (1..tables.most_layers) |at| {
+            const number: u32 = @intCast(at);
+            const layer = finding.layers[number] orelse continue;
+            var damaged = false;
+            const entry = tables.readLayer(number, &damaged) orelse continue;
+            if (entry.parts == 0) continue;
+            var index: u64 = 0;
+            layer.noted = kernel.store.next(layer.store, &index);
+            layer.parts = kernel.heap.many(u32, tables.most_parts) orelse return error.OutOfMemory;
+            for (entry.part[0..entry.parts]) |of| {
+                const part = (if (of < tables.most_layers) finding.layers[of] else null) orelse {
+                    finding.layers[number] = null;
+                    layer.unlistLater();
+                    break;
+                };
+                layer.addPart(of) catch break;
+                merge.gather(layer, part) catch return error.OutOfMemory;
+            }
         }
     }
 
@@ -130,12 +159,17 @@ const Finding = struct {
         return region;
     }
 
-    /// A machine's own layer whose region is not there, or a merged one that
-    /// was being made: neither is anyone's.
+    /// A machine's own layer whose region is not there, a merged one that was
+    /// being made, and those that only merged layers had pages of.
     fn dropLoose(finding: *Finding) void {
         for (finding.layers[0..tables.most_layers]) |found| {
             const layer = found orelse continue;
-            if (layer.is == .own and layer.under == 0) layer.unlistLater();
+            if (!layer.isListed()) {
+                // Its pages are the merged layers' now.
+                layer.putLater();
+            } else if (layer.is == .own and layer.under == 0) {
+                layer.unlistLater();
+            }
         }
     }
 };
@@ -150,6 +184,7 @@ export fn virtax_keep_find(layers: *u32, regions: *u32, pages: *u64, refused: *u
     const found = found: {
         finding.makeLayers() catch break :found false;
         finding.takePages() catch break :found false;
+        finding.makeUnions() catch break :found false;
         finding.makeRegions() catch break :found false;
         finding.dropLoose();
         break :found true;

@@ -16,6 +16,9 @@ is: abi.Is,
 origin: Origin,
 /// What it is called in its pages' notes in the kept region, 0 without one.
 number: u32,
+/// Whether pages have that number in their notes: not of a layer that others
+/// were merged into, whose pages keep the notes they had.
+noted: bool,
 /// Of a layer that others were merged into: the numbers its pages have in
 /// their notes beside its own, the highest layer first (c/keep.h). It holds each.
 parts: ?[*]u32,
@@ -67,6 +70,7 @@ pub fn make(name: abi.Name, is: abi.Is, origin: Origin, pages: u64, number: u32)
         .is = is,
         .origin = origin,
         .number = number,
+        .noted = true,
         .parts = null,
         .parts_count = 0,
         .store = kernel.store.new(number) orelse {
@@ -87,6 +91,35 @@ pub fn make(name: abi.Name, is: abi.Is, origin: Origin, pages: u64, number: u32)
     };
     all = layer;
     return layer;
+}
+
+/// Makes the layer one that `inputs`, the lowest first, are merged into: what
+/// their pages have in their notes, its own will have.
+pub fn takeParts(layer: *Layer, inputs: []const *Layer) error{ OutOfMemory, TooMany }!void {
+    if (layer.number == 0) return;
+    layer.noted = false;
+    layer.parts = kernel.heap.many(u32, tables.most_parts) orelse return error.OutOfMemory;
+    var at = inputs.len;
+    while (at > 0) {
+        at -= 1;
+        const input = inputs[at];
+        if (input.noted) try layer.addPart(input.number);
+        if (input.parts) |parts| {
+            for (parts[0..input.parts_count]) |part| try layer.addPart(part);
+        }
+    }
+}
+
+/// Adds the number below those the layer has, unless it has it, and holds it.
+pub fn addPart(layer: *Layer, part: u32) error{TooMany}!void {
+    const parts = layer.parts.?;
+    for (parts[0..layer.parts_count]) |has| {
+        if (has == part) return;
+    }
+    if (layer.parts_count == tables.most_parts) return error.TooMany;
+    table.hold(table.layers, part);
+    parts[layer.parts_count] = part;
+    layer.parts_count += 1;
 }
 
 pub fn hold(layer: *Layer) void {
@@ -127,6 +160,12 @@ pub fn unlistLater(layer: *Layer) void {
     @atomicStore(bool, &layer.listed, false, .release);
     Away.unlisted(layer);
     layer.putLater();
+}
+
+/// Takes a layer that was forgotten before a crash off the list again.
+pub fn delist(layer: *Layer) void {
+    list.unlink(Layer, "next", &all, layer);
+    layer.listed = false;
 }
 
 /// Drops a reference to `layer` under the module's lock: the last one

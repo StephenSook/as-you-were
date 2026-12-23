@@ -132,6 +132,7 @@ fn mergeLayers(argument: *abi.Merge) c_int {
     merge.region(region, at, argument.count, argument.as) catch |failure| return switch (failure) {
         error.OutOfMemory => -E.NOMEM,
         error.Unreadable => -E.IO,
+        error.TooMany => -E.NOSPC,
     };
     region.describe(&argument.region);
     return done(argument);
