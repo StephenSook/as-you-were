@@ -1,0 +1,37 @@
+# shellcheck shell=bash
+# Words that image.sh and server.sh share. Read in by them, not run by itself.
+
+die() { say "$*"; exit 1; }
+may_kvm() {
+  [ -e /dev/kvm ] || die 'there is no /dev/kvm: this computer has no KVM, or is a virtual one that was given none'
+  [ -w /dev/kvm ] || die "/dev/kvm is not ours to open: sudo usermod -aG kvm $(id -un), then log in again"
+}
+need() { command -v "$1" > /dev/null || die "$1 is missing (Ubuntu: apt-get install $2)"; }
+
+own_folder() { # own_folder <path>: makes it if it is not there; stops when anybody else could have put something into it
+  if [ ! -e "$1" ] && [ ! -L "$1" ]; then
+    (umask 077 && mkdir -p "$1")
+  fi
+  [ ! -L "$1" ] || die "$1 is a link: name the folder itself"
+  [ -d "$1" ] || die "$1 is not a folder"
+  [ "$(stat -c %u "$1")" = "$(id -u)" ] || die "$1 belongs to $(stat -c %U "$1"), not to $(id -un): name another folder"
+  [ "$(stat -c %a "$1")" = 700 ] || die "$1 is open to others: look at what lies in it, then chmod 700 it"
+}
+
+whole() { if [[ $1 = /* ]]; then echo "$1"; else echo "$PWD/$1"; fi; } # a path from the root on: programs here change folder
+
+serve() { # serve <folder> <file for its words>: hands the folder out on this computer's loopback; sets web (process) and port
+  local folder
+  folder=$(cd "$1" && pwd)
+  : > "$2"
+  # Python loads code from the folder it stands in. So it does not stand in this one, and -I takes such places out.
+  (cd / && exec python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$folder") > "$2" 2>&1 9>&- &
+  web=$!
+  for _ in $(seq 50); do
+    port=$(sed -nE 's/.* port ([0-9]+) .*/\1/p' "$2")
+    [ -z "$port" ] || return 0
+    kill -0 "$web" 2> /dev/null || return 1
+    sleep 0.1
+  done
+  return 1
+}
