@@ -38,7 +38,7 @@ fn page_of(nth: u64, thread: u64) -> u64 {
 }
 
 fn writes(busy: &Machine, ledger: &Machine, thread: u64) {
-    for round in 1.. {
+    for round in 1..=u64::MAX {
         for nth in 0..PAGES {
             let index = page_of(nth, thread);
             let word = busy.word(index, thread);
@@ -58,7 +58,7 @@ fn makes_points(control: &Control, busy: &Machine) {
     let mut under: Vec<MemoryLayerName> = Vec::new();
     let mut own = layer("busy-own");
     let mut fork: Option<Machine> = None;
-    for turn in 1.. {
+    for turn in 1..=u64::MAX {
         let next = layer(&format!("own-{turn}"));
         control
             .freeze(&busy.region, &next)
@@ -89,7 +89,7 @@ fn makes_points(control: &Control, busy: &Machine) {
 
 fn churns(control: &Control, thread: u64) {
     let name = format!("churn-{thread}");
-    for time in 1.. {
+    for time in 1..=u64::MAX {
         let machine = Machine::made(control, &name, 64, &[]);
         for index in 0..64 {
             machine.write(index, &name, time);

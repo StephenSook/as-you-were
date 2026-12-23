@@ -83,9 +83,10 @@ impl Made {
 }
 
 fn checksum(sum: u64, page: &[u8]) -> u64 {
-    page.chunks_exact(8).fold(sum, |sum, word| {
-        let word = u64::from_le_bytes(word.try_into().expect("eight bytes"));
-        (sum ^ word).wrapping_mul(0x0100_0000_01b3).rotate_left(29)
+    page.as_chunks().0.iter().fold(sum, |sum, word| {
+        (sum ^ u64::from_le_bytes(*word))
+            .wrapping_mul(0x0100_0000_01b3)
+            .rotate_left(29)
     })
 }
 
