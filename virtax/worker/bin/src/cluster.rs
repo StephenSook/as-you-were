@@ -192,6 +192,12 @@ pub trait Cluster: Send + Sync + 'static {
         false
     }
 
+    /// The number under which this worker owns a machine that is given to
+    /// nobody else before what it had is saved. None for every other machine.
+    fn owner_number(&self, _machine: &MachineId) -> Option<u64> {
+        None
+    }
+
     /// Whether this worker follows the cluster now, as [`Cluster::follows`]
     /// waits for: its view has applied a report of this program, so every
     /// report of an earlier run of it that the cluster agreed is in the view,
@@ -482,6 +488,8 @@ pub struct Local {
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
+    #[cfg(test)]
+    owned: Arc<Mutex<std::collections::BTreeMap<MachineId, u64>>>,
 }
 
 impl Local {
@@ -516,6 +524,8 @@ impl Local {
             behind: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             strict: Arc::default(),
+            #[cfg(test)]
+            owned: Arc::default(),
         })
     }
 
@@ -533,6 +543,13 @@ impl Local {
             true => labelled.insert(machine.clone()),
             false => labelled.remove(machine),
         };
+    }
+
+    /// Has the cluster say that this worker owns `machine` as `number`.
+    #[cfg(test)]
+    pub fn owns(&self, machine: &MachineId, number: u64) {
+        let mut owned = self.owned.lock().expect("the numbers are not poisoned");
+        owned.insert(machine.clone(), number);
     }
 
     /// Has this worker's view not follow the cluster from now on, or follow
@@ -607,6 +624,8 @@ impl Local {
             ninth: std::sync::atomic::AtomicBool::new(false),
             behind: std::sync::atomic::AtomicBool::new(false),
             strict: self.strict.clone(),
+            #[cfg(test)]
+            owned: self.owned.clone(),
         }
     }
 
@@ -715,6 +734,12 @@ impl Cluster for Local {
             .lock()
             .expect("the labels are not poisoned")
             .contains(machine)
+    }
+
+    #[cfg(test)]
+    fn owner_number(&self, machine: &MachineId) -> Option<u64> {
+        let owned = self.owned.lock().expect("the numbers are not poisoned");
+        owned.get(machine).copied()
     }
 
     #[cfg(test)]

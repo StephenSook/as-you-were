@@ -10,6 +10,10 @@ pub mod proto {
     pub mod kept {
         tonic::include_proto!("virtax.vmm.kept");
     }
+
+    pub mod gate {
+        tonic::include_proto!("virtax.vmm.gate");
+    }
 }
 
 pub mod assets;

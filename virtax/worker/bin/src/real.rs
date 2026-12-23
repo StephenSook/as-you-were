@@ -2029,6 +2029,12 @@ impl Cluster for Real {
             .is_some_and(strictly)
     }
 
+    fn owner_number(&self, machine: &MachineId) -> Option<u64> {
+        let (_, agreed) = self.cluster.repository().agreed();
+        let machines = agreed.table::<virtax_cluster::state::Machines>();
+        machines.get(&machine.0)?.recovery.as_ref().map(|r| r.epoch)
+    }
+
     fn pinned_here(&self) -> std::collections::BTreeSet<AnyLayer> {
         let (_, agreed) = self.cluster.repository().agreed();
         let Some(member) = agreed

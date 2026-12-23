@@ -100,6 +100,75 @@ async fn a_strict_machine_is_not_started_when_it_cannot_be_kept() {
     host.end();
 }
 
+/// The gate of the vmm is closed for a strict machine after it is told to
+/// keep it and before it has it, under the number that the cluster gives.
+/// Without a number, and for an ordinary machine, no gate is closed.
+#[tokio::test]
+async fn a_strict_machine_is_given_to_a_vmm_whose_gate_is_closed() {
+    let cases = [
+        (
+            "gate-strict",
+            true,
+            Some(3),
+            vec!["keep", "close 3", "take"],
+        ),
+        ("gate-no-number", true, None, vec!["keep", "take"]),
+        ("gate-ordinary", false, Some(3), vec!["take"]),
+    ];
+    for (name, strict, number, wanted) in cases {
+        let host = stopped(name, strict).await;
+        if let Some(number) = number {
+            host.local.owns(&host.machine, number);
+        }
+        host.keeping(|keeping| keeping.steps.clear());
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        want(&host.local, phase_of(name, Phase::Running)).await;
+        host.keeping(|keeping| assert_eq!(keeping.steps, wanted, "{name}"));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A vmm that does not close its gate gets no strict machine, and the machine
+/// says why: what it sends could leave before it is saved.
+#[tokio::test]
+async fn a_strict_machine_is_not_given_to_a_vmm_that_does_not_close_its_gate() {
+    let cases = [
+        (
+            "gate-old",
+            Status::unimplemented("no such call"),
+            "without a gate",
+        ),
+        (
+            "gate-taken",
+            Status::failed_precondition("it has a machine"),
+            "it has a machine",
+        ),
+    ];
+    for (name, refuses, says) in cases {
+        let host = stopped(name, true).await;
+        host.local.owns(&host.machine, 3);
+        host.keeping(|keeping| {
+            keeping.gate_refuses = Some(refuses);
+            keeping.steps.clear();
+        });
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        soon("it says why", || {
+            let why = refused(&host);
+            why.contains("recovery=strict") && why.contains(says)
+        })
+        .await;
+        working.passes(20, &host).await;
+        assert_eq!(ran(&host), 1, "{name}: only before this start");
+        host.keeping(|keeping| assert!(!keeping.steps.contains(&"take".to_owned()), "{name}"));
+        soon("no vmm is left of a try", || host.processes.count() == 0).await;
+        working.end().await;
+        host.end();
+    }
+}
+
 /// A strict machine that is kept and lacks something else is not let run
 /// either; what one of its disks lacks shows only once it runs, and it is
 /// ended then. An ordinary one runs and says so.

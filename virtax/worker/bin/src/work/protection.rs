@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::bail;
+use virtax_vmm::proto::gate::{CloseRequest, gate_client::GateClient};
 use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
@@ -81,6 +82,24 @@ async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
         Ok(protection) => Ok(protection.lacks),
         Err(status) => Err(format!("its vmm does not say: {}", status.message())),
     }
+}
+
+/// Closes the gate of the vmm at `socket`, which has no machine yet, for the
+/// one that it is given next, which this worker owns as `owner`.
+async fn close_gate(owner: u64, socket: &Path) -> anyhow::Result<()> {
+    let mut gate = GateClient::new(virtax_program::unix_channel(socket));
+    let why = match tokio::time::timeout(ASKING, gate.close(CloseRequest { owner })).await {
+        Ok(Ok(standing)) if standing.get_ref().owner == owner => return Ok(()),
+        Ok(Ok(standing)) => format!("its gate is owner {}'s", standing.get_ref().owner),
+        Ok(Err(status)) if status.code() == tonic::Code::Unimplemented => {
+            "its vmm is of a build without a gate".to_owned()
+        }
+        Ok(Err(status)) => status.message().to_owned(),
+        Err(_) => "its vmm does not answer".to_owned(),
+    };
+    bail!(
+        "it has the label recovery=strict, so it is not started where what it sends could leave before it is saved: {why}"
+    )
 }
 
 /// Waits until the machine at `socket` has lacked nothing for `steady`, or
@@ -175,8 +194,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     /// Has the vmm at `socket` refuse the start of `id` when it cannot keep
-    /// it, if the machine is one kept strictly that starts here. Answers how
-    /// its start is looked at.
+    /// it, if the machine is one kept strictly that starts here. Where the
+    /// cluster gives this worker a number as its owner, nothing the machine
+    /// sends leaves that vmm from its first instruction on before what it
+    /// had then is saved. Answers how its start is looked at.
     pub(super) async fn keep_strictly(
         &self,
         id: &MachineId,
@@ -197,10 +218,14 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         };
         let mut keeping = KeepingClient::new(virtax_program::unix_channel(socket));
         match tokio::time::timeout(ASKING, keeping.keep(request)).await {
-            Ok(Ok(_)) => Ok(Some(keeps)),
-            Ok(Err(status)) => Err(not_started(status.message())),
-            Err(_) => Err(not_started("its vmm does not answer")),
+            Ok(Ok(_)) => {}
+            Ok(Err(status)) => return Err(not_started(status.message())),
+            Err(_) => return Err(not_started("its vmm does not answer")),
         }
+        if let Some(owner) = self.parts.cluster.owner_number(id) {
+            close_gate(owner, socket).await?;
+        }
+        Ok(Some(keeps))
     }
 
     /// Lets the machine `id`, started held in the vmm at `socket`, run as it

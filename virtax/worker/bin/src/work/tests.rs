@@ -11,6 +11,10 @@ use tonic::{Request, Response, Status, Streaming};
 use virtax_init_proto::init;
 use virtax_storage as wire;
 use virtax_storage::storage_link_server::{StorageLink, StorageLinkServer};
+use virtax_vmm::proto::gate::{
+    self,
+    gate_server::{Gate as VmmGate, GateServer},
+};
 use virtax_vmm::proto::kept::{
     self,
     keeping_server::{Keeping, KeepingServer},
@@ -1192,6 +1196,10 @@ struct FakeKeeping {
     ended: Option<String>,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
+    /// What the worker asked for before a vmm had a machine, in order.
+    steps: Vec<String>,
+    /// How the vmms refuse to close their gate.
+    gate_refuses: Option<Status>,
     /// How many times a vmm was asked whether its machine is protected.
     questions: usize,
     /// How many guests ran, each once in its vmm.
@@ -1284,7 +1292,10 @@ impl Keeping for FakeVmm {
         request: Request<kept::KeepRequest>,
     ) -> Result<Response<vmm::Spare>, Status> {
         let request = request.into_inner();
-        self.6.keeping.lock().unwrap().asked.push(request.clone());
+        let mut keeping = self.6.keeping.lock().unwrap();
+        keeping.asked.push(request.clone());
+        keeping.steps.push("keep".into());
+        drop(keeping);
         self.0.lock().unwrap().keep = Some(request);
         Ok(Response::new(vmm::Spare::default()))
     }
@@ -1304,6 +1315,25 @@ impl Keeping for FakeVmm {
         Ok(Response::new(kept::Protection {
             lacks: lacks.chain(once_it_ran).cloned().collect(),
             ended: keeping.ended.clone().unwrap_or_default(),
+            ..Default::default()
+        }))
+    }
+}
+
+#[tonic::async_trait]
+impl VmmGate for FakeVmm {
+    async fn close(
+        &self,
+        request: Request<gate::CloseRequest>,
+    ) -> Result<Response<gate::Standing>, Status> {
+        let owner = request.into_inner().owner;
+        let mut keeping = self.6.keeping.lock().unwrap();
+        if let Some(refused) = &keeping.gate_refuses {
+            return Err(refused.clone());
+        }
+        keeping.steps.push(format!("close {owner}"));
+        Ok(Response::new(gate::Standing {
+            owner,
             ..Default::default()
         }))
     }
@@ -1389,6 +1419,9 @@ impl Vmm for FakeVmm {
         request: Request<vmm::TakeRequest>,
     ) -> Result<Response<vmm::Busy>, Status> {
         let request = request.into_inner();
+        let mut keeping = self.6.keeping.lock().unwrap();
+        keeping.steps.push("take".into());
+        drop(keeping);
         {
             let mut held = self.0.lock().unwrap();
             if held.holding.is_some() {
@@ -2077,6 +2110,7 @@ impl Processes for FakeProcesses {
             virtax_program::serve_unix(
                 tonic::transport::Server::builder()
                     .add_service(KeepingServer::new(vmm.clone()))
+                    .add_service(GateServer::new(vmm.clone()))
                     .add_service(VmmServer::new(vmm)),
                 &at,
                 stop,
