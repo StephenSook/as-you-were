@@ -183,6 +183,9 @@ if grep -qw user_shstk /proc/cpuinfo && [ "$(qemu-system-x86_64 -cpu help | grep
   least=$((least + 3))
   takes 'a server with shadow stacks by half' server up "$n" --virtax none --mem 1024 --shadow-stacks --cpu host,migratable=off,+invtsc
   printf nousershstk > "$dir/state/ayw$net-$n/shadow"
+# No login works any more, as in a server that hangs: the interrupt has to do without.
+server ssh "$n" 'systemctl stop ssh.socket ssh.service' || true
+stops 'a server without a login' 'refused' server ssh "$n" true
   stops 'one that should have none, and has them, is refused' 'it has shadow stacks' server wait "$n"
   # Another program has to run on that processor meanwhile, or there is none that it could kill.
   timeout 20 bash "$here/server.sh" ssh "$n" "timeout 6 taskset -c 1 yes > /dev/null & sleep 0.3

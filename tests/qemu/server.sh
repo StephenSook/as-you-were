@@ -23,7 +23,7 @@
 #   server.sh crash <n> [options]     a real panic of its Linux. What happens then is the server's own matter: nothing is
 #                                     forced from outside. A loaded second Linux takes over; else it restarts or stays dead.
 #       --by sysrq|nmi                through its own /proc/sysrq-trigger, or by an interrupt from outside, without a login
-#       --restart <seconds>           set kernel.panic to this before (Linux' own default is 0: stay dead)
+#       --restart <seconds>           set kernel.panic to this before (Linux' own default is 0: stay dead). Needs a login
 #   server.sh wait <n>                wait until it can be logged in to and, if virtax is on it, both nodes are alive
 #   server.sh console <n>             the serial console from the start on; every Linux that ran on it is in there
 #       --size                        only how many bytes there are now
@@ -198,7 +198,8 @@ settings() { # settings <kernel arguments> <folder>...: the small disk that make
   [ ! -d "$tree" ] || rm -r -- "$tree"
   mkdir -p "$tree"/{etc/netplan,etc/ssh,etc/sysctl.d,root/.ssh,disk}
   # Else Ubuntu keeps the end of a program off the console, and Linux says only ten of them in 5 s: faults has to see all.
-  printf 'kernel.printk = 7 4 1 7\nkernel.printk_ratelimit = 0\n' > "$tree/etc/sysctl.d/99-ayw-console.conf"
+  # And an interrupt from outside has to end in a panic also when no login works any more, see crash.
+  printf 'kernel.printk = 7 4 1 7\nkernel.printk_ratelimit = 0\nkernel.unknown_nmi_panic = 1\n' > "$tree/etc/sysctl.d/99-ayw-console.conf"
   cp "$dir"/ssh_host_ed25519_key "$dir"/ssh_host_ed25519_key.pub "$tree/etc/ssh/"
   cp "$state/key.pub" "$tree/root/.ssh/authorized_keys"
   echo "$name" > "$tree/etc/hostname"
@@ -472,7 +473,9 @@ crash() {
     shift 2
   done
   running || die 'it does not run'
-  boot=$(login 5 "${restart:+sysctl -qw kernel.panic=$restart;} sysctl -qw kernel.unknown_nmi_panic=1; cat /proc/sys/kernel/random/boot_id")
+  # The interrupt needs no login: a server that hangs has none. Then only its boot id is not known.
+  boot=$(login 5 "${restart:+sysctl -qw kernel.panic=$restart;} cat /proc/sys/kernel/random/boot_id") ||
+    { [ "$by$restart" = nmi ] && boot=unknown; } || die 'no login, so it cannot be told what to do'
   from=$(stat -c %s "$dir/console.txt")
   at=$(now)
   case $by in
