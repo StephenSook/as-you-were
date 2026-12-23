@@ -47,7 +47,8 @@ def place(name, standard, below):
 
 STATE = place("AYW_STATE", "XDG_STATE_HOME", ".local/state")
 CACHE = place("AYW_CACHE", "XDG_CACHE_HOME", ".cache")
-# Addresses for tests of networks (RFC 2544): no home has them. 192.168.88.0/24, the scripts' own, is that of some routers.
+# The default is a range for tests of networks (RFC 2544), which a home is less likely to have: 192.168.88.0/24, the scripts'
+# own, is that of some routers. Somebody may use it all the same, so pick() looks.
 RANGE = os.environ.get("AYW_RANGE", "198.18")
 BRIDGE = "aywt" if RANGE == "198.18" else "ayw"
 MARK = "as-you-were"
