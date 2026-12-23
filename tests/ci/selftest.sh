@@ -448,6 +448,7 @@ claims_group() {
   claims_base listed
   printf 'The pause is 1.5 s, at worst 3 s.\n' >> "$repo/README.md"
   cp "$repo/README.md" "$work/before.md"
+  # shellcheck disable=SC2016 # the inner shell expands these
   local list=(bash -c 'cd "$1" && "$2" tests/claims.py --list "$3"' -)
   want 0 'the same number as 1.5: pause (s)' 'claims: the list names the fact with the same number' "${list[@]}" "$repo" "$python" .
   want 0 'no fact has 3' 'claims: and says so where none has it' "${list[@]}" "$repo" "$python" .
