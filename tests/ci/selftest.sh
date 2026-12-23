@@ -666,6 +666,53 @@ workflow_group() {
   want 1 'runs on every push to main' 'workflow: a second workflow on main' check
 }
 
+green_group() {
+  python=$(command -v python3 || command -v python)
+  gr() { # gr <name> [line of a run step...]: the real workflows and list, with one more step
+    repo="$work/$1"
+    shift
+    mkdir -p "$repo/.github/workflows" "$repo/tests/ci"
+    cp "$here/../../.github/workflows/"*.yml "$repo/.github/workflows/"
+    cp "$here/green.py" "$here/green-allowed.txt" "$repo/tests/ci/"
+    [ $# -gt 0 ] || return 0
+    printf '  planted:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: |\n' >> "$repo/.github/workflows/ci.yml"
+    printf '          %s\n' "$@" >> "$repo/.github/workflows/ci.yml"
+  }
+  check() { (cd "$repo" && "$python" tests/ci/green.py); }
+
+  gr clean
+  want 0 'allowed lines' 'green: the workflows as they are' check
+  gr or-true './check || true'
+  want 1 'a failure becomes a success' 'green: || true' check
+  gr or-echo './check || echo "it did not work"'
+  want 1 'a failure becomes a success' 'green: || echo' check
+  # shellcheck disable=SC2016 # the dollar sign belongs to the planted step
+  gr codes 'case $code in 0 | 2 | 3) ;; *) exit 1 ;; esac'
+  want 1 'several exit codes' 'green: a case that lets several codes pass' check
+  gr errexit 'set +e' './check'
+  want 1 'no longer end the step' 'green: set +e' check
+  gr zero './check; exit 0'
+  want 1 'whatever came before' 'green: exit 0 at the end' check
+  gr pipe './check 2>&1 | tee log'
+  want 1 'before the pipe is lost' 'green: a pipe without pipefail' check
+  gr pipefail 'set -o pipefail' './check 2>&1 | tee log'
+  want 0 - 'green: the same pipe with pipefail' check
+  gr quoted 'echo "a || true | b"'
+  want 0 - 'green: words in quotes are words' check
+  gr goes-on
+  printf '  planted:\n    continue-on-error: true\n    runs-on: ubuntu-24.04\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 'counts as passed' 'green: continue-on-error' check
+  gr other
+  printf 'on:\n  schedule:\njobs:\n  x:\n    steps:\n      - run: ./try || true\n' > "$repo/.github/workflows/try.yml"
+  want 1 'try.yml:6' 'green: every workflow is read' check
+  gr stale
+  printf 'ci.yml\tno such line\tthis allows nothing at all\n' >> "$repo/tests/ci/green-allowed.txt"
+  want 1 'allows nothing' 'green: an allowed line that is gone' check
+  gr short
+  printf 'ci.yml\tgcc\tfine\n' >> "$repo/tests/ci/green-allowed.txt"
+  want 1 'three words or more' 'green: a line allowed without a reason' check
+}
+
 suite_group() {
   python=$(command -v python3 || command -v python)
   local suite="$here/suite.sh" root=(env AYW_ROOT_TESTS=1 AYW_SUDO=env)
@@ -1061,6 +1108,10 @@ case $group in
   workflow)
     planned=8
     workflow_group
+    ;;
+  green)
+    planned=13
+    green_group
     ;;
   tools)
     planned=6

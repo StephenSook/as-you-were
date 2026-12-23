@@ -44,6 +44,8 @@ jobs:
       - run: bash tests/ci/selftest.sh tools
       - run: python3 tests/ci/workflow.py
       - run: bash tests/ci/selftest.sh workflow
+      - run: python3 tests/ci/green.py
+      - run: bash tests/ci/selftest.sh green
 
   history:
     runs-on: ubuntu-24.04

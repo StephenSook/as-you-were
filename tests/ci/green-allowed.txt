@@ -1,0 +1,4 @@
+# What tests/ci/green.py finds and is right. Tab separated: file in .github/workflows, part of the line, why.
+ci.yml	gcc --version | head -n 1	only prints a version, which the build tests right after
+try.yml	processor=$(sed -n	only names the processor of the runner
+try.yml	echo "$processor,	only prints what the runner has
