@@ -599,6 +599,48 @@ mod tests {
         assert!(wrong.to_string().contains("48"), "{wrong}");
     }
 
+    /// KVM keeps every rate it is given and answers with it, but has the
+    /// processor count at it only when it is far enough from the host's own.
+    /// Two kernels of one server measure rates closer than that.
+    #[test]
+    #[ignore = "needs /dev/kvm on a processor that scales its clock"]
+    fn a_rate_close_to_the_host_s_is_kept_and_not_counted_at() {
+        let vm = super::super::machine_for_tests();
+        let vcpu = vm.create_vcpu(0).expect("a processor");
+        let here = vcpu.get_tsc_khz().expect("this host's rate");
+        let path = "/sys/module/kvm/parameters/tsc_tolerance_ppm";
+        let tolerance = std::fs::read_to_string(path).expect("KVM's tolerance");
+        let tolerance: u32 = tolerance.trim().parse().expect("a number");
+        // SAFETY: every processor KVM runs on has this instruction.
+        let now = || unsafe { std::arch::x86_64::_rdtsc() };
+        let counted = || {
+            let one = [kvm_msr_entry {
+                index: 0x10,
+                ..Default::default()
+            }];
+            let mut msrs = Msrs::from_entries(&one).expect("one MSR");
+            let before = now();
+            vcpu.get_msrs(&mut msrs).expect("its clock reads");
+            let between = before + (now() - before) / 2;
+            (msrs.as_slice()[0].data, between)
+        };
+        let off = |ppm: u32| u32::try_from(u64::from(here) * u64::from(ppm) / 1_000_000);
+        for (ppm, scaled) in [(67, 0), (tolerance * 4, tolerance * 4)] {
+            let khz = here + off(ppm).expect("a rate");
+            vcpu.set_tsc_khz(khz).expect("KVM takes the rate");
+            assert_eq!(vcpu.get_tsc_khz().expect("its rate"), khz);
+            let (from, host_from) = counted();
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let (to, host_to) = counted();
+            let faster = (to - from) as f64 / (host_to - host_from) as f64 - 1.0;
+            println!(
+                "{khz} kHz where the host has {here}: {:.1} ppm faster",
+                faster * 1e6
+            );
+            assert!((faster * 1e6 - f64::from(scaled)).abs() < 20.0);
+        }
+    }
+
     #[test]
     #[ignore = "reads this host's processor: needs KVM"]
     fn every_msr_a_machine_carries_here_is_one_this_host_s_kvm_takes() {

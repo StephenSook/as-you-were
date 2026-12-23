@@ -4,7 +4,9 @@
 //!
 //! The file, little-endian: a page of 4096 bytes (`virtax-k`, u32 version,
 //! u32 bytes of a slot; at 64 the counts: u64 writes, u64 nanoseconds they
-//! took, u64 the longest took), then the two slots. A slot: u64 number (0
+//! took, u64 the longest took; at 88 u64 the bytes of a record that did not
+//! fit, 0 when the last one did; at 96 u64 since when it does again, in
+//! milliseconds since 1970), then the two slots. A slot: u64 number (0
 //! while it is written), u64 length of the body, SHA-256 over number, length
 //! and body, then at 64 the body.
 
@@ -21,6 +23,8 @@ pub const PAGE: usize = 4096;
 const MAGIC: [u8; 8] = *b"virtax-k";
 const VERSION: u32 = 1;
 const COUNTS: usize = 64;
+const TOO_LARGE: usize = 88;
+const FITS_SINCE: usize = 96;
 const BODY: usize = 64;
 
 /// A file mapped to be written through, for as long as this lives.
@@ -152,6 +156,8 @@ pub enum Unreadable {
     Foreign,
     #[error("it is written in version {0}, and this vmm reads only version {VERSION}")]
     Version(u32),
+    #[error("what is to be written there has {0} bytes and does not fit")]
+    TooLarge(u64),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
@@ -194,16 +200,21 @@ impl Record {
     }
 
     /// Writes `body` into the slot that does not hold the newest record. One
-    /// that does not fit leaves no record at all: the one before is not what
-    /// the machine is any more. Whether it was written.
+    /// that does not fit leaves no record at all until one does: the one
+    /// before is not what the machine is any more. Whether it was written.
     pub fn put(&mut self, body: &[u8]) -> bool {
         let started = Instant::now();
         if body.len() + BODY > self.slot {
-            tracing::error!(
-                bytes = body.len(),
-                slot = self.slot,
-                "a record does not fit its place: the machine cannot come back from what is kept"
-            );
+            // This one store takes both slots back.
+            let bytes = body.len() as u64;
+            if self.map.long(TOO_LARGE).swap(bytes, Ordering::SeqCst) == 0 {
+                let slot = self.slot;
+                tracing::error!(
+                    bytes,
+                    slot,
+                    "a record does not fit its place: the machine is not protected"
+                );
+            }
             for slot in 0..2 {
                 self.map
                     .long(PAGE + slot * self.slot)
@@ -221,6 +232,12 @@ impl Record {
         fence(Ordering::SeqCst);
         self.map.long(at).store(number, Ordering::Release);
         self.number = number;
+        if self.map.long(TOO_LARGE).load(Ordering::Relaxed) != 0 {
+            let mut now = 0;
+            super::since(true, &mut now);
+            self.map.long(FITS_SINCE).store(now, Ordering::Relaxed);
+            self.map.long(TOO_LARGE).store(0, Ordering::Release);
+        }
         let took = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
         self.map.long(COUNTS).fetch_add(1, Ordering::Relaxed);
         self.map.long(COUNTS + 8).fetch_add(took, Ordering::Relaxed);
@@ -247,6 +264,10 @@ pub fn newest(path: &Path) -> Result<Option<(u64, Vec<u8>)>, Unreadable> {
         Some(VERSION) => {}
         other => return Err(Unreadable::Version(other.unwrap_or(0))),
     }
+    match number(TOO_LARGE) {
+        Some(0) | None => {}
+        Some(bytes) => return Err(Unreadable::TooLarge(bytes)),
+    }
     let slot = usize::try_from(half(12).unwrap_or(0)).unwrap_or(0);
     if slot < PAGE || bytes.len() != PAGE + 2 * slot {
         return Err(Unreadable::Foreign);
@@ -261,6 +282,13 @@ pub fn newest(path: &Path) -> Result<Option<(u64, Vec<u8>)>, Unreadable> {
         .into_iter()
         .filter_map(whole)
         .max_by_key(|(counted, _)| *counted))
+}
+
+/// Since when what is written to `path` fits again, in milliseconds since
+/// 1970; 0 when it always did.
+pub fn fits_since(path: &Path) -> std::io::Result<u64> {
+    let map = Mapped::open(path)?;
+    Ok(map.long(FITS_SINCE).load(Ordering::Relaxed))
 }
 
 /// How often the record of `path` was written, the nanoseconds that took
@@ -341,13 +369,33 @@ mod tests {
         assert_eq!(newest(&path).expect("read"), Some((1, vec![1; 150])));
     }
 
+    /// The record before one that does not fit is not taken for it, also
+    /// when the vmm ends before that one is wiped.
     #[test]
     fn a_body_that_does_not_fit_leaves_nothing_to_come_back_from() {
         let (_directory, path) = place();
         let mut record = Record::create(&path, 200).expect("made");
         record.put(&[1; 150]);
+        record.put(&[2; 150]);
+        let mut cut = std::fs::read(&path).expect("read");
         assert!(!record.put(&vec![2; PAGE]));
-        assert!(newest(&path).expect("read").is_none());
+        let large = |path: &Path| match newest(path) {
+            Err(Unreadable::TooLarge(bytes)) => bytes,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(large(&path), PAGE as u64);
+        assert_eq!(fits_since(&path).expect("read"), 0);
+        let whole = std::fs::read(&path).expect("read");
+        cut[TOO_LARGE..TOO_LARGE + 8].copy_from_slice(&whole[TOO_LARGE..TOO_LARGE + 8]);
+        let other = path.with_extension("cut");
+        std::fs::write(&other, cut).expect("written");
+        assert_eq!(large(&other), PAGE as u64);
+        assert!(Record::open(&path).is_err());
+
+        assert!(record.put(&[3; 150]));
+        let (_, body) = newest(&path).expect("read").expect("a record");
+        assert_eq!(body, [3; 150]);
+        assert!(fits_since(&path).expect("read") > 0);
     }
 
     #[test]

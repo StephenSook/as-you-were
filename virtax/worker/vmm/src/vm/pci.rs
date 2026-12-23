@@ -60,6 +60,12 @@ pub trait Function: Send {
     fn rejoiner(&self) -> Option<Rejoin> {
         None
     }
+    /// Learns what is to be written down before what the driver started is
+    /// started: where a disk's requests in flight will stand. Whether there
+    /// is something to start.
+    fn before_start(&mut self) -> bool {
+        false
+    }
     /// Starts what the driver started since; whether there was something.
     fn start_due(&mut self) -> bool {
         false
@@ -385,10 +391,13 @@ impl Root {
             return;
         }
         self.mirror(slot);
-        if let Some(function) = &mut self.functions[slot]
-            && function.start_due()
-        {
-            self.mirror(slot);
+        for step in [<dyn Function>::before_start, <dyn Function>::start_due] {
+            if self.functions[slot]
+                .as_mut()
+                .is_some_and(|function| step(&mut **function))
+            {
+                self.mirror(slot);
+            }
         }
     }
 

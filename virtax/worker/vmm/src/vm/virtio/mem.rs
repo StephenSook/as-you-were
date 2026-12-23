@@ -320,6 +320,16 @@ impl Plugged {
         }
     }
 
+    /// The machine comes back, and goes on with `queue`.
+    fn comes_back(&self, queue: &Queue, memory: &GuestMemoryMmap) -> anyhow::Result<()> {
+        let Some(kept) = &mut *lock(&self.kept) else {
+            return Ok(());
+        };
+        let first = first(queue, memory);
+        let first = first.as_ref().map(|(head, request)| (*head, &request[..]));
+        kept.owes(queue.next_avail(), first)
+    }
+
     pub fn restore(&self, saved: &saved::Plugged) -> anyhow::Result<()> {
         let mut blocks = lock(&self.blocks);
         anyhow::ensure!(
@@ -396,6 +406,9 @@ impl Backend for Mem {
         let Some(active) = activation.queues.into_iter().next().flatten() else {
             return Ok(());
         };
+        if activation.activated == Activated::FromState {
+            self.plugged.comes_back(&active.queue, &activation.memory)?;
+        }
         let stop = Stop::new()?;
         let serving = Serving {
             memory: activation.memory,
@@ -532,6 +545,22 @@ impl Serving {
     }
 }
 
+/// The request that is served next of `queue`, which is only looked at, with
+/// its descriptor.
+fn first(queue: &Queue, memory: &GuestMemoryMmap) -> Option<(u16, [u8; REQUEST])> {
+    let mut queue = Queue::try_from(queue.state()).ok()?;
+    if !ring::reachable(&mut queue, memory) {
+        return None;
+    }
+    let chain = queue.pop_descriptor_chain(memory)?;
+    let head = chain.head_index();
+    let descriptors = ring::parts(chain, queue.size())?;
+    let mut bytes = [0; REQUEST];
+    let at = descriptors.first()?.addr();
+    memory.read_slice(&mut bytes, at).ok()?;
+    Some((head, bytes))
+}
+
 fn answer(
     memory: &GuestMemoryMmap,
     plugged: &Plugged,
@@ -558,6 +587,7 @@ fn answer(
 
 #[cfg(test)]
 mod tests {
+    use super::super::Interrupt;
     use super::*;
 
     fn blocks(count: usize, requested: u64) -> Blocks {
@@ -646,6 +676,92 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A machine comes back where its queue stands. At the place of the last
+    /// request that was carried out it has to be that one that waits; past
+    /// it, any other or none.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_machine_that_waits_for_another_request_than_the_one_carried_out_is_refused() {
+        const RING: [u64; 3] = [0x1000, 0x2000, 0x3000];
+        const REQUESTED: u64 = 0x4000;
+        let vm = crate::vm::arch::machine_for_tests();
+        let routes = crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default());
+        let routes = Arc::new(routes.unwrap());
+        let msix = Arc::new(crate::vm::interrupts::Msix::new(routes, 2, 0).unwrap());
+        let memory = GuestMemoryMmap::<()>::from_ranges(&[(GuestAddress(0), 0x10000)]).unwrap();
+        let descriptor = |index: u64, at: u64, length: usize, flags: u16| {
+            let place = RING[0] + index * 16;
+            memory.write_obj(at, GuestAddress(place)).unwrap();
+            memory
+                .write_obj(length as u32, GuestAddress(place + 8))
+                .unwrap();
+            memory.write_obj(flags, GuestAddress(place + 12)).unwrap();
+            memory
+                .write_obj(index as u16 + 1, GuestAddress(place + 14))
+                .unwrap();
+        };
+        // One request that waits at the place 4, with the descriptor 2.
+        let request = asks(PLUG, 4 << 30, 2);
+        memory
+            .write_slice(&request, GuestAddress(REQUESTED))
+            .unwrap();
+        descriptor(2, REQUESTED, REQUEST, 1);
+        descriptor(3, REQUESTED + 0x100, ANSWER, 2);
+        memory.write_obj(5u16, GuestAddress(RING[1] + 2)).unwrap();
+        memory
+            .write_obj(2u16, GuestAddress(RING[1] + 4 + 4 * 2))
+            .unwrap();
+
+        let directory = tempfile::tempdir().unwrap();
+        let come_back = |position: u32, head: u32, request: &[u8], at: u16| {
+            let path = directory.path().join("plugged");
+            let record = crate::keep::record::Record::create(&path, 4096).unwrap();
+            let before = kept::PluggedMemory {
+                plugged: None,
+                last: Some(kept::MemoryRequest {
+                    position,
+                    head,
+                    request: request.to_vec(),
+                    answer: Response::Ack.bytes().to_vec(),
+                }),
+            };
+            let plugged = grower(4, 4 * BLOCK);
+            plugged.keep(Kept::new(record, Some(before)), true);
+            let mut queue = Queue::new(QUEUE_SIZE).unwrap();
+            queue.set_size(16);
+            queue.set_desc_table_address(Some(RING[0] as u32), Some(0));
+            queue.set_avail_ring_address(Some(RING[1] as u32), Some(0));
+            queue.set_used_ring_address(Some(RING[2] as u32), Some(0));
+            queue.set_next_avail(at);
+            queue.set_next_used(at);
+            queue.set_ready(true);
+            Mem::new(Arc::new(plugged)).activate(Activation {
+                activated: Activated::FromState,
+                memory: memory.clone(),
+                features: VERSION_1,
+                queues: vec![Some(Active {
+                    queue,
+                    kick: vmm_sys_util::eventfd::EventFd::new(0).unwrap(),
+                    interrupt: Interrupt {
+                        msix: msix.clone(),
+                        vector: 0,
+                    },
+                })],
+            })
+        };
+        let refused = |result: anyhow::Result<()>| {
+            let why = result.unwrap_err().to_string();
+            assert!(why.contains("carried out last is not the one"), "{why}");
+        };
+        come_back(4, 2, &request, 4).unwrap();
+        refused(come_back(4, 3, &request, 4));
+        refused(come_back(4, 2, &asks(PLUG, 4 << 30, 1), 4));
+        // Nothing waits at the place the machine is at.
+        refused(come_back(5, 2, &request, 5));
+        come_back(3, 9, &asks(UNPLUG, 4 << 30, 1), 4).unwrap();
+        come_back(4, 2, &request, 5).unwrap();
     }
 
     #[test]

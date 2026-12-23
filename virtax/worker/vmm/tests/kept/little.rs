@@ -15,7 +15,7 @@ const COUNT: u64 = 0x1f_f000;
 const WRONG: u64 = COUNT + 8;
 const LOG: u64 = 0x20_0000;
 /// The interrupt line in the configuration of the machine's first device.
-const REGISTER: u64 = 0xe000_0000 + (1 << 15) + 0x3c;
+pub const REGISTER: u64 = 0xe000_0000 + (1 << 15) + 0x3c;
 
 macro_rules! program {
     ($name:ident, $code:literal) => {
@@ -93,7 +93,41 @@ program!(
 "
 );
 
-// Writes to the serial port, seven bytes by one instruction.
+// Writes a register of the serial port, and reads it back.
+program!(
+    writes_port,
+    "
+    mov edx, 0x3ff
+2:  inc rbx
+    mov al, bl
+    out dx, al
+    in al, dx
+    cmp al, bl
+    je 3f
+    inc qword ptr [rbp + 8]
+3:  mov [rbp], rbx
+    jmp 2b
+"
+);
+
+// Writes to the serial port, a byte that says its place at a time, no faster
+// than the console hands them on.
+program!(
+    says,
+    "
+    mov edx, 0x3f8
+2:  mov al, bl
+    out dx, al
+    inc rbx
+    mov [rbp], rbx
+    mov ecx, 20000
+3:  pause
+    loop 3b
+    jmp 2b
+"
+);
+
+// The same, seven bytes by one instruction.
 program!(
     writes_strings,
     "
@@ -106,6 +140,9 @@ program!(
     rep outsb
     add rbx, 7
     mov [rbp], rbx
+    mov ecx, 20000
+3:  pause
+    loop 3b
     jmp 2b
 "
 );
@@ -192,6 +229,10 @@ unsafe extern "C" {
     static kept_reads_strings_end: u8;
     static kept_writes: u8;
     static kept_writes_end: u8;
+    static kept_writes_port: u8;
+    static kept_writes_port_end: u8;
+    static kept_says: u8;
+    static kept_says_end: u8;
     static kept_writes_strings: u8;
     static kept_writes_strings_end: u8;
 }
@@ -201,6 +242,8 @@ pub enum Program {
     Reads,
     ReadsStrings,
     Writes,
+    WritesPort,
+    Says,
     WritesStrings,
     Restarts,
     Timed,
@@ -226,6 +269,8 @@ impl Program {
                     &raw const kept_reads_strings_end,
                 ),
                 Self::Writes => (&raw const kept_writes, &raw const kept_writes_end),
+                Self::WritesPort => (&raw const kept_writes_port, &raw const kept_writes_port_end),
+                Self::Says => (&raw const kept_says, &raw const kept_says_end),
                 Self::WritesStrings => (
                     &raw const kept_writes_strings,
                     &raw const kept_writes_strings_end,

@@ -36,6 +36,7 @@
 pub mod access;
 pub mod assets;
 pub mod crash;
+mod held;
 pub mod plugged;
 pub mod record;
 
@@ -120,6 +121,8 @@ pub enum Refused {
     NotProtected(Vec<String>),
     #[error("{file} cannot be read: {why}")]
     Unreadable { file: &'static str, why: String },
+    #[error("{0} cannot be held: {1}")]
+    Held(PathBuf, String),
 }
 
 /// What ended the vmm before.
@@ -241,10 +244,23 @@ pub fn protection(directory: &Path) -> Result<kept::Protection, Refused> {
         Err(nothing @ Refused::Nothing(_)) => return Err(nothing),
         Err(other) => vec![other.to_string()],
     };
-    let order = order(directory)?;
+    let Ok(order) = order(directory) else {
+        return Ok(kept::Protection {
+            lacks,
+            ..Default::default()
+        });
+    };
     let disks: Result<kept::Devices, _> = self::read(directory, Part::Devices.file());
+    let records = Part::ALL
+        .map(Part::file)
+        .into_iter()
+        .chain([ORDER, PLUGGED]);
+    let fit = records.filter_map(|file| record::fits_since(&directory.join(file)).ok());
     let since = match lacks.is_empty() {
-        true => order.since.max(disks.map_or(0, |disks| disks.since)),
+        true => fit
+            .chain([order.since, disks.map_or(0, |disks| disks.since)])
+            .max()
+            .unwrap_or(0),
         false => 0,
     };
     Ok(kept::Protection {
@@ -404,6 +420,8 @@ pub struct Keep {
     back: Option<Vec<Exit>>,
     /// Open while the host module writes the processors down in a crash.
     crash: Mutex<Option<File>>,
+    /// No other vmm keeps a machine in the directory meanwhile.
+    _held: Arc<File>,
 }
 
 impl std::fmt::Debug for Keep {
@@ -425,19 +443,21 @@ impl Keep {
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
-        let begun = Self::begin_in(directory, prepare, memory);
-        // What is half made would take the room there is.
-        begun
-            .inspect_err(|_| drop(discard(directory)))
-            .with_context(|| format!("cannot keep the machine in {}", directory.display()))
+        let held = std::fs::create_dir_all(directory).and_then(|()| held::hold(directory));
+        let begun = held.map_err(anyhow::Error::new).and_then(|held| {
+            // What is half made would take the room there is.
+            Self::begin_in(directory, held, prepare, memory)
+                .inspect_err(|_| drop(discard(directory)))
+        });
+        begun.with_context(|| format!("cannot keep the machine in {}", directory.display()))
     }
 
     fn begin_in(
         directory: &Path,
+        held: Arc<File>,
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
-        std::fs::create_dir_all(directory)?;
         discard(directory)?;
         let order = kept::Order {
             prepare: Some(prepare),
@@ -481,12 +501,17 @@ impl Keep {
             memory,
             back: None,
             crash: Mutex::new(None),
+            _held: held,
         })
     }
 
     /// Takes up what the vmm before kept in `directory`, for the machine to
     /// come back on it; `exits` is how its processors left KVM last.
     pub fn take_up(directory: &Path, exits: Vec<Exit>) -> Result<Self, Refused> {
+        order(directory)?;
+        let held = held::hold(directory)
+            .map_err(|error| Refused::Held(directory.to_owned(), error.to_string()))?;
+        // Read again, now that nobody else writes it.
         let mut order = order(directory)?;
         // It is another run, though until its processors are handed over the
         // name is still the one the crash before wrote them down by.
@@ -511,6 +536,7 @@ impl Keep {
             memory,
             back: Some(exits),
             crash: Mutex::new(None),
+            _held: held,
         })
     }
 
