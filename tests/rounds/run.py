@@ -1,5 +1,7 @@
 """Run the plain controls against an explicitly selected, isolated QEMU server."""
 import argparse
+from datetime import datetime, timezone
+from hashlib import sha256
 from contextlib import contextmanager
 import fcntl
 import os
@@ -65,9 +67,28 @@ def locked_server(rig):
         yield bound
 
 
+def provenance(rig):
+    values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
+                      "sha256sum /root/cluster/SHA256SUMS", timeout=10).splitlines()
+    kernel, cpu, release = values
+    digest = release.split()[0]
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError("release manifest")
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
+    revision = commit.stdout.strip() if not commit.returncode else os.getenv("AYW_COMMIT")
+    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("commit")
+    source = {p.name: sha256(p.read_bytes()).hexdigest()
+              for p in sorted(Path(__file__).parent.glob("*.py"))}
+    return dict(commit=revision, source_sha256=source, release_sha256=digest,
+                date_utc=datetime.now(timezone.utc).isoformat(), kernel=kernel,
+                cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image)
+
+
 def run_trial(rig, bound, trial, out):
     case = trial["case"]
     prior = boot(rig)
+    build = provenance(rig)
     before = rig.state()
     ident = secrets.token_hex(16)
     if target(rig) != bound:
@@ -93,7 +114,7 @@ def run_trial(rig, bound, trial, out):
         now = target(rig)
         after = rig.state()
         save(out / "meta.json", dict(case=case, first=w.first, trial=trial, schema=2,
-             event_id=ident, virtax=rig.version, before=before, after=after,
+             event_id=ident, provenance=build, virtax=rig.version, before=before, after=after,
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
              server=int(rig.number), start_ns=w.start,
              qemu_pid=bound[1], start_ticks=bound[2], end_ticks=now[2],

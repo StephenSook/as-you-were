@@ -21,6 +21,9 @@ else:
 
 
 class Rig:
+    image = ("docker.io/library/python:3.12-alpine@sha256:"
+             "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
+
     def __init__(self, number, script=SERVER):
         if type(number) is not int or number < 1:
             raise ValueError("server number")
@@ -73,8 +76,7 @@ class Rig:
         if base:
             disk = make("disk", "copy", base.strip())["id"]
         else:
-            disk = make("disk", "from-image", "docker.io/library/python:3.12-alpine@sha256:"
-                        "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")["id"]
+            disk = make("disk", "from-image", self.image)["id"]
         self.vx("disk", "wait", disk, timeout=300)
         net = make("network", "create")["id"]
         machine = make(
