@@ -271,6 +271,16 @@ impl Region {
         }
     }
 
+    /// The queues with requests marked in flight.
+    pub fn left_open(&self) -> impl Iterator<Item = usize> {
+        (0..self.queues)
+            .filter(|queue| {
+                let at = self.queue_at(*queue);
+                (0..self.size).any(|head| at.inflight(head).load(Ordering::Acquire) != 0)
+            })
+            .map(usize::from)
+    }
+
     /// Queue `index`'s part of the region, for a ring of `size` descriptors:
     /// none when the region does not track such a ring.
     pub fn queue(self: &Arc<Self>, index: usize, size: u16) -> Option<Tracked> {

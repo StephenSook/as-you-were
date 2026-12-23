@@ -1,9 +1,11 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
+
+use vmm_sys_util::eventfd::EventFd;
 
 /// How much of a live layer's log may wait to be pushed to the pool before its
 /// disk's writes wait.
@@ -173,6 +175,10 @@ struct Holding {
     /// The session ended: the machine's memory is no longer mapped, so
     /// nothing held or held from now on is carried out.
     abandoned: bool,
+    /// The rings with requests of a former session that are not all taken
+    /// again yet, and what wakes the rings that wait for them.
+    behind: BTreeSet<usize>,
+    wakes: BTreeMap<usize, EventFd>,
 }
 
 impl Holding {
@@ -200,6 +206,44 @@ pub struct Gate {
 }
 
 impl Gate {
+    /// Rings `rings` have requests a former session left open.
+    pub fn left_open(&self, rings: impl Iterator<Item = usize>) {
+        locked(&self.holding).behind = rings.collect();
+    }
+
+    /// Ring `ring` has taken again all that was left open in it.
+    pub fn taken_again(&self, ring: usize) {
+        let wakes = {
+            let mut holding = locked(&self.holding);
+            holding.behind.remove(&ring);
+            match holding.behind.is_empty() {
+                true => std::mem::take(&mut holding.wakes),
+                false => return,
+            }
+        };
+        for wake in wakes.into_values() {
+            if let Err(error) = wake.write(1) {
+                tracing::error!(volume = %self.name, %error, "a ring that waited for another cannot be woken");
+            }
+        }
+    }
+
+    /// Whether ring `ring` may take new requests: once every ring has taken again
+    /// what was left open. One of those can have reached the disk before, so
+    /// a new request may see it, and a change after that would be undone.
+    /// If not, `wake` is written to once it may.
+    pub fn takes_new(&self, ring: usize, wake: &EventFd) -> std::io::Result<bool> {
+        let mut holding = locked(&self.holding);
+        if holding.behind.is_empty() {
+            return Ok(true);
+        }
+        if !holding.wakes.contains_key(&ring) {
+            tracing::info!(volume = %self.name, ring, behind = ?holding.behind, "the ring's new requests wait until those behind have taken again what a former session left open");
+            holding.wakes.insert(ring, wake.try_clone()?);
+        }
+        Ok(false)
+    }
+
     /// Takes a request, and carries it out once no request before it holds it
     /// back and, if it changes the disk, there is room. It is never given
     /// back: the gate has to know when its answer is in the used ring.

@@ -647,6 +647,7 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
         let kept = self.kept.as_ref().map(|table| table.dir.as_path());
         let region = inflight::Region::take_for(given, file, most, kept).map_err(queue_error)?;
+        self.gate.left_open(region.left_open());
         self.inflight = Some(Arc::new(region));
         if let Some(table) = &self.kept {
             table.may_make.store(true, Ordering::Release);
