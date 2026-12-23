@@ -110,7 +110,63 @@ program!(
 "
 );
 
+// Takes the time of one access after the other: a read of a port, a write to
+// one, a read of a register in memory and a write to it, and writes each
+// down in ticks.
+program!(
+    timed,
+    "
+    mov edi, 0x200000
+    mov esi, 0xe000803c
+2:  rdtscp
+    lfence
+    mov r8d, eax
+    mov edx, 0x3fd
+    in al, dx
+    rdtscp
+    lfence
+    mov r9d, eax
+    sub eax, r8d
+    mov [rdi + rbx * 4], eax
+    mov edx, 0x3ff
+    mov eax, ebx
+    rdtscp
+    lfence
+    mov r8d, eax
+    mov edx, 0x3ff
+    out dx, al
+    rdtscp
+    lfence
+    sub eax, r8d
+    mov [rdi + rbx * 4 + 0x100000], eax
+    rdtscp
+    lfence
+    mov r8d, eax
+    mov al, [rsi]
+    rdtscp
+    lfence
+    sub eax, r8d
+    mov [rdi + rbx * 4 + 0x200000], eax
+    rdtscp
+    lfence
+    mov r8d, eax
+    mov [rsi], bl
+    rdtscp
+    lfence
+    sub eax, r8d
+    mov [rdi + rbx * 4 + 0x300000], eax
+    inc rbx
+    mov [rbp], rbx
+    cmp ebx, 0x40000
+    jb 2b
+3:  hlt
+    jmp 3b
+"
+);
+
 unsafe extern "C" {
+    static kept_timed: u8;
+    static kept_timed_end: u8;
     static kept_reads: u8;
     static kept_reads_end: u8;
     static kept_reads_strings: u8;
@@ -127,7 +183,17 @@ pub enum Program {
     ReadsStrings,
     Writes,
     WritesStrings,
+    Timed,
 }
+
+/// What `Program::Timed` takes the time of, in its order, and how often.
+pub const TIMED: [&str; 4] = [
+    "a port's read",
+    "a port's write",
+    "a register's read",
+    "a register's write",
+];
+pub const TIMES: u64 = 0x40000;
 
 impl Program {
     fn code(self) -> &'static [u8] {
@@ -144,6 +210,7 @@ impl Program {
                     &raw const kept_writes_strings,
                     &raw const kept_writes_strings_end,
                 ),
+                Self::Timed => (&raw const kept_timed, &raw const kept_timed_end),
             };
             std::slice::from_raw_parts(from, usize::try_from(to.offset_from(from)).unwrap())
         }
@@ -186,17 +253,29 @@ impl Program {
     }
 }
 
-/// What the machine wrote into its memory.
-pub struct Said(File);
+/// What the machine wrote into its memory: the file, and where it begins.
+pub struct Said(File, u64);
 
 impl Said {
     pub fn of(memory: &Path) -> Self {
-        Self(File::open(memory).unwrap())
+        Self(File::open(memory).unwrap(), 0)
+    }
+
+    /// The memory of `size` bytes that a vmm holds in its own.
+    pub fn in_process(process: u32, size: u64) -> Self {
+        let maps = std::fs::read_to_string(format!("/proc/{process}/maps")).unwrap();
+        let memory = maps.lines().find_map(|line| {
+            let (from, to) = line.split(' ').next()?.split_once('-')?;
+            let [from, to] = [from, to].map(|at| u64::from_str_radix(at, 16).unwrap());
+            (to - from == size).then_some(from)
+        });
+        let file = File::open(format!("/proc/{process}/mem")).unwrap();
+        Self(file, memory.expect("the vmm holds the machine's memory"))
     }
 
     fn word(&self, at: u64) -> u64 {
         let mut bytes = [0; 8];
-        self.0.read_exact_at(&mut bytes, at).unwrap();
+        self.0.read_exact_at(&mut bytes, self.1 + at).unwrap();
         u64::from_le_bytes(bytes)
     }
 
@@ -211,7 +290,18 @@ impl Said {
     /// The first `count` bytes it was given.
     pub fn given(&self, count: u64) -> Vec<u8> {
         let mut bytes = vec![0; usize::try_from(count).unwrap()];
-        self.0.read_exact_at(&mut bytes, LOG).unwrap();
+        self.0.read_exact_at(&mut bytes, self.1 + LOG).unwrap();
         bytes
+    }
+    /// The ticks `TIMED[which]` took, each time.
+    pub fn ticks(&self, which: usize) -> Vec<u32> {
+        let mut bytes = vec![0; usize::try_from(TIMES * 4).unwrap()];
+        let at = LOG + 0x10_0000 * which as u64;
+        self.0.read_exact_at(&mut bytes, self.1 + at).unwrap();
+        let (ticks, _) = bytes.as_chunks::<4>();
+        ticks
+            .iter()
+            .map(|ticks| u32::from_le_bytes(*ticks))
+            .collect()
     }
 }

@@ -7,111 +7,31 @@
 mod crash;
 #[path = "kept/little.rs"]
 mod little;
+#[path = "kept/vmm.rs"]
+mod vmm;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use tokio::sync::mpsc;
-use tokio_stream::wrappers::ReceiverStream;
-use tonic::transport::Channel;
 use virtax_machine::proto as machine;
-use virtax_program::testing::{Running, unix};
 use virtax_vmm::keep::access::{BEGUN, answer_again};
 use virtax_vmm::keep::record::Record;
 use virtax_vmm::keep::{After, load};
-use virtax_vmm::proto::kept::keeping_client::KeepingClient;
-use virtax_vmm::proto::kept::{self, ComeBack, KeepRequest};
-use virtax_vmm::vmm_client::VmmClient;
+use virtax_vmm::proto::kept;
 use virtax_vmm::*;
 
-use crash::{Frozen, Left};
+use crash::Left;
 use little::{Program, Said};
+use vmm::Vmm;
 
+/// The machine's disk is a file: no storage server is asked.
+const NO_BLOCKS: &str = "/nowhere/blocks.sock";
 const MEMORY: u64 = 64 << 20;
 const PATIENCE: Duration = Duration::from_secs(20);
 
-fn program() -> String {
-    std::env::var("VIRTAX_TRY_VMM").unwrap_or_else(|_| env!("CARGO_BIN_EXE_virtax-vmm").into())
-}
-
 fn number(name: &str, otherwise: u64) -> u64 {
     std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"))
-}
-
-/// A vmm of its own, and the machine's console.
-struct Vmm {
-    running: Running,
-    orders: VmmClient<Channel>,
-    keeping: KeepingClient<Channel>,
-    typing: mpsc::Sender<ConsoleRequest>,
-    written: Arc<Mutex<Vec<u8>>>,
-}
-
-impl Vmm {
-    /// A vmm that keeps each machine under `each`, or keeps those it is told
-    /// to.
-    async fn new(directory: &Path, each: Option<&Path>) -> Self {
-        let orders = directory.join("vmm.sock");
-        let _ = std::fs::remove_file(&orders);
-        let assets = directory.join("assets");
-        let each = each.map_or(String::new(), |each| each.display().to_string());
-        let mut running = Running::start(
-            "env",
-            &[
-                match each.is_empty() {
-                    true => "--unset=VIRTAX_KEEP_MACHINES".to_owned(),
-                    false => format!("VIRTAX_KEEP_MACHINES={each}"),
-                }
-                .as_str(),
-                program().as_str(),
-                "--orders",
-                orders.to_str().unwrap(),
-                "--storage",
-                "/nowhere/blocks.sock",
-                "--assets",
-                assets.to_str().unwrap(),
-            ],
-        );
-        let channel = unix(&mut running, &orders).await;
-        let mut orders = VmmClient::new(channel.clone());
-        let (typing, typed) = mpsc::channel(4);
-        let written: Arc<Mutex<Vec<u8>>> = Arc::default();
-        let mut said = orders
-            .console(ReceiverStream::new(typed))
-            .await
-            .expect("the vmm opens its console")
-            .into_inner();
-        tokio::spawn({
-            let written = written.clone();
-            async move {
-                while let Ok(Some(characters)) = said.message().await {
-                    written.lock().unwrap().extend(characters.bytes);
-                }
-            }
-        });
-        Self {
-            running,
-            orders,
-            keeping: KeepingClient::new(channel),
-            typing,
-            written,
-        }
-    }
-
-    async fn msrs(&mut self) -> Vec<u32> {
-        let asked = self.orders.holding(HoldingRequest { msrs: true }).await;
-        match asked.unwrap().into_inner().holding {
-            Some(holding_answer::Holding::Busy(busy)) => busy.built.unwrap().msrs,
-            other => panic!("the vmm has no machine: {other:?}"),
-        }
-    }
-
-    /// Ends the vmm where it is.
-    fn crash(self, msrs: &[u32]) -> Left {
-        Frozen::new(self.running.id().unwrap()).end(msrs)
-    }
 }
 
 /// One machine through as many vmms as end under it.
@@ -123,6 +43,16 @@ struct Little {
     msrs: Vec<u32>,
     /// How often each kind of access was cut, and what was done about it.
     seen: BTreeMap<String, u32>,
+}
+
+/// Whether the vmm keeps its machine.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keeps {
+    Not,
+    /// It is told to keep this one.
+    Told,
+    /// It keeps every machine.
+    Each,
 }
 
 /// What a round leaves out of what is kept, to show that it is needed.
@@ -137,27 +67,22 @@ enum Without {
 
 impl Little {
     async fn start(program: Program) -> Self {
-        Self::start_as(program, true).await
+        Self::start_in(program, &vmm::program(), Keeps::Told).await
     }
 
-    /// Starts the machine in a vmm that is told to keep it, or in one that
-    /// keeps every machine.
-    async fn start_as(program: Program, told: bool) -> Self {
+    /// Starts the machine in a vmm of the build `of`.
+    async fn start_in(program: Program, of: &str, keeps: Keeps) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let each = directory.path().join("each");
         let kept = each.join("little");
         let disk = directory.path().join("disk");
         std::fs::write(&disk, vec![0; 1 << 20]).unwrap();
         let kernel = program.kernel(directory.path());
-        let mut vmm = Vmm::new(directory.path(), (!told).then_some(each.as_path())).await;
-        if told {
-            vmm.keeping
-                .keep(KeepRequest {
-                    directory: kept.display().to_string(),
-                    back: None,
-                })
-                .await
-                .expect("the vmm keeps the machine");
+        let each = (keeps == Keeps::Each).then_some(each.as_path());
+        let mut vmm = Vmm::of(of, directory.path(), Path::new(NO_BLOCKS), each).await;
+        if keeps == Keeps::Told {
+            let told = vmm.keep(&kept, None).await;
+            told.expect("the vmm keeps the machine");
         }
         vmm.orders
             .take(TakeRequest {
@@ -201,7 +126,10 @@ impl Little {
         let msrs = vmm.msrs().await;
         assert!(!msrs.is_empty());
         Self {
-            said: Said::of(&kept.join("memory")),
+            said: match keeps {
+                Keeps::Not => Said::in_process(vmm.id(), MEMORY),
+                _ => Said::of(&kept.join("memory")),
+            },
             directory,
             kept,
             vmm: Some(vmm),
@@ -229,7 +157,12 @@ impl Little {
     /// Ends the vmm where it is, and says what a new one will do about the
     /// processor's last access.
     fn crash(&mut self) -> (Left, access::Done) {
-        let left = self.vmm.take().expect("a vmm runs").crash(&self.msrs);
+        let left = self
+            .vmm
+            .take()
+            .expect("a vmm runs")
+            .freeze()
+            .end(&self.msrs);
         let done = access::of(&self.kept, &left.exits[0]);
         *self.seen.entry(done.to_string()).or_default() += 1;
         (left, done)
@@ -254,14 +187,9 @@ impl Little {
         }
         read.state.processors = left.processors;
         read.state.chips = Some(left.chips);
-        let mut vmm = Vmm::new(self.directory.path(), None).await;
-        vmm.keeping
-            .keep(KeepRequest {
-                directory: self.kept.display().to_string(),
-                back: Some(ComeBack { exits }),
-            })
-            .await
-            .expect("the vmm goes on with the machine");
+        let mut vmm = Vmm::new(self.directory.path(), Path::new(NO_BLOCKS), None).await;
+        let keeps = vmm.keep(&self.kept, Some(exits)).await;
+        keeps.expect("the vmm goes on with the machine");
         vmm.orders
             .prepare(read.prepare)
             .await
@@ -385,12 +313,7 @@ async fn type_on(little: &Little, next: &mut u64, by: u64, to: u64) {
             little.said.count()
         );
         if *next < little.said.count() + 32 {
-            let request = ConsoleRequest {
-                typed: Some(Characters {
-                    bytes: typed(*next, by),
-                }),
-            };
-            little.vmm().typing.send(request).await.unwrap();
+            little.vmm().type_in(typed(*next, by)).await;
             *next += by;
         } else {
             tokio::time::sleep(Duration::from_micros(200)).await;
@@ -401,12 +324,7 @@ async fn type_on(little: &Little, next: &mut u64, by: u64, to: u64) {
 /// Types more, and returns while the machine reads it.
 async fn type_and_look(little: &Little, next: &mut u64) {
     let (before, since) = (little.said.count(), Instant::now());
-    let request = ConsoleRequest {
-        typed: Some(Characters {
-            bytes: typed(*next, 32),
-        }),
-    };
-    little.vmm().typing.send(request).await.unwrap();
+    little.vmm().type_in(typed(*next, 32)).await;
     *next += 32;
     while little.said.count() < before.max(1) + 1 && since.elapsed() < PATIENCE {}
     let since = Instant::now();
@@ -505,7 +423,7 @@ fn rand() -> u64 {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs /dev/kvm"]
 async fn every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id() {
-    let mut little = Little::start_as(Program::Writes, false).await;
+    let mut little = Little::start_in(Program::Writes, &vmm::program(), Keeps::Each).await;
     little.counted(100).await;
     let (left, _) = little.crash();
     let before = little.said.count();
@@ -591,7 +509,9 @@ async fn nothing_written_to_the_serial_port_is_handed_on_twice() {
         for byte in written.lock().unwrap().drain(..) {
             let from = last.map_or(0, |last| last + 1);
             let ahead = (u64::from(byte) + 256 - from % 256) % 256;
-            assert!(ahead < 128, "the byte {byte} came again after {last:?}");
+            // Each byte says its place up to 256: many that are missing look
+            // like one that came again, but not like one of the last few.
+            assert!(ahead < 224, "the byte {byte} came again after {last:?}");
             missing += ahead;
             last = Some(from + ahead);
         }
@@ -601,4 +521,45 @@ async fn nothing_written_to_the_serial_port_is_handed_on_twice() {
     }
     little.report("writes strings");
     println!("kept: {last:?} bytes written, {missing} never handed on");
+}
+
+/// How long a processor waits for a device, in this build with a machine
+/// that is kept and one that is not, and in the build VIRTAX_TRY_BEFORE
+/// names. Only a write changes what is kept.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm; takes times, so it wants a build with --release and an idle computer"]
+async fn an_access_takes_so_long() {
+    let since = Instant::now();
+    // SAFETY: every processor KVM runs on has the counter.
+    let ticks = || unsafe { std::arch::x86_64::_rdtsc() };
+    let begun = ticks();
+    std::thread::sleep(Duration::from_millis(200));
+    let per_us = (ticks() - begun) as f64 / since.elapsed().as_micros() as f64;
+    let before = std::env::var("VIRTAX_TRY_BEFORE").ok();
+    let mut builds = vec![("kept", vmm::program(), Keeps::Told)];
+    builds.push(("not kept", vmm::program(), Keeps::Not));
+    builds.extend(before.map(|before| ("before", before, Keeps::Not)));
+    for (name, build, keeps) in builds {
+        let little = Little::start_in(Program::Timed, &build, keeps).await;
+        while little.said.count() < little::TIMES {
+            assert!(since.elapsed() < Duration::from_secs(120));
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        for (which, what) in little::TIMED.iter().enumerate() {
+            let mut took = little.said.ticks(which);
+            took.sort_unstable();
+            let us = |part: f64| {
+                let at = (part * (took.len() - 1) as f64) as usize;
+                f64::from(took[at]) / per_us
+            };
+            println!(
+                "kept: {name}: {what}, {} times: {:.2} us in the middle, {:.2} us 99 of 100, {:.1} us 999 of 1000, {:.0} us at worst",
+                took.len(),
+                us(0.5),
+                us(0.99),
+                us(0.999),
+                us(1.0)
+            );
+        }
+    }
 }
