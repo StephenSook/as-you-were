@@ -1,4 +1,499 @@
 {
+  "copy-up-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:232",
+    "unit": "ns/page",
+    "value": 1847.4,
+    "worst": 2010.7
+  },
+  "copy-up-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:233",
+    "unit": "times the kernel's own pages",
+    "value": 0.979,
+    "worst": 1.065
+  },
+  "copy-up-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:230",
+    "unit": "ns/page",
+    "value": 2473.6,
+    "worst": 4340.6
+  },
+  "copy-up-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:231",
+    "unit": "times the kernel's own pages",
+    "value": 1.311,
+    "worst": 2.3
+  },
+  "copy-up-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:229",
+    "unit": "ns/page",
+    "value": 1887.4,
+    "worst": 1953.5
+  },
+  "first-touch-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:237",
+    "unit": "ns/page",
+    "value": 1057.8,
+    "worst": 1375.2
+  },
+  "first-touch-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:238",
+    "unit": "times the kernel's own pages",
+    "value": 0.992,
+    "worst": 1.251
+  },
+  "first-touch-by-four-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:257",
+    "unit": "ns/page",
+    "value": 903.6,
+    "worst": 1443.8
+  },
+  "first-touch-by-four-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:258",
+    "unit": "times the kernel's own pages",
+    "value": 1.54,
+    "worst": 2.277
+  },
+  "first-touch-by-four-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:255",
+    "unit": "ns/page",
+    "value": 901.8,
+    "worst": 1981.4
+  },
+  "first-touch-by-four-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:256",
+    "unit": "times the kernel's own pages",
+    "value": 1.537,
+    "worst": 3.859
+  },
+  "first-touch-by-four-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:254",
+    "unit": "ns/page",
+    "value": 586.8,
+    "worst": 778.5
+  },
+  "first-touch-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:235",
+    "unit": "ns/page",
+    "value": 1181.4,
+    "worst": 1414.7
+  },
+  "first-touch-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:236",
+    "unit": "times the kernel's own pages",
+    "value": 1.108,
+    "worst": 1.287
+  },
+  "first-touch-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:234",
+    "unit": "ns/page",
+    "value": 1066.4,
+    "worst": 1132.8
+  },
+  "freeze-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:242",
+    "unit": "ns/page",
+    "value": 52.1,
+    "worst": 57.9
+  },
+  "freeze-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:243",
+    "unit": "times the kernel's own pages",
+    "value": 0.981,
+    "worst": 1.128
+  },
+  "freeze-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:240",
+    "unit": "ns/page",
+    "value": 53.8,
+    "worst": 87.1
+  },
+  "freeze-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:241",
+    "unit": "times the kernel's own pages",
+    "value": 1.013,
+    "worst": 1.889
+  },
+  "freeze-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:239",
+    "unit": "ns/page",
+    "value": 53.1,
+    "worst": 56.2
+  },
+  "give-back-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:247",
+    "unit": "ns/page",
+    "value": 216.6,
+    "worst": 239.5
+  },
+  "give-back-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:248",
+    "unit": "times the kernel's own pages",
+    "value": 1.059,
+    "worst": 1.171
+  },
+  "give-back-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:245",
+    "unit": "ns/page",
+    "value": 132.4,
+    "worst": 149.1
+  },
+  "give-back-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:246",
+    "unit": "times the kernel's own pages",
+    "value": 0.647,
+    "worst": 0.747
+  },
+  "give-back-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:244",
+    "unit": "ns/page",
+    "value": 204.5,
+    "worst": 270.8
+  },
+  "guest-copy-before-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:287",
+    "unit": "MiB/s",
+    "value": 13238.6,
+    "worst": 12095.1
+  },
+  "guest-copy-before-after-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:288",
+    "unit": "times the kernel's own pages",
+    "value": 0.934,
+    "worst": 0.778
+  },
+  "guest-copy-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:272",
+    "unit": "MiB/s",
+    "value": 13376.8,
+    "worst": 12916.0
+  },
+  "guest-copy-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:273",
+    "unit": "times the kernel's own pages",
+    "value": 1.048,
+    "worst": 0.825
+  },
+  "guest-copy-kept-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:285",
+    "unit": "MiB/s",
+    "value": 15518.7,
+    "worst": 11525.6
+  },
+  "guest-copy-kept-after-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:286",
+    "unit": "times the kernel's own pages",
+    "value": 1.094,
+    "worst": 0.739
+  },
+  "guest-copy-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:270",
+    "unit": "MiB/s",
+    "value": 11742.0,
+    "worst": 9885.1
+  },
+  "guest-copy-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:271",
+    "unit": "times the kernel's own pages",
+    "value": 0.92,
+    "worst": 0.827
+  },
+  "guest-copy-kernel-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:284",
+    "unit": "MiB/s",
+    "value": 14181.3,
+    "worst": 11501.5
+  },
+  "guest-copy-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:269",
+    "unit": "MiB/s",
+    "value": 12764.8,
+    "worst": 10957.1
+  },
+  "guest-fill-before-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:282",
+    "unit": "MiB/s",
+    "value": 18524.4,
+    "worst": 17982.3
+  },
+  "guest-fill-before-after-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:283",
+    "unit": "times the kernel's own pages",
+    "value": 1.03,
+    "worst": 0.994
+  },
+  "guest-fill-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:267",
+    "unit": "MiB/s",
+    "value": 17329.3,
+    "worst": 16733.5
+  },
+  "guest-fill-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:268",
+    "unit": "times the kernel's own pages",
+    "value": 1.02,
+    "worst": 0.913
+  },
+  "guest-fill-kept-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:280",
+    "unit": "MiB/s",
+    "value": 18693.5,
+    "worst": 15290.7
+  },
+  "guest-fill-kept-after-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:281",
+    "unit": "times the kernel's own pages",
+    "value": 1.039,
+    "worst": 0.85
+  },
+  "guest-fill-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:265",
+    "unit": "MiB/s",
+    "value": 18636.2,
+    "worst": 14675.1
+  },
+  "guest-fill-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:266",
+    "unit": "times the kernel's own pages",
+    "value": 1.097,
+    "worst": 0.95
+  },
+  "guest-fill-kernel-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:279",
+    "unit": "MiB/s",
+    "value": 17990.0,
+    "worst": 17327.7
+  },
+  "guest-fill-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:264",
+    "unit": "MiB/s",
+    "value": 16982.7,
+    "worst": 15385.3
+  },
+  "guest-first-touch-before-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:277",
+    "unit": "ns/page",
+    "value": 43196.2,
+    "worst": 43797.5
+  },
+  "guest-first-touch-before-after-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:278",
+    "unit": "times the kernel's own pages",
+    "value": 0.993,
+    "worst": 1.034
+  },
+  "guest-first-touch-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:262",
+    "unit": "ns/page",
+    "value": 42691.7,
+    "worst": 43476.2
+  },
+  "guest-first-touch-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:263",
+    "unit": "times the kernel's own pages",
+    "value": 1.021,
+    "worst": 1.058
+  },
+  "guest-first-touch-kept-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:275",
+    "unit": "ns/page",
+    "value": 42497.5,
+    "worst": 45160.7
+  },
+  "guest-first-touch-kept-after-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:276",
+    "unit": "times the kernel's own pages",
+    "value": 0.976,
+    "worst": 1.001
+  },
+  "guest-first-touch-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:260",
+    "unit": "ns/page",
+    "value": 42038.6,
+    "worst": 44476.2
+  },
+  "guest-first-touch-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:261",
+    "unit": "times the kernel's own pages",
+    "value": 1.006,
+    "worst": 1.065
+  },
+  "guest-first-touch-kernel-after-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:274",
+    "unit": "ns/page",
+    "value": 43520.8,
+    "worst": 47429.7
+  },
+  "guest-first-touch-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:259",
+    "unit": "ns/page",
+    "value": 41798.4,
+    "worst": 42533.6
+  },
   "import-files": {
     "commit": "8ea22b4aefb8b37d4a8b23d7d2342426e95d7624",
     "n": 2395,
@@ -6,6 +501,96 @@
     "source_line": "results/import.txt:4",
     "unit": "files of virtax compared",
     "value": 2395,
+    "worst": 0
+  },
+  "merge-before-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:252",
+    "unit": "ns/page",
+    "value": 144.4,
+    "worst": 147.6
+  },
+  "merge-before-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:253",
+    "unit": "times the kernel's own pages",
+    "value": 1.003,
+    "worst": 1.026
+  },
+  "merge-kept-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:250",
+    "unit": "ns/page",
+    "value": 136.1,
+    "worst": 147.0
+  },
+  "merge-kept-before-the-crash-ratio": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:251",
+    "unit": "times the kernel's own pages",
+    "value": 0.946,
+    "worst": 1.022
+  },
+  "merge-kernel-before-the-crash": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/costs.txt:249",
+    "unit": "ns/page",
+    "value": 143.9,
+    "worst": 151.7
+  },
+  "module-struct-pages-wrong": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 7556608,
+    "run": "VIRTAX_TRY_FILTER=kept::every_struct VIRTAX_TRY_KEEP_MIB=N virtax/worker/kernel/try/stock 7.0.0-56-generic, N 1024, 4096, 8192, 16384",
+    "source_line": "results/module/struct-pages.txt:163",
+    "unit": "struct pages of the region not as the kernel made them, at 1, 4, 8 and 16 GiB together",
+    "value": 0,
+    "worst": 0
+  },
+  "module-tests-installed-build": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 86,
+    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:237",
+    "unit": "tests passed on the build that is installed",
+    "value": 86,
+    "worst": 0
+  },
+  "module-tests-with-region": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 63,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:234",
+    "unit": "tests passed with a kept region of 8 GiB",
+    "value": 63,
+    "worst": 0
+  },
+  "module-tests-with-region-left-out": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 39,
+    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:235",
+    "unit": "tests that need pages put away to a file, or a module that keeps nothing",
+    "value": 39,
+    "worst": 0
+  },
+  "module-tests-without-region": {
+    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "n": 94,
+    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:236",
+    "unit": "tests passed without a kept region",
+    "value": 94,
     "worst": 0
   }
 }

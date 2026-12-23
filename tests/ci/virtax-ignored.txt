@@ -17,6 +17,12 @@ virtax-control	virtax/control/bin/tests/control.rs	every_control_node_says_when_
 virtax-control	virtax/control/bin/tests/load.rs	probe_control_under_load	not run	a probe: prints control's memory and round trip after each round of stress-like load
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_far_endpoints_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_learned_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
+virtax-host-module	virtax/worker/kernel/tests/costs/guest.rs	a_guests_memory	not run	a measurement: needs root, KVM and the host module loaded (try/costs)
+virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages	not run	a measurement: needs root and the host module loaded (try/costs)
+virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages_from_four_threads	not run	a measurement: needs root and the host module loaded (try/costs)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	before	not run	needs the kernel that starts after `made` (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	found	not run	needs the kernel that starts after `made` (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	made	not run	crashes the kernel it runs on: only in a VM (try/crash)
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_batch_whose_write_back_fails_loses_nothing_and_its_pages_go_back_into_memory	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_fault_that_puts_pages_away_inside_a_system_call_leaves_a_quarter_of_the_stack	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_layer_removed_frozen_or_forgotten_while_its_pages_are_written_back_gives_every_slot_back	not run	needs root and the host module loaded
@@ -61,6 +67,7 @@ virtax-host-module	virtax/worker/kernel/tests/memory/faults.rs	faults_by_depth	n
 virtax-host-module	virtax/worker/kernel/tests/memory/faults.rs	faults_scale_across_threads_and_memories	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	a_freeze_of_a_region_mapped_mostly_read_only_is_brief_and_costs_few_faults_after	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	a_region_is_frozen_forty_times_and_reads_every_page_from_the_layer_it_was_written_in	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	a_write_beside_a_freeze_is_not_lost_where_threads_write_the_same_pages	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	freeze_and_written_hold_while_threads_write	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	freeze_holds_a_running_machine_briefly	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/given_back.rs	a_slot_is_given_back_once_when_a_batch_fails_while_a_forget_empties_its_layer	not run	needs root and the host module loaded
@@ -76,6 +83,17 @@ virtax-host-module	virtax/worker/kernel/tests/memory/handing.rs	handed_memory_is
 virtax-host-module	virtax/worker/kernel/tests/memory/held.rs	a_freeze_while_written_is_held_mid_call_leaves_no_page_it_took_writable_into_the_frozen_layer	not run	needs root, userfaultfd and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/holds.rs	a_layers_runs_are_told_whole_when_the_heap_has_no_room_to_gather_them	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/holds.rs	holds_lists_what_a_layer_has_of_its_own	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_fault_on_a_full_region_fails_and_harms_no_other	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_layers_pages_come_from_the_kept_region_and_go_back_to_it	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_machine_larger_than_the_free_region_is_refused_with_both_numbers_and_leaves_nothing	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_module_that_keeps_nothing_says_so	not run	needs root and the host module loaded without a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe	not run	needs root and the host module loaded with a kept region, built with the test hooks
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_that_a_pipe_still_holds_is_given_out_only_once_the_pipe_lets_go	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	every_struct_page_of_the_region_is_as_the_kernel_made_it	not run	needs root and the host module loaded with a kept region, built with the test hooks
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	putting_pages_away_is_refused_while_they_are_kept	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_a_pipe_still_holds_does_not_count_as_free	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_is_held_is_told_in_the_same_five_numbers	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	zeros_take_a_page_only_where_a_layer_below_has_one	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/layers.rs	chains_three_and_four_deep_read_through_every_layer	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/layers.rs	layers_share_reads_and_keep_writes_apart	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/laying.rs	a_memory_taken_open_is_laid_into_until_its_taker_seals_it_and_the_seal_waits_for_writes_in_flight	not run	needs root and the host module loaded
