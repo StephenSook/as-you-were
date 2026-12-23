@@ -597,7 +597,7 @@ def control(memory, server, step=False):
         print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-8:]), end="")
         server.say_where_it_is()
         print()
-        return code or 2
+        return 3 if code == 3 else 2  # 1 would say that the round is whole, and that nothing was lost in it
     keep(screen.end())
     if code in (0, 1):
         both = subprocess.run([sys.executable, "-I", str(ARMS), "show", str(out)], capture_output=True, text=True)

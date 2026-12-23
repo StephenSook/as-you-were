@@ -245,6 +245,9 @@ says 'a round with half a file ends with 2' 2 ends "$dir/torn"
 says 'one round three times is one round' '3 rounds: 1 lost everything, 0 did not, 2 incomplete, 0 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -1"
 
+says 'a round that did not begin ends with 2' 2 \
+  bash -c "AYW_STATE='$dir/none' AYW_NET=252 bash '$rounds/plain.sh' run 1 '$dir/served' 2> /dev/null; echo \$?"
+
 # The caller: no answer is no end that is well.
 says 'a caller whom nobody answers ends with an error' 1 bash -c "python3 -I '$rounds/plain.py' ask 127.0.0.1 9 1 '$dir/nobody.jsonl' x --again; echo \$?"
 says 'and there is no first answer to wait for' 1 bash -c "python3 -I '$rounds/plain.py' wait '$dir/nobody.jsonl' x 1; echo \$?"
@@ -282,4 +285,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 71
+finish selftest 72

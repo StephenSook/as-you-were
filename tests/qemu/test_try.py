@@ -699,6 +699,17 @@ class Forget(unittest.TestCase):
         run = self.forget(AYW_NET="251", AYW_STATE=f"{self.state.parent}/./{self.state.name}//")
         self.assertEqual((run.returncode, self.folders[0].exists()), (0, False), run.stdout + run.stderr)
 
+    def test_a_round_that_did_not_begin_has_no_result(self):
+        # Its folder is there already. 1 would say: plain virtax did not lose what it has to lose.
+        program = ("import datetime, importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); s = t.Server(253); s.take()\n"
+                   "class Now(datetime.datetime):\n  now = classmethod(lambda c, z: c(2026, 1, 2))\n"
+                   "t.datetime = type('d', (), dict(datetime=Now, timezone=datetime.timezone))\n"
+                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.control(512, s))")
+        run = subprocess.run([sys.executable, "-I", "-B", "-c", program, HERE], env={**os.environ, "AYW_STATE": str(self.state)},
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("File exists", run.stdout)
+
     def test_a_start_that_was_refused_makes_no_later_server_ours(self):
         shim = self.state / "bin"
         shim.mkdir()

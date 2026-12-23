@@ -57,6 +57,8 @@ run() {
   # Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
+  # What ends from here to the next trap is no round, and 1 would say that one was whole.
+  trap '[ $? = 0 ] || exit 2' EXIT
   mkdir "$out"
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
