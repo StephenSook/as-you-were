@@ -6,3 +6,4 @@ In work. One line per virtax function that is called or changed on the path of a
 - Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:686,748` and `storage.rs:397,412,707,722`.
 - With the prepared guest disk, `virtax/cli/src/storage.rs:653` copies it before the witness writes its marker.
 - The outside caller reads `vx machine logs` through `virtax/cli/src/inside.rs:311-348`. Each console line must contain the fresh checksum for that write.
+- The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
