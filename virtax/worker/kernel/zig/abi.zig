@@ -197,7 +197,7 @@ pub const Regions = extern struct {
     total: u64,
 };
 
-/// The kept region: its bytes, those of the pages that no layer has, the
+/// The kept region: its bytes, those of the pages it can give out now, the
 /// layers and regions whose pages come from it, and the bytes of all the
 /// pages it gives out: the memory for machines, which the kernel's own count
 /// of its memory leaves out. All 0 where nothing is kept.

@@ -63,6 +63,12 @@ static struct {
 	 * still shows keeps its bit until then.
 	 */
 	unsigned long *idle;
+	/*
+	 * A bit for each idle page that something else held when its layer let go of
+	 * it. It stays until the page is given out: whether it is held still, the
+	 * page's own count says.
+	 */
+	unsigned long *held;
 } keep;
 
 /* Where each processor looks for its next page, so that no two look in one place. */
@@ -245,6 +251,8 @@ struct page *virtax_keep_new(void)
 		at++;
 	}
 	WRITE_ONCE(*next, at + 1);
+	if (unlikely(test_bit(at, keep.held)))
+		clear_bit(at, keep.held);
 	clear_highpage(page);
 	return page;
 }
@@ -289,14 +297,28 @@ void virtax_keep_unplace(struct page *page)
  */
 void virtax_keep_let_go(struct page *page)
 {
-	if (virtax_keep_has(page) && !atomic_long_read(virtax_keep_count(page)))
-		set_bit(page - keep.structs, keep.idle);
+	unsigned long at = page - keep.structs;
+
+	if (!virtax_keep_has(page) || atomic_long_read(virtax_keep_count(page)))
+		return;
+	/* More than the region's reference and the caller's. */
+	if (unlikely(page_ref_count(page) > 2))
+		set_bit(at, keep.held);
+	set_bit(at, keep.idle);
 }
 
-/* The bytes of the pages that no layer has. */
+/* The bytes of the pages that can be given out: no layer has them and nothing else holds them. */
 u64 virtax_keep_free(void)
 {
-	return virtax_keeps() ? (u64)bitmap_weight(keep.idle, keep.count) << PAGE_SHIFT : 0;
+	unsigned long at, pages;
+
+	if (!virtax_keeps())
+		return 0;
+	pages = bitmap_weight(keep.idle, keep.count);
+	for_each_set_bit(at, keep.held, keep.count)
+		if (pages && test_bit(at, keep.idle) && page_ref_count(keep.structs + at) > 1)
+			pages--;
+	return (u64)pages << PAGE_SHIFT;
 }
 
 u64 virtax_keep_size(void)
@@ -494,8 +516,9 @@ static const char *virtax_keep_map(const struct virtax_keep_head *head)
 
 	keep.map = kzalloc(sizeof(*keep.map), GFP_KERNEL);
 	keep.idle = kvcalloc(BITS_TO_LONGS(keep_size >> PAGE_SHIFT), sizeof(long), GFP_KERNEL);
+	keep.held = kvcalloc(BITS_TO_LONGS(keep_size >> PAGE_SHIFT), sizeof(long), GFP_KERNEL);
 	keep.name = kstrdup("virtax kept region", GFP_KERNEL);
-	if (!keep.map || !keep.idle || !keep.name)
+	if (!keep.map || !keep.idle || !keep.held || !keep.name)
 		return "there is no memory for its map";
 	if (!request_mem_region(keep_at, keep_size, keep.name))
 		return "something else has it";
@@ -520,6 +543,7 @@ static void virtax_keep_unmap(void)
 		release_mem_region(keep_at, keep_size);
 	}
 	kvfree(keep.idle);
+	kvfree(keep.held);
 	kfree(keep.map);
 	kfree(keep.name);
 	memset(&keep, 0, sizeof(keep));
@@ -621,6 +645,7 @@ void virtax_keep_exit(void)
 		if (tries == 100) {
 			pr_err("virtax_host: the kept region stays mapped: something still holds a page of it\n");
 			kvfree(keep.idle);
+			kvfree(keep.held);
 			return;
 		}
 		msleep(10);

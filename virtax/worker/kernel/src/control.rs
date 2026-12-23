@@ -548,8 +548,8 @@ impl Control {
     }
 }
 
-/// The kept region: whether there is one, its bytes, those of the pages that
-/// no layer has, the layers and regions whose pages come from it, and the
+/// The kept region: whether there is one, its bytes, those of the pages it
+/// can give out now, the layers and regions whose pages come from it, and the
 /// bytes of all the pages it gives out. Those are the memory for machines:
 /// the kernel does not count them in MemTotal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

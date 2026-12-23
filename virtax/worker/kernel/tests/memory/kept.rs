@@ -177,19 +177,26 @@ fn through_a_pipe(mapping: &Mapping, pages: u64) -> std::fs::File {
     read
 }
 
+/// A pipe that holds `held` pages of a machine that is gone, each with 0x5a in it.
+fn held_by_a_pipe(control: &Control, held: u64) -> std::fs::File {
+    let (region, mapping) = mapped(control, held, &[], "kept-held");
+    for page in 0..held {
+        mapping.write(page, 0x5a);
+    }
+    let pipe = through_a_pipe(&mapping, held);
+    removed(control, vec![(region, mapping)]);
+    pipe
+}
+
 /// The pages of a machine that is gone, still held by a pipe, while another
 /// machine takes everything the region has: says how many pages that one got,
 /// how many it could have had, and how many of the pipe's pages changed.
 fn while_a_pipe_holds_them(control: &Control, held: u64) -> (u64, u64, u64) {
     let before = status(control);
-    let (region, mapping) = mapped(control, held, &[], "kept-held");
-    for page in 0..held {
-        mapping.write(page, 0x5a);
-    }
-    let mut pipe = through_a_pipe(&mapping, held);
-    removed(control, vec![(region, mapping)]);
     let all = before.free.0 / PAGE;
+    // Made while nothing is held: later it would be too large.
     let other = unmapped(control, before.free);
+    let mut pipe = held_by_a_pipe(control, held);
     let got = filled(control, &other, 0, 0xee);
     let mut bytes = vec![0; (held * PAGE) as usize];
     pipe.read_exact(&mut bytes).expect("the pipe has them");
@@ -218,8 +225,48 @@ fn a_page_that_a_pipe_still_holds_is_given_out_only_once_the_pipe_lets_go() {
     );
 }
 
-/// The same with the check of who holds a page switched off: the test above
-/// can see what it looks for.
+/// What is said to be free can be had, every page of it: a machine that would
+/// need the pages that a pipe still holds is refused before it starts.
+#[test]
+#[ignore = "needs root and the host module loaded with a kept region"]
+fn what_a_pipe_still_holds_does_not_count_as_free() {
+    const HELD: u64 = 64;
+    let control = crate::common::open().expect("the host module is loaded");
+    let before = status(&control);
+    let pipe = held_by_a_pipe(&control, HELD);
+    let free = status(&control).free;
+    assert_eq!(free.0, before.free.0 - HELD * PAGE);
+    let needs = Bytes(free.0 + PAGE);
+    assert_eq!(
+        control
+            .create(needs, &[], &layer("kept-with-the-pipes"))
+            .expect("the module answers")
+            .expect_err("a machine that could not have all its memory is not made"),
+        CreateFailure::KeepFull(KeepFull { needs, free })
+    );
+    let other = unmapped(&control, free);
+    assert_eq!(
+        filled(&control, &other, 0, 0xee) * PAGE,
+        free.0,
+        "one of the size that is free gets every page"
+    );
+    assert_eq!(status(&control).free, Bytes(0));
+    drop(pipe);
+    assert_eq!(
+        status(&control).free,
+        Bytes(HELD * PAGE),
+        "the pipe let go of them"
+    );
+    gone(&control, &other);
+    assert_eq!(status(&control), before, "every page went back");
+    println!(
+        "virtax-try: with {HELD} pages in a pipe {} bytes are free, {} without: a machine of {} is refused, one of {} gets all its pages",
+        free.0, before.free.0, needs.0, free.0
+    );
+}
+
+/// With the check of who holds a page switched off, what a pipe holds is given
+/// out and changes: the test of that can see what it looks for.
 #[test]
 #[ignore = "needs root and the host module loaded with a kept region, built with the test hooks"]
 fn a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe() {
