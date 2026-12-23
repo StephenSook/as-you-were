@@ -53,7 +53,7 @@ class Run:
         return dict(id=before.get("id"), on=before.get("on"), asked_ns=asked,
                     age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
                     seen_ms=panic.get("seen_ms"), start_ns=r.meta.get("start_ns"), **found,
-                    counts=observed(path, trial), silence_ms=r.meta.get("silence_ms"), again_ms=again,
+                    counts=observed(path, trial), again_ms=again,
                     disk_survived=r.meta.get("disk_survived"))
 
 

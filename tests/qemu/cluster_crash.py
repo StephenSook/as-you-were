@@ -56,8 +56,9 @@ RESET, SECOND = "reset", "second_linux"
 
 def events(sock, buffer):
     """What the test server's own computer said since the last call, and never waits for more."""
+    sock.setblocking(False)  # A flag for one call does not do it: with a time limit on the socket Python waits for that.
     try:
-        while part := sock.recv(1 << 16, socket.MSG_DONTWAIT):
+        while part := sock.recv(1 << 16):
             buffer += part
         raise ValueError("the server ended")
     except BlockingIOError:

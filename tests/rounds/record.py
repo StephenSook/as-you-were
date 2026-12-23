@@ -20,6 +20,7 @@ else:
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")  # What the judges say besides the verdict.
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
 
@@ -159,7 +160,7 @@ def pack(source, path, checker):
     put(path / "meta.json", line(dict(**provenance, run_id=path.name, clock="caller",
         sample=False, real=False, virtax=True, servers=1, mode=trial["case"], rig="qemu",
         seed=trial["seed"], expected=trial["expected"], observed=report(source)["verdict"],
-        **{k: meta[k] for k in ("stage", "by_hand", "silence_ms")},
+        **{k: meta[k] for k in ("stage", "by_hand")},
         server_slot=meta["server"], version=meta["virtax"], nested=True)))
     for name, data in derived(path).items():
         put(path / name, data)
@@ -168,7 +169,7 @@ def pack(source, path, checker):
     if python != other:
         raise ValueError(f"disagreement {python} / {other}")
     put(path / "verdict.json", line(dict(python=python["verdict"], go=other["verdict"],
-        **{k: python[k] for k in ("reasons", "confirmed", "on_disk")})))
+        **{k: python[k] for k in SAID})))
     seal(path)
     return python["verdict"]
 
@@ -204,7 +205,8 @@ def controls(root, checker):
             pack(base / name, dest, checker)
             said, = rows(dest / "verdict.json")
             answer = said["python"]
-            if (answer != row["verdict"] or any(row[k] != said[k] for k in ("reasons", "confirmed", "on_disk"))
+            if (answer != row["verdict"] or any(row.get(k, said[k]) != said[k] for k in SAID)
+                    or not set(SAID) - {"waited_ms"} <= row.keys()  # The first rounds did not say it.
                     or any(row[k] != v for k, v in case.items())
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):

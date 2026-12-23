@@ -173,9 +173,8 @@ def random_panic(rig, w, prior, ident):
             planted_line(lives(fresh))
             reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\n"
                      "planted=sysrq\nclock_source=dispatch\nseen_by=search\n")
-        seen = w.elapsed()
+        crashed(rig, w, prior, ident, offset, at, w.elapsed(), reply)
         w.enough.set()
-        crashed(rig, w, prior, ident, offset, at, seen, reply)
         return second_look(rig, w, talk)
 
 
@@ -206,7 +205,8 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
     line = excerpt(rig, w, start)
     if PANIC.fullmatch(line) and fields.get("panic") != line:
         raise ValueError("missing fresh panic")
-    # The caller knows of the crash from here on: seen_ms. What it asked for lies before, asked_ms.
+    # The line was there at seen_ms, the order to crash went out at asked_ms. The line is not the end:
+    # the processor that prints it stops the others only afterwards, and until then the guest runs on.
     # The driver answers as soon as the line is there. After a search it can be there for longer.
     w.mark("panic", dict(**about, console_from=start, asked_ns=asked,
            asked_ms=(asked - w.start) // 1_000_000, seen_ms=seen,

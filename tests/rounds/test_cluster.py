@@ -154,6 +154,7 @@ class Dying:
         self.console.write_text("[    0.000000] Kernel command line: of an earlier crash elfcorehdr=0x1000\n")
         self.start = self.console.stat().st_size
         self.near, self.far = socket.socketpair()
+        self.near.settimeout(30)  # as it is after the greeting
 
     def prints(self, line):
         with self.console.open("a") as f:
