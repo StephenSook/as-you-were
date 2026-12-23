@@ -14,7 +14,7 @@ const Error = error{ OutOfMemory, Unreadable };
 
 fn spare(bounce: *?*kernel.Page) Error!*kernel.Page {
     if (bounce.*) |page| return page;
-    const page = kernel.page.new() orelse return error.OutOfMemory;
+    const page = kernel.page.spare() orelse return error.OutOfMemory;
     bounce.* = page;
     return page;
 }

@@ -12,3 +12,4 @@ In work. What this does not do, and what it costs.
 - A server with Secure Boot or a locked kernel is refused.
 - A watchdog of a kind that is not on our list, and any that `ipmi_watchdog` drives, makes a server not protected while it runs. For `hpwdt` and `sp5100_tco` we only read their source, there was no such hardware to try. One that the firmware started and that shows as inactive in `/sys/class/watchdog` is not seen.
 - The security processor of AMD (encrypted machines, `sev`) is not started in the second Linux. A server where `kvm_amd` has `sev=Y` is not protected until the module is loaded with `sev=0`.
+- Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
