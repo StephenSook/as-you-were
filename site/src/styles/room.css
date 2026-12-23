@@ -51,7 +51,8 @@
 }
 
 [data-servers='1'] .panic {
-  font-size: clamp(11px, calc(var(--led) * 1.55), 26px);
+  /* Four lines of it have to find room on the side of the server. */
+  font-size: clamp(11px, min(var(--led) * 1.55, var(--h) * 0.08), 26px);
 }
 
 /* Boxes. --fw, --fh and --fd are width, height and depth of the box. */
@@ -623,9 +624,9 @@
 
 @media (max-width: 640px) and (max-height: 740px) {
   .panic {
-    inset: 8% 7% auto;
+    inset: 24% 7% auto;
     font-size: 9px;
     line-height: 1.15;
-    transform: none;
+    transform: scaleY(1.3);
   }
 }
