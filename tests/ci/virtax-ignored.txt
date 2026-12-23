@@ -485,7 +485,9 @@ virtax-storage	virtax/worker/storage/tests/server.rs	helper_connect	not run	run 
 virtax-storage	virtax/worker/storage/tests/server.rs	how_long_a_held_volume_takes_to_resume	not run	a measurement
 virtax-storage	virtax/worker/storage/tests/server/carry.rs	helper_server_to_kill	not run	run by a_server_killed_under_writes_loses_none_of_them, as a process of its own
 virtax-storage	virtax/worker/storage/tests/server/known_store.rs	a_store_the_build_before_wrote_is_adopted_and_its_volume_served	not run	runs the storage server of the build before: needs VIRTAX_TRY_BEFORE_WORKER (its worker program)
+virtax-vmm	virtax/worker/vmm/src/keep/assets.rs	a_file_takes_so_long_and_so_much_room	not run	takes times, so it wants a build with --release
 virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/state.rs	this_host_shows_its_processor_and_lacks_nothing_of_it	not run	reads this host's processor: needs KVM on arm64
+virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	a_rate_close_to_the_host_s_is_kept_and_not_counted_at	not run	needs /dev/kvm on a processor that scales its clock
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	every_msr_a_machine_carries_here_is_one_this_host_s_kvm_takes	kvm	reads this host's processor: needs KVM
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	on_kvm_a_processor_the_state_does_not_hold_is_given_processor_0_s_set_and_rate	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/hotplug.rs	a_device_not_given_up_in_time_is_kept_where_the_hotplug_never_takes_away	kvm	needs /dev/kvm
@@ -503,8 +505,10 @@ virtax-vmm	virtax/worker/vmm/src/vm/processors.rs	a_processor_the_machine_runs_i
 virtax-vmm	virtax/worker/vmm/src/vm/processors.rs	a_processor_the_machine_stopped_by_itself_is_taken_at_once	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/processors.rs	with_no_one_to_say_a_processor_is_stopped_it_is_waited_on_as_before	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/untouched_tests.rs	a_vmm_built_ahead_writes_nothing_into_the_machine_s_memory	not run	builds a machine ahead with KVM and a tap of the host: needs root, KVM, the tap VIRTAX_TRY_TAP and its subnet's broadcast address VIRTAX_TRY_TAP_BROADCAST
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/balloon.rs	memory_is_given_back_twice_only_while_the_machine_still_waits	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/loop_bench.rs	how_fast_the_vmm_s_block_serves_a_full_ring	not run	a measurement: needs /dev/kvm, run as root by hand
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/loop_bench.rs	how_fast_the_vmm_s_pmem_serves_a_full_ring	not run	a measurement: needs /dev/kvm, run as root by hand
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/mem.rs	a_machine_that_waits_for_another_request_than_the_one_carried_out_is_refused	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/pmem.rs	a_device_reset_while_its_ring_is_kept_full_ends_within_its_bound	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/tap.rs	a_tap_that_is_not_there_or_is_down_is_refused	not run	makes taps: needs root
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_block_left_needing_a_reset_by_its_link_in_a_state_of_a_build_before_goes_on	kvm	needs /dev/kvm
@@ -521,6 +525,8 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_start_a_resume_a
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	queues_that_cannot_be_taken_up_leave_the_device_needing_a_reset	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_block_s_requests_in_flight_are_kept_across_its_storage_server_s_sessions_until_it_resets	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_driver_s_start_without_a_reset_starts_nothing_and_the_device_needs_one	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_queue_starts_with_its_table_or_not_at_all	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_kept_disk_s_table_is_written_down_before_a_queue_starts	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_device_stopped_with_buffers_untold_tells_them_as_it_stops	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_guest_is_told_of_every_buffer_given_before_a_stop_after_a_pause_and_a_restore	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_guest_is_told_of_every_buffer_given_though_the_pass_that_gave_it_spent_its_budget	kvm	needs /dev/kvm
@@ -555,6 +561,26 @@ virtax-vmm	virtax/worker/vmm/tests/frozen.rs	a_second_vmm_carries_on_over_the_fr
 virtax-vmm	virtax/worker/vmm/tests/gic_v2.rs	a_machine_with_a_gic_v2_boots_carries_on_and_resizes	not run	boots a machine with a gic-v2: needs root, an arm64 host whose KVM gives a GICv2, qemu-storage-daemon and VIRTAX_TRY_KERNEL and VIRTAX_TRY_ROOT
 virtax-vmm	virtax/worker/vmm/tests/hold.rs	a_held_tap_keeps_what_is_sent_to_it_and_a_loose_one_drops_it	not run	holds a tap of the host: needs root and the taps VIRTAX_TRY_HELD and VIRTAX_TRY_LOOSE with an address each
 virtax-vmm	virtax/worker/vmm/tests/inside.rs	reaches_inside_a_machine_through_its_vmm	not run	boots a machine with init from its assets: needs KVM and the files that VIRTAX_TRY_* name
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_is_received_once_where_kvm_would_ask_for_the_next	not run	needs /dev/kvm, root and bpftrace
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_is_sent_once_where_kvm_would_send_it_again	not run	needs /dev/kvm, root and bpftrace
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_of_seven_is_sent_once_where_kvm_would_lose_it	not run	needs /dev/kvm, root and bpftrace
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_typed_is_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_full_disk_costs_a_machine_its_protection_and_nothing_else	not run	needs /dev/kvm and root
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_needs_none_of_the_files_it_was_started_from	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_not_kept_is_not_given_to_the_host_module	not run	needs /dev/kvm and a C compiler
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_running_machine_says_that_a_crash_would_lose_it	not run	needs /dev/kvm and a C compiler
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_vmm_that_only_prepares_changes_nothing_that_is_kept	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_is_made_wherever_the_vmm_ends	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_to_a_port_is_made_once_where_kvm_would_repeat_it	not run	needs /dev/kvm, root and bpftrace
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_to_memory_is_made_once_where_kvm_would_lose_it	not run	needs /dev/kvm, root and bpftrace
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	an_access_takes_so_long	not run	needs /dev/kvm; takes times, so it wants a build with --release and an idle computer
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	bytes_read_by_one_instruction_are_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	nothing_written_to_the_serial_port_is_handed_on_twice	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_does_not_wait_for_its_storage_server	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	the_checks_find_a_machine_that_goes_on_from_less	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	what_is_kept_is_what_a_save_gives	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/plugged_inside.rs	a_disk_is_plugged_into_a_running_machine_and_taken_away	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
 virtax-vmm	virtax/worker/vmm/tests/plugged_inside.rs	a_machine_carried_on_keeps_its_plugged_disk	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
 virtax-vmm	virtax/worker/vmm/tests/plugged_net.rs	a_disk_let_go_late_after_its_unplug_was_kept_completes_that_unplug	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
