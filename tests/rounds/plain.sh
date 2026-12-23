@@ -14,7 +14,9 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-up=${AYW_UP_SECONDS:-120} # how long a machine may take until it runs
+# How long a machine may take until it runs, and its program until it answers. Usually both are there after 10 seconds. On
+# a computer that is a virtual one itself each can take a minute, with a server in it and a machine in that.
+up=${AYW_UP_SECONDS:-300}
 why=                      # why a round broke off, where that is known
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
@@ -47,8 +49,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=150 tree
-  # A question that is not answered is sent again after 25, 51 and 102 s: only then the new Linux can say no to it.
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=400 tree
+  # A question that is not answered is sent again after 25, 51, 102 and 222 s: only then the new Linux can say no to it.
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   mkdir "$out"
   server down "$n"
@@ -80,12 +82,16 @@ run() {
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   before=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
   # Its program needs a moment until it listens. This connection hands no value over.
-  python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
+  why="the machine runs, but its program gave no answer within $up seconds"
+  python3 -I "$here/plain.py" ask "$address" "$port" "$up" "$out/start.jsonl" "$value" --again
+  why='the machine did not go on answering before the crash'
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 40
+  why=
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
     sleep 5
@@ -95,7 +101,9 @@ run() {
     say "planted crash: $(server console "$n" --from "$from" | tr -d '\r' | sed -n 's/.*\(Kernel panic.*\)/\1/p' | sed -n 1p)"
     sleep 2 # for a moment it still answers, see plain.py
   fi
-  python3 -I "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
+  why="no new connection was answered within $((2 * up)) seconds after the crash"
+  python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
+  why=
   say 'a new connection is answered'
   wait "$caller"
   say 'the old connection has ended'

@@ -4,8 +4,8 @@
 plain.py ask <host> <port> <seconds> <file> <value> [--again]
     one TCP connection, one question every 50 ms, every line kept with this computer's own clock. With --again it does not
     hand the value over, and tries until a connection is answered. Exit code 1 if there was no answer at all.
-plain.py wait <file> <value> <seconds>
-    until the first right answer is in that file. Exit code 1 if none comes.
+plain.py wait <file> <value> <seconds> [<answers>]
+    until so many right answers are in that file (1). Exit code 1 if they do not come.
 plain.py check <folder>...
     says what the raw files of each round show, and counts them. It reads nothing else and believes no summary.
 """
@@ -65,14 +65,14 @@ def ask(host, port, seconds, path, value, again):
                 time.sleep(0.2)
 
 
-def wait(path, value, seconds):
+def wait(path, value, seconds, answers=1):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         said = []
         if pathlib.Path(path).exists():
             with open(path) as file:
                 said = [json.loads(line) for line in file if line.endswith("\n")]
-        if any("answer" in x and right(x["answer"], value) for x in said):
+        if sum("answer" in x and right(x["answer"], value) for x in said) >= answers:
             return True
         time.sleep(0.1)
     return False
@@ -216,8 +216,8 @@ def check(folders):
 if __name__ == "__main__":
     if len(sys.argv) >= 7 and sys.argv[1] == "ask":
         sys.exit(not ask(sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6], "--again" in sys.argv[7:]))
-    elif len(sys.argv) == 5 and sys.argv[1] == "wait":
-        sys.exit(not wait(sys.argv[2], sys.argv[3], float(sys.argv[4])))
+    elif len(sys.argv) in (5, 6) and sys.argv[1] == "wait":
+        sys.exit(not wait(sys.argv[2], sys.argv[3], float(sys.argv[4]), *map(int, sys.argv[5:])))
     elif len(sys.argv) >= 3 and sys.argv[1] == "check":
         sys.exit(check(sys.argv[2:]))
     else:
