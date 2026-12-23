@@ -121,6 +121,8 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const usual = gaps[Math.floor(gaps.length / 2)]!
   const lanes = phone ? 1 : Math.max(1, stage.querySelectorAll('.server').length)
   const top = line + front
+  // The outer dashes keep clear of the words.
+  const out = phone ? 9 : 20
   let path = ''
   run.samples.forEach(([t], i) => {
     const y = placeOf(t)
@@ -130,10 +132,10 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
     // On a phone the words need the whole width of the road.
     const covered = y + dash > end - closing - 12 || steps.some((step) => y + dash > step.top - 12 && y < (phone ? step.end : step.rule) + 4)
     for (let lane = 0; lane <= lanes; lane++)
-      if (!covered || (!phone && (lane === 0 || lane === lanes))) path += `M${Math.round((wide * lane) / lanes + 4)} ${Math.round(y - top)}v${Math.round(dash)}`
+      if (!covered || (!phone && (lane === 0 || lane === lanes))) path += `M${Math.round((wide * lane) / lanes + out + 4 + (lane === 0 ? -out : lane === lanes ? out : 0))} ${Math.round(y - top)}v${Math.round(dash)}`
   })
-  marks.style.cssText = `left:${px(left - 4)};top:${px(top)};width:${px(wide + 8)};height:${px(start - top + 400)}`
-  marks.innerHTML = `<svg class="answers" width="${Math.ceil(wide + 8)}" height="${Math.ceil(end - top)}"><path d="${path}"/></svg>`
+  marks.style.cssText = `left:${px(left - 4 - out)};top:${px(top)};width:${px(wide + 8 + 2 * out)};height:${px(start - top + 400)}`
+  marks.innerHTML = `<svg class="answers" width="${Math.ceil(wide + 8 + 2 * out)}" height="${Math.ceil(end - top)}"><path d="${path}"/></svg>`
 
   return { steps, parts, end, timeAt: between('y', 't') }
 }
