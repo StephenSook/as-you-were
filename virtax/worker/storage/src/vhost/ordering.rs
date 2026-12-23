@@ -419,6 +419,23 @@ fn a_machine_that_starts_anew_does_not_wait_for_what_it_had_open_before() {
     }
 }
 
+/// Ring 0 waited for ring 1, was stopped, and started with another kick.
+#[test]
+fn a_ring_that_waits_for_another_is_woken_by_the_kick_it_has_now() {
+    let disk = Arc::new(Recorded::default());
+    let mut crashed = Crashed::with(disk, [8, 32], &[1]);
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(50));
+    crashed.stop(0);
+    crashed.kicks[0] = EventFd::new(0).unwrap();
+    crashed.start(0);
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(crashed.answered(0), 0);
+    crashed.start(1);
+    crashed.until_answered(1, 1);
+    crashed.until_answered(0, 1);
+}
+
 /// The machine's vmm is gone and its memory replaced by zeroes: an index of
 /// zero is one request more than 65535.
 #[test]
