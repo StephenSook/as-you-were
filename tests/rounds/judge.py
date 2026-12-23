@@ -5,11 +5,11 @@ from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from .witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, unique_fields, validate
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, fresh_pulse, progress, replay, unique_fields, validate
     from .work import sha
     from .faults import catalog, schedule
 else:
-    from witness import BOOT, DIGEST, IDENTITY, Missing, progress, replay, unique_fields, validate
+    from witness import BOOT, DIGEST, IDENTITY, Missing, fresh_pulse, progress, replay, unique_fields, validate
     from work import sha
     from faults import catalog, schedule
 
@@ -132,7 +132,7 @@ def evaluate(path):
             return "FAIL"
         if step == "stream" and data.get("result") not in (
                 None, "continuous", "missing_reply", "missing_boundary", "missing_transcript",
-                "missing_processor", "missing_console", "missing_devices", "missing_timer"):
+                "unproven_pulse", "missing_processor", "missing_console", "missing_devices", "missing_timer"):
             return "FAIL"
         if not {"count", "server", "step", "line", "file", "kind", "text"} <= event.keys():
             missing = True
@@ -250,4 +250,7 @@ def evaluate(path):
             or meta["before"] != meta["after"] or meta["before"]["phase"] != "running"
             or meta.get("disk_survived") is not True or events[1]["count"] != 2):
         return "FAIL"
+    if first == "guest" and not fresh_pulse(
+            messages[1]["t_ms"], events[1]["t_ms"], answers[1], answers[2]):
+        return "INCOMPLETE"
     return check_trial(meta, steps["boundary"], messages)

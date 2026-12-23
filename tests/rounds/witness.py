@@ -145,6 +145,12 @@ def inspect(target, timeout=15):
     raise TimeoutError("inspection")
 
 
+def fresh_pulse(arm_sent_ms, boundary_ms, arm, pulse):
+    # The arm could not reach the guest before we sent it. Allow for rounding
+    # both caller stamps. A paused guest clock can only weaken this evidence.
+    return pulse["clock"] - arm["clock"] > (boundary_ms + 1 - arm_sent_ms) * 1_000_000
+
+
 class Witness:
     @classmethod
     def open(cls, target: str, output: Path, *, first="caller", timeout=120, console=None, cpus=None):
@@ -284,6 +290,11 @@ class Witness:
                     stream.shutdown(socket.SHUT_WR)
                     if stream.recv(1):
                         raise ValueError("extra_reply")
+                if self.first == "guest":
+                    sent, arm = self.records[1]
+                    boundary = next(e["t_ms"] for e in self.steps if e["step"] == "boundary")
+                    if not fresh_pulse(sent["t_ms"], boundary, arm, self.records[2][1]):
+                        raise Missing("unproven_pulse")
                 if len(self.probes) != 2:
                     raise Missing("missing_devices")
                 if self.console:

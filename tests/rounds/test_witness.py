@@ -142,3 +142,12 @@ def test_truncated_last_reply(service, tmp_path):
     file = w.path / "guest.jsonl"
     file.write_bytes(file.read_bytes().rstrip())
     assert w.check()["verdict"] == "INCOMPLETE"
+
+
+def test_buffered_pulse(service, tmp_path):
+    w = Witness.open(service(), tmp_path / "buffered", first="guest")
+    with selectors.DefaultSelector() as ready:
+        ready.register(w.sock, selectors.EVENT_READ)
+        assert ready.select(2)  # The whole pulse can already be waiting.
+    w.mark("boundary", {"case": "live"})
+    assert w.check()["verdict"] == "INCOMPLETE"

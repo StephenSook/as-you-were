@@ -283,3 +283,11 @@ def test_missing_console_file(seeded):
     (path / f"console-{meta['server']}.log").unlink()
     assert not observed(path, meta["trial"])
     assert judge(path) == "FAIL"
+
+
+def test_pulse_predates_boundary(good):
+    assert judge(good) == "PASS"
+    def earlier(rows):
+        rows[2]["clock"] = rows[1]["clock"] + 1
+    change(good, "guest.jsonl", earlier)
+    assert judge(good) == "INCOMPLETE"
