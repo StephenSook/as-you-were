@@ -23,6 +23,9 @@
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
+#   old             only with IOMMU=amd-iommu: the second Linux has no driver for the second network card. `raise old` names
+#                   what the IOMMU still uses of the dead Linux' memory, with the page tables of that card, and takes
+#                   the bus from the card when somebody has given it back; an area of single pages can be read
 #   CONTROL-deaf    as deaf, with the check taken out of the first program: it goes on beside a processor that writes
 #   CONTROL-cards   as whole, but the cards are left alone: it goes on beside a network card that writes
 #   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
@@ -39,6 +42,7 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 kinds=(whole oops less deaf late stranger switches other watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
+[ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
@@ -134,6 +138,7 @@ round() { # round <kind> <number>
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     system | CONTROL-system) over="look.how 'real /dev/vda1'" ;;
+    old) over="look.how 'leave e1000e real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
   case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
@@ -147,6 +152,11 @@ round() { # round <kind> <number>
   server ssh "$n" 'cat > /dev/null' < /dev/zero > /dev/null 2>&1 &
   flood=$!
   sleep 2
+  if [ "$kind" = old ]; then
+    on 'bash /root/still/server.sh table' > "$to/old.txt"
+    # For the second Linux only: this one has its driver already.
+    on 'echo "blacklist e1000e" > /etc/modprobe.d/still.conf; sync'
+  fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
@@ -155,7 +165,10 @@ round() { # round <kind> <number>
     > /dev/null 2>&1 < /dev/null || true
   back "$boot"
   kill "$flood" 2> /dev/null || true
-  case $kind in *system) stays "$to" 600 ;; esac
+  case $kind in
+    *system) stays "$to" 600 ;;
+    old) old "$from" >> "$to/old.txt" 2>&1 ;;
+  esac
   # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
@@ -183,6 +196,15 @@ again() { # again <words>: restart the server with these words on its kernel lin
   on 'systemctl reboot' || true
   back "$boot"
   [ -z "$1" ] || on "grep -qw '$1' /proc/cmdline"
+}
+
+old() { # old <place on the console>: what `raise` finds in the dead Linux' memory. Then back to a server that started as usual.
+  local area boot
+  area=$(server console "$n" --from "$1" | tr -d '\r' | sed -n 's/.*planted: an area at \(0x[0-9a-f]*\) .*, seed \([0-9]*\)$/\1 \2/p')
+  on "bash /root/still/server.sh old $area" || true
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'rm /etc/modprobe.d/still.conf; systemctl reboot' || true
+  back "$boot"
 }
 
 stays() { # stays <folder> <seconds>: whether the system that started in the second Linux is the same one after that time

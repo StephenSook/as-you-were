@@ -27,7 +27,29 @@ STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": []}
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system=""):
+OLD = """table before the crash 0x1f000000
+card 0000:00:04.0 driver none
+bus after the first program: 0
+old: first
+0x1f000000 2097152 table of devices
+0x2000000 8192 ring of commands
+0x2002000 8192 log of events
+0x3000000 4096 page tables of 0000:00:04.0
+4 areas with 2117632 bytes
+old: whole
+bus given back: 1
+old: second
+card 0000:00:04.0 (8086:10d3) has no driver here and was on the bus: off now
+0x1f000000 2097152 table of devices
+4 areas with 2117632 bytes
+old: whole
+bus after raise old: 0
+area: 8 of 8 pages as they were marked
+the dead Linux had nothing at 0xffffc90000008000
+"""
+
+
+def judged(kind, console, wake=WAKE, segfaults="", system="", old=""):
     """The word that count.py has for this round."""
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
@@ -37,6 +59,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system=""):
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
+        (to / "old.txt").write_text(old)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -64,6 +87,26 @@ CASES = [
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
+]
+
+
+# Each of these takes away one thing that has to be there.
+CASES += [("what is still in use", "as it has to be", ("old", PANIC + LOOK, WAKE, "", "", OLD))] + [
+    (f"without: {line}", "WRONG", ("old", PANIC + LOOK, WAKE, "", "", OLD.replace(line, other)))
+    for line, other in [
+        ("0x1f000000 2097152 table", "0x1f001000 2097152 table"),
+        ("ring of commands", "ring"),
+        ("log of events", "log"),
+        ("page tables of 0000:00:04.0", "page tables of 0000:00:05.0"),
+        ("driver none", "driver e1000e"),
+        ("program: 0", "program: 1"),
+        ("back: 1", "back: 0"),
+        ("raise old: 0", "raise old: 1"),
+        ("card 0000:00:04.0 (8086", "card 0000:00:05.0 (8086"),
+        ("area: 8 of 8", "area: 7 of 8"),
+        ("had nothing at", "had"),
+        ("old: whole", "NOTHING MAY BE GIVEN AWAY"),
+    ]
 ]
 
 

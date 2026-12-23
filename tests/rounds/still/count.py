@@ -19,6 +19,32 @@ DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
 
 
+def old_memory(text):
+    """What is not as it has to be in the words of `server.sh old`."""
+    first, _, second = text.partition("old: second\n")
+    before, _, first = first.partition("old: first\n")
+    areas = re.findall(r"^(0x[0-9a-f]+) (\d+) (.+)$", first, re.M)
+    table = re.search(r"^table before the crash (0x[0-9a-f]+)$", before, re.M)
+    card = re.search(r"^card (\S+) driver none$", before, re.M)
+    if not table or not card:
+        return ["no table of devices before the crash, or no card without a driver after it"]
+    off = "(8086:10d3) has no driver here and was on the bus: off now"
+    found = {
+        "the first list is not whole": "\nold: whole\n" in first and off not in first,
+        "the table of devices is not where it was": (table[1], "table of devices") in [(at, what) for at, _, what in areas],
+        "no ring of commands": any(what == "ring of commands" for *_, what in areas),
+        "no log of events": any(what == "log of events" for *_, what in areas),
+        "no page tables of the card": any(what.startswith("page tables of ") and card[1] in what for *_, what in areas),
+        "the first program left the card on the bus": "bus after the first program: 0" in before,
+        "the card did not get the bus back": "bus given back: 1" in first,
+        "raise old left the card on the bus": "bus after raise old: 0" in second,
+        "raise old did not name the card": f"card {card[1]} {off}\n" in second and "\nold: whole\n" in second,
+        "the area cannot be read": "area: 8 of 8 pages as they were marked\n" in second,
+        "the hole behind the area was read": "the dead Linux had nothing at 0x" in second,
+    }
+    return [what for what, right in found.items() if not right]
+
+
 def judge(folder):
     """Gives (complete, right, what was seen)."""
     meta = json.loads((folder / "round.json").read_text())
@@ -71,6 +97,13 @@ def judge(folder):
         seen += f", its own system: {'a restart took it away' if gone else system.splitlines()[-1]}"
         seen += ", after the dump tool had saved the dead Linux' memory" if dumped else ", no dump tool ran"
 
+    missing = []
+    if kind == "old":
+        text = (folder / "old.txt").read_text()
+        missing = old_memory(text)
+        total = re.search(r"^\d+ areas with \d+ bytes$", text, re.M)
+        seen += f", {total[0] if total else 'no areas'} still in use, {'; '.join(missing) or 'each as it has to be'}"
+
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
     refused = not wake["went_on"] and machines == 0
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
@@ -91,6 +124,7 @@ def judge(folder):
         and any(line.startswith("only before the crash: cpuid") for line in wake["differences"]),
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
+        "old": lambda: whole and not missing,
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],

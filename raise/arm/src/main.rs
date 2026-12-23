@@ -1,5 +1,7 @@
 //! `raise arm` puts a second Linux to sleep in the memory that is set aside for it, `raise loaded` says whether it is
 //! still exactly that one, `raise disarm` takes it out. `raise processor` prints what the second Linux will compare.
+//! In the second Linux `raise old` says which of the dead one's memory is still in use by devices, and `raise read`
+//! gives out a piece of that memory by the address that the dead one had for it.
 
 mod archive;
 mod kernel;
@@ -8,19 +10,32 @@ mod load;
 mod server;
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use raise_first::devices::{self, Card};
-use raise_first::{processor, watchdogs};
+use raise_first::{dead, iommu, processor, watchdogs};
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <address> <bytes>";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    if words[..] == ["old"] {
+        return old();
+    }
+    if let ["read", at, bytes] = words[..] {
+        return match read_dead(at, bytes) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(reason) => {
+                eprintln!("{reason}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let done = match words[..] {
         ["arm", ref options @ ..] => arm(options),
         ["loaded"] => loaded(),
@@ -103,6 +118,39 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
     println!("line: {}", record.line);
     Ok(())
+}
+
+/// What has to be left alone when the dead Linux' memory is given to this one, a line for each area: address, bytes and
+/// what it is. Without a whole answer none of that memory may be given away.
+fn old() -> ExitCode {
+    let cards = devices::without_driver(Path::new(devices::PCI));
+    for card in &cards.said {
+        println!("{card}");
+    }
+    let mut reasons = cards.reasons;
+    match dead::Dead::open().and_then(|dead| iommu::areas(&dead)) {
+        Ok(areas) => {
+            for area in &areas {
+                println!("{:#x} {} {}", area.at, area.bytes, area.what);
+            }
+            println!("{} areas with {} bytes", areas.len(), areas.iter().map(|area| area.bytes).sum::<u64>());
+        }
+        Err(reason) => reasons.push(reason),
+    }
+    for reason in &reasons {
+        println!("NOTHING MAY BE GIVEN AWAY: {reason}");
+    }
+    if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// Bytes of the dead Linux as they are, to standard output.
+fn read_dead(at: &str, bytes: &str) -> Result<(), String> {
+    let hex = at.strip_prefix("0x").ok_or(format!("{at} is no address like 0xffffffff81000000"))?;
+    let at = u64::from_str_radix(hex, 16).map_err(|error| format!("{at}: {error}"))?;
+    let bytes: usize = bytes.parse().map_err(|error| format!("{bytes}: {error}"))?;
+    let mut memory = vec![0; bytes];
+    dead::Dead::open()?.kernel(at, &mut memory)?;
+    std::io::stdout().write_all(&memory).map_err(|error| error.to_string())
 }
 
 /// How KVM is set on this server and what it offers to machines, a line for each.

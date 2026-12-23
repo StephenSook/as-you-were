@@ -13,6 +13,7 @@
 #include <linux/module.h>
 #include <linux/nmi.h>
 #include <linux/random.h>
+#include <linux/vmalloc.h>
 #include <asm/apic.h>
 #include <asm/nmi.h>
 #include <asm/tsc.h>
@@ -71,7 +72,9 @@ static void plant_oops(struct irq_work *work)
 
 static int __init plant_init(void)
 {
+	struct page *some[PLANT_AREA];
 	u64 *lists, *marks;
+	void *area;
 	int number;
 
 	if (!at || region_intersects(at, PLANT_SIZE, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
@@ -92,9 +95,17 @@ static int __init plant_init(void)
 		if (!page)
 			return -ENOMEM;
 		plant_mark(page_address(page), PLANT_PAGES + number);
+		/* The other way round, so that no two of them are in one piece. */
+		if (number < PLANT_AREA)
+			some[PLANT_AREA - 1 - number] = page;
 		lists[number] = page_to_phys(page);
 		plant_mark(marks + 512 * number, number);
 	}
+	area = vmap(some, PLANT_AREA, VM_MAP, PAGE_KERNEL);
+	if (!area)
+		return -ENOMEM;
+	pr_emerg("planted: an area at 0x%px of marked pages from %d down to 0, seed %llu\n",
+		 area, PLANT_AREA - 1, head->seed);
 	head->magic = PLANT_MAGIC;
 
 	if (deaf >= 0) {

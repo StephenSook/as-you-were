@@ -59,6 +59,46 @@ while True:
     sleep 1
     grep -H . /sys/class/watchdog/watchdog*/{identity,state,timeout}
     ;;
+  table) # where the IOMMU of this server finds its table of devices, read from its own register
+    python3 -I - << 'PY'
+import mmap, struct
+list = open("/sys/firmware/acpi/tables/IVRS", "rb").read()
+place, = struct.unpack_from("<Q", list, 48 + 8)
+with open("/dev/mem", "rb") as memory:
+    registers = mmap.mmap(memory.fileno(), 4096, prot=mmap.PROT_READ, offset=place)
+    print("table before the crash", hex(struct.unpack_from("<Q", registers)[0] & 0xFFFFFFFFFF000))
+PY
+    ;;
+  old) # <area> <seed>: in the second Linux, what of the dead one's memory is in use, and whether its areas can be read
+    for card in /sys/bus/pci/devices/*; do
+      # The second network card: this Linux has no driver for it.
+      [ "$(cat "$card/vendor" "$card/device" | xargs)" = '0x8086 0x10d3' ] || continue
+      bus() { echo "bus $1: $(($(od -An -tu2 -j4 -N2 "$card/config") >> 2 & 1))"; }
+      echo "card $(basename "$card") driver $([ -e "$card/driver" ] && basename "$(readlink "$card/driver")" || echo none)"
+      bus 'after the first program'
+      echo 'old: first'
+      ./raise old && echo 'old: whole'
+      printf '\006' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
+      bus 'given back'
+      echo 'old: second'
+      ./raise old && echo 'old: whole'
+      bus 'after raise old'
+    done
+    ./raise read "$2" $((8 * 4096)) > area
+    python3 -I - "$3" << 'PY'
+import struct, sys
+seed, ALL = int(sys.argv[1]), (1 << 64) - 1
+def word(page, number):
+    x = (seed + (page * 512 + number) * 0x9E3779B97F4A7C15) & ALL
+    x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & ALL
+    return x ^ (x >> 27)
+area = open("area", "rb").read()
+right = [struct.unpack_from("<512Q", area, at * 4096) == tuple(word(1007 - at, n) for n in range(512)) for at in range(8)]
+print(f"area: {sum(right)} of {len(area) // 4096} pages as they were marked")
+PY
+    ./raise read "$2" $((8 * 4096 + 1)) > past || true
+    dmesg | grep -i 'AMD-Vi' || true
+    ;;
   dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux
     systemctl unmask kdump-tools.service
     systemctl enable kdump-tools.service

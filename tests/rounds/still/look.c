@@ -78,14 +78,15 @@ static void put(const char *path, const char *text)
 /*
  * Has the server's own system start: every card is found anew, because its
  * leave to use the bus is gone, and the root file system is mounted at /real.
+ * The cards of one driver may be left as they are.
  */
-static int real(const char *device)
+static int real(const char *device, const char *leave)
 {
-	char at[32], path[96], line[128];
+	char at[32], driver[32], path[96], line[128];
 	FILE *cards = fopen("/raise/cards", "r");
 
 	while (cards && fgets(line, sizeof(line), cards))
-		if (sscanf(line, "%31s", at) == 1) {
+		if (sscanf(line, "%31s %*s %31s", at, driver) == 2 && strcmp(driver, leave)) {
 			snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/remove", at);
 			put(path, "1");
 		}
@@ -108,14 +109,16 @@ int main(void)
 	FILE *places = fopen("/look.places", "r");
 	char kind[8];
 	word *mine, beats;
-	char device[64] = "";
+	char device[64] = "", leave[32] = "";
 	int stay = 0;
 	FILE *how = fopen("/look.how", "r");
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	printf("look: the machines would go on now\n");
 	while (how && fscanf(how, "%7s", kind) == 1)
-		if (!strcmp(kind, "stay") ? fscanf(how, "%d", &stay) != 1 : fscanf(how, "%63s", device) != 1)
+		if (!strcmp(kind, "stay")    ? fscanf(how, "%d", &stay) != 1
+		    : !strcmp(kind, "leave") ? fscanf(how, "%31s", leave) != 1
+					     : fscanf(how, "%63s", device) != 1)
 			return 1;
 	memory = open("/dev/mem", O_RDONLY | O_CLOEXEC);
 	while (places && parts < MOST && fscanf(places, "%7s %lx %lx", kind, &at, &size) == 3) {
@@ -168,5 +171,5 @@ int main(void)
 		sleep(10);
 		printf("look: still here after %d s\n", now);
 	}
-	return *device ? real(device) : 0;
+	return *device ? real(device, leave) : 0;
 }
