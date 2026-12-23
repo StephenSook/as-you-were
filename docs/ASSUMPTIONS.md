@@ -7,3 +7,5 @@ In work. One line per belief about virtax, the Linux kernel or the hardware, wit
 - A card that has lost its leave to use the bus (bus mastering) writes no more. Shown false by: `tests/rounds/still.sh`, kinds `whole` and `CONTROL-cards`.
 - What `/proc/kcore` shows of the place for the second Linux is what will start there. Shown false by: `tests/rounds/still.sh`.
 - When two files in `/etc/modprobe.d` set one option of a module, the file with the later name wins, so ours can stand beside virtax's `99-virtax-kvm-amd.conf` without a change to it: `tests/rounds/apic.sh`.
+- KVM offers the same processor in both Linuxes when it is loaded with the same settings and the kernel line has the same switches. The first program compares it at each comeback: CPUID, the registers that KVM saves, and their values, the microcode's number among them. Shown false by: `tests/rounds/still.sh`, kinds `switches` and `other`.
+- A watchdog that runs is stopped or wound by its own driver when that loads (i6300esb, iTCO_wdt). Shown false by: `tests/rounds/still.sh`, kinds `watchdog` and `CONTROL-watchdog`.

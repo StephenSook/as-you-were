@@ -8,6 +8,7 @@ use std::os::fd::{AsRawFd, FromRawFd};
 use std::path::{Path, PathBuf};
 
 use raise_first::order::Order;
+use raise_first::processor;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -43,6 +44,10 @@ pub struct Record {
     pub initramfs: Source,
     pub line: String,
     pub ranges: Vec<Range>,
+    /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
+    pub kvm: Vec<String>,
+    /// The words of the running Linux' own command line that change the processor.
+    pub switches: Vec<String>,
     /// The boot id of the Linux that loaded it.
     pub boot: String,
 }
@@ -132,8 +137,20 @@ pub fn unload() -> Result<(), String> {
     call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))
 }
 
+/// What to load, and what to write down about the Linux that it stands in for.
+pub struct Plan<'a> {
+    pub kernel: &'a Path,
+    pub image: &'a Path,
+    /// The few files that go in front of the image.
+    pub front: &'a [u8],
+    pub line: &'a str,
+    pub kvm: Vec<String>,
+    pub switches: Vec<String>,
+}
+
 /// Loads it and writes the record, but only when the kernel then really holds what the files have.
-pub fn load(kernel: &Path, image: &Path, front: &[u8], line: &str) -> Result<Record, String> {
+pub fn load(plan: Plan) -> Result<Record, String> {
+    let Plan { kernel, image, front, line, kvm, switches } = plan;
     let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
     let kernel_bytes = read(kernel)?;
     let mut initramfs_bytes = front.to_vec();
@@ -166,6 +183,8 @@ pub fn load(kernel: &Path, image: &Path, front: &[u8], line: &str) -> Result<Rec
         initramfs: source(image, &initramfs_bytes),
         line: line.to_owned(),
         ranges: held.into_iter().map(|(range, _)| range).collect(),
+        kvm,
+        switches,
         boot: boot()?,
     };
     write(&record).map_err(|error| format!("{RECORD}: {error}"))?;
@@ -219,7 +238,17 @@ pub fn check(record: &Record) -> Vec<String> {
         Ok(held) => reasons.extend(compare(&record.ranges, held.iter().map(|(range, _)| range))),
         Err(error) => reasons.push(error),
     }
+    match processor::settings(Path::new(processor::MODULES)) {
+        Ok(now) => reasons.extend(changed(&record.kvm, &now)),
+        Err(error) => reasons.push(error),
+    }
     reasons
+}
+
+fn changed(then: &[String], now: &[String]) -> Option<String> {
+    let differences = processor::differences(&then.join("\n"), &now.join("\n"));
+    let first = differences.first()?.replace("before the crash", "when the second Linux was loaded");
+    Some(format!("KVM was set in another way since then, first {first}"))
 }
 
 fn compare<'a>(written: &[Range], held: impl ExactSizeIterator<Item = &'a Range>) -> Option<String> {

@@ -1,18 +1,20 @@
 //! `raise arm` puts a second Linux to sleep in the memory that is set aside for it, `raise loaded` says whether it is
-//! still exactly that one, `raise disarm` takes it out.
+//! still exactly that one, `raise disarm` takes it out. `raise processor` prints what the second Linux will compare.
 
 mod archive;
 mod kernel;
 mod line;
 mod load;
+mod server;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use raise_first::devices::{self, Card};
+use raise_first::{processor, watchdogs};
 
-const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm";
+const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
@@ -22,6 +24,7 @@ fn main() -> ExitCode {
     let done = match words[..] {
         ["arm", ref options @ ..] => arm(options),
         ["loaded"] => loaded(),
+        ["processor"] => processor().map(|list| println!("{list}")).map_err(|reason| vec![reason]),
         ["disarm"] => load::unload().map_err(|reason| vec![reason]),
         _ => {
             eprintln!("{USAGE}");
@@ -60,18 +63,29 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
 
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
     let order = load::order().map_err(one)?;
-    let line = line::line(&read("/proc/cmdline").map_err(one)?, &areas, &order).map_err(one)?;
+    let running = read("/proc/cmdline").map_err(one)?;
+    let line = line::line(&running, &areas, &order).map_err(one)?;
     same_build(&kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
-    let unknown: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
-    if !unknown.is_empty() {
-        return Err(unknown);
-    }
+    let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
+    let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
+    reasons.extend(strikes);
+    reasons.extend(server::reasons());
+    let same = processor().map_err(|reason| reasons.push(reason));
+    let (Ok(same), true) = (same, reasons.is_empty()) else { return Err(reasons) };
 
     let list = devices::list(&cards);
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
-    let front = archive::pack(&[("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes())]);
-    let loaded = load::load(&kernel, &image, &front, &line);
+    let front = archive::pack(&[
+        ("raise/cards", list.as_bytes()),
+        ("raise/keep", keep.as_bytes()),
+        ("raise/kvm", same.as_bytes()),
+        ("raise/watchdogs", dogs.join("\n").as_bytes()),
+    ]);
+    let kvm = processor::settings(Path::new(processor::MODULES)).map_err(one)?;
+    let switches = line::switches(&running);
+    let plan = load::Plan { kernel: &kernel, image: &image, front: &front, line: &line, kvm, switches };
+    let loaded = load::load(plan);
     let record = loaded.map_err(|reason| {
         let mut reasons = one(reason);
         reasons.extend(load::unload().err());
@@ -80,6 +94,13 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
     println!("line: {}", record.line);
     Ok(())
+}
+
+/// How KVM is set on this server and what it offers to machines, a line for each.
+fn processor() -> Result<String, String> {
+    let mut list = processor::settings(Path::new(processor::MODULES))?;
+    list.extend(processor::abilities()?);
+    Ok(list.join("\n"))
 }
 
 /// The second Linux reads structures of the first one, so it has to be the very same build of it.
@@ -96,7 +117,8 @@ fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String>
 
 fn loaded() -> Result<(), Vec<String>> {
     let record = load::record().map_err(|reason| vec![reason])?;
-    let reasons = load::check(&record);
+    let mut reasons = load::check(&record);
+    reasons.extend(server::reasons());
     if reasons.is_empty() {
         println!("loaded: {} and {}, as written down", record.kernel.path.display(), record.initramfs.path.display());
         Ok(())

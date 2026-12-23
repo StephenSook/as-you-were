@@ -11,16 +11,23 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use raise_first::order::Order;
-use raise_first::{devices, still};
+use raise_first::{devices, processor, still};
 use serde::Serialize;
 
-/// What the loader puts beside this program: the cards, and the kept disk's place, size and id.
+/// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
+/// watchdogs; and how KVM was set and what it offered.
 const CARDS: &str = "/raise/cards";
 const KEEP: &str = "/raise/keep";
-/// The image's kernel modules, named in the order in which they load.
-const MODULES: &str = "/modules/order";
+const WATCHDOGS: &str = "/raise/watchdogs";
+const KVM: &str = "/raise/kvm";
+/// The image's kernel modules. Beside them is a list for each driver, with what it needs, in the order of loading.
+const MODULES: &str = "/modules";
+/// Whether a driver takes a card as soon as it loads.
+const TAKE_CARDS: &str = "/sys/bus/pci/drivers_autoprobe";
 /// What goes on with the machines. It runs only after every check here has passed.
 const NEXT: &str = "/next";
+/// Where that program mounts the server's own system, if it wants it to start.
+const REAL: &str = "/real";
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
@@ -37,6 +44,8 @@ struct Wake {
     after_ms: Option<u64>,
     processors: Option<usize>,
     cards: Vec<String>,
+    /// What this Linux' KVM offers to machines and the dead one's did not, and the other way round.
+    differences: Vec<String>,
     went_on: bool,
     /// Why the machines may not go on; empty when they may.
     reasons: Vec<String>,
@@ -48,13 +57,11 @@ fn main() {
         std::process::exit(2);
     }
     let mut wake = Wake::default();
-    if let Err(reason) = begin(&mut wake) {
-        wake.reasons.push(reason);
-    }
+    let begun = begin(&mut wake);
+    let wound = watchdogs();
     let kept = keep_disk();
-    if let Err(reason) = &kept {
-        wake.reasons.push(reason.clone());
-    }
+    let same = same_processor(&mut wake);
+    wake.reasons.extend([begun, wound, kept.clone(), same].into_iter().filter_map(Result::err));
     wake.utc = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     wake.went_on = wake.reasons.is_empty() || ANYWAY;
     for reason in &wake.reasons {
@@ -88,7 +95,7 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
         sys::mount(kind, to, kind, 0, options)?;
     }
 
-    let list = fs::read_to_string(CARDS).map_err(|error| format!("{CARDS}: {error}"));
+    let list = read(CARDS);
     let quiet = if LEAVE_CARDS {
         say("CONTROL BUILD: the cards are left alone and write on");
         devices::Quiet::default()
@@ -99,7 +106,7 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
     wake.reasons.extend(quiet.reasons);
     wake.reasons.extend(list.err());
 
-    let line = fs::read_to_string("/proc/cmdline").map_err(|error| format!("/proc/cmdline: {error}"))?;
+    let line = read("/proc/cmdline")?;
     let order = Order::read(&line)?;
     wake.boot.clone_from(&order.boot);
     let stopped = still::judge(&sys::memory(order.at, still::ROOM)?, order.number)?;
@@ -113,22 +120,59 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
     Ok(())
 }
 
+fn read(path: &str) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))
+}
+
+/// Loads a driver of this image and what it needs, each module with the settings that `settings` has for it.
+fn load(driver: &str, settings: &str) -> Result<(), String> {
+    for file in read(&format!("{MODULES}/{driver}"))?.lines() {
+        let module = file.trim_end_matches(".ko").replace('-', "_");
+        sys::load(&format!("{MODULES}/{file}"), &processor::options(settings, &module))?;
+    }
+    Ok(())
+}
+
+/// Takes over the watchdogs that the dead Linux may have left running.
+fn watchdogs() -> Result<(), String> {
+    read(WATCHDOGS)?.lines().try_for_each(|driver| load(driver, ""))
+}
+
+/// Loads KVM as the dead Linux had it. Machines go on only when it offers them the very same processor.
+fn same_processor(wake: &mut Wake) -> Result<(), String> {
+    let there = read(KVM)?;
+    let maker = processor::maker(&there).ok_or(format!("{KVM} names no module of KVM"))?;
+    // KVM for AMD needs a module that is also the driver of a card, and no driver may give a card the bus again here.
+    let take = |cards| fs::write(TAKE_CARDS, cards).map_err(|error| format!("{TAKE_CARDS}: {error}"));
+    take("0")?;
+    let loaded = load(maker, &there);
+    take("1")?;
+    loaded?;
+    let mut here = processor::settings(Path::new(processor::MODULES))?;
+    here.extend(processor::abilities()?);
+    wake.differences = processor::differences(&there, &here.join("\n"));
+    match wake.differences.len() {
+        0 => Ok(()),
+        count => Err(format!(
+            "the processor is not the same for machines as before the crash, in {count} lines, first {}",
+            wake.differences[0]
+        )),
+    }
+}
+
 /// Mounts the kept disk, and only the one that the loader named.
 fn keep_disk() -> Result<(), String> {
-    let text = fs::read_to_string(MODULES).map_err(|error| format!("{MODULES}: {error}"))?;
-    for name in text.lines() {
-        sys::load(&format!("/modules/{name}"))?;
-    }
-    let text = fs::read_to_string(KEEP).map_err(|error| format!("{KEEP}: {error}"))?;
+    load("nd_pmem", "")?;
+    let text = read(KEEP)?;
     let words: Vec<&str> = text.split_whitespace().collect();
     let [at, size, id] = words[..] else { return Err(format!("{KEEP} is not place, size and id")) };
-    let read = |disk: &Path, name: &str| fs::read_to_string(disk.join(name)).unwrap_or_default().trim().to_owned();
+    let about = |disk: &Path, name: &str| fs::read_to_string(disk.join(name)).unwrap_or_default().trim().to_owned();
     let disks = fs::read_dir("/sys/block").map_err(|error| format!("/sys/block: {error}"))?;
     let disk = disks
         .filter_map(|disk| Some(disk.ok()?.path()))
-        .find(|disk| read(disk, "device/resource") == at)
+        .find(|disk| about(disk, "device/resource") == at)
         .ok_or(format!("there is no kept disk at {at}"))?;
-    let sectors: u64 = read(&disk, "size").parse().map_err(|error| format!("{}: {error}", disk.display()))?;
+    let sectors: u64 = about(&disk, "size").parse().map_err(|error| format!("{}: {error}", disk.display()))?;
     if (sectors * 512).to_string() != size {
         return Err(format!("the kept disk at {at} has {} bytes, not {size}", sectors * 512));
     }
@@ -151,12 +195,19 @@ fn write_down(wake: &Wake) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Everything the machines need to go on has to be done here, in this order: their network first, because a packet
+/// for a machine whose way is not there yet is answered with an error, then the machines, then the usual system.
 fn go_on(wake: &Wake) {
     if !Path::new(NEXT).exists() {
         say("nothing in this image goes on with the machines; the server starts again in the old way");
         return;
     }
     match Command::new(NEXT).env("RAISE_BOOT", &wake.boot).status() {
+        Ok(status) if status.success() && Path::new(REAL).join("sbin/init").exists() => {
+            say("the server's own system starts beside the machines");
+            let error = sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init");
+            say(&format!("{error}; the server starts again"));
+        }
         Ok(status) => say(&format!("{NEXT} ended: {status}; the server starts again")),
         Err(error) => say(&format!("{NEXT}: {error}; the server starts again")),
     }

@@ -10,6 +10,58 @@ const BORDER: u64 = 128 << 20;
 /// that change how the hardware is seen.
 const SAME: [&str; 9] = ["memmap", "console", "acpi", "iommu", "intel_iommu", "amd_iommu", "pci", "tsc", "clocksource"];
 
+/// The words that change what the processor can do, or how Linux guards against its faults, which KVM passes on to
+/// machines. Whatever is missing here shows as a difference when the second Linux compares.
+const PROCESSOR: [&str; 47] = [
+    "clearcpuid",
+    "fred",
+    "gather_data_sampling",
+    "ibt",
+    "indirect_target_selection",
+    "l1d_flush",
+    "l1tf",
+    "mds",
+    "mem_encrypt",
+    "mitigations",
+    "mmio_stale_data",
+    "no5lvl",
+    "nofsgsbase",
+    "noinvpcid",
+    "nopcid",
+    "nopku",
+    "nopti",
+    "nosgx",
+    "nosmap",
+    "nosmep",
+    "nosmt",
+    "nospec_store_bypass_disable",
+    "nospectre_bhb",
+    "nospectre_v1",
+    "nospectre_v2",
+    "nousershstk",
+    "nox2apic",
+    "noxsave",
+    "noxsaveopt",
+    "noxsaves",
+    "pti",
+    "reg_file_data_sampling",
+    "retbleed",
+    "setcpuid",
+    "sev",
+    "smt",
+    "spec_rstack_overflow",
+    "spec_store_bypass_disable",
+    "spectre_bhi",
+    "spectre_v2",
+    "spectre_v2_user",
+    "split_lock_detect",
+    "srbds",
+    "tsa",
+    "tsx",
+    "tsx_async_abort",
+    "vmscape",
+];
+
 /// maxcpus=1: with nr_cpus=1 the other processors could never be brought back later. kho=off: it would look for memory
 /// that an orderly change of kernels hands over. The last two: a second Linux that fails starts the server again.
 const OWN: &str = "maxcpus=1 kho=off reset_devices quiet oops=panic panic=-1";
@@ -57,6 +109,15 @@ fn bytes(word: &str) -> Option<u64> {
     value.checked_mul(1 << shift)
 }
 
+/// The words of a command line that change the processor, as they stand there.
+pub fn switches(running: &str) -> Vec<String> {
+    let mine = |word: &&str| {
+        let name = word.split('=').next().unwrap_or_default();
+        PROCESSOR.contains(&name) || word.starts_with("kvm")
+    };
+    running.split_whitespace().filter(mine).map(str::to_owned).collect()
+}
+
 /// The areas on a command line that have the kind `mark`: '$' is left alone, '!' is a disk.
 fn marked(line: &str, mark: char) -> Vec<(u64, u64)> {
     line.split_whitespace()
@@ -83,8 +144,9 @@ pub fn line(running: &str, areas: &Areas, order: &Order) -> Result<String, Strin
     }
     let same = running
         .split_whitespace()
-        .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()) || word.starts_with("kvm"));
-    let line = same.map(str::to_owned).chain([OWN.into(), order.to_string()]).collect::<Vec<_>>().join(" ");
+        .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()))
+        .map(str::to_owned);
+    let line = same.chain(switches(running)).chain([OWN.into(), order.to_string()]).collect::<Vec<_>>().join(" ");
     if line.len() > LONGEST {
         return Err(format!("the command line of the second Linux has {} letters, more than {LONGEST}", line.len()));
     }
@@ -97,7 +159,8 @@ mod tests {
 
     const AREAS: &str = "REGION_AT=0x100000000\nREGION_SIZE=1073741824\nKEEP_AT=0x140000000\nKEEP_SIZE=1073741824\nKEEP_ID=8a6f\nSECOND_MIB=512\n";
     const RUNNING: &str = "BOOT_IMAGE=/boot/vmlinuz root=UUID=1 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 \
-        crashkernel=512M console=tty1 console=ttyS0,115200 quiet nr_cpus=4 amd_iommu=on kvm_amd.avic=0 panic=30";
+        crashkernel=512M console=tty1 console=ttyS0,115200 quiet nr_cpus=4 amd_iommu=on kvm_amd.avic=0 mitigations=off \
+        nosmt panic=30";
 
     fn order() -> Order {
         Order { number: 1, at: 0x1_0000_0000, boot: "b".into() }
@@ -112,7 +175,7 @@ mod tests {
         assert_eq!(
             line(RUNNING, &areas(), &order()).as_deref(),
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
-                kvm_amd.avic=0 maxcpus=1 kho=off reset_devices quiet oops=panic panic=-1 \
+                kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off reset_devices quiet oops=panic panic=-1 \
                 raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
