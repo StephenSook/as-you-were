@@ -960,7 +960,7 @@ impl Engine {
         if let Some(keep) = self.kept() {
             let found = super::cluster::Volume { chain, ..record };
             if let Err(refused) = keep.opened(&found, by, until_resumed) {
-                self.put_down(&disk);
+                self.put_down(volume, &disk);
                 return Err(refused);
             }
             if by == By::Kept
@@ -2472,6 +2472,8 @@ impl Engine {
         if until_resumed {
             layer.hold_released();
         }
+        // Those of an opening before this one can be another layer's by now.
+        self.forget_held_strays_of(volume);
         match until_resumed || self.shared.waits_for_word(name) {
             true => {
                 if !found.strays.is_empty()
@@ -2810,7 +2812,8 @@ impl Engine {
 
     /// Lets go of the live layer of `disk`, which is not to be open here after
     /// all: nothing of it goes to the pool, and its local copy stays.
-    pub(super) fn put_down(&self, disk: &Disk) {
+    pub(super) fn put_down(&self, volume: &VolumeName, disk: &Disk) {
+        self.forget_held_strays_of(volume);
         if let Some(live) = &disk.chain().live {
             // First: the push of a layer only dropped brings the pool its rest.
             live.removed();
@@ -2862,6 +2865,7 @@ impl Engine {
     /// the shared bound: its layers are those of its record, the places the
     /// cluster lets go of.
     fn tell_dropped(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.forget_held_strays_of(volume);
         let layers: Vec<AnyLayer> = match self.shared.cluster.volume(volume) {
             Ok((record, _)) => record
                 .chain
