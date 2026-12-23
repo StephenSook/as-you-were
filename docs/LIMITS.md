@@ -80,13 +80,6 @@ In work. What this does not do, and what it costs.
 - `./try` takes addresses that this computer does not have and has no way to. It does not see a network that is behind a way wider than a /8, which it takes for the way to the internet.
 - `./try` shows the control so far: what a crash does to a machine on virtax without our parts.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
-- A strict machine's frames leave through its monitor and not through the kernel's vhost: each frame is copied once more and costs one system call. What that costs in frames a second is not measured yet.
-- The gate of a strict machine has no receiver outside the server yet. A frame's owner number and place end at the tap: one copy, no receiver (`docs/HOLD.md`).
-- Nothing opens the gate by itself yet, and no save is tied to it: it is opened by an order that names a place. A machine can stand still for the instant of a save and give its state (`Gate.Still`), but nothing copies that state or the memory anywhere yet.
-- A monitor learns that its machines are strict from the setting `VIRTAX_STRICT_OWNER` in its environment, because virtax's worker does not pass a machine's recovery mode yet. The setting goes away when the worker does (`virtax/worker/vmm/src/hold.rs`, `STRICT_OWNER`).
-- After two take-overs in a row, a frame that still waited from the first owner is dropped and never sent (`docs/HOLD.md`, owner numbers). TCP sends it again by itself; a UDP datagram or a ping is lost.
-- A strict machine has no console, takes no call that runs a program in it (`vx exec`), and no file shared after its start (`docs/HOLD.md`). Connections that it opens itself over vsock are refused by virtax's own device, for every machine.
-- The answers of the two calls that start and end a strict machine leave it before a save holds them (`docs/HOLD.md`).
 - Live logs need Linux RWF_DSYNC, O_TMPFILE, /proc/self/fd and directory sync. Each live layer may hold one extra segment. A write waits if the helper is still filling it.
 - A disk that was on its way to another server when the Linux crashed is refused. So is one whose kept answer is missing, damaged, or of another server, local store or boot.
 - Between the crash and the worker's word a disk is served on trust. If an operator gave it to another server meanwhile, what its machine here answered is out, and what it wrote stays on this server's drive alone. A second crash while that word is being written down is the same as one a moment before it came: the disk is served again until the worker repeats it.
@@ -170,3 +163,10 @@ The crash and the second Linux:
 - A machine with the label `recovery=strict` that loses its protection later runs on, and `vx machine get` says so. To end it would do the harm that the label is there against.
 - A server whose worker has neither `VIRTAX_KEEP_MACHINES` nor `VIRTAX_RAISED_MACHINES` in its environment knows nothing of the label: a machine with it starts there as any other.
 - One storage server at a disk, and the change from one to the next after a crash, hold between programs of the same build. `raise arm` refuses a server that has programs of another one.
+- A strict machine's frames leave through its monitor and not through the kernel's vhost: each frame is copied once more and costs one system call. What that costs in frames a second is not measured yet.
+- The gate of a strict machine has no receiver outside the server yet. A frame's owner number and place end at the tap: one copy, no receiver (`docs/HOLD.md`).
+- Nothing opens the gate by itself yet, and no save is tied to it: it is opened by an order that names a place. A machine can stand still for the instant of a save and give its state (`Gate.Still`), but nothing copies that state or the memory anywhere yet.
+- A monitor learns that its machines are strict from the setting `VIRTAX_STRICT_OWNER` in its environment, because virtax's worker does not pass a machine's recovery mode yet. The setting goes away when the worker does (`virtax/worker/vmm/src/hold.rs`, `STRICT_OWNER`).
+- After two take-overs in a row, a frame that still waited from the first owner is dropped and never sent (`docs/HOLD.md`, owner numbers). TCP sends it again by itself; a UDP datagram or a ping is lost.
+- A strict machine has no console, takes no call that runs a program in it (`vx exec`), and no file shared after its start (`docs/HOLD.md`). Connections that it opens itself over vsock are refused by virtax's own device, for every machine.
+- The answers of the two calls that start and end a strict machine leave it before a save holds them (`docs/HOLD.md`).
