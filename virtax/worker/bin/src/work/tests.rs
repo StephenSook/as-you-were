@@ -1708,9 +1708,11 @@ impl Vmm for FakeVmm {
                     .as_ref()
                     .map(|(machine, _)| machine.id.clone())
                     .ok_or_else(|| Status::failed_precondition("this vmm has no machine"))?;
+                let asked = std::time::Instant::now();
                 while self.6.disks_open.lock().unwrap().contains(&machine) {
-                    tokio::time::sleep(Duration::from_millis(1)).await;
+                    tokio::time::sleep(Duration::from_micros(100)).await;
                 }
+                eprintln!("SAVES waited_us={}", asked.elapsed().as_micros());
                 states.save(&machine)?
             }
             None => vec![7, 7, 7],
