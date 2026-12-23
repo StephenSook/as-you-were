@@ -94,6 +94,23 @@ for tool in "$@"; do
       sudo install -m 0755 "$dir/pebble-linux-amd64/linux/amd64/pebble" /usr/local/bin/pebble
       pebble -version
       ;;
+    llvm)
+      # The guest's kernel module is built with the clang of the same major version as zig's, which
+      # virtax/setup takes from apt.llvm.org. apt checks each package against the key pinned here.
+      major=$(pinned llvm_major)
+      dir=$(mktemp -d)
+      fetch https://apt.llvm.org/llvm-snapshot.gpg.key \
+        8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d "$dir/llvm.key"
+      gpg --batch --yes --dearmor -o "$dir/llvm.gpg" "$dir/llvm.key"
+      sudo install -m 0644 "$dir/llvm.gpg" /usr/share/keyrings/llvm.gpg
+      # shellcheck source=/dev/null
+      codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+      echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/$codename/ llvm-toolchain-$codename-$major main" |
+        sudo tee "/etc/apt/sources.list.d/llvm-$major.list" > /dev/null
+      sudo apt-get update -qq
+      sudo apt-get install -y -qq --no-install-recommends "clang-$major" "lld-$major" "llvm-$major" > /dev/null
+      "clang-$major" --version | head -n 1
+      ;;
     *) echo "no tool called $tool"; exit 1 ;;
   esac
 done

@@ -153,6 +153,7 @@ if [ "${AYW_PREPARE:-}" = 1 ]; then
   bash "$lib/tools.sh" zig bpf-linker pebble
   sudo apt-get update -qq
   sudo apt-get install -y -qq --no-install-recommends erofs-utils > /dev/null
+  if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then bash "$lib/tools.sh" llvm; fi
   # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
   sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
   # The installer's tests compare a network before and after. A new address is "tentative" for a second,
