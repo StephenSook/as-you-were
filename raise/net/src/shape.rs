@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 
 use raise_dead::{Dead, Vmcore};
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,8 @@ pub struct Shape {
     pub ticks: u64,
     addresses: BTreeMap<String, u64>,
     places: BTreeMap<String, usize>,
+    /// Each module that is asked for, and what tells one loading of it from another.
+    modules: BTreeMap<String, u64>,
 }
 
 /// Names of variables, of members ("structure.member.member") and of structures (for their size), which are in a module.
@@ -36,7 +39,17 @@ impl Shape {
         let build = build_id(&read(NOTES)?).ok_or(format!("{NOTES} has no build id"))?;
         let symbols = String::from_utf8_lossy(&read(SYMBOLS)?).into_owned();
         let kernel = read(&format!("{TYPES}/vmlinux"))?;
-        let mut found = Self { build, ticks: ticks()?, addresses: BTreeMap::new(), places: BTreeMap::new() };
+        let mut found = Self {
+            build,
+            ticks: ticks()?,
+            addresses: BTreeMap::new(),
+            places: BTreeMap::new(),
+            modules: BTreeMap::new(),
+        };
+        // Before the addresses: a module that is loaded again in between is then seen as another one.
+        for module in wanted.iter().filter_map(|of| of.module) {
+            found.modules.insert(module.to_owned(), loading_of(module)?);
+        }
         found.addresses.insert(BEGINNING.to_owned(), address_of(&symbols, BEGINNING, None)?);
         for of in wanted {
             for name in of.variables {
@@ -49,6 +62,11 @@ impl Shape {
             }
         }
         Ok(found)
+    }
+
+    /// Whether everything lies where it did. Only a module can have been taken out and loaded again.
+    pub fn stands(&self) -> bool {
+        self.modules.iter().all(|(module, loading)| loading_of(module).is_ok_and(|now| now == *loading))
     }
 
     pub fn address(&self, name: &str) -> Result<u64, String> {
@@ -72,12 +90,19 @@ impl Shape {
             ticks: 1000,
             addresses: addresses.iter().map(|(name, at)| ((*name).to_owned(), *at)).collect(),
             places: places.iter().map(|(name, at)| ((*name).to_owned(), *at)).collect(),
+            modules: BTreeMap::new(),
         }
     }
 }
 
 /// The beginning of the kernel's code. It is moved at every start, so it tells one start from another.
 const BEGINNING: &str = "_stext";
+
+/// The number of its folder, which the kernel makes at each loading and does not give twice.
+fn loading_of(module: &str) -> Result<u64, String> {
+    let folder = format!("/sys/module/{module}");
+    fs::metadata(&folder).map(|about| about.ino()).map_err(|error| format!("{folder}: {error}"))
+}
 
 fn ticks() -> Result<u64, String> {
     let mut one = libc::timespec { tv_sec: 0, tv_nsec: 0 };

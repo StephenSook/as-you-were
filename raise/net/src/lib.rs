@@ -5,6 +5,7 @@
 //! mere restart. docs/NETWORK-OBJECTS.md is the list.
 
 pub mod flows;
+pub mod follow;
 pub mod ground;
 pub mod hash;
 pub mod known;

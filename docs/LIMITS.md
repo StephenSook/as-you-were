@@ -71,6 +71,27 @@ In work. What this does not do, and what it costs.
 - After a reset, a loss of power or a restart of the server through its firmware, what the machines had in their memory is gone. An ordinary machine starts from its disks again and says so. A machine with the label `recovery=strict` stands still until a person stops and starts it. That is so after a planned restart of the server too: stop such a machine or move it away first.
 - A machine that moves to another server no longer says there that it was once started again from its disks.
 - An open `vx machine exec` or `vx machine console` ends when the server's Linux ends: the other end of its connection was a program of that Linux. `vx` sends a ping every 5 seconds: it ends with an error at the next one when the server is back, and 20 seconds after an unanswered one when it is not. It says that the machine may run on, and so may what was begun in it. The command in the machine goes on; what it wrote in between cannot be read afterwards.
+- A continuous guest without a crash is a control only. The witness checks an honest guest from outside. A party that controls the guest or can rewrite all caller files is outside this test.
+- The Linux test harness needs private storage with user extended attributes, process file descriptors and permission to create a network namespace. Setup allows 600 seconds, a whole crash round 300 and shutdown 30. A request that is on its way when the server dies gets 120 seconds. It is given up earlier only for a reset of the connection or for a second look, over a new connection, that shows a new start of the guest. An unverified resource stays in the journal. <!-- not a result: configured deadlines -->
+- When the server is proven back and a request got no answer for the whole 120 seconds, the round is a FAIL: guest_silent if a new connection finds nothing either, connection_silent if it finds the same guest. A server that does not come back leaves the round INCOMPLETE. <!-- not a result: configured deadline -->
+- A crash counts only if a request of the caller was sent after the order to crash and before the crash was seen. Else it met a silent connection and the round is INCOMPLETE.
+- When a crash round passes, and what each file and field of a round means, is in tests/rounds/README.md. The files have schema 4. Older rounds are INCOMPLETE for the judges.
+- The caller chooses a word before a round. The guest keeps only a hash of it, in a variable of its shell that no other program gets. A new guest never learns it: each proof uses it without showing it. This shows that a guest lives on, not that the guest is honest.
+- A reply of the guest may be 131072 bytes long, and the guest closes a connection on which it heard nothing for 150 seconds. Both have a test just below and just above. The number of processors comes from the guest and has to be the number that the machine was made with. <!-- not a result: configured limits -->
+- The console check listens at the host's end of the guest's serial port, through `vx machine console`. What was printed before it listens is lost, so the guest repeats its newest line for 40 seconds. If the caller heard nothing it asks whether the machine is there and listens for one more second, and only then it says FAIL. If it could not listen, the round is INCOMPLETE. <!-- not a result: configured deadlines -->
+- virtax keeps no count of the starts of a machine. The guest keeps one on its own disk. A server crash can take that count back on plain virtax, see the next line, so an equal count alone proves nothing. The boot ID and the two secrets in the guest's memory have to be the same too.
+- What plain virtax confirms is not yet safe from a crash of its server, and virtax says so: in its page on [writes and flushes](https://docs.virtax.dev/internals/storage#writes-and-flushes) a flush waits for the storage server alone, not for the server's own disk and not for the pool, and a server that loses power may lose what it had not pushed yet, up to 2 GiB of each disk. This is how virtax is meant to work, not a defect. So each crash round counts the confirmed numbers and those that are on the disk afterwards, and names the loss beside the restart of the guest. An orderly restart has to keep them all. <!-- not a result: a limit from virtax's page -->
+- In the recorded crash rounds of plain virtax none of the 62, 16 and 62 confirmed numbers was on the disk afterwards. Read this beside the length of the rounds: the crash came less than a second after the first number. Linux writes such data out by itself after about 30 seconds, so a longer round should lose only the newest numbers. No longer round is recorded. <!-- not a result: a default of Linux -->
+- test_a_real_disk_that_lost_a_confirmed_number mounts a small filesystem of its own. It needs root, or sudo without a password, and fails without.
+- Results of earlier versions of the witness are in results/superseded and count for nothing. The caller's relative times come from the raw clock. A failed recovery has no pause duration. New rounds scan the fresh console even after an error and count platform faults as INVALID.
+- The seeded rounds cover one isolated QEMU server. A planted panic on plain virtax is a negative control. Cluster and physical recovery need separate evidence.
+- Stock tests use a private, disposable bridge. The database guests accept connections without passwords there. Never attach the bridge to a shared network. The long curl session sends Redis PING commands over one TCP connection.
+- No run of the stock database clients is recorded in the present form yet, the old ones are under results/superseded. Stock runs record the parent commit and per-file source hashes. The earlier attempt stopped during a PostgreSQL read. The next attempt checks table existence separately. A fresh read cannot restore an earlier connection.
+- The caller uses `vx port` and a second TCP connection opened by the guest. `vx host` connections on ports 80, 443 and 53 end in the ingress process and cannot survive its loss.
+- A synchronized write and readback test guest disk progress. They do not test a power failure. A fresh boot can read that disk and still fail the memory check.
+- Session, base image and allowlist folders must belong to the caller with mode 0700. Each overlay needs the expected SHA-256 of its base, checked again at creation.
+- The comparison uses two sets of measurements on the same plain QEMU server. It measures variation on a shared computer. The warm measurements exclude setup. The guest file test times the write and fsync together. Pipeline replies share a send time. The many-client test sends once per socket before reading.
+
 Test servers:
 
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
@@ -91,13 +112,23 @@ Network after a crash:
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
   counted (`broken` in the answer of `raise-net put`). If the table cannot be read at all, because the server encrypts its
   memory or does not tell its kernel's addresses, the machines go on without those connections.
-- A caller's connection through a public port that was given out after the last `raise-net take` is not put back: nothing
-  that is known says where it may lead.
+- A public port, or a net of a machine, that came after the last list of the network is not put back, and neither are its
+  connections: nothing that is known says where they may lead. In the running server a new one was in the list 220 ms after
+  `vx` was done at the latest (`tests/rounds/follow.sh` with 20 ports and 5 nets on a test server; a little later in one of
+  the rounds before, `results/net`). While it is not,
+  `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.
+- A setting of the kernel or of virtax that was changed less than 5 s before the crash comes back as it was before. <!-- not a result: how often it is read -->
+- To keep the list takes 0.94 % of one processor while nothing changes.
 - Where virtax' maps are full, virtax itself drops the connections that were silent for the longest time, with or without
   a crash. If the second Linux runs a virtax whose maps are smaller, those that have no place are left out and counted
   (`no_room`), and which ones they are is chance.
-- virtax' packet programs have tables of 537 MB together, for the worker and once more for the ingress node, and the second
-  Linux needs them as well. One with 1 GiB had 185 MB left after `raise-net put`, with nothing else in it.
+- virtax' packet programs have tables of 537 MB together, and the second Linux needs them as well. One with 1 GiB had <!-- not a result: a setting of the test -->
+  185 MB left after `raise-net put`, with nothing else in it. They are that large however few machines there are, because
+  the kernel takes the memory of such a table when it is made, for as many entries as it may ever have: 1,048,576 for the
+  connections of nodes (92 MB), and 262,144 each for the nets (25 MB), for three kinds of connections (23 MB each) and for
+  when a machine was last heard (21 MB). The worker has these and the ingress node has them once more, because each has a
+  network of its own; the ingress node also has a fourth kind of connections (23 MB). Smaller tables would not do: when
+  virtax starts, it takes over only tables of its own size, and makes the others anew without what was in them.
 - The programs, modules and settings in the image are those of the moment when it was made. After an update of virtax, of
   the kernel or of the server's cards the image has to be made again.
 - The dead Linux' memory has to be read before the second one takes any of it for itself. After that `raise-net put` still

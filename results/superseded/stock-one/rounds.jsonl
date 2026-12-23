@@ -1,0 +1,2 @@
+{"case":"live","clients":"PASS","expected":"PASS","readings":{"curl":2,"pgbench":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"postgres":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"postgres_session":true,"redis":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"redis_benchmark":16,"redis_session":true,"transaction":true},"scan":"checked","verdict":"PASS","witness":"PASS"}
+{"case":"panic","clients":"INCOMPLETE","expected":"FAIL","readings":{},"scan":"checked","verdict":"INCOMPLETE","witness":"FAIL"}

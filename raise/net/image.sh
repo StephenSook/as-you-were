@@ -19,6 +19,8 @@ while [ $# -gt 0 ]; do
 done
 if [ ! -f "$program" ] || [ -z "$out" ]; then usage; fi
 
+# What is put together here runs as root in the second Linux, so nobody else may write to it.
+umask 022
 # In the image nothing says where programs are, and then /bin is where they are looked for.
 mkdir "$out" "$out/bin" "$out/modules"
 install -m 755 "$program" "$out/bin/raise-net"

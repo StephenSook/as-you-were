@@ -13,6 +13,8 @@
 # virtax. The highest one of all rounds is given, and the last line counts them all.
 set -euo pipefail
 
+up=${AYW_UP_SECONDS:-120} # how long a machine may take until it runs
+why=                      # why a round broke off, where that is known
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
 say() { printf 'round: %s\n' "$*" >&2; } # try.py goes by the beginning of these lines
@@ -34,7 +36,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
   server down "$1" --hard || true
   console "$1" "$3" "$2/console-1.txt" || true
   server faults "$1" --from "$3" > "$2/faults.txt" || true
-  echo '{"broke_off": true}' > "$2/meta.json"
+  jq -n -c --arg why "$why" '{broke_off: (if $why == "" then true else $why end)}' > "$2/meta.json"
   (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
   check "$2" || code=$?
   exit "$code"
@@ -42,7 +44,7 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said caller seconds=150 tree
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=150 tree
   # A question that is not answered is sent again after 25, 51 and 102 s: only then the new Linux can say no to it.
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   mkdir "$out"
@@ -53,14 +55,23 @@ run() {
   server up "$n" --fresh --virtax release
   address=$(server show "$n" | sed -n 's/^address=//p')
 
+  # Without the limit a machine that never comes up would hold the round for ever.
   # shellcheck disable=SC2016 # the server puts these in
-  read -r machine at port <<< "$(server ssh "$n" 'set -e
+  made=$(server ssh "$n" "up=$up"'
+    set -e -o pipefail
     program=$(cat)
-    net=$(vx network create --name plain --json | jq -r .id)
-    machine=$(vx machine create "$(cat /root/python.disk)" --name plain --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
-      -- python -I -c "$program" | jq -r .id)
-    vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r "\"$machine \(.address) \(.port)\""' \
-    < "$here/plain_guest.py")"
+    net=$(timeout 30 vx network create --name plain --json | jq -r .id)
+    machine=$(timeout "$up" vx machine create "$(cat /root/python.disk)" --name plain --cpus 2 --memory 512M --net "eth0=$net" --wait --json \
+      -- python -I -c "$program" | jq -r .id) || { [ $? != 124 ] || exit 90; exit 1; }
+    timeout 30 vx port allocate ports tcp --to "$machine:eth0:8080" --json | jq -r "\"$machine \(.address) \(.port)\""' \
+    < "$here/plain_guest.py") || {
+    case $? in
+      90) why="the machine was not up after $up seconds" ;;
+      *) why='virtax did not make the network, the machine or the port' ;;
+    esac
+    exit 2
+  }
+  read -r machine at port <<< "$made"
   [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
 
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
