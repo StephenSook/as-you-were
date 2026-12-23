@@ -1,6 +1,8 @@
 // The words of the first screen that depend on what kind of run it shows.
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
+import { plainHtml } from '../src/evidence/page.ts'
 import { headline, label } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
@@ -33,4 +35,21 @@ test('the headline names virtax only when virtax ran, and says "all" only for mo
   expect(headline({ servers: 1, virtax: false })).toBe('Crash the server. The work goes on.')
   expect(headline({ servers: 2, virtax: true })).toBe('Crash both servers. The work goes on.')
   expect(headline({ servers: 3, virtax: true })).toBe('Crash all three servers. The work goes on.')
+})
+
+test('the limits are read as words, not as marks', () => {
+  const html = plainHtml('# Limits\n\nIn work.\n\n- See [its page](https://example.org/a#b) & `vx [x](https://e.org)`. <!-- not a result: a note -->\n- 1 < 2 <!-- never closed')
+  expect(html.split('\n')).toEqual([
+    '<p>In work.</p>',
+    '<ul>',
+    '<li>See <a href="https://example.org/a#b">its page</a> &amp; <code>vx [x](https://e.org)</code>.</li>',
+    '<li>1 &lt; 2 &lt;!-- never closed</li>',
+    '</ul>',
+  ])
+  expect(plainHtml('[a](javascript:b)')).toBe('<p>[a](javascript:b)</p>')
+
+  // The file of the repository has no form that this small reader does not know.
+  const limits = plainHtml(readFileSync(new URL('../../docs/LIMITS.md', import.meta.url), 'utf8'))
+  expect(limits).not.toMatch(/`|\]\(|&lt;!--|\*\*/)
+  expect(limits.match(/<li>/g)!.length).toBeGreaterThan(5)
 })

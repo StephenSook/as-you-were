@@ -6,22 +6,28 @@ import { factsHtml } from './table.ts'
 const escape = (text: string): string =>
   text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
-// A small part of Markdown, enough for the page of limits: headings, lists and paragraphs.
+// The words of a line: a link to a page and a piece of code keep what they are.
+const words = (text: string): string =>
+  escape(text).split(/(`[^`]+`)/).map((piece) => piece.length > 2 && piece.startsWith('`')
+    ? `<code>${piece.slice(1, -1)}</code>`
+    : piece.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')).join('')
+
+// A small part of Markdown, enough for the page of limits: headings, lists and paragraphs. A comment is for who writes the file.
 export function plainHtml(markdown: string): string {
   const out: string[] = []
   let list = false
-  for (const block of markdown.split(/\n{2,}/)) {
+  for (const block of markdown.replace(/ *<!--[^]*?-->/g, '').split(/\n{2,}/)) {
     const lines = block.split('\n').filter((line) => line.trim() !== '')
     if (lines.length === 0) continue
     const items = lines.every((line) => /^[-*] /.test(line))
     if (!items && list) out.push('</ul>')
     if (items && !list) out.push('<ul>')
     list = items
-    if (items) out.push(...lines.map((line) => `<li>${escape(line.slice(2))}</li>`))
+    if (items) out.push(...lines.map((line) => `<li>${words(line.slice(2))}</li>`))
     // The page has its own heading above this text.
     else if (lines[0]!.startsWith('# ')) continue
-    else if (lines[0]!.startsWith('#')) out.push(`<h3>${escape(lines[0]!.replace(/^#+ /, ''))}</h3>`)
-    else out.push(`<p>${escape(lines.join(' '))}</p>`)
+    else if (lines[0]!.startsWith('#')) out.push(`<h3>${words(lines[0]!.replace(/^#+ /, ''))}</h3>`)
+    else out.push(`<p>${words(lines.join(' '))}</p>`)
   }
   if (list) out.push('</ul>')
   return out.join('\n')
