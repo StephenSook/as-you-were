@@ -49,6 +49,50 @@ echo 'another one' > "$dir/ours2/virtax-worker"
 change "$(echo "$dir"/cache/virtax-ours-*/releases/*/virtax-server-linux-x86_64.tar.gz)"
 stops 'one byte changed in our own build' 'another hash' image virtax "$dir/ours"
 
+# Our build as it is loaded from a release: here from a folder, with a list that names it. The programs in it are none.
+at=$dir/at/tests/qemu made=$dir/made name=as-you-were-0123456789ab-x86_64.tar.xz
+mkdir -p "$at" "$dir/at/virtax/release" "$made/raise"
+cp "$here"/*.sh "$at/"
+cp "$here/../../virtax/release/install-vx.sh" "$dir/at/virtax/release/"
+echo 'no program either' | tee "$made/virtax-vmm" > "$made/raise/first"
+tar -C "$made" -cJf "$dir/$name" .
+theirs() { bash "$at/image.sh" "$@"; }
+stops 'no list of a release' 'no release of our build yet' theirs ours
+printf 'virtax none\nfrom file://%s\nfile %s %s %s\n' "$dir" "$(sha256sum < "$dir/$name" | cut -d' ' -f1)" "$(stat -c %s "$dir/$name")" "$name" > "$at/release.txt"
+cp "$dir/$name" "$dir/kept"
+change "$dir/$name"
+stops 'one byte changed in the build on its way' 'another hash' theirs ours
+says 'and nothing of it stays' 0 bash -c "ls '$dir/cache' | grep -c as-you-were-"
+rm -- "$dir/$name"
+stops 'a build that is not there' "Couldn't open file" theirs ours
+cp "$dir/kept" "$dir/$name"
+takes 'our build from a release' theirs ours
+got=$(theirs ours)
+says 'with all that is in it' 'no program either' cat "$got/raise/first"
+rm -- "$dir/$name"
+takes 'our build from the cache, put into virtax' theirs virtax ours
+change "$got/raise/first"
+stops 'one byte changed in it afterwards' 'another hash' theirs virtax ours
+
+# A download that goes silent in the middle ends, and says so. Three seconds instead of thirty, or this takes long.
+sed -i 's/--speed-time 30/--speed-time 3/; s/--retry 3/--retry 0/' "$at/image.sh"
+python3 -I - "$dir/port" << 'PY' &
+import os, socket, sys, time
+door = socket.create_server(("127.0.0.1", 0))
+open(sys.argv[1] + ".new", "w").write(str(door.getsockname()[1]))
+os.rename(sys.argv[1] + ".new", sys.argv[1])
+s = door.accept()[0]
+s.recv(4096)
+s.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 100000\r\n\r\nonly this much")
+time.sleep(25)
+PY
+silent=$!
+until [ -f "$dir/port" ]; do sleep 0.1; done
+none=$(printf '0%.0s' {1..64})
+printf 'from http://127.0.0.1:%s\nfile %s 100000 %s\n' "$(cat "$dir/port")" "$none" "${name/0123/3210}" > "$at/release.txt"
+stops 'a download that goes silent' 'stopped coming in' timeout 20 bash "$at/image.sh" ours
+kill "$silent"
+
 copy=$dir/cache/$(basename "$disk")
 cp "$disk" "$copy"
 [ ! -f "$disk.sha256" ] || cp "$disk.sha256" "$copy.sha256"

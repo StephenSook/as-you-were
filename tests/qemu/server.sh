@@ -7,7 +7,8 @@
 #                                     the same options is left alone; with others, or with --fresh, this stops with an error.
 #       --mem <MiB>                   memory (AYW_MEM, or 6144)
 #       --cpus <n>                    processors (4)
-#       --virtax release|none|<dir>   the makers' own v0.1.18 (as is), no virtax, or our build: see image.sh for what <dir> holds
+#       --virtax release|none|ours|<dir>   the makers' own v0.1.18 (as is), no virtax, our build, or one that you made:
+#                                     see image.sh for what <dir> holds
 #       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
 #       --append "<arguments>"        more kernel arguments, taken as they are: --append 'memmap=2G!4G crashkernel=512M',
 #                                     --append mitigations=off. Of two crashkernel= the last one counts, and that is this
