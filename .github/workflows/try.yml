@@ -32,7 +32,10 @@ jobs:
       - name: ./try --yes
         run: |
           code=0
+          received() { cat /sys/class/net/e*/statistics/rx_bytes | paste -sd+ | bc; }
+          before=$(received)
           ./try --yes || code=$?
+          echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
           case $code in
             0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.' ;;
             1) said='error title=1, the control failed::The machine on plain virtax did not lose what it has to lose.' ;;
@@ -43,3 +46,11 @@ jobs:
           echo "::$said"
           echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
           case $code in 0 | 2 | 3) ;; *) exit 1 ;; esac
+      # What it left: the raw files of the round and the log. It is the only thing that says why a round broke off.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: try
+          path: ~/.local/state/as-you-were/try-*
+          if-no-files-found: warn
+          retention-days: 14
