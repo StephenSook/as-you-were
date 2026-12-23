@@ -3,6 +3,8 @@
 # Nothing is installed: the packages are unpacked into a folder of their own. The downloaded packages
 # are kept in a folder that only this user may write, and are checked against their hash at every use.
 set -euo pipefail
+# shellcheck source=/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/fetch.sh"
 list=$(dirname "${BASH_SOURCE[0]}")/kernel.txt
 release=$(awk '$1 == "release" { print $2 }' "$list")
 cache=${AYW_KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/ayw-kernel}
@@ -20,11 +22,7 @@ while read -r _ file sum; do
   if ! echo "$sum  $cache/$file" | sha256sum --check --status 2> /dev/null; then
     # Into a new file, which takes the name only after its hash was found right.
     part=$(mktemp "$cache/part.XXXXXX")
-    if ! curl -fsSL --retry 3 -o "$part" "https://launchpad.net/ubuntu/+archive/primary/+files/$file" ||
-      ! echo "$sum  $part" | sha256sum --check >&2; then
-      rm -f "$part"
-      exit 1
-    fi
+    fetch_any "$sum" "$part" "https://launchpad.net/ubuntu/+archive/primary/+files/$file" >&2 || exit 1
     mv -fT "$part" "$cache/$file"
   fi
   echo "$sum  $cache/$file" | sha256sum --check >&2
