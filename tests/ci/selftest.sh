@@ -409,8 +409,33 @@ claims_group() {
   want 1 'the number 1.25' 'claims: a number that no result holds' "${claims[@]}" "$repo" "$python"
 
   claims_base known
-  printf 'The pause is 1.5 s, at worst 2.5 s, over 7 rounds.\n' >> "$repo/README.md"
+  printf 'The pause is 1.5 s, at worst 2.5 s, over 7 rounds. <!-- fact: pause -->\n' >> "$repo/README.md"
   want 0 '1 PROVEN' 'claims: numbers that the results hold' "${claims[@]}" "$repo" "$python"
+
+  # A number stands for a measurement only with the name of its fact, and in that fact's unit.
+  claims_base unnamed
+  printf 'The pause is 1.5 s.\n' >> "$repo/README.md"
+  want 1 'the number 1.5 s names no fact' 'claims: a measured number without the name of its fact' "${claims[@]}" "$repo" "$python"
+
+  claims_base count-as-time
+  printf 'The pause was 7 ms. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 7 ms is not in the fact pause' 'claims: the count of rounds given as a time' "${claims[@]}" "$repo" "$python"
+
+  claims_base unit
+  printf 'The pause was 1.5 ms. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 1.5 ms is not in the fact pause' 'claims: a number in another unit than measured' "${claims[@]}" "$repo" "$python"
+
+  claims_base small-unit
+  printf 'The pause was 987654 microseconds. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 987654 microseconds' 'claims: a unit that was not read before' "${claims[@]}" "$repo" "$python"
+
+  claims_base no-such
+  printf 'The pause is 1.5 s. <!-- fact: paws -->\n' >> "$repo/README.md"
+  want 1 'there is no fact paws' 'claims: a fact that does not exist' "${claims[@]}" "$repo" "$python"
+
+  claims_base of
+  printf 'It held in 7 of 9 rounds. <!-- fact: pause -->\n' >> "$repo/README.md"
+  want 1 'the number 7 of 9 is not in the fact pause' 'claims: a share that no fact holds' "${claims[@]}" "$repo" "$python"
 
   claims_base result
   sed -i 's#| results/pause.txt | PROVEN#| raw files not published | PROVEN#' "$repo/CLAIMS.md"
@@ -986,7 +1011,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=15
+    planned=21
     claims_group
     ;;
   suite)

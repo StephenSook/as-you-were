@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Holds what we say against what the repository holds.
 #   CLAIMS.md   each PROVEN claim has its code (file and marker), its test and its result file
-#   the texts   a measured number must be in results/facts.json, and a sentence of a claim that is
-#               not PROVEN stays out of them
+#   the texts   a line with a measured number names its fact, <!-- fact: id -->, and the number is that
+#               fact's in results/facts.json, in its unit; a sentence of a claim that is not PROVEN
+#               stays out of them
 #   our code    no stand-in on the path of a real run, no result of a command thrown away without why
 # tests/claims-allowed.txt names lines with such a word that are right: path, part of the line, why.
 import json, re, subprocess, sys
@@ -11,7 +12,12 @@ from pathlib import Path
 STATES = ('PROVEN', 'EARLIER', 'SPIKE', 'CUT')
 UNPUBLISHED = 'raw files not published'
 # A measured number: with a unit of measurement, or "N of M".
-MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(?:ms|s|seconds?|minutes?|GiB|MiB|%|rounds?|crashes|times|pages)(?![\w-])')
+MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
+                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)(?![\w-])')
+# A count of these may be the n of a fact: "over 7 rounds".
+COUNTS = ('round', 'crash', 'time', 'page')
+SAME = {'second': 's', 'millisecond': 'ms', 'microsecond': 'us', 'nanosecond': 'ns', 'crashe': 'crash'}
+NAMES_FACTS = re.compile(r'<!-- fact: ([\w.-]+(?:\s*,\s*[\w.-]+)*) -->')
 OF = re.compile(r'(?<![\w.])(\d[\d,]*) of (\d[\d,]*)(?![\w])')
 NOT_A_RESULT = re.compile(r'<!-- not a result: \S[^>]*-->')
 CODE = ('.rs', '.c', '.h', '.zig', '.py', '.sh', '.ts', '.js')
@@ -72,10 +78,41 @@ def check_claim(row):
             bad.append(f'{where}: a file under results/early/ or "{UNPUBLISHED}", not "{result}"')
 
 
-def check_numbers(where, text, known):
-    for found in [m.group(1) for m in MEASURED.finditer(text)] + [g for m in OF.finditer(text) for g in m.groups()]:
-        if found.replace(',', '') not in known:
-            bad.append(f'{where}: the number {found} is in no result (results/facts.json)')
+def unit_of(word):
+    """One name for a unit: "seconds" and "s", "rounds continued" and "rounds"."""
+    word = (word.split() or [''])[0]
+    if len(word) > 2 and word.endswith('s'):
+        word = word[:-1]
+    return SAME.get(word, word)
+
+
+def digits(value):
+    return str(value).replace(',', '')
+
+
+def check_numbers(where, text, facts):
+    found = [(m.group(1), m.group(2), None) for m in MEASURED.finditer(text)]
+    found += [(m.group(1), None, m.group(2)) for m in OF.finditer(text)]
+    if not found:
+        return
+    named = NAMES_FACTS.search(text)
+    names = [n.strip() for n in named.group(1).split(',')] if named else []
+    bad.extend(f'{where}: there is no fact {n} in results/facts.json' for n in names if n not in facts)
+    for first, unit, whole in found:
+        shown = f'{first} of {whole}' if whole else f'{first} {unit}'
+        if not named:
+            bad.append(f'{where}: the number {shown} names no fact: <!-- fact: id -->')
+            continue
+        fits = False
+        for fact in (facts[n] for n in names if n in facts):
+            measured = [digits(fact['value']), digits(fact['worst'])]
+            if whole:
+                fits |= digits(first) in measured and digits(whole) == digits(fact['n'])
+            else:
+                fits |= digits(first) in measured and unit_of(unit) == unit_of(fact['unit'])
+                fits |= unit_of(unit) in COUNTS and digits(first) == digits(fact['n'])
+        if not fits:
+            bad.append(f'{where}: the number {shown} is not in the fact {", ".join(names)} (results/facts.json)')
 
 
 everything = files()
@@ -87,8 +124,7 @@ bad += [f'CLAIMS.md: the id {i} is there twice' for i in sorted(set(ids)) if ids
 for row in rows:
     check_claim(row)
 
-known = {str(fact[k]).replace(',', '') for fact in json.loads(read('results/facts.json')).values()
-         for k in ('value', 'n', 'worst')}
+facts = json.loads(read('results/facts.json'))
 texts = [p for p in everything if p == 'README.md' or (p.startswith('docs/') and p.endswith('.md'))
          or (p.startswith('site/') and p.endswith('.html') and '/tests/' not in p)]
 if 'README.md' not in texts:
@@ -97,13 +133,13 @@ for path in texts:
     body = read(path)
     for number, line in enumerate(body.splitlines(), 1):
         if not NOT_A_RESULT.search(line):
-            check_numbers(f'{path}:{number}', line, known)
+            check_numbers(f'{path}:{number}', line, facts)
     flat = ' '.join(body.split())
     bad += [f'{path}: says claim {r["id"]}, which is {r["state"]} and not PROVEN'
             for r in rows if r['state'] != 'PROVEN' and ' '.join(r['sentence'].split()) in flat]
 for row in rows:
     if row['state'] == 'PROVEN':
-        check_numbers(f'CLAIMS.md:{row["line"]}', row['sentence'], known)
+        check_numbers(f'CLAIMS.md:{row["line"]}', row['sentence'], facts)
 
 # Our own code on the path of a real run: not virtax's, not a test.
 ours = [p for p in everything if not p.startswith('virtax/')
