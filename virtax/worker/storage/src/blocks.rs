@@ -380,7 +380,9 @@ impl Blocks {
             .map_err(|error| match error {
                 EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
                 EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
-                refused @ EngineError::Refused { .. } => Refused::NotServed(refused),
+                refused @ (EngineError::Refused { .. } | EngineError::NotAsAnswered { .. }) => {
+                    Refused::NotServed(refused)
+                }
                 other => Cause::Engine(other).into(),
             })?;
         let _changing = self.inner.changing.lock().await;

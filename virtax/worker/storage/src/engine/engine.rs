@@ -595,6 +595,15 @@ impl Engine {
         self.kept().map_or(Ok(()), |keep| keep.still_ours(volume))
     }
 
+    /// Keeps from now on how far the log of `layer`, about to be written to
+    /// here, is answered.
+    pub(super) fn keeps_answers_of(&self, layer: &Layer) -> Result<(), EngineError> {
+        if let Some(keep) = self.kept() {
+            layer.marked_in(keep.mark(&layer.name, layer.next_seq())?);
+        }
+        Ok(())
+    }
+
     /// A worker ordered the store named `id` known, with the volumes the
     /// record has open on it: while the store is new, each that is not open
     /// here and whose live layer is not in the store is not
@@ -1701,19 +1710,36 @@ impl Engine {
             return Ok(layer);
         }
         found.refuse_overwritten(&any)?;
+        let answered = self.answered(name)?;
+        if answered.is_some_and(|batches| batches > 0)
+            && LayerStore::exists(&self.shared.layers_root, name.as_str())
+        {
+            // Not set aside: it can be all that is left of what was answered.
+            self.local_store_fits(name, &found, true).map_err(|why| {
+                EngineError::NotAsAnswered {
+                    layer: name.clone(),
+                    why,
+                }
+            })?;
+        }
         let mine = self.holds_all(&found);
         if self.set_aside_unless_fits(name, &found, true)? {
             let layer = self.recovered(name, &found, Phase::Sealed)?;
+            refuse_short(name, layer.next_seq(), answered)?;
+            self.keeps_answers_of(&layer)?;
             self.remember(&layer);
             self.start_pushing(&layer);
             return Ok(layer);
         }
         if mine && !found.log.is_empty() {
             let layer = self.replayed(name, &found, end, Phase::Sealed)?;
+            refuse_short(name, layer.next_seq(), answered)?;
+            self.keeps_answers_of(&layer)?;
             self.remember(&layer);
             self.start_pushing(&layer);
             return Ok(layer);
         }
+        refuse_short(name, 0, answered)?;
         Err(EngineError::NotWhole(any))
     }
 
@@ -2438,6 +2464,7 @@ impl Engine {
                 layer: name.clone(),
             });
         }
+        let answered = self.answered(name)?;
         let fits = match recorded {
             true => self.local_store_fits(name, &found, true),
             false => Err("it has no record".to_owned()),
@@ -2457,7 +2484,9 @@ impl Engine {
             }
         };
         let refused = match &opened {
-            Ok(layer) => short_of_left(volume, layer, left).err(),
+            Ok(layer) => short_of_left(volume, layer, left)
+                .and_then(|()| refuse_short(name, layer.next_seq(), answered))
+                .err(),
             Err(_) => None,
         };
         let opened_from_pool = fits.is_err();
@@ -2495,6 +2524,7 @@ impl Engine {
             }
             false => self.give_back_strays(name, &found),
         }
+        self.keeps_answers_of(&layer)?;
         self.remember(&layer);
         self.start_pushing(&layer);
         Ok(layer)
@@ -2512,6 +2542,11 @@ impl Engine {
         let here = self.shared.pools.node.as_str();
         Ok(!found.map_writers.is_empty()
             && found.map_writers.values().all(|by| by.as_str() == here))
+    }
+
+    /// See [`crate::keep::Keep::answered`].
+    fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
+        self.kept().map_or(Ok(None), |keep| keep.answered(layer))
     }
 
     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {
@@ -2581,8 +2616,11 @@ impl Engine {
         let fresh = self.fresh(&live)?;
         fresh.began_here();
         if let Some(keep) = self.kept()
-            && let Err(error) = keep.freezes(volume, &live)
+            && let Err(error) = self
+                .keeps_answers_of(&fresh)
+                .and_then(|()| keep.freezes(volume, &live))
         {
+            keep.unmark(&live);
             remove_layer_dir(&fresh)?;
             return Err(error);
         }
@@ -3423,6 +3461,18 @@ fn short_of_left(
         "the pool has live layer {} of volume {volume} up to batch {read}, and the worker that had it left it at batch {} (at {})",
         left.layer, left.sequence, left.end
     )))
+}
+
+/// An error when layer `name` `has` fewer batches than a machine was told are
+/// written.
+fn refuse_short(name: &LayerName, has: u64, answered: Option<u64>) -> Result<(), EngineError> {
+    match answered {
+        Some(answered) if has < answered => Err(EngineError::NotAsAnswered {
+            layer: name.clone(),
+            why: format!("its log ends after {has} batches, and {answered} were answered"),
+        }),
+        _ => Ok(()),
+    }
 }
 
 fn fresh_live(volume: &VolumeName) -> LayerName {

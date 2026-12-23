@@ -24,6 +24,7 @@ use crate::engine::{
     NoSuchLayer, NoSuchPoint, NoSuchVolume, NodeName, PointId, PoolFull, PoolName, Segment, Told,
     Use, Volume,
 };
+use crate::mark::Mark;
 use crate::vhost::Owed;
 
 /// The boot id of the Linux whose answers the folder holds.
@@ -34,6 +35,8 @@ const POOLS: &str = "pools";
 /// Where what another life of the server left is put aside, until the next is.
 const BEFORE: &str = "before";
 const MAGIC: [u8; 8] = *b"ayw-ans1";
+/// The folder of the marks, by layer.
+const MARKS: &str = "marks";
 /// What the folder must have left for a disk it does not hold yet: two
 /// copies of a large disk's answer, its request table and its marks.
 pub const RESERVE: u64 = 16 << 20;
@@ -679,6 +682,63 @@ impl Keep {
         self.unagreed().contains(layer)
     }
 
+    /// How many batches of `layer` were written before a machine was told so.
+    /// None when nothing has to say so: no disk that is kept has the layer, or
+    /// the worker gave the disk to another server since.
+    pub fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
+        let any = AnyLayer::Disk(layer.clone());
+        let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
+        if !self.records().held.values().any(ours) {
+            return Ok(None);
+        }
+        let unsure = |why: &str| EngineError::NotAsAnswered {
+            layer: layer.clone(),
+            why: format!("how much of it was answered is not known: {why}"),
+        };
+        let path = self.mark_of(layer);
+        match Mark::read(&path) {
+            // It was put there before the answer that names the layer.
+            Ok(None) => Err(unsure("its mark is missing")),
+            Ok(batches) => Ok(batches),
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                Err(unsure("its mark is damaged"))
+            }
+            Err(source) => Err(EngineError::Io {
+                what: format!("reading {}", path.display()),
+                source,
+            }),
+        }
+    }
+
+    /// Marks that `layer` has `batches`, before a machine is told of the next.
+    pub fn mark(&self, layer: &LayerName, batches: u64) -> Result<Mark, EngineError> {
+        let marks = self.root.join(MARKS);
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&marks)
+            .and_then(|()| sync_dir(&self.root))
+            .and_then(|()| Mark::put(&self.mark_of(layer), batches))
+            .map_err(|source| EngineError::Io {
+                what: format!("marking how much of layer {layer} is answered"),
+                source,
+            })
+    }
+
+    /// The log of `layer` is not read again: it is whole in the pool, or gone.
+    pub fn unmark(&self, layer: &LayerName) {
+        match fs::remove_file(self.mark_of(layer)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                tracing::warn!(%layer, %error, "the mark of a layer that is done with stays");
+            }
+            _ => {}
+        }
+    }
+
+    fn mark_of(&self, layer: &LayerName) -> PathBuf {
+        crate::kept_disk(&self.root.join(MARKS), layer.as_str())
+    }
+
     /// The live layer of a disk just opened from what was kept, when its
     /// freeze is one the cluster may not have heard of.
     pub fn unheard_freeze(&self, volume: &VolumeName) -> Option<LayerName> {
@@ -856,6 +916,13 @@ impl Keep {
         records.asked.remove(volume);
         if let Some(held) = records.held.remove(volume) {
             self.no_longer_wait(held.record.layers());
+            for layer in held.record.layers() {
+                // A copy of the disk can have it too.
+                let any = AnyLayer::Disk(layer.clone());
+                if !records.held.values().any(|other| other.record.has(&any)) {
+                    self.unmark(layer);
+                }
+            }
         }
         self.tables
             .lock()
@@ -1163,7 +1230,16 @@ impl Kept {
     /// Keeps what the worker is about to be told and tells it; `again`, as it
     /// could not be kept before.
     fn keeps(&self, told: &Told, again: bool) -> io::Result<()> {
-        let tell = || self.link.tell(told.clone());
+        let tell = || {
+            if let Told::Whole {
+                layer: AnyLayer::Disk(layer),
+                ..
+            } = told
+            {
+                self.keep.unmark(layer);
+            }
+            self.link.tell(told.clone());
+        };
         match told {
             Told::GivenBack { layer, segments } => {
                 let change = Change::GivenBack(layer.clone(), segments.clone());

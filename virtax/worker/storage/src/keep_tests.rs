@@ -950,3 +950,71 @@ fn a_worker_is_back_only_once_what_allows_the_kept_answers_is_gone() {
     assert!(!second.raised());
     assert_eq!(second.worker_is_back().unwrap(), []);
 }
+
+#[test]
+fn how_far_a_log_was_answered_is_known_after_a_crash_or_the_disk_is_refused() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    let mark = first.mark(&"l1".into(), 3).unwrap();
+    opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+    mark.reached(7);
+    let second = server.boots("b", Some("a"));
+    let answered = |layer: &str| {
+        let answered = second.answered(&layer.into());
+        answered.map_err(|refused| refused.to_string())
+    };
+    assert_eq!(answered("l1"), Ok(Some(7)));
+    assert_eq!(answered("of no kept disk"), Ok(None));
+    let missing = answered("l0").unwrap_err();
+    assert!(missing.contains("layer l0") && missing.contains("its mark is missing"));
+    let path = second.mark_of(&"l1".into());
+    let whole = fs::read(&path).unwrap();
+    for damaged in [&whole[..100], &[&whole[..99], &[1], &whole[100..]].concat()] {
+        fs::write(&path, damaged).unwrap();
+        assert!(answered("l1").unwrap_err().contains("its mark is damaged"));
+    }
+}
+
+/// The other server can have gone on from what the pool had.
+#[test]
+fn a_disk_that_was_another_server_s_since_is_not_held_against_its_marks() {
+    let server = Server::new();
+    let first = server.boots("a", None);
+    first.mark(&"l1".into(), 7).unwrap();
+    opens(&first, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+    let second = server.boots("b", Some("a"));
+    second.worker_is_back().unwrap();
+    let kept = asking(&second, elsewhere("there"));
+    kept.volume(&name()).unwrap();
+    assert_eq!(second.answered(&"l1".into()).unwrap(), None);
+}
+
+#[test]
+fn a_mark_goes_with_the_last_disk_that_has_the_layer() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let kept = opens(&keep, Worker::with(volume(&["l0", "l1"], "l2"), Vec::new()));
+    // A copy of the disk, which has the first layer too.
+    let copy = VolumeName::from("vm/copy");
+    let of_copy = Volume {
+        name: copy.clone(),
+        ..volume(&["l0"], "l3")
+    };
+    let asked = asking(&keep, Worker::with(of_copy, Vec::new()));
+    let (found, _) = asked.volume(&copy).unwrap();
+    keep.opened(&found, By::Worker, false).unwrap();
+    let marked = || ["l0", "l1", "l2"].map(|layer| keep.mark_of(&layer.into()).exists());
+    for layer in ["l0", "l1", "l2"] {
+        keep.mark(&layer.into(), 1).unwrap();
+    }
+    kept.tell(Told::Whole {
+        layer: disk("l1"),
+        of: None,
+    });
+    assert_eq!(marked(), [true, false, true]);
+    drops(&kept);
+    assert_eq!(marked(), [true, false, false]);
+    keep.closed(&copy);
+    kept.tell(Told::Dropped(copy));
+    assert_eq!(marked(), [false, false, false]);
+}

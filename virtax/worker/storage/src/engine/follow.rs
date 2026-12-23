@@ -1060,6 +1060,7 @@ impl Engine {
         if until_resumed {
             layer.hold_released();
         }
+        self.keeps_answers_of(&layer)?;
         self.remember(&layer);
         // Told as a push would tell it, so that what this worker tells of the
         // layer is where it is, not where it was when it last wrote it.
