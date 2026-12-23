@@ -282,11 +282,14 @@ class Witness:
         if self.broken:
             raise self.broken
         try:
-            self.ask(op, timeout or (self.timeout if self.crash()[0] is None else RECOVERY))
+            self.ask(op, timeout or self.patience())
         except (OSError, ValueError, Missing) as exc:
             self.broken = exc
             self.waited = self.elapsed() - self.sent
             raise
+
+    def patience(self):
+        return self.timeout if self.crash()[0] is None else RECOVERY
 
     def ask(self, op, timeout):
         if self.sock is not self.original or self.reverse is not self.peer:
@@ -375,6 +378,7 @@ class Witness:
                     self.exchange(op)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)
+                    stream.settimeout(self.patience())
                     if stream.recv(1):
                         raise ValueError("extra_reply")
                 if self.first == "guest" and not guest_spoke(self.records, self.crash()[1]):

@@ -3,8 +3,11 @@ import json
 import os
 from pathlib import Path
 import selectors
+import socket
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
@@ -148,3 +151,26 @@ def test_dead_timer_of_one_processor(stand, tmp_path):
     w.mark("boundary", {"case": "live"})
     (rig.folder / "timer-1-dead").touch()
     assert w.check() == {"verdict": "INCOMPLETE", "reason": "missing_reply"}
+
+
+def test_slow_goodbye(service, tmp_path):
+    """A busy computer may close the connection a while after the last answer. That is no silence."""
+    host, port = service().split(":")
+
+    def relay(listener):
+        near, _ = listener.accept()
+        with near, socket.create_connection((host, int(port))) as far:
+            back = threading.Thread(target=lambda: [near.sendall(b) for b in iter(lambda: far.recv(4096), b"")])
+            back.start()
+            for data in iter(lambda: near.recv(4096), b""):
+                far.sendall(data)
+            back.join()
+            time.sleep(1)
+
+    with socket.create_server(("localhost", 0)) as listener:
+        middle = threading.Thread(target=relay, args=[listener])
+        middle.start()
+        w = Witness.open(f"localhost:{listener.getsockname()[1]}", tmp_path / "slow", timeout=5)
+        w.mark("boundary", {"case": "live"})
+        assert w.check()["reason"] == "continuous"
+        middle.join()
