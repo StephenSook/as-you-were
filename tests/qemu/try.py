@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""./try [--yes] [--mem <MiB>]   a server with virtax as its makers publish it panics for real; an outside caller watches a
+"""./try [<how>]               a server with virtax as its makers publish it panics for real; an outside caller watches a
                              machine on it. This is the control: with plain virtax the machine starts from zero
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
 ./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all rounds with plain virtax
                              that are recorded in results/. It needs only Python, also on a Mac or on Windows
 ./try forget                 takes the server and its disk away
 
+How:
 --yes   runs the line that repairs this computer without asking first
+--step  waits for Enter before each part and says what comes, for whoever shows it to others
 --mem   memory of the server in MiB (4096)
 
 It needs an x86-64 Linux computer with KVM. Exit code: 0 as it has to be, 1 not, 2 it could not be tried, or something of the
@@ -21,6 +23,7 @@ import os
 import pathlib
 import queue
 import re
+import select
 import shlex
 import shutil
 import signal
@@ -28,6 +31,7 @@ import socket
 import stat
 import subprocess
 import sys
+import termios
 import threading
 import time
 
@@ -396,6 +400,36 @@ def follow(command, log, screen, react, detail, **more):
             pass  # the disk is full, and that was said
 
 
+class Steps:
+    """The round waits at each "round: next: ..." until Enter is pressed here. Without --step it never does."""
+
+    def __init__(self, wanted, screen):
+        self.wanted, self.screen, self.waits, self.pipe = wanted, screen, False, os.pipe() if wanted else ()
+
+    def give(self, held):
+        """Lets a command have the end that it reads from."""
+        if self.wanted:
+            held["env"] = {**held["env"], "AYW_STEP": str(self.pipe[0])}
+            held["pass_fds"] = [*held["pass_fds"], self.pipe[0]]
+        return held
+
+    def says(self, line):
+        """Whether this line of the round is one that waits."""
+        found = re.match("round: next: (.*)", line)
+        if found:
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)  # a key that was pressed before does not count
+            self.screen.say(f"\n  next         {found[1]}.\n               Press Enter")
+            self.waits = True
+        return bool(found)
+
+    def go_on(self):
+        if self.waits and select.select([sys.stdin], [], [], 0)[0]:
+            if not sys.stdin.readline():
+                raise KeyboardInterrupt  # the terminal is gone
+            self.waits = False
+            os.write(self.pipe[1], b"\n")
+
+
 def report(folder, said, disk):
     """One file that says what ran, what came out, and how somebody else counts it again."""
     def lines(path):
@@ -489,8 +523,9 @@ def awake():
         time.sleep(60)
 
 
-def control(memory, server):
+def control(memory, server, step=False):
     times, screen = Times(STATE / "times.json"), Screen()
+    steps = Steps(step, screen)
     out = STATE / f"try-{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}"
     log = out.with_suffix(".log")
     there, _ = server.there()
@@ -503,11 +538,17 @@ def control(memory, server):
     def begin():
         screen.begin(STEPS[at][1], times.said(STEPS[at][0]), STEPS[at][3], times.of(STEPS[at][0]))
 
+    def keep(seconds):
+        if not step:  # how long somebody talked meanwhile says nothing about the next time
+            times.keep(STEPS[at][0], seconds)
+
     def react(line):
         nonlocal at
+        if steps.says(line):
+            return
         for i in range(at + 1, len(STEPS)):
             if re.match(STEPS[i][2], line):
-                times.keep(STEPS[at][0], screen.end())
+                keep(screen.end())
                 if STEPS[i][0] == "crash":
                     screen.say(f"               {line.removeprefix('round: ')}")
                 at = i
@@ -517,13 +558,14 @@ def control(memory, server):
             result.append(line)
 
     def detail():
+        steps.go_on()
         if STEPS[at][0] == "disk":
             return written()
         return caller(out) if STEPS[at][0] in ("talk", "crash", "old") else ""
 
     begin()
     server.environment["AYW_MEM"] = str(memory)
-    held = server.held("bash", ROUND, "run", "1", out)
+    held = steps.give(server.held("bash", ROUND, "run", "1", out))
     code, stopped = follow(held.pop("args"), log, screen, react, detail, **held)
     if stopped:
         screen.end("off")
@@ -539,7 +581,7 @@ def control(memory, server):
         server.say_where_it_is()
         print()
         return code or 2
-    times.keep(STEPS[at][0], screen.end())
+    keep(screen.end())
     if code in (0, 1):
         both = subprocess.run([sys.executable, "-I", str(ARMS), "show", str(out)], capture_output=True, text=True)
         result += ["", *(both.stdout or both.stderr).splitlines()]
@@ -576,7 +618,7 @@ def forget():
 
 
 def main(words):
-    yes, memory = False, MEMORY
+    yes, step, memory = False, False, MEMORY
     if words == ["doctor"]:
         report = look(memory, Server.pick())
         doctor.show(report)
@@ -586,15 +628,19 @@ def main(words):
     while words:
         if words[0] == "--yes":
             yes, words = True, words[1:]
+        elif words[0] == "--step":
+            step, words = True, words[1:]
         elif words[0] == "--mem" and len(words) > 1 and words[1].isdigit():
             memory, words = int(words[1]), words[2:]
         else:
             print(__doc__, file=sys.stderr)
             return 2
+    if step and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        stop("--step waits for Enter: start it in a terminal")
     server = prepare(yes, memory)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()
-    return control(memory, server)
+    return control(memory, server, step)
 
 
 if __name__ == "__main__":

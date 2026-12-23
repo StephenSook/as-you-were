@@ -5,10 +5,12 @@ Everything that is said to be missing really is missing in them. The whole round
 """
 import fcntl
 import importlib
+import json
 import os
 import pathlib
 import pty
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -415,6 +417,7 @@ class Follow(unittest.TestCase):
                     if left.isdigit():
                         os.kill(int(left), signal.SIGKILL)
 
+
     def test_ctrl_c_while_the_screen_is_drawn(self):
         with tempfile.TemporaryDirectory() as folder:
             log, pressed = pathlib.Path(folder) / "log", []
@@ -434,11 +437,58 @@ class Follow(unittest.TestCase):
 
 
 class Shown(unittest.TestCase):
-    """What a run leaves for others."""
+    """./try --step, the report of a round, and the recording of a run."""
 
     def setUp(self):
         self.folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
+
+    def test_a_part_begins_only_with_enter(self):
+        program = """
+import importlib, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+t = importlib.import_module("try")
+screen = t.Screen()
+screen.begin("a part", "0:01")
+steps = t.Steps(True, screen)
+part = "echo 'round: next: part {0}'; read -r _ <&$AYW_STEP; echo 'part {0} runs'; sleep 0.3; "
+held = steps.give({"env": {"PATH": "/usr/bin:/bin"}, "pass_fds": []})
+code, stopped = t.follow(["bash", "-ec", part.format(1) + part.format(2)], sys.argv[2], screen,
+                         lambda line: steps.says(line) or screen.say(line), lambda: steps.go_on() or "", **held)
+print("ended with", code, stopped)
+"""
+        pid, terminal = pty.fork()
+        if pid == 0:
+            os.execvp("python3", ["python3", "-I", "-c", program, str(HERE), str(self.folder / "log")])
+        said = b""
+
+        def until(word, seconds):
+            nonlocal said
+            end = time.monotonic() + seconds
+            while word not in said and time.monotonic() < end:
+                if select.select([terminal], [], [], 0.1)[0]:
+                    try:
+                        said += os.read(terminal, 4096)
+                    except OSError:
+                        break
+            return word in said
+
+        self.assertTrue(until(b"next         part 1.", 10), said)
+        self.assertFalse(until(b"part 1 runs", 1), "it did not wait")
+        os.write(terminal, b"\n\n")  # pressed twice: the second one must not count for the next part
+        self.assertTrue(until(b"next         part 2.", 5), said)
+        self.assertFalse(until(b"part 2 runs", 1), "it did not wait for the second part")
+        os.write(terminal, b"\n")
+        self.assertTrue(until(b"ended with 0 None", 5), said)
+        os.waitpid(pid, 0)
+
+    def test_step_without_a_terminal_is_refused(self):
+        run = subprocess.run([TRY, "--step"], env={**os.environ, "AYW_STATE": str(self.folder / "state")}, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("start it in a terminal", run.stderr)
+        self.assertFalse((self.folder / "state").exists(), "it began all the same")
 
     def test_the_report_names_what_ran_and_how_to_count_it_again(self):
         shutil.copytree(HERE.parent.parent / "results/plain-1", self.folder / "round")
