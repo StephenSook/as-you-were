@@ -20,6 +20,8 @@
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
 #                   what KVM offers to machines: the second Linux offers the very same
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
+#   layout          the second Linux loads virtax's module with another room for the crash path: it finds nothing there
+#   unused          the kept memory says that nothing is in it
 #   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
@@ -47,7 +49,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops less deaf late stranger switches other disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops less deaf late stranger switches other layout unused disks watchdog system monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -82,7 +84,7 @@ build() { # build <folder>: everything the server gets, made from this tree
   cp "$release/raise-first" "$release/raise" "$to/"
   cd "$OLDPWD"
   for first in raise-first first-go-on-anyway first-leave-cards first-move-root; do
-    bash "$repo/raise/image/build.sh" --first "$to/$first" --out "$to/$first.img" --add "$to/image" > "$to/$first.txt"
+    bash "$repo/raise/image/build.sh" --first "$to/$first" --out "$to/$first.img" --module "$to/virtax_host.ko" --add "$to/image" > "$to/$first.txt"
   done
 }
 
@@ -142,6 +144,9 @@ round() { # round <kind> <number>
       ;;
     # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
     other) over="raise/kvm \"\$(/root/still/raise processor | sed -E 's/^(kvm_(amd|intel)\.nested)=.*/\1=0/')\"" ;;
+    layout) over="raise/host \"\$(cd /sys/module/virtax_host/parameters &&
+      printf 'virtax_host.keep_at=%s\nvirtax_host.keep_size=%s\nvirtax_host.keep_room=33554432' \$(cat keep_at keep_size))\"" ;;
+    unused) way='unused=1' ;;
     oops) way='oops=1' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;

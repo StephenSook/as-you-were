@@ -11,15 +11,16 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use raise_first::order::Order;
-use raise_first::{devices, disks, processor, still, watchdogs};
+use raise_first::{devices, disks, host, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
-/// watchdogs; and how KVM was set and what it offered.
+/// watchdogs; how KVM was set and what it offered; and the words of virtax's own module.
 const CARDS: &str = "/raise/cards";
 const KEEP: &str = "/raise/keep";
 const WATCHDOGS: &str = "/raise/watchdogs";
 const KVM: &str = "/raise/kvm";
+const HOST: &str = "/raise/host";
 /// The image's kernel modules. Beside them is a list for each driver, with what it needs, in the order of loading.
 const MODULES: &str = "/modules";
 /// Whether a driver takes a card as soon as it loads.
@@ -46,6 +47,8 @@ struct Wake {
     cards: Vec<String>,
     /// What this Linux' KVM offers to machines and the dead one's did not, and the other way round.
     differences: Vec<String>,
+    /// What virtax's module found in the kept memory. Empty when it was not loaded, because there was a reason before.
+    found: Option<host::Found>,
     went_on: bool,
     /// Why the machines may not go on; empty when they may.
     reasons: Vec<String>,
@@ -68,6 +71,13 @@ fn main() {
         Ok(())
     };
     wake.reasons.extend([begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
+    // The module writes into kept memory, so it loads only when every processor has stopped and nothing else is wrong.
+    if wake.reasons.is_empty() {
+        match same_module() {
+            Ok(found) => wake.found = Some(found),
+            Err(reason) => wake.reasons.push(reason),
+        }
+    }
     wake.utc = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     wake.went_on = wake.reasons.is_empty() || ANYWAY;
     for reason in &wake.reasons {
@@ -85,6 +95,10 @@ fn main() {
         go_on(&wake);
     } else {
         say("no machine is started; the server starts again in the old way");
+    }
+    // Whoever gets here does not go on with machines, or no longer.
+    if fs::remove_file(host::ROOM).is_ok() {
+        say("the copy of the crash path's room is taken away");
     }
     sys::restart()
 }
@@ -174,6 +188,23 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
             wake.differences[0]
         )),
     }
+}
+
+/// Loads virtax's module as the dead Linux had it, which takes over the kept memory. Before that it copies what the
+/// crash path wrote there.
+fn same_module() -> Result<host::Found, String> {
+    let words = read(HOST)?;
+    let order = Order::read(&read("/proc/cmdline")?)?;
+    let (size, copy) = (host::room(&words)?, Path::new(host::ROOM));
+    host::save(&sys::memory(order.at, size)?, copy)?;
+    host::same(&sys::memory(order.at, size)?, copy)?;
+    load(host::NAME, &words)?;
+    let found = host::found(Path::new(host::SYS))?;
+    let host::Found { regions, layers, bytes } = &found;
+    say(&format!(
+        "virtax's module found {regions} regions and {layers} layers of the dead Linux again, with {bytes} bytes"
+    ));
+    Ok(found)
 }
 
 /// Mounts the kept disk, and only the one that the loader named.

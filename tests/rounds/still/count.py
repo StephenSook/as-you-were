@@ -48,6 +48,11 @@ def old_memory(text):
 NAMES = "file", "socket", "kvm", "tun", "kept"
 
 
+# The copy of what the crash path wrote is of this crash, and the module has written over the place itself since.
+COPY = "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0"
+TAKEN = "raise-first: the copy of the crash path's room is taken away"
+
+
 def not_opened(console):
     """For each of the two programs, as it says when it ends: how often it tried, and how often each name failed."""
     counts = " ".join(rf"{name} (\d+)" for name in NAMES)
@@ -149,11 +154,14 @@ def judge(folder):
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
     silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
-    refused = not wake["went_on"] and machines == 0
+    # The module may write into kept memory only when nothing speaks against going on.
+    late_no = "layout", "unused"
+    refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
+        whole = whole and wake["found"] == {"regions": 0, "layers": 0, "bytes": 0} and console.count(COPY) == 1
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {
         "whole": lambda: whole,
@@ -166,6 +174,11 @@ def judge(folder):
         and len(wake["reasons"]) == 1
         and wake["reasons"][0].startswith("the processor is not the same for machines as before the crash")
         and any(line.startswith("only before the crash: cpuid") for line in wake["differences"]),
+        "layout": lambda: refused
+        and len(wake["reasons"]) == 1
+        and wake["reasons"][0].endswith("the kernel that crashed had it laid out in another way"),
+        "unused": lambda: refused
+        and wake["reasons"] == ["virtax's module found nothing of the dead Linux in the kept memory"],
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "old": lambda: whole and not missing,

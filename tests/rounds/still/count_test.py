@@ -16,6 +16,7 @@ OOPS = (
 )
 LOOK = (
     "look: the machines would go on now\n"
+    "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
@@ -24,7 +25,11 @@ DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": []}
+NONE_LOST = {"regions": 0, "layers": 0, "bytes": 0}
+WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "differences": [], "found": NONE_LOST}
+TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
+LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
+UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
 
 
 OTHER_BOOT = "the disks in /keep/storage were kept by boot another-boot, and boot b1 crashed"
@@ -83,6 +88,11 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         return run.stdout.split(": ")[1] if run.returncode in (0, 1, 2) and run.stdout else run.stderr
 
 
+def no(reason):
+    """The record of a second Linux that did not go on."""
+    return {**WAKE, "went_on": False, "reasons": [reason], "found": None}
+
+
 CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
@@ -103,7 +113,15 @@ CASES = [
     ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
-    ("disks of another boot", "as it has to be", ("disks", PANIC, {**WAKE, "went_on": False, "reasons": [OTHER_BOOT]})),
+    ("disks of another boot", "as it has to be", ("disks", PANIC, no(OTHER_BOOT))),
+    ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": NONE_LOST})),
+    ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
+    ("a copy that is of another crash", "WRONG", ("whole", PANIC + LOOK.replace("crash: 1", "crash: 0"))),
+    ("a module that did not find all", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": None})),
+    ("another layout of the kept memory", "as it has to be", ("layout", PANIC + TAKEN, no(LAYOUT))),
+    ("where the copy stays", "WRONG", ("layout", PANIC, no(LAYOUT))),
+    ("kept memory with nothing in it", "as it has to be", ("unused", PANIC + TAKEN, no(UNUSED))),
+    ("that goes on all the same", "WRONG", ("unused", PANIC + LOOK)),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]

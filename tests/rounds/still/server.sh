@@ -153,6 +153,6 @@ PY
   crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1]
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
-    exec taskset -c "$2" insmod plant/plant.ko at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4" "${@:5}"
+    exec taskset -c "$2" insmod plant/plant.ko region="$((REGION_AT))" at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4" "${@:5}"
     ;;
 esac

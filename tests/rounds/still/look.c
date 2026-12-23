@@ -51,6 +51,32 @@ static const volatile word *map(unsigned long at, unsigned long size)
 	return place;
 }
 
+/*
+ * What the crash path wrote is in a copy, because virtax's module writes over
+ * the room itself when it loads. Both begin with the magic word and the number
+ * of the watch over the stop, which the kernel's line has too.
+ */
+static void room(void)
+{
+	word there[2] = { 0 }, number = 0;
+	unsigned long at = 0;
+	struct stat about = { 0 };
+	FILE *line = fopen("/proc/cmdline", "r");
+	int copy = open("/run/raise/room", O_RDONLY | O_CLOEXEC);
+	const volatile word *itself;
+	char text[64];
+
+	while (line && fscanf(line, "%63s", text) == 1)
+		sscanf(text, "raise.still=%llx@%lx", &number, &at);
+	if (copy < 0 || fstat(copy, &about) || read(copy, there, sizeof(there)) != sizeof(there) || !at) {
+		printf("look: there is no copy of the crash path's room\n");
+		return;
+	}
+	itself = map(at, PAGE);
+	printf("look: the copy of the crash path's room has %lld bytes, mode %o, and the number of this crash: %d, the room itself: %d\n",
+	       (long long)about.st_size, about.st_mode & 0777, there[1] == number, itself[1] == number);
+}
+
 static int whole(const volatile word *page, word seed, unsigned long number)
 {
 	for (unsigned long at = 0; at < WORDS; at++)
@@ -229,6 +255,7 @@ int main(void)
 		printf("look: FAILED nothing to look at\n");
 		return 1;
 	}
+	room();
 
 	lists = (const volatile word *)head + WORDS;
 	marks = lists + WORDS * PLANT_LISTS;

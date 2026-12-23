@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use raise_first::devices::{self, Card};
-use raise_first::{dead, iommu, processor, watchdogs};
+use raise_first::{dead, host, iommu, processor, watchdogs};
 
 const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <address> <bytes>";
 /// Written by the installer.
@@ -89,12 +89,14 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let same = processor().map_err(|reason| reasons.push(reason));
     let (Ok(same), true) = (same, reasons.is_empty()) else { return Err(reasons) };
 
+    let module = host::settings(Path::new(host::SYS)).map_err(one)?;
     let list = devices::list(&cards);
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
     let front = archive::pack(&[
         ("raise/cards", list.as_bytes()),
         ("raise/keep", keep.as_bytes()),
         ("raise/kvm", same.as_bytes()),
+        ("raise/host", module.join("\n").as_bytes()),
         ("raise/watchdogs", dogs.join("\n").as_bytes()),
     ]);
     let kvm = processor::settings(Path::new(processor::MODULES)).map_err(one)?;
@@ -105,6 +107,8 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         front: &front,
         line: &line,
         kvm,
+        module,
+        build: host::build(Path::new(host::SYS)).map_err(one)?,
         switches,
         cards: list.lines().map(str::to_owned).collect(),
         watchdogs: dogs.iter().map(|driver| (*driver).to_owned()).collect(),
