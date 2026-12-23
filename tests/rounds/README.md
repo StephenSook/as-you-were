@@ -222,7 +222,7 @@ One line about the server and the plan. In a run folder it is `server.json`.
 | `before` `after` | virtax' own record of the machine, before and after. |
 | `before.id` `before.phase` `before.on` `before.made` `before.cpus` | Its ID, `running`, its server, when it was made, and with how many processors. |
 | `after.id` `after.phase` `after.on` `after.made` `after.cpus` | The same. Only `after.phase` with `unknown` if virtax gave no answer. |
-| `virtax` | The version line of `vx`. Of a plain server the one of the makers' release. A build of ours says 0.1.18 or 0.1.18+ayw.(hash), and its commit. |
+| `virtax` | The version line of `vx`. Its release has to be in the table of both judges (`VIRTAX`), with the commit that belongs to it: 0.1.18 or 0.1.19. A build of ours may have `+ayw.(hash)` after the release, and then it is no control. Rounds of two releases are never one number. |
 | `stage` | How far the server came: `second_linux`, or `full_server` if it is a whole one again. |
 | `by_hand` | What was done by hand to help, one line each. Empty for a round that counts. |
 | `disk_survived` | The marker on the guest's disk was the same in the end. |
