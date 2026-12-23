@@ -614,9 +614,28 @@ async fn a_machine_whose_last_came_before_this_worker_started_again_is_never_sta
     (&mut coming.working).await.unwrap().unwrap();
     let directory = coming._directory.path().to_owned();
     let stop = CancellationToken::new();
+    // The one before went with the worker before, and this one says nothing of
+    // the machine until its storage server said what it holds.
+    {
+        let storage = FakeStorage {
+            cluster: coming.local.clone(),
+            kept: Arc::default(),
+            here: coming.here.clone(),
+            lives: Arc::default(),
+        };
+        let (at, stop) = (directory.join("link-again.sock"), stop.clone());
+        tokio::spawn(async move {
+            virtax_program::serve_unix(
+                tonic::transport::Server::builder().add_service(StorageLinkServer::new(storage)),
+                &at,
+                stop,
+            )
+            .await
+        });
+    }
     let worker = Worker::new(Parts {
         cluster: coming.local.clone(),
-        link: Link::open(directory.join("link.sock"), coming.local.clone()),
+        link: Link::open(directory.join("link-again.sock"), coming.local.clone()),
         memory: Arc::new(coming.memory.clone()),
         processes: coming.processes.clone(),
         paths: Paths {
