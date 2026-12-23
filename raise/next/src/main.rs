@@ -5,6 +5,7 @@
 mod drive;
 mod files;
 mod machines;
+mod processors;
 mod programs;
 mod steps;
 
@@ -109,6 +110,8 @@ fn next() -> Result<(), String> {
 }
 
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
+    // The network and the drives come up at the same time as they do.
+    let woken = std::thread::spawn(|| processors::wake(Path::new(processors::FOLDER)));
     let network = network();
     let setting = Setting::read(Path::new(SETTING))?;
     setting.mount()?;
@@ -122,8 +125,11 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let over = std::os::unix::fs::chroot(REAL).and_then(|()| std::env::set_current_dir("/"));
     over.map_err(|error| format!("{REAL}: {error}"))?;
     steps.done("the server's own drives are there");
+    let (run, asleep) = woken.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
+    asleep.iter().for_each(|why| steps.done(why));
+    steps.done(&format!("{run} processors run"));
 
-    // There is one processor yet, and no machine waits for the reading of another one.
+    // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
     let refused = runtime.block_on(async {
