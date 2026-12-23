@@ -89,7 +89,8 @@ enum Backing {
 message Asset {
   string file = 1;
   uint64 size = 2;
-  bytes sha256 = 3;
+  // The SHA-256 of all of it, in hex.
+  string sha256 = 3;
 }
 
 message Unprotected {
@@ -104,6 +105,28 @@ message Devices {
   repeated virtax.vmm.saved.Device devices = 1;
   repeated uint32 owed = 2;
   repeated Access answered = 3;
+  // What a saved device has no place for, of each disk.
+  repeated Disk disks = 4;
+}
+
+message Disk {
+  uint32 slot = 1;
+  // What its storage server offered.
+  uint64 features = 2;
+  // The storage server's table of the requests it has in flight; none before
+  // the machine started the disk.
+  Table table = 3;
+  // Why the disk could not go on, should the vmm end now; empty when it could.
+  string lack = 4;
+}
+
+message Table {
+  string file = 1;
+  uint64 inode = 2;
+  uint64 bytes = 3;
+  uint32 queues = 4;
+  // The most requests one of its queues holds.
+  uint32 size = 5;
 }
 
 // `serial`

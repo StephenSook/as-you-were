@@ -1,0 +1,63 @@
+//! The memory a machine grew into, with the last request that changed it and
+//! the answer it was given, as one record.
+
+use prost::Message;
+
+use super::record::Record;
+use crate::proto::{kept, saved};
+
+pub struct Kept {
+    record: Record,
+    last: Option<kept::MemoryRequest>,
+    /// The request the machine may ask again first after a comeback: it was
+    /// carried out, and its answer may not have reached the machine.
+    again: Option<kept::MemoryRequest>,
+    written: Option<kept::PluggedMemory>,
+}
+
+impl Kept {
+    pub fn new(record: Record, before: Option<kept::PluggedMemory>) -> Self {
+        let last = before.as_ref().and_then(|before| before.last.clone());
+        Self {
+            record,
+            again: last.clone(),
+            last,
+            written: before,
+        }
+    }
+
+    /// Writes `plugged`, unless it is what was written last.
+    pub fn changed(&mut self, plugged: saved::Plugged) {
+        let now = kept::PluggedMemory {
+            plugged: Some(plugged),
+            last: self.last.clone(),
+        };
+        if self.written.as_ref() != Some(&now) {
+            self.record.put(&now.encode_to_vec());
+            self.written = Some(now);
+        }
+    }
+
+    /// Writes `plugged` and `request`, which changed it, with its answer.
+    pub fn answered(&mut self, plugged: saved::Plugged, request: kept::MemoryRequest) {
+        self.last = Some(request);
+        self.changed(plugged);
+    }
+
+    /// The answer the request at `position` was given by the vmm before, if
+    /// it is the one recorded: only the first request after a comeback is
+    /// one that may have been carried out already.
+    pub fn again(&mut self, position: u16, head: u16, request: &[u8]) -> Option<Vec<u8>> {
+        let before = self.again.take()?;
+        (before.position == u32::from(position)
+            && before.head == u32::from(head)
+            && before.request == request)
+            .then_some(before.answer)
+    }
+
+    /// The driver starts the device anew: its requests are counted from 0
+    /// again, and none of them was carried out.
+    pub fn anew(&mut self) {
+        self.again = None;
+    }
+}

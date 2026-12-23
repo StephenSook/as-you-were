@@ -10,10 +10,10 @@
 //! (`BEGUN`), which KVM writes afresh at the next exit: an unmarked access is
 //! one the vmm had not begun.
 //!
-//! The file, little-endian: a page (`virtax-a`, u32 version, u32 processors;
+//! The file, little-endian: a page (`virtax-n`, u32 version, u32 processors;
 //! at 64 the u32 words below), then 64 bytes for each processor: u64 begun,
 //! u64 finished, u64 the number of the access that is being carried out again
-//! (0: none).
+//! (0: none; the highest bit set: a write the processor is past).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ use prost::Message;
 use super::record::{Mapped, PAGE, Record, Unreadable};
 use crate::proto::kept::{self, Exit};
 
-const MAGIC: u64 = u64::from_le_bytes(*b"virtax-a");
+const MAGIC: u64 = u64::from_le_bytes(*b"virtax-n");
 const VERSION: u32 = 1;
 const WORDS: usize = 64;
 const EACH: usize = 64;
@@ -43,6 +43,10 @@ pub enum Word {
     /// How the machine ended itself: 0 while it runs.
     Ended = 3,
 }
+
+/// Set in the number of an access that is carried out again when it is a
+/// write the processor is past.
+const PAST: u64 = 1 << 63;
 
 pub struct Numbers {
     map: Mapped,
@@ -110,14 +114,21 @@ impl Numbers {
         self.of(processor)[1].store(number, Ordering::Release);
     }
 
-    /// The access `processor` last began is carried out again from now on, or
-    /// is so no more.
-    pub fn again(&self, processor: usize, number: Option<u64>) {
+    /// The last access of `processor` is carried out again from now on: the
+    /// one it last began, or one that is `new` to the vmm. Its number.
+    fn again(&self, processor: usize, new: bool, past: bool) -> u64 {
+        let [begun, _, again] = self.of(processor);
+        let number = begun.load(Ordering::Relaxed) + u64::from(new);
+        again.store(number | if past { PAST } else { 0 }, Ordering::Release);
+        begun.store(number, Ordering::Release);
+        number
+    }
+
+    /// What was carried out again is done.
+    fn done(&self, processor: usize) {
         let [begun, finished, again] = self.of(processor);
-        if number.is_none() {
-            finished.store(begun.load(Ordering::Relaxed), Ordering::Release);
-        }
-        again.store(number.unwrap_or(0), Ordering::Release);
+        finished.store(begun.load(Ordering::Relaxed), Ordering::Release);
+        again.store(0, Ordering::Release);
     }
 }
 
@@ -170,6 +181,37 @@ pub fn numbered(
     let number = access.number;
     carry_out(access, data, 0, part);
     numbers.finish(processor, number);
+}
+
+/// As [`numbered`], for the access `exit` a vmm before did not finish: its
+/// first `had` parts are done, and `past` says that the processor does not
+/// make it itself. Until [`finish_again`] it is not done.
+pub fn numbered_again(
+    numbers: &Numbers,
+    exit: &Exit,
+    past: bool,
+    data: &mut [u8],
+    had: usize,
+    part: impl FnMut(&mut [u8]),
+) {
+    let new = exit.reason & BEGUN != BEGUN;
+    let number = numbers.again(exit.processor as usize, new, past);
+    let access = kept::Access {
+        processor: exit.processor,
+        number,
+        instruction: exit.instruction,
+        port: exit.port,
+        write: exit.write,
+        place: exit.place,
+        size: exit.size,
+        count: exit.count,
+        value: Vec::new(),
+    };
+    carry_out(access, data, had, part);
+}
+
+pub fn finish_again(numbers: &Numbers, processor: u32) {
+    numbers.done(processor as usize);
 }
 
 /// The record of a device's state with the answers it gave: for each
@@ -267,13 +309,20 @@ pub fn answer_again(
         // The vmm that ended was itself carrying the access out again, with
         // no other instruction run since.
         return match recorded {
-            Some(access) if access.number == again => {
-                match access.instruction == exit.instruction {
-                    true => Again::Recorded(access.value.clone()),
-                    false => Again::Done,
+            Some(access) if access.number != again & !PAST => {
+                Again::Refuse("another access was made while one was carried out again")
+            }
+            Some(access) if again & PAST != 0 => {
+                match access.value.len() >= access.size as usize * access.count as usize {
+                    true => Again::Done,
+                    false => Again::Refuse("a write that was carried out again is half done"),
                 }
             }
-            _ => Again::Refuse("the access that was carried out again has no record"),
+            Some(access) if access.instruction == exit.instruction => {
+                Again::Recorded(access.value.clone())
+            }
+            Some(_) => Again::Done,
+            None => Again::Refuse("the access that was carried out again has no record"),
         };
     }
     let reason = exit.reason & !BEGUN;
@@ -298,6 +347,9 @@ pub fn answer_again(
             (false, true, true) => Again::Refuse("KVM was still moving the processor past a write"),
             (false, false, _) => Again::Refuse("KVM does not wait for the access its exit names"),
         };
+    }
+    if finished != begun && !exit.write && !exit.open {
+        return Again::Refuse("KVM does not wait for the read that was being carried out");
     }
     let Some(access) = recorded else {
         // It changed nothing, or was not carried out.
@@ -560,6 +612,14 @@ mod tests {
                 Exit {
                     open: false,
                     ..exit.clone()
+                },
+            ),
+            (
+                "half carried out and not waited for",
+                4,
+                Exit {
+                    open: false,
+                    ..begun(exit.clone())
                 },
             ),
             (
