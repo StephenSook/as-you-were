@@ -3,6 +3,7 @@
 # just before a crash is then partly in the processor alone, so a machine on such a server is not protected.
 #   apic.sh check   says NOT PROTECTED with the reason and ends with 1, unless it is off here
 #   apic.sh off     has it off from the next load of KVM on
+#   apic.sh on      takes that back, also from the next load of KVM on
 # virtax's installer writes /etc/modprobe.d/99-virtax-kvm-*.conf to have it on, again at each of its runs. When two
 # files set one option the later name wins, so ours stands beside it and theirs is not touched.
 set -euo pipefail
@@ -53,5 +54,6 @@ options kvm_intel enable_apicv=0'
 case ${1:-} in
   check) check ;;
   off) off ;;
-  *) echo 'usage: apic.sh check | off'; exit 2 ;;
+  on) rm -f "$ours" ;;
+  *) echo 'usage: apic.sh check | off | on'; exit 2 ;;
 esac

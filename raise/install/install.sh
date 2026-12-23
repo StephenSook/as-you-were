@@ -5,7 +5,9 @@
 # Usage: install.sh --region <GiB> --keep <GiB> --second <MiB>
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-state=/var/lib/raise lib=/usr/lib/raise
+state=/var/lib/raise lib=/usr/lib/raise units=/etc/systemd/system
+# What virtax's storage server needs is beside its source.
+storage=$here/../../virtax/worker/storage/systemd/keep.conf
 # The last one of its folder: a dump tool adds a place for its own second Linux there, and only one can count.
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 border=$((128 << 20))
@@ -20,6 +22,7 @@ while [ $# -gt 0 ]; do
     *) echo "unknown word $1"; exit 1 ;;
   esac
 done
+[ -f "$storage" ] || { echo "$storage is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
 bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install || { echo 'Nothing was changed.'; exit 1; }
 
 # The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
@@ -85,10 +88,13 @@ KEEP_AT=$KEEP_AT
 KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
-for script in apic dumps keep; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic dumps keep kept; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
-write /etc/systemd/system/raise-keep.service 644 < "$here/raise-keep.service"
-write /etc/systemd/system/keep.mount 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount")
+write "$units/raise-keep.service" 644 < "$here/raise-keep.service"
+write "$units/keep.mount" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/keep.mount")
+mkdir -p "$units/virtax-storage.service.d" "$units/virtax-worker.service.d"
+write "$units/virtax-storage.service.d/keep.conf" 644 < "$storage"
+write "$units/virtax-worker.service.d/raise.conf" 644 < "$here/virtax-worker.conf"
 if [ "$changed" = 1 ]; then
   systemctl daemon-reload
   systemctl enable --quiet keep.mount
@@ -111,9 +117,10 @@ bash "$here/apic.sh" off
 
 if ! grep -qF -- "$line" /proc/cmdline; then
   echo "At the next start $((REGION_SIZE >> 30)) GiB at $REGION_AT and $((KEEP_SIZE >> 30)) GiB at $KEEP_AT are kept, and $SECOND_MIB MiB are set aside for the second Linux."
-  echo 'Restart this server now. The kept disk is made then.'
+  echo "Restart this server now. The kept disk is made then, and before that virtax's services do not start again."
 elif mountpoint -q /keep; then
   echo 'The kept areas are in force and /keep is mounted.'
+  bash "$here/kept.sh" check
 else
   echo 'The kept areas are in force, but /keep is not mounted: journalctl -u raise-keep.service -u keep.mount'
   exit 1
