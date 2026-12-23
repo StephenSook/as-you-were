@@ -1,0 +1,61 @@
+{
+  "name": "virtax",
+  "version": "0.1.1",
+  "description": "The TypeScript SDK for Virtax, a virtualization platform for fast microVMs.",
+  "private": true,
+  "license": "Apache-2.0",
+  "homepage": "https://virtax.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/boxd-sh/virtax.git",
+    "directory": "sdk/typescript"
+  },
+  "bugs": {
+    "url": "https://github.com/boxd-sh/virtax/issues"
+  },
+  "keywords": [
+    "virtax",
+    "virtualization",
+    "microvm",
+    "kvm",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "bun": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "bun": "./src/testing/index.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "dist",
+    "proto"
+  ],
+  "scripts": {
+    "check": "tsc",
+    "build": "tsc -p tsconfig.build.json && ./protos",
+    "prepack": "tsc -p tsconfig.build.json && ./protos"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "protobufjs": "^8.8.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

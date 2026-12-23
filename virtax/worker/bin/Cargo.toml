@@ -1,0 +1,61 @@
+[package]
+name = "virtax-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+hickory-proto.workspace = true
+libc.workspace = true
+nix = { workspace = true, features = ["signal", "process", "socket"] }
+prost.workspace = true
+bytes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "sync"] }
+tokio-stream.workspace = true
+tokio-util.workspace = true
+hyper-util.workspace = true
+toml.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+tracing.workspace = true
+virtax-cluster = { workspace = true, features = ["telemetry"] }
+virtax-fabric.workspace = true
+virtax-fabric-maps.workspace = true
+virtax-host-module.workspace = true
+virtax-images.workspace = true
+virtax-init-proto.workspace = true
+virtax-machine.workspace = true
+virtax-network = { path = "../network" }
+opentelemetry.workspace = true
+tower.workspace = true
+tracing-opentelemetry.workspace = true
+virtax-program = { workspace = true, features = ["otel"] }
+virtax-storage.workspace = true
+virtax-vmm.workspace = true
+
+[build-dependencies]
+protox.workspace = true
+tonic-prost-build.workspace = true
+
+[dev-dependencies]
+virtax-cluster = { workspace = true, features = ["counted", "from-rest", "rules-at", "rules-five", "telemetry"] }
+prost-types.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+virtax-program = { workspace = true, features = ["testing"] }
+virtax-images = { workspace = true, features = ["testing"] }
+virtax-storage = { workspace = true, features = ["testing"] }
+vhost.workspace = true
+vm-memory.workspace = true
+vmm-sys-util.workspace = true
+
+[lints]
+workspace = true

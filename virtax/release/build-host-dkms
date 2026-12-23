@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# The host module's source as DKMS packages, a .deb and a .rpm: the only form a
+# release carries the module in. Every host builds it, by DKMS with the
+# compiler that built each kernel, from the source under
+# /usr/src/virtax-host-<version>: the C of worker/kernel at this commit, the
+# files the module's build takes (worker/kernel/build.rs), and host.c, the C
+# that Zig writes out of the module's Zig, written here with the words of
+# worker/kernel/zig-as-c, as the module's build writes it. No kernel is needed.
+#   release/build-host-dkms <version> <out directory>
+# It prints the sha256 of the x86-64 source the packages carry (source.sha256 in
+# it), which release/module-passed must hold a pass of the module's gate for;
+# given a sources file, it writes there each architecture's sha256, one a line
+# ("x86-64 <sha256>", "arm64 <sha256>": arm64/source.sha256's).
+set -euo pipefail
+shopt -s inherit_errexit
+
+if [ $# -lt 2 ] || [ $# -gt 3 ]; then
+    echo "usage: release/build-host-dkms <version> <out directory> [<sources file>]" >&2
+    exit 2
+fi
+version=$1 out=$2 sources=${3:-}
+mkdir -p "$out"
+here=$(cd "$(dirname "$0")" && pwd)
+dkms="$here/../worker/kernel/dkms"
+
+case $version in
+[0-9]*) ;;
+*)
+    echo "release/build-host-dkms: the version $version does not start with a digit, which a .deb's and a .rpm's version must" >&2
+    exit 2
+    ;;
+esac
+case $version in
+*[!0-9A-Za-z.+~-]*)
+    echo "release/build-host-dkms: the version $version has a character that is not a letter, a digit or one of . + ~ -" >&2
+    exit 2
+    ;;
+esac
+# A .deb takes - only before a Debian revision, and a .rpm not at all: both
+# take ~ for it, and the files are named by that version.
+package_version=${version//-/\~}
+
+for tool in dpkg-deb rpmbuild zig; do
+    command -v "$tool" >/dev/null || {
+        echo "release/build-host-dkms: $tool is not here (./setup installs it)" >&2
+        exit 1
+    }
+done
+
+# The packages' files are dated by the commit they are built from (none newer, as SOURCE_DATE_EPOCH clamps them), so the
+# same commit gives the same packages on any builder, and no file is dated 1970.
+epoch=$(git -C "$here/.." log -1 --format=%ct)
+
+# The packages' modes are their own, whatever the builder's umask.
+umask 022
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+name=virtax-host
+source_dir="usr/src/$name-$version"
+stage="$scratch/stage"
+mkdir -p "$stage/$source_dir"
+kernel=$(cd "$here/../worker/kernel" && pwd)
+# zig-kernel/zig.h is the one of the Zig build.rs names, and only that Zig writes C that takes it.
+zig_wanted=$(sed -n 's/^const ZIG_VERSION: &str = "\(.*\)";$/\1/p' "$kernel/build.rs")
+if [ -z "$zig_wanted" ] || [ "$(zig version)" != "$zig_wanted" ]; then
+    echo "release/build-host-dkms: zig-kernel/zig.h is the one of zig ${zig_wanted:-unknown}, and the zig here is $(zig version): the module's Zig is written out as C only by zig ${zig_wanted:-unknown}" >&2
+    exit 1
+fi
+# write_c WORDS OUT: the module's Zig written out as C by the words of WORDS into OUT, twice, each time with a cache of
+# its own, and refused when the two differ: the source's identity, which decides on every worker whether its module is
+# swapped, must be the same for the same source.
+write_c() {
+    local words=$1 into=$2 first second
+    mapfile -t zig_as_c < <(grep -v '^#' "$words" | tr -s ' \t' '\n' | sed '/^$/d')
+    for attempt in 1 2; do
+        rm -rf "$scratch/zig-cache"
+        (cd "$kernel" && ZIG_GLOBAL_CACHE_DIR="$scratch/zig-cache/global" ZIG_LOCAL_CACHE_DIR="$scratch/zig-cache/local" \
+            zig "${zig_as_c[@]}" "-femit-bin=$scratch/written-$attempt.c" zig/host.zig)
+    done
+    rm -rf "$scratch/zig-cache"
+    first=$(sha256sum <"$scratch/written-1.c" | cut -d' ' -f1)
+    second=$(sha256sum <"$scratch/written-2.c" | cut -d' ' -f1)
+    if [ "$first" != "$second" ]; then
+        echo "release/build-host-dkms: zig wrote the module's Zig out as two different C files by the words of ${words#"$kernel"/} (sha256 $first, then $second): the source's identity would not be the same for the same source, so no package is made" >&2
+        exit 1
+    fi
+    mv "$scratch/written-1.c" "$into"
+    rm -f "$scratch/written-2.c"
+}
+write_c "$kernel/zig-as-c" "$scratch/host.c"
+cp -R "$kernel/Kbuild" "$kernel/zig.c" "$scratch/host.c" "$kernel/zig-kernel" "$stage/$source_dir/"
+mkdir "$stage/$source_dir/c"
+cp "$kernel"/c/*.[ch] "$stage/$source_dir/c/"
+install -m 0644 "$kernel/Makefile" "$stage/$source_dir/Makefile"
+install -m 0755 "$kernel/compiler" "$stage/$source_dir/compiler"
+find "$stage" -type d -exec chmod 0755 {} + -o -type f ! -name compiler -exec chmod 0644 {} +
+"$dkms/source" "$stage/$source_dir" >"$scratch/source.sha256"
+install -m 0644 "$scratch/source.sha256" "$stage/$source_dir/source.sha256"
+source_sha=$(sha256sum <"$scratch/source.sha256" | cut -d' ' -f1)
+# arm64's tree, beside x86-64's and outside what x86-64's sha256 covers (worker/kernel/dkms/source reads the top's c/
+# and zig-kernel/ alone): the same files, with arm64's own host.c (worker/kernel/arm64/zig-as-c) and Kbuild (../Kbuild
+# followed by arm64/Kbuild), and a sha256 and version.h of its own, so that each architecture's identity is that of
+# what its hosts build from. dkms.conf builds it on an arm64 host.
+arm="$stage/$source_dir/arm64"
+mkdir -p "$arm/c"
+write_c "$kernel/arm64/zig-as-c" "$arm/host.c"
+cat "$kernel/Kbuild" "$kernel/arm64/Kbuild" >"$arm/Kbuild"
+cp -R "$kernel/zig.c" "$kernel/zig-kernel" "$arm/"
+cp "$kernel"/c/*.[ch] "$arm/c/"
+install -m 0644 "$kernel/Makefile" "$arm/Makefile"
+install -m 0755 "$kernel/compiler" "$arm/compiler"
+find "$arm" -type d -exec chmod 0755 {} + -o -type f ! -name compiler -exec chmod 0644 {} +
+"$dkms/source" "$arm" >"$scratch/source-arm64.sha256"
+install -m 0644 "$scratch/source-arm64.sha256" "$arm/source.sha256"
+arm_sha=$(sha256sum <"$scratch/source-arm64.sha256" | cut -d' ' -f1)
+printf '#include <linux/module.h>\nMODULE_VERSION("%s");\nMODULE_INFO(virtax_source, "%s");\n' "$version" "$arm_sha" >"$arm/version.h"
+[ -z "$sources" ] || printf 'x86-64 %s\narm64 %s\n' "$source_sha" "$arm_sha" >"$sources"
+sed "s/@VERSION@/$version/" "$dkms/dkms.conf" >"$stage/$source_dir/dkms.conf"
+# The license texts, beside the source and in the package's own place for them: the repository's, and the module's
+# own (c/LICENSE, zig/LICENSE). No part of the source's sha256 (worker/kernel/dkms/source), as version.h is not.
+licenses="$scratch/licenses"
+"$here/license-files" --module "$licenses"
+cp -R "$licenses"/. "$stage/$source_dir/"
+# The release's version, and the sha256 of the source it was built from, which
+# a host reads of the module it runs (modinfo -F virtax_source); neither is
+# part of that source.
+printf '#include <linux/module.h>\nMODULE_VERSION("%s");\nMODULE_INFO(virtax_source, "%s");\n' "$version" "$source_sha" >"$stage/$source_dir/version.h"
+for script in after-install before-remove before-replace; do
+    sed "s/@VERSION@/$version/" "$dkms/$script" >"$scratch/$script"
+done
+
+summary="virtax's host module, built on this host by DKMS"
+description="The source of virtax_host.ko (C, and the C that Zig writes out of the module's Zig), built by DKMS with the compiler that built each kernel, for every kernel of 6.17 or later this host has and gets. Its sha256, as the release names it: $source_sha."
+
+deb="$scratch/deb"
+mkdir -p "$deb/DEBIAN" "$deb/usr/share/doc/$name-dkms"
+cp -R "$stage/usr" "$deb/"
+install -m 0644 "$dkms/copyright" "$deb/usr/share/doc/$name-dkms/copyright"
+cp -R "$licenses"/. "$deb/usr/share/doc/$name-dkms/"
+cat >"$deb/DEBIAN/control" <<CONTROL
+Package: $name-dkms
+Version: $package_version
+Architecture: all
+Maintainer: boxd <contact@boxd.sh>
+Homepage: https://github.com/boxd-sh/virtax
+Depends: dkms (>= 3.0.11)
+Section: kernel
+Priority: optional
+Installed-Size: $(find "$deb/usr" -type f -printf '%s\n' | awk '{ size += int(($1 + 1023) / 1024) } END { print size }')
+Description: $summary
+$(printf '%s\n' "$description" | fold -s -w 78 | sed 's/^/ /; s/ *$//')
+CONTROL
+printf '#!/bin/sh\nset -e\ncase "$1" in configure) ;; *) exit 0 ;; esac\n' >"$deb/DEBIAN/postinst"
+sed 1d "$scratch/after-install" >>"$deb/DEBIAN/postinst"
+{
+    printf '#!/bin/sh\nset -e\ncase "$1" in\nremove)\n'
+    sed 1d "$scratch/before-remove" | sed 's/^/    /; s/^    $//'
+    printf '    ;;\nupgrade)\n'
+    sed 1d "$scratch/before-replace" | sed 's/^/    /; s/^    $//'
+    printf '    ;;\nesac\n'
+} >"$deb/DEBIAN/prerm"
+chmod 0755 "$deb/DEBIAN/postinst" "$deb/DEBIAN/prerm"
+deb_file="$out/${name}-dkms_${package_version}_all.deb"
+SOURCE_DATE_EPOCH=$epoch dpkg-deb --root-owner-group -Zxz --build "$deb" "$deb_file" >/dev/null
+
+rpm="$scratch/rpm"
+mkdir -p "$rpm/SPECS"
+cat >"$rpm/SPECS/$name-dkms.spec" <<SPEC
+Name: $name-dkms
+Version: $package_version
+Release: 1
+Summary: $summary
+License: GPL-2.0-only AND MIT
+URL: https://github.com/boxd-sh/virtax
+Packager: boxd <contact@boxd.sh>
+Vendor: boxd
+BuildArch: noarch
+Requires: dkms >= 3.0.11
+
+%description
+$(printf '%s\n' "$description" | fold -s -w 78 | sed 's/ *$//')
+
+%install
+mkdir -p %{buildroot}
+cp -R "$stage/usr" %{buildroot}/
+install -D -m 0644 "$dkms/copyright" %{buildroot}%{_defaultlicensedir}/%{name}/copyright
+cp -R "$licenses"/. %{buildroot}%{_defaultlicensedir}/%{name}/
+
+%post
+$(sed 1d "$scratch/after-install")
+
+%preun
+if [ "\$1" -eq 0 ]; then
+$(sed 1d "$scratch/before-remove" | sed 's/^/    /; s/^    $//')
+else
+$(sed 1d "$scratch/before-replace" | sed 's/^/    /; s/^    $//')
+fi
+
+%files
+%license %{_defaultlicensedir}/%{name}/copyright
+$(cd "$licenses" && find . -type f -printf '%%license %%{_defaultlicensedir}/%%{name}/%P\n' | LC_ALL=C sort)
+/$source_dir
+SPEC
+SOURCE_DATE_EPOCH=$epoch rpmbuild --quiet -bb \
+    --define "_topdir $rpm" \
+    --define "_build_id_links none" \
+    --define "_buildhost virtax" \
+    --define "use_source_date_epoch_as_buildtime 1" \
+    --define "clamp_mtime_to_source_date_epoch 1" \
+    "$rpm/SPECS/$name-dkms.spec" >&2
+install -m 0644 "$rpm/RPMS/noarch/$name-dkms-$package_version-1.noarch.rpm" "$out/$name-dkms-$package_version.noarch.rpm"
+
+printf '%s\n' "$source_sha"

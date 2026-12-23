@@ -1,0 +1,45 @@
+[package]
+name = "virtax-install"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "virtax-install"
+path = "src/main.rs"
+
+[features]
+# The test cluster's own `endpoint` command (installer/try/endpoint builds with it): never in a release, which builds
+# virtax-install without features (release/build), so the released command line is the spec's alone.
+try = []
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+getrandom.workspace = true
+prost.workspace = true
+rcgen.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+serde.workspace = true
+sha2.workspace = true
+x509-parser.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread", "time"] }
+toml.workspace = true
+tonic.workspace = true
+tracing.workspace = true
+virtax-cluster.workspace = true
+virtax-fabric-endpoint.workspace = true
+virtax-control-api.workspace = true
+virtax-license.workspace = true
+virtax-program.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+ed25519-dalek.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

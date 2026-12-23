@@ -1,0 +1,283 @@
+#!/bin/bash
+. "$(dirname "$0")/demo/common"
+. "$(dirname "$0")/joined"
+legacy=/var/tmp/virtax-worker
+place=${VIRTAX_TRY_DIRECTORY:-}
+case "$place" in
+"")
+    remote=$legacy
+    keeps=$legacy-keep
+    ;;
+/*)
+    place=${place%/}
+    remote=$place/node
+    keeps=$place/keep
+    ;;
+*)
+    echo "VIRTAX_TRY_DIRECTORY is an absolute path, not '$place'" >&2
+    exit 2
+    ;;
+esac
+action=${1:-}
+host=${2:-worker-1}
+
+case "$action" in
+up | status | down | wipe) ;;
+*)
+    echo "usage: $(basename "$0") up|status|down|wipe [HOST]" >&2
+    exit 2
+    ;;
+esac
+
+node_up() {
+    local node=$1 at=$2
+    . "$bin/node.env"
+    keep_dir=$keeps/$node
+    supervised=1
+    module_up
+    identity "$node"
+    storage_up "$node"
+    worker_joined_up "$node" "$at"
+    say "$node stays up until 'node down': systemd starts virtax-storage-$node and virtax-worker-$node again whenever they end; their logs are under $remote/run/$node"
+}
+
+node_status() {
+    local node=$1 directory
+    directory=$(worker_dir "$node")
+    if [ ! -f "$bin/node.env" ]; then
+        rmdir "$remote/run" "$remote" 2>/dev/null
+        say "nothing of virtax-worker is on this host"
+        return 0
+    fi
+    . "$bin/node.env"
+    local unit
+    for unit in "virtax-storage-$node" "virtax-worker-$node"; do
+        say "$unit: $(systemctl show -p ActiveState -p MainPID -p NRestarts "$unit" 2>/dev/null | tr '\n' ' ')"
+    done
+    if [ -e "/run/systemd/system/virtax-speaker-$node.service" ]; then
+        say "virtax-speaker-$node: $(systemctl show -p ActiveState -p MainPID -p NRestarts "virtax-speaker-$node" 2>/dev/null | tr '\n' ' ')$("$bin/virtax-worker" speaker-seen 2>&1)"
+    fi
+    say "vmm processes: $(ls "$directory"/vmm/*.sock 2>/dev/null | wc -l), taps: $(ip -o link show | grep -c 'virtax-x'), module: $(grep -c '^virtax_host ' /proc/modules)"
+    say "$node as the cluster has it: $(api cluster Node "{\"node\": \"$node\"}" 2>&1 | jq -c . 2>/dev/null)"
+    api machine List "{\"on\": \"$node\"}" 2>/dev/null | jq -r '.machines[]? | "virtax-demo: machine \(.id) \(.name // "") \(.phase // "PHASE_STOPPED") wanted \(.wanted // "PHASE_STOPPED")"'
+    tail -n 5 "$directory/worker.log" 2>/dev/null
+}
+
+remove_keeping_local() {
+    local node=$1 layers=$remote/run/$1/local
+    case "$remote" in
+    /?*/*) ;;
+    *)
+        say "the run directory '$remote' is not a directory of its own: nothing is removed"
+        return 1
+        ;;
+    esac
+    if [ -d "$layers" ] && [ -n "$(find "$layers" -type f -print -quit 2>/dev/null)" ]; then
+        find "$remote" -mindepth 1 -maxdepth 1 ! -name run -exec rm -rf {} +
+        find "$remote/run" -mindepth 1 -maxdepth 1 ! -name "$node" -exec rm -rf {} +
+        find "$remote/run/$node" -mindepth 1 -maxdepth 1 ! -name local -exec rm -rf {} +
+        say "the local layers stay in $layers ($(du -sh "$layers" 2>/dev/null | cut -f1)): what is not yet in the pool is only there; 'node wipe' removes them"
+    else
+        rm -rf "$remote"
+    fi
+}
+
+node_up_or_down() {
+    local node=$1
+    trap '[ "$BASH_SUBSHELL" -eq 0 ] && failed_up "$node" "$BASH_COMMAND" "${FUNCNAME[*]:-node_up}"' ERR
+    node_up "$@"
+    trap - ERR
+}
+
+failed_up() {
+    local node=$1 command=$2 within=$3
+    trap - ERR
+    set +e
+    echo "virtax-worker: node up failed at: $command (in $within)" >&2
+    say "node up did not finish: taking down what it started on this host; the local layers stay"
+    node_down "$node"
+    say "this host is down again: fix the cause and run 'node up' again"
+    exit 1
+}
+
+node_down() {
+    local node=$1 directory pid exe
+    directory=$(worker_dir "$node")
+    set +e
+    if [ -f "$bin/node.env" ] && holds_not_served "$node"; then
+        say "$node stays a member of the cluster: this worker holds a disk whose newest writes are not served: remove its machine first"
+    elif [ -f "$bin/node.env" ]; then
+        . "$bin/node.env"
+        if api cluster Leave "{\"node\": \"$node\"}" >/dev/null 2>&1; then
+            say "$node left the cluster"
+            rm -rf "$keeps/$node"
+            rmdir "$keeps" 2>/dev/null
+        else
+            say "$node is still a member of the cluster (it has machines placed on it): its copy of the cluster's state stays in $keeps/$node for the next 'node up'"
+        fi
+    fi
+    units_down "$node" "virtax-worker-$node"
+    ended "$directory/worker.pid"
+    units_down "$node" "virtax-speaker-$node"
+    if [ -e "/run/systemd/system/virtax-speaker-$node.service" ]; then
+        rm -f "/run/systemd/system/virtax-speaker-$node.service"
+        systemctl daemon-reload
+    fi
+    vmms_down "$node"
+    units_down "$node" "virtax-storage-$node"
+    for pid in $(ls /proc | grep -E '^[0-9]+$'); do
+        exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
+        case "$exe" in
+        "$bin"/*) kill "$pid" 2>/dev/null ;;
+        esac
+    done
+    sleep 2
+    for pid in $(ls /proc | grep -E '^[0-9]+$'); do
+        exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
+        case "$exe" in
+        "$bin"/*) kill -9 "$pid" 2>/dev/null ;;
+        esac
+    done
+    for user in $(getent passwd | cut -d: -f1 | grep '^virtax-'); do
+        pkill -TERM -u "$user" 2>/dev/null
+    done
+    sleep 1
+    for user in $(getent passwd | cut -d: -f1 | grep '^virtax-'); do
+        pkill -KILL -u "$user" 2>/dev/null && say "the host service of $user is ended"
+    done
+    for device in $(ip -o link show | grep -oE 'virtax-x[0-9a-f]+' | sort -u); do
+        ip link del "$device" 2>/dev/null
+    done
+    if grep -q '^virtax_host ' /proc/modules; then
+        rmmod virtax_host && say "the host module is unloaded"
+    fi
+    remove_keeping_local "$node"
+    say "down: local layers kept $(ls -d "$remote/run/$node/local" 2>/dev/null | wc -l), $(ip -o link show | grep -c 'virtax-x') taps, module $(grep -c '^virtax_host ' /proc/modules) loaded, $(for p in /proc/[0-9]*; do readlink "$p/exe"; done 2>/dev/null | grep -c "^$bin/") processes of ours"
+}
+
+node_wipe() {
+    local node=$1 user
+    node_down "$node"
+    rm -rf "$remote" && say "the local layers and the run directory are removed"
+    rm -rf "$keeps" /var/tmp/virtax-replica-before
+    if [ -n "$place" ]; then
+        mountpoint -q "$place" || rmdir "$place" 2>/dev/null
+        if [ -e "$legacy" ] || [ -e "$legacy-keep" ]; then
+            if for p in /proc/[0-9]*; do readlink "$p/exe"; done 2>/dev/null | grep -q "^$legacy/bin/"; then
+                say "programs still run from $legacy/bin: wipe once without VIRTAX_TRY_DIRECTORY to end them and clear $legacy"
+            else
+                rm -rf "$legacy" "$legacy-keep"
+                say "the run directory from before, $legacy, is removed"
+            fi
+        fi
+    fi
+    for device in $(ip -o link show | grep -oE 'virtax-net[a-z0-9-]*' | sort -u); do
+        ip link del "$device" 2>/dev/null
+    done
+    rm -rf /sys/fs/bpf/virtax-net
+    nft delete table ip virtax-net 2>/dev/null
+    for user in $(getent passwd | cut -d: -f1 | grep '^virtax-'); do
+        userdel "$user" 2>/dev/null && say "user $user is removed"
+    done
+    say "wiped: keep $(ls -d $keeps 2>/dev/null | wc -l), pins $(ls -d /sys/fs/bpf/virtax-net 2>/dev/null | wc -l), devices $(ip -o link show | grep -c 'virtax-'), nft table $(nft list tables 2>/dev/null | grep -c 'ip virtax-net'), users $(getent passwd | grep -c '^virtax-'), module $(grep -c '^virtax_host ' /proc/modules)"
+}
+
+there() {
+    local steps=$1
+    shift
+    {
+        echo "over_the_limit= memory_mib=$memory_mib touch_mib=0"
+        sed "s|/var/tmp/virtax-stand-in|$remote|g" "$demo/on-host"
+        echo "trap - EXIT"
+        echo "set -E"
+        printf '%s\n' "trap '[ \"\$BASH_SUBSHELL\" -eq 0 ] && echo \"virtax-worker: failed: \$BASH_COMMAND (in \${FUNCNAME[*]:-the script})\" >&2' ERR"
+        echo "keeps=$keeps place=$place legacy=$legacy"
+        declare -f $joined_helpers speaker_kept remove_keeping_local node_up node_up_or_down failed_up node_status node_down node_wipe
+        sed -n '/^endpoint_speaker_unit() {/,/^}$/p' "$repository/installer/node/install-node.sh"
+        printf '%q ' "$steps" "$@"
+        echo
+    } | ssh "$host" "sudo bash -s"
+}
+
+on_a_disk_of_its_own() {
+    [ -z "$place" ] && return 0
+    ssh "$host" "at=$place; while [ ! -e \"\$at\" ]; do at=\$(dirname \"\$at\"); done; [ \"\$(stat -c %d \"\$at\")\" != \"\$(stat -c %d /)\" ] && sudo mkdir -p $place && sudo chown \"\$(id -un):\" $place" && return 0
+    echo "$place on $host is on the root file system (is the data disk mounted?): node up does not put a worker's data there" >&2
+    exit 1
+}
+
+case "$action" in
+up)
+    on_a_disk_of_its_own
+    build
+    guest
+    firmware
+    from_the_control_node
+    ship "$host"
+    ship_control "$host"
+    case "${VIRTAX_TRY_NETWORK:-on}" in
+    on)
+        outside=${VIRTAX_TRY_OUTSIDE:-$(ssh "$host" "ip -4 route show default | awk '{print \$5; exit}'")}
+        test -n "$outside" || {
+            echo "$host has no default route to tell the card to the outside by: give VIRTAX_TRY_OUTSIDE=CARD, or VIRTAX_TRY_NETWORK=off for a worker without a network" >&2
+            exit 1
+        }
+        ;;
+    off)
+        outside=""
+        echo "virtax-demo: WARNING: $host comes up WITHOUT its network (VIRTAX_TRY_NETWORK=off): no routes, no virtax-net0, its machines get no working net and host services cannot bind their address" >&2
+        ;;
+    *)
+        echo "VIRTAX_TRY_NETWORK is on (the default) or off, not '$VIRTAX_TRY_NETWORK'" >&2
+        exit 2
+        ;;
+    esac
+    overcommit=${VIRTAX_TRY_OVERCOMMIT:-}
+    case "$overcommit" in
+    "" | disabled) ;;
+    *[!0-9.]* | *.*.* | .* | *.)
+        echo "VIRTAX_TRY_OVERCOMMIT is a number no less than 1 or disabled, not '$overcommit'" >&2
+        exit 2
+        ;;
+    esac
+    put_away=${VIRTAX_TRY_PUT_AWAY:-}
+    read -r away_file away_size away_keep away_more <<<"$put_away"
+    case "${away_file:+1}:${away_size:-}:${away_keep:-0}:${away_more:-}" in
+    :*) ;;
+    1:[0-9]*:[0-9]*:) ;;
+    *)
+        echo "VIRTAX_TRY_PUT_AWAY is FILE SIZE [KEEP], sizes such as 64G or 512MiB, not '$put_away'" >&2
+        exit 2
+        ;;
+    esac
+    evpn=${VIRTAX_TRY_EVPN:-}
+    if [ -n "$evpn" ]; then
+        read -r evpn_as evpn_endpoint evpn_links <<<"$evpn"
+        if [[ ! "$evpn_as" =~ ^[0-9]+$ ]] || [[ ! "$evpn_endpoint" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || [ -z "${evpn_links:-}" ]; then
+            echo "VIRTAX_TRY_EVPN is AS ENDPOINT LINK [LINK...], such as '4200001021 10.255.0.21 ens6f0np0 ens6f1np1', not '$evpn'" >&2
+            exit 2
+        fi
+    fi
+    stretches=${VIRTAX_TRY_STRETCH:-}
+    for given in $stretches; do
+        case "$given" in
+        *:[0-9]*:[0-9]*) ;;
+        *)
+            echo "VIRTAX_TRY_STRETCH is stretches POOL:FROM:TO in bytes, separated by spaces, not '$given'" >&2
+            exit 2
+            ;;
+        esac
+    done
+    echo "control_at=$control_at library=$library outside=$outside firmware=${firmware_url:+1} overcommit=$overcommit put_away=\"$put_away\" stretches=\"$stretches\" evpn=\"$evpn\"" | ssh "$host" "cat >$remote/bin/node.env"
+    there node_up_or_down "$host" "${addresses[$host]}"
+    ;;
+status)
+    there node_status "$host"
+    ;;
+down)
+    there node_down "$host"
+    ;;
+wipe)
+    there node_wipe "$host"
+    ;;
+esac

@@ -1,0 +1,390 @@
+#!/bin/bash
+# The connections of a moving machine, judged across its moves against a running cluster, as a caller (vx and
+# the control API; ssh to the two workers to read their logs, and to the outside host to run its echo server).
+# Run it from a host outside the cluster: what it asks through the public port must come from outside.
+#
+# flows-mover runs an echo server on port 7000 and, in it, a kept connection to JUDGE_OUTSIDE (an echo server
+# this script starts on JUDGE_OUTSIDE_SSH for the run). flows-peer, on WORKER_B and never moved, keeps a
+# connection to flows-mover across the network (east-west). This host keeps a connection to flows-mover through
+# a public port of JUDGE_RANGE (inbound), and asks it on a new connection every 50 ms (the outside client).
+# Every flow sends a line every 50 ms and times its answer (move-flows.py).
+#
+# flows-mover is moved JUDGE_MOVES (10) times back and forth, starting from WORKER_A, then paused, moved, and
+# resumed. In the middle of one move a disk is plugged into it: as the spec says, the cluster refuses it with
+# WrongPhase while the machine is on its way, takes it once the machine has arrived, and the machine has the disk.
+# Per move: outcome, held still as the worker says, how the vmm it arrived in made it, and for each flow the
+# longest time without an answer within the move and whether its connection broke.
+# FAIL: a kept connection that breaks or answers nothing for longer than JUDGE_GAP (5 s) across a move, a plug
+# taken while the machine is still moving once it is taken (one taken after the move was called off or over is
+# "not tried in a move") or refused then for another reason than its phase, a plug refused once it has
+# arrived, or a plugged disk the machine does not have or cannot read after the move, a move
+# refused or not over in JUDGE_WAIT, or a flow that does not answer before the moves. Then everything the run made
+# is removed, from its own list of ids, never by a name (JUDGE_KEEP=1 keeps it).
+#
+# usage: move-flows [WORKER_A] [WORKER_B]        (worker-0 and worker-1 unless given)
+# needs: vx (or VX=...), jq, python3, ssh to both workers and to JUDGE_OUTSIDE_SSH.
+# JUDGE_SSH ("worker-0=ubuntu@10.0.0.1 ..."), JUDGE_RANGE (public), JUDGE_OUTSIDE (109.94.97.83:17000),
+# JUDGE_OUTSIDE_SSH (ctl-0), JUDGE_MOVES (10), JUDGE_WAIT (300), JUDGE_GAP (5), JUDGE_PLUG_AT (3: the move
+# a plug is tried in; 0 for none), JUDGE_IMAGE (docker.io/library/python:3.12-alpine), JUDGE_KEEP=1.
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+a=${1:-worker-0}
+b=${2:-worker-1}
+vx=${VX:-vx}
+range=${JUDGE_RANGE:-public}
+outside=${JUDGE_OUTSIDE:-109.94.97.83:17000}
+outside_ssh=${JUDGE_OUTSIDE_SSH:-ctl-0}
+moves=${JUDGE_MOVES:-10}
+wait_for=${JUDGE_WAIT:-300}
+gap_ms=$((${JUDGE_GAP:-5} * 1000))
+plug_at=${JUDGE_PLUG_AT:-3}
+image=${JUDGE_IMAGE:-docker.io/library/python:3.12-alpine}
+flows=$(cat "$here/move-flows.py")
+state=$(mktemp -d /tmp/flows.XXXXXX)
+began=$(date -u +%Y-%m-%dT%H:%M:%S)
+touch "$state/made" "$state/failures" "$state/moves.tsv"
+
+say() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+json() { "$vx" --json "$@"; }
+now() { date +%s.%N; }
+failed() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" >>"$state/failures"; say "FAILURE: $*"; }
+id_of() { cat "$state/$1.id"; }
+on_of() { json machine get "$1" 2>/dev/null | jq -r '.on // "-"'; }
+# vx machine exec with ARGS, asked again for up to 5 s while the cluster answers that it has no such machine, as
+# it may for a moment after a move: each time it had to be asked again goes to $state/exec-waits with how long it
+# took to be accepted (or that it never was). Its stdout and stderr are the last answer's.
+exec_in() {
+    local began answer status err again=0
+    began=$(now)
+    err=$(mktemp "$state/exec.XXXXXX")
+    while :; do
+        answer=$("$vx" machine exec --no-terminal "$@" 2>"$err")
+        status=$?
+        if [ $status -ne 0 ] && grep -q "no such machine" "$err" && awk -v a="$began" -v b="$(now)" 'BEGIN { exit !(b - a < 5) }'; then
+            again=$((again + 1))
+            sleep 0.2
+            continue
+        fi
+        break
+    done
+    [ $again -gt 0 ] && printf '%s\t%s\t%s\t%s\n' "$(date -u +%H:%M:%S)" "$(awk -v a="$began" -v b="$(now)" 'BEGIN { printf "%.2f", b - a }')" \
+        "$([ $status -eq 0 ] && echo accepted || echo "never accepted: $(tr '\n' ' ' <"$err" | cut -c1-120)")" "$*" | cut -c1-300 >>"$state/exec-waits"
+    printf '%s' "$answer"
+    [ -n "$answer" ] && echo
+    cat "$err" >&2
+    rm -f "$err"
+    return $status
+}
+
+# How often an exec had to be asked again because the cluster said it had no such machine, for the table's end.
+exec_waits() {
+    [ -s "$state/exec-waits" ] || { echo "execs answered 'no such machine' and asked again: 0"; return; }
+    awk -F'\t' '{ n++; if ($3 == "accepted") { a++; if (m == "" || $2 > m) m = $2 } else never++ }
+        END { printf "execs answered '"'"'no such machine'"'"' and asked again: %d (accepted %d, the longest after %s s; never accepted %d)\n", n, a, (m == "" ? "-" : m), never }' "$state/exec-waits"
+}
+
+field() { grep -o "$1=[^ ]*" <<<"$2" | head -1 | cut -d= -f2- | tr -d '"'; }
+ssh_to() {
+    local pair
+    for pair in ${JUDGE_SSH:-}; do
+        [ "${pair%%=*}" = "$1" ] && { echo "${pair#*=}"; return; }
+    done
+    echo "$1"
+}
+on_host() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$(ssh_to "$1")" "$2"; }
+# Where each worker's log ended when the run began (bytes, "worker-0=N ..."): every read of it starts there,
+# never at the log's start, so that it reads only the run's own lines.
+log_from=""
+# The shell words that set dir, on worker NODE, to its worker's directory: found from its systemd unit, never
+# with ps or pgrep (a process stuck in the kernel makes them hang).
+worker_dir() {
+    printf '%s' "config=\$(systemctl show -p ExecStart virtax-worker-$1.service | grep -o -- '--config [^ ;]*' | head -1 | cut -d' ' -f2); [ -n \"\$config\" ] && dir=\$(dirname \"\$config\")"
+}
+
+lines_of() {
+    on_host "$1" "$(worker_dir "$1") && o=$(tr ' ' '\n' <<<"$log_from" | sed -n "s|^$1=||p") && s=\$(sudo -n stat -c %s \"\$dir/worker.log\") && { [ \"\$s\" -ge \"\${o:-0}\" ] || o=0; } && sudo -n tail -c +\$((\${o:-0} + 1)) \"\$dir/worker.log\" | grep -a '$2'" 2>/dev/null |
+        sed -E 's/\x1b\[[0-9;]*m//g' | awk -v s="$3" '$1 >= s'
+}
+
+made_on() {
+    on_host "$1" "$(worker_dir "$1") && sudo -n find \"\$dir/vmm\" -name '*.log' -newermt '$2' -exec grep -ah 'the machine is made' {} +" 2>/dev/null |
+        sed -E 's/\x1b\[[0-9;]*m//g' | grep -E 'how="(restored|carried on)"' | awk -v s="$2" -v u="$3" '$1 >= s && $1 <= u' | sort | tail -n 1
+}
+
+# What the flow LOG in machine ID (or on this host, for -) says of the window FROM TO.
+judged() {
+    if [ "$1" = - ]; then
+        python3 -I "$here/move-flows.py" judge "$2" "$3" "$4"
+    else
+        exec_in --timeout 30s "$1" -- python3 -c "$flows" judge "$2" "$3" "$4" 2>/dev/null | tail -n 1
+    fi
+}
+
+# Makes machine NAME on worker ON, running move-flows.py with the remaining arguments as its command.
+make_machine() {
+    local name=$1 on=$2 disk made
+    shift 2
+    disk=$(json disk copy --name "$name-disk" "$base" | jq -r '.id // empty')
+    [ -n "$disk" ] || { failed "$name: no copy of the image disk"; return 1; }
+    echo "disk $disk" >>"$state/made"
+    "$vx" disk wait "$disk" >/dev/null || { failed "$name: its disk is not ready"; return 1; }
+    made=$(json machine create --name "$name" --on "$on" --memory 1G --net "eth0=$network" \
+        --command python3 --command=-c --command "$flows" "${@/#/--command=}" "$disk" 2>&1)
+    jq -e .id <<<"$made" >/dev/null 2>&1 || { failed "$name: not made: $(tr '\n' ' ' <<<"$made" | cut -c1-300)"; return 1; }
+    jq -r .id <<<"$made" >"$state/$name.id"
+    echo "machine $(id_of "$name")" >>"$state/made"
+    local until=$((SECONDS + 600))
+    until [ "$(json machine get "$(id_of "$name")" | jq -r '.phase')" = running ]; do
+        [ $SECONDS -lt $until ] || { failed "$name: not running within 10 minutes"; return 1; }
+        sleep 2
+    done
+    until exec_in --timeout 10s "$(id_of "$name")" -- true >/dev/null 2>&1; do
+        [ $SECONDS -lt $until ] || { failed "$name: nothing answers inside within 10 minutes"; return 1; }
+        sleep 2
+    done
+}
+
+address_of() {
+    json machine get "$1" | jq -r '[.shape.devices[]? | select(.kind == "net") | .address // empty][0] // empty'
+}
+
+# The flows: name, where its log is (a machine's id or - for this host), and the log.
+flow_list() {
+    printf 'inbound - %s\n' "$state/inbound.log"
+    printf 'outside-client - %s\n' "$state/asked.log"
+    printf 'east-west %s /flows/east-west.log\n' "$(id_of flows-peer)"
+    printf 'outbound %s /flows/outbound.log\n' "$(id_of flows-mover)"
+}
+
+# Whether flows-mover (ID), once move N is over, has the disk plugged during it: among its blocks, and seen and
+# read inside it (a disk of 64 MiB, 131072 sectors), on whichever worker the move left it.
+plugged_seen() {
+    local id=$1 n=$2 on seen
+    on=$(on_of "$id")
+    json machine get "$id" | jq -e '[.shape.devices[]? | select(.kind == "block" and .name == "extra")] | length == 1' >/dev/null 2>&1 ||
+        failed "move $n: flows-mover on $on does not have the block plugged while it moved"
+    seen=$(exec_in --timeout 30s "$id" -- sh -c 'for d in /sys/block/*; do [ "$(cat "$d/size")" = 131072 ] && dd if="/dev/${d##*/}" of=/dev/null bs=1M count=64 2>/dev/null && echo read; done' 2>/dev/null)
+    if grep -q read <<<"$seen"; then
+        echo "move $n: the disk is seen and read in flows-mover on $on" >>"$state/plug"
+    else
+        failed "move $n: the disk plugged while it moved is not read in flows-mover on $on: $(tr '\n' ' ' <<<"$seen" | cut -c1-120)"
+    fi
+}
+
+# Where the machine ID is on its way to, nothing when it is not moving, or "(not read)".
+moving_of() {
+    local got
+    got=$(json machine get "$1" 2>/dev/null) && jq -er '.moving // ""' <<<"$got" 2>/dev/null || echo "(not read)"
+}
+
+# The machine ID's last move called off, as "AT: WHY", or nothing.
+move_called_off() { json machine get "$1" 2>/dev/null | jq -r 'select(.calledOff.doing == "move") | "\(.calledOff.at // "-"): \(.calledOff.why)"' | tr '\n\t' '  ' | sed 's/ *$//'; }
+
+# Moves flows-mover to TO; N names the move; HOW is "running", "paused" or "plug".
+judge_move() {
+    local to=$1 n=$2 how=$3 id from since t0 t1 until answer on outcome why=-
+    id=$(id_of flows-mover)
+    from=$(on_of "$id")
+    since=$(date -u +%Y-%m-%dT%H:%M:%S)
+    t0=$(now)
+    [ "$how" = paused ] && { "$vx" machine pause "$id" --wait >/dev/null 2>&1 || failed "move $n: flows-mover is not paused"; }
+    if [ "$how" = plug ]; then
+        local accepted
+        accepted=$(json machine move "$id" --to "$to" 2>&1) || failed "move $n: the move is refused: $(tr '\n' ' ' <<<"$accepted" | cut -c1-200)"
+        if [ "$(jq -r '.moving // empty' <<<"$accepted" 2>/dev/null)" != "$to" ]; then
+            say "move $n: the move was not seen under way, so no plug was tried in it"
+            echo "move $n: not tried, the move was not seen under way: $(tr '\n' ' ' <<<"$accepted" | cut -c1-200)" >>"$state/plug"
+        else
+            local tries=0 taken= before after asked taken_at
+            while :; do
+                before=$(moving_of "$id")
+                asked=$(date -u +%H:%M:%S.%N | cut -c1-12)
+                if answer=$("$vx" --json machine plug "$id" block extra "$extra" 2>&1); then
+                    taken_at=$(date -u +%H:%M:%S.%N | cut -c1-12)
+                    after=$(moving_of "$id")
+                    taken=1
+                    break
+                fi
+                tries=$((tries + 1))
+                grep -q "has not let the disk go" <<<"$answer" && [ $tries -lt 20 ] || break
+                sleep 0.5
+            done
+            # The spec: while a machine is on its way, a plug is refused with WrongPhase, and the caller asks
+            # again once it has arrived. A plug taken is a fault only when the machine was still on its way
+            # once it was taken; a move called off at once (or over) before the plug leaves nothing to refuse.
+            if [ -n "$taken" ] && [ -n "$after" ]; then
+                failed "move $n: a plug was taken while flows-mover moved; it is refused until the machine has arrived"
+                echo "move $n: taken while moving (it should have been refused): still moving to $after once taken at $taken_at" >>"$state/plug"
+                plugged=1
+            elif [ -n "$taken" ]; then
+                local was
+                if [ -z "$before" ]; then
+                    was="the machine was no longer moving when the plug was asked at $asked"
+                else
+                    was="moving when the plug was asked at $asked, no longer once it was taken at $taken_at: not shown to have been on its way then"
+                fi
+                say "move $n: the plug was taken, but $was; not tried in a move"
+                echo "move $n: not tried in a move, the plug was taken but $was (on $(on_of "$id"); last move called off: $(move_called_off "$id"))" >>"$state/plug"
+                plugged=1
+            elif jq -e '.failure == "conflict" and (.phase // "") != ""' <<<"$answer" >/dev/null 2>&1; then
+                echo "move $n: refused while moving, as it should be (the machine's phase: $(jq -r .phase <<<"$answer"))" >>"$state/plug"
+                ask_again=1
+            else
+                failed "move $n: a plug while flows-mover moved was refused otherwise than for its phase: $(tr '\n' ' ' <<<"$answer" | cut -c1-200)"
+                echo "move $n: refused while moving, not for its phase: $(tr '\n' ' ' <<<"$answer" | cut -c1-200)" >>"$state/plug"
+            fi
+        fi
+        local until_on=$((SECONDS + wait_for))
+        while [ "$(json machine get "$id" | jq -r '.moving // empty')" != "" ] && [ $SECONDS -lt $until_on ]; do sleep 0.5; done
+        answer=""
+        if [ -n "${ask_again:-}" ]; then
+            ask_again=""
+            local again tries=0
+            while :; do
+                again=$("$vx" --json machine plug "$id" block extra "$extra" 2>&1) && break
+                tries=$((tries + 1))
+                if ! jq -e '(.phase // "") != ""' <<<"$again" >/dev/null 2>&1 || [ $tries -ge 20 ]; then break; fi
+                sleep 0.5
+            done
+            if jq -e '.failure' <<<"$again" >/dev/null 2>&1 || ! jq -e . <<<"$again" >/dev/null 2>&1; then
+                failed "move $n: the plug asked again once flows-mover arrived is refused: $(tr '\n' ' ' <<<"$again" | cut -c1-200)"
+            else
+                echo "move $n: taken once the machine arrived, after $tries times asked again" >>"$state/plug"
+                plugged=1
+            fi
+        fi
+        [ -n "${plugged:-}" ] && plugged_seen "$id" "$n"
+    else
+        answer=$(timeout "$wait_for" "$vx" --json machine move "$id" --to "$to" --wait 2>&1)
+    fi
+    [ "$how" = paused ] && { "$vx" machine resume "$id" --wait >/dev/null 2>&1 || failed "move $n: flows-mover does not resume"; }
+    t1=$(now)
+    until=$(date -u +%Y-%m-%dT%H:%M:%S.999999Z)
+    sleep 3
+    on=$(on_of "$id")
+    local src dst
+    src=$(lines_of "$from" "$id" "$since")
+    dst=$(lines_of "$to" "$id" "$since")
+    if [ "$on" = "$to" ]; then
+        outcome=moved
+    elif [ "$on" = "$from" ]; then
+        outcome=called-off
+        why=$(json machine get "$id" | jq -r '.calledOff.why // empty' | tr '\n\t' '  ')
+        [ -n "$why" ] || why=$(grep "the move is called off" <<<"$src" | tail -1 | sed -E 's/.*the move is called off: //')
+    else
+        outcome=lost
+        failed "move $n $from>$to: not over within $wait_for s; flows-mover is on $on: $(tr '\n' ' ' <<<"$answer" | cut -c1-200)"
+    fi
+    local switch made vmm row name where log result
+    switch=$(grep "the move's switch, step by step" <<<"$src" | tail -1)
+    made=$(made_on "$to" "$since" "$until")
+    vmm="$(sed -E 's/.*how="([^"]*)".*/\1/' <<<"$made" | tr ' ' '-'):$(sed -nE 's/.*steps_us="([^"]*)".*/\1/p' <<<"$made" | tr ' ' ',')"
+    [ -n "$made" ] || vmm=-
+    row=$(printf '%s\t%s\t%s>%s\t%s\t%s\t%s' "$n" "$how" "$from" "$to" "$outcome" "$(field held_us "$switch")" "$vmm")
+    while read -r name where log <&3; do
+        result=$(judged "$where" "$log" "$t0" "$t1")
+        if ! jq -e . <<<"$result" >/dev/null 2>&1; then
+            failed "move $n: the $name flow cannot be read: $result"
+            row+=$'\t?'
+            continue
+        fi
+        row+=$'\t'$(jq -r '"\(.longest_ms)ms\(if .broke > 0 then " broke \(.broke)" else "" end)\(if .failed > 0 then " failed \(.failed)" else "" end)"' <<<"$result")
+        if [ "$name" != outside-client ]; then
+            jq -e '.broke == 0' <<<"$result" >/dev/null || failed "move $n $from>$to ($how): the $name connection broke"
+            jq -e --argjson most "$gap_ms" '.longest_ms <= $most' <<<"$result" >/dev/null ||
+                failed "move $n $from>$to ($how): the $name flow answered nothing for $(jq -r .longest_ms <<<"$result") ms"
+        fi
+    done 3< <(flow_list)
+    printf '%s\t%s\t%s\n' "$row" "$why" "$(field still_us "$switch")" >>"$state/moves.tsv"
+    say "move $n ($how) $from>$to: $outcome, held $(field held_us "$switch") us; $(cut -f7- <<<"$row" | tr '\t' ' ')"
+}
+
+cleanup() {
+    [ -e "$state/inbound.pid" ] && kill "$(cat "$state/inbound.pid")" 2>/dev/null
+    [ -e "$state/asked.pid" ] && kill "$(cat "$state/asked.pid")" 2>/dev/null
+    [ -e "$state/outside.pid" ] && on_host "$outside_ssh" "kill $(cat "$state/outside.pid")" >/dev/null 2>&1
+    [ "${JUDGE_KEEP:-0}" = 1 ] && { say "kept: $(tr '\n' ' ' <"$state/made")"; return; }
+    [ -n "${plugged:-}" ] && "$vx" machine unplug "$(id_of flows-mover)" block extra >/dev/null 2>&1
+    while read -r id <&3; do "$vx" port release "$id" >/dev/null 2>&1; done 3< <(awk '$1 == "port" { print $2 }' "$state/made")
+    while read -r id <&3; do
+        "$vx" machine stop "$id" --force --wait >/dev/null 2>&1
+        "$vx" machine remove "$id" >/dev/null 2>&1 || say "not removed: machine $id"
+    done 3< <(awk '$1 == "machine" { print $2 }' "$state/made")
+    sleep 5
+    while read -r id <&3; do "$vx" disk remove "$id" >/dev/null 2>&1; done 3< <(awk '$1 == "disk" { print $2 }' "$state/made")
+    [ -n "${base:-}" ] && "$vx" disk remove "$base" >/dev/null 2>&1
+    while read -r id <&3; do
+        for _ in 1 2 3 4 5 6; do "$vx" network remove "$id" >/dev/null 2>&1 && break; sleep 5; done
+    done 3< <(awk '$1 == "network" { print $2 }' "$state/made")
+}
+. "$(dirname "$0")/alone.sh"
+alone_or_refuse move-flows "$vx" --json machine list
+trap cleanup EXIT
+
+for worker in "$a" "$b"; do
+    on_host "$worker" 'sudo -n true' 2>/dev/null ||
+        { say "cannot read $worker's log: ssh $(ssh_to "$worker") with sudo -n does not work (JUDGE_SSH)"; exit 2; }
+    ends=$(on_host "$worker" "$(worker_dir "$worker") && sudo -n stat -c %s \"\$dir/worker.log\"" 2>/dev/null) || ends=""
+    log_from+=" $worker=${ends:-0}"
+done
+on_host "$outside_ssh" 'command -v python3' >/dev/null 2>&1 || { say "cannot run the outside echo server on $outside_ssh"; exit 2; }
+
+network=$(json network create --name flows-net | jq -r '.id // empty')
+[ -n "$network" ] || { say "the network flows-net is not made"; exit 2; }
+echo "network $network" >>"$state/made"
+base=$(json disk from-image "$image" --name flows-image | jq -r '.id // empty')
+[ -n "$base" ] || { say "the image disk is not made"; exit 2; }
+"$vx" disk wait "$base" >/dev/null || { say "the image disk is not ready"; exit 2; }
+extra=$(json disk create 64M --name flows-extra | jq -r '.id // empty')
+[ -n "$extra" ] && echo "disk $extra" >>"$state/made"
+
+printf '%s' "$flows" | on_host "$outside_ssh" "cat > /tmp/move-flows.py && (setsid python3 -I /tmp/move-flows.py serve ${outside##*:} >/dev/null 2>&1 & echo \$!)" >"$state/outside.pid"
+make_machine flows-mover "$a" both 7000 "${outside%:*}" "${outside##*:}" /flows/outbound.log || { cat "$state/failures"; exit 1; }
+mover=$(address_of "$(id_of flows-mover)")
+[ -n "$mover" ] || { failed "flows-mover's address is not known"; exit 1; }
+make_machine flows-peer "$b" keep "$mover" 7000 /flows/east-west.log || { cat "$state/failures"; exit 1; }
+allocated=$(json port allocate "$range" tcp --name flows-in --to "$(id_of flows-mover):eth0:7000" 2>&1)
+port_id=$(jq -r '.id // .name // empty' <<<"$allocated")
+public="$(jq -r '.address // empty' <<<"$allocated"):$(jq -r '.port // empty' <<<"$allocated")"
+[ -n "$port_id" ] && [ "$public" != ":" ] || { failed "no public port: $(tr '\n' ' ' <<<"$allocated" | cut -c1-300)"; exit 1; }
+echo "port $port_id" >>"$state/made"
+python3 -I "$here/move-flows.py" keep "${public%:*}" "${public##*:}" "$state/inbound.log" &
+echo $! >"$state/inbound.pid"
+python3 -I "$here/move-flows.py" ask "${public%:*}" "${public##*:}" "$state/asked.log" &
+echo $! >"$state/asked.pid"
+sleep 10
+t=$(now)
+while read -r name where log <&3; do
+    result=$(judged "$where" "$log" "$(awk -v t="$t" 'BEGIN { printf "%.3f", t - 8 }')" "$t")
+    jq -e '.answers > 0' <<<"$result" >/dev/null 2>&1 || failed "the $name flow answers nothing before any move: $result"
+done 3< <(flow_list)
+[ -s "$state/failures" ] && { say "the flows are not up; no move is judged"; cat "$state/failures"; exit 1; }
+say "flows up: inbound and the outside client through $public, east-west to $mover:7000, outbound to $outside"
+
+to=$b
+for n in $(seq 1 "$moves"); do
+    how=running
+    [ "$n" = "$plug_at" ] && [ -n "$extra" ] && how=plug
+    judge_move "$to" "$n" "$how"
+    on=$(on_of "$(id_of flows-mover)")
+    to=$([ "$on" = "$a" ] && echo "$b" || echo "$a")
+done
+judge_move "$to" "$((moves + 1))" paused
+
+{
+    printf 'move\thow\tway\toutcome\theld_us\tvmm(how:steps_us)'
+    flow_list | awk '{ printf "\t%s", $1 }'
+    printf '\twhy\tstill_us\n'
+    cat "$state/moves.tsv"
+} | column -t -s $'\t'
+echo
+[ -s "$state/plug" ] && { echo "plug during a move:"; cat "$state/plug"; }
+exec_waits
+echo "notes in $state (moves.tsv, inbound.log, asked.log, failures); run began $began UTC"
+if [ -s "$state/failures" ]; then
+    echo "FAIL"
+    cat "$state/failures"
+    exit 1
+fi
+echo "PASS"

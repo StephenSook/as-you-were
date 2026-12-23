@@ -1,0 +1,15 @@
+obj-m := virtax_host.o
+virtax_host-y := c/main.o c/parallel.o c/heap.o c/lock.o c/store.o c/page.o c/file.o c/inode.o \
+		c/fault.o c/control.o c/memory.o c/storage.o c/away.o zig.o
+ccflags-$(VIRTAX_TEST_HOOKS) += -DVIRTAX_TEST_HOOKS
+
+# The Zig, as the C it writes out (host.c through zig.c), with zig.h and the
+# few standard headers zig.h asks for; and quiet about what that C does by
+# its nature: locals it leaves unused or only sets, constants it never reads,
+# the math builtins zig.h declares in its own words, and zig.h's tests of
+# float macros a kernel does not define. Each only where the compiler knows
+# it: a clang-built kernel's build refuses an option clang does not know.
+CFLAGS_zig.o := -I$(src)/zig-kernel
+CFLAGS_zig.o += $(foreach quiet,unused-variable unused-but-set-variable unused-const-variable \
+		builtin-declaration-mismatch incompatible-library-redeclaration undef,\
+	$(call cc-disable-warning,$(quiet)))

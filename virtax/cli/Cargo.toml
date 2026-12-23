@@ -1,0 +1,36 @@
+[package]
+name = "virtax-cli"
+license = "Apache-2.0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vx"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+clap_complete.workspace = true
+jiff.workspace = true
+nix = { workspace = true, features = ["term", "signal"] }
+prost.workspace = true
+prost-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+terminal_size.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "fs", "io-util"] }
+tokio-stream.workspace = true
+tonic.workspace = true
+virtax-client.workspace = true
+virtax-cluster-proto.workspace = true
+virtax-control-api.workspace = true
+virtax-fabric-names.workspace = true
+virtax-machine.workspace = true
+virtax-program.workspace = true
+virtax = { workspace = true, features = ["tool", "serde"] }
+
+[lints]
+workspace = true

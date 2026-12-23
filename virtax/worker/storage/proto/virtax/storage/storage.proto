@@ -1,0 +1,713 @@
+syntax = "proto3";
+
+package virtax.storage;
+
+service StorageLink {
+  rpc Talk(stream TalkRequest) returns (stream TalkAnswer);
+}
+
+service Storage {
+  rpc Attach(AttachRequest) returns (AttachAnswer);
+  rpc Detach(DetachRequest) returns (DetachAnswer);
+  // What this storage server serves and follows now: read only, for a
+  // worker that is being emptied before a rollout.
+  rpc Serving(ServingRequest) returns (ServingAnswer);
+}
+
+message ServingRequest {}
+
+message ServingAnswer {
+  // The volumes warm here: served to this worker's machines, or let go for a
+  // switch and not given up yet.
+  repeated string warm = 1;
+  // The volumes open on another worker that this one follows.
+  repeated string followed = 2;
+  // The volumes a vmm has attached.
+  repeated string attached = 3;
+}
+
+message AnyLayer {
+  oneof kind {
+    string disk = 1;
+    string memory = 2;
+    string state = 3;
+  }
+}
+
+message Layer {
+  enum Is {
+    IS_FROZEN = 0;
+    IS_LIVE = 1;
+  }
+  string layer = 1;
+  Is is = 2;
+}
+
+message Volume {
+  string name = 1;
+  uint64 size = 4;
+  repeated Layer chain = 2;
+  optional string open = 3;
+  // Where the live layer was left when the volume was last handed to
+  // another worker at a switch.
+  optional LiveLeft left = 5;
+}
+
+message LiveLeft {
+  string layer = 1;
+  uint64 end = 2;
+  uint64 sequence = 3;
+}
+
+message Free {}
+
+message Held {
+  string by = 1;
+  AnyLayer layer = 2;
+}
+
+message Sealed {
+  AnyLayer layer = 1;
+}
+
+message Segment {
+  string on = 1;
+  uint64 at = 2;
+  oneof use {
+    Free free = 3;
+    Held held = 4;
+    Sealed sealed = 5;
+  }
+}
+
+message NoSuchVolume {
+  string volume = 1;
+}
+
+message PoolFull {}
+
+message CannotServe {
+  string volume = 1;
+}
+
+message UnknownCaller {}
+
+message AskVolume {
+  string volume = 1;
+}
+
+message AskSegment {
+  AnyLayer layer = 1;
+  // Asked by a live layer at a short pool for the segments its log lacks up
+  // to its end, all of them or none: `lend` of them, out of what the worker
+  // keeps for what is new, to be given back by the `returns` segments it
+  // holds that its map no longer reaches, once they are pushed and a
+  // checkpoint follows. 0 from a storage server of a build before, and for
+  // an ordinary grant.
+  uint32 lend = 2;
+  uint32 returns = 3;
+}
+
+message AskLayer {
+  string layer = 1;
+  // Asked for a save of the layer, its start or its end: the places are to
+  // be answered from a view that has caught up with everything agreed before
+  // the worker's program started. A read of a layer saved long before does
+  // not wait for that. False from a storage server of a build before.
+  bool writing = 2;
+  // Set for a pin: the places the worker's view has for this layer, of any
+  // kind, a disk's among them; `layer` is then unset. Never set by a storage
+  // server of a build before, nor before the worker has ordered a pin. A
+  // worker of a build before answers as for an unset `layer`, which the
+  // server takes as no answer: the pin is told not whole, lacking 0, and
+  // asked again later.
+  AnyLayer any = 3;
+}
+
+message AskState {
+  string point = 1;
+  // As AskLayer's: asked for a write of the point's state.
+  bool writing = 2;
+}
+
+// How much room the worker has in the pool for live layers: its free
+// segments, and those it keeps for what is new. A worker of a build before
+// answers PoolFull: no answer, and the storage server goes on as before.
+message AskRoom {}
+
+// Who holds a place of the pool, as the record has it with the grants of
+// this worker on their way: asked where a put there was refused, before
+// what is there is written over. A worker of a build before answers
+// PoolFull: not known.
+message AskPlace {
+  string on = 1;
+  uint64 at = 2;
+}
+
+// Every layer, layer of memory or point's state the record has at the
+// place, held or sealed: none when the place is no one's.
+message PlaceAnswer {
+  repeated Segment segments = 1;
+}
+
+message RoomAnswer {
+  uint64 free = 1;
+  uint64 kept = 2;
+}
+
+message Asked {
+  uint64 question = 1;
+  oneof ask {
+    AskVolume volume = 2;
+    AskSegment segment = 3;
+    AskLayer layer = 4;
+    AskState state = 5;
+    AskRoom room = 6;
+    AskPlace place = 7;
+  }
+}
+
+message TellPushed {
+  string layer = 1;
+  uint64 through = 2;
+  // The end of the layer's log on this worker when it was pushed through
+  // `through`: what is not in the pool yet is the difference.
+  uint64 end = 3;
+}
+
+message TellWhole {
+  AnyLayer layer = 1;
+  // Every place of the pool the layer is made of, and no other; absent when
+  // this storage server does not know them all, as after it was started
+  // again, and from a storage server of a build before.
+  Places of = 2;
+}
+
+message Places {
+  repeated Segment places = 1;
+}
+
+message TellHere {
+  string layer = 1;
+}
+
+message TellFrozen {
+  string volume = 1;
+  string live = 2;
+}
+
+message TellWarm {
+  string volume = 1;
+  // The layer this storage server writes the volume's writes to; empty from
+  // a storage server of a build before, which does not say.
+  string live = 2;
+  // The volume was taken over to be held released until it is resumed: its
+  // live layer takes no write here yet. False from a storage server of a
+  // build before, which takes a volume over writable.
+  bool held = 3;
+}
+
+message TellKept {
+  string point = 1;
+  // Every place of the pool the state is made of, and no other; absent as
+  // TellWhole's is.
+  Places of = 2;
+}
+
+message TellFetched {
+  string point = 1;
+  bytes state = 2;
+  optional Seen seen = 3;
+}
+
+message Seen {
+  string assets = 1;
+  string file = 2;
+}
+
+message TellDropped {
+  string volume = 1;
+}
+
+message TellLocal {
+  repeated AnyLayer layers = 1;
+  // This storage server holds a volume taken over or warmed until_resumed
+  // (TellWarm.held). Told on every link; false from a storage server of a
+  // build before, which takes such a volume over writable.
+  bool holds_until_resumed = 2;
+}
+
+message TellDisk {
+  uint64 size = 1;
+  uint64 used = 2;
+  uint64 unpushed = 3;
+  uint64 cached = 4;
+}
+
+message TellFailed {
+  Ordered order = 1;
+  string why = 2;
+  // The order was refused because the volume's live layer takes writes here
+  // (a GiveUp of a layer resumed meanwhile). False for any other failure, and
+  // from a storage server of a build before.
+  bool takes_writes = 3;
+}
+
+message PoolSize {
+  string pool = 1;
+  uint64 size = 2;
+  // The pool volume lets go of a given-back segment's bytes when ordered
+  // (OrderDelete): a bucket deletes its pieces. A server of a build before,
+  // and every other pool volume, leaves it unset, and a worker orders none.
+  bool deletes_given_back = 3;
+}
+
+message TellSizes {
+  repeated PoolSize pools = 1;
+  // This server takes OrderKeepLog. A server of a build before leaves it
+  // unset, and a worker sends it none: it would refuse it as an order of no
+  // kind, which a worker cannot tell from another order it does not know.
+  bool keeps_logs = 2;
+  // The identity of this server's local store, and whether the store is new
+  // to it: a store it made, not the one it had, until a worker orders it
+  // known. Unset from a server of a build before.
+  string store = 3;
+  bool fresh = 4;
+  // This server tells its Sizes again, on the same conversation, once a
+  // KnownStore makes its store known: a worker holds its warms on a new
+  // store until then. A server of a build before leaves it unset and never
+  // tells it, so a worker holds nothing for it.
+  bool answers_known_store = 5;
+  // This server takes OrderPin and OrderUnpin and tells TellPinned. A server
+  // of a build before leaves it unset, and a worker sends it no pin order: it
+  // would refuse it as an order of no kind.
+  bool keeps_pins = 6;
+  // This server takes OrderLetGo. A server of a build before leaves it unset,
+  // and a worker sends it none.
+  bool lets_go = 7;
+}
+
+message Told {
+  oneof told {
+    TellResumed resumed = 17;
+    TellFollowed followed = 18;
+    TellPushed pushed = 1;
+    TellWhole whole = 2;
+    TellHere here = 3;
+    TellFrozen frozen = 4;
+    TellFailed failed = 5;
+    TellWarm warm = 6;
+    TellKept kept = 7;
+    TellFetched fetched = 8;
+    TellDropped dropped = 9;
+    TellLocal local = 10;
+    TellGivenBack given_back = 11;
+    TellSizes sizes = 12;
+    TellDisk disk = 13;
+    TellWaiting waiting = 14;
+    TellSaving saving = 15;
+    TellReleased released = 16;
+    TellBehind behind = 19;
+    TellPinned pinned = 20;
+    TellDeleted deleted = 21;
+    TellLetGo let_go = 22;
+    TellDeleting deleting = 23;
+  }
+}
+
+// A volume ordered let go is: nothing of the layers named with it is on its
+// way to the pool.
+message TellLetGo {
+  string volume = 1;
+}
+
+// How far a layer, or a point's state, that was ordered pinned is on this
+// worker's own disk: whole once all of it is there; lacks, when it is not, the
+// room this worker's own disk is short of for it, 0 while it is being fetched.
+message TellPinned {
+  AnyLayer of = 1;
+  bool whole = 2;
+  uint64 lacks = 3;
+}
+
+// The segments of the orders to delete this storage server is still
+// carrying out, told first on every conversation (none: an empty list): a
+// worker whose program started again holds them, granting none, until each
+// is told deleted. A worker of a build before ignores it.
+message TellDeleting {
+  repeated Segment segments = 1;
+}
+
+// The segments of an OrderDelete whose deletes have ended: every request of
+// them has been answered or given up, and what may still land is refused by
+// its condition (each piece is deleted only on the tag it had when the order
+// began, so the store refuses it once another worker wrote there; the probe
+// at start demands that the store keeps that condition). Told once each
+// order's thread is done, whatever it deleted; a worker holds the segments as
+// in use until it hears this.
+message TellDeleted {
+  repeated Segment segments = 1;
+}
+
+// A volume this storage server does not serve: the record has its live
+// layer open on this worker, and the layer is not in this server's local
+// store, which is new to it. Told on every link until the volume is dropped.
+message TellBehind {
+  string volume = 1;
+  string live = 2;
+}
+
+// A volume let go as it is, for the switch of the machine that has it: its
+// live layer stays live, everything written to it is in the pool, and the
+// volume is no longer served here. The worker the machine moves to carries
+// the live layer on from here.
+message TellReleased {
+  string volume = 1;
+  string live = 2;
+  // The end of the live layer's log, and the last sequence written to it.
+  uint64 end = 3;
+  uint64 sequence = 4;
+  // Every place of the pool the live layer's log holds.
+  repeated Segment held = 5;
+  // The slot and the log position of the checkpoint this worker last wrote
+  // whole: whoever writes the layer next never writes over that slot.
+  optional uint32 newest_slot = 6;
+  optional uint64 newest_at = 7;
+}
+
+// The volumes a machine's write has waited more than a second on, for their
+// live layer's log to come within its bound in the pool; all of them, each
+// time the set changes.
+message TellWaiting {
+  repeated string volumes = 1;
+}
+
+// How far a save of a layer of memory has come: `saved` of its `of` bytes are
+// in the pool.
+message TellSaving {
+  string layer = 1;
+  uint64 saved = 2;
+  uint64 of = 3;
+}
+
+// Segments of a live layer's log that nothing reads any more: the worker
+// reports them to the cluster, which may hand them out again.
+message TellGivenBack {
+  // The layer when it is a disk layer, for a reader that does not read
+  // `layer` yet: a reader takes `layer` when it is there.
+  string disk = 1;
+  repeated Segment segments = 2;
+  AnyLayer layer = 3;
+}
+
+message VolumeAnswer {
+  Volume volume = 1;
+  repeated Segment segments = 2;
+}
+
+message SegmentAnswer {
+  Segment segment = 1;
+}
+
+// The segments lent for an AskSegment with `lend`: as many as were granted,
+// which the storage server gives back unless they are all it asked for.
+message SegmentsAnswer {
+  repeated Segment segments = 1;
+}
+
+message LayerAnswer {
+  string layer = 1;
+  repeated Segment segments = 2;
+}
+
+message NoSuchLayer {
+  string layer = 1;
+}
+
+message StateAnswer {
+  string point = 1;
+  repeated Segment segments = 2;
+}
+
+message NoSuchPoint {
+  string point = 1;
+}
+
+message Answered {
+  uint64 question = 1;
+  oneof to {
+    VolumeAnswer volume = 2;
+    NoSuchVolume missing = 3;
+    SegmentAnswer segment = 4;
+    PoolFull none = 5;
+    LayerAnswer layer = 6;
+    NoSuchLayer missing_layer = 7;
+    StateAnswer state = 8;
+    NoSuchPoint missing_point = 9;
+    SegmentsAnswer lent = 10;
+    RoomAnswer room = 11;
+    PlaceAnswer place = 12;
+  }
+}
+
+message OrderWarm {
+  string volume = 1;
+  // For a machine on its way here that has not run here: a live layer this
+  // order opens is held released until the volume is resumed, as a volume
+  // taken over is, and nothing of it is given back. A storage server of a
+  // build before ignores it and opens the volume writable.
+  bool until_resumed = 2;
+}
+
+message OrderFreeze {
+  string volume = 1;
+  string live = 2;
+}
+
+message OrderSave {
+  string layer = 1;
+}
+
+message OrderBring {
+  repeated string layers = 1;
+}
+
+message OrderKeep {
+  string point = 1;
+  bytes state = 2;
+  optional Seen seen = 3;
+}
+
+message OrderFetch {
+  string point = 1;
+  bool seen = 2;
+}
+
+message OrderDrop {
+  string volume = 1;
+  // The volume's machine is removed. A Drop not for a removal (and one from
+  // a worker of a build before, which says nothing) of a volume this server
+  // does not serve, its live layer not in its store, is refused: the worker
+  // keeps such a disk held until its machine is removed.
+  bool removed = 2;
+}
+
+// Let a volume go as it is, for a moving machine's switch: put what its live
+// layer holds into the pool and stop serving it, with nothing frozen and no
+// new live layer. Answered with TellReleased. A Warm of the same volume on
+// this worker afterwards serves the same live layer again, from where it
+// was let go.
+message OrderRelease {
+  string volume = 1;
+}
+
+message OrderForget {
+  repeated AnyLayer layers = 1;
+}
+
+message OrderLocal {}
+
+// Have all of each of these finished layers, and these points' states with
+// the assets each was taken on, on this worker's own disk, fetched from the
+// pool behind what machines read, and never let them go for room. The layers
+// are of disks or of memory. Sent only to a server that said keeps_pins.
+message OrderPin {
+  repeated AnyLayer layers = 1;
+  repeated string states = 2;
+}
+
+// Keep these layers and states as anything that is in the pool again: while
+// there is room. Sent only to a server that said keeps_pins.
+message OrderUnpin {
+  repeated AnyLayer layers = 1;
+  repeated string states = 2;
+}
+
+message OrderGrow {
+  string volume = 1;
+  uint64 size = 2;
+}
+
+message TraceContext {
+  string traceparent = 1;
+  optional string tracestate = 2;
+}
+
+// The store named by its identity is no longer new, once each volume the
+// record has open on this worker is looked at against it: one whose live
+// layer is not in the store is not served from then on.
+message OrderKnownStore {
+  string store = 1;
+  repeated string volumes = 2;
+}
+
+message Ordered {
+  oneof order {
+    OrderResume resume = 13;
+    OrderGiveUp give_up = 14;
+    OrderFollow follow = 15;
+    OrderFollowTo follow_to = 16;
+    OrderTakeOver take_over = 17;
+    OrderUnfollow unfollow = 18;
+    OrderKeepLog keep_log = 19;
+    OrderWarm warm = 1;
+    OrderFreeze freeze = 2;
+    OrderSave save = 3;
+    OrderBring bring = 4;
+    OrderKeep keep = 5;
+    OrderFetch fetch = 6;
+    OrderDrop drop = 7;
+    OrderForget forget = 8;
+    OrderLocal local = 9;
+    OrderGrow grow = 10;
+    OrderRelease release = 12;
+    OrderKnownStore known_store = 20;
+    OrderDelete delete = 21;
+    OrderPin pin = 22;
+    OrderUnpin unpin = 23;
+    OrderLetGo let_go = 24;
+  }
+  optional TraceContext trace = 11;
+}
+
+message TalkRequest {
+  oneof from_worker {
+    Answered answered = 1;
+    Ordered ordered = 2;
+  }
+}
+
+message TalkAnswer {
+  oneof said {
+    Asked asked = 1;
+    Told told = 2;
+  }
+}
+
+message AttachRequest {
+  string volume = 1;
+  string as = 2;
+}
+
+message AttachAnswer {
+  string attached = 1;
+  // This attachment's number, never 0 and greater than any number answered
+  // before for the volume, also by this storage server before it was started
+  // again: a Detach names it to let go of this attachment and of no later
+  // one. A vmm that attaches a volume it has already keeps its link and is
+  // answered a new number, which supersedes the one it had.
+  uint64 attachment = 2;
+}
+
+message DetachRequest {
+  string volume = 1;
+  // The attachment to let go of, as its AttachAnswer numbered it; 0 lets go
+  // of the volume's current attachment, as a vmm of a build before asks.
+  uint64 attachment = 2;
+}
+
+message DetachAnswer {
+  string detached = 1;
+  // The attachment named is not the volume's current one: nothing was let
+  // go, as a later attachment has the volume.
+  bool superseded = 2;
+}
+
+// A released volume was taken back: it is served here again, its live layer
+// going on from where it was let go.
+message TellResumed {
+  string volume = 1;
+}
+
+// How far a volume open on another worker is followed here: its live layer's
+// log read from the pool up to `at`, whose next batch is `sequence`, and
+// whether every frozen layer of it is open here.
+message TellFollowed {
+  string volume = 1;
+  uint64 at = 2;
+  uint64 sequence = 3;
+  bool ready = 4;
+}
+
+// Take a released volume back, as its switch did not happen: it is served
+// here again. Answered with TellResumed.
+message OrderResume {
+  string volume = 1;
+}
+
+// Give up a released volume that another worker has now: nothing of its live
+// layer is pushed, cleaned or given back from here any more. Answered with
+// TellDropped.
+message OrderGiveUp {
+  string volume = 1;
+}
+
+// Let go of a volume served here whose record is gone: its blocks end, and
+// of `layers` (those of its layers no other user in the record has) nothing
+// is frozen, pushed or kept. Answered with TellLetGo once nothing of them is
+// on its way to the pool, or with TellFailed, the places still held.
+message OrderLetGo {
+  string volume = 1;
+  repeated string layers = 2;
+}
+
+// Get a volume open on another worker ready to be opened here: its frozen
+// layers opened and its live layer's log read from the pool as far as the
+// pool has it. Answered with TellFollowed.
+message OrderFollow {
+  string volume = 1;
+}
+
+// Read a followed volume's live layer on, up to `through` and never past it.
+// Answered with TellFollowed.
+message OrderFollowTo {
+  string volume = 1;
+  uint64 through = 2;
+  // Places of the pool the worker that writes the live layer said its log
+  // holds, as it let the layer go: read for the layer's segments before this
+  // worker's view of the cluster has their grants. Only a segment whose own
+  // header names the layer is taken from them; the cluster's view decides
+  // the rest, as without them.
+  repeated Segment held = 3;
+}
+
+// Open a followed volume here, its live layer still live, from where the
+// worker it leaves let it go: read on to `end`, which must be the end of the
+// log the pool has and `sequence` the next batch there, and written on from
+// the next segment, the next checkpoint going into the slot other than
+// `newest_slot`. Answered with TellWarm.
+message OrderTakeOver {
+  string volume = 1;
+  string live = 2;
+  uint64 end = 3;
+  uint64 sequence = 4;
+  optional uint32 newest_slot = 5;
+  optional uint64 newest_at = 6;
+  // Hold the live layer released until the volume is resumed: nothing of it
+  // is written, tidied, pushed further or given back before, and a write
+  // that comes meanwhile waits. A storage server of a build before ignores
+  // it and takes the volume over writable.
+  bool until_resumed = 7;
+}
+
+// Stop following a volume. Not answered.
+message OrderUnfollow {
+  string volume = 1;
+}
+
+// Keeps the log of a volume's live layer from `from` on, not given back, for
+// a worker that follows the volume for a move and has read the layer up to
+// there. Only while `live` is the volume's live layer here, and for a while:
+// a move tells it again every second while its rounds run.
+message OrderKeepLog {
+  string volume = 1;
+  string live = 2;
+  uint64 from = 3;
+}
+
+// Lets go of the bytes of segments this worker gave back, which no worker
+// reads any more, in the pool volumes that say they do (PoolSize): only
+// while nothing here has written to a segment since it was given back.
+message OrderDelete {
+  repeated Segment segments = 1;
+}

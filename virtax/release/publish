@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+no_latest=0
+args=()
+for arg in "$@"; do
+    case "$arg" in
+    --no-latest) no_latest=1 ;;
+    *) args+=("$arg") ;;
+    esac
+done
+
+if [ "${#args[@]}" -lt 1 ] || [ "${#args[@]}" -gt 2 ]; then
+    echo "usage: release/publish <version> [gs://bucket[/prefix]] [--no-latest]" >&2
+    exit 2
+fi
+
+version=${args[0]}
+gcs_base=${args[1]:-gs://virtax-releases}
+gcs_base=${gcs_base%/}
+
+case "$gcs_base" in
+gs://*) ;;
+*)
+    echo "destination must start with gs://, got: $gcs_base" >&2
+    exit 2
+    ;;
+esac
+
+if ! command -v gcloud >/dev/null 2>&1; then
+    echo "gcloud CLI is required to publish to Google Cloud Storage" >&2
+    exit 1
+fi
+
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/.." && pwd)
+src="$repo/dist/$version"
+
+if [ ! -d "$src" ] || [ ! -f "$src/SHA256SUMS" ]; then
+    echo "release directory $src is missing or incomplete; run release/build first" >&2
+    exit 1
+fi
+
+public_base="https://storage.googleapis.com/${gcs_base#gs://}"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+printf 'publish: uploading %s to %s/releases/%s/\n' "$src" "$gcs_base" "$version"
+gcloud storage cp "$src"/* "$gcs_base/releases/$version/"
+
+if [ "$no_latest" -eq 0 ]; then
+    printf '%s\n' "$version" >"$scratch/latest"
+    printf 'publish: updating %s/releases/latest -> %s\n' "$gcs_base" "$version"
+    gcloud storage cp --cache-control="no-cache, max-age=0" "$scratch/latest" "$gcs_base/releases/latest"
+
+    latest_bins=("$src"/virtax-install-*)
+    if [ -e "${latest_bins[0]}" ]; then
+        printf 'publish: updating %s/latest/virtax-install-*\n' "$gcs_base"
+        gcloud storage cp --cache-control="no-cache, max-age=0" \
+            "$src"/virtax-install-* "$src/LICENSE" "$src/NOTICE" "$src/LICENSES.tar.gz" "$src/SHA256SUMS" "$gcs_base/latest/"
+    fi
+fi
+
+sed "s|^DEFAULT_BASE_URL=.*|DEFAULT_BASE_URL=\"$public_base\"|" "$here/install-vx.sh" >"$scratch/install-vx.sh"
+printf 'publish: uploading %s/install-vx.sh\n' "$gcs_base"
+gcloud storage cp --cache-control="no-cache, max-age=0" --content-type="text/x-shellscript" \
+    "$scratch/install-vx.sh" "$gcs_base/install-vx.sh"
+printf 'publish: uploading the license texts beside it\n'
+gcloud storage cp --cache-control="no-cache, max-age=0" \
+    "$src/LICENSE" "$src/NOTICE" "$src/LICENSES.tar.gz" "$gcs_base/"
+
+sdk_published=""
+if [ -f "$src/virtax-typescript-sdk.meta.json" ]; then
+    sdk_info=$(
+        python3 - "$src/virtax-typescript-sdk.meta.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    meta = json.load(f)
+print(meta["name"])
+print(meta["version"])
+print(meta["tarball"])
+PY
+    )
+    sdk_name=$(printf '%s\n' "$sdk_info" | sed -n '1p')
+    sdk_version=$(printf '%s\n' "$sdk_info" | sed -n '2p')
+    sdk_tarball=$(printf '%s\n' "$sdk_info" | sed -n '3p')
+    sdk_tarball_url="$public_base/releases/$version/$sdk_tarball"
+    sdk_packument_gcs="$gcs_base/npm/$sdk_name"
+
+    packument_args=(
+        --meta "$src/virtax-typescript-sdk.meta.json"
+        --tarball-url "$sdk_tarball_url"
+        --output "$scratch/packument.json"
+    )
+    if gcloud storage cp "$sdk_packument_gcs" "$scratch/packument-old.json" >/dev/null 2>&1; then
+        packument_args+=(--input "$scratch/packument-old.json")
+    fi
+    if [ "$no_latest" -ne 0 ]; then
+        packument_args+=(--no-latest)
+    fi
+
+    "$here/update-npm-registry" "${packument_args[@]}"
+    printf 'publish: updating %s (%s@%s)\n' "$sdk_packument_gcs" "$sdk_name" "$sdk_version"
+    gcloud storage cp --cache-control="no-cache, max-age=0" \
+        --content-type="application/json" \
+        "$scratch/packument.json" "$sdk_packument_gcs"
+    sdk_published="$sdk_name@$sdk_version"
+fi
+
+rust_sdk_version=""
+if [ -f "$src/virtax-rust-sdk.meta.json" ]; then
+    rust_sdk_version=$(
+        python3 - "$src/virtax-rust-sdk.meta.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    meta = json.load(f)
+print(meta["version"])
+PY
+    )
+    rust_crates=$(
+        python3 - "$src/virtax-rust-sdk.meta.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    meta = json.load(f)
+for crate in meta["crates"]:
+    print(f"{crate['name']}\t{crate['crate_file']}\t{crate['index_path']}")
+PY
+    )
+    mkdir -p "$scratch/cargo-old" "$scratch/cargo-new"
+    while IFS=$'\t' read -r crate_name crate_file index_path; do
+        [ -n "$crate_name" ] || continue
+        printf 'publish: uploading %s/cargo/crates/%s/%s\n' "$gcs_base" "$crate_name" "$crate_file"
+        gcloud storage cp --content-type="application/gzip" \
+            "$src/$crate_file" "$gcs_base/cargo/crates/$crate_name/$crate_file"
+        mkdir -p "$scratch/cargo-old/$(dirname "$index_path")"
+        gcloud storage cp "$gcs_base/cargo/$index_path" "$scratch/cargo-old/$index_path" >/dev/null 2>&1 || true
+    done <<<"$rust_crates"
+
+    "$here/update-cargo-registry" \
+        --meta "$src/virtax-rust-sdk.meta.json" \
+        --dl "$public_base/cargo/crates/{crate}/{crate}-{version}.crate" \
+        --input-dir "$scratch/cargo-old" \
+        --output-dir "$scratch/cargo-new"
+
+    printf 'publish: updating %s/cargo/config.json\n' "$gcs_base"
+    gcloud storage cp --cache-control="no-cache, max-age=0" \
+        --content-type="application/json" \
+        "$scratch/cargo-new/config.json" "$gcs_base/cargo/config.json"
+
+    while IFS=$'\t' read -r crate_name crate_file index_path; do
+        [ -n "$crate_name" ] || continue
+        printf 'publish: updating %s/cargo/%s (%s@%s)\n' "$gcs_base" "$index_path" "$crate_name" "$rust_sdk_version"
+        gcloud storage cp --cache-control="no-cache, max-age=0" \
+            --content-type="text/plain; charset=utf-8" \
+            "$scratch/cargo-new/$index_path" "$gcs_base/cargo/$index_path"
+    done <<<"$rust_crates"
+fi
+
+cat <<DONE
+
+Published virtax $version to $public_base
+
+CLI install:
+  curl -fsSL $public_base/install-vx.sh | sh
+
+Cluster installer download (latest):
+  curl -fsSLO $public_base/latest/virtax-install-darwin-arm64
+  curl -fsSLO $public_base/latest/virtax-install-linux-x86_64
+  curl -fsSLO $public_base/latest/virtax-install-linux-aarch64
+DONE
+if [ -n "$sdk_published" ]; then
+    cat <<SDK
+
+TypeScript SDK ($sdk_published):
+  npm install $sdk_tarball_url   # or: bun add $sdk_tarball_url
+SDK
+fi
+if [ -n "$rust_sdk_version" ]; then
+    cat <<RUST_SDK
+
+Rust SDK (virtax@$rust_sdk_version):
+  # .cargo/config.toml
+  [registries.virtax]
+  index = "sparse+$public_base/cargo/"
+
+  # Cargo.toml
+  virtax = { version = "$rust_sdk_version", registry = "virtax" }
+RUST_SDK
+fi

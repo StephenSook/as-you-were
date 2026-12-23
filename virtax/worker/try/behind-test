@@ -1,0 +1,204 @@
+#!/bin/bash
+# worker/try/behind against a staging made here of stand-ins, so that nothing reaches a host: ssh runs its command
+# in a shell here, vx, systemctl and sudo are scripts that answer from files, and the worker's program is a sleep.
+# Two runs: one where the worker started again logs the refusal of the state it was sent (today's builds at rules
+# 5) and exits, one where it takes it. Each must take and give back staging's lock, hold the program stopped while
+# the head moves BEHIND past it, start it again, say what came of it in plain lines, remove its network and leave
+# the worker's program started.
+#
+# usage: behind-test [BEHIND]     prints one line per case, then PASS or FAIL
+set -uo pipefail
+tool=$(cd "$(dirname "$0")" && pwd)/behind
+here=$(mktemp -d)
+trap 'pkill -P $$ 2>/dev/null; [ -f "$here/pid" ] && kill "$(cat "$here/pid")" 2>/dev/null; rm -rf "$here"' EXIT
+bin=$here/bin
+mkdir -p "$bin" "$here/home" "$here/w"
+: >"$here/home/virtax-env"
+echo 0 >"$here/head"
+echo 0 >"$here/restarts"
+
+cat >"$bin/ssh" <<'EOF'
+#!/bin/bash
+# ssh [-o OPTION]... HOST COMMAND: COMMAND here, with the stand-ins first on PATH.
+while [ "$1" = -o ]; do shift 2; done
+shift
+command=${*//\/usr\/local\/bin\/vx/vx}
+HOME=$STAND_HOME exec bash -c "$command"
+EOF
+
+cat >"$bin/sudo" <<'EOF'
+#!/bin/bash
+[ "$1" = -n ] && shift
+exec "$@"
+EOF
+
+cat >"$bin/vx" <<'EOF'
+#!/bin/bash
+[ "$1" = --json ] && shift
+here=$STAND_HERE
+case "$1 $2" in
+"node list") printf '{"members":[{"name":"worker-1","health":"alive","membership":"serving"}]}\n' ;;
+"machine list") printf '{"machines":[{"id":"mch_1","name":"t1","on":"worker-1","phase":"running","labels":{"virtax.test":"%s"}}]}\n' "${STAND_LABEL:-behind}" ;;
+"machine exec")
+    case "$*" in
+    *"tail -n"*)
+        # The slow writer's lines over the last 1200 s: counter, guest uptime, wall clock.
+        now=$(date +%s)
+        awk -v now="$now" 'BEGIN { for (i = 0; i < 6000; i++) { t = now - 1200 + i * 0.2; printf "%d %.2f %d\n", i + 1, t - now + 5000, t } }' ;;
+    esac
+    exit 0 ;;
+"machine create") printf '{"id":"mch_1"}\n' ;;
+"machine get") printf '{"id":"mch_1","phase":"running","on":"worker-1"}\n' ;;
+"machine stop" | "machine start" | "machine remove" | "disk remove" | "disk wait") echo "$*" >>"$here/lifecycle"; exit 0 ;;
+"disk from-image") printf '{"id":"dsk_image"}\n' ;;
+"disk copy") printf '{"id":"dsk_boot"}\n' ;;
+"disk list") printf '{"disks":[]}\n' ;;
+"network list") printf '{"networks":[]}\n' ;;
+"point list") printf '{"points":[]}\n' ;;
+"port list") printf '{"ports":[]}\n' ;;
+"host list") printf '{"hosts":[]}\n' ;;
+"gateway list") printf '{"gateways":[]}\n' ;;
+"certificate list") printf '{"certificates":[]}\n' ;;
+"network create") printf '{"id":"net_1"}\n' ;;
+"network update") (flock 9; echo $(($(cat "$here/head") + 1)) >"$here/head") 9>"$here/head.lock" ;;
+"network remove") touch "$here/removed" ;;
+"cluster events")
+    seen=$(cat "$here/head")
+    for _ in $(seq 100); do
+        now=$(cat "$here/head")
+        if [ "$now" != "$seen" ]; then printf '{"at":"%s"}\n' "$now"; seen=$now; fi
+        sleep 0.1
+    done ;;
+*) echo "vx stand-in: $*" >&2; exit 1 ;;
+esac
+EOF
+
+cat >"$bin/systemctl" <<'EOF'
+#!/bin/bash
+here=$STAND_HERE
+start() {
+    [ -f "$here/pid" ] && kill -KILL "$(cat "$here/pid")" 2>/dev/null
+    sleep 1000 >/dev/null 2>&1 &
+    echo $! >"$here/pid"
+    # What a worker started again writes when the leader sends it the state, in openraft's own words as staging's
+    # worker-1 wrote them on 14 Dec: on fc570f1b its state machine fails to take the state and the program runs
+    # on (it hangs); on 28375a21 it installs the state at the head and follows. No line says where it started.
+    at=$(cat "$here/head")
+    now() { date -u +%Y-%m-%dT%H:%M:%S.%6NZ; }
+    {
+        echo "$(now)  INFO openraft::engine::engine_impl: startup begin: state: RaftState { vote: UTime { utime: Some(Instant { tv_sec: 1, tv_nsec: 2 }), data: Vote { leader_id: LeaderId { term: 36, node_id: Some(1) }, committed: true } }, committed: None, purged_next: 0 }, is_leader: false, is_voter: false"
+        echo "$(now)  INFO openraft::engine::engine_impl: startup done, id=5, target_state: Learner"
+        sleep 0.2
+        echo "$(now)  INFO openraft::raft::api::protocol: Raft::install_full_snapshot()"
+        echo "$(now)  INFO openraft::engine::handler::following_handler: install full snapshot, meta: SnapshotMeta { last_log_id: Some(LogId { leader_id: CommittedLeaderId { term: 36, node_id: 1 }, index: $at }), last_membership: StoredMembership { log_id: Some(LogId { leader_id: CommittedLeaderId { term: 36, node_id: 1 }, index: 12 }), membership: Membership { configs: [{1}], nodes: {1: (), 5: ()} } }, snapshot_id: \"36-1-$at\" }"
+        if [ "$STAND_MODE" = fails ]; then
+            echo "$(now) ERROR openraft::core::sm::worker: state machine worker failed error=when Write Snapshot(Some(SnapshotSignature { last_log_id: Some(LogId { leader_id: CommittedLeaderId { term: 36, node_id: 1 }, index: $at }), last_membership_log_id: None, snapshot_id: \"36-1-$at\" })): the store keeps the rows of segments whole with the rest, and this build keeps them row by row; it is not opened, and a person must look at it"
+        else
+            echo "$(now)  INFO openraft::core::sm::worker: Done install complete snapshot, meta: {last_log:T36-N1.$at, last_membership:T36-N1.12:{voters:[{1:()}], learners:[5:()]}, snapshot_id:36-1-$at}"
+            echo "$(now)  INFO openraft::core::raft_core: sm::StateMachine command done: InstallSnapshot: {last_log:T36-N1.$at, last_membership:T36-N1.12:{voters:[{1:()}], learners:[5:()]}, snapshot_id:36-1-$at}: seq: 4"
+        fi
+    } >>"$here/w/worker.log"
+}
+case "$1" in
+restart | start) start ;;
+show)
+    shift
+    if [ "$1 $2" = "-p ExecStart" ]; then echo "{ path=/x/virtax-worker ; argv[]=/x/virtax-worker --config $here/w/config.toml ; }"
+    elif [ "$1 $2 $3" = "-p MainPID --value" ]; then cat "$here/pid"
+    else
+        pid=$(cat "$here/pid")
+        if [ -e "/proc/$pid" ] && [ "$(awk '{print $3}' "/proc/$pid/stat")" != Z ]; then echo ActiveState=active; else echo ActiveState=failed; fi
+        echo "MainPID=$pid"
+        echo "NRestarts=$(cat "$here/restarts")"
+    fi ;;
+*) echo "systemctl stand-in: $*" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$bin"/*
+
+export PATH="$bin:$PATH" STAND_HOME="$here/home" STAND_HERE="$here" STAND_HELD=0
+export NIGHTLY_CONTROL=ctl-0
+behind=${1:-300}
+failed=0
+case_() {
+    if eval "$2"; then
+        echo "ok: $1"
+    else
+        echo "FAILED: $1"
+        failed=1
+    fi
+}
+for mode in fails follows; do
+    rm -rf /var/tmp/virtax-staging.lock.d "$here/removed"
+    : >"$here/w/worker.log"; : >"$here/lifecycle"
+    echo 0 >"$here/restarts"
+    sleep 1000 &
+    echo $! >"$here/pid"
+    STAND_HELD=$(cat "$here/head")
+    export STAND_MODE=$mode STAND_HELD
+    said=$("$tool" worker-1 --behind "$behind" --follow 20 --loops 4 2>&1)
+    status=$?
+    echo "---- $mode: exit $status"
+    printf '%s\n' "$said" | sed 's/^/    /'
+    head=$(cat "$here/head")
+    case_ "$mode: the lock is taken and given back" 'grep -q "lock is taken" <<<"$said" && grep -q "lock is given back" <<<"$said" && [ ! -e /var/tmp/virtax-staging.lock.d ]'
+    case_ "$mode: the program is held stopped and killed and started again" 'grep -q "is stopped (SIGSTOP)" <<<"$said" && grep -q "is killed (SIGKILL)" <<<"$said"'
+    case_ "$mode: the head moved past the worker by BEHIND" '[ "$head" -ge $((STAND_HELD + behind)) ]'
+    case_ "$mode: the network is removed" '[ -e "$here/removed" ]'
+    case_ "$mode: the worker's program is left started" 'kill -0 "$(cat "$here/pid")" 2>/dev/null'
+    if [ "$mode" = fails ]; then
+        case_ "fails: exits 1" '[ "$status" = 1 ]'
+        case_ "fails: says it did not take the state, in the log's words" 'grep -q "did NOT take the state: .*state machine worker failed error=when Write Snapshot" <<<"$said"'
+        case_ "fails: says the program runs on but hangs" 'grep -q "it runs on but does not apply (it HANGS" <<<"$said"'
+        case_ "fails: the verdict says so" 'grep -q "VERDICT: worker-1 did NOT follow" <<<"$said"'
+    else
+        case_ "follows: exits 0" '[ "$status" = 0 ]'
+        case_ "follows: the verdict says so" 'grep -q "VERDICT: worker-1 took the state and follows" <<<"$said"'
+        case_ "follows: the program runs on" 'grep -q ": it runs on$" <<<"$said"'
+        case_ "follows: says the index the state was installed at and how long it took" 'grep -qE "installed it at $head, [0-9.]+ s after it was started" <<<"$said"'
+        case_ "follows: proves a new change on its machine, stopped and started through the API" 'grep -q "a new change: the machine mch_1 was stopped .* and started again through the API: running on worker-1, answers" <<<"$said" && grep -q "machine start mch_1" "$here/lifecycle"'
+        case_ "follows: no start position is wanted" 'grep -q "state installed at $head)" <<<"$said"'
+    fi
+    kill "$(cat "$here/pid")" 2>/dev/null
+done
+rm -rf /var/tmp/virtax-staging.lock.d
+
+# The nightly's stage on the same stand-ins, where the worker takes the state: its result must pass.
+rm -f "$here/removed"
+: >"$here/w/worker.log"; : >"$here/lifecycle"
+echo 0 >"$here/restarts"
+sleep 1000 >/dev/null 2>&1 &
+echo $! >"$here/pid"
+STAND_HELD=$(cat "$here/head")
+export STAND_MODE=follows STAND_HELD STAND_LABEL=nightly-test NIGHTLY_WORKERS=worker-1 NIGHTLY_BEHIND="$behind" NIGHTLY_BEHIND_FOLLOW=20
+said=$("$(dirname "$tool")/nightly/behind" --out "$here/stage" --budget 900 --run test 2>&1)
+status=$?
+echo "---- the stage: exit $status"
+printf '%s\n' "$said" | grep -E "check |behind:" | sed 's/^/    /'
+result=$(cat "$here/stage/result.json" 2>/dev/null)
+case_ "stage: it ends and writes its result" '[ "$status" = 0 ] && [ -n "$result" ]'
+case_ "stage: every check passes" 'grep -q "\"status\": \"pass\"" <<<"$result"'
+case_ "stage: the worker took the state" 'grep -q "check the worker took the state within 20 s: ok" <<<"$said"'
+case_ "stage: the worker acts on a new change" 'grep -q "check the worker acts on a new change: its machine stopped and started again through the API: ok" <<<"$said"'
+case_ "stage: the worker's program is left started" 'kill -0 "$(cat "$here/pid")" 2>/dev/null'
+kill "$(cat "$here/pid")" 2>/dev/null
+rm -rf "$here/stage"
+
+# The stage where the worker refuses the state it was sent: its result must fail on that check, and only there.
+: >"$here/w/worker.log"; : >"$here/lifecycle"
+echo 0 >"$here/restarts"
+sleep 1000 >/dev/null 2>&1 &
+echo $! >"$here/pid"
+STAND_HELD=$(cat "$here/head")
+export STAND_MODE=fails STAND_HELD
+said=$("$(dirname "$tool")/nightly/behind" --out "$here/stage" --budget 900 --run test 2>&1)
+status=$?
+echo "---- the stage, the worker refusing the state: exit $status"
+printf '%s\n' "$said" | grep -E "check |behind:" | sed 's/^/    /'
+result=$(cat "$here/stage/result.json" 2>/dev/null)
+case_ "stage, refused: its result fails" 'grep -q "\"status\": \"fail\"" <<<"$result"'
+case_ "stage, refused: on the state's check, in the log's words" 'grep -q "check the worker took the state within 20 s: FAILED: .*state machine worker failed" <<<"$said"'
+case_ "stage, refused: the worker's program is left started" 'kill -0 "$(cat "$here/pid")" 2>/dev/null'
+kill "$(cat "$here/pid")" 2>/dev/null
+rm -rf /var/tmp/virtax-staging.lock.d "$here/stage"
+if [ "$failed" = 0 ]; then echo PASS; else echo FAIL; exit 1; fi

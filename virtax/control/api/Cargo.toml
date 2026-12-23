@@ -1,0 +1,28 @@
+[package]
+name = "virtax-control-api"
+license = "Apache-2.0"
+description = "The control API of virtax: its services and messages, generated from its protocol files"
+version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+prost.workspace = true
+prost-types.workspace = true
+thiserror.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+virtax-cluster-proto.workspace = true
+virtax-machine.workspace = true
+
+[build-dependencies]
+protox.workspace = true
+tonic-prost-build.workspace = true
+
+[lints]
+workspace = true

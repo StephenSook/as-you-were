@@ -1,0 +1,192 @@
+#!/bin/bash
+set -euo pipefail
+shopt -s lastpipe
+export PATH="$HOME/.cargo/bin:$PATH:/usr/sbin:/sbin"
+
+demo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+repository=$(cd "$demo/../../.." && pwd)
+cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
+tree=${VIRTAX_KERNEL_TREE:-$HOME/work/hostkernel}
+remote=/var/tmp/virtax-stand-in
+kept=/var/tmp/virtax-stand-in.record.json
+limit_seconds=2400
+over_the_limit=""
+given=()
+for argument in "$@"; do
+    case "$argument" in
+    --over-the-limit) over_the_limit=1 ;;
+    *) given+=("$argument") ;;
+    esac
+done
+set -- "${given[@]}"
+
+memory_mib=${VIRTAX_DEMO_MEMORY_MIB:-512}
+touch_mib=${VIRTAX_DEMO_TOUCH_MIB:-0}
+began=$(date +%s.%N)
+build_s=0
+copy_s=0
+host_preparation_s=0
+demonstration_s=0
+cleanup_s=0
+
+since() {
+    awk -v from="$1" -v to="$(date +%s.%N)" 'BEGIN { printf "%.1f", to - from }'
+}
+
+add() {
+    awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", a + b }'
+}
+
+timings() {
+    local status=$?
+    if [ $status -eq 0 ]; then
+        echo "virtax-demo: timings of $(basename "$0"): build ${build_s} s; preparation $(add "$copy_s" "$host_preparation_s") s (copying to the hosts ${copy_s} s, on the hosts ${host_preparation_s} s: module, storage server, stand-in, base imported); demonstration ${demonstration_s} s; cleaning up ${cleanup_s} s; in all $(since "$began") s"
+    fi
+}
+
+trap timings EXIT
+
+# Refuses module $1 if it has the module's test hooks (parameters "for tests:").
+refuse_test_hooks() {
+    local parameters
+    parameters=$(modinfo -F parm "$1")
+    if grep -q ':for tests:' <<<"$parameters"; then
+        echo "$1 has the module's test hooks: it is never shipped" >&2
+        exit 1
+    fi
+}
+
+prebuilt_module() {
+    local given=$VIRTAX_TRY_PREBUILT name
+    for name in virtax_host.ko guest-bzImage assets firmware.fd vmlinuz root.ext4 library; do
+        [ -e "$given/$name" ] || { echo "VIRTAX_TRY_PREBUILT: $given has no $name" >&2; exit 1; }
+    done
+    module=$given/virtax_host.ko
+    [ -n "${VIRTAX_TRY_MODULE_SHA256:-}" ] || { echo "VIRTAX_TRY_PREBUILT needs VIRTAX_TRY_MODULE_SHA256, the module's sha256 as the build that made it said it" >&2; exit 1; }
+    echo "$VIRTAX_TRY_MODULE_SHA256  $module" | sha256sum --check --quiet || { echo "the module in $given is not the one named by VIRTAX_TRY_MODULE_SHA256" >&2; exit 1; }
+    refuse_test_hooks "$module"
+    release=$(strings -a "$module" | sed -n 's/^vermagic=//p' | head -n 1 | cut -d' ' -f1)
+    [ -n "$release" ] || { echo "the module in $given names no kernel release" >&2; exit 1; }
+    mkdir -p "$cache"
+    cp "$given/vmlinuz" "$given/root.ext4" "$given/firmware.fd" "$cache/"
+    echo "virtax-demo: the host module, the guest and the firmware come from $given (module sha256 ${VIRTAX_TRY_MODULE_SHA256:0:16}, for $release); nothing of them is built"
+}
+
+# The host module the demonstration's host gets, which runs boxd's tree kernel: built as the rollout builds it for a
+# worker on that kernel (worker/try/tree-module: in the tree's own container, by the compiler that built the tree,
+# without the module's test hooks), and copied out at once, so that no later build can change what is shipped. The
+# module's gate is its own (worker/kernel/try/gate), on a distribution's kernel; the demonstration gates nothing. Run
+# in the repository with release set.
+demo_module() {
+    local built shipped_sha
+    built=$("$repository/worker/try/tree-module" "$tree/linux" "$cache/tree-module")
+    [ -f "$built" ] || { echo "no host module was built ($built)" >&2; exit 1; }
+    [ "$(modinfo -F vermagic "$built" | cut -d' ' -f1)" = "$release" ] || { echo "$built was not built for $release" >&2; exit 1; }
+    shipped_sha=$(sha256sum "$built" | cut -d' ' -f1)
+    module=$cache/shipped/$shipped_sha/virtax_host.ko
+    install -D -m 0644 "$built" "$module"
+    refuse_test_hooks "$module"
+    echo "virtax-demo: the host module for $release is sha256 $shipped_sha"
+}
+
+build() {
+    local started
+    started=$(date +%s.%N)
+    if [ -n "${VIRTAX_TRY_PREBUILT:-}" ]; then
+        prebuilt_module
+        cd "$repository"
+        cargo build --release --package virtax-vmm --package virtax-worker --package virtax-stand-in
+        build_s=$(since "$started")
+        return 0
+    fi
+    "$repository/worker/vmm/try/guest" "$cache" >/dev/null
+    cd "$repository"
+    export VIRTAX_KERNEL_HEADERS=$tree/linux
+    cargo build --release --package virtax-vmm --package virtax-worker --package virtax-stand-in
+    release=$(cat "$tree/linux/include/config/kernel.release")
+    demo_module
+    cd "$repository"
+    build_s=$(since "$started")
+}
+
+only_kept_layers() {
+    local remote=$1 entry node
+    for entry in "$remote"/* "$remote"/.[!.]*; do
+        [ -e "$entry" ] || continue
+        [ "$entry" = "$remote/run" ] && [ -d "$entry" ] || return 1
+    done
+    for node in "$remote"/run/* "$remote"/run/.[!.]*; do
+        [ -e "$node" ] || continue
+        [ -d "$node" ] || return 1
+        for entry in "$node"/* "$node"/.[!.]*; do
+            [ -e "$entry" ] || continue
+            [ "$entry" = "$node/local" ] && [ -d "$entry" ] || return 1
+        done
+    done
+}
+
+tree_sha256() {
+    (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1
+}
+
+prebuilt_still_same() {
+    local given=$VIRTAX_TRY_PREBUILT pair differs=""
+    for pair in "$module:virtax_host.ko" "$cache/vmlinuz:vmlinuz" "$cache/root.ext4:root.ext4" \
+        "$cache/guest-bzImage:guest-bzImage" "$cache/firmware.fd:firmware.fd"; do
+        if [ "$(sha256sum <"${pair%%:*}")" != "$(sha256sum <"$given/${pair#*:}")" ]; then
+            differs="$differs ${pair#*:}"
+        fi
+    done
+    [ "$(tree_sha256 "$cache/assets")" = "$(tree_sha256 "$given/assets")" ] || differs="$differs assets"
+    [ -z "$differs" ] || { echo "about to ship something else than $given holds:$differs; nothing is shipped" >&2; exit 1; }
+    echo "virtax-demo: what is shipped besides the three binaries is byte for byte what $given holds"
+}
+
+ship() {
+    local host=$1 started
+    started=$(date +%s.%N)
+    if [ -n "${VIRTAX_TRY_PREBUILT:-}" ]; then
+        prebuilt_still_same
+    fi
+    ssh "$host" "test \"\$(uname -r)\" = '$release' || { echo 'the host runs another kernel than $release' >&2; exit 1; }
+        $(declare -f only_kept_layers)
+        if grep -q '^virtax_host ' /proc/modules; then echo 'a demonstration is running there or was not cleaned up' >&2; exit 1; fi
+        if [ -e $remote ] && ! only_kept_layers $remote; then echo 'a demonstration is running there or was not cleaned up' >&2; exit 1; fi
+        [ -e $remote ] && echo 'kept local layers from before stay in $remote/run' >&2
+        mkdir -p $remote/bin"
+    scp -q target/release/virtax-vmm target/release/virtax-worker target/release/virtax-stand-in \
+        "$module" "$cache/vmlinuz" "$host:$remote/bin/"
+    tar -C "$cache" -cSzf - root.ext4 | ssh "$host" "tar -C $remote/bin -xSzf -"
+    copy_s=$(add "$copy_s" "$(since "$started")")
+}
+
+on() {
+    local host=$1 steps=$2
+    shift 2
+    local bounded="timeout --signal=INT $limit_seconds"
+    [ -n "$over_the_limit" ] && bounded=""
+    {
+        echo "over_the_limit=$over_the_limit memory_mib=$memory_mib touch_mib=$touch_mib"
+        cat "$demo/on-host"
+        declare -f "$steps" ${helpers:-}
+        printf '%q ' "$steps" "$@"
+        echo
+    } | ssh "$host" "sudo flock -w 3600 /run/lock/virtax-host.lock $bounded bash -s" | while IFS= read -r line; do
+        case "$line" in
+        "virtax-demo-time: "*)
+            read -r _ preparation demonstration cleanup <<<"$line"
+            host_preparation_s=$(add "$host_preparation_s" "${preparation#*=}")
+            demonstration_s=$(add "$demonstration_s" "${demonstration#*=}")
+            cleanup_s=$(add "$cleanup_s" "${cleanup#*=}")
+            ;;
+        *) echo "$line" ;;
+        esac
+    done
+}
+
+carry_record() {
+    local from=$1 to=$2
+    ssh "$from" "sudo cat $kept && sudo rm -f $kept" >"$cache/record.json"
+    ssh "$to" "mkdir -p $remote && cat >$remote/record.json" <"$cache/record.json"
+    rm -f "$cache/record.json"
+}

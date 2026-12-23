@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package virtax.worker;
+
+service Reach {
+  rpc Console(stream ConsoleRequest) returns (stream Chunk);
+  rpc Call(stream CallRequest) returns (stream Chunk);
+  rpc Progress(ProgressRequest) returns (stream MoveProgress);
+  // Whether this worker runs a machine: asked by a control node before it
+  // brings back a machine moved here.
+  rpc Runs(RunsRequest) returns (RunsAnswer);
+}
+
+message Chunk {
+  bytes bytes = 1;
+}
+
+message ConsoleStart {
+  string machine = 1;
+}
+
+message ConsoleRequest {
+  oneof request {
+    ConsoleStart start = 1;
+    Chunk chunk = 2;
+  }
+}
+
+message CallStart {
+  string machine = 1;
+  string method = 2;
+}
+
+message CallRequest {
+  oneof request {
+    CallStart start = 1;
+    Chunk chunk = 2;
+  }
+}
+
+message ProgressRequest {
+  string machine = 1;
+}
+
+// How a move is going.
+message MoveProgress {
+  enum Step {
+    STEP_PREPARING = 0;
+    STEP_COPYING_MEMORY = 1;
+    STEP_SWITCHING_OVER = 2;
+    STEP_DONE = 3;
+    STEP_FAILED = 4;
+  }
+  string machine = 1;
+  string from = 2;
+  string to = 3;
+  Step step = 4;
+  // Which round of its memory has just been sent, from 0.
+  optional uint32 round = 5;
+  // Bytes of memory still to send.
+  optional uint64 remaining = 6;
+  // Milliseconds the machine was held still for the switch, once it has been.
+  optional uint64 held_still = 7;
+  // In plain words, why it failed: the words the cluster's events give.
+  optional string why = 8;
+}
+
+message NotMoving {
+  string machine = 1;
+}
+
+message RunsRequest {
+  string machine = 1;
+  // The position of the asker's view of the cluster: a promise this worker
+  // makes holds from there, or from its own view if that is further. Absent
+  // from an asker that does not say: from this worker's own view.
+  optional uint64 at = 2;
+  // The asker brings the machine back on any answer but that it runs (a
+  // back given on the caller's word): a worker that cannot tell, because a
+  // vmm found paused after it started again holds the machine and it has not
+  // resumed it since, promises too and answers false. Absent or false: such
+  // a worker answers absent, as before.
+  bool keep = 3;
+}
+
+message RunsAnswer {
+  // Whether the machine runs here: false when it surely does not, absent when
+  // this worker cannot tell.
+  optional bool runs = 1;
+  // The position of the view the answer came from.
+  optional uint64 view = 2;
+}

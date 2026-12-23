@@ -1,0 +1,51 @@
+[package]
+name = "virtax-init"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "virtax_init"
+crate-type = ["cdylib"]
+
+[[bin]]
+name = "virtax-init"
+path = "src/root.rs"
+
+[features]
+guest = []
+
+[dependencies]
+bytes.workspace = true
+http-body.workspace = true
+hyper-util.workspace = true
+libc.workspace = true
+thiserror.workspace = true
+libloading.workspace = true
+nix = { workspace = true, features = ["dir", "mount", "net", "signal", "term", "process", "user"] }
+prost.workspace = true
+prost-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+signal-hook.workspace = true
+tokio = { workspace = true, features = ["sync", "io-util", "signal"] }
+tokio-stream.workspace = true
+tonic.workspace = true
+tower.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+virtax-guest-program.workspace = true
+virtax-init-proto.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+virtax-machine.workspace = true
+virtax-program = { workspace = true, features = ["testing"] }
+virtax-vmm.workspace = true
+
+[lints]
+workspace = true
