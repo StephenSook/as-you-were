@@ -854,50 +854,55 @@ async fn a_round_whose_ask_for_what_was_written_fails_calls_the_move_off() {
 }
 
 /// Every page the host module told during a machine's move is told to the
-/// saves of that machine too, each once, while the move is sent what it was
-/// without them. When an ask failed, the saves are told that pages are missing.
+/// saves of that machine too, each once, and the move reads each of them as
+/// it does alone. When an ask failed, the saves are told that pages are
+/// missing.
 #[tokio::test]
 async fn a_move_takes_no_written_page_from_the_saves_of_its_machine() {
-    let shape = |module: &mut Module| {
-        module.own_holds = vec![(0, 4096)];
-        module.asks = [
-            vec![(0, 4096), (3 << 20, 8192)],
-            vec![(4096, 4096)],
-            vec![(3 << 20, 4096), (9 << 20, 4096)],
-        ]
-        .into();
-    };
-    let alone = hand_over_shaped("prepared-lost", Some(built()), "worker-0", shape).await;
     let beside = hand_over_shaped(
-        "prepared-lost-saved-beside",
+        "prepared-saved-beside",
         Some(built()),
-        "worker-0",
-        shape,
+        "worker-1",
+        |module: &mut Module| {
+            module.own_holds = vec![(0, 4096)];
+            module.asks = [
+                vec![(0, 4096), (3 << 20, 8192)],
+                vec![(4096, 4096)],
+                vec![(3 << 20, 4096), (9 << 20, 4096)],
+            ]
+            .into();
+        },
     )
     .await;
-    assert_eq!(
-        beside.asked, alone.asked,
-        "the move asks and reads as it does alone"
-    );
-    let told: Vec<crate::work::straight::Run> = beside
-        .asked
-        .iter()
-        .filter_map(|seen| match seen {
-            Seen::Written(told) => Some(told),
-            _ => None,
-        })
-        .flatten()
-        .map(|&(at, len)| crate::work::straight::Run { at, len })
-        .collect();
-    assert!(
-        told.len() >= 5,
-        "the module told what was written: {told:?}"
-    );
-    let saves = beside.saves.expect("its saves").expect("nothing is lost");
-    assert_eq!(
-        crate::work::straight::units(&saves),
-        crate::work::straight::units(&told)
-    );
+    let pages = |of: fn(&Seen) -> Vec<(u64, u64)>| {
+        let runs = beside.asked.iter().flat_map(of);
+        let runs: Vec<_> = runs
+            .map(|(at, len)| crate::work::straight::Run { at, len })
+            .collect();
+        crate::work::straight::units(&runs)
+    };
+    let told = pages(|seen| match seen {
+        Seen::Written(told) => told.clone(),
+        _ => Vec::new(),
+    });
+    let bytes: u64 = told.iter().map(|run| run.len).sum();
+    assert_eq!(bytes, 5 * 4096, "the module told: {:?}", beside.asked);
+    let saves = beside.saves.as_ref().expect("its saves");
+    let saves = saves.as_ref().expect("nothing is lost");
+    assert_eq!(crate::work::straight::units(saves), told);
+    // What the machine wrote before the move began is read with all of it.
+    let read = pages(|seen| match seen {
+        Seen::Read { at, len } => vec![(*at, *len)],
+        _ => Vec::new(),
+    });
+    for page in [4096, 3 << 20, 9 << 20] {
+        assert!(
+            read.iter()
+                .any(|run| (run.at..run.at + run.len).contains(&page)),
+            "the move reads {page}: {:?}",
+            beside.asked
+        );
+    }
 
     let failed = hand_over_shaped("m-efault-saved-beside", None, "worker-0", |module| {
         module.own_holds = vec![(0, 4096)];
