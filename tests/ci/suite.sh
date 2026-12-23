@@ -114,8 +114,10 @@ log=$(mktemp)
 # A test of virtax that cannot run on a machine writes a line "SKIPPED <test>: why" here and says ok.
 skipped=$(mktemp)
 export VIRTAX_CHECK_SKIPPED=$skipped
+# A failure does not end the part at once: the crates after it are tested too, so one run shows all.
+broke=0 failed=()
 ran() { # ran <command...>: runs it, keeps what it said
-  "$@" 2>&1 | tee -a "$log" || stop "suite $part: tests failed"
+  "$@" 2>&1 | tee -a "$log" || broke=1
 }
 
 programs_of() { # programs_of <package>: "--bin|--test|--example name" for each of its test programs
@@ -142,7 +144,7 @@ run_half() { # run_half <package> <1|2> <cargo test words for one target>: half 
   names=$(every "$n" 2 "$all")
   echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
   # shellcheck disable=SC2086 # one word a test
-  if [ -n "$names" ]; then ran cargo test --locked --package "$name" "$@" -- --exact $names; fi
+  if [ -n "$names" ]; then ran cargo test --locked --no-fail-fast --package "$name" "$@" -- --exact $names; fi
 }
 
 run_programs() { # run_programs <package> <lines of programs_of>
@@ -150,7 +152,7 @@ run_programs() { # run_programs <package> <lines of programs_of>
   [ -n "$2" ] || return 0
   # shellcheck disable=SC2086 # two words a program
   read -r -d '' -a words <<< "$2" || true
-  ran cargo test --locked --package "$1" "${words[@]}"
+  ran cargo test --locked --no-fail-fast --package "$1" "${words[@]}"
 }
 
 programs() { # programs <cargo test words...>: the test programs that these words build
@@ -202,7 +204,7 @@ kvm_rows() { # kvm_rows <package>
       { n = split($0, parts, "::"); if (parts[n] in is) print }')
   [ -n "$names" ] || stop "suite $part: no test of $package for /dev/kvm was found"
   # shellcheck disable=SC2086 # one word a test
-  ran cargo test --locked --package "$package" --lib -- --ignored --exact $names
+  ran cargo test --locked --no-fail-fast --package "$package" --lib -- --ignored --exact $names
 }
 
 # Each listed test that this run was to run with root or /dev/kvm says ok.
@@ -236,17 +238,17 @@ has_its_tests() { # has_its_tests <package> <what ran> <count before>
 not_run=0 tests=0
 for line in "${selected[@]}"; do
   read -r name what <<< "$line"
-  before=$(counted)
+  before=$(counted) broke=0
   case $what in
     all)
       # Built first, as virtax's own check does: a test may load a library that cargo test does not make.
       ran cargo build --locked --package "$name"
-      ran cargo test --locked --package "$name"
+      ran cargo test --locked --no-fail-fast --package "$name"
       ;;
     lib*)
       run_half "$name" "${what#lib}" --lib
       # The examples in the cluster's documentation run here, storage's with its other programs.
-      if [ "$what" = lib1 ] && [ "$name" = virtax-cluster ]; then ran cargo test --locked --package "$name" --doc; fi
+      if [ "$what" = lib1 ] && [ "$name" = virtax-cluster ]; then ran cargo test --locked --no-fail-fast --package "$name" --doc; fi
       ;;
     third*)
       found=$(programs_of "$name")
@@ -263,9 +265,13 @@ for line in "${selected[@]}"; do
     others)
       found=$(programs_of "$name")
       run_programs "$name" "$(grep -vxF -- "--test $large" <<< "$found" || true)"
-      ran cargo test --locked --package "$name" --doc
+      ran cargo test --locked --no-fail-fast --package "$name" --doc
       ;;
   esac
+  if [ "$broke" = 1 ]; then
+    failed+=("$name")
+    continue
+  fi
   has_its_tests "$name" "$what" "$before"
   # What the usual run of this part holds, run or ignored: over all parts the sum is every test there is.
   echo "suite $part: $(($(counted) - before)) tests of $name in this part"
@@ -285,13 +291,15 @@ for line in "${selected[@]}"; do
   fi
   if [ "$root" -gt 0 ]; then
     root_rows "$name"
-    seen_ok "$name" root
+    if [ "$broke" = 0 ]; then seen_ok "$name" root; fi
   fi
   if [ "$kvm" -gt 0 ]; then
     kvm_rows "$name"
     seen_ok "$name" kvm
   fi
+  if [ "$broke" = 1 ]; then failed+=("$name"); fi
 done
+[ ${#failed[@]} = 0 ] || stop "suite $part: tests failed in ${failed[*]}"
 
 passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
 # A test that skipped itself said ok and checked nothing: it is named here, and it is a failure unless

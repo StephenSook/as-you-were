@@ -510,6 +510,14 @@ suite_group() {
     > "$repo/virtax/newplace/tests/loads.rs"
   want 0 'tests of planted-new in this part' 'suite: a library that a test loads is built before' bash "$suite" part rest-2 "$repo"
 
+  suite_base two
+  suite_crate second planted-two $'#[test]\nfn broken() { panic!("planted"); }\n'
+  sed -i 's/"newplace"]/"newplace", "second"]/' "$repo/virtax/Cargo.toml"
+  (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
+  printf '#[test]\nfn broken_too() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
+  want 1 'tests failed in planted-new planted-two' 'suite: a failure does not hide the crates after it' \
+    bash "$suite" part rest-2 "$repo"
+
   suite_base elsewhere
   printf '#[test]\nfn broken() { panic!("planted"); }\n' >> "$repo/virtax/newplace/src/lib.rs"
   want 1 'planted' 'suite: a changed crate in no known place is still tested' bash "$suite" part rest-2 "$repo"
@@ -721,7 +729,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=21
+    planned=22
     suite_group
     ;;
   tools)
