@@ -27,6 +27,29 @@ service Nodes {
   // heard it since it began to lead: asked by a control node that does not
   // lead, to answer with. Never agreed.
   rpc Seen(SeenRequest) returns (SeenAnswer);
+  // Served by the keeper on the storage network, with the same node proof.
+  rpc Card(CardRequest) returns (CardAnswer);
+}
+
+message CardRequest {
+  enum Action {
+    UNKNOWN = 0;
+    PREPARE = 1;
+    ATTACH = 2;
+    CLOSE = 3;
+  }
+  Action action = 1;
+  uint64 machine = 2;
+  uint64 generation = 3;
+  uint64 writer = 4;
+  uint64 boot = 5;
+  bytes ticket = 6;
+  bytes endpoint = 7;
+}
+
+message CardAnswer {
+  bytes ticket = 1;
+  bytes endpoint = 2;
 }
 
 message SeenRequest {}
