@@ -1033,6 +1033,7 @@ impl Engine {
                 self.shared.writer()?,
             )?
             .ok_or(EngineError::Stopped)?;
+            self.write_through_if_kept(&store);
             for (ordinal, place) in &following.log {
                 store.set_place(*ordinal, place.clone());
             }
@@ -1059,6 +1060,7 @@ impl Engine {
         if until_resumed {
             layer.hold_released();
         }
+        self.keeps_answers_of(&layer)?;
         self.remember(&layer);
         // Told as a push would tell it, so that what this worker tells of the
         // layer is where it is, not where it was when it last wrote it.

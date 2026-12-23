@@ -33,20 +33,24 @@
  * counts no layer is of one on its way in or out, and says nothing. Where one
  * page takes another's place in a layer, both have the note for a moment, and
  * either is right: whoever wrote the new bytes is not told yet that they are
- * there.
+ * there. A page that only a merged layer has any more gets that one's note:
+ * `private` first, with VIRTAX_KEEP_RENAMED, then the note, then `private`
+ * without it.
  */
 #define VIRTAX_KEEP_MAGIC 0x3150454b58545256ULL /* "VRTXKEP1" */
-#define VIRTAX_KEEP_VERSION 3
+#define VIRTAX_KEEP_VERSION 4
 /* The region starts and ends on the borders of the kernel's memory sections. */
 #define VIRTAX_KEEP_BORDER (128ULL << 20)
 
 #define VIRTAX_KEEP_INDEX_BITS 40
 #define VIRTAX_KEEP_NOTE(layer, index) ((u64)(layer) << VIRTAX_KEEP_INDEX_BITS | (index))
+/* In `private` alone, beside the note that the page is about to have: until that is written, the old one counts. */
+#define VIRTAX_KEEP_RENAMED (1ULL << 63)
 
 struct virtax_keep_head {
 	u64 magic;
 	u32 version;
-	/* crc32c of the head with this field and `used` 0. */
+	/* crc32c of the head with this field, `used` and `settled` 0. */
 	u32 check;
 	/* The region's physical address and its bytes. */
 	u64 start;
@@ -81,11 +85,18 @@ struct virtax_keep_head {
 	 * VIRTAX_KEEP_NOTES_ALONE while a kernel that started after a crash finds
 	 * them again: from before it makes its own struct pages over those of the
 	 * one that crashed until its own say which page has a layer. Before that
-	 * it takes out each note that says nothing and writes into the tables
-	 * which layers lost a page. So where it stops, too, the notes alone say
-	 * all, and the next kernel finds the same.
+	 * it writes into the tables which layers lost a page, and takes out each
+	 * note that says nothing; that of a lost page stays, since it may be all
+	 * that says whose it was. So where it stops, too, the notes alone say all,
+	 * and the next kernel finds the same.
 	 */
 	u32 used;
+	/*
+	 * crc32c of the notes as they are while they count alone: nothing else
+	 * would tell a note that was lost since then from an idle page.
+	 */
+	u32 settled;
+	u32 unused;
 };
 
 #define VIRTAX_KEEP_NOTES_ALONE 2
@@ -215,6 +226,7 @@ void virtax_keep_exit(void);
 struct page *virtax_keep_new(void);
 void virtax_keep_place(struct page *page, u32 layer, u64 index);
 void virtax_keep_unplace(struct page *page);
+u32 virtax_keep_own(struct page *page, u32 layer, u64 index);
 void virtax_keep_let_go(struct page *page);
 void *virtax_keep_room(u64 *size);
 void virtax_keep_tables_begin(void *at);

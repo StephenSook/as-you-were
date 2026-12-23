@@ -22,6 +22,7 @@ use super::*;
 
 pub(super) const NAME: &str = "round";
 const BLOCK: u64 = 4096;
+const GIB: u64 = 1 << 30;
 const READ: u32 = 0;
 pub(super) const WRITE: u32 = 1;
 const FLUSH: u32 = 4;
@@ -496,7 +497,7 @@ impl Cluster {
         let path = root.join("cluster");
         let mut cluster = Self {
             path,
-            size: 1 << 30,
+            size: GIB,
             chain: vec![format!("{NAME}-live")],
             places: Vec::new(),
             open: "worker-test".to_owned(),
@@ -709,6 +710,43 @@ pub(super) async fn attach(server: &Server) -> Result<(), (bool, String)> {
     ))
 }
 
+fn empty_pool(root: &Path) {
+    let pool = File::options().write(true).open(root.join("pool")).unwrap();
+    pool.set_len(0).unwrap();
+    pool.set_len(POOL).unwrap();
+    pool.sync_all().unwrap();
+}
+
+/// Zeroes the last `blocks` that are written of the newest log in `layers`.
+fn cut_log(layers: &Path, blocks: usize) {
+    let mut logs = Vec::new();
+    for layer in fs::read_dir(layers).unwrap() {
+        for file in layer.unwrap().path().read_dir().into_iter().flatten() {
+            let path = file.unwrap().path();
+            let ordinal = path.file_name().unwrap().to_str().unwrap().parse::<u64>();
+            logs.extend(ordinal.ok().map(|ordinal| (ordinal, path)));
+        }
+    }
+    logs.sort();
+    // The newest file can be one that was made ahead and holds nothing yet.
+    let (path, end) = logs
+        .into_iter()
+        .rev()
+        .find_map(|(_, path)| {
+            let log = fs::read(&path).unwrap();
+            let last = log.iter().rposition(|byte| *byte != 0)?;
+            Some((path, last / BLOCK as usize + 1))
+        })
+        .expect("a log");
+    assert!(end > blocks + 1);
+    let from = (end - blocks) as u64 * BLOCK;
+    let file = File::options().write(true).open(&path).unwrap();
+    std::os::unix::fs::FileExt::write_all_at(&file, &vec![0; blocks * BLOCK as usize], from)
+        .unwrap();
+    file.sync_all().unwrap();
+    println!("CUT {} at {from}", path.display());
+}
+
 /// Says that a crash is coming, and waits until all that was said is out: a
 /// panic takes what the console still holds with it.
 fn announce(what: &str) {
@@ -728,15 +766,41 @@ fn crash() -> ! {
     panic!("this Linux did not crash");
 }
 
+/// What the storage server warns of, for whoever reads why a round went wrong.
+struct Warnings;
+
+impl tracing::Subscriber for Warnings {
+    fn enabled(&self, about: &tracing::Metadata<'_>) -> bool {
+        *about.level() <= tracing::Level::WARN
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut said = String::new();
+        event.record(
+            &mut |field: &tracing::field::Field, value: &dyn std::fmt::Debug| {
+                said += &format!(" {field}={value:?}");
+            },
+        );
+        println!("WARNED{said}");
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "run by disk.sh on a fresh scratch drive"]
 async fn disk_round() {
+    tracing::subscriber::set_global_default(Warnings).unwrap();
     // Without a folder that outlives this Linux, one for this life alone.
     let own = tempfile::tempdir().unwrap();
     let root = std::env::var_os("ROUND_ROOT").map_or(own.path().to_owned(), PathBuf::from);
     let kept = std::env::var_os("VIRTAX_KEEP_STORAGE").map(PathBuf::from);
     let kept = kept.map(|root| virtax_storage::kept_disk(&root, NAME).join("inflight"));
-    let crashed = crashed(&root).filter(|_| kept.is_some());
+    let mut crashed = crashed(&root).filter(|_| kept.is_some());
     let mut server = None;
     let mut worker: Option<AtWork> = None;
     let mut machine: Option<Machine> = None;
@@ -753,6 +817,16 @@ async fn disk_round() {
                     break;
                 }
             },
+            "short-log" => {
+                cut_log(&root.join("local/layers"), 16);
+                empty_pool(&root);
+            }
+            "no-log" => {
+                fs::rename(root.join("local/layers"), root.join("layers")).unwrap();
+                empty_pool(&root);
+            }
+            // The Linux before this one did not crash: its power was cut.
+            "power" => crashed = None,
             "short-pool" => {
                 let pool = File::options().write(true).open(root.join("pool")).unwrap();
                 pool.set_len(POOL / 2).unwrap();
@@ -896,11 +970,26 @@ async fn disk_round() {
                 server.take().unwrap().stop().await;
                 fs::rename(&local, root.join("synced")).unwrap();
                 fs::rename(&copy, &local).unwrap();
-                let pool = File::options().write(true).open(root.join("pool")).unwrap();
-                pool.set_len(0).unwrap();
-                pool.set_len(POOL).unwrap();
-                pool.sync_all().unwrap();
+                empty_pool(&root);
                 File::open(&root).unwrap().sync_all().unwrap();
+            }
+            // Numbered writes, each flushed, until the power is cut.
+            "pace" => {
+                let pause = Duration::from_micros(number());
+                let machine = machine.as_ref().unwrap();
+                println!("PACED");
+                let mut said = Instant::now();
+                for block in 0..GIB / BLOCK {
+                    machine.one(WRITE, block, 1);
+                    machine.one(FLUSH, 0, 0);
+                    if said.elapsed() > Duration::from_millis(50) {
+                        // The end of a line can be missing after a cut.
+                        println!("CONFIRMED {}.", block + 1);
+                        said = Instant::now();
+                    }
+                    std::thread::sleep(pause);
+                }
+                panic!("the disk is full, and the power is still on");
             }
             "latency" => latency(machine.as_ref().unwrap(), number()),
             "panic" => {
@@ -909,6 +998,7 @@ async fn disk_round() {
             }
             other => panic!("no step {other}"),
         }
+        println!("DID {step}");
     }
     drop(machine);
     println!("LIFE ended");
@@ -933,11 +1023,10 @@ fn latency(machine: &Machine, count: u64) {
     let mut times: Vec<u128> = (0..count)
         .map(|block| machine.one(WRITE, block, 1).0.as_nanos())
         .collect();
-    let slowest = (0..times.len()).max_by_key(|at| times[*at]).unwrap();
-    println!(
-        "slowest block {slowest}, opening write {} ns, memory {:?}",
-        times[0], machine.file
-    );
+    if let Some(raw) = std::env::var_os("ROUND_TIMES") {
+        let lines: String = times.iter().map(|time| format!("{time}\n")).collect();
+        fs::write(raw, lines).unwrap();
+    }
     times.sort_unstable();
     println!(
         "WRITE_NS n={count} median={} p99={} worst={}",

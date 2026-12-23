@@ -1,11 +1,11 @@
 --- a/virtax/worker/storage/src/lib.rs
 +++ b/virtax/worker/storage/src/lib.rs
-@@ -366,7 +366,7 @@
-     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
-     let known = known.map_err(Error::Keep)?;
+@@ -429,7 +429,7 @@
      let pools = match (&keep, &known) {
--        (Some(keep), Some(known)) => pools::open_kept(&config.pools, known, keep.raised())?,
-+        (Some(_), Some(known)) => pools::open_kept(&config.pools, known, false)?,
+         (Some(keep), Some(known)) => {
+             let opened = before.and_then(|ready| ready.pools_of(known));
+-            pools::open_kept(&config.pools, known, keep.raised(), opened)?
++            pools::open_kept(&config.pools, known, keep.raised() && false, opened)?
+         }
          _ => pools::open(&config.pools)?,
      };
-     tokio::spawn(sizes(pools.clone(), known, link.clone(), stop.clone()));

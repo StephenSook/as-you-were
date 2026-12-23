@@ -1,4 +1,6 @@
-This needs an x86-64 Linux computer with KVM and enough memory. boxd, by the makers of virtax, rents one by the hour:
+What works here all the same: ./try check counts the recorded rounds again from their raw files.
+
+To crash a server, this needs an x86-64 Linux computer with KVM and enough memory. boxd, by the makers of virtax, rents one by the hour:
 
   boxd machine new as-you-were --vcpu 8 --delete-after 5h --auto-suspend-timeout 0
   boxd machine connect as-you-were

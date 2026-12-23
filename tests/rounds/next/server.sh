@@ -17,17 +17,10 @@ settings() {
 [Service]
 ExecStartPre=/bin/sh -c '[ -e /proc/vmcore ] || exec $here/raise-state arm'
 UNIT
-  # The network of machines and ports changes while the server runs, and what is kept of it has to follow.
-  unit raise-take.service << UNIT
-[Unit]
-Description=What the second Linux has to know of the network
-After=virtax-worker.service virtax-ingress.service
-ConditionKernelCommandLine=!elfcorehdr
-[Service]
-ExecStart=/bin/sh -c 'mkdir -p /keep/raise; while sleep 2; do $here/raise-net take /keep/raise/net.json; done'
-[Install]
-WantedBy=multi-user.target
-UNIT
+  # The network of machines and ports changes while the server runs. This program keeps the list of it, and the one that
+  # puts it back after a crash has to be of the same build.
+  install -D -m 755 "$here/raise-net" /usr/lib/raise/raise-net
+  unit raise-net.service < "$here/tree/raise/net/raise-net.service"
   # It is loaded anew at each start: what it needs to know of this Linux is another one then.
   unit raise-arm.service << UNIT
 [Unit]
@@ -43,14 +36,14 @@ ExecStart=$here/raise arm --image $here/second.img
 WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
-  systemctl enable --quiet raise-take.service raise-arm.service
+  systemctl enable --quiet raise-net.service raise-arm.service
 }
 
 image() {
   local work driver drivers=()
   work=$(mktemp -d)
   # virtax's cards and rules have to be there: the network's part is made of what is in use.
-  bash "$here/net-image.sh" --program "$here/raise-net" --out "$work/net"
+  bash "$here/tree/raise/net/image.sh" --program /usr/lib/raise/raise-net --out "$work/net"
   "$here/raise-next" image "$work/next" > "$work/drivers"
   while read -r driver; do drivers+=(--driver "$driver"); done < "$work/drivers"
   bash "$here/tree/raise/image/build.sh" --first "$here/raise-first" --out "$here/second.img" "${drivers[@]}" \

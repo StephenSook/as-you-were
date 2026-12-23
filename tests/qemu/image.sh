@@ -38,10 +38,16 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
 umask 022
 
-say() { printf 'image: %s\n' "$*" >&2; }
+say() { printf 'image: %s\n' "$*" >&2 || true; }
 # shellcheck source=/dev/null
 . "$here/common.sh"
 cache=$(whole "$cache")
+
+web='' making=''
+reap() { [ -z "$web" ] || kill "$web" 2> /dev/null || true; }
+trap reap EXIT
+# What fails is kept to look at. What somebody stopped is not.
+trap 'reap; [ -z "$making" ] || rm -r -- "$making"; exit 130' INT TERM
 
 same() { # same <file> <sha256> <name>
   [ "$(sha256sum < "$1" | cut -d' ' -f1)" = "$2" ] || die "$3 has another hash than it has to have: look at it, delete it, start again ($1)"
@@ -138,7 +144,11 @@ RECIPE
 }
 
 script() { recipe | sed "s/@PACKAGES_OF@/$packages_of/g; s/@KERNEL@/$kernel/g"; }
-finished() { echo "$cache/base-$(printf '%s %s' "$ubuntu_sha" "$(script)" | sha256sum | cut -c1-12).qcow2"; }
+finished() {
+  local id
+  id=$(printf '%s %s' "$ubuntu_sha" "$(script)" | sha256sum | cut -c1-12)
+  echo "$cache/base-$id.qcow2"
+}
 
 there() { # by their exact names: what an older version of this file left behind is of no use
   local out
@@ -148,13 +158,14 @@ there() { # by their exact names: what an older version of this file left behind
 }
 
 base() {
-  local out work web port log
+  local out work port log
   out=$(finished)
   if [ ! -f "$out" ]; then
     need qemu-system-x86_64 qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need curl curl
     may_kvm
     fetch "$ubuntu" "$ubuntu_sha" "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img"
     work=$(mktemp -d "$cache/making.XXXXXX")
+    making=$work
     mkdir "$work/seed"
     script > "$work/seed/user-data"
     printf 'instance-id: ayw-image\n' > "$work/seed/meta-data"
@@ -163,10 +174,12 @@ base() {
     serve "$work/seed" "$work/web.txt" || die "the folder for the new server is not handed out, see $work/web.txt"
     # 10.0.2.2 is this computer's own loopback as the new server sees it, so nothing is open to a network.
     say "making the disk, a few minutes (log: $work/console.txt)"
-    timeout 1200 qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
+    # In the foreground: else it has a process group of its own, and Ctrl+C does not reach it.
+    timeout --foreground 1200 qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
       -serial "file:$work/console.txt" -smbios "type=1,serial=ds=nocloud;s=http://10.0.2.2:$port/" \
       -drive "file=$work/disk.qcow2,if=virtio,discard=unmap" -nic user,model=virtio-net-pci || true
     kill "$web"
+    web=''
     log=$(tr -d '\r' < "$work/console.txt" | grep -aoE 'AYW-IMAGE-OK [0-9a-f]{64}' || true)
     [ -n "$log" ] || die "the disk was not finished, see $work/console.txt"
     [ "${log#* }" = "$packages_sha" ] || die "the packages on the disk are ${log#* }, this file wants $packages_sha"
@@ -270,6 +283,18 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   echo "$to"
 }
 
+complete() { # complete <folder>: is each file there that the manifest of our build names, as it names it?
+  python3 -I - "$1" << 'PY'
+import hashlib, json, pathlib, sys
+at = pathlib.Path(sys.argv[1])
+files = json.loads((at / "manifest.json").read_text())["files"]
+for name, wanted in files.items():
+    if not (at / name).is_file() or hashlib.sha256((at / name).read_bytes()).hexdigest() != wanted["sha256"]:
+        sys.exit(f"image: {name} is not there, or not as the manifest has it")
+sys.exit(not files)
+PY
+}
+
 ours() { # our build, as release.sh made it
   local list=$here/release.txt from='' sum='' name='' to work now
   [ -f "$list" ] || die 'no release of our build yet: make one with release.sh, or name a folder with your own'
@@ -282,7 +307,8 @@ ours() { # our build, as release.sh made it
   if [ ! -d "$to" ]; then
     fetch "$from/$name" "$sum" "$cache/$name"
     work=$(mktemp -d "$cache/making.XXXXXX")
-    tar -xJf "$cache/$name" -C "$work" --no-same-owner
+    tar -xJf "$cache/$name" -C "$work" --no-same-owner || die "$name could not be unpacked, see $work"
+    complete "$work" || die "$name is not whole, see $work"
     (cd "$work" && find . -type f -exec sha256sum -- {} + > "$cache/ours-${sum:0:12}.sha256")
     mv "$work" "$to"
   fi
@@ -315,9 +341,13 @@ module() { # module <folder>
 }
 
 virtax() {
+  local folder
   case $1 in
     release) release ;;
-    ours) own "$(ours)" ;;
+    ours)
+      folder=$(ours) # by itself: as a word of own it could fail, and own would go on with no folder
+      own "$folder"
+      ;;
     *) [ -d "$1" ] || die "$1 is not a folder"; own "$1" ;;
   esac
 }

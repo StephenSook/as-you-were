@@ -1,0 +1,38 @@
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-7.0.0-56-generic root=UUID=49f4dbbd-3903-43fd-a853-f3182dc12f52 ro console=tty1 console=ttyS0
+Ubuntu 24.04.5 LTS ayw89-2 ttyS0
+
+ayw89-2 login:                                                    [ 3516.851567] systemd[1]: segfault at 7935153fffb8 ip 0000773f03529edf sp 00007ffc2efc6738 error 44 in libc.so.6[129edf,773f03428000+188000] likely on CPU 0 (core 0, socket 0)
+[ 3516.852392] Code: ff ff ff ff eb be 0f 1f 44 00 00 f3 0f 1e fa 80 3d 75 11 0e 00 00 41 89 ca 74 10 b8 e8 00 00 00 0f 05 48 3d 00 f0 ff ff 77 51 <c3> 55 48 89 e5 48 83 ec 20 89 55 f8 48 89 75 f0 89 7d fc 89 4d ec
+[ 3516.852546] systemd[1]: segfault at 7935153fffb0 ip 00006128d270ffdf sp 00007ffc2efc59c0 error 46 in systemd[ffdf,6128d2706000+b000] likely on CPU 0 (core 0, socket 0)
+[ 3516.855609] Code: f5 41 54 41 89 fc 53 48 8d 9d 30 ff ff ff 48 89 df 48 81 ec 48 01 00 00 64 48 8b 04 25 28 00 00 00 48 89 45 c8 31 c0 f3 48 ab <e8> 8c 7b ff ff 83 f8 01 0f 85 5a 02 00 00 80 3d 7c 92 00 00 00 0f
+[ 3516.931520] systemd[1]: segfault at 7935153fffb8 ip 0000773f03527103 sp 00007ffc2efc4c08 error 44 in libc.so.6[127103,773f03428000+188000] likely on CPU 0 (core 0, socket 0)
+[ 3516.934128] Code: 0d 00 f7 d8 64 89 01 48 83 c8 ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa b8 a2 00 00 00 0f 05 48 3d 01 f0 ff ff 73 01 <c3> 48 8b 0d ed bc 0d 00 f7 d8 64 89 01 48 83 c8 ff c3 66 2e 0f 1f
+[ 3516.944074] coredump: 1013(apport): RLIMIT_CORE is set to 1, aborting core
+[ 3516.944170] Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000008b
+[ 3516.947498] CPU: 0 UID: 0 PID: 1 Comm: systemd Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[ 3516.949039] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[ 3516.950528] Call Trace:
+[ 3516.950946]  <TASK>
+[ 3516.951411]  dump_stack_lvl+0x27/0xa0
+[ 3516.953177]  dump_stack+0x10/0x20
+[ 3516.953716]  vpanic+0x38c/0x450
+[ 3516.957690]  panic+0x5f/0x60
+[ 3516.959335]  ? acct_update_integrals+0x60/0xa0
+[ 3516.965348]  do_exit+0x495/0x4c0
+[ 3516.967218]  do_group_exit+0x34/0x90
+[ 3516.967732]  get_signal+0x8a4/0x8b0
+[ 3516.969360]  arch_do_signal_or_restart+0x38/0x110
+[ 3516.970735]  irqentry_exit+0x23a/0x640
+[ 3516.972019]  exc_page_fault+0x92/0x1c0
+[ 3516.972552]  asm_exc_page_fault+0x27/0x30
+[ 3516.974371] RIP: 0033:0x6128d270ffdf
+[ 3516.974876] Code: f5 41 54 41 89 fc 53 48 8d 9d 30 ff ff ff 48 89 df 48 81 ec 48 01 00 00 64 48 8b 04 25 28 00 00 00 48 89 45 c8 31 c0 f3 48 ab <e8> 8c 7b ff ff 83 f8 01 0f 85 5a 02 00 00 80 3d 7c 92 00 00 00 0f
+[ 3516.977275] RSP: 002b:00007ffc2e7c9300 EFLAGS: 00010246
+[ 3516.977983] RAX: 0000000000000000 RBX: 00007ffc2e7c93a0 RCX: 0000000000000000
+[ 3516.978889] RDX: 00007ffc2e7c9480 RSI: 00007ffc2e7c95b0 RDI: 00007ffc2e7c9438
+[ 3516.979794] RBP: 00007ffc2e7c9470 R08: 00006128dd793010 R09: 0000000000000007
+[ 3516.980682] R10: 0000773f0361d7d0 R11: 0000000000000246 R12: 000000000000000b
+[ 3516.981578] R13: 00007ffc2e7c95b0 R14: 00007ffc2efc4ce8 R15: 00000000000003f0
+[ 3516.982478]  </TASK>
+[ 3516.990124] Kernel Offset: 0x1ec00000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[ 3516.991814] ---[ end Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000008b ]---

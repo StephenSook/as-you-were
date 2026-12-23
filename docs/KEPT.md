@@ -68,7 +68,7 @@ What can go wrong is always the status of one of these calls, never an exit code
 
 `Keep` and `Prepare` change nothing in the machine's directory. So when `Prepare` was refused for something that was not there yet, the calls can be made again with a new monitor and the same `exits`. A refused `Restore` is final: what it had done until then is not taken back, and a second try after it is not tested. Once `Restore` has answered `Busy`, the same `exits` must never be used again: the machine is further by then.
 
-The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT, within 6 seconds; 1 when it could not listen or its server failed; 2 for a wrong command line. A machine that switches itself off does not end its monitor. The other way round it does: SIGTERM for a monitor whose machine runs ends the machine and takes its kept directory away, as a stop by the worker does.
+The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT, within 6 seconds; 1 when it could not listen or its server failed; 2 for a wrong command line. A machine that switches itself off does not end its monitor. The other way round it does: SIGTERM for a monitor whose machine runs ends the machine and takes its kept directory away, as a stop by the worker does. <!-- not a result: a time limit in the monitor -->
 
 ## Whether a running machine is protected
 
@@ -79,7 +79,7 @@ message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 wr
 
 `Keeping.Protection{}` answers the same from the monitor. The machine is protected when `lacks` is empty, and only then. Otherwise each entry is one reason, the ones `load` with `After::Panic` would give at this moment. `processors` counts the machine's processors, also those that are not switched on, and `written` how many of them the host module writes down. It is 0 or all of them: a machine with one processor missing cannot go on. `order` holds both numbers. `started` is when this monitor had the machine ready to run, and `since` when the last reason went away, in milliseconds since 1970 by the server's clock. `since` is 0 while `lacks` is not empty, so `since - started` is how long the machine ran without protection after its start, and `since` moves when it lost its protection later and got it back. A machine that comes back starts anew in both. Both answers read what is written, not what the monitor remembers. `Refused::Nothing` means that no machine is kept in the directory.
 
-A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing.
+A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing. <!-- not a result: how often the monitor asks -->
 
 A machine whose memory comes from the host module is protected only when that module says `armed` in `/sys/module/virtax_host/parameters/keep_state`. The monitor reads it as it begins to keep the machine, and gives what stands there as the reason when it is anything else, and when it does not read. The module sets it as it is loaded and not again.
 
@@ -95,16 +95,17 @@ A machine comes back once from what is kept: the new monitor writes on in the sa
 
 A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
-The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
+The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. A machine with a net whose frames the monitor sends itself has `sent` too. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
 
 ## What has to lie on the same file system
 
 In the directory or beside it, on the same file system: the files the machine was started from, and the tables of its disks' requests. If one of them does not, the machine runs and is not protected, and `order` or `devices` says why.
 
 - The assets, and the kernel and initramfs the machine was started from. The monitor's `--assets` lies in `/run` on a normal server, which a crash empties, and a normal machine runs its first program straight from such a file. So the monitor puts each of these files beside what is kept, as `asset-<SHA-256 of all of it>` in the machine's directory, before the machine starts and again when its assets gain a file. The prepare in `order` names these and not where they came from. A file is there once for all machines that have it: the name in each machine's directory is a hard link to one file, and `.assets/<SHA-256>` beside the machines' directories is one more. So a name that begins with a dot there is no machine. Assets that already lie on the same file system are linked and not copied. The last machine that ends takes the file along. `load` and `protection` read each file and compare its SHA-256, once in a process for all machines that share it; a monitor that comes back relies on that and does not read it again. A file that cannot be put there makes the machine not protected, and it runs on.
-- A disk's table (message `Table`): the monitor finds the file by the name behind the descriptor that GET_INFLIGHT_FD answers with, and notes its inode, length and shape, or that the server gives none. It asks for the table when the machine starts the disk, and writes the answer down before it enables a queue. So a machine whose disk has no table says so before its first request. After the end it opens the same file, checks inode and length, and gives it back with SET_INFLIGHT_FD before it enables a queue. It never asks for a new one then, and a storage server that refuses the table gets no queue.
+- A disk's table (message `Table`): the monitor finds the file by the name behind the descriptor that GET_INFLIGHT_FD answers with, and notes its inode, length and shape, or that the server gives none. It asks for the table before the machine runs, always one of 256 places for each queue, and writes the answer down before it enables a queue. So a machine whose disk has no table says so before its first request. After the end it opens the same file, checks inode and length, and gives it back with SET_INFLIGHT_FD before it enables a queue. It never asks for a new one then, and a storage server that refuses the table gets no queue.
+- A disk that its driver let go (`Disk.spent`): when the machine resets a disk, nothing in its table counts any more, but the record keeps the table. When the driver starts the disk again, the monitor takes all marks out of the old table, gives it back, asks for a new one and writes that down, and only then enables a queue. This order is what makes a crash between the reset and the start harmless: the storage server of the second Linux makes no new table before it has the one from before, and refuses while a request in it is open. A table that the storage server had made and that was not written down yet is found in the place of the old one; so for such a disk only the length is checked.
 
-What the storage server has to do for this: answer SET_INFLIGHT_FD with an error when it refuses (REPLY_ACK), and make a new table each time it is asked with GET_INFLIGHT_FD, also in the second Linux: a machine that starts its disk again, after its own restart, has nothing in flight and asks again.
+What the storage server has to do for this: answer SET_INFLIGHT_FD with an error when it refuses (REPLY_ACK), and make a new table each time it is asked with GET_INFLIGHT_FD, also in the second Linux once it has the old one back and nothing in it is open. It may refuse one with no answer at all, as vhost-user has no word for it: the monitor breaks the link off after 5 seconds and joins the disk again. <!-- not a result: a time limit in the monitor -->
 
 A machine does not wait for its storage server to come back: `Vmm.Restore` returns, the machine runs, and a disk whose server is not there yet keeps the size, features and queues it had. Its requests wait. When the server is there, the monitor compares what it offers with what the machine knows, and only then starts the queues. A larger disk is the same disk; a smaller one, another shape or a missing feature is refused and tried again.
 
@@ -146,6 +147,25 @@ File `access`: the numbers of each processor's accesses to devices.
 An access that changed a device stands with its answer (message `Access`) in the record of that device's new state, so that both are there or neither.
 
 In the processor's `kvm_run`, the monitor sets `exit_reason |= 0x4b500000` when it has begun the access. KVM writes the field afresh at its next exit.
+
+## What a net has sent
+
+Only for a net whose frames the monitor sends itself, one at a time, instead of the kernel's vhost. `Keep::sent(net, queues)` gives it its words before its queues start, and makes the file `sent` at the first such net. `Sent::set(queue, place, used)` is one store and cannot fail.
+
+| at | bytes | what |
+|---|---|---|
+| 0 | 8 | `virtax-s` |
+| 8 | 4 | version, 1 |
+| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none |
+| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue |
+
+A word: in the upper 48 bits how many frames were taken out of the queue so far, in the lower 16 the ring's used index after the last of them is marked used.
+
+The order of each frame: take it from the ring, set the word, write it to the tap, mark it used. A frame that is dropped goes the same way without the tap. The word is also set when the queue starts, before its first frame.
+
+A new monitor reads the word with `Sent::stood` and the used index in the machine's memory. When the word is one ahead (`Stood::is_unmarked`), the last frame may have left: it is marked used and not sent again. Any other distance is a ring that was set up again since, and nothing is left to be marked. So no frame leaves twice. One can be missing: the frame whose word was set and that had not reached the tap.
+
+More than 8 such nets, or more than 64 transmit queues of one, cannot be kept: `sent` gives none, the machine runs on and is not protected, with that reason.
 
 ## What the new monitor is told of each processor
 

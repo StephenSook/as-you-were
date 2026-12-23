@@ -58,6 +58,15 @@ pub fn judge(raw: &[u8], number: u64) -> Result<Stopped, String> {
     Ok(Stopped { processors, crashed, asked: long(raw, 32), khz: word(raw, 28) })
 }
 
+/// The processor that this server starts with, by its APIC id, when this Linux runs on another one. Starting it from
+/// here would reset the server, so Linux leaves it asleep, and only the kernel's log says so.
+pub fn asleep(log: &str) -> Option<u32> {
+    let (before, _) = log.split_once("Crash kernel detected. Disabling real BSP")?;
+    let (_, two) = before.rsplit_once("Boot CPU APIC ID not the first enumerated APIC ID: ")?;
+    let (_, first) = two.lines().next()?.split_once(" != ")?;
+    u32::from_str_radix(first.trim(), 16).ok()
+}
+
 fn word(raw: &[u8], at: usize) -> u32 {
     let mut bytes = [0; 4];
     bytes.copy_from_slice(&raw[at..at + 4]);
@@ -105,6 +114,17 @@ mod tests {
     fn all_stopped() {
         let stopped = Stopped { processors: 4, crashed: 1, asked: 77, khz: 2_994_374 };
         assert_eq!(judge(&good(), NUMBER), Ok(stopped));
+    }
+
+    #[test]
+    fn the_processor_that_stays_asleep_is_named() {
+        let log = "<6>[    0.000000] CPU topo: Max. logical packages:   1\n\
+                   <4>[    0.000000] CPU topo: Boot CPU APIC ID not the first enumerated APIC ID: 2 != 1a\n\
+                   <4>[    0.000000] CPU topo: Crash kernel detected. Disabling real BSP to prevent machine INIT\n";
+        assert_eq!(asleep(log), Some(0x1a));
+        // This Linux runs on that one, or the firmware names them in another order.
+        assert_eq!(asleep(""), None);
+        assert_eq!(asleep(&log.replace("Crash kernel detected", "FW")), None);
     }
 
     #[test]

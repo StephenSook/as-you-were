@@ -1,4 +1,5 @@
-use std::sync::atomic::Ordering;
+use std::sync::Barrier;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use virtax_host_module::{PAGE, Storage};
 
@@ -109,6 +110,15 @@ fn freeze_and_written_hold_while_threads_write() {
     base.forgotten(&control);
 }
 
+/// Tells the writers to stop on every way out, so that a failure ends the test.
+struct Stop<'a>(&'a AtomicBool);
+
+impl Drop for Stop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
 /// Each thread has a word of its own on every page, so that all of them write
 /// the same pages: one copies a page up while another, with a mapping from
 /// before the freeze, is still writing it.
@@ -116,68 +126,94 @@ fn freeze_and_written_hold_while_threads_write() {
 #[ignore = "needs root and the host module loaded"]
 fn a_write_beside_a_freeze_is_not_lost_where_threads_write_the_same_pages() {
     const SHARED: u64 = 256;
-    const FREEZES: u64 = 300;
+    const REGIONS: u64 = 3;
+    const FREEZES: u64 = 100;
     let control = crate::common::open().unwrap();
-    let threads = threads().max(4);
-    let (region, mapping) = mapped(
-        &control,
-        SHARED,
-        &[],
-        &format!("shared-{}", std::process::id()),
-    );
-    let stop = std::sync::atomic::AtomicBool::new(false);
-    let mut under = Vec::new();
-    let lost: Vec<String> = std::thread::scope(|scope| {
-        let writers: Vec<_> = (0..threads)
-            .map(|thread| {
-                let (memory, stop) = (mapping.address(), &stop);
-                scope.spawn(move || {
-                    let mut lost = Vec::new();
-                    let mut round = 0;
-                    while !stop.load(Ordering::Relaxed) {
-                        round += 1;
-                        for index in 0..SHARED {
-                            let word = memory.word(index, thread);
-                            let was = word.swap(round, Ordering::AcqRel);
-                            if was != round - 1 {
-                                lost.push(format!("page {index}: {was} in round {round}"));
+    let threads = threads().clamp(4, usize::try_from(PAGE / 8).unwrap());
+    let mut rounds_in_all = 0;
+    for turn in 0..REGIONS {
+        let own = format!("shared-{}-{turn}", std::process::id());
+        let (region, mapping) = mapped(&control, SHARED, &[], &own);
+        let stop = AtomicBool::new(false);
+        let start = Barrier::new(threads + 1);
+        let mut under = Vec::new();
+        let done: Vec<(u64, Vec<String>)> = std::thread::scope(|scope| {
+            let stopping = Stop(&stop);
+            let writers: Vec<_> = (0..threads)
+                .map(|thread| {
+                    let (memory, stop, start) = (mapping.address(), &stop, &start);
+                    scope.spawn(move || {
+                        let mut lost = Vec::new();
+                        let mut round = 0;
+                        start.wait();
+                        loop {
+                            // The last round begins after the last freeze.
+                            let last = stop.load(Ordering::Acquire);
+                            round += 1;
+                            for index in 0..SHARED {
+                                let word = memory.word(index, thread);
+                                let was = word.swap(round, Ordering::AcqRel);
+                                if was != round - 1 {
+                                    lost.push(format!("page {index}: {was} in round {round}"));
+                                }
+                            }
+                            if last {
+                                return (round, lost);
                             }
                         }
-                    }
-                    lost
+                    })
                 })
-            })
-            .collect();
-        for time in 0..FREEZES {
-            std::thread::sleep(std::time::Duration::from_micros(500));
-            under.push(frozen_layer(&freeze(&control, &region)));
-            if under.len() == 3 {
-                let merged = layer(&format!("shared-merged-{time}"));
-                control
-                    .merge(&region.name, &under, &merged)
-                    .unwrap()
-                    .unwrap();
-                forgotten(&control, &under);
-                under = vec![merged];
+                .collect();
+            start.wait();
+            for time in 0..FREEZES {
+                std::thread::sleep(std::time::Duration::from_micros(500));
+                under.push(frozen_layer(&freeze(&control, &region)));
+                if under.len() == 3 {
+                    let merged = layer(&format!("shared-merged-{turn}-{time}"));
+                    control
+                        .merge(&region.name, &under, &merged)
+                        .unwrap()
+                        .unwrap();
+                    forgotten(&control, &under);
+                    under = vec![merged];
+                }
+            }
+            drop(stopping);
+            writers
+                .into_iter()
+                .map(|writer| writer.join().unwrap())
+                .collect()
+        });
+        let mut lost: Vec<String> = Vec::new();
+        for (thread, (rounds, of_it)) in done.into_iter().enumerate() {
+            assert!(rounds > 1, "thread {thread} wrote before the last freeze");
+            rounds_in_all += rounds;
+            lost.extend(of_it);
+            // What the last round wrote, no swap has looked at.
+            for index in 0..SHARED {
+                let is = mapping
+                    .address()
+                    .word(index, thread)
+                    .load(Ordering::Acquire);
+                if is != rounds {
+                    lost.push(format!("page {index}: {is} after round {rounds}"));
+                }
             }
         }
-        stop.store(true, Ordering::Relaxed);
-        writers
-            .into_iter()
-            .flat_map(|writer| writer.join().unwrap())
-            .collect()
-    });
-    assert!(
-        lost.is_empty(),
-        "{} writes were lost, such as {:?}",
-        lost.len(),
-        &lost[..lost.len().min(4)]
-    );
+        assert!(
+            lost.is_empty(),
+            "{} writes were lost, such as {:?}",
+            lost.len(),
+            &lost[..lost.len().min(4)]
+        );
+        removed(&control, vec![(region, mapping)]);
+        forgotten(&control, &under);
+    }
     println!(
-        "virtax-try: {FREEZES} freezes while {threads} threads wrote the same {SHARED} pages: no write was lost"
+        "virtax-try: {} freezes while {threads} threads wrote the same {SHARED} pages, {} writes: no write was lost",
+        REGIONS * FREEZES,
+        rounds_in_all * SHARED
     );
-    removed(&control, vec![(region, mapping)]);
-    forgotten(&control, &under);
 }
 
 #[test]

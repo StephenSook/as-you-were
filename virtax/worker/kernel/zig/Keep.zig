@@ -136,7 +136,7 @@ const Finding = struct {
             for (entry.part[0..entry.parts]) |of| {
                 finding.why[number] = if (of < tables.most_layers) finding.why[of] else .damaged;
                 if (finding.why[number] != .none) break;
-                layer.addPart(of) catch break;
+                layer.addPart(of, tables.most_parts) catch break;
                 merge.gather(layer, finding.layers[of].?) catch return error.OutOfMemory;
             }
         }

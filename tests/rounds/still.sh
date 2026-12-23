@@ -23,7 +23,8 @@
 #   stuck           a card stays on the bus whatever the second Linux does: nothing goes on, the card is named,
 #                   and virtax's module was not loaded
 #   switches        the server runs with mitigations=off and a processor without AVX2 on its kernel line, which changes
-#                   what KVM offers to machines: the second Linux offers the very same
+#                   what KVM offers to machines: the second Linux offers the very same. And with no-kvmclock, so that it
+#                   measures its time counter as a real server does: the second Linux goes on with that number
 #   other           the second Linux has KVM set in another way: nothing goes on, the difference is named
 #   layout          the second Linux loads virtax's module with another room for the crash path: it finds nothing there
 #   unused          the kept memory says that nothing is in it
@@ -46,6 +47,8 @@
 #   CONTROL-monitors the change to the server's own system goes round the programs that run, as switch_root does it:
 #                   these names have to be gone for them
 #   CONTROL-cards   as whole, but the cards are left alone: it goes on beside a network card that writes
+#   CONTROL-clock   as whole, with no-kvmclock, but the loader does not hand on how fast the time counter runs: the
+#                   second Linux measures another number, and with it the clocks of machines would run
 #   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
 #   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
 # A control has to go wrong. If it does not, the test cannot see what it is there for.
@@ -60,7 +63,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system
+kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -81,6 +84,9 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
     cp "$HOST_MODULE" "$to/kernel/virtax_host.ko"
   else
     cp -R "$repo/virtax/worker/kernel/." "$to/kernel/"
+    # As virtax's package of the module has it: what it is made from.
+    source=$(cd "$to/kernel" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+    printf '#include <linux/module.h>\nMODULE_INFO(virtax_source, "%s");\n' "$source" > "$to/kernel/version.h"
     # shellcheck disable=SC2046 # the file is a list of words
     (cd "$to/kernel" && zig $(grep -v '^#' zig-as-c) -femit-bin=host.c zig/host.zig) > "$to/zig.txt" 2>&1 ||
       { tail -5 "$to/zig.txt" >&2; exit 2; }
@@ -92,6 +98,8 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
     "$cargo" build --release --locked --quiet -p raise-first --features "control-$control"
     cp "$release/raise-first" "$to/first-$control"
   done
+  "$cargo" build --release --locked --quiet -p raise-arm --features control-measure-again
+  cp "$release/raise" "$to/raise-measure-again"
   "$cargo" build --release --locked --quiet
   cp "$release/raise-first" "$release/raise" image/build.sh image/devices "$to/"
   cd "$OLDPWD"
@@ -119,14 +127,14 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
   server down "$n"
-  server up "$n" --fresh --virtax release --mem $((4096 + region * 1024)) --cpus "$cpus" --qemu "$more"
+  server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
-    first-leave-cards first-move-root | on 'mkdir -p /root/still && tar -x -C /root/still'
+    first-leave-cards first-move-root raise-measure-again | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
   on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
     { tail -5 "$work/apt.txt" >&2; exit 2; }
-  on "bash /root/still/tree/raise/install/install.sh --region $region --keep 1 --second 512" > "$out/install.txt"
+  on "bash /root/still/tree/raise/install/install.sh --region $region --keep 1 --second 976" > "$out/install.txt"
   # What this test loads has to be the only thing that uses the module and the kept memory.
   on 'bash /root/still/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
@@ -137,7 +145,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
-  local over='' way=''
+  local over='' way='' raise=raise khz
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -147,10 +155,14 @@ round() { # round <kind> <number>
     late) late=1500 ;;
     CONTROL-deaf) first='first-go-on-anyway' ;;
     CONTROL-cards) first='first-leave-cards' ;;
+    CONTROL-clock)
+      raise='raise-measure-again'
+      again 'no-kvmclock'
+      ;;
     stuck) first='stuck' ;;
     switches)
       on '/root/still/raise processor' > "$work/usual.txt"
-      again 'mitigations=off clearcpuid=avx2'
+      again 'mitigations=off clearcpuid=avx2 no-kvmclock'
       on '/root/still/raise processor' | diff "$work/usual.txt" - > "$to/switched.txt" || true
       ;;
     # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
@@ -178,7 +190,10 @@ round() { # round <kind> <number>
     on 'bash /root/still/server.sh module'
   fi
   on "/root/still/image/next region && bash /root/still/server.sh image $first $over"
-  on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
+  on "/root/still/$raise arm --image /root/still/second.img" > "$to/arm.txt"
+  khz=$(sed -n 's/^line: .* tsc_early_khz=\([0-9]*\) .*/\1/p' "$to/arm.txt")
+  # What this Linux has measured, from its own log: only a server that does not get the rate from the computer below.
+  on 'dmesg' | sed -n 's/.*Refined TSC clocksource calibration: \([0-9]*\)\.\([0-9]*\) MHz.*/\1\2/p' > "$to/measured.txt"
   [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
   # Another card may write from now on, and the loader has not seen it.
   [ "$kind" != stranger ] || on 'bash /root/still/server.sh stranger'
@@ -214,15 +229,16 @@ round() { # round <kind> <number>
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","utc":"%s"}\n' \
-    "$kind" "$running" "$crash" "$deaf" "$boot" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"utc":"%s"}\n' \
+    "$kind" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
-    switches) again '' ;;
+    switches | CONTROL-clock) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
     twice) round again "$number" ;;
   esac

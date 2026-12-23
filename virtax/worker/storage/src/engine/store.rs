@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -472,6 +472,8 @@ fn write_through(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
 
 pub struct LayerStore {
     spare: Mutex<Option<Spare>>,
+    /// Whether what is written of the log is on the drive before its answer.
+    through: AtomicBool,
     name: String,
     dir: PathBuf,
     segment: u64,
@@ -615,6 +617,7 @@ impl LayerStore {
             chunk,
             local_from: AtomicU64::new(local_from),
             spare: Mutex::new(None),
+            through: AtomicBool::new(false),
             files: RwLock::new(HashMap::new()),
             places: RwLock::new(BTreeMap::new()),
             have: RwLock::new(have),
@@ -1015,6 +1018,15 @@ impl LayerStore {
         Ok(file)
     }
 
+    /// From here on each write of the log is on the drive before its answer.
+    pub fn write_through(&self) {
+        self.through.store(true, Ordering::Relaxed);
+    }
+
+    pub fn writes_through(&self) -> bool {
+        self.through.load(Ordering::Relaxed)
+    }
+
     /// Pay for the initial segment during open, before enabling the ring.
     pub fn prime(&self) {
         let ready = fill(&self.dir, self.segment);
@@ -1086,6 +1098,9 @@ impl LayerStore {
     }
 
     pub fn write_local(&self, address: u64, data: &[u8]) -> Result<(), StoreError> {
+        if !self.writes_through() {
+            return self.cache_write(address, data);
+        }
         let file = self.log_file(self.ordinal(address))?;
         write_through(&file, address % self.segment, data)
             .map_err(io(format!("writing through layer {}", self.name)))
@@ -1523,6 +1538,7 @@ mod tests {
         use std::os::unix::fs::MetadataExt as _;
         let root = tempfile::tempdir().unwrap();
         let store = opened(root.path(), "rolling", Opening::Fresh { local_from: 0 });
+        store.write_through();
         store.write_local(4096, &[5; 4096]).unwrap();
         assert!(!store.has_ordinal(1));
         let first = store.existing(0).unwrap();
@@ -1536,6 +1552,21 @@ mod tests {
         assert!(bytes[..4096].iter().all(|v| *v == 0));
         assert_eq!(&bytes[4096..8192], &[8; 4096]);
         assert!(bytes[8192..].iter().all(|v| *v == 0));
+    }
+
+    #[test]
+    fn a_log_that_is_not_written_through_has_nothing_filled_ahead() {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "plain", Opening::Fresh { local_from: 0 });
+        for ordinal in 0..2 {
+            store
+                .write_local(ordinal * RECORDED_SEGMENT + 4096, &[5; 4096])
+                .unwrap();
+            let file = store.existing(ordinal as u32).unwrap();
+            assert!(file.metadata().unwrap().blocks() * 512 <= 8192);
+        }
+        assert!(store.spare.lock().unwrap().is_none());
     }
 
     thread_local! {

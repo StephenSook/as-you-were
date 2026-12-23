@@ -372,17 +372,23 @@ impl Blocks {
     /// keeps its link and gets a new number, so that a Detach of the number it
     /// had, still on its way, lets go of nothing.
     async fn attach(&self, pid: Pid, volume: VolumeName, block: BlockName) -> Result<u64, Refused> {
+        let served = |error: EngineError| match error {
+            EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
+            EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
+            refused @ (EngineError::Refused { .. } | EngineError::NotAsAnswered { .. }) => {
+                Refused::NotServed(refused)
+            }
+            other => Cause::Engine(other).into(),
+        };
         let engine = self.inner.engine.clone();
         let warming = volume.clone();
         let disk = tokio::task::spawn_blocking(move || engine.warm(&warming))
             .await
             .map_err(|_| Cause::Stopping)?
-            .map_err(|error| match error {
-                EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
-                EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
-                refused @ EngineError::Refused { .. } => Refused::NotServed(refused),
-                other => Cause::Engine(other).into(),
-            })?;
+            .map_err(served)?;
+        if let Some(keep) = self.inner.engine.kept() {
+            keep.has_table(&volume).map_err(served)?;
+        }
         let _changing = self.inner.changing.lock().await;
         let earlier = {
             let mut attached = locked(&self.inner.attached);

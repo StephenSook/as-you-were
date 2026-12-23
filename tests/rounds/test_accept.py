@@ -60,30 +60,29 @@ def console(edit):
     return alter
 
 
-def silent_crash(path):
-    """The connection was quiet from the order to crash until the sight of it."""
-    start = record.rows(path / "meta.json")[0]["start_ns"]
-    step("panic", lambda d: d.update(asked_ms=d["seen_ms"], asked_ns=start + d["seen_ms"] * 1_000_000))(path)
+def quiet_crash(path):
+    """The request that waited longest was sent only when the machine was back."""
+    answers = [a["t_ms"] for a in record.rows(path / "guest.jsonl")]
+    n = max(range(3, len(answers)), key=lambda n: answers[n] - answers[n-1])
+    change(path, "caller.jsonl", lambda rows: rows[n].update(t_ms=answers[n] - 1))
 
 
-def seen(path, t_ms):
+def back(path, t_ms):
     def later(rows):
         for row in rows:
-            if row["step"] == "panic":
-                row["data"]["seen_ms"] = t_ms
-            if row["step"] in ("panic", "second_linux", "kernel_changed", "traffic_stopped"):
+            if row["step"] in ("second_linux", "kernel_changed", "traffic_stopped"):
                 row["t_ms"] = t_ms
     change(path, "events.jsonl", later)
 
 
-def seen_late(path):
-    """All answers on the old connection were there before anybody saw the crash."""
-    seen(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
+def back_late(path):
+    """All answers on the old connection were there before the next Linux was."""
+    back(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
 
 
 def buffered(path):
-    """What the guest said by itself was made before anybody saw the crash."""
-    seen(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
+    """What the guest said by itself was made before the next Linux was there."""
+    back(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
     def early(rows):
         arm, pulse = [(a, b) for a, b in zip(rows, rows[1:]) if b["op"] == "pulse"][-1]
         arm["clock"] = pulse["clock"] - 1
@@ -152,14 +151,14 @@ CASES = {
                                         "INCOMPLETE", "missing_second_linux"),
     "another second Linux": (1, "taken_over", step("second_linux", lambda d: d.update(release="7.1")),
                              "INCOMPLETE", "missing_second_linux"),
-    "no request in the crash": (2, "requests", silent_crash, "INCOMPLETE", "no_request_in_crash"),
+    "no request in the crash": (2, "requests", quiet_crash, "INCOMPLETE", "no_request_met_the_crash"),
     "times that do not fit": (2, "requests", step("panic", lambda d: d.update(asked_ms=d["asked_ms"] - 1)),
                               "INCOMPLETE", "missing_crash_times"),
     "a number twice": (3, "numbers", answer(lambda r: r.update(count=r["count"] - 1), "finish"),
                        "FAIL", "out_of_order"),
     "a wrong signature": (3, "proofs", answer(lambda r: r.update(proof=one_more(r["proof"])), "finish"),
                           "FAIL", "chain_or_challenge"),
-    "no answer after the crash": (3, "carried", seen_late, "INCOMPLETE", "no_reply_after_crash"),
+    "no answer after the crash": (3, "carried", back_late, "INCOMPLETE", "no_reply_after_crash"),
     "a line that is not the guest's": (4, "spoke", other_pulse, "FAIL", "wrong_pulse"),
     "a line from before the crash": (4, "spoke", buffered, "INCOMPLETE", "unproven_pulse"),
     "one start more on the disk": (5, "starts", devices(lambda d: d.update(starts=d["starts"] + 1)),

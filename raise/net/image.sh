@@ -19,10 +19,15 @@ while [ $# -gt 0 ]; do
 done
 if [ ! -f "$program" ] || [ -z "$out" ]; then usage; fi
 
+# What is put together here runs as root in the second Linux, so nobody else may write to it.
+umask 022
 # In the image nothing says where programs are, and then /bin is where they are looked for.
 mkdir "$out" "$out/bin" "$out/modules"
 install -m 755 "$program" "$out/bin/raise-net"
-for name in ip nft sysctl virtax-ingress; do
+programs=(ip nft sysctl)
+# A server by itself makes the ingress node's namespace with it.
+[ ! -d /sys/fs/bpf/virtax-single-node ] || programs+=(virtax-ingress)
+for name in "${programs[@]}"; do
   at=$(command -v "$name") || { echo "this server has no program $name" >&2; exit 1; }
   install -m 755 "$at" "$out/bin/$name"
   # Each library at the path where the program looks for it.
@@ -32,8 +37,12 @@ for name in ip nft sysctl virtax-ingress; do
 done
 
 # What virtax' network and its rules use, and what gives connections back to the kernel.
-modules=(geneve dummy veth tun nf_conntrack nf_conntrack_netlink)
-for holder in /sys/module/nf_tables/holders/*; do modules+=("$(basename "$holder")"); done
+modules=(geneve dummy veth tun nf_tables)
+# An ingress node of a cluster has no such connections.
+[ ! -d /sys/module/nf_conntrack ] || modules+=(nf_conntrack nf_conntrack_netlink)
+for holder in /sys/module/nf_tables/holders/*; do
+  [ ! -e "$holder" ] || modules+=("$(basename "$holder")")
+done
 # The driver of each card. Some leave a part of the card to a driver of its own (phydev).
 for card in /sys/class/net/*/device; do
   for driver in "$card/driver/module" "${card%/device}/phydev/driver/module"; do

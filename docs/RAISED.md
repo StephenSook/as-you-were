@@ -36,15 +36,17 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | what it finds | what it does |
 |---|---|
 | the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes |
+| the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster |
+| the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
 | the machine runs, and something does not fit | leaves it running and does nothing for it but a stop |
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
-| a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most |
+| a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` is `null`, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
-In every row but the first the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+In every row but the first two the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
 
 A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
 

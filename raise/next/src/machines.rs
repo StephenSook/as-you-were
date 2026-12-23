@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::process::Child;
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_vmm::RestoreRequest;
 use virtax_vmm::keep::{After, load};
@@ -19,15 +20,24 @@ use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest};
 use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 
+/// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
+/// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
+const ORDER: &str = "order";
+
 /// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
 pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     let failed = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut names = Vec::new();
-    for entry in fs::read_dir(folder).map_err(failed)? {
+    let entries = match fs::read_dir(folder) {
+        // The monitor of a kept machine makes it, and none ran here yet.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(names),
+        entries => entries.map_err(failed)?,
+    };
+    for entry in entries {
         let entry = entry.map_err(failed)?;
         let name = entry.file_name();
         let name = name.to_str().ok_or_else(|| format!("{name:?} is no name of a machine"))?;
-        if !name.starts_with('.') && entry.file_type().map_err(failed)?.is_dir() {
+        if !name.starts_with('.') && entry.path().join(ORDER).exists() {
             names.push(name.to_owned());
         }
     }
@@ -39,7 +49,6 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
 /// answer has why the others do not go on.
 pub async fn each<F, Work>(
     machines: &[String],
-    patience: Duration,
     go_on: F,
     mut said: impl FnMut(&str, &Result<(), String>),
 ) -> BTreeMap<String, String>
@@ -50,11 +59,7 @@ where
     let mut all = JoinSet::new();
     let mut names = BTreeMap::new();
     for machine in machines {
-        let work = go_on(machine.clone());
-        let task = all.spawn(async move {
-            let done = tokio::time::timeout(patience, work).await;
-            done.unwrap_or_else(|_| Err(format!("it was not back after {} ms", patience.as_millis())))
-        });
+        let task = all.spawn(go_on(machine.clone()));
         names.insert(task.id(), machine.clone());
     }
     let mut refused = BTreeMap::new();
@@ -70,6 +75,31 @@ where
         }
     }
     refused
+}
+
+/// Ends a step of one machine that takes for ever.
+async fn within<T>(patience: Duration, step: impl Future<Output = Result<T, String>>) -> Result<T, String> {
+    let late = |_| Err(format!("it was not back after {} ms", patience.as_millis()));
+    tokio::time::timeout(patience, step).await.unwrap_or_else(late)
+}
+
+/// Waits until every one of these taps is up, or until it is over with the network, whatever became of it.
+async fn taps(devices: &Path, taps: impl Iterator<Item = &String>, mut network: watch::Receiver<bool>) {
+    for tap in taps {
+        let flags = devices.join(tap).join("flags");
+        // IFF_UP is the lowest bit. virtax sets it once the tap can be opened by a monitor.
+        let up = |text: String| {
+            text.trim()
+                .strip_prefix("0x")
+                .is_some_and(|flags| flags.ends_with(['1', '3', '5', '7', '9', 'b', 'd', 'f']))
+        };
+        while !fs::read_to_string(&flags).is_ok_and(up) {
+            let over = network.wait_for(|over| *over);
+            if tokio::time::timeout(Duration::from_millis(2), over).await.is_ok() {
+                return;
+            }
+        }
+    }
 }
 
 /// A monitor that is ended when nothing says that its machine runs. Not in an orderly way: that would take away what
@@ -103,40 +133,72 @@ fn exit(exit: state::Exit) -> Exit {
     }
 }
 
-/// Brings one machine back: what the monitor kept of it, what the crash wrote down of its processors, and a new
-/// monitor that goes on with both (docs/KEPT.md). `number` is the one of the record that counts.
-pub async fn go_on(machine: String, room: Arc<Vec<u8>>, number: u64) -> Result<(), String> {
-    let directory = Path::new(programs::MACHINES).join(&machine);
-    let kept = load(&directory, After::Panic).map_err(|why| why.to_string())?;
-    let record = Record::read(&room, number)?;
-    let left = state::machine(&record, kept.crash).map_err(|why| why.to_string())?;
-    // The reader has virtax's messages from the same file, but not the same types.
-    let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
-    let mut state = kept.state;
-    if read.present != state.present {
-        return Err(format!("the crash has its processors {:?}, and its monitor {:?}", read.present, state.present));
-    }
-    (state.processors, state.chips) = (read.processors, read.chips);
-    let exits = left.exits.into_iter().map(exit).collect();
+/// What all machines share on their way back.
+#[derive(Clone)]
+pub struct Way {
+    /// The room of the crash path, and the number of the record in it that counts.
+    pub room: Arc<Vec<u8>>,
+    pub number: u64,
+    /// How long one step of a machine may take. The network has patience of its own.
+    pub patience: Duration,
+    /// Whether it is over with the network.
+    pub network: watch::Receiver<bool>,
+}
 
-    let socket = programs::socket(&machine);
-    let mut monitor = Monitor(Some(programs::monitor(&socket)?));
-    while !socket.exists() {
-        let ended = monitor.0.as_mut().and_then(|child| child.try_wait().ok()?);
-        if let Some(status) = ended {
-            return Err(format!("its monitor ended: {status}"));
-        }
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
+/// Brings one machine back: what the monitor kept of it, what the crash wrote down of its processors, and a new
+/// monitor that goes on with both (docs/KEPT.md).
+///
+/// All that needs no network is done while that comes up. The monitor opens its taps as soon as they are there: a frame
+/// that comes before the machine runs then waits in the tap, and is not lost.
+pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
     let refused = |what: &'static str| move |status: tonic::Status| format!("{what}: {}", status.message());
-    let channel = virtax_program::unix_channel(&socket);
-    let back = Some(ComeBack { exits });
-    let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
-    KeepingClient::new(channel.clone()).keep(request).await.map_err(refused("its monitor does not take it back"))?;
-    let mut orders = VmmClient::new(channel);
-    orders.prepare(kept.prepare).await.map_err(refused("it cannot be prepared"))?;
-    let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };
-    orders.restore(restore).await.map_err(refused("it cannot go on"))?;
+    let begun = async {
+        let directory = Path::new(programs::MACHINES).join(&machine);
+        let kept = load(&directory, After::Panic).map_err(|why| why.to_string())?;
+        let record = Record::read(&way.room, way.number)?;
+        let left = state::machine(&record, kept.crash).map_err(|why| why.to_string())?;
+        // The reader has virtax's messages from the same file, but not the same types.
+        let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
+        let mut state = kept.state;
+        if read.present != state.present {
+            return Err(format!(
+                "the crash has its processors {:?}, and its monitor {:?}",
+                read.present, state.present
+            ));
+        }
+        (state.processors, state.chips) = (read.processors, read.chips);
+        let exits = left.exits.into_iter().map(exit).collect();
+
+        let socket = programs::socket(&machine);
+        let mut monitor = Monitor(Some(programs::monitor(&socket)?));
+        while !socket.exists() {
+            let ended = monitor.0.as_mut().and_then(|child| child.try_wait().ok()?);
+            if let Some(status) = ended {
+                return Err(format!("its monitor ended: {status}"));
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let channel = virtax_program::unix_channel(&socket);
+        let back = Some(ComeBack { exits });
+        let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
+        let taken = KeepingClient::new(channel.clone()).keep(request).await;
+        taken.map_err(refused("its monitor does not take it back"))?;
+        let restore = RestoreRequest { state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused) };
+        Ok((monitor, VmmClient::new(channel), kept.prepare, restore))
+    };
+    let (mut monitor, mut orders, prepare, restore) = within(way.patience, begun).await?;
+
+    let mut network = way.network;
+    let fittings = prepare.fittings.clone().unwrap_or_default();
+    taps(Path::new("/sys/class/net"), fittings.taps.iter().map(|tap| &tap.tap), network.clone()).await;
+    let prepared = async { orders.prepare(prepare).await.map_err(refused("it cannot be prepared")) };
+    within(way.patience, prepared).await?;
+
+    // What it sends while its way is not whole is answered with an error, and that can end a connection.
+    // ignored: it fails when nobody brings the network back any more, and then there is nothing to wait for
+    let _ = network.wait_for(|over| *over).await;
+    let restored = async { orders.restore(restore).await.map_err(refused("it cannot go on")) };
+    within(way.patience, restored).await?;
     // From here on it runs, and its monitor stays when this program ends.
     drop(monitor.0.take());
     Ok(())
@@ -149,29 +211,32 @@ mod tests {
     #[test]
     fn only_the_folders_of_machines_are_machines() {
         let folder = std::env::temp_dir().join(format!("raise-next-machines-{}", std::process::id()));
-        for name in ["two", "one", ".assets"] {
+        for name in ["two", "one", ".assets", "ended"] {
             fs::create_dir_all(folder.join(name)).expect("a folder");
+            fs::write(folder.join(name).join(if name == "ended" { "access" } else { ORDER }), "").expect("a file");
         }
         fs::write(folder.join("note"), "").expect("a file");
         assert_eq!(kept(&folder), Ok(vec!["one".into(), "two".into()]));
+        assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
         fs::remove_dir_all(&folder).expect("removed");
-        assert!(kept(&folder).is_err_and(|why| why.contains("raise-next-machines")));
+        assert_eq!(kept(&folder), Ok(vec![]));
     }
 
     #[tokio::test]
     async fn one_machine_that_cannot_go_on_holds_up_no_other() {
         let machines = ["bad", "good", "late", "wrong"].map(String::from);
+        let patience = Duration::from_millis(50);
         let mut heard = Vec::new();
         let go_on = |machine: String| async move {
             match &*machine {
                 "bad" => Err("its tap is not there".into()),
-                "late" => std::future::pending().await,
+                "late" => within(patience, std::future::pending()).await,
                 "wrong" => panic!("planted by this test"),
                 _ => Ok(()),
             }
         };
         let said = |machine: &str, result: &Result<(), String>| heard.push((machine.to_owned(), result.is_ok()));
-        let refused = each(&machines, Duration::from_millis(50), go_on, said).await;
+        let refused = each(&machines, go_on, said).await;
         assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "wrong"]);
         assert_eq!(refused["bad"], "its tap is not there");
         assert_eq!(refused["late"], "it was not back after 50 ms");
@@ -180,5 +245,46 @@ mod tests {
         assert_eq!(heard.len(), 4);
         assert_eq!(heard.last(), Some(&("late".into(), false)));
         assert!(heard.contains(&("good".into(), true)));
+    }
+    #[tokio::test]
+    async fn a_monitor_opens_its_taps_as_soon_as_they_are_up_and_not_before() {
+        let folder = std::env::temp_dir().join(format!("raise-next-taps-{}", std::process::id()));
+        let (over, network) = watch::channel(false);
+        let names = ["one", "two"].map(String::from);
+        let set = |tap: &str, flags: &str| {
+            fs::create_dir_all(folder.join(tap)).expect("a folder");
+            fs::write(folder.join(tap).join("flags"), flags).expect("the flags");
+        };
+        let mut wait = Box::pin(taps(&folder, names.iter(), network.clone()));
+        let mut soon = async || tokio::time::timeout(Duration::from_millis(40), &mut wait).await.is_ok();
+        set("one", "0x1003\n");
+        assert!(!soon().await, "the second one is not there");
+        set("two", "0x1002\n");
+        assert!(!soon().await, "the second one is down");
+        set("two", "0x1003\n");
+        assert!(soon().await, "both are up");
+        // The monitor itself says which one is not there.
+        fs::remove_dir_all(&folder).expect("removed");
+        over.send_replace(true);
+        taps(&folder, names.iter(), network).await;
+    }
+    #[tokio::test]
+    async fn the_monitor_of_a_machine_that_does_not_go_on_is_ended() {
+        let child = tokio::process::Command::new("sleep").arg("60").spawn().expect("a program");
+        let number = child.id().expect("a number");
+        let runs = || {
+            let stat = fs::read_to_string(format!("/proc/{number}/stat")).unwrap_or_default();
+            stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with(['Z', 'X']))
+        };
+        assert!(runs());
+        // It holds the machine's taps, and in them what was sent to the machine.
+        drop(Monitor(Some(child)));
+        for _ in 0..200 {
+            if !runs() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("it still runs");
     }
 }

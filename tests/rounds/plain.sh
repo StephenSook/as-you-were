@@ -12,12 +12,20 @@
 # complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
 # virtax. The highest one of all rounds is given, and the last line counts them all.
 set -euo pipefail
+shopt -s inherit_errexit
 
-up=${AYW_UP_SECONDS:-120} # how long a machine may take until it runs
+# How long a machine may take until it runs, and its program until it answers. Usually both are there after 10 seconds. On
+# a computer that is a virtual one itself each can take a minute, with a server in it and a machine in that.
+up=${AYW_UP_SECONDS:-300}
 why=                      # why a round broke off, where that is known
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
-say() { printf 'round: %s\n' "$*" >&2; } # try.py goes by the beginning of these lines
+# Whoever started this may be gone before it ends. Then nobody reads these lines, and the server is taken down all the same.
+trap '' PIPE
+say() { printf 'round: %s\n' "$*" >&2 || true; } # try.py goes by the beginning of these lines
+# Whoever shows a round to others goes on by a key: AYW_STEP is the number of a pipe, and each line that comes out is one part.
+# When the pipe ends, so does the round.
+next() { [ -z "${AYW_STEP:-}" ] || { say "next: $1"; read -r _ <&"$AYW_STEP"; }; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/plain.sh" >&2; exit 2; }
 nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
@@ -44,17 +52,21 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=150 tree
-  # A question that is not answered is sent again after 25, 51 and 102 s: only then the new Linux can say no to it.
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=400 tree
+  # A question that is not answered is sent again after 25, 51, 102 and 222 s: only then the new Linux can say no to it.
+  # Who explains something meanwhile has an hour for it.
+  [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   mkdir "$out"
   server down "$n"
   start=$(server console "$n" --size 2> /dev/null || echo 0)
   # shellcheck disable=SC2064 # these very values
   trap "early $n '$out' $start" EXIT
+  next 'A server starts, a virtual computer with Linux 7.0 and with virtax as its makers publish it'
   server up "$n" --fresh --virtax release
   address=$(server show "$n" | sed -n 's/^address=//p')
 
+  next 'virtax starts a machine on it. Its program counts, and answers whoever asks over TCP'
   # Without the limit a machine that never comes up would hold the round for ever.
   # shellcheck disable=SC2016 # the server puts these in
   made=$(server ssh "$n" "up=$up"'
@@ -77,22 +89,31 @@ run() {
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   before=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
   # Its program needs a moment until it listens. This connection hands no value over.
-  python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
+  why="the machine runs, but its program gave no answer within $up seconds"
+  python3 -I "$here/plain.py" ask "$address" "$port" "$up" "$out/start.jsonl" "$value" --again
+  why=
+  next 'A caller outside opens one connection to the machine, and gives it a value that is kept in memory only'
+  why='the machine did not go on answering before the crash'
   python3 -I "$here/plain.py" ask "$address" "$port" "$seconds" "$out/caller.jsonl" "$value" &
   caller=$!
-  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60
   say 'the caller is connected, and hands over a value that the machine keeps in memory only'
   sleep 4
+  python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 60 40
+  why=
   if [ -n "$calm" ]; then
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
     sleep 5
   else
+    next "The server's Linux panics, for real. Nothing helps it up but its own restart"
     planted=1 said=$(server crash "$n" --restart 2)
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
     say "planted crash: $(server console "$n" --from "$from" | tr -d '\r' | sed -n 's/.*\(Kernel panic.*\)/\1/p' | sed -n 1p)"
     sleep 2 # for a moment it still answers, see plain.py
   fi
-  python3 -I "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
+  why="no new connection was answered within $((2 * up)) seconds after the crash"
+  python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
+  why=
   say 'a new connection is answered'
   wait "$caller"
   say 'the old connection has ended'
@@ -111,8 +132,12 @@ run() {
       --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value,
       server_boot_before: $before, server_boot_after: $after}' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
-  trap - EXIT
+  # The round is complete. What is left to do is only the server, also when this is stopped while it goes down.
+  # shellcheck disable=SC2064
+  trap "server down $n --hard" EXIT
   server down "$n"
+  trap - EXIT
+  next 'What became of the connection, of the machine and of the value'
   check "$out"
 }
 

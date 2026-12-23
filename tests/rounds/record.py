@@ -11,15 +11,18 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .judge import OUTCOMES, read, report
+    from .judge import OUTCOMES, SAID, read, report
     from .faults import catalog, schedule
+    from .run import observed
     from .witness import SILENT
 else:
-    from judge import OUTCOMES, read, report
+    from judge import OUTCOMES, SAID, read, report
     from faults import catalog, schedule
+    from run import observed
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
+NEWER = {"waited_ms", "met_by"}  # The lines of the first recorded rounds do not have these.
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
 
@@ -103,6 +106,11 @@ def derived(path):
             "cases.json": line([meta["trial"]])}
 
 
+def fits(row, said):
+    """Does the line of a round say what the judges say today?"""
+    return all(row[k] == said[k] for k in SAID if k in row or k not in NEWER)
+
+
 def go(checker, path):
     result = subprocess.run([checker, path], check=True, timeout=30, capture_output=True, text=True)
     answer = json.loads(result.stdout)
@@ -159,7 +167,7 @@ def pack(source, path, checker):
     put(path / "meta.json", line(dict(**provenance, run_id=path.name, clock="caller",
         sample=False, real=False, virtax=True, servers=1, mode=trial["case"], rig="qemu",
         seed=trial["seed"], expected=trial["expected"], observed=report(source)["verdict"],
-        **{k: meta[k] for k in ("stage", "by_hand", "silence_ms")},
+        **{k: meta[k] for k in ("stage", "by_hand")},
         server_slot=meta["server"], version=meta["virtax"], nested=True)))
     for name, data in derived(path).items():
         put(path / name, data)
@@ -168,7 +176,7 @@ def pack(source, path, checker):
     if python != other:
         raise ValueError(f"disagreement {python} / {other}")
     put(path / "verdict.json", line(dict(python=python["verdict"], go=other["verdict"],
-        **{k: python[k] for k in ("reasons", "confirmed", "on_disk")})))
+        **{k: python[k] for k in SAID})))
     seal(path)
     return python["verdict"]
 
@@ -194,7 +202,7 @@ def controls(root, checker):
     base = root / "witness-checks"
     reports = rows(base / "rounds.jsonl")
     cases = json.loads((base / "cases.json").read_text())
-    if cases != list(schedule(*catalog(), len(cases)//3)) or len(cases) != len(reports):
+    if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
         raise ValueError("missing attempts")
     grouped, commits = {}, set()
     with tempfile.TemporaryDirectory() as d:
@@ -204,17 +212,19 @@ def controls(root, checker):
             pack(base / name, dest, checker)
             said, = rows(dest / "verdict.json")
             answer = said["python"]
-            if (answer != row["verdict"] or any(row[k] != said[k] for k in ("reasons", "confirmed", "on_disk"))
+            if (answer != row["verdict"] or not fits(row, said) or not observed(base / name, case)
                     or any(row[k] != v for k, v in case.items())
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):
                 raise ValueError("unsupported result " + name)
             commits.add(json.loads((dest / "meta.json").read_text())["commit"])
             group = grouped.setdefault(case["case"], dict(answers=[], lines=[], confirmed=[], on_disk=[],
-                                                          disk_lost_writes=0))
+                                                          met_by=Counter(), disk_lost_writes=0))
             group["answers"].append(answer)
             group["confirmed"].append(said["confirmed"])
             group["on_disk"].append(said["on_disk"])
+            if said["met_by"]:
+                group["met_by"][said["met_by"]] += 1
             group["disk_lost_writes"] += "disk_lost_writes" in said["reasons"]
             group["lines"].append(i)
     for group in grouped.values():
@@ -255,10 +265,23 @@ def facts(root, checker, other=None, verify=False):
     print(f"facts: {len(found)} facts, as the result files say")
 
 
+def ask(folder, checker):
+    """Both judges on one folder, as it was recorded or packed. The folder stays as it is."""
+    if (folder / "SHA256SUMS").exists():
+        return replays(folder, checker)
+    with tempfile.TemporaryDirectory() as d:
+        pack(folder, Path(d) / "run-asked", checker)
+        return replays(Path(d) / "run-asked", checker)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("output", type=Path)
+    parser = argparse.ArgumentParser(description="Ask both judges about the folder of one round.")
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("output", type=Path, nargs="?", help="pack the round into this new folder too, named run-...")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
-        print(pack(args.source, args.output, build(Path(d) / "recheck")))
+        checker = build(Path(d) / "recheck")
+        if args.output:
+            pack(args.folder, args.output, checker)
+        for name, answer in zip(("judge.py", "recheck.go"), ask(args.output or args.folder, checker)):
+            print(json.dumps(dict(judge=name, **answer)))

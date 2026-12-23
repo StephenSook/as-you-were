@@ -1,4 +1,6 @@
 //! raise-net take <file>: keeps what the network of this virtax server is made of.
+//! raise-net follow <file>: does so again after each change, for as long as it runs.
+//! raise-net status <file>: says NOT PROTECTED with each thing that is not in the file, and ends with 1 then.
 //! raise-net put <file>: makes it again in a Linux that has nothing of it.
 //! raise-net nat <file> <block>: only gives this kernel those connections of the dead one that this block opened.
 
@@ -7,6 +9,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
+use raise_net::follow::{self, Keeper};
 use raise_net::known::Known;
 use raise_net::nat::{self, Counted};
 use raise_net::taps;
@@ -21,24 +24,44 @@ fn nat(file: &str, block: &str) -> Result<Counted, String> {
     nat::carry(&known.kernel.dead()?, &known, |from| u32::from(from) & mask == u32::from(first) & mask)
 }
 
+fn told(file: &str, known: &Known) -> serde_json::Value {
+    serde_json::json!({
+        "taken": file,
+        "boot": known.boot,
+        "number": known.number,
+        "server": known.kind(),
+        "taps": known.taps.len(),
+    })
+}
+
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let started = Instant::now();
     let done = match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["take", file] => Known::take().and_then(|known| {
-            known.write(Path::new(file))?;
-            Ok(serde_json::json!({
-                "taken": file,
-                "taps": known.taps.len(),
-                "us": started.elapsed().as_micros(),
-            }))
+        ["take", file] => Keeper::new(Path::new(file), false).and_then(|mut keeper| {
+            let new = keeper.take()?;
+            let known = new.as_ref().map_or_else(|| Known::read(Path::new(file)), |known| Ok(known.clone()))?;
+            let mut told = told(file, &known);
+            told["us"] = serde_json::json!(started.elapsed().as_micros());
+            Ok(told)
         }),
+        ["follow", file] => follow::follow(Path::new(file), |found| match found {
+            Ok(known) => println!("{}", told(file, known)),
+            Err(why) => println!("NOT PROTECTED: {why}"),
+        })
+        .map(|never| match never {}),
+        ["status", file] => {
+            let reasons = follow::reasons(Path::new(file));
+            reasons.iter().for_each(|why| println!("NOT PROTECTED: {why}"));
+            return if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        }
         ["put", file] => Known::read(Path::new(file)).and_then(|known| {
             let done = taps::put(&known)?;
             let or_lost =
                 |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
                 "put": file,
+                "number": known.number,
                 "taps": known.taps.len(),
                 "settings_refused": done.refused,
                 "opened": or_lost(done.opened.map(|counted| serde_json::json!(counted))),
@@ -49,7 +72,7 @@ fn main() -> ExitCode {
         }),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take <file> | raise-net put <file> | raise-net nat <file> <block>".to_owned()),
+        _ => Err("use: raise-net take|follow|status|put <file> | raise-net nat <file> <block>".to_owned()),
     };
     match done {
         Ok(line) => {
