@@ -1,0 +1,20 @@
+As You Were
+
+Which licence applies depends on the part of the repository. REUSE.toml here and
+virtax/REUSE.toml say the same file by file, and every licence text is in LICENSES/.
+
+Path                                          Licence                                   Copyright
+virtax/ (core: all not named below)           PolyForm Noncommercial 1.0.0 with the     Azin Tech Operating Company B.V.
+                                              Virtax Small Company Exception
+virtax/ (edge: sdk, cli, client and others)   Apache-2.0                                Azin Tech Operating Company B.V.
+virtax/ (kernel modules, eBPF, configs)       GPL-2.0-only                              Azin Tech Operating Company B.V.
+virtax/ (module ABI and eBPF maps)            GPL-2.0-only OR MIT                       Azin Tech Operating Company B.V.
+kernel C, Zig and eBPF outside virtax/        GPL-2.0-only                              Stephen Sookra
+everything else outside virtax/               Apache-2.0                                Stephen Sookra
+
+virtax/LICENSE says which paths are edge, kernel or core. A change made here to a
+file in virtax/ is under the licence of the part that file is in, and its
+copyright in that change is Stephen Sookra's. The core of virtax is
+source-available: read its terms before you use it.
+
+Required Notice: Copyright (c) 2026 Azin Tech Operating Company B.V.
