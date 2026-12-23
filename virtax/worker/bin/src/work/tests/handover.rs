@@ -612,12 +612,12 @@ pub(super) async fn hand_over_shaped(
             }
         }));
     }
-    let shared = worker.shared();
     let working_stop = CancellationToken::new();
     let worker = match name.starts_with("prepared-each") {
         true => worker.with_move_connections(virtax_cluster::configuration::MoveConnections::Each),
         false => worker,
     };
+    let saved = name.contains("saved-beside").then(|| worker.shared());
     let mut working = tokio::spawn(worker.work(working_stop.clone()));
     want(&local, phase_of(name, Phase::Running)).await;
     let run_held = name.starts_with("prepared-stopped").then(|| {
@@ -635,9 +635,9 @@ pub(super) async fn hand_over_shaped(
         shape(&mut memory.0.lock().unwrap());
     }
     let module: Arc<dyn crate::memory::Memory> = Arc::new(memory.clone());
-    let (saved, saving) = (MachineId::from(name), crate::work::written::Target::Save);
-    if name.contains("saved-beside") {
-        let begun = shared.written.begin(&module, &saved, saving, Vec::new());
+    let (id, saving) = (MachineId::from(name), crate::work::written::Target::Save);
+    if let Some(shared) = &saved {
+        let begun = shared.written.begin(&module, &id, saving, Vec::new());
         begun.await.unwrap();
     }
 
@@ -951,14 +951,12 @@ pub(super) async fn hand_over_shaped(
         )
     };
     let chunks = taken.lock().unwrap().clone();
-    let saves = match name.contains("saved-beside") {
-        true => {
-            let told = shared
-                .written
-                .written_for(&module, &saved, saving, Vec::new());
+    let saves = match saved {
+        Some(shared) => {
+            let told = shared.written.written_for(&module, &id, saving, Vec::new());
             Some(told.await)
         }
-        false => None,
+        None => None,
     };
     Handed {
         saves,
