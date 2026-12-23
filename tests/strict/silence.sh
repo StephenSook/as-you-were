@@ -32,6 +32,7 @@ run() {
   { date -u +%FT%TZ; echo "load of the computer under the server: $(cut -d' ' -f1-3 /proc/loadavg)"; } > "$out/server.txt"
   server down "$n"
   server faults "$n" > "$out/faults.txt" || [ $? = 3 ]
+  python3 -I "$here/silence.py" facts "$out" "${COMMIT:-$(git -C "$here" rev-parse HEAD)}" "bash tests/strict/silence.sh run $n <out>"
   sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
   printf '%s\n' "$sums" > "$out/SHA256SUMS"
 }

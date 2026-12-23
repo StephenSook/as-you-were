@@ -2,6 +2,7 @@
 # ends its connection for good. One line of JSON per try.
 #
 #   silence.py <address> <tcp port> <machine> <file> <case> -- <on the machine's server> [-- <where vx is>]
+#   silence.py facts <folder of a round> <commit> <the command that made it>      writes facts.txt there
 #
 # Each of the two is a command that runs its last word as a shell line there; one server may be both.
 # Cases: "stopped" (the monitor is frozen, then let go on), "killed" (the monitor is killed), "ended" (virtax stops
@@ -97,7 +98,28 @@ def main(address, port, machine, out, case, remote, control):
         raw.write("".join(json.dumps(row) + "\n" for row in rows))
 
 
+def facts(folder, commit, run):
+    # The numbers that a public text may name: how long the silence was each time before the caller gave up, and
+    # how many resets a caller saw.
+    with open(f"{folder}/seen.jsonl", encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    silent = [row["after_ms"] // 1000 for row in rows if row["saw"] == "silence"]
+    resets = sum(row["saw"] == "a reset" for row in rows)
+    if not silent:
+        raise SystemExit("no silence was seen, so there is no number to name")
+    name = os.path.basename(folder)
+    with open(f"{folder}/facts.txt", "w", encoding="utf-8", newline="\n") as f:
+        for fact in (
+            {"id": f"{name}-silence", "value": min(silent), "unit": "s of silence each time before the caller gave up", "n": len(silent), "worst": max(silent)},
+            {"id": f"{name}-resets", "value": resets, "unit": "resets that a caller saw", "n": len(rows), "worst": resets},
+        ):
+            f.write("FACT " + json.dumps({**fact, "commit": commit, "run": run}) + "\n")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "facts":
+        facts(sys.argv[2].rstrip("/"), sys.argv[3], sys.argv[4])
+        raise SystemExit(0)
     cut = sys.argv.index("--")
     rest = sys.argv[cut + 1:]
     if "--" in rest:

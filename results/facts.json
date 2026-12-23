@@ -780,6 +780,46 @@
     "value": 203,
     "worst": 220
   },
+  "silence-1-resets": {
+    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
+    "n": 13,
+    "run": "bash tests/strict/silence.sh run 1 <out>",
+    "source_line": "results/silence-1/facts.txt:2",
+    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
+    "unit": "resets that a caller saw",
+    "value": 0,
+    "worst": 0
+  },
+  "silence-1-silence": {
+    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
+    "n": 9,
+    "run": "bash tests/strict/silence.sh run 1 <out>",
+    "source_line": "results/silence-1/facts.txt:1",
+    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
+    "unit": "s of silence each time before the caller gave up",
+    "value": 8,
+    "worst": 8
+  },
+  "silence-cluster-1-resets": {
+    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
+    "n": 25,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-1/facts.txt:2",
+    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
+    "unit": "resets that a caller saw",
+    "value": 0,
+    "worst": 0
+  },
+  "silence-cluster-1-silence": {
+    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
+    "n": 20,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-1/facts.txt:1",
+    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
+    "unit": "s of silence each time before the caller gave up",
+    "value": 8,
+    "worst": 8
+  },
   "try-from-nothing": {
     "commit": "7d29672550174f2d9062c302ff391a4777c80469",
     "n": 2,
