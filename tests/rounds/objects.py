@@ -3,7 +3,8 @@
 
 objects.py take                    prints them; runs on the server as root. Nothing is changed by it.
 objects.py compare <one> <two>     what is only in one of the two files. Exit code 1 when something is.
-objects.py compare --drop <kind> <one> <two>     the same without the lines of this kind; may be given again
+  --drop <kind>                    the same without the lines of this kind; may be given again
+  --second-linux                   <two> is from a Linux in which only the network was put back: see NOT_YET below
 
 A line begins with its kind: device, tap, address, route, rule, neighbour, sysctl, nft, pin, program, map, listen, lock,
 module, file. What differs at every start and means nothing (numbers of devices and programs, counters, times) is left out
@@ -199,16 +200,48 @@ def take():
     print("\n".join(sorted(found)))
 
 
+# What is not the same in a second Linux in which only the network was put back. Each line has its reason; whatever is not
+# here has to be the same.
+NOT_YET = [
+    (r"(listen|lock) ", "the programs of virtax and of the server do not run yet"),
+    (r"neighbour .* learned$", "asked for again when it is needed"),
+    (r"module ", "which ones are loaded shows in what works"),
+    (r"map \S+ \S+ \(moving\) ", "connections, counted in rounds of their own"),
+    (r"sysctl .*\.(tcp_ehash_entries|tcp_max_syn_backlog|tcp_max_tw_buckets|udp_hash_entries|nf_conntrack_expect_max) ",
+     "Linux takes them from the size of its memory"),
+    (r"sysctl .*\.en\w+\.(promote_secondaries|accept_ra) ", "the server's own network service sets them"),
+    (r"address host en\w+ \S*:|route host 6 .* dev en", "IPv6 of a card; virtax' packets are IPv4 alone"),
+]
+OTHERWISE = [
+    (r"(kind=veth .* queues=)\d+/\d+", r"\1(one for each processor)"),
+    (r'("numqueues": )\d+', r"\1(the monitor's)"),
+    (r"^(tap .* open=).*", r"\1(the monitor's, and it sets the offloads)"),
+    (r" dynamic=(True|False)$", ""),
+]
+
+
+def in_a_second_linux(line):
+    if any(re.match(pattern, line) for pattern, _ in NOT_YET):
+        return None
+    for pattern, instead in OTHERWISE:
+        line = re.sub(pattern, instead, line)
+    return line
+
+
 def compare(arguments):
-    drop, files = set(), []
+    drop, files, second = set(), [], False
     while arguments:
         one = arguments.pop(0)
         if one == "--drop":
             drop.add(arguments.pop(0))
+        elif one == "--second-linux":
+            second = True
         else:
             files.append(one)
     one, two = (collections.Counter(line for line in open(path).read().splitlines() if line.split(" ", 1)[0] not in drop)
                 for path in files)
+    if second:
+        one, two = (collections.Counter(filter(None, map(in_a_second_linux, lines.elements()))) for lines in (one, two))
     if not one or not two:
         raise SystemExit("one of the two files is empty")
     gone, new = one - two, two - one

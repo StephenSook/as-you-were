@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Is every network object of a virtax server there again in a second Linux after a crash?
+#
+#   network.sh <n> [--leave-out all|net]
+#
+# Server n runs already (tests/qemu/server.sh up <n> --append "crashkernel=2G") and has at least one machine. Its Linux
+# crashes, a second one starts, and in that only raise-net runs. The list of objects from before (objects.py) is compared
+# with the one from after. --leave-out plants a fault, and the round then has to fail: all = nothing is put back, net = one
+# machine's entry is missing in what is put back.
+# RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
+# SERVER      tests/qemu/server.sh
+# OUT         folder for the results
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+n=${1:?the number of the server}
+shift
+left_out=''
+[ "${1:-}" != --leave-out ] || left_out=${2:?all or net}
+server=${SERVER:-$here/../qemu/server.sh}
+program=${RAISE_NET:-$here/../../raise/net/target/x86_64-unknown-linux-gnu/release/raise-net}
+out=${OUT:-$(mktemp -d)}
+mkdir -p "$out"
+# shellcheck source=tests/rounds/second.sh
+. "$here/second.sh"
+
+on 'cat > /root/objects.py' < "$here/objects.py"
+on 'cat > /usr/local/bin/raise-net.new && chmod 755 /usr/local/bin/raise-net.new && mv /usr/local/bin/raise-net.new /usr/local/bin/raise-net' < "$program"
+taps=$(on 'ls /sys/fs/bpf/virtax-net/taps | wc -l')
+[ "$taps" -gt 0 ] || { say 'it has no machine with a net'; exit 2; }
+second_ready << 'ROUND'
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+modprobe -a geneve dummy veth tun nf_conntrack nf_conntrack_netlink nft_masq nft_chain_nat nf_tables nft_ct
+python3 -I /root/objects.py take > /root/objects.empty
+if [ -e /root/leave-out.all ]; then echo 'PLANTED: nothing is put back'; else raise-net put /root/known.json || put=$?; fi
+python3 -I /root/objects.py take > /root/objects.after
+exit "${put:-0}"
+ROUND
+on "rm -f /root/leave-out.*; ${left_out:+touch /root/leave-out.$left_out;} python3 -I /root/objects.py take > /root/objects.before && raise-net take /root/known.json" > "$out/take.json"
+if [ "$left_out" = net ]; then
+  say 'PLANTED: the entry of one machine is taken out of what will be put back'
+  on "python3 -I -c 'import json; k = json.load(open(\"/root/known.json\")); t = next(t for t in k[\"worker\"][\"tables\"] if t[\"name\"] == \"VIRTAX_NETS\"); t[\"entries\"].pop(); json.dump(k, open(\"/root/known.json\", \"w\"))'"
+fi
+second_crash
+on 'cat /root/second.txt' > "$out/second.txt"
+for one in before empty after; do on "cat /root/objects.$one" > "$out/$one.txt"; done
+bash "$server" console "$n" > "$out/console.txt"
+different=0
+python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/after.txt" > "$out/different.txt" 2> "$out/counted.txt" || different=$?
+verdict=PASS
+grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] || verdict=FAIL
+# The list itself has to be able to tell the two apart: in the second Linux before anything was put back it must differ.
+! python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || verdict=INCOMPLETE
+echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt"); results in $out"
+[ "$verdict" = PASS ]
