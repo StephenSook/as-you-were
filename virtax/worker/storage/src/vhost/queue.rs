@@ -132,6 +132,8 @@ impl<B: Block> Shared<B> {
             }
             if let Err(error) = queue.add_used(memory, head, written) {
                 tracing::warn!(queue = self.index, %error, "cannot answer a request");
+                self.serving.gate.abandon();
+                return;
             }
             #[cfg(feature = "testing")]
             super::ending::reached(super::ending::Point::Answered);
@@ -238,21 +240,14 @@ impl<B: Block> Shared<B> {
         *locked(&self.in_flight) += taken.len();
         for (head, descriptors) in taken {
             let asked = request::asked(memory, &descriptors);
-            match asked.order() {
-                Order::Goes => self.carry_out(head, descriptors, asked, None),
-                Order::Changes { flush } => {
-                    let waiting = Box::new(Held {
-                        shared: self.clone(),
-                        head,
-                        descriptors,
-                        asked,
-                        flush,
-                    });
-                    if let Some(now) = self.serving.gate.admit(waiting) {
-                        now.go(Box::new(|| {}));
-                    }
-                }
-            }
+            let span = asked.span(&descriptors);
+            self.serving.gate.admit(Box::new(Held {
+                shared: self.clone(),
+                head,
+                descriptors,
+                asked,
+                span,
+            }));
         }
     }
 
@@ -272,12 +267,20 @@ struct Held<B> {
     head: u16,
     descriptors: Vec<Descriptor>,
     asked: Asked,
-    flush: bool,
+    span: std::ops::Range<u64>,
 }
 
 impl<B: Block> Waiting for Held<B> {
     fn flush(&self) -> bool {
-        self.flush
+        matches!(self.asked.order(), Order::Changes { flush: true })
+    }
+
+    fn span(&self) -> std::ops::Range<u64> {
+        self.span.clone()
+    }
+
+    fn needs_room(&self) -> bool {
+        self.asked.order() != Order::Goes
     }
 
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>) {

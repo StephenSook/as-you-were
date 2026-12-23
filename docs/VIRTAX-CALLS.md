@@ -4,3 +4,5 @@ In work. One line per virtax function that is called or changed on the path of a
 
 - `storage/src/engine/store.rs` writes live batches through in `LayerStore::write_local`; `write_chunk` still buffers fetched data.
 - `storage/src/engine/layer.rs` starts a spare segment in `Layer::new` and releases it in `seal`.
+
+- `storage/src/vhost/queue.rs` submits reads and changes through one `room::Gate` per disk. A span stays busy through `add_used`. Flush, discard and write zeroes fence all spans.

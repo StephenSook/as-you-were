@@ -91,9 +91,15 @@ impl std::fmt::Display for Short {
     }
 }
 
-/// A request of a disk that changes it: it may wait for room.
+/// The gate covers all queues of one disk.
 pub trait Waiting: Send {
     fn flush(&self) -> bool;
+    fn span(&self) -> std::ops::Range<u64> {
+        0..u64::MAX
+    }
+    fn needs_room(&self) -> bool {
+        true
+    }
     /// Carries the request out and answers it, then calls `done`.
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>);
     /// Lets the request go without answering it or touching the machine's memory.
@@ -130,7 +136,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Holding {
     short: Option<Short>,
     held: VecDeque<Box<dyn Waiting>>,
-    going: usize,
+    going: Vec<std::ops::Range<u64>>,
     forced: bool,
     /// The session ended: the machine's memory is no longer mapped, so
     /// nothing held or held from now on is carried out.
@@ -146,59 +152,65 @@ pub struct Gate {
 }
 
 impl Gate {
-    /// Takes a request that changes the disk: gives it back to be carried out
-    /// at once, or keeps it while the disk's writes wait.
-    pub fn admit(&self, request: Box<dyn Waiting>) -> Option<Box<dyn Waiting>> {
+    pub fn admit(self: &Arc<Self>, request: Box<dyn Waiting>) -> Option<Box<dyn Waiting>> {
         let mut holding = locked(&self.holding);
         if holding.abandoned {
             drop(holding);
             request.drop_unanswered();
             return None;
         }
-        if holding.short.is_none() && holding.held.is_empty() {
-            return Some(request);
-        }
-        if holding.held.is_empty() {
-            tracing::info!(volume = %self.name, why = %holding.short.map(|short| short.to_string()).unwrap_or_default(), "the disk's writes wait for room");
-        }
         holding.held.push_back(request);
+        drop(holding);
+        self.release();
         None
     }
 
-    /// Sends what waits on as room allows; a flush goes only once everything
-    /// sent before it is done.
+    /// Keep earlier waiters in the comparison too. Otherwise a queued
+    /// flush or overlapping request could be overtaken indefinitely.
     fn release(self: &Arc<Self>) {
         loop {
-            let next = {
+            let (request, span) = {
                 let mut holding = locked(&self.holding);
-                if holding.short.is_some() && !holding.forced {
-                    return;
-                }
-                let Some(front) = holding.held.front() else {
-                    if holding.forced && holding.going == 0 {
+                let ready = holding.held.iter().enumerate().position(|(i, request)| {
+                    if request.needs_room() && holding.short.is_some() && !holding.forced {
+                        return false;
+                    }
+                    let range = request.span();
+                    let overlaps =
+                        |r: &std::ops::Range<u64>| r.start < range.end && range.start < r.end;
+                    !holding.going.iter().any(overlaps)
+                        && !holding
+                            .held
+                            .iter()
+                            .take(i)
+                            .any(|older| overlaps(&older.span()))
+                        && (!request.flush() || holding.going.is_empty())
+                });
+                let Some(index) = ready else {
+                    if holding.held.is_empty() && holding.going.is_empty() {
                         holding.forced = false;
                     }
                     return;
                 };
-                if front.flush() && holding.going > 0 {
-                    return;
-                }
-                holding.going += 1;
-                let next = holding.held.pop_front();
-                if holding.held.is_empty() {
-                    tracing::info!(volume = %self.name, "the disk's writes go on");
-                }
-                next
+                let request = holding.held.remove(index).expect("found above");
+                let span = request.span();
+                holding.going.push(span.clone());
+                (request, span)
             };
-            if let Some(request) = next {
-                let gate = Arc::downgrade(self);
-                request.go(Box::new(move || {
-                    if let Some(gate) = gate.upgrade() {
-                        locked(&gate.holding).going -= 1;
-                        gate.release();
-                    }
-                }));
-            }
+            let gate = Arc::downgrade(self);
+            request.go(Box::new(move || {
+                if let Some(gate) = gate.upgrade() {
+                    let mut holding = locked(&gate.holding);
+                    let index = holding
+                        .going
+                        .iter()
+                        .position(|r| *r == span)
+                        .expect("in flight");
+                    holding.going.swap_remove(index);
+                    drop(holding);
+                    gate.release();
+                }
+            }));
         }
     }
 
