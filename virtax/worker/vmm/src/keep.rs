@@ -14,6 +14,8 @@
 //! - `access`: words that are whole with every write (`access.rs`): the
 //!   processors' accesses, the PCI address, the clock's index, vsock's next
 //!   port, and how the machine ended;
+//! - `sent`: how far each net has sent whose frames the vmm sends itself
+//!   (`sent.rs`); there only for a machine with such a net;
 //! - `memory`: the machine's memory, unless it is the host module's.
 //!
 //! Each is written where the state changes, under the lock it changes under,
@@ -39,6 +41,7 @@ pub mod crash;
 mod held;
 pub mod plugged;
 pub mod record;
+pub mod sent;
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -61,6 +64,7 @@ use record::{Record, Unreadable};
 const ORDER: &str = "order";
 const ACCESS: &str = "access";
 const PLUGGED: &str = "plugged";
+const SENT: &str = "sent";
 /// The machine's memory, when it is not the host module's.
 pub const MEMORY: &str = "memory";
 
@@ -422,6 +426,7 @@ pub struct Keep {
     back: Option<Vec<Exit>>,
     /// Open while the host module writes the processors down in a crash.
     crash: Mutex<Option<File>>,
+    sent: Mutex<Option<sent::All>>,
     /// No other vmm keeps a machine in the directory meanwhile.
     _held: Arc<File>,
 }
@@ -503,6 +508,7 @@ impl Keep {
             memory,
             back: None,
             crash: Mutex::new(None),
+            sent: Mutex::new(None),
             _held: held,
         })
     }
@@ -538,6 +544,7 @@ impl Keep {
             memory,
             back: Some(exits),
             crash: Mutex::new(None),
+            sent: Mutex::new(None),
             _held: held,
         })
     }
@@ -607,6 +614,36 @@ impl Keep {
             .map(|body| kept::PluggedMemory::decode(&body[..]))
             .transpose()?;
         Ok(plugged::Kept::new(record, before))
+    }
+
+    /// Where `net` writes down how far each of its `queues` transmit queues
+    /// has sent, for a net whose frames this vmm sends itself. None when that
+    /// cannot be kept: the machine is not protected then, and runs on.
+    pub fn sent(&self, net: &str, queues: u16) -> Option<sent::Sent> {
+        let mut has = Vec::new();
+        self.order(|order| {
+            let machine = order.prepare.as_ref().and_then(|it| it.machine.as_ref());
+            let nets = machine.map_or(&[][..], |machine| &machine.nets);
+            has.extend(nets.iter().map(|net| net.name.clone()));
+        });
+        let words = || {
+            let mut all = lock(&self.sent);
+            if all.is_none() {
+                let path = self.directory.join(SENT);
+                *all = Some(match path.exists() {
+                    true => sent::All::open(&path)?,
+                    false => sent::All::create(&path)
+                        .and_then(|all| File::open(&self.directory)?.sync_all().map(|()| all))?,
+                });
+            }
+            let all = all.as_mut().context("no words")?;
+            Ok(all.of(net, queues, has.iter().map(String::as_str))?)
+        };
+        words()
+            .inspect_err(|error: &anyhow::Error| {
+                self.unprotected(&format!("what its nets send is not kept: {error:#}"), false);
+            })
+            .ok()
     }
 
     /// Changes the machine's order as `change` says, and writes it when that
@@ -804,7 +841,7 @@ fn answered(part: Part, body: &[u8]) -> anyhow::Result<Vec<kept::Access>> {
 /// Takes what is kept in `directory` away, the order before all else: without
 /// it nothing there is a machine.
 fn discard(directory: &Path) -> std::io::Result<()> {
-    let files = [ORDER, ACCESS, PLUGGED, MEMORY]
+    let files = [ORDER, ACCESS, PLUGGED, SENT, MEMORY]
         .into_iter()
         .chain(Part::ALL.map(Part::file));
     for file in files {

@@ -93,7 +93,7 @@ A machine comes back once from what is kept: the new monitor writes on in the sa
 
 A monitor holds its machine's directory with a lock (`flock` on the directory itself) for as long as it lives. The kernel takes the lock back when the monitor ends, in any way. A second monitor that is told to keep a machine there, or to go on with it, waits two seconds for that and then refuses, and changes nothing.
 
-The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
+The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. A machine with a net whose frames the monitor sends itself has `sent` too. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
 
 ## What has to lie on the same file system
 
@@ -145,6 +145,25 @@ File `access`: the numbers of each processor's accesses to devices.
 An access that changed a device stands with its answer (message `Access`) in the record of that device's new state, so that both are there or neither.
 
 In the processor's `kvm_run`, the monitor sets `exit_reason |= 0x4b500000` when it has begun the access. KVM writes the field afresh at its next exit.
+
+## What a net has sent
+
+Only for a net whose frames the monitor sends itself, one at a time, instead of the kernel's vhost. `Keep::sent(net, queues)` gives it its words before its queues start, and makes the file `sent` at the first such net. `Sent::set(queue, place, used)` is one store and cannot fail.
+
+| at | bytes | what |
+|---|---|---|
+| 0 | 8 | `virtax-s` |
+| 8 | 4 | version, 1 |
+| 64 | 8 each | the names of 8 nets: the first 8 bytes of the SHA-256 of each, 0 for none |
+| 4096 + 512 n | 512 | net n: 64 words of 8 bytes, one for each transmit queue |
+
+A word: in the upper 48 bits how many frames were taken out of the queue so far, in the lower 16 the ring's used index after the last of them is marked used.
+
+The order of each frame: take it from the ring, set the word, write it to the tap, mark it used. A frame that is dropped goes the same way without the tap. The word is also set when the queue starts, before its first frame.
+
+A new monitor reads the word with `Sent::stood` and the used index in the machine's memory. When the word is one ahead (`Stood::is_unmarked`), the last frame may have left: it is marked used and not sent again. Any other distance is a ring that was set up again since, and nothing is left to be marked. So no frame leaves twice. One can be missing: the frame whose word was set and that had not reached the tap.
+
+More than 8 such nets, or more than 64 transmit queues of one, cannot be kept: `sent` gives none, the machine runs on and is not protected, with that reason.
 
 ## What the new monitor is told of each processor
 
