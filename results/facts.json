@@ -1,0 +1,73 @@
+{
+  "control-plain": {
+    "cases": {
+      "live": {
+        "ci95": [
+          0.397635364,
+          1.0
+        ],
+        "lines": [
+          1,
+          5,
+          7,
+          11
+        ],
+        "n": 4,
+        "totals": {
+          "FAIL": 0,
+          "INCOMPLETE": 0,
+          "INVALID": 0,
+          "PASS": 4
+        }
+      },
+      "panic": {
+        "ci95": [
+          0.0,
+          0.602364636
+        ],
+        "lines": [
+          3,
+          4,
+          8,
+          12
+        ],
+        "n": 4,
+        "totals": {
+          "FAIL": 4,
+          "INCOMPLETE": 0,
+          "INVALID": 0,
+          "PASS": 0
+        }
+      },
+      "restart": {
+        "ci95": [
+          0.0,
+          0.602364636
+        ],
+        "lines": [
+          2,
+          6,
+          9,
+          10
+        ],
+        "n": 4,
+        "totals": {
+          "FAIL": 4,
+          "INCOMPLETE": 0,
+          "INVALID": 0,
+          "PASS": 0
+        }
+      }
+    },
+    "commit": "09f2a86f9c578d86384d9bc57ecb70d2ba01da32",
+    "console_scan": "archive excerpts only",
+    "must_fail": true,
+    "n": 4,
+    "rig": "qemu",
+    "run": "run-plain",
+    "source_line": "results/witness-checks/rounds.jsonl:3",
+    "unit": "rounds continued",
+    "value": 0,
+    "worst": null
+  }
+}
