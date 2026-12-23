@@ -11,3 +11,5 @@ Network after a crash:
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.
 - Until the network is back the server sends no reset and no "unreachable" for ports that can be a machine's. If putting it
   back fails, this stays so.
+- Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
+  connection is not ended when the server's own address changes later, as the kernel does for others.
