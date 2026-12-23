@@ -51,6 +51,7 @@ pub struct Lane {
     waiting_to: AtomicU64,
     open_to: AtomicU64,
     lost: AtomicU64,
+    looks: AtomicU64,
     wake: EventFd,
 }
 
@@ -91,6 +92,19 @@ impl Lane {
         let end = self.next() + u64::from(waiting);
         self.waiting_to.store(end, Ordering::Release);
         self.open_to.fetch_min(end, Ordering::AcqRel);
+        self.looks.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// How often the queue's thread has looked at the ring.
+    pub fn looks(&self) -> u64 {
+        self.looks.load(Ordering::Acquire)
+    }
+
+    /// Asks the queue's thread to look at the ring now. The machine does not
+    /// say of every frame that it waits: it says so once, and then only when
+    /// the frames before were taken.
+    pub fn look(&self) {
+        let _ = self.wake.write(1);
     }
 
     /// The place of the next frame, if it may leave now.
@@ -125,6 +139,25 @@ pub enum Unopened {
     NotTheOwner { has: u64, asked: u64 },
     #[error("the machine has no transmit queue {queue} of a net {net}")]
     NoSuchLane { net: String, queue: u16 },
+}
+
+/// The name of the setting by which a monitor is told, where its worker
+/// cannot tell it yet, that each machine it gets is strict.
+///
+/// TO BE REMOVED when the worker passes a machine's recovery mode itself and
+/// calls `Gate.Close`: `docs/LIMITS.md` names this setting until then.
+pub const STRICT_OWNER: &str = "VIRTAX_STRICT_OWNER";
+
+/// The owner number in the setting [`STRICT_OWNER`]. Anything but a number
+/// above 0 is refused by name: a setting written wrong stops the monitor,
+/// it never leaves it running a machine without a gate.
+pub fn owner_from(value: &std::ffi::OsStr) -> Result<u64, String> {
+    match value.to_str().map(str::parse::<u64>) {
+        Some(Ok(owner)) if owner > 0 => Ok(owner),
+        _ => Err(format!(
+            "{STRICT_OWNER} is {value:?}: it has to be an owner number above 0"
+        )),
+    }
 }
 
 /// The gate of one machine. Closed when it is made.
@@ -164,6 +197,7 @@ impl Gate {
             waiting_to: AtomicU64::new(0),
             open_to: AtomicU64::new(0),
             lost: AtomicU64::new(0),
+            looks: AtomicU64::new(0),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
         lanes.push(lane.clone());
@@ -249,6 +283,16 @@ mod tests {
         lane.seen(4);
         assert_eq!(lane.waiting_to(), 6);
         assert_eq!(lane.may_send(), None, "frames made later wait");
+    }
+
+    #[test]
+    fn the_strict_setting_is_an_owner_number_above_0_or_it_is_refused_by_name() {
+        use std::ffi::OsStr;
+        assert_eq!(owner_from(OsStr::new("3")), Ok(3));
+        for wrong in ["", "0", "-1", "one", " 3", "3 "] {
+            let refused = owner_from(OsStr::new(wrong)).expect_err("refused");
+            assert!(refused.contains(STRICT_OWNER), "{refused}");
+        }
     }
 
     #[test]

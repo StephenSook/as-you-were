@@ -8,11 +8,31 @@ use super::{Holding, Orders, lock};
 use crate::hold;
 use crate::proto::gate as proto;
 
+/// How long an order waits for the queues' threads to look at their rings
+/// before it answers with what they saw last.
+const LOOK: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// The gate after each queue's thread has looked at its ring once more, so
+/// that the answer counts the frames that wait now. A thread that is stopped
+/// around a pause does not look: then the answer is what it saw last.
 fn standing(gate: &hold::Gate) -> proto::Standing {
+    let lanes = gate.lanes();
+    let before: Vec<u64> = lanes.iter().map(|lane| lane.looks()).collect();
+    for lane in &lanes {
+        lane.look();
+    }
+    let asked = std::time::Instant::now();
+    while asked.elapsed() < LOOK
+        && lanes
+            .iter()
+            .zip(&before)
+            .any(|(lane, before)| lane.looks() == *before)
+    {
+        std::thread::sleep(std::time::Duration::from_micros(200));
+    }
     proto::Standing {
         owner: gate.owner(),
-        lanes: gate
-            .lanes()
+        lanes: lanes
             .iter()
             .map(|lane| proto::Lane {
                 net: lane.net().to_owned(),
@@ -28,6 +48,14 @@ fn standing(gate: &hold::Gate) -> proto::Standing {
 
 fn not_strict() -> Status {
     Status::failed_precondition("this vmm's machine is not strict: it has no gate")
+}
+
+impl Orders {
+    /// Closes the gate of the machine this vmm is given next: for a vmm that
+    /// is told by its environment and not by its worker (`hold::STRICT_OWNER`).
+    pub fn close_gate(&self, owner: u64) {
+        *lock(&self.shared.gate) = Some(hold::Gate::closed(owner));
+    }
 }
 
 #[tonic::async_trait]

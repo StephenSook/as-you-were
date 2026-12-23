@@ -84,6 +84,13 @@ async fn run(
     let storage = Storage::new(&flags.storage, tokio::runtime::Handle::current());
     let orders =
         Orders::with_telemetry(storage, flags.assets, stop.clone(), Some(telemetry.sink()));
+    // To be removed with `hold::STRICT_OWNER`, once the worker closes the gate itself.
+    if let Some(value) = std::env::var_os(virtax_vmm::hold::STRICT_OWNER) {
+        match virtax_vmm::hold::owner_from(&value) {
+            Ok(owner) => orders.close_gate(owner),
+            Err(refused) => return (Err(anyhow::anyhow!(refused)), Closing::Closed),
+        }
+    }
     let layer = GrpcServerLayer::new(
         GrpcTrust::Internal,
         virtax_vmm::proto::METHODS,

@@ -34,6 +34,10 @@ Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto
 
 A monitor that is not told `Close` builds and runs its machine as virtax does, with the transmit ring at vhost.
 
+**Who may open it.** Only the part that knows that a save is agreed, and only up to the places that this save holds. The monitor's socket is open to the worker alone (virtax keeps it so), and `Open` carries the caller's owner number: a number that is not the gate's own, so also an older one, opens nothing. Today nothing ties `Open` to a save yet: the tests open it by hand, and `docs/LIMITS.md` says so.
+
+**A strict machine without a worker that knows of it.** Until virtax's worker passes a machine's recovery mode, a monitor reads `VIRTAX_STRICT_OWNER=<owner number>` from its environment and closes the gate of each machine it is given. A value that is empty, 0 or not a number stops the monitor at its start. This setting is marked in the code as to be removed.
+
 ## The way out, and the receiver that is not built yet
 
 Every frame leaves through one call, `Way::send(owner, queue, place, frame)`. Today there is one form of it: it writes the frame to the machine's tap. There the owner number and the place end, and virtax's own programs at the tap see the frame as they always did.

@@ -48,7 +48,9 @@ message Lane {
   uint32 queue = 2;
   // The place of the next frame to leave.
   uint64 next = 3;
-  // The place up to which frames wait, as the monitor last saw the ring.
+  // The place up to which frames wait in the ring. A machine puts only a
+  // few frames into its ring while none of them is taken; the others wait
+  // further inside the machine.
   uint64 waiting_to = 4;
   // Frames below this place may leave.
   uint64 open_to = 5;
