@@ -22,6 +22,7 @@ function runPages(): Plugin {
   return {
     name: 'run-pages',
     transformIndexHtml(html) {
+      if (!html.includes('<!--stage-->')) return html
       const run = firstRun()
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       return html
@@ -33,5 +34,9 @@ function runPages(): Plugin {
 
 export default defineConfig({
   plugins: [runPages()],
-  build: { target: 'es2023', assetsInlineLimit: 0 },
+  build: {
+    target: 'es2023',
+    assetsInlineLimit: 0,
+    rollupOptions: { input: [join(site, 'index.html'), join(site, '404.html')] },
+  },
 })

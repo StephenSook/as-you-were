@@ -57,6 +57,20 @@ a {
   box-shadow: 0 0 0 6px var(--frost);
 }
 
+/* A page of one or two lines, like the one for an unknown address. */
+.plain {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: var(--s-24);
+  font: var(--type-lead) var(--type-text);
+}
+
+.plain :focus-visible {
+  outline-color: var(--frost);
+  box-shadow: 0 0 0 6px var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
