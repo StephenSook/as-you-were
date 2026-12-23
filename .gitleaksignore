@@ -1,0 +1,24 @@
+# Test keys and sample requests that virtax itself publishes in its repository. Each was looked at by hand.
+3974462ed632602324c0edc6299b44e45d29667e:virtax/console/bin/tests/headers.rs:generic-api-key:86
+3974462ed632602324c0edc6299b44e45d29667e:virtax/console/bin/tests/start.rs:generic-api-key:180
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/ed25519.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/ed25519b.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p256.explicit.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p256.explicit.sec1.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p256.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p256.no-public.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p256.no-public.sec1.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p256.sec1.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p384.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/p521.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa.key-first.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa.pkcs1.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa1024.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa2.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa8192.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/given/rsa8192.pkcs1.key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/control/bin/tests/fixtures/key.pem:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/sdk/typescript/test/fake-as-control.test.ts:generic-api-key:766
+3974462ed632602324c0edc6299b44e45d29667e:virtax/sdk/typescript/test/tls/elsewhere.example.key:private-key:1
+3974462ed632602324c0edc6299b44e45d29667e:virtax/sdk/typescript/test/tls/localhost.key:private-key:1
