@@ -437,6 +437,26 @@ claims_group() {
   printf 'It held in 7 of 9 rounds. <!-- fact: pause -->\n' >> "$repo/README.md"
   want 1 'the number 7 of 9 is not in the fact pause' 'claims: a share that no fact holds' "${claims[@]}" "$repo" "$python"
 
+  claims_base reason
+  printf 'The pause is 9 s. <!-- not a result: example -->\n' >> "$repo/README.md"
+  want 1 'a reason of three words or more' 'claims: "not a result" without a real reason' "${claims[@]}" "$repo" "$python"
+
+  claims_base kinds
+  printf 'The pause is 1.5 s. <!-- fact: pause -->\nIt waits 9 s. <!-- not a result: a chosen limit -->\n' >> "$repo/README.md"
+  want 0 '1 lines with a number name a fact, 1 are marked not a result' 'claims: the report counts both marks' "${claims[@]}" "$repo" "$python"
+
+  claims_base listed
+  printf 'The pause is 1.5 s, at worst 3 s.\n' >> "$repo/README.md"
+  cp "$repo/README.md" "$work/before.md"
+  local list=(bash -c 'cd "$1" && "$2" tests/claims.py --list "$3"' -)
+  want 0 'the same number as 1.5: pause (s)' 'claims: the list names the fact with the same number' "${list[@]}" "$repo" "$python" .
+  want 0 'no fact has 3' 'claims: and says so where none has it' "${list[@]}" "$repo" "$python" .
+  want 0 - 'claims: the list writes nothing' cmp "$repo/README.md" "$work/before.md"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm 'A number'
+  cp "$repo/docs/LIMITS.md" "$repo/README.md"
+  want 0 'README.md:' 'claims: the list of a branch that is not checked out' "${list[@]}" "$repo" "$python" main
+
   claims_base result
   sed -i 's#| results/pause.txt | PROVEN#| raw files not published | PROVEN#' "$repo/CLAIMS.md"
   want 1 'PROVEN needs a result file' 'claims: proven without a result file' "${claims[@]}" "$repo" "$python"
@@ -1011,7 +1031,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=21
+    planned=27
     claims_group
     ;;
   suite)

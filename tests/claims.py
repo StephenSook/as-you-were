@@ -3,10 +3,13 @@
 #   CLAIMS.md   each PROVEN claim has its code (file and marker), its test and its result file
 #   the texts   a line with a measured number names its fact, <!-- fact: id -->, and the number is that
 #               fact's in results/facts.json, in its unit; a sentence of a claim that is not PROVEN
-#               stays out of them
+#               stays out of them; a line may say instead <!-- not a result: why -->, why in three words or
+#               more, and the report counts both
 #   our code    no stand-in on the path of a real run, no result of a command thrown away without why
 # tests/claims-allowed.txt names lines with such a word that are right: path, part of the line, why.
-import json, re, subprocess, sys
+#   claims.py --list <branch or folder>   each line with a measured number that has no right mark yet,
+#                                         and the facts that hold the same number. It writes nothing.
+import json, os, re, subprocess, sys
 from pathlib import Path
 
 STATES = ('PROVEN', 'EARLIER', 'SPIKE', 'CUT')
@@ -19,21 +22,30 @@ COUNTS = ('round', 'crash', 'time', 'page')
 SAME = {'second': 's', 'millisecond': 'ms', 'microsecond': 'us', 'nanosecond': 'ns', 'crashe': 'crash'}
 NAMES_FACTS = re.compile(r'<!-- fact: ([\w.-]+(?:\s*,\s*[\w.-]+)*) -->')
 OF = re.compile(r'(?<![\w.])(\d[\d,]*) of (\d[\d,]*)(?![\w])')
-NOT_A_RESULT = re.compile(r'<!-- not a result: \S[^>]*-->')
+NOT_A_RESULT = re.compile(r'<!-- not a result: (?:[^\s>]+\s+){2,}[^\s>][^>]*-->')
 CODE = ('.rs', '.c', '.h', '.zig', '.py', '.sh', '.ts', '.js')
 STAND_IN = re.compile(r'\b(mock\w*|fake\w*|stub\w*|fixtures?|dry.?run)\b', re.I)
 THROWN = re.compile(r'\blet _ =|\|\| true\b|^(?![^=]*=)(?!\s*return\b).*\.ok\(\);\s*$')
 WHY = re.compile(r'(?://|#|/\*)\s*ignored: \S')
 bad = []
+# A branch or commit to read in place of the files here (--list).
+AT = None
 
 
 def files():
+    if AT:
+        out = subprocess.run(['git', '-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', AT],
+                             check=True, capture_output=True)
+        return out.stdout.decode('utf-8').splitlines()
     out = subprocess.run(['git', '-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'],
                          check=True, capture_output=True)
     return [p for p in out.stdout.decode('utf-8').splitlines() if Path(p).is_file()]
 
 
 def read(path):
+    if AT:
+        out = subprocess.run(['git', 'show', f'{AT}:{path}'], check=True, capture_output=True)
+        return out.stdout.decode('utf-8', 'replace')
     return Path(path).read_text(encoding='utf-8', errors='replace')
 
 
@@ -115,6 +127,43 @@ def check_numbers(where, text, facts):
             bad.append(f'{where}: the number {shown} is not in the fact {", ".join(names)} (results/facts.json)')
 
 
+def texts_of(everything):
+    return [p for p in everything if p == 'README.md' or (p.startswith('docs/') and p.endswith('.md'))
+            or (p.startswith('site/') and p.endswith('.html') and '/tests/' not in p)]
+
+
+def show_list(where):
+    global AT
+    if Path(where).is_dir():
+        os.chdir(where)
+    else:
+        AT = where
+    facts = json.loads(read('results/facts.json'))
+    count = 0
+    for path in texts_of(files()):
+        for number, line in enumerate(read(path).splitlines(), 1):
+            if NOT_A_RESULT.search(line):
+                continue
+            before = len(bad)
+            check_numbers('', line, facts)
+            if len(bad) == before:
+                continue
+            count += 1
+            print(f'{path}:{number}: {line.strip()}')
+            found = [m.group(1) for m in MEASURED.finditer(line)] + [m.group(1) for m in OF.finditer(line)]
+            for value in found:
+                same = [f'{name} ({fact["unit"]})' for name, fact in facts.items()
+                        if digits(value) in (digits(fact['value']), digits(fact['worst']), digits(fact['n']))]
+                print(f'    the same number as {value}: {", ".join(same)}' if same else f'    no fact has {value}')
+    print(f'claims: {count} lines to mark, in {where}')
+
+
+if sys.argv[1:2] == ['--list'] and len(sys.argv) == 3:
+    show_list(sys.argv[2])
+    sys.exit()
+if sys.argv[1:]:
+    sys.exit('claims.py [--list <branch or folder>]')
+
 everything = files()
 rows = claims()
 if not rows:
@@ -125,15 +174,22 @@ for row in rows:
     check_claim(row)
 
 facts = json.loads(read('results/facts.json'))
-texts = [p for p in everything if p == 'README.md' or (p.startswith('docs/') and p.endswith('.md'))
-         or (p.startswith('site/') and p.endswith('.html') and '/tests/' not in p)]
+texts = texts_of(everything)
 if 'README.md' not in texts:
     sys.exit('README.md was not seen, so the check would prove nothing')
+named = chosen = 0
 for path in texts:
     body = read(path)
     for number, line in enumerate(body.splitlines(), 1):
-        if not NOT_A_RESULT.search(line):
-            check_numbers(f'{path}:{number}', line, facts)
+        if NOT_A_RESULT.search(line):
+            chosen += 1
+            continue
+        if NAMES_FACTS.search(line) and (MEASURED.search(line) or OF.search(line)):
+            named += 1
+        before = len(bad)
+        check_numbers(f'{path}:{number}', line, facts)
+        if '<!-- not a result' in line and len(bad) > before:
+            bad.append(f'{path}:{number}: "not a result" needs a reason of three words or more')
     flat = ' '.join(body.split())
     bad += [f'{path}: says claim {r["id"]}, which is {r["state"]} and not PROVEN'
             for r in rows if r['state'] != 'PROVEN' and ' '.join(r['sentence'].split()) in flat]
@@ -170,6 +226,7 @@ for path in ours:
 bad += [f'{ALLOWED.as_posix()}: "{part}" of {where} allows nothing' for i, (where, part, _) in enumerate(allowed)
         if i not in used and Path(where).is_file()]
 
+print(f'claims: {named} lines with a number name a fact, {chosen} are marked not a result')
 if bad:
     print('\n'.join(bad))
     sys.exit(1)
