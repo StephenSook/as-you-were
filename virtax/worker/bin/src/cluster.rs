@@ -696,6 +696,15 @@ impl Cluster for Local {
     }
 
     #[cfg(test)]
+    async fn follows(&self) {
+        let mut changes = self.changed.subscribe();
+        while !self.follows_now() {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(100), changes.changed())
+                .await;
+        }
+    }
+
+    #[cfg(test)]
     fn follows_now(&self) -> bool {
         !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
     }
