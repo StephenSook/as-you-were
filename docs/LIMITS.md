@@ -1,3 +1,8 @@
 # Limits
 
 In work. What this does not do, and what it costs.
+
+- A machine that did not come back stays down until a person stops it, which gives up what it had in its memory, and starts it again. It is never started from its disks by itself. When a processor of the Linux that ended did not stop, the server has to be restarted through its firmware as well (`docs/RAISED.md`).
+- While the folder of the files in `docs/RAISED.md` does not read, no machine is started on that server, also none that never ran there.
+- A machine whose monitor runs on without its socket's file cannot be reached or stopped through virtax. It is named with its process, and a person has to end that.
+- Only on x86 does Linux say which loader started it. On arm64 a stop alone never frees a machine whose file says `reset`: a person has to take the file away.
