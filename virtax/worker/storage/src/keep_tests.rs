@@ -577,41 +577,99 @@ fn an_answer_opens_nothing_once_the_worker_said_that_the_disk_is_gone() {
     }
 }
 
-/// Two questions about one disk are under way, and the answers come in the
-/// other order.
+/// The disk goes from server to server while questions about it are under way.
+/// Each is answered with what was true at some moment since it was asked, and
+/// the answers come in any order.
 #[test]
-fn an_answer_older_than_the_word_against_it_is_none() {
-    let server = Server::new();
-    let ours = volume(&["l0"], "l1");
-    opens(
-        &server.boots("a", None),
-        Worker::with(ours.clone(), Vec::new()),
-    );
-    let second = server.boots("b", Some("a"));
-    second.worker_is_back().unwrap();
-    let (first, next) = (second.asks(&name()), second.asks(&name()));
-    let other = second.asks(&"other".into());
-    let mut theirs = ours.clone();
-    theirs.open = Some(NodeName::from("w2"));
-    second
-        .heard(next, &name(), &Ok((theirs, Vec::new())))
-        .unwrap();
-    let late = Ok((ours.clone(), Vec::new()));
-    assert!(second.heard(first, &name(), &late).is_err(), "ask again");
-    match second.opened(&ours, By::Worker, false) {
-        Err(EngineError::Refused { why, .. }) => {
-            assert_eq!(why, Refusal::Elsewhere("w2".into()));
+fn no_answer_that_can_be_older_than_a_word_against_it_lets_a_disk_be_opened() {
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut any = |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 32) as usize % below
+    };
+    let answer = |on: usize| {
+        let mut found = volume(&["l0"], "l1");
+        found.open = ["here", "w2"].get(on).map(|on| NodeName::from(*on));
+        match on {
+            3 => Err(Asking::No(NoSuchVolume { volume: name() })),
+            _ => Ok((found, Vec::new())),
         }
-        opened => panic!("opened by an old answer: {opened:?}"),
+    };
+    let (mut opened, mut asked_again, mut other_orders) = (0, 0, 0);
+    for round in 0..60 {
+        let server = Server::new();
+        let mut keep = server.boots("a", None);
+        // It was open here before a crash, or this server never had it.
+        if round % 2 == 0 {
+            opens(&keep, Worker::with(volume(&["l0"], "l1"), Vec::new()));
+            keep = server.boots("b", Some("a"));
+            keep.worker_is_back().unwrap();
+        }
+        let mut under_way: Vec<(u64, Option<(usize, usize)>)> = Vec::new();
+        // When the newest word that it is not open here was true.
+        let mut against = 0;
+        let mut on = any(4);
+        for now in 1..60 {
+            match any(4) {
+                0 => on = any(4),
+                1 => under_way.push((keep.asks(&name()), None)),
+                2 if !under_way.is_empty() => {
+                    let at = any(under_way.len());
+                    under_way[at].1.get_or_insert((now, on));
+                }
+                3 if !under_way.is_empty() => {
+                    let at = any(under_way.len());
+                    let (question, said) = under_way.remove(at);
+                    let (when, on) = said.unwrap_or((now, on));
+                    other_orders += usize::from(at > 0);
+                    if !keep.heard(question, &name(), &answer(on)).unwrap() {
+                        asked_again += 1;
+                        continue;
+                    }
+                    if on > 0 {
+                        against = against.max(when);
+                    }
+                    // Open here or nowhere: this server may have it.
+                    if [0, 2].contains(&on)
+                        && keep
+                            .opened(&volume(&["l0"], "l1"), By::Worker, false)
+                            .is_ok()
+                    {
+                        assert!(
+                            when >= against,
+                            "opened by an answer from {when}, and a word from {against} was against it"
+                        );
+                        opened += 1;
+                        keep.closed(&name());
+                    }
+                }
+                _ => {}
+            }
+        }
     }
-    let mut unrelated = ours.clone();
-    unrelated.name = "other".into();
-    second
-        .heard(other, &"other".into(), &Ok((unrelated, Vec::new())))
+    assert!(opened > 50 && asked_again > 50 && other_orders > 50);
+}
+
+#[test]
+fn a_question_whose_answer_does_not_count_is_asked_again() {
+    let server = Server::new();
+    let keep = server.boots("a", None);
+    let (asked, was_asked) = channel();
+    let (go, may_go) = channel();
+    let mut worker = Worker::with(volume(&["l0"], "l1"), Vec::new());
+    worker.asked = Some((Mutex::new(asked), Mutex::new(may_go)));
+    let kept = asking(&keep, worker);
+    let answer = std::thread::spawn(move || kept.volume(&name()));
+    was_asked.recv().unwrap();
+    asking(&keep, elsewhere("w2")).volume(&name()).unwrap();
+    go.send(()).unwrap();
+    was_asked.recv().unwrap();
+    go.send(()).unwrap();
+    answer.join().unwrap().unwrap();
+    keep.opened(&volume(&["l0"], "l1"), By::Worker, false)
         .unwrap();
-    let again = second.asks(&name());
-    second.heard(again, &name(), &late).unwrap();
-    second.opened(&ours, By::Worker, false).unwrap();
 }
 
 /// Told dropped, the cluster gives the disk to any other server.

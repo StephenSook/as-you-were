@@ -385,8 +385,7 @@ struct Question {
     of: VolumeName,
     /// What changed since it was asked: its answer can be older than that.
     since: Vec<Change>,
-    /// Whether the worker has said meanwhile that the volume is not this
-    /// server's: an answer that says it is can be older than that word.
+    /// Whether the worker has said since that the volume is not open here.
     void: bool,
 }
 
@@ -937,36 +936,31 @@ impl Keep {
     }
 
     /// The answer to `question`: kept as the worker's word on whose the
-    /// volume is, and as what an opening goes by.
+    /// volume is, and as what an opening goes by. Whether it counts: one that
+    /// lets this server have the volume does not when another word came since
+    /// it was asked for, as it can be older than that, whichever of the two
+    /// was asked for first.
     fn heard(
         &self,
         question: u64,
         volume: &VolumeName,
         answer: &Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>>,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
         let mut records = self.records();
         let records = &mut *records;
         let question = records.asking.remove(&question).expect("asked");
         let word = match answer {
             Ok((found, _)) => Some(found),
             Err(Asking::No(_)) => None,
-            Err(Asking::Unanswered(_)) => return Ok(()),
+            Err(Asking::Unanswered(_)) => return Ok(true),
         };
-        if question.void {
-            return Err(io::Error::other(
-                "it is older than the word that the disk is not this server's",
-            ));
+        let on = word.map(|found| found.open.as_ref().map(NodeName::as_str));
+        let ours = on == Some(Some(&self.node));
+        // A word against this server counts at once, however old it is.
+        if question.void && (ours || on == Some(None)) {
+            return Ok(false);
         }
-        let against = match word.map(|found| &found.open) {
-            // A move asks about a disk that another server still has.
-            Some(Some(on)) if on.as_str() != self.node => records
-                .held
-                .get(volume)
-                .is_some_and(|held| !held.record.moving),
-            Some(_) => false,
-            None => true,
-        };
-        if against {
+        if !ours {
             for other in records.asking.values_mut() {
                 other.void |= other.of == *volume;
             }
@@ -982,7 +976,7 @@ impl Keep {
             }
             records.asked.insert(volume.clone(), record);
         }
-        Ok(())
+        Ok(true)
     }
 
     /// The worker's word on whose `volume` is, or that there is `None`. One
@@ -1208,13 +1202,18 @@ impl Kept {
 
 impl Cluster for Kept {
     fn volume(&self, volume: &VolumeName) -> Result<(Volume, Vec<Segment>), Asking<NoSuchVolume>> {
-        let question = self.keep.asks(volume);
-        let answer = self.link.volume(volume);
-        match self.keep.heard(question, volume, &answer) {
-            Ok(()) => answer,
-            Err(error) => Err(Asking::Unanswered(format!(
-                "what it says cannot be kept: {error}"
-            ))),
+        loop {
+            let question = self.keep.asks(volume);
+            let answer = self.link.volume(volume);
+            match self.keep.heard(question, volume, &answer) {
+                Ok(true) => return answer,
+                Ok(false) => {}
+                Err(error) => {
+                    return Err(Asking::Unanswered(format!(
+                        "what it says cannot be kept: {error}"
+                    )));
+                }
+            }
         }
     }
 

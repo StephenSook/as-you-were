@@ -174,8 +174,7 @@ impl<B: Block> Crashed<B> {
             Some(table.clone()),
         )
         .unwrap();
-        let (given, open_before) =
-            crate::vhost::inflight::create(&table.dir, 2, SIZE, 2).unwrap();
+        let (given, open_before) = crate::vhost::inflight::create(&table.dir, 2, SIZE, 2).unwrap();
         for ring in open {
             // Its row is marked in flight, taken as the first of its ring.
             let row = u64::from(*ring) * given.mmap_size / 2 + 16;
