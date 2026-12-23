@@ -20,6 +20,13 @@ pub fn below(chain: *const Chain, index: u64, depth: u32) Layer.Error!?*kernel.P
     return null;
 }
 
+pub fn mayHaveBelow(chain: *const Chain, index: u64, depth: u32) bool {
+    for (chain.layers[0..depth]) |layer| {
+        if (layer.mayHave(index)) return true;
+    }
+    return false;
+}
+
 pub const Owned = struct { page: *kernel.Page, displaced: ?*kernel.Page };
 
 pub fn owned(chain: *const Chain, index: u64) Layer.Error!Owned {

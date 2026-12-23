@@ -356,12 +356,12 @@ fn zeros_take_a_page_only_where_a_layer_below_has_one() {
         vec![(0, PAGES)],
         "every page reads as zeros"
     );
-    // The file's pages came into memory to be looked at: the base holds them now.
     let after = control.held().expect("the test machine can do this");
     assert_eq!(
         after.in_memory.0 as i64 - before.in_memory.0 as i64,
-        // The file's half, and a page of zeros over each but the one that was there, less the page over nothing.
-        ((PAGES / 2 + PAGES / 2 - 1 - 1) * PAGE) as i64
+        // A page over each of the file's but the one that was there, less the page over nothing.
+        ((PAGES / 2 - 1 - 1) * PAGE) as i64,
+        "and none of the file's own, which nobody reads any more"
     );
     gone(&control, &region);
     base.forgotten(&control);

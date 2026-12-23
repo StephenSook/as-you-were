@@ -15,11 +15,7 @@ const group = 64;
 /// own layer had there goes. Under the index's bucket lock.
 fn layKeptZeros(chain: *const Chain, index: u64) c_int {
     const own = chain.top();
-    const covered = chain.below(index, chain.depth - 1) catch |failure| return switch (failure) {
-        error.OutOfMemory => -E.NOMEM,
-        error.Unreadable => -E.IO,
-    };
-    if (covered == null) {
+    if (!chain.mayHaveBelow(index, chain.depth - 1)) {
         if (kernel.store.take(own.store, index)) |page| kernel.page.put(page);
         return 0;
     }

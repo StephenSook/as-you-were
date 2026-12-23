@@ -179,6 +179,16 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
     return found;
 }
 
+/// Whether the layer may have a page at `index`, with nothing brought into
+/// memory to find out: one of a file that was not read yet counts.
+pub fn mayHave(layer: *Layer, index: u64) bool {
+    if (kernel.store.get(layer.store, index) != null) return true;
+    return switch (layer.origin) {
+        .file => index < layer.pages and !kernel.store.isAbsent(layer.store, index),
+        .received, .kept => kernel.store.slot(layer.store, index) != 0,
+    };
+}
+
 fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
     if (kernel.store.get(layer.store, index)) |page| return page;
     const slot = kernel.store.slot(layer.store, index);
