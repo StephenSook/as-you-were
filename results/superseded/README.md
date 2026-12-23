@@ -8,3 +8,4 @@ These rounds ran with earlier versions of the witness. Their files lack things t
 - witness-checks: the same with a server record, but its date is the time of the commit (source.json) and its server console was not scanned for faults of the test computer.
 - stock-one, stock-two: stock database clients beside the earlier witness, with one timer for all processors.
 - witness-schema-3: twelve rounds with a timer for each processor. The console check read the guest's own log, a new guest could learn the chosen word, and the time of a crash was the time of the order. An `offset_ms` in them is that of the order.
+- cluster-plain, cluster-repeat: three plain servers that crashed at the same time, eight machines each. An earlier caller judged them, and the present judges ask for files that it did not write. In the one all eight markers on the machines' disks were gone afterwards, in the other all eight were there; how old the machines were was not written down.

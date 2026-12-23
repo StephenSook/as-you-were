@@ -2,7 +2,9 @@
 
 The storage box stays up. The three Linux servers reboot. All 8 machines start again with their original disk IDs. Each loses both TCP connections and the values in memory.
 
-**MEASURED** in two runs of `vx 0.1.18`. The records for [run A](../results/cluster-plain/rounds.jsonl) and [run B](../results/cluster-repeat/rounds.jsonl) show the same machine ID, creation time, worker and boot disk ID before and after each reset. The guest boot ID and both memory hashes change. In each run, all 8 original sessions fail with `guest_restarted`. Only the new sessions answer.
+An earlier caller judged both runs below. They do not count any more, and new ones take their place here.
+
+**MEASURED** in two runs of `vx 0.1.18`. The records for [run A](../results/superseded/cluster-plain/rounds.jsonl) and [run B](../results/superseded/cluster-repeat/rounds.jsonl) show the same machine ID, creation time, worker and boot disk ID before and after each reset. The guest boot ID and both memory hashes change. In each run, all 8 original sessions fail with `guest_restarted`. Only the new sessions answer.
 
 **Disk warning.** In run A, 8 of 8 marker hashes changed. In run B, 8 of 8 survived. The guest creates the marker only when absent. It syncs the file and its directory, then reads the file back (`tests/rounds/work.py:22-37`). A matching disk ID alone cannot establish that the write survived. The cause of the difference remains open. The runs used different machine disks and host loads. They cannot isolate an effect of load. A later write and read succeeded in each new guest.
 
@@ -12,8 +14,8 @@ The storage box stays up. The three Linux servers reboot. All 8 machines start a
 
 | Run | Load before / after | From earliest request to last panic confirmation | Records |
 | --- | --- | ---: | --- |
-| A | 10.67 / 10.73 | 278.754 ms | [Timing](../results/cluster-plain/timing.json), [panics](../results/cluster-plain/panic.jsonl) |
-| B | 16.38 / 19.07 | 289.483 ms | [Timing](../results/cluster-repeat/timing.json), [panics](../results/cluster-repeat/panic.jsonl) |
+| A | 10.67 / 10.73 | 278.754 ms | [Timing](../results/superseded/cluster-plain/timing.json), [panics](../results/superseded/cluster-plain/panic.jsonl) |
+| B | 16.38 / 19.07 | 289.483 ms | [Timing](../results/superseded/cluster-repeat/timing.json), [panics](../results/superseded/cluster-repeat/panic.jsonl) |
 
 | Observation | A, seconds | B, seconds |
 | --- | ---: | ---: |
@@ -32,9 +34,9 @@ The test sets a one-second Linux panic delay with `server.sh crash --restart 1`.
 
 Probes begin at least two seconds after the last panic confirmation. The old Linux can still answer while it stops. Failed probes wait 0.4 seconds before another attempt. A list or guest inspection can itself take two seconds. The caller samples the leader through control 1, then samples worker membership. A saved member entry can predate the reset. The caller checks each local worker service after that server's Linux boot ID changes. These observations include sampling and command time. They do not isolate each cause of delay.
 
-After recovery in each run, a new machine moved from worker 2 to worker 3 and back. Its [counter](../results/cluster-plain/move/events.jsonl) reached 3 on worker 3 and 4 back on worker 2. The [final exchange](../results/cluster-plain/move/verdict.json) reached 6 on the original streams. The [second move record](../results/cluster-repeat/move/events.jsonl) and [final reply](../results/cluster-repeat/move/verdict.json) show the same counts.
+After recovery in each run, a new machine moved from worker 2 to worker 3 and back. Its [counter](../results/superseded/cluster-plain/move/events.jsonl) reached 3 on worker 3 and 4 back on worker 2. The [final exchange](../results/superseded/cluster-plain/move/verdict.json) reached 6 on the original streams. The [second move record](../results/superseded/cluster-repeat/move/events.jsonl) and [final reply](../results/superseded/cluster-repeat/move/verdict.json) show the same counts.
 
-Run A used the tree at `2f9e5ea`. Run B used the tree at `dae66b4`, which checks bridge ownership. Both used the same plain release. A separate installer rerun after run B failed to reach the local release server. Both guest tests and the removal of their machines and ports had already finished. The reason for that connection refusal is unknown. Two consecutive installs succeeded in a separate run from a cold start. The [service check extract](../results/cluster-repeat/installation.txt) shows the same committed ID on all controls. It also shows the stopped ingress in red while its recorded membership still says alive.
+Run A used the tree at `2f9e5ea`. Run B used the tree at `dae66b4`, which checks bridge ownership. Both used the same plain release. A separate installer rerun after run B failed to reach the local release server. Both guest tests and the removal of their machines and ports had already finished. The reason for that connection refusal is unknown. Two consecutive installs succeeded in a separate run from a cold start. The [service check extract](../results/superseded/cluster-repeat/installation.txt) shows the same committed ID on all controls. It also shows the stopped ingress in red while its recorded membership still says alive.
 
 ## Where virtax waits
 
@@ -98,5 +100,5 @@ unshare --net --mount --propagation private bash -c '
 - `tests/qemu/cluster.sh crash 1 2 3` plants SysRq panics through `server.sh` and prints the times. For a timed reset without nested machines use `python3 -I tests/rounds/cluster.py reset`. It waits for `check` to succeed. The storage box stays up.
 - `plain` creates machines with `vx machine create --wait` and reaches them through `vx port`. It tests each old stream. Fresh challenges check both processors, a disk write and read, a timer and console output. Its expected outcome is eight named continuity failures. Missing evidence fails the command. Disk markers have a separate result.
 - `move` checks placement by machine ID after each move. A move completed in testing while the CLI event wait still blocked. The two live streams must still exchange counters on each destination.
-- Find each new run under `.lab/results/`. In the saved [sample](../results/cluster-plain/), folders `0` to `7` hold the original and fresh transcripts. The guest verdict applies only to its own session. A successful new session cannot restore an old session.
+- Find each new run under `.lab/results/`. In the saved [sample](../results/superseded/cluster-plain/), folders `0` to `7` hold the original and fresh transcripts. The guest verdict applies only to its own session. A successful new session cannot restore an old session.
 - `down` removes the running servers, taps and bridge. It keeps the installation and pool disks. After a reset, stop all measured machines before waiting for any one to release memory. During serial shutdown, a worker reported memory still in use after its machine process ended. The region became free as shutdown continued.
