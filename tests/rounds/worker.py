@@ -3,6 +3,7 @@
 
 `machines` is four ids with commas between: `stays`, whose monitor goes on; `lost`, whose monitor is killed and which has
 a file; `strict`, the same without a file and with the label recovery=strict; `plain`, without a file and a label.
+In a round with a real crash `stays` and `strict` are kept, `lost` is kept and that is damaged, `plain` was not kept.
 """
 import hashlib
 import json
@@ -14,7 +15,8 @@ import sys
 import time
 
 NAMES = ["stays", "lost", "strict", "plain"]
-FILES = pathlib.Path("/run/raised/worker")
+KEPT = pathlib.Path("/keep/machines")
+FILES = pathlib.Path("/keep/worker" if KEPT.exists() else "/run/raised/worker")
 LAST = pathlib.Path("/var/lib/virtax/raised/last.json")
 BOOT = pathlib.Path("/proc/sys/kernel/random/boot_id")
 WHY = "a test killed its monitor"
@@ -95,18 +97,50 @@ def waiting(machine):
     return get(machine).get("waiting") or ""
 
 
-def make():
+def make(kept=False):
     net = json.loads(vx("network", "create", "--name", "worker", "--json"))["id"]
     source, program = open("/root/python.disk").read().strip(), open("/run/plain_guest.py").read()
     made = []
     for name in NAMES:
         disk = json.loads(vx("disk", "copy", source, "--name", name, "--json"))["id"]
         vx("disk", "wait", disk, seconds=120)
-        made.append(json.loads(vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", "512M", "--net",
+        label = ["--label", "recovery=strict"] if kept and name == "strict" else []
+        # The kept region has 2 GiB. The last machine is larger than what is left of it.
+        memory = "1G" if kept and name == "plain" else "512M"
+        made.append(json.loads(vx("machine", "create", disk, "--name", name, "--cpus", "2", "--memory", memory, *label, "--net",
                                   f"eth0={net}", "--wait", "--json", "--", "python", "-I", "-c", program, seconds=180))["id"])
-    # Only now: a machine with this label is not started on a server that cannot protect it, and this one cannot.
-    vx("machine", "update", made[NAMES.index("strict")], "--label", "recovery=strict")
+    if not kept:
+        # Only now: a machine with this label is not started on a server that cannot protect it, and this one cannot.
+        vx("machine", "update", made[NAMES.index("strict")], "--label", "recovery=strict")
     return ",".join(made)
+
+
+def protected(machines):
+    """Waits until what each machine shows of its protection is what this round needs."""
+    said = {}
+    for name, machine in zip(NAMES, machines):
+        wants = name != "plain"
+        said |= until(name, lambda m=machine, w=wants: ("not protected" in waiting(m)) != w, 60)
+    return said
+
+
+def damage(machines):
+    """The last thing before the crash: one record of `lost` does not read any more."""
+    record = KEPT / machines[NAMES.index("lost")] / "serial"
+    with record.open("r+b") as file:
+        file.write(b"damaged!")
+    return {"at": time.time(), "record": "serial"}
+
+
+def back(machines):
+    """Waits for the worker under the second Linux to have a word for each machine."""
+    stays, lost, strict, plain = machines
+    return {"boot": BOOT.read_text().strip(),
+            **until("taken_back", lambda: not (FILES / f"{stays}.json").exists() and run("systemctl", "is-active", "virtax-worker")[0] == 0, 120),
+            **until("strict_taken_back", lambda: not (FILES / f"{strict}.json").exists(), 60),
+            **until("lost_says_so", lambda: "did not come back" in waiting(lost), 60),
+            **until("plain_says_so", lambda: "started again from its disks" in waiting(plain), 120),
+            **until("plain_answers", lambda: inside(plain)["code"] == 0, 60)}
 
 
 def end(machines):
@@ -159,6 +193,87 @@ def use(machines):
     return said
 
 
+def use_kept(machines):
+    stays, lost, *_ = machines
+    said = {"point": json.loads(vx("machine", "capture", stays, "--name", "afterwards", "--json", seconds=120))}
+    vx("machine", "stop", lost, "--force")
+    said |= until("lost_is_free", lambda: get(lost)["phase"] == "stopped" and not (FILES / f"{lost}.json").exists(), 60)
+    vx("machine", "start", lost, "--wait", seconds=120)
+    return said | until("lost_answers", lambda: inside(lost)["code"] == 0, 60)
+
+
+def check_crash(folder, meta):
+    """What the worker made of four machines after a real crash."""
+    names = ["protected", "before", "back", "after", "after-again", "use", "at-the-end"]
+    protection, before, came, after, afterwards, used, last = (json.loads((folder / f"{name}.json").read_text()) for name in names)
+    looks = {"after": after, "after-again": afterwards, "at-the-end": last}
+    crash = dict(line.split("=", 1) for line in (folder / "crash.txt").read_text().splitlines() if "=" in line)
+    wrong = []
+
+    def want(true, what):
+        print(f"  {'yes' if true else 'NO '} {what}")
+        if not true:
+            wrong.append(what)
+
+    def guest(seen, name):
+        return (seen["machines"][name].get("inside", {}).get("out") or [None])[0]
+
+    def pids(seen, name):
+        return [(one["pid"], one["began"]) for one in seen["machines"][name]["monitors"]]
+
+    def says(seen, name):
+        return seen["machines"][name]["get"].get("waiting") or ""
+
+    def runs(seen, name):
+        one = seen["machines"][name]
+        return len(one["monitors"]) == 1 and one["get"]["phase"] == "running" and one["inside"]["code"] == 0
+
+    print(f"{folder.name}: tree {meta['tree']}. A real crash: {crash['panic']}")
+    want(all(guest(before, name) for name in NAMES), "before: all four machines answer")
+    want(all(protection[name] is not None for name in NAMES) and not any("not protected" in says(before, name) for name in NAMES[:3]),
+         "before: stays, lost and strict are protected")
+    want("not protected" in says(before, "plain"), f"before: plain is not, and says so: {says(before, 'plain')!r}")
+    want(before["boot"] == crash["boot_before"] != after["boot"] == afterwards["boot"] == last["boot"],
+         "another Linux runs on the server since the crash, and the same one until the end")
+
+    for name in ["stays", "strict"]:
+        print(f"  {name}, which was kept")
+        want(came["taken_back" if name == "stays" else "strict_taken_back"] is not None, "the worker took it back")
+        for at, seen in looks.items():
+            want(runs(seen, name) and not says(seen, name) and pids(seen, name) == pids(after, name),
+                 f"{at}: it runs, in one monitor {pids(seen, name)}, and waits for nothing: {says(seen, name)!r}")
+            want(guest(seen, name) == guest(before, name), f"{at}: exec works, the machine's own Linux is the same, its disk takes a write")
+    lines = [json.loads(line) for line in (folder / "caller.jsonl").read_text().splitlines()]
+    answers = [line for line in lines if "answer" in line]
+    counts = [line["answer"]["count"] for line in answers]
+    # The round itself ends the caller, in the middle of a question at most.
+    want(answers and not any("end" in line for line in lines) and counts == list(range(counts[0], counts[0] + len(counts))),
+         f"stays: one TCP connection was open all the time: {len(answers)} answers, none missing")
+    right = sum(hashlib.sha256(f"{meta['value']} {line['answer']['q']}".encode()).hexdigest() == line["answer"]["proof"] for line in answers)
+    want(right == len(answers) > 0, f"stays: the value that is only in its memory was right in {right} of {len(answers)} answers")
+    # The old Linux answers for a moment after its last word. An answer counts from two seconds after it.
+    late = [line["ns"] for line in answers if line["ns"] > int(crash["asked_ns"]) + 2_000_000_000]
+    times = [line["ns"] for line in answers]
+    longest = max((b - a for a, b in zip(times, times[1:])), default=0)
+    want(len(late) > 100, f"stays: {len(late)} of them later than 2 s after the crash; the longest time between two was {longest / 1e9:.3f} s")
+    want(bool(used["point"].get("id")), f"stays: a point of it was made: {used['point'].get('id')}")
+
+    print("  lost, which was kept, and a record of it was damaged")
+    for at in ["after", "after-again"]:
+        want(not pids(looks[at], "lost") and "did not come back" in says(looks[at], "lost"), f"{at}: it is not started: {says(looks[at], 'lost')!r}")
+    want(used["lost_is_free"] is not None and guest(last, "lost") not in (None, guest(before, "lost")),
+         "a person stopped and started it: it runs from its disks")
+
+    print("  plain, which was not kept")
+    for at, seen in looks.items():
+        want(guest(seen, "plain") not in (None, guest(before, "plain")) and "started again from its disks" in says(seen, "plain"),
+             f"{at}: it was started again from its disks and says so: {says(seen, 'plain')!r}")
+    want("not protected" in says(after, "plain"), "it says that it had not been protected")
+    want(guest(after, "plain") == guest(last, "plain"), "it was started again once")
+    print(f"{folder.name}: {len(wrong)} of the points above are not as they have to be. Load of the computer at the end: {meta['load']}")
+    return 1 if wrong else 0
+
+
 def check(folder):
     folder = pathlib.Path(folder)
     if (folder / "faults.txt").read_text().strip():
@@ -167,6 +282,9 @@ def check(folder):
     if (folder / "broke_off.txt").exists():
         print(f"INCOMPLETE {folder.name}: {(folder / 'broke_off.txt').read_text().strip()}")
         return 2
+    meta = json.loads((folder / "meta.json").read_text())
+    if meta.get("crash"):
+        return check_crash(folder, meta)
     names = ["meta", "before", "end", "after", "after-again", "use", "at-the-end"]
     meta, before, ended, after, afterwards, used, last = (json.loads((folder / f"{name}.json").read_text()) for name in names)
     looks = {"after": after, "after-again": afterwards, "at-the-end": last}
@@ -235,7 +353,9 @@ if __name__ == "__main__":
     what, rest = sys.argv[1], sys.argv[2:]
     if what == "check":
         sys.exit(check(*rest))
-    if what == "make":
-        print(make())
+    if what.startswith("make"):
+        print(make(what == "make-kept"))
     else:
-        print(json.dumps({"look": look, "end": end, "again": again, "use": use}[what](rest[0].split(",")), indent=1))
+        parts = {"look": look, "end": end, "again": again, "use": use, "protected": protected, "damage": damage, "back": back,
+                 "use-kept": use_kept}
+        print(json.dumps(parts[what](rest[0].split(",")), indent=1))
