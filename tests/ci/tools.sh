@@ -2,6 +2,8 @@
 # Installs a pinned tool on the build machine and refuses a file with another checksum.
 # zig and bpf-linker take their version and checksum from virtax/setup, where virtax pins them.
 set -euo pipefail
+# shellcheck source=/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/fetch.sh"
 setup=$(dirname "${BASH_SOURCE[0]}")/../../virtax/setup
 
 pinned() { # pinned <name in virtax/setup>: its first value, which is the one for x86-64
@@ -16,9 +18,12 @@ shellcheck_version=0.12.0
 shellcheck_sha256=11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
 
 fetch() { # fetch <address> <sha256> <file to write>
-  curl -fsSL --retry 3 -o "$3" "$1"
-  echo "$2  $3" | sha256sum -c -
+  fetch_any "$2" "$3" "$1"
 }
+
+# ziglang.org can serve a build machine so slowly that the job runs out of time, and asks automated
+# users to take one of its mirrors (ziglang.org/download/community-mirrors.txt).
+zig_from=(https://zig.squirl.dev https://zig.chainsafe.dev https://zig.bcr.ist https://pkg.hexops.org/zig)
 
 get() { # get <address> <sha256> <program in the archive>
   local dir
@@ -60,7 +65,10 @@ for tool in "$@"; do
       version=$(pinned zig_version)
       sum=$(pinned zig_sha256)
       dir=$(mktemp -d)
-      fetch "https://ziglang.org/download/$version/zig-x86_64-linux-$version.tar.xz" "$sum" "$dir/zig.tar.xz"
+      file=zig-x86_64-linux-$version.tar.xz
+      addresses=()
+      for mirror in "${zig_from[@]}"; do addresses+=("$mirror/$file?source=as-you-were-ci"); done
+      fetch_any "$sum" "$dir/zig.tar.xz" "${addresses[@]}" "https://ziglang.org/download/$version/$file"
       sudo tar -xJf "$dir/zig.tar.xz" -C /usr/local/lib
       sudo ln -sfn "/usr/local/lib/zig-x86_64-linux-$version/zig" /usr/local/bin/zig
       echo "zig $(zig version), archive sha256 $sum"
