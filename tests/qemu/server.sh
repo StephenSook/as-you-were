@@ -3,7 +3,8 @@
 # It needs an x86-64 Linux computer with KVM. What runs on that computer is outside of the server: it sees the server
 # only over the network and over its serial console, and it stays alive when the server's Linux crashes.
 #
-#   server.sh up <n> [options]        make it if it is new, start it, wait until virtax answers. A running one is left alone.
+#   server.sh up <n> [options]        make it if it is new, start it, wait until virtax answers. One that runs already with
+#                                     the same options is left alone; with others, or with --fresh, this stops with an error.
 #       --mem <MiB>                   memory (6144)
 #       --cpus <n>                    processors (4)
 #       --virtax release|none|<dir>   the makers' own v0.1.18 (as is), no virtax, or our build: see image.sh for what <dir> holds
@@ -95,14 +96,14 @@ login() { # login <seconds to wait for an answer> [command]
     -o IdentitiesOnly=yes -o LogLevel=ERROR "root@$address" "$@"
 }
 
-ready() { # wait until it answers; with virtax on its disk that means virtax too
+ready() { # ready [bare]: wait until it answers; with virtax on its disk that means virtax too, unless this says bare
   local end=$((SECONDS + 180))
   until login 2 true 2> /dev/null; do
     running || die "it stopped running, see $dir/console.txt"
     [ "$SECONDS" -lt "$end" ] || die "no login after 180 s, see $dir/console.txt"
     sleep 0.5
   done
-  [[ $(cat "$dir/disk.from" 2> /dev/null) == */installed-* ]] || return 0
+  [ -z "${1:-}" ] && [[ $(cat "$dir/disk.from") == */installed-* ]] || return 0
   # shellcheck disable=SC2016 # the server puts these in
   login 5 'end=$((SECONDS + 120))
     until [ "$(timeout 5 vx node list 2> /dev/null | grep -c alive)" -ge 2 ]; do [ "$SECONDS" -lt "$end" ] || exit 1; sleep 0.5; done' ||
@@ -243,9 +244,8 @@ install_virtax() { # install_virtax <folder from image.sh> <disk to make>
   # shellcheck disable=SC2064 # this very process
   trap "kill $web 2> /dev/null || true" EXIT
   say 'installing virtax, a minute or two'
-  [ ! -f "$dir/disk.from" ] || rm -- "$dir/disk.from"
   start "$dir/new.qcow2"
-  ready
+  ready bare
   # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
   inside | login 5 "bash -s -- $address $version http://10.0.2.2:$port $guest" || die 'virtax was not installed'
   login 5 'systemctl poweroff' 2> /dev/null || true
@@ -257,7 +257,7 @@ install_virtax() { # install_virtax <folder from image.sh> <disk to make>
 }
 
 up() {
-  local virtax=release append='' fresh='' base from='' id=none below made folders=()
+  local virtax=release append='' fresh='' base from='' id=none below made folders=() options="$*"
   mem=6144 cpus=4 cpu=host,migratable=off,+invtsc more_qemu=''
   while [ $# -gt 0 ]; do
     [ "$1" = --fresh ] || [ $# -ge 2 ] || usage
@@ -274,7 +274,12 @@ up() {
     esac
     shift 2
   done
-  if running; then say 'it runs already'; return; fi
+  if running; then
+    [ -z "$fresh" ] || die 'it runs: down first, then up with --fresh'
+    [ "$options" = "$(cat "$dir/options")" ] || die "it runs with other options ($(cat "$dir/options")): down first"
+    say "it runs already, made from $(basename "$(cat "$dir/disk.from")" .qcow2)"
+    return
+  fi
   need "$qemu" qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need mke2fs e2fsprogs; need ip iproute2
   need ssh openssh-client; need curl curl
   [ -w /dev/kvm ] || die '/dev/kvm is missing or not ours to open'
@@ -300,15 +305,15 @@ up() {
     id=$(basename "$from")
     # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
     below=$dir/installed-$id.$(printf '%s %s %s' "$made" "$guest" "$(inside)" | sha256sum | cut -c1-12).qcow2
-    if [ ! -f "$below" ]; then
-      qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$dir/new.qcow2"
-      settings ''
-      install_virtax "$from" "$below"
-      fresh=1
-    fi
   fi
   if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
     die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
+  fi
+  printf '%s\n' "$options" > "$dir/options"
+  if [ ! -f "$below" ]; then
+    qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$dir/new.qcow2"
+    settings ''
+    install_virtax "$from" "$below"
   fi
   if [ -n "$fresh" ] || [ ! -f "$dir/disk.qcow2" ]; then
     qemu-img create -q -f qcow2 -F qcow2 -b "$below" "$dir/disk.qcow2"

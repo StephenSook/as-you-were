@@ -9,25 +9,9 @@ disk=$(image base)
 dir=$(mktemp -d)
 trap 'rm -r -- "$dir"' EXIT
 export AYW_CACHE=$dir/cache
-bad=0 count=0
+# shellcheck source=/dev/null
+. "$here/checks.sh"
 
-ok() { count=$((count + 1)); echo "PASS  $1"; }
-no() { count=$((count + 1)); bad=$((bad + 1)); echo "FAIL  $1"; }
-takes() { # takes <what> <command...>
-  local what=$1 said
-  shift
-  if said=$("$@" 2>&1); then ok "$what"; else no "$what: $(tail -1 <<< "$said")"; fi
-}
-stops() { # stops <what> <word in the reason> <command...>: it has to end with an error, and say why
-  local what=$1 word=$2 said
-  shift 2
-  if said=$("$@" 2>&1); then no "$what: it went on"; return; fi
-  if grep -q -- "$word" <<< "$said"; then
-    ok "$what: $(tail -1 <<< "$said" | sed "s,$dir,(folder),g" | cut -c1-120)"
-  else
-    no "$what, but says: $(tail -1 <<< "$said")"
-  fi
-}
 change() { # one other byte in the middle of the file
   python3 -I - "$1" << 'PY'
 import os, sys
@@ -106,7 +90,7 @@ if [ -e "$dir/ran" ]; then no 'a planted Python file ran'; else ok 'no planted P
 cd "$here"
 
 # The same for each call of Python in these files: -I leaves the present folder and the user's settings out.
-calls=$(grep -nE '(^|[^a-z])python3? +(-[^-]|"|[$])' "$here"/{common,image,server,selftest}.sh "$here"/../rounds/plain.sh | grep -vE ':[0-9]+: *#')
+calls=$(grep -nE '(^|[^a-z])python3? +(-[^-]|"|[$])' "$here"/*.sh "$here"/../rounds/plain.sh | grep -vE ':[0-9]+: *#')
 open=$(grep -vE 'python3? -I' <<< "$calls" || true)
 if [ "$(wc -l <<< "$calls")" -ge 9 ] && [ -z "$open" ]; then
   ok "$(wc -l <<< "$calls") calls of Python, each with -I"
@@ -114,5 +98,4 @@ else
   no "Python without -I, $(grep -c . <<< "$open") of $(wc -l <<< "$calls"): $(head -1 <<< "${open#"$here"/}" | cut -c1-90)"
 fi
 
-echo "selftest: $((count - bad)) of $count"
-[ "$bad" = 0 ] && [ "$count" -ge 20 ]
+finish selftest 20
