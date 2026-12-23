@@ -1,0 +1,4 @@
+# Searches that were cut off after 900 s. Not results. Kept so that the limit is on record.
+# Each line: what was searched | the last progress line of the model checker before the cut
+INCOMPLETE Doors, right version, MaxEpoch=3 MaxAns=2 Raw={2} MaxFail=0 MaxLate=0 strict | Progress(38) at 2026-12-23 18:46:50: 239,676,993 states generated, 59,105,828 distinct states found, 9,662,115 states left on queue. No error up to there.
+INCOMPLETE OneWay2, right version, MaxTerm=3 MaxLog=2 MaxFail=1 Late=FALSE constraint Turns | Progress(24) at 2026-12-23 19:38:56: 352,236,333 states generated, 36,015,426 distinct states found, 8,981,284 states left on queue. No error up to there.
