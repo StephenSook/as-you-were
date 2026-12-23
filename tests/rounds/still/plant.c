@@ -5,8 +5,10 @@
  * signal if it is told to, and then crashes this Linux for real. Everything it
  * does is a planted fault, and it says so.
  */
+#include <linux/delay.h>
 #include <linux/gfp.h>
 #include <linux/io.h>
+#include <linux/irq_work.h>
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/nmi.h>
@@ -26,6 +28,10 @@ MODULE_PARM_DESC(deaf, "the processor that no longer hears the stop signal");
 static uint deaf_ms;
 module_param(deaf_ms, uint, 0400);
 MODULE_PARM_DESC(deaf_ms, "for how long; 0 is for ever");
+
+static bool oops;
+module_param(oops, bool, 0400);
+MODULE_PARM_DESC(oops, "crash through a wrong write in an interrupt, which never prints that it is a panic");
 
 static struct plant_head *head;
 static bool heard;
@@ -54,6 +60,13 @@ static void plant_mark(u64 *page, unsigned long number)
 
 	for (word = 0; word < 512; word++)
 		page[word] = plant_word(head->seed, number, word);
+}
+
+static void plant_oops(struct irq_work *work)
+{
+	static int *nowhere;
+
+	WRITE_ONCE(*READ_ONCE(nowhere), 1);
 }
 
 static int __init plant_init(void)
@@ -92,6 +105,13 @@ static int __init plant_init(void)
 		while (!READ_ONCE(heard))
 			cpu_relax();
 		pr_emerg("planted: processor %d is deaf to the stop signal\n", deaf);
+	}
+	if (oops) {
+		static struct irq_work work = IRQ_WORK_INIT_HARD(plant_oops);
+
+		pr_emerg("planted by a test: a wrong write in an interrupt, on processor %d\n", raw_smp_processor_id());
+		irq_work_queue(&work);
+		mdelay(1000);
 	}
 	panic("planted by a test, on processor %d", raw_smp_processor_id());
 }

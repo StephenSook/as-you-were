@@ -11,6 +11,8 @@
 #
 # The kinds, and what has to come out:
 #   whole           everything as it should be, under full load: it goes on, and no page is written by anybody else
+#   oops            it dies of a wrong write in an interrupt, which goes into the crash path without a word of a panic:
+#                   as whole
 #   less            one processor was switched off before: it goes on with the others
 #   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
@@ -34,7 +36,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole less deaf late stranger switches other watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
+kinds=(whole oops less deaf late stranger switches other watchdog system CONTROL-deaf CONTROL-cards CONTROL-watchdog CONTROL-system)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/still.sh" >&2; exit 2; }
 say() { printf '%s %s\n' "$(date -u +%T)" "$*" >&2; }
@@ -112,7 +114,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
-  local over=''
+  local over='' way=''
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -128,17 +130,16 @@ round() { # round <kind> <number>
       ;;
     # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
     other) over="raise/kvm \"\$(/root/still/raise processor | sed -E 's/^(kvm_(amd|intel)\.nested)=.*/\1=0/')\"" ;;
+    oops) way='oops=1' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     system | CONTROL-system) over="look.how 'real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
   esac
+  case $kind in *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;; esac
   on "bash /root/still/server.sh module && bash /root/still/server.sh image $first $over"
   on '/root/still/raise arm --image /root/still/second.img' > "$to/arm.txt"
-  case $kind in
-    *watchdog) on 'bash /root/still/server.sh watchdogs' > "$to/watchdogs.txt" ;;
-    CONTROL-system) on 'bash /root/still/server.sh dumps' ;;
-  esac
+  [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
   # Another card may write from now on, and the loader has not seen it.
   [ "$kind" != stranger ] || on 'bash /root/still/server.sh stranger'
   # Full load on the drives and on the main network card, and a few packets a second to the other one.
@@ -150,7 +151,7 @@ round() { # round <kind> <number>
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
   # The login never ends in order: its server is gone.
-  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late" \
+  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
     > /dev/null 2>&1 < /dev/null || true
   back "$boot"
   kill "$flood" 2> /dev/null || true

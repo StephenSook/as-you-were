@@ -11,6 +11,7 @@ LOOK = re.compile(
 )
 # A fault of the virtual computer itself, which kills all programs on one processor.
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
+FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
 
@@ -21,18 +22,20 @@ def judge(folder):
     console = (folder / "console.txt").read_text(errors="replace")
     wakes = [json.loads(line) for line in (folder / "wake.jsonl").read_text().splitlines()]
     kind, deaf = meta["kind"], meta["deaf"]
-    panics = console.count("Kernel panic - not syncing")
-    planted = console.count("Kernel panic - not syncing: planted by a test")
+    # A wrong write may crash Linux without a line about a panic, so both ways to die are counted.
+    panics, faults = console.count("Kernel panic - not syncing"), len(FAULT.findall(console))
+    died = panics, faults, console.count("BUG: ")
+    planted = console.count("planted by a test")
     if FOREIGN.search(console) or FOREIGN.search((folder / "segfaults.txt").read_text(errors="replace")):
         return False, False, "INVALID, programs died of a shadow stack fault before the crash or after it"
     if planted != 1:
-        return False, False, f"{planted} planted panics on the console"
+        return False, False, f"{planted} planted crashes on the console"
     if len(wakes) != 1:
         return False, False, f"{len(wakes)} records of a second Linux in /keep"
     wake = wakes[0]
     machines = console.count("look: the machines would go on now")
     looks, marks = LOOK.findall(console), MARKS.findall(console)
-    seen = f"panics {panics}, went on {wake['went_on']}, stand-ins for machines {machines}"
+    seen = f"panics {panics}, faults {faults}, went on {wake['went_on']}, stand-ins for machines {machines}"
     if wake["reasons"]:
         seen += f", reasons: {'; '.join(wake['reasons'])}"
     if looks:
@@ -67,9 +70,10 @@ def judge(folder):
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
-        whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0][0] == "1000"
+        whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {
         "whole": lambda: whole,
+        "oops": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
         "deaf": lambda: refused and wake["reasons"] == silent,
         "late": lambda: whole or (refused and wake["reasons"] == silent),
@@ -89,7 +93,7 @@ def judge(folder):
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
         "CONTROL-system": lambda: whole and "another Linux" in system,
     }[kind]()
-    return True, right and panics == 1, seen
+    return True, right and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
 
 
 def main():
