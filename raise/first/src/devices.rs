@@ -34,6 +34,10 @@ const KNOWN: [&str; 19] = [
     "xhci_hcd",
 ];
 
+/// The last word of a line of the list.
+const HELD: &str = "held";
+const FREE: &str = "free";
+
 const COMMAND: u64 = 4;
 const MAY_WRITE: u16 = 1 << 2;
 
@@ -46,6 +50,8 @@ pub struct Card {
     pub driver: Option<String>,
     /// Other computers may write into this one's memory through it.
     pub remote: bool,
+    /// Its writes go through the tables of an IOMMU, so they land only where Linux let it write.
+    pub held: bool,
     folder: PathBuf,
 }
 
@@ -54,6 +60,7 @@ impl Card {
     pub fn unknown(&self) -> Option<String> {
         let Card { at, id, .. } = self;
         match &self.driver {
+            // The tables do not help here: what they allow is just what is not known.
             _ if self.remote => Some(format!("card {at} ({id}) lets other computers write into this one's memory")),
             None => Some(format!("card {at} ({id}) may write into memory and has no driver")),
             Some(driver) if !KNOWN.contains(&driver.as_str()) => {
@@ -64,7 +71,8 @@ impl Card {
     }
 
     fn line(&self) -> String {
-        format!("{} {} {}\n", self.at, self.id, self.driver.as_deref().unwrap_or("-"))
+        let reach = if self.held { HELD } else { FREE };
+        format!("{} {} {} {reach}\n", self.at, self.id, self.driver.as_deref().unwrap_or("-"))
     }
 
     fn command(&self) -> io::Result<u16> {
@@ -103,6 +111,7 @@ pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
                 .ok()
                 .and_then(|to| Some(to.file_name()?.to_string_lossy().into_owned())),
             remote: folder.join("infiniband").exists(),
+            held: fs::read_to_string(folder.join("iommu_group/type")).is_ok_and(|kind| kind.starts_with("DMA")),
             folder: folder.clone(),
         };
         let may_write = card.command().map_err(|error| failed(&folder, error))? & MAY_WRITE != 0;
@@ -114,7 +123,7 @@ pub fn writers(pci: &Path) -> Result<Vec<Card>, String> {
     Ok(cards)
 }
 
-/// The list that the loader puts beside the first program: a card per line, address, kind and driver.
+/// The list that the loader puts beside the first program: a card per line, address, kind, driver and reach.
 pub fn list(cards: &[Card]) -> String {
     cards.iter().map(Card::line).collect()
 }
@@ -129,11 +138,17 @@ pub struct Quiet {
 /// In the second Linux: no card of the dead one writes any more after this.
 pub fn quiet(pci: &Path, list: &str) -> Quiet {
     let mut done = Quiet::default();
-    let mut expected: BTreeMap<&str, (&str, &str)> = BTreeMap::new();
+    let mut expected: BTreeMap<&str, (&str, &str, &str)> = BTreeMap::new();
     for line in list.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();
         match words[..] {
-            [at, id, driver] => drop(expected.insert(at, (id, driver))),
+            [at, id, driver, reach @ (HELD | FREE)] => {
+                let reach = match reach {
+                    HELD => "until then the dead Linux' IOMMU tables held it",
+                    _ => "until then it could write anywhere",
+                };
+                expected.insert(at, (id, driver, reach));
+            }
             _ => done.reasons.push(format!("the list of cards has a line that is none: {line}")),
         }
     }
@@ -147,22 +162,25 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
     for card in &cards {
         let Card { at, id, .. } = card;
         let was = expected.remove(at.as_str());
-        if was.is_none_or(|(before, _)| before != id) {
+        if was.is_none_or(|(before, ..)| before != id) {
             done.reasons.push(format!("card {at} ({id}) may write into memory and is not on the list of the loader"));
         }
+        let reach = was.map_or("the loader did not see it", |(.., reach)| reach);
         match &card.driver {
-            Some(driver) if KNOWN.contains(&driver.as_str()) => done.said.push(format!("{at} reset by {driver}")),
+            Some(driver) if KNOWN.contains(&driver.as_str()) => {
+                done.said.push(format!("{at} reset by {driver}, {reach}"));
+            }
             _ => match card.quiet() {
-                Ok(true) => done.said.push(format!("{at} off the bus")),
+                Ok(true) => done.said.push(format!("{at} off the bus, {reach}")),
                 Ok(false) => done.reasons.push(format!("card {at} ({id}) does not leave the bus")),
                 Err(error) => done.reasons.push(format!("card {at} ({id}) cannot be taken off the bus: {error}")),
             },
         }
     }
     // Reset by a driver of this Linux that has not switched it on again, or not there any more.
-    for (at, (id, driver)) in expected {
+    for (at, (id, driver, reach)) in expected {
         if pci.join(at).join("config").exists() {
-            done.said.push(format!("{at} is off already"));
+            done.said.push(format!("{at} is off already, {reach}"));
         } else {
             done.reasons.push(format!("card {at} ({id}, {driver}) does not answer any more, so nobody can stop it"));
         }
@@ -218,9 +236,16 @@ mod tests {
         bus.card("0000:00:14.3", "0x060100", None, 15);
         bus.card("0000:08:00.0", "0x130000", None, 2);
         bus.card("0000:03:00.0", "0x010802", Some("nvme"), 6);
-        bus.card("0000:01:00.0", "0x020000", Some("ice"), 6);
+        for (at, kind) in [("0000:01:00.0", "DMA-FQ\n"), ("0000:02:00.0", "identity\n")] {
+            let group = bus.card(at, "0x020000", Some("ice"), 6).join("iommu_group");
+            fs::create_dir(&group).expect("group");
+            fs::write(group.join("type"), kind).expect("type");
+        }
         let cards = writers(&bus.0).expect("a list");
-        assert_eq!(list(&cards), "0000:01:00.0 8086:159b ice\n0000:03:00.0 8086:159b nvme\n");
+        assert_eq!(
+            list(&cards),
+            "0000:01:00.0 8086:159b ice held\n0000:02:00.0 8086:159b ice free\n0000:03:00.0 8086:159b nvme free\n"
+        );
         assert_eq!(cards.iter().find_map(Card::unknown), None);
     }
 
@@ -243,12 +268,16 @@ mod tests {
         let nvme = bus.card("0000:03:00.0", "0x010802", None, 7);
         bus.card("0000:04:00.0", "0x020000", Some("virtio-pci"), 7);
         bus.card("0000:05:00.0", "0x020000", None, 3);
-        let list = "0000:03:00.0 8086:159b nvme\n0000:04:00.0 8086:159b virtio-pci\n0000:05:00.0 8086:159b igb\n";
+        let list = "0000:03:00.0 8086:159b nvme held\n0000:04:00.0 8086:159b virtio-pci free\n0000:05:00.0 8086:159b igb free\n";
         let done = quiet(&bus.0, list);
         assert_eq!(done.reasons, Vec::<String>::new());
         assert_eq!(
             done.said,
-            ["0000:03:00.0 off the bus", "0000:04:00.0 reset by virtio-pci", "0000:05:00.0 is off already"]
+            [
+                "0000:03:00.0 off the bus, until then the dead Linux' IOMMU tables held it",
+                "0000:04:00.0 reset by virtio-pci, until then it could write anywhere",
+                "0000:05:00.0 is off already, until then it could write anywhere"
+            ]
         );
         // Only the one bit is taken away.
         assert_eq!(fs::read(nvme.join("config")).expect("config")[4], 3);
@@ -258,7 +287,7 @@ mod tests {
     fn what_is_not_on_the_list_is_a_reason() {
         let bus = Bus::new();
         bus.card("0000:03:00.0", "0x010802", None, 7);
-        for list in ["", "0000:03:00.0 1af4:1041 virtio-pci\n"] {
+        for list in ["", "0000:03:00.0 1af4:1041 virtio-pci free\n"] {
             let done = quiet(&bus.0, list);
             assert_eq!(done.reasons.len(), 1, "{done:?}");
             assert!(done.reasons[0].contains("0000:03:00.0 (8086:159b) may write into memory and is not on the list"));
@@ -266,10 +295,11 @@ mod tests {
             let config = OpenOptions::new().write(true).open(bus.0.join("0000:03:00.0/config")).expect("config");
             config.write_all_at(&[7], 4).expect("write");
         }
-        let done = quiet(&bus.0, "0000:03:00.0 8086:159b nvme\n0000:09:00.0 8086:10fb ixgbe\n");
+        let done = quiet(&bus.0, "0000:03:00.0 8086:159b nvme free\n0000:09:00.0 8086:10fb ixgbe held\n");
         assert_eq!(done.reasons.len(), 1);
         assert!(done.reasons[0].contains("0000:09:00.0 (8086:10fb, ixgbe) does not answer any more"));
         assert_eq!(quiet(&bus.0, "nonsense\n").reasons.len(), 1);
+        assert!(quiet(&bus.0, "0000:03:00.0 8086:159b nvme\n").reasons[0].contains("a line that is none"));
         assert_eq!(quiet(&bus.0.join("none"), "").reasons.len(), 1);
     }
 }
