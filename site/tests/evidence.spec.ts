@@ -41,6 +41,7 @@ test('the chart says what it shows, and its range comes from the data by the rul
   const data = run('sample')
   const panics = data.events.filter((e) => e.step === 'panic')
   // The rule, fixed before the data: from 2 s before the first panic to 5 s after, lowest to highest count in that time.
+  // A run with a crash sooner than that is in chart.test.ts.
   const from = panics[0]!.t_ms - 2000
   const to = panics[0]!.t_ms + 5000
   const inside = data.samples.filter(([t]) => t >= from && t <= to)

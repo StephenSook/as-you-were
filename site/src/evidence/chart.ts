@@ -4,7 +4,8 @@ import { type Control, type Run, silenceOver } from '../data/run.ts'
 import { folder } from '../road/road.ts'
 import { shown } from '../stage/render.ts'
 
-// The window of the chart, fixed before any data: from 2 s before the first panic to 5 s after it.
+// The window of the chart, fixed before any data: from 2 s before the first panic to 5 s after it. When the recording begins
+// later than that, the chart begins with it.
 const BEFORE_MS = 2000
 const AFTER_MS = 5000
 
@@ -12,9 +13,12 @@ const W = 880
 const H = 380
 export const plot = { left: 76, right: W - 28, top: 36, bottom: H - 48 }
 
-export function windowOf(run: Run | Control): { from: number; to: number; rows: { t: number; count: number; line: number }[]; low: number; high: number } {
-  const panic = run.events.find((e) => e.step === 'panic')!.t_ms
-  const from = panic - BEFORE_MS
+const panicOf = (run: Run | Control): number => run.events.find((e) => e.step === 'panic')!.t_ms
+const beforeOf = (run: Run | Control): number => Math.min(BEFORE_MS, panicOf(run) - run.samples[0]![0])
+
+export function windowOf(run: Run | Control, before = beforeOf(run)): { from: number; to: number; rows: { t: number; count: number; line: number }[]; low: number; high: number } {
+  const panic = panicOf(run)
+  const from = panic - before
   const to = panic + AFTER_MS
   const rows = run.samples
     .map(([t, count], i) => ({ t, count, line: run.sample_lines[i]! }))
@@ -28,7 +32,7 @@ export function windowOf(run: Run | Control): { from: number; to: number; rows: 
 export function chartHtml(run: Run | Control, repo: string, beside?: Run): string {
   const control = 'role' in run ? run : null
   const name = control ? 'control' : 'run'
-  const own = windowOf(run)
+  const own = windowOf(run, beside && beforeOf(beside))
   const { from, to, rows, low } = own
   const other = beside && windowOf(beside)
   const high = low + Math.max(own.high - low, other ? other.high - other.low : 0)
