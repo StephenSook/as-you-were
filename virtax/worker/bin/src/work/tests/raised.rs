@@ -1418,6 +1418,131 @@ async fn an_older_view_does_not_end_a_machine_that_came_back() {
     }
 }
 
+/// A machine came back here, and while this server was down a person had it
+/// brought to another worker: it is ended here, also one without a disk, which
+/// no storage server refuses, and one its vmm has ended by itself. Nothing is
+/// told of it: the other worker speaks. A view that does not follow yet is no
+/// reason to end it, nor to take its file away.
+#[tokio::test]
+async fn a_machine_that_is_elsewhere_since_is_ended_here() {
+    for (how, behind) in [
+        ("runs", true),
+        ("runs", false),
+        ("no-disk", true),
+        ("no-disk", false),
+        ("ended", false),
+    ] {
+        let host = Host::new(&format!("since-elsewhere-{how}-{behind}")).await;
+        host.write(&host.record());
+        if how == "no-disk" {
+            host.without_disks();
+        }
+        if how == "ended" {
+            host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+        }
+        let before = crate::waiting::told(&host.machine).len();
+        let elsewhere = || {
+            host.local
+                .change(|state| {
+                    let machine = state.machines.get_mut(&host.machine).unwrap();
+                    machine.on = Some("worker-1".into());
+                })
+                .unwrap();
+        };
+        host.local.behind(behind);
+        if !behind {
+            elsewhere();
+        }
+        let working = host.work(NOW);
+        if behind {
+            working.passes(10, &host).await;
+            assert_eq!(host.processes.count(), 1, "{how}: it runs on");
+            assert!(host.file().exists(), "{how}: where it belongs is not known");
+            elsewhere();
+            host.local.behind(false);
+        }
+        soon("it is ended", || host.processes.count() == 0).await;
+        soon("the file is gone", || !host.file().exists()).await;
+        working.passes(5, &host).await;
+        assert_eq!(host.starts(), 1, "{how}");
+        // The one word that virtax's worker says of every machine it finds,
+        // which the cluster takes only from the worker the machine is on.
+        let told = crate::waiting::told(&host.machine).split_off(before);
+        assert_eq!(told, [None], "{how}");
+        let state = host.local.state();
+        let machine = &state.machines[&host.machine];
+        assert_eq!(
+            (machine.on.clone(), machine.wanted, machine.phase),
+            (Some("worker-1".into()), Phase::Running, Phase::Running),
+            "{how}: what the cluster has of it stands"
+        );
+        working.end().await;
+        host.end();
+    }
+}
+
+/// Its storage server refuses a disk of a machine that came back and that the
+/// cluster still has here: its vmm ends it, and it says why. It is not started
+/// from its disks by itself, also not after the worker was started again. A
+/// person stops it and starts it.
+#[tokio::test]
+async fn a_machine_whose_vmm_ended_it_for_good_is_not_started_by_itself() {
+    let host = Host::new("ended-for-good").await;
+    host.write(&host.record());
+    let working = host.work(NOW);
+    soon("it is taken back", || !host.file().exists()).await;
+    host.keeping(|keeping| keeping.ended = Some("volume root is not here".into()));
+    let says = || crate::waiting::reason(&host.machine, Source::Worker).unwrap_or_default();
+    soon("it says why", || {
+        host.wake();
+        says().contains("must not run here: volume root is not here")
+    })
+    .await;
+    working.passes(20, &host).await;
+    assert_eq!((host.starts(), host.phase()), (1, Phase::Running));
+    working.end().await;
+    crate::waiting::forget(&host.machine);
+    let working = host.work(NOW);
+    soon("it says so still", || says().contains("volume root")).await;
+    working.passes(20, &host).await;
+    assert_eq!(host.starts(), 1);
+
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("ended-for-good", Phase::Stopped)).await;
+    host.keeping(|keeping| keeping.ended = None);
+    host.wants(Phase::Running).await;
+    want(&host.local, phase_of("ended-for-good", Phase::Running)).await;
+    soon("it says nothing more", || says().is_empty()).await;
+    assert_eq!(host.starts(), 2);
+    working.end().await;
+    host.end();
+}
+
+/// A vmm that dies while this host's Linux and the worker go on is no end of a
+/// Linux: the machine is reported stopped as virtax does it, says nothing, and
+/// can be started again.
+#[tokio::test]
+async fn a_vmm_that_dies_under_the_worker_ends_its_machine_as_ever() {
+    let host = Host::new("dies-under-it").await;
+    let working = host.work(BEFORE);
+    working.passes(3, &host).await;
+    assert_eq!(host.starts(), 1);
+    host.lose_the_vmms();
+    soon("it is reported stopped", || {
+        host.wake();
+        host.phase() == Phase::Stopped
+    })
+    .await;
+    host.wants(Phase::Running).await;
+    want(&host.local, phase_of("dies-under-it", Phase::Running)).await;
+    working.passes(5, &host).await;
+    assert_eq!(host.starts(), 2);
+    assert_eq!((host.told(), again(&host)), (String::new(), String::new()));
+    assert_eq!(host.processes.count(), 1);
+    working.end().await;
+    host.end();
+}
+
 /// A machine that runs elsewhere now is told nothing from here: what its own
 /// worker tells the cluster of it stands.
 #[tokio::test]

@@ -4218,7 +4218,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .filter(|(id, slot)| slot.busy.is_none() && !copies.contains_key(*id))
             .filter_map(|(id, slot)| Some((id, slot.seen.as_ref()?.phase)))
             .filter(|(id, phase)| {
-                !here.contains(*id) && runs_elsewhere_by_mistake(&state, id, *phase)
+                !here.contains(*id)
+                    && !self.raised.elsewhere.contains_key(*id)
+                    && runs_elsewhere_by_mistake(&state, id, *phase)
             })
             .map(|(id, _)| id.clone())
             .collect();
@@ -7078,6 +7080,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     .send(answer.map_err(|error| format!("{error:#}")));
             }
             Job::Leave => {
+                self.say_ended(id).await;
                 if let Err(error) = self.give_up_machine(id, Leaving::Leaves).await {
                     tracing::error!(%id, "{error:#}");
                 }
@@ -7089,7 +7092,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             Job::Reconcile { wanted, captures } => {
                 let reconciled = match self.look(id).await {
-                    Ok(()) => self.reconcile(state, id, &wanted).await,
+                    Ok(()) => match self.ended_for_good(&wanted).await {
+                        Ok(()) => self.reconcile(state, id, &wanted).await,
+                        Err(error) => Err(error),
+                    },
                     Err(error) => Err(error),
                 };
                 self.say_protection(id).await;

@@ -1183,6 +1183,8 @@ struct FakeKeeping {
     lacks_once_it_ran: Vec<String>,
     /// The vmms are of a build that keeps no machine.
     old: bool,
+    /// Why every vmm ends a machine that runs in it.
+    ended: Option<String>,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
     /// How many times a vmm was asked whether its machine is protected.
@@ -1296,6 +1298,7 @@ impl Keeping for FakeVmm {
         let lacks = held.not_kept.iter().chain(&keeping.lacks);
         Ok(Response::new(kept::Protection {
             lacks: lacks.chain(once_it_ran).cloned().collect(),
+            ended: keeping.ended.clone().unwrap_or_default(),
             ..Default::default()
         }))
     }
@@ -1363,6 +1366,9 @@ impl Vmm for FakeVmm {
                 .is_ok()
         {
             return Err(Status::unavailable("transport error"));
+        }
+        if self.0.lock().unwrap().ran && self.6.keeping.lock().unwrap().ended.is_some() {
+            let _ = self.to(machine::Phase::Stopped);
         }
         let holding = match self.busy() {
             Ok(busy) => vmm::holding_answer::Holding::Busy(Box::new(busy.into_inner())),

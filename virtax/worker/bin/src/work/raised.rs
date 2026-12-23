@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Cluster, Held, Processes, Shared, Worker, durable, lock, runs};
 use crate::memory::Memory;
-use crate::names::{MachineId, MemoryLayerName, RegionName};
+use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
 use crate::state::Phase;
 use crate::waiting;
 
@@ -216,6 +216,12 @@ pub(super) struct Raised {
     /// Those a person stopped: a start asked for before the stop was seen to
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
+    /// Those that are this worker's again while its view does not follow the
+    /// cluster yet: their files stay until it does.
+    taken_back: BTreeSet<MachineId>,
+    /// Those that came back here and that the cluster has on another worker
+    /// since: they are ended.
+    pub(super) elsewhere: BTreeMap<MachineId, NodeName>,
 }
 
 impl Raised {
@@ -335,6 +341,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let follows = self.shared.parts.cluster.follows_now();
         let mut back = Vec::new();
         let (mut alone, mut untold) = (BTreeMap::new(), BTreeSet::new());
+        let mut elsewhere = BTreeMap::new();
         let here = |id: &MachineId| {
             let machine = state.machines.get(id);
             machine.filter(|machine| machine.on.as_ref() == Some(&node))
@@ -373,17 +380,36 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if stopping {
                     if !follows {
                         alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
+                    } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
+                        if self.raised.elsewhere.get(id) != Some(&on) {
+                            tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
+                        }
+                        elsewhere.insert(id.clone(), on);
                     }
                     continue;
                 }
-                match self.is_the_one(&records, entry, id) {
+                let known = self.raised.taken_back.contains(id);
+                let one = match known {
+                    true => Ok(()),
+                    false => self.is_the_one(&records, entry, id),
+                };
+                match one {
+                    // Where it belongs shows only in a view that follows.
+                    Ok(()) if !follows => {
+                        if self.raised.taken_back.insert(id.clone()) {
+                            back.push(id.clone());
+                        }
+                    }
                     Ok(()) => match self
                         .not_ended(id)
                         .and_then(|()| self.take_away(&records, id))
                     {
                         Ok(()) => {
                             tracing::info!(%id, "a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started");
-                            back.push(id.clone());
+                            self.raised.taken_back.remove(id);
+                            if !known {
+                                back.push(id.clone());
+                            }
                         }
                         Err(why) => {
                             alone.insert(id.clone(), why);
@@ -474,6 +500,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
         self.raised.alone = alone;
         self.raised.untold = untold;
+        self.raised.elsewhere = elsewhere;
         back
     }
 

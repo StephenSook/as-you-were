@@ -77,7 +77,9 @@ async fn a_strict_machine_is_not_started_when_it_cannot_be_kept() {
     })
     .await;
     working.passes(20, &host).await;
-    assert_eq!((ran(&host), host.processes.count()), (1, 0));
+    assert_eq!(ran(&host), 1);
+    assert!(host.processes.count() <= 1, "one try at a time");
+    soon("no vmm is left of a try", || host.processes.count() == 0).await;
     assert_ne!(host.phase(), Phase::Running);
     let keep = host.directory.path().join("keep").join("full-keep-strict");
     {

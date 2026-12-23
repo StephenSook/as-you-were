@@ -65,14 +65,21 @@ fn not_started(why: &str) -> anyhow::Error {
     )
 }
 
-/// Asks the vmm at `socket` why its machine could not go on.
-async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
+/// Asks the vmm at `socket` how it keeps its machine.
+async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Status> {
     let mut keeping = KeepingClient::new(virtax_program::unix_channel(socket));
     let asked = keeping.protection(kept::ProtectionRequest {});
     match tokio::time::timeout(ASKING, asked).await {
-        Ok(Ok(protection)) => Ok(protection.into_inner().lacks),
-        Ok(Err(status)) => Err(format!("its vmm does not say: {}", status.message())),
-        Err(_) => Err(String::from("its vmm does not say in time")),
+        Ok(protection) => protection.map(tonic::Response::into_inner),
+        Err(_) => Err(tonic::Status::deadline_exceeded("no answer in time")),
+    }
+}
+
+/// Asks the vmm at `socket` why its machine could not go on.
+async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
+    match asked(socket).await {
+        Ok(protection) => Ok(protection.lacks),
+        Err(status) => Err(format!("its vmm does not say: {}", status.message())),
     }
 }
 
@@ -121,6 +128,50 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             tracing::warn!(%id, "{why}");
         }
         waiting::says(id, waiting::Source::Unprotected, why);
+    }
+
+    /// Why the vmm of the machine here ended it for good: its storage server
+    /// refused one of its disks, which is another server's now. None when the
+    /// machine runs or ended in any other way, also with its vmm.
+    async fn ended(&self) -> Result<Option<String>, tonic::Status> {
+        let Some(running) = &self.running else {
+            return Ok(None);
+        };
+        if self.shared.raised.is_none() || !crate::vmm::listened(&running.socket) {
+            return Ok(None);
+        }
+        match asked(&running.socket).await {
+            Ok(protection) => Ok(Some(protection.ended).filter(|why| !why.is_empty())),
+            Err(status) if status.code() == tonic::Code::Unimplemented => Ok(None),
+            Err(status) => Err(status),
+        }
+    }
+
+    /// Writes down why `id`, which leaves this worker, had ended before.
+    pub(super) async fn say_ended(&self, id: &MachineId) {
+        if let Ok(Some(why)) = self.ended().await {
+            tracing::error!(%id, "its vmm had ended the machine, which must not run here: {why}");
+        }
+    }
+
+    /// An error for a machine that is to run here and that its vmm ended for
+    /// good: what it had in its memory is lost, so it is not started from its
+    /// disks before a person stopped it.
+    pub(super) async fn ended_for_good(&self, wanted: &Machine) -> anyhow::Result<()> {
+        let ended = |running: &super::Running| running.phase == Phase::Stopped;
+        if wanted.wanted == Phase::Stopped || !self.running.as_ref().is_some_and(ended) {
+            return Ok(());
+        }
+        match self.ended().await {
+            Ok(None) => Ok(()),
+            Ok(Some(why)) => bail!(
+                "it came back, and its vmm ended it, since it must not run here: {why}. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
+            ),
+            Err(status) => bail!(
+                "the machine ended, and its vmm does not say why: it is looked at again later ({})",
+                status.message()
+            ),
+        }
     }
 
     /// Has the vmm at `socket` refuse the start of `id` when it cannot keep
