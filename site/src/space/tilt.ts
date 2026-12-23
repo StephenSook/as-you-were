@@ -7,6 +7,10 @@ import type { Scene } from '../stage/stage.ts'
 import { lay, type Way } from './way.ts'
 
 const REST_MS = 110
+// When the hand rests, the moves that have begun go on to their end by themselves. None takes longer than this.
+const MOVES_MS = 1500
+// The part of the tilt in which the scene gives up its own time and takes the time of the road.
+const HANDS = [0.25, 0.85] as const
 const HINT_AFTER_MS = 900
 const HINT_MS = 1300
 // The part of the first screen of scroll that tips the page.
@@ -60,6 +64,10 @@ export function space(run: Run, scene: Scene): void {
   // How far before the servers the ground is free: a fallen server reaches to here.
   let free = 0
   let shown = -2
+  // The time of the run that is shown, and how far the moves that have begun are ahead of it.
+  let clock = 0
+  let ahead = 0
+  let moved = 0
   let at = window.scrollY
   let yaw = 0
   let look = 0
@@ -100,15 +108,15 @@ export function space(run: Run, scene: Scene): void {
     // The scene goes into the upper part of the screen, from the feet of the servers to the top of the count.
     const phone = matchMedia(UPRIGHT).matches
     const top = parseFloat(css.getPropertyValue('--band')) + (phone ? 14 : 24)
-    const foot = screen * (phone ? 0.38 : 0.44)
+    const foot = screen * (phone ? 0.33 : 0.44)
     const tall = high('.server') + high('.beam') + high('.number')
     const [sin, cos] = [Math.sin(rad(looks[1])), Math.cos(rad(looks[1]))]
     const away = Math.max(lens / 0.86, (tall * cos * lens) / (foot - top) + tall * sin)
     back = away - lens
     lift = foot - line
-    const below = screen - (phone ? 76 : 40) - foot
+    const below = screen - (phone ? 66 : 40) - foot
     eye = (below * away) / (lens * sin + below * cos)
-    free = high('.first') * 1.12 + 26
+    free = high('.first') * 1.12 + (phone ? 96 : 116)
 
     // The words of the road are given in the size that they have on the screen, a little before the place that is read.
     const near = lens / (away - eye * (phone ? 0.6 : 0.66) * cos)
@@ -117,23 +125,50 @@ export function space(run: Run, scene: Scene): void {
     const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
     const pitch = high('.server') && stage.querySelector<HTMLElement>('.server')!.offsetWidth
     const wide = phone ? ((innerWidth - 28) * (away - eye * cos)) / lens : Math.max(beam, pitch * 3, ROW / near)
-    way = lay(run, road, marks, stage, { line, start: line + gone(to()) + eye, wide, phone })
+    const lean = cos / (away - eye * 0.5 * cos)
+    const front = high('.first .top') * 0.9
+    way = lay(run, road, marks, stage, { line, start: line + gone(to()) + eye, wide, phone, lean, front })
     const length = Math.max(scrollFor(way.end - line - eye), to())
     document.body.style.height = `${Math.ceil(length + screen)}px`
     shown = -2
     wake()
   }
 
-  function draw(): void {
+  // Scrolling is time. The scene shows the run at the time that lies under the reader's eye: what has gone by has happened.
+  function tell(p: number, drive: number, now: number, dt: number): void {
+    const share = smooth(clamp((p - HANDS[0]) / (HANDS[1] - HANDS[0])))
+    if (share === 0) {
+      ahead = 0
+      clock = scene.own()
+      return scene.scrub(null)
+    }
+    const own = scene.own()
+    const t = own + (way.timeAt(line + drive + eye) - own) * share
+    const step = t - clock
+    clock = t
+    if (step !== 0) {
+      moved = now
+      // Forwards the time catches up with the moves. Backwards they go back too, and are gone before their event is.
+      ahead = Math.max(0, ahead - Math.abs(step)) * (step < 0 ? Math.exp(-dt / 90) : 1)
+    } else if (share === 1 && now - moved > REST_MS) ahead = Math.min(MOVES_MS, ahead + dt)
+    scene.scrub(t, ahead)
+  }
+
+  function draw(now: number, dt: number): void {
     const p = clamp((at - from()) / (to() - from()))
     const s = smooth(p)
     const angle = tilt * s
     const drive = gone(at)
     root.classList.toggle('tipped', p > 0)
     root.classList.toggle('away', p > 0.3)
+    // Who scrolls away while the run plays has seen enough of it.
+    if (p > HANDS[0]) scene.finish()
+    tell(p, drive, now, dt)
     const move = `translate3d(0, ${(lift * s).toFixed(2)}px, ${(-back * s).toFixed(2)}px) rotateX(${angle.toFixed(3)}deg) translateY(${(-drive).toFixed(2)}px)`
     sheet.style.transform = p > 0 ? move : ''
-    marks.style.transform = move
+    // The dashes go by behind a window that ends at the servers.
+    marks.style.transform = `translate3d(0, ${(lift * s).toFixed(2)}px, ${(-back * s).toFixed(2)}px) rotateX(${angle.toFixed(3)}deg)`
+    ;(marks.firstElementChild as SVGElement).style.transform = `translateY(${(-drive).toFixed(2)}px)`
     world.style.perspectiveOrigin = p > 0 ? `50% ${(line + lift * s).toFixed(2)}px` : ''
     room.style.setProperty('--tip', `${angle.toFixed(3)}deg`)
     room.style.setProperty('--gone', `${drive.toFixed(2)}px`)
@@ -171,8 +206,9 @@ export function space(run: Run, scene: Scene): void {
     if (Math.abs(goal - at) < 0.3) at = goal
     yaw += (look - yaw) * (1 - Math.exp(-dt / 220))
     if (Math.abs(look - yaw) < 0.004) yaw = look
-    draw()
-    frame = hint || at !== goal || yaw !== look ? requestAnimationFrame(tick) : 0
+    draw(now, dt)
+    const resting = at >= to() && ahead < MOVES_MS
+    frame = hint || at !== goal || yaw !== look || resting ? requestAnimationFrame(tick) : 0
   }
   function wake(): void {
     if (frame) return
@@ -266,8 +302,21 @@ export function space(run: Run, scene: Scene): void {
 
   world.append(rail)
   measure()
-  const linked = target(location.hash)
-  if (linked >= 0) window.scrollTo(0, place(linked))
+  // A link to an event opens at that event.
+  let opened = -1
+  const open = (): void => {
+    const linked = target(location.hash)
+    if (linked < 0) return
+    window.scrollTo(0, place(linked))
+    opened = window.scrollY
+  }
+  open()
+  // The letters can come after the page. Every length on the road follows from them.
+  document.fonts.addEventListener('loadingdone', () => {
+    const waiting = window.scrollY === opened
+    measure()
+    if (waiting) open()
+  })
   let width = innerWidth
   let height = innerHeight
   addEventListener('resize', () => {

@@ -58,7 +58,7 @@ ${events.map((e) => item(run, repo, e, alike)).join('\n')}
 </li>`
 }
 
-export function roadHtml(run: Run, repo: string): string {
+export function roadHtml(run: Run, repo: string, has: { proof: boolean }): string {
   const all = steps(run)
   return `<section class="road" id="run" data-repo="${escape(repo)}">
 <h2>The run, event by event</h2>
@@ -68,5 +68,6 @@ ${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${name[e!.s
 <ol class="steps">
 ${all.map((events) => step(run, repo, events)).join('\n')}
 </ol>
+<div class="close"><p>Pause: ${shown(run.pause_ms)} ms.</p>${has.proof ? '<a href="evidence/">See the proof</a>' : ''}</div>
 </section>`
 }

@@ -55,6 +55,10 @@ Boxes in space, folded from flat HTML elements by the style sheets. No pictures.
 | `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it. The scene stays in the upper part of the screen |
 | `src/space/way.ts` | lays the run on that ground |
 
+Scrolling is time. The scene shows the run at the time that lies at the lower edge of the screen: what has gone by has happened, and
+back up the road it goes backwards. Button and scroll use the same `stateAt(run, t)`. The count is always a line of `count.csv`. It is
+never made up between two lines. When the scroll rests, a move that has begun goes on to its end, but no event starts and the count stands.
+
 Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
 
 ## Fonts and tools

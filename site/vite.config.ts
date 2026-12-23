@@ -54,7 +54,7 @@ function runPages(): Plugin {
       return html
         .replace('<html lang="en">', run.sample ? '<html lang="en" data-sample>' : '<html lang="en">')
         .replace('<!--stage-->', stageHtml(run, { proof }))
-        .replace('<!--road-->', roadHtml(run, repository))
+        .replace('<!--road-->', roadHtml(run, repository, { proof }))
     },
   }
 }

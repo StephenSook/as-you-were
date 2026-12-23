@@ -1,6 +1,15 @@
 // The road: the same run as a list, one item for each event, each with its line of the raw file.
 // The build writes it into the page, so it is there without scripts.
+import type { Page } from '@playwright/test'
 import { expect, shown, test } from './serve.ts'
+
+// Waits until the page has come to rest: the ground has not moved for a while.
+const still = (page: Page) =>
+  page.evaluate(async () => {
+    const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
+    for (let was = '', since = performance.now(); performance.now() - since < 400; await new Promise(requestAnimationFrame))
+      if (sheet.style.transform !== was || was === '') [was, since] = [sheet.style.transform, performance.now()]
+  })
 
 test('one item for each event, in the run\'s order, with its time and its line', async ({ page, run }) => {
   const data = run('sample')
@@ -64,11 +73,7 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 },
     const links = page.locator('nav.rail a')
     for (let i = 0; i < (await links.count()); i++) {
       await page.evaluate((n) => (document.querySelectorAll('nav.rail a')[n] as HTMLElement).click(), i)
-      // The drive has ended when the scroll has been still for a while.
-      await page.evaluate(async () => {
-        for (let y = -1, since = performance.now(); performance.now() - since < 400; await new Promise(requestAnimationFrame))
-          if (scrollY !== y) [y, since] = [scrollY, performance.now()]
-      })
+      await still(page)
       const rows = await page.evaluate(() => {
         const feet = document.querySelector('.server > .bar')!.getBoundingClientRect().bottom
         // What is read lies in the lower half of the ground in front of the servers.
@@ -85,6 +90,49 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 },
         expect(row.left, row.text).toBeGreaterThanOrEqual(0)
         expect(row.right, row.text).toBeLessThanOrEqual(size.width)
       }
+    }
+  })
+
+// How far each word of the step that is read leans on the screen, in degrees.
+const leansOf = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.road .step[data-now] :is(h3 .w, .events > li)')].flatMap((el) => {
+      // Two marks, one over the other, at the left edge and at the right edge.
+      return ['left', 'right'].map((edge) => {
+        const [top, bottom] = ['top:0', 'top:24px'].map((place) => {
+          const mark = document.createElement('i')
+          mark.style.cssText = `position:absolute;${edge}:0;${place};width:0;height:0`
+          const old = el.style.position
+          if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
+          el.append(mark)
+          const box = mark.getBoundingClientRect()
+          mark.remove()
+          el.style.position = old
+          return box
+        })
+        return { text: el.textContent!.trim().slice(0, 20), edge, lean: (Math.atan2(bottom!.x - top!.x, bottom!.y - top!.y) * 180) / Math.PI }
+      })
+    }),
+  )
+
+// Lines on a road lean towards the point where they meet. The letters are set against it.
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }])
+  test(`at ${size.width} x ${size.height} the letters of the road stand upright on the screen, within 6 degrees`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await page.goto('/#' + (await (await page.request.get('/')).text()).match(/id="(at-[^"]+)"/)![1])
+    await expect(page.locator('.crash')).toBeEnabled()
+    await still(page)
+    // Once as the page opens, and once after the window had another size: then the road is laid anew under a reader who is on it.
+    for (const when of ['opened', 'resized']) {
+      if (when === 'resized') {
+        await page.setViewportSize({ width: size.width - 40, height: size.height })
+        await still(page)
+        await page.setViewportSize(size)
+        await still(page)
+      }
+      const leans = await leansOf(page)
+      expect(leans.length).toBeGreaterThan(8)
+      for (const { text, edge, lean } of leans) expect(Math.abs(lean), `${when}: ${edge} edge of ${text}`).toBeLessThan(6)
     }
   })
 

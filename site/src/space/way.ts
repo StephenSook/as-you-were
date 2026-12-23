@@ -22,21 +22,26 @@ export type Ground = {
   // The road is so wide, and a phone has one lane.
   wide: number
   phone: boolean
+  // How far a line that points away from the reader leans where it is read, for each pixel from the middle.
+  lean: number
+  // The dashes end in front of the servers.
+  front: number
 }
 
 export const PX_PER_MS = 1.5
 // The room for the heading before the first step, between two steps, and the longest stretch without a step.
 const HEAD = 720
 const GAP = 90
-const LONGEST = 2400
-const TAIL = 260
+const LONGEST = 1700
+// In the pause the count stands. That is what this page is about, so between its steps lies so much of a screen of free road.
+const QUIET = 0.5
 // Items of one step lie apart by their times, but not farther than this.
 const STAGGER = 120
 
 const px = (n: number): string => `${Math.round(n * 10) / 10}px`
 
 export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTMLElement, ground: Ground): Way {
-  const { line, start, wide, phone } = ground
+  const { line, start, wide, phone, lean, front } = ground
   const middle = stage.offsetWidth / 2
   const left = middle - wide / 2
   road.style.setProperty('--road', px(wide))
@@ -45,11 +50,25 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const heading = road.querySelector<HTMLElement>('h2')!
   heading.style.top = px(start - 60 - heading.offsetHeight * long(heading))
 
+  // Letters that lie on the ground lean towards the point where all its lines meet. They are set against it, word by word
+  // where they are large, so that they stand upright on the screen.
+  const close = road.querySelector<HTMLElement>('.close')!
+  for (const text of road.querySelectorAll<HTMLElement>('h2, h3, .close p')) if (!text.querySelector('.w')) split(text)
+  for (const el of road.querySelectorAll<HTMLElement>('.w, h3 .kind, .events > li, .close a')) {
+    let x = el.offsetWidth / 2 - wide / 2
+    // Up to the block that begins at the left edge of the road, and no farther: what lies above it changes when the page tips.
+    for (let at: HTMLElement | null = el; at && !at.matches('.step, .close, h2'); at = at.offsetParent as HTMLElement | null) x += at.offsetLeft
+    el.style.setProperty('--lean', `${((Math.atan(-x * lean * long(heading)) * 180) / Math.PI).toFixed(2)}deg`)
+  }
+
   // Places and times that belong together, in the order of both.
   const knots: { t: number; y: number }[] = []
   const zero = run.events[0]!.t_ms
   const early = Math.max(run.samples[0]![0], zero - HEAD / PX_PER_MS)
   knots.push({ t: early, y: start })
+
+  const pause = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
+  const quiet = (t: number): boolean => t >= run.samples[pause - 1]![0] && t < run.samples[pause]![0]
 
   let free = start + HEAD
   let before = early
@@ -73,14 +92,19 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
       if (t > known.t) knots.push({ t, y: Math.max(known.y + 0.5, rule + late[i]!) })
     })
     before = knots.at(-1)!.t
-    free = end + GAP
+    free = end + (quiet(before) ? QUIET * innerHeight : GAP)
     for (const part of [words, ...items]) parts.push({ el: part, top: top + part.offsetTop * stretch })
     return { el, top, rule, last: knots.at(-1)!.y, end }
   })
 
+  // The run ends with what it was about: how long the pause was.
   const done = Math.max(run.samples.at(-1)![0], run.events.at(-1)!.t_ms)
-  const end = Math.max(steps.at(-1)!.end + TAIL, Math.min(knots.at(-1)!.y + LONGEST, knots.at(-1)!.y + (done - knots.at(-1)!.t) * PX_PER_MS))
-  if (done > knots.at(-1)!.t) knots.push({ t: done, y: end })
+  const last = knots.at(-1)!
+  const closing = close.offsetHeight * long(close)
+  const end = Math.max(free + closing, Math.min(last.y + LONGEST, last.y + (done - last.t) * PX_PER_MS))
+  close.style.top = px(end - closing)
+  parts.push({ el: close, top: end - closing })
+  if (done > last.t) knots.push({ t: done, y: end })
 
   const between = (from: 't' | 'y', to: 't' | 'y') => (n: number): number => {
     const i = Math.max(1, knots.findIndex((knot) => knot[from] >= n))
@@ -96,19 +120,20 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   const gaps = run.samples.slice(1).map(([t], i) => t - run.samples[i]![0]).sort((a, b) => a - b)
   const usual = gaps[Math.floor(gaps.length / 2)]!
   const lanes = phone ? 1 : Math.max(1, stage.querySelectorAll('.server').length)
-  const top = line - 1800
+  const top = line + front
   let path = ''
   run.samples.forEach(([t], i) => {
     const y = placeOf(t)
-    if (y < top) return
+    if (y < line) return
     const next = Math.min(run.samples[i + 1]?.[0] ?? t + usual, t + usual)
     const dash = Math.max(2, (placeOf(next) - y) * 0.5 || usual * PX_PER_MS * 0.5)
     // On a phone the words need the whole width of the road.
-    const covered = steps.some((step) => y + dash > step.top - 12 && y < (phone ? step.end : step.rule) + 4)
+    const covered = y + dash > end - closing - 12 || steps.some((step) => y + dash > step.top - 12 && y < (phone ? step.end : step.rule) + 4)
     for (let lane = 0; lane <= lanes; lane++)
       if (!covered || (!phone && (lane === 0 || lane === lanes))) path += `M${Math.round((wide * lane) / lanes + 4)} ${Math.round(y - top)}v${Math.round(dash)}`
   })
-  marks.innerHTML = `<svg class="answers" width="${Math.ceil(wide + 8)}" height="${Math.ceil(end - top)}" style="left:${px(left - 4)};top:${px(top)}"><path d="${path}"/></svg>`
+  marks.style.cssText = `left:${px(left - 4)};top:${px(top)};width:${px(wide + 8)};height:${px(start - top + 400)}`
+  marks.innerHTML = `<svg class="answers" width="${Math.ceil(wide + 8)}" height="${Math.ceil(end - top)}"><path d="${path}"/></svg>`
 
   return { steps, parts, end, timeAt: between('y', 't') }
 }
@@ -116,4 +141,18 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
 // How much longer something is on the ground than in its own letters.
 function long(el: HTMLElement): number {
   return new DOMMatrixReadOnly(getComputedStyle(el).transform).m22
+}
+
+// Puts each word of a text into an element of its own.
+function split(el: HTMLElement): void {
+  for (const node of [...el.childNodes]) {
+    if (!(node instanceof Text)) continue
+    node.replaceWith(...node.data.split(/(\s+)/).filter(Boolean).map((piece) => {
+      if (!piece.trim()) return piece
+      const word = document.createElement('span')
+      word.className = 'w'
+      word.textContent = piece
+      return word
+    }))
+  }
 }

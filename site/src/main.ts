@@ -46,7 +46,7 @@ async function open(): Promise<void> {
     stage.outerHTML = stageHtml(run, { proof })
     stage = document.querySelector<HTMLElement>('.stage')!
     const road = document.querySelector<HTMLElement>('.road')
-    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!)
+    if (road) road.outerHTML = roadHtml(run, road.dataset.repo!, { proof })
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
   const scene = mount(stage, run)

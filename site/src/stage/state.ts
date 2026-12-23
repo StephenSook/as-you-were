@@ -107,7 +107,8 @@ export function stateAt(run: Run, t: number, ahead = 0): State {
       full,
       protected: since('protected').length > 0 && own.length > 0,
       said: own.at(-1)?.step ?? 'start',
-      panic: panic?.text ?? '',
+      // The road shows the whole line, with the kernel's own time before it.
+      panic: panic?.text.replace(/^\[\s*[\d.]+\]\s*/, '') ?? '',
       fall: value(moves('panic', 1, ms('fall'), falls), t, ahead, 0),
       hit: panic !== undefined && t + ahead >= panic.t_ms + HIT_MS,
       up: value([...moves('second_linux', SMALL, ms('rise')), ...moves('full_server', 1, ms('rise'))], t, ahead, ASLEEP),

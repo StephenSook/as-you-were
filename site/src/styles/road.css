@@ -65,6 +65,22 @@
   font-stretch: normal;
 }
 
+.close {
+  padding-top: var(--s-24);
+}
+
+.close p {
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 78%;
+  font-size: clamp(36px, 5.4vw, 76px);
+  line-height: 1.05;
+}
+
+.close a {
+  font: var(--type-lead) var(--type-text);
+}
+
 /* One lane for each server that took this step. */
 .events {
   display: grid;

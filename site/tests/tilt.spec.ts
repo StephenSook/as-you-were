@@ -116,6 +116,45 @@ test('while the page scrolls the tilt grows evenly: no frame throws it back', as
   expect(new Set(seen.map((look) => Math.round(look.angle))).size).toBeGreaterThan(10)
 })
 
+// The browser jumps to the anchor of an address by itself, and scrolls whatever it can. The scene must not go with it.
+test('a link to an event opens at that event, and the scene stands where it always stands', async ({ page, run }) => {
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  await scrollTo(page, 2)
+  const usual = (await page.locator('.server > .bar').first().boundingBox())!
+  for (const e of run('sample').events.filter((e) => e.server === 1)) {
+    await page.goto('about:blank')
+    await page.goto(`/#at-${e.t_ms}-1-${e.step}`)
+    await expect(page.locator('.crash')).toBeEnabled()
+    await page.waitForTimeout(900)
+    await expect(page.locator('.road .step[data-now]')).toHaveAttribute('data-step', e.step)
+    const bar = (await page.locator('.server > .bar').first().boundingBox())!
+    expect(Math.abs(bar.y - usual.y), e.step).toBeLessThan(2)
+    expect(await page.locator('.world').evaluate((el) => el.scrollTop)).toBe(0)
+  }
+})
+
+test('letters that come late change no place on the road', async ({ page, browser, baseURL }) => {
+  const places = (on: Page) => on.evaluate(() => [...document.querySelectorAll<HTMLElement>('.road .step')].map((el) => Math.round(parseFloat(el.style.top))))
+  await page.goto('/')
+  await expect(page.locator('.crash')).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(400)
+  const usual = await places(page)
+  const context = await browser.newContext({ baseURL: baseURL!, viewport: { width: 1440, height: 900 } })
+  const slow = await context.newPage()
+  await slow.route('**/*.woff2', async (route) => {
+    await new Promise((done) => setTimeout(done, 2500))
+    await route.continue()
+  })
+  await slow.goto('/')
+  await expect(slow.locator('.crash')).toBeEnabled({ timeout: 10_000 })
+  await slow.waitForTimeout(3500)
+  expect(await slow.evaluate(() => document.fonts.status)).toBe('loaded')
+  expect(await places(slow)).toEqual(usual)
+  await context.close()
+})
+
 test('with reduced motion nothing tips: the run is a plain list', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
