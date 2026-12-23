@@ -853,6 +853,45 @@ async fn a_write_is_made_wherever_the_vmm_ends() {
     assert_eq!(wrong, made, "the control sees each write that is lost");
 }
 
+/// A machine that was prepared and not restored has not come back: what is
+/// kept of it is as it was, and another vmm goes on with it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm"]
+async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
+    let files = |directory: &Path| -> BTreeMap<_, _> {
+        let read = |entry: std::io::Result<std::fs::DirEntry>| {
+            let entry = entry.unwrap();
+            (entry.file_name(), std::fs::read(entry.path()).unwrap())
+        };
+        std::fs::read_dir(directory).unwrap().map(read).collect()
+    };
+    let mut little = Little::start(Program::Writes).await;
+    little.counted(500).await;
+    let (left, _) = little.crash();
+    let before = files(&little.kept);
+    let read = load(&little.kept, After::Vmm).expect("the machine can go on");
+    let words = words(&little.environment);
+    let (of, at) = (vmm::program(), little.directory.path());
+    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
+    let keeps = vmm.keep(&little.kept, Some(left.exits.clone())).await;
+    keeps.expect("the vmm takes the machine up");
+    let prepared = vmm.orders.prepare(read.prepare).await;
+    prepared.expect("the machine is prepared");
+    drop(vmm);
+    let after = files(&little.kept);
+    assert_eq!(
+        before.keys().collect::<Vec<_>>(),
+        after.keys().collect::<Vec<_>>()
+    );
+    for (name, was) in &before {
+        assert!(after[name] == *was, "{} changed", name.display());
+    }
+    little.come_back(left, Without::Nothing).await;
+    little.counted(little.said.count() + 200).await;
+    assert_eq!(little.said.wrong(), 0);
+    assert!(files(&little.kept) != before, "one that restores writes");
+}
+
 /// An access that is stopped at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stopped {

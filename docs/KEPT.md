@@ -24,6 +24,52 @@ pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paus
 
 After a crash of the server's Linux both come from the host module's record (`virtax/worker/kernel/c/crash.h`), under the name `Kept::crash`. The monitor opens `/dev/virtax-crash` and hands over every processor of the machine, also those that are not switched on, before the machine runs or runs again. Then it writes the name into `order`. Until that is written, `order` has the name from before: a machine that has not run since the last crash goes on from that crash's record. Without the device, or when the module refuses one processor, the machine runs all the same, `load` with `After::Panic` answers `NotProtected` with the reason, and `After::Vmm` still works.
 
+## Starting the monitor of a machine that goes on
+
+One monitor for each machine, started by whoever starts it the way virtax's worker does (`virtax/worker/bin/src/vmm.rs`):
+
+```
+virtax-vmm --orders /run/virtax/vmm/<any name>.sock --storage /run/virtax/storage/blocks.sock
+```
+
+- Both are what the worker gives. A machine that goes on needs no `--assets`: its files lie in its kept directory.
+- As root, in a session of its own (`setsid`), standard input from `/dev/null`, standard output and error into a file, `VIRTAX_LOG=info`. With virtax's worker that file is the socket's name with `.log`. The program goes on when the one that started it ends: it must not be in a systemd unit that kills all of its processes when it stops (`KillMode=process`, as `virtax-worker.service` has it). That unit also gives `LimitNOFILE=1048576` and `LimitMEMLOCK=infinity`.
+- `--orders` is where it listens. The directory is made if it is missing. The worker takes in every `*.sock` it finds in its `--vmms` directory (`/run/virtax/vmm`) when it starts, so a monitor started before it is the worker's from then on, by whatever name.
+- `VIRTAX_KEEP_MACHINES=<directory>` belongs into its environment too, with the parent of the machine's directory: `Keep` holds for the one machine, and the worker may give this monitor another one later.
+- No descriptor is handed to it. It opens `/dev/kvm`, `/dev/net/tun`, `/dev/vhost-net`, `/dev/virtax-memory` when the memory is the host module's (`Kept::backing` is `MODULE`), and `/dev/virtax-crash` when it is there. Its vsock needs no device.
+
+What has to be there before `Vmm.Prepare`:
+
+1. the kept file system, at the same path as before the crash: the records name the assets and the disks' tables by their whole paths;
+2. the machine's memory in the host module, by the name `Kept::prepare.fittings.memory`, when the module has it;
+3. every tap in `Kept::prepare.fittings.taps`, by its name, persistent, up, and made with `multi_queue vnet_hdr` (`ip tuntap add dev <tap> mode tap multi_queue vnet_hdr`, `ip link set <tap> up`). The monitor makes none and refuses one that is not there or is down. What the machine reaches through it is not the monitor's matter.
+
+The storage server may come later, and need not have made its socket yet.
+
+The calls, in this order, over gRPC on the socket:
+
+1. `keep::load(directory, After::Panic)` in the starter, before it starts a monitor at all. `Err(Refused)` is the answer for this machine: it does not go on, and the text says why.
+2. The starter fills `state.processors` and `state.chips` in, and makes one `Exit` for every processor (below).
+3. Start the program and wait until the socket is there: it listens from the moment it is.
+4. `Keeping.Keep{directory, back: ComeBack{exits}, or_unprotected: false}`.
+5. `Vmm.Prepare(kept.prepare)`. It opens and maps everything, and nothing of the machine runs.
+6. `Vmm.Restore{state, paused: Some(kept.paused)}`. Its answer is the word that the machine runs: `Busy{phase: RUNNING}` comes after every processor was let go, and `PAUSED` for a machine that was held. Nothing has to be called after it.
+7. If somebody wants to know: `Keeping.Protection{}` says since when a next crash is survived, and `Vmm.Changes{}` is a stream of `Busy`, one now and one for each change.
+
+What can go wrong is always the status of one of these calls, never an exit code. The program goes on listening after a refused call. The starter then ends it with SIGTERM and leaves the machine's directory as it is.
+
+| call | status | what it is |
+|---|---|---|
+| `Keep` | `INVALID_ARGUMENT`, `FAILED_PRECONDITION` with `virtax.vmm.Occupied` | a path that is not whole, a monitor that has a machine already: a fault of the starter |
+| `Prepare` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the text says what is missing: a tap, the memory, a file, or that another monitor lives in the directory (`Held`) |
+| `Prepare` | `UNAVAILABLE` with `virtax.vmm.CannotShow` | this Linux gives machines less of the processor than the last one did; `lacks` names it |
+| `Restore` | `UNAVAILABLE` with `virtax.machine.CannotStart` | the machine cannot go on from this: an access that does not fit its record, a clock rate this processor cannot give, a state KVM refuses |
+| `Restore` | `FAILED_PRECONDITION` or `INVALID_ARGUMENT` | a call out of its order, or a state of another machine |
+
+`Keep` and `Prepare` change nothing in the machine's directory. So when `Prepare` was refused for something that was not there yet, the calls can be made again with a new monitor and the same `exits`. A refused `Restore` is final: what it had done until then is not taken back, and a second try after it is not tested. Once `Restore` has answered `Busy`, the same `exits` must never be used again: the machine is further by then.
+
+The program's exit code says only how it ended itself: 0 after SIGTERM or SIGINT, within 6 seconds; 1 when it could not listen or its server failed; 2 for a wrong command line. A machine that switches itself off does not end its monitor. The other way round it does: SIGTERM for a monitor whose machine runs ends the machine and takes its kept directory away, as a stop by the worker does.
+
 ## Whether a running machine is protected
 
 ```
