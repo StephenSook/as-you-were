@@ -1,0 +1,2 @@
+{"asked_ms":620,"count":62,"file":"console-7.log","kind":"planted crash","line":1,"seen_by":"driver","seen_ms":882,"server":1,"step":"panic","t_ms":882,"text":"[   17.291993] Kernel panic - not syncing: sysrq triggered crash"}
+{"count":null,"file":"witness.jsonl","kind":"recorded","line":6,"server":1,"step":"kernel_changed","t_ms":10067,"text":"kernel_changed"}

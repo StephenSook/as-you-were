@@ -7,6 +7,8 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/fetch.sh"
 list=$(dirname "${BASH_SOURCE[0]}")/kernel.txt
 release=$(awk '$1 == "release" { print $2 }' "$list")
+from=$(awk '$1 == "from" { print $2 }' "$list")
+[ -n "$from" ] || { echo 'kernel.txt says no place to fetch from' >&2; exit 1; }
 cache=${AYW_KERNEL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/ayw-kernel}
 mkdir -p "$(dirname "$cache")"
 if [ ! -e "$cache" ] && [ ! -L "$cache" ]; then mkdir -m 0700 "$cache"; fi
@@ -22,7 +24,8 @@ while read -r _ file sum; do
   if ! echo "$sum  $cache/$file" | sha256sum --check --status 2> /dev/null; then
     # Into a new file, which takes the name only after its hash was found right.
     part=$(mktemp "$cache/part.XXXXXX")
-    fetch_any "$sum" "$part" "https://launchpad.net/ubuntu/+archive/primary/+files/$file" >&2 || exit 1
+    # One place only. curl tries a second time after a timeout or a server error, never after a refusal.
+    fetch_any "$sum" "$part" "$from/$file" >&2 || exit 1
     mv -fT "$part" "$cache/$file"
   fi
   echo "$sum  $cache/$file" | sha256sum --check >&2

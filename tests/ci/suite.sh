@@ -1,0 +1,449 @@
+#!/usr/bin/env bash
+# The tests of every crate of virtax that we changed (changed.py), in parts that run side by side.
+# suite.sh part <name> [root of the repository]; suite.sh parts names the parts.
+# The tests that virtax marks as ignored, and where they run, are in virtax-ignored.txt.
+# The tests that a runner does not run are in left-out.txt; suite.sh left-out [package] runs them.
+# The tests that run one at a time, after the others of their crate, are in alone.txt.
+#   AYW_SUITE_ALL=1     every crate of virtax counts as changed
+#   AYW_PREPARE=1       installs what the build needs first (a throwaway machine: it uses sudo)
+#   AYW_ROOT_TESTS=1    runs the tests that need root or /dev/kvm too (a throwaway machine only:
+#                       they make network devices, rules and BPF programs)
+set -euo pipefail
+lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+stop() { echo "$1"; exit 1; }
+parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
+  storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
+  worker-1 worker-2 worker-3 worker-alone worker-root rest-1 rest-2 rest-3)
+
+case ${1:-} in
+  parts)
+    printf '%s\n' "${parts[@]}"
+    exit 0
+    ;;
+  part) part=${2:-} ;;
+  left-out) part='left-out' ;;
+  *) stop 'suite.sh part <name> | suite.sh parts | suite.sh left-out [package]' ;;
+esac
+[[ $part == left-out || " ${parts[*]} " == *" $part "* ]] || stop "no part called $part"
+cd "${3:-$lib/../..}"
+python=$(command -v python3 || command -v python)
+list=$PWD/tests/ci/virtax-ignored.txt
+no_tests=$PWD/tests/ci/virtax-no-tests.txt
+skips=$PWD/tests/ci/virtax-skips.txt
+left=$PWD/tests/ci/left-out.txt
+[ -f "$no_tests" ] && [ -f "$skips" ] && [ -f "$left" ] || stop 'a list beside virtax-ignored.txt is missing'
+alone=$PWD/tests/ci/alone.txt
+[ -f "$alone" ] || stop 'a list beside virtax-ignored.txt is missing'
+left_rows() { grep -v -e '^#' -e '^$' "$left" || true; }
+alone_rows() { grep -v -e '^#' -e '^$' "$alone" || true; }
+# Neither of the two lists' tests runs beside the others of its crate.
+apart() { { left_rows; alone_rows; } | cut -f3; }
+
+# Each name in left-out.txt and alone.txt is still one test of its crate, and begins no other: --skip
+# would drop both.
+if [ -n "$(apart)" ]; then
+  folders=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, os, sys
+for p in json.load(sys.stdin)["packages"]:
+    print(p["name"], os.path.dirname(p["manifest_path"]), sep="\t")' | tr -d '\r') || stop 'cargo cannot list virtax'
+  while IFS=$'\t' read -r package _ test _; do
+    folder=$(awk -F '\t' -v p="$package" '$1 == p { print $2 }' <<< "$folders")
+    [ -n "$folder" ] || stop "left-out.txt or alone.txt: no crate of virtax is called $package"
+    found=$({ grep -rhE "fn ${test##*::}[A-Za-z0-9_]*[(<]" --include='*.rs' "$folder" || true; } | wc -l)
+    [ "$found" = 1 ] || stop "left-out.txt or alone.txt: $test of $package is not the name of one test ($found functions)"
+  done <<< "$(left_rows; alone_rows)"
+fi
+
+if [ "$part" = left-out ]; then
+  [ "${2:-all}" != all ] && wanted=$2 || wanted=''
+  cd virtax
+  ran=0 passed=0 out=$(mktemp)
+  while IFS=$'\t' read -r package words test _; do
+    if [ -z "$package" ] || { [ -n "$wanted" ] && [ "$package" != "$wanted" ]; }; then continue; fi
+    ran=$((ran + 1))
+    # shellcheck disable=SC2086 # two words name a program
+    if cargo test --locked --package "$package" $words -- --exact "$test" > "$out" 2>&1 &&
+      grep -q '^test result: ok\. 1 passed' "$out"; then
+      passed=$((passed + 1))
+      echo "left out, run here: $package $test: passed"
+    else
+      tail -n 30 "$out"
+      echo "left out, run here: $package $test: FAILED"
+    fi
+  done <<< "$(left_rows)"
+  echo "left-out: $passed of $ran passed, of $(git rev-parse --short HEAD)"
+  [ "$passed" = "$ran" ]
+  exit
+fi
+
+# Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
+# crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
+# engine1/engine2 halves of the tests of storage's largest test program, quarter1 to quarter4 every
+# fourth one of the cluster's programs, bins1 to bins3 thirds of the worker's tests, root its tests for
+# root alone, others is storage's programs without the largest.
+large=engine
+# One program of the cluster takes six minutes on a runner by itself, so it has the part cluster-order.
+long=order
+takes() { # takes <package> <crate folder>
+  local name=$1 folder=${2#virtax/} home
+  case $folder in
+    cluster | cluster/*) home=cluster ;;
+    worker/storage | worker/storage/*) home=storage ;;
+    worker/vmm | worker/vmm/* | worker/kernel | machine | guest/*) home=vm ;;
+    worker/network | worker/network/* | fabric | fabric/*) home=net ;;
+    installer | worker/images) home=node ;;
+    worker/bin) home=worker ;;
+    *)
+      case $name in
+        virtax | virtax-cli | virtax-client) home=rest-1 ;;
+        virtax-control | virtax-control-api) home=rest-2 ;;
+        *) home=rest-3 ;;
+      esac
+      ;;
+  esac
+  case $part in
+    cluster-lib-[12]) if [ "$name" = virtax-cluster ]; then echo "$name lib${part##*-}"; fi ;;
+    cluster-order) if [ "$name" = virtax-cluster ]; then echo "$name order"; fi ;;
+    cluster-rest-[1234])
+      if [ "$name" = virtax-cluster ]; then
+        echo "$name quarter${part##*-}"
+      elif [ "$home" = cluster ] && [ "$part" = cluster-rest-1 ]; then
+        echo "$name all"
+      fi
+      ;;
+    storage-[12]) if [ "$name" = virtax-storage ]; then echo "$name lib${part##*-}"; fi ;;
+    storage-engine-[12]) if [ "$name" = virtax-storage ]; then echo "$name engine${part##*-}"; fi ;;
+    storage-rest)
+      if [ "$home" = storage ]; then
+        if [ "$name" = virtax-storage ]; then echo "$name others"; else echo "$name all"; fi
+      fi
+      ;;
+    worker-[123])
+      if [ "$home" = worker ]; then echo "$name bins${part##*-}"; fi
+      ;;
+    worker-alone) if [ "$home" = worker ]; then echo "$name alone"; fi ;;
+    worker-root) if [ "$home" = worker ]; then echo "$name root"; fi ;;
+    *) if [ "$home" = "$part" ]; then echo "$name all"; fi ;;
+  esac
+}
+
+if [ "${AYW_SUITE_ALL:-}" = 1 ]; then
+  crates=$(cd virtax && cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, os, sys
+data = json.load(sys.stdin)
+for p in data["packages"]:
+    folder = os.path.relpath(os.path.dirname(p["manifest_path"]), data["workspace_root"]).replace(os.sep, "/")
+    print("virtax", "virtax", p["name"], 1, "virtax/" + folder, sep="\t")') || stop 'cargo cannot list virtax'
+else
+  crates=$("$python" "$lib/changed.py") || stop "$crates"
+fi
+selected=()
+while IFS=$'\t' read -r kind where name _ folder; do
+  # An eBPF program is a workspace of its own without tests; the rust job lints it.
+  if [ "$kind" != virtax ] || [ "$where" != virtax ]; then continue; fi
+  line=$(takes "$name" "$folder")
+  if [ -n "$line" ]; then selected+=("$line"); fi
+done <<< "$crates"
+if [ ${#selected[@]} = 0 ]; then
+  echo "suite $part: 0 changed crates of virtax in this part, so no test to run"
+  exit 0
+fi
+printf 'suite %s: %s\n' "$part" "${selected[*]}"
+
+if [ "${AYW_PREPARE:-}" = 1 ]; then
+  bash "$lib/tools.sh" zig bpf-linker pebble
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq --no-install-recommends erofs-utils > /dev/null
+  if [[ " ${selected[*]} " == *" virtax-guest-module "* ]]; then bash "$lib/tools.sh" llvm; fi
+  # virtax's own check needs this for its DNS test, and /dev/kvm for the tests that boot a machine.
+  sudo sysctl -qw net.ipv4.ip_unprivileged_port_start=0
+  # The installer's tests compare a network before and after. A new address is "tentative" for a second,
+  # which fails the comparison by chance, so new namespaces here make no such check of an address.
+  sudo sysctl -qw net.core.devconf_inherit_init_net=1 net.ipv6.conf.default.accept_dad=0
+  # Its machine's tests make namespaces as a plain user, which Ubuntu 24.04 refuses as it comes.
+  if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+    sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
+  fi
+  if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+  (cd virtax && rustup toolchain install && cargo fetch --locked)
+  (cd virtax/worker/ebpf && rustup toolchain install)
+  (cd virtax/worker/images && GOTOOLCHAIN=local go mod download)
+  VIRTAX_KERNEL_HEADERS=$(bash "$lib/headers.sh")
+  export VIRTAX_KERNEL_HEADERS
+fi
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-0}
+
+cd virtax
+log=$(mktemp)
+trap '[ -z "$memory_tmp" ] || rm -rf -- "$memory_tmp"' EXIT
+# A test of virtax that cannot run on a machine writes a line "SKIPPED <test>: why" here and says ok.
+skipped=$(mktemp)
+export VIRTAX_CHECK_SKIPPED=$skipped
+# A failure does not end the part at once: the crates after it are tested too, so one run shows all.
+broke=0 failed=() memory_tmp='' first_tmp=${TMPDIR:-/tmp}
+ran() { # ran <command...>: runs it, keeps what it said
+  "$@" 2>&1 | tee -a "$log" || broke=1
+}
+
+programs_of() { # programs_of <package>: "--bin|--test|--example name" for each of its test programs
+  cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, sys
+package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1])
+found = []
+for t in package["targets"]:
+    for kind in ("bin", "test", "example"):
+        if t["test"] and kind in t["kind"]:
+            found.append("--%s %s" % (kind, t["name"]))
+print("\n".join(sorted(found)))' "$1" | tr -d '\r'
+}
+
+loaded_by_tests() { # loaded_by_tests <package>: it makes a shared library
+  local kinds
+  kinds=$(cargo metadata --no-deps --format-version 1 | "$python" -c '
+import json, sys
+package = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == sys.argv[1])
+print(" ".join(k for t in package["targets"] for k in t["crate_types"]))' "$1" | tr -d '\r')
+  [[ " $kinds " == *" cdylib "* ]]
+}
+
+every() { # every <n> <of how many> <lines>: the n-th of each so many lines
+  awk -v n="$1" -v k="$2" 'NR % k == n % k' <<< "$3"
+}
+
+run_half() { # run_half <package> <1|2> <cargo test words for one target>: half of its tests, by name
+  # With MAY_BE_EMPTY=1 a program without tests is passed over: the crate is judged as a whole.
+  local name=$1 n=$2 all names
+  shift 2
+  all=$(cargo test --locked --package "$name" "$@" -- --list | sed -n 's/: test$//p' | LC_ALL=C sort |
+    { grep -vxF -f <(apart) || true; })
+  if [ -z "$all" ]; then
+    [ "${MAY_BE_EMPTY:-}" = 1 ] && return 0
+    stop "suite $part: $name $* lists no test"
+  fi
+  names=$(every "$n" "${CUT:-2}" "$all")
+  echo "suite $part: $(grep -c . <<< "$names") of $(wc -l <<< "$all") tests of $name $*"
+  # shellcheck disable=SC2086 # one word a test
+  if [ -n "$names" ]; then ran cargo test --locked --no-fail-fast --package "$name" "$@" -- --exact $names; fi
+}
+
+run_programs() { # run_programs <package> <lines of programs_of>
+  local words=()
+  [ -n "$2" ] || return 0
+  # shellcheck disable=SC2086 # two words a program
+  read -r -d '' -a words <<< "$2" || true
+  ran cargo test --locked --no-fail-fast --package "$1" "${words[@]}" -- "${skip[@]}"
+}
+
+run_alone() { # run_alone <package>: its tests of alone.txt, one at a time
+  local package words test out
+  out=$(mktemp)
+  while IFS=$'\t' read -r package words test; do
+    [ "$package" = "$1" ] || continue
+    # shellcheck disable=SC2086 # two words name a program
+    if cargo test --locked --package "$package" $words -- --exact "$test" > "$out" 2>&1 &&
+      grep -q '^test result: ok\. 1 passed' "$out"; then
+      echo "suite $part: run alone: $package $test: ok"
+    else
+      echo "suite $part: run alone: $package $test: FAILED"
+      broke=1
+    fi
+    tee -a "$log" < "$out"
+  done <<< "$(alone_rows)"
+}
+
+programs() { # programs <cargo test words...>: the test programs that these words build
+  local built
+  built=$(cargo test --locked "$@" --no-run --message-format=json) || stop "suite $part: does not build: $*"
+  printf '%s\n' "$built" | grep '"profile":{[^}]*"test":true' | sed -n 's/.*"executable":"\([^"]*\)".*/\1/p'
+}
+
+# virtax's own check runs these with sudo, one row per place; the same rows here.
+root_rows() { # root_rows <package>
+  local package=$1 worker
+  case $package in
+    virtax-network) as_root "$(programs --package "$package")" ;;
+    virtax-worker) as_root "$(programs --package "$package" --bin virtax-worker)" as_root ;;
+    virtax-fabric) as_root "$(programs --package "$package" --lib)" as_root ;;
+    virtax-init)
+      as_root "$(programs --package "$package" --test tunnel)" as_root
+      as_root "$(programs --package "$package" --lib)" as_root
+      ;;
+    virtax-install)
+      worker=$(cargo build --locked --package virtax-worker --bin virtax-worker --message-format=json |
+        sed -n 's/.*"executable":"\([^"]*\)".*/\1/p')
+      [ -n "$worker" ] || stop "suite $part: no worker program was built"
+      as_root "$(programs --package "$package" --bin virtax-install)" as_root "VIRTAX_WORKER=$worker"
+      ;;
+    *) stop "suite $part: $package has tests for root and suite.sh has no row for it" ;;
+  esac
+}
+
+as_root() { # as_root <programs, one a line> [filter] [NAME=value...]
+  local found=$1 filter=${2:-} program
+  shift
+  if [ $# -gt 0 ]; then shift; fi
+  [ -n "$found" ] || stop "suite $part: no test program for a root row"
+  local sudo
+  read -r -a sudo <<< "${AYW_SUDO:-sudo -n}"
+  while read -r program; do
+    # sudo drops the variables of this run, so the file of skipped tests is named again.
+    ran "${sudo[@]}" env "VIRTAX_CHECK_SKIPPED=$skipped" "$@" "$program" --ignored ${filter:+"$filter"}
+  done <<< "$found"
+}
+
+kvm_rows() { # kvm_rows <package>
+  local package=$1 wanted names
+  [ -r /dev/kvm ] && [ -w /dev/kvm ] || stop "suite $part: /dev/kvm cannot be used here"
+  wanted=$(awk -F '\t' -v p="$package" '$1 == p && $4 == "kvm" { print $3 }' "$list")
+  names=$(cargo test --locked --package "$package" --lib -- --list --ignored 2> /dev/null |
+    sed -n 's/: test$//p' | awk -v wanted="$wanted" 'BEGIN { split(wanted, w, "\n"); for (i in w) is[w[i]] = 1 }
+      { n = split($0, parts, "::"); if (parts[n] in is) print }')
+  [ -n "$names" ] || stop "suite $part: no test of $package for /dev/kvm was found"
+  # shellcheck disable=SC2086 # one word a test
+  ran cargo test --locked --no-fail-fast --package "$package" --lib -- --ignored --exact $names
+}
+
+# Each listed test that this run was to run with root or /dev/kvm says ok.
+seen_ok() { # seen_ok <package> <root|kvm>
+  local name missing=0
+  while read -r name; do
+    grep -qE "^test (.*::)?$name( - should panic)? \.\.\. ok$" "$log" || { echo "did not run: $name"; missing=1; }
+  done < <(awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $4 == w { print $3 }' "$list")
+  [ "$missing" = 0 ] || stop "suite $part: listed tests of $1 did not run"
+}
+
+listed() { # listed <package> <where>: how many ignored tests of it the list puts there
+  awk -F '\t' -v p="$1" -v w="$2" '$1 == p && $4 == w' "$list" | wc -l
+}
+
+counted() { # counted: tests that the log holds so far, those that passed, failed and are ignored
+  sed -n 's/^test result: [a-zA-Z]*\. \([0-9]*\) passed; \([0-9]*\) failed; \([0-9]*\) ignored.*/\1 \2 \3/p' "$log" |
+    awk '{ n += $1 + $2 + $3 } END { print n + 0 }'
+}
+
+# A crate without any test is named in virtax-no-tests.txt, and only such a crate is.
+has_its_tests() { # has_its_tests <package> <what ran> <count before>
+  local found=$(($(counted) - $3))
+  if grep -qxF "$1" "$no_tests"; then
+    [ "$found" = 0 ] || stop "suite $part: $1 is in virtax-no-tests.txt but has tests"
+  elif [ "$found" = 0 ] && [[ $2 == all || $2 == lib* || $2 == bins1 ]]; then
+    stop "suite $part: $1 has no test, and virtax-no-tests.txt does not name it"
+  fi
+}
+
+not_run=0 tests=0 out_named=0 skip=()
+for line in "${selected[@]}"; do
+  read -r name what <<< "$line"
+  before=$(counted) broke=0 skip=()
+  while IFS=$'\t' read -r package _ test rate _; do
+    [ "$package" = "$name" ] || continue
+    skip+=(--skip "$test")
+    out_named=$((out_named + 1))
+    echo "suite $part: LEFT OUT by name, not run here: $name $test (failed $rate)"
+  done <<< "$(left_rows)"
+  while IFS=$'\t' read -r package _ test; do
+    if [ "$package" = "$name" ]; then skip+=(--skip "$test"); fi
+  done <<< "$(alone_rows)"
+  # virtax-vmm's test of the requests kept in flight tells two memory regions apart by their inode
+  # numbers (worker/vmm/src/vm/virtio/vhost_user.rs, set_region). ext4 gives a freed number out again at
+  # once, tmpfs does not: on ext4 the test fails every time, so this crate's temporary files are in memory.
+  if [ "$name" = virtax-vmm ]; then
+    [ "$(findmnt -T /dev/shm -no FSTYPE)" = tmpfs ] || stop "suite $part: /dev/shm is not tmpfs, and virtax-vmm's tests need one"
+    memory_tmp=$(mktemp -d /dev/shm/ayw-suite.XXXXXX)
+    export TMPDIR=$memory_tmp
+  else
+    export TMPDIR=$first_tmp
+  fi
+  case $what in
+    all)
+      # A test may load a shared library that cargo test does not make, so such a crate is built first, as
+      # virtax's own check does. Only such a crate: the build takes minutes.
+      if loaded_by_tests "$name"; then ran cargo build --locked --package "$name"; fi
+      ran cargo test --locked --no-fail-fast --package "$name" -- "${skip[@]}"
+      ;;
+    lib*)
+      run_half "$name" "${what#lib}" --lib
+      # The examples in the cluster's documentation run here, storage's with its other programs.
+      if [ "$what" = lib1 ] && [ "$name" = virtax-cluster ]; then ran cargo test --locked --no-fail-fast --package "$name" --doc; fi
+      ;;
+    quarter*)
+      found=$(programs_of "$name")
+      run_programs "$name" "$(every "${what#quarter}" 4 "$(grep -vxF -- "--example $long" <<< "$found" || true)")"
+      ;;
+    engine*)
+      found=$(programs_of "$name")
+      if grep -qxF -- "--test $large" <<< "$found"; then
+        run_half "$name" "${what#engine}" --test "$large"
+      else
+        echo "suite $part: $name has no test program called $large"
+      fi
+      ;;
+    bins*)
+      found=$(programs_of "$name")
+      while read -r -a words; do
+        MAY_BE_EMPTY=1 CUT=3 run_half "$name" "${what#bins}" "${words[@]}"
+      done <<< "$found"
+      ;;
+    order)
+      found=$(programs_of "$name")
+      run_programs "$name" "$(grep -xF -- "--example $long" <<< "$found" || true)"
+      ;;
+    root | alone) ;;
+    others)
+      found=$(programs_of "$name")
+      run_programs "$name" "$(grep -vxF -- "--test $large" <<< "$found" || true)"
+      ran cargo test --locked --no-fail-fast --package "$name" --doc
+      ;;
+  esac
+  # One part of a cut crate runs its tests that run alone.
+  # The worker's take minutes each, so they have a part.
+  if [[ $what == all || $what == lib1 || $what == alone ]]; then run_alone "$name"; fi
+  if [ "$broke" = 1 ]; then
+    failed+=("$name")
+    continue
+  fi
+  has_its_tests "$name" "$what" "$before"
+  # What the usual run of this part holds, run or ignored: over all parts the sum is every test there is.
+  echo "suite $part: $(($(counted) - before)) tests of $name in this part"
+  tests=$((tests + $(counted) - before))
+  root=$(listed "$name" root)
+  kvm=$(listed "$name" kvm)
+  # A crate that runs in halves has no place for rows with root or /dev/kvm: say so, do not drop them.
+  if [ "$what" != all ] && [ "$what" != root ]; then
+    # Only the worker has a part for its tests with root; another cut crate with such a test would lose it.
+    [ "$root$kvm" = 00 ] || [ "$name" = virtax-worker ] ||
+      stop "suite $part: $name has tests for root or /dev/kvm and runs in parts"
+    case $what in lib1 | bins1) not_run=$((not_run + $(listed "$name" 'not run'))) ;; esac
+    continue
+  fi
+  if [ "$what" = all ]; then not_run=$((not_run + $(listed "$name" 'not run'))); fi
+  if [ "${AYW_ROOT_TESTS:-}" != 1 ]; then
+    not_run=$((not_run + root + kvm))
+    continue
+  fi
+  if [ "$root" -gt 0 ]; then
+    root_rows "$name"
+    if [ "$broke" = 0 ]; then seen_ok "$name" root; fi
+  fi
+  if [ "$kvm" -gt 0 ]; then
+    kvm_rows "$name"
+    seen_ok "$name" kvm
+  fi
+  if [ "$broke" = 1 ]; then failed+=("$name"); fi
+done
+echo "suite $part: $out_named tests left out by name (tests/ci/left-out.txt)"
+[ ${#failed[@]} = 0 ] || stop "suite $part: tests failed in ${failed[*]}"
+
+passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
+# A test that skipped itself said ok and checked nothing: it is named here, and it is a failure unless
+# virtax-skips.txt allows it (a line: the test, a tab, why).
+self=0 bad=0
+while read -r word name why; do
+  [ "$word" = SKIPPED ] || continue
+  self=$((self + 1))
+  name=${name%:}
+  echo "SKIPPED $name: $why"
+  awk -F '\t' -v t="$name" '$1 == t && $2 != "" { found = 1 } END { exit !found }' "$skips" || bad=$((bad + 1))
+done < "$skipped"
+[ "$bad" = 0 ] || stop "suite $part: $bad tests skipped themselves and virtax-skips.txt does not allow it"
+echo "suite $part: ${#selected[@]} changed crates of virtax, $tests tests in this part, $((passed - self)) passed, $self skipped themselves, $not_run listed ignored tests not run here"
