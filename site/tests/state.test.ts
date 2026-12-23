@@ -122,3 +122,14 @@ test('before the press nothing has fallen, also when answers came after the cras
     expect(waits.servers.map((server) => server.state), `${earlier} ms`).toEqual(['running', 'running', 'running'])
   }
 })
+
+test('machines that run again stand on a second Linux, also when the run does not say when it woke', () => {
+  const silent = (of: Run): Run => ({ ...of, events: of.events.filter((e) => e.step !== 'second_linux') })
+  const t = at(run, 'machine_runs', 2)
+  expect(stateAt(silent(run), t - 1, Infinity).servers[1]!.state).toBe('down')
+  expect(stateAt(silent(run), t, Infinity).servers[1]).toMatchObject({ state: 'second', up: stateAt(run, t, Infinity).servers[1]!.up, said: 'machine_runs' })
+  // The caller sees only that the machines run. With one server it is clear which one that is.
+  const one = fixture('sample-one').run
+  const outside = { ...one, events: one.events.map((e) => (e.step === 'machine_runs' ? { ...e, server: 0 } : e)) }
+  expect(stateAt(silent(outside), at(one, 'machine_runs'), Infinity).servers[0]!.state).toBe('second')
+})

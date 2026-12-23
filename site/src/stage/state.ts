@@ -102,8 +102,11 @@ export function stateAt(run: Run, t: number, ahead = 0): State {
     const moves = (step: Step, to: number, time: number, ease = rises): Move[] =>
       since(step).slice(0, 1).map((e) => ({ at: e.t_ms, to, ms: time, ease }))
     const full = since('full_server').length > 0
+    // Machines that run again run on a second Linux, so it woke by then, also when the run does not say when.
+    const runs = past.filter((e) => e.step === 'machine_runs' && (e.server === n || (e.server === 0 && run.servers === 1)) && panic && e.t_ms >= panic.t_ms)
+    const woke = [...since('second_linux'), ...runs].slice(0, 1)
     return {
-      state: since('second_linux').length > 0 ? 'second' : panic ? 'down' : 'running',
+      state: woke.length > 0 ? 'second' : panic ? 'down' : 'running',
       full,
       protected: since('protected').length > 0 && own.length > 0,
       said: own.at(-1)?.step ?? 'start',
@@ -111,7 +114,7 @@ export function stateAt(run: Run, t: number, ahead = 0): State {
       panic: panic?.text.replace(/^\[\s*[\d.]+\]\s*/, '') ?? '',
       fall: value(moves('panic', 1, ms('fall'), falls), t, ahead, 0),
       hit: panic !== undefined && t + ahead >= panic.t_ms + HIT_MS,
-      up: value([...moves('second_linux', SMALL, ms('rise')), ...moves('full_server', 1, ms('rise'))], t, ahead, ASLEEP),
+      up: value([...woke.map((e) => ({ at: e.t_ms, to: SMALL, ms: ms('rise'), ease: rises })), ...moves('full_server', 1, ms('rise'))], t, ahead, ASLEEP),
       gone: value(moves('full_server', 1, ms('ground'), evenly), t, ahead, 0),
       next: value(moves('protected', 1, ms('rise')), t, ahead, 0),
     }
