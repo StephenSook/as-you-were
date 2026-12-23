@@ -29,18 +29,27 @@ ten() { # ten <package> <target words> <test name>
   echo "TIMED $1 $3: passed $n of 10, $(($(date +%s) - t)) s in all"
 }
 case $1 in
-  storage)
-    cargo test --locked -p virtax-storage --test engine --test server --no-run
-    ten virtax-storage '--test engine' a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
-    ;;
-  control)
-    cargo test --locked -p virtax-control --test usage_reports --no-run
-    ten virtax-control '--test usage_reports' a_cluster_whose_receiver_refuses_works_as_always
-    ;;
-  worker)
+  raise)
     cargo test --locked -p virtax-worker --bin virtax-worker --no-run
-    for t in work::tests::last::a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window; do
-      ten virtax-worker '--bin virtax-worker' "$t"
+    ten virtax-worker '--bin virtax-worker' work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes
+    ;;
+  node)
+    t=endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds_nothing_up_and_comes_up_when_it_appears
+    program=$(cargo test --locked -p virtax-install --no-run --message-format=json |
+      python3 -c 'import json,sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("executable") and m.get("profile", {}).get("test"): print(m["executable"])' |
+      while read -r p; do if "$p" --list 2> /dev/null | grep -q "^$t:"; then echo "$p"; fi; done)
+    echo "program: $program"
+    for how in alone beside; do
+      n=0
+      for i in $(seq 1 10); do
+        if [ $how = alone ]; then sudo -n "$program" --exact "$t" > out.log 2>&1; else sudo -n "$program" as_root_ > out.log 2>&1; fi
+        if grep -q "test $t ... ok" out.log; then n=$((n + 1)); r=ok; else r=FAILED; grep -m3 -A3 panicked out.log | cut -c1-200; fi
+        echo "  $how run $i: $r"
+      done
+      echo "TIMED virtax-install $t $how: passed $n of 10"
     done
     ;;
 esac
