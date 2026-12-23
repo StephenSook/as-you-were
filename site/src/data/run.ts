@@ -35,6 +35,15 @@ export type Run = {
   sample: boolean
 }
 
+// A run that had to fail, and failed: the same crash without the part that is tested. It is never shown as a run.
+export type Control = Omit<Run, 'pause_ms'> & {
+  role: 'control'
+  verdict: 'FAIL'
+  // From the last answer before the crash to the next one, or to the end of the recording. `back` is that next count.
+  silence: { from: number; to: number; ms: number; back: number | null }
+}
+export type Controls = Record<string, Control>
+
 // One measured fact, as results/facts.json holds it. A control is a run that must fail to mean anything.
 export type Fact = {
   value: number
@@ -49,6 +58,12 @@ export type Fact = {
   sample?: boolean
 }
 export type Facts = Record<string, Fact>
+
+// Each caller asks at its own pace. A longer time than this between two answers is a silence.
+export function silenceOver(samples: Run['samples']): number {
+  const gaps = samples.slice(1).map(([t], i) => t - samples[i]![0]).sort((a, b) => a - b)
+  return Math.max(150, 2.5 * (gaps[Math.floor(gaps.length / 2)] ?? 0))
+}
 
 export async function loadRun(id: string): Promise<Run> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)

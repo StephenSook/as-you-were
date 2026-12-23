@@ -1,0 +1,6 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "python": "FAIL",
+  "go": "FAIL"
+}

@@ -1,0 +1,1 @@
+{"sample":true,"t_ms":3003,"server":1,"step":"panic","count":null,"text":"Kernel panic - not syncing: sysrq triggered crash","file":"console-1.log","line":2,"kind":"planted crash"}

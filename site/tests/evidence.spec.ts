@@ -1,7 +1,7 @@
 // The evidence page: flat, calm, and every number on it is a link to the line of the raw file that holds it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Fact, Facts } from '../src/data/run.ts'
+import type { Controls, Fact, Facts } from '../src/data/run.ts'
 import { factRow } from '../src/evidence/table.ts'
 import { dist, expect, shown, test } from './serve.ts'
 
@@ -18,7 +18,7 @@ test('each number cell is a link to its line of a raw file, and that line holds 
   for (const href of hrefs) expect(href).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\/.+#L\d+$/)
 
   // The rows of the chart: each one is a line of count.csv.
-  const rows = await page.locator('table.rows tbody tr').evaluateAll((all) =>
+  const rows = await page.locator('figure:has([data-run]) table.rows tbody tr').evaluateAll((all) =>
     all.map((tr) => [...tr.querySelectorAll('td.num')].map((td) => [td.textContent ?? '', td.querySelector('a')!.getAttribute('href')!])),
   )
   expect(rows.length).toBeGreaterThan(20)
@@ -47,7 +47,7 @@ test('the chart says what it shows, and its range comes from the data by the rul
   const counts = inside.map(([, count]) => count)
 
   await page.goto('/evidence/')
-  const chart = page.locator('svg.chart')
+  const chart = page.locator('svg.chart[data-run]')
   await expect(chart).toHaveAttribute('data-run', data.id)
   await expect(chart).toHaveAttribute('data-y0', String(Math.min(...counts)))
   await expect(chart).toHaveAttribute('data-y1', String(Math.max(...counts)))
@@ -57,9 +57,43 @@ test('the chart says what it shows, and its range comes from the data by the rul
   const desc = (await chart.locator('desc').textContent())!
   expect(desc).toContain(`${shown(data.pause_ms)} ms`)
   await expect(chart.locator('.panic')).toHaveCount(panics.length)
-  await expect(page.locator('table.rows tbody tr')).toHaveCount(inside.length)
+  await expect(page.locator('figure:has([data-run]) table.rows tbody tr')).toHaveCount(inside.length)
   // The line is not drawn through the silence: it has one piece before the pause and one after.
   expect(((await chart.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(2)
+})
+
+test('the control has its own chart, which says that it is one, and its line ends at the crash', async ({ page, run }) => {
+  const controls = JSON.parse(readFileSync(join(dist, 'data', 'controls.json'), 'utf8')) as Controls
+  const control = controls[facts()['control-plain']!.run]!
+  expect(control.role).toBe('control')
+  await page.goto('/evidence/')
+  // One run and one control, and neither has the mark of the other.
+  await expect(page.locator('svg.chart[data-run]')).toHaveCount(1)
+  await expect(page.locator('svg.chart[data-control]')).toHaveCount(1)
+  await expect(page.locator(`[data-run="${control.id}"]`)).toHaveCount(0)
+  const figure = page.locator('figure:has([data-control])')
+  await expect(figure.locator('svg')).toHaveAttribute('data-control', control.id)
+  await expect(figure.locator('figcaption')).toContainText('Control')
+  await expect(figure.locator('figcaption')).toContainText('It must fail, and it failed.')
+  await expect(figure.locator('.silence')).toHaveCount(1)
+  await expect(figure.locator('.note', { hasText: `no answer any more, for ${shown(control.silence.ms)} ms` })).toHaveCount(1)
+  expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
+  await expect(figure.locator('.value')).toHaveText([shown(control.samples.at(-1)![1])])
+
+  // Both charts have the same scale, in time and in count, so that they can be compared.
+  const span = async (of: string, axis: 't' | 'y') => {
+    const el = page.locator(`svg.chart[${of}]`)
+    return Number(await el.getAttribute(`data-${axis}1`)) - Number(await el.getAttribute(`data-${axis}0`))
+  }
+  for (const axis of ['t', 'y'] as const) expect(await span('data-control', axis), axis).toBe(await span('data-run', axis))
+  expect(run('sample').id).not.toBe(control.id)
+})
+
+test('no page opens a control as a run', async ({ page }) => {
+  const id = facts()['control-plain']!.run
+  await page.goto(`/?run=${id}`)
+  await expect(page.locator('[role="alert"]')).toContainText('could not be loaded')
+  await expect(page.locator('.stage')).toHaveAttribute('data-run', 'sample')
 })
 
 test('a control says "fails, as it must" exactly when the facts say that it failed', async ({ page }) => {

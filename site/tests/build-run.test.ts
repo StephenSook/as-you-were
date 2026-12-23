@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import type { Run } from '../src/data/run.ts'
+import type { Control, Run } from '../src/data/run.ts'
 import { makeSamples, sums } from './rounds/make-sample.ts'
 
 const site = join(import.meta.dirname, '..')
@@ -23,9 +23,9 @@ function bytes(dir: string): Record<string, string> {
 }
 
 // A copy of the sample that claims to be a run. It lives in a temporary folder only.
-function asRun(results: string, id: string, change?: (dir: string) => void, keepSums = false): string {
+function asRun(results: string, id: string, change?: (dir: string) => void, keepSums = false, of = sample): string {
   const dir = join(results, id)
-  cpSync(sample, dir, { recursive: true })
+  cpSync(of, dir, { recursive: true })
   const meta = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'))
   writeFileSync(join(dir, 'meta.json'), JSON.stringify({ ...meta, sample: false, run_id: id }))
   writeFileSync(join(dir, 'SHA256SUMS'), sums(dir))
@@ -33,6 +33,10 @@ function asRun(results: string, id: string, change?: (dir: string) => void, keep
   if (!keepSums && readdirSync(dir).length > 0) writeFileSync(join(dir, 'SHA256SUMS'), sums(dir))
   return dir
 }
+
+// The same for the control.
+const asControl = (results: string, id: string, change?: (dir: string) => void) =>
+  asRun(results, id, change, false, join(site, 'tests', 'rounds', 'sample-plain'))
 
 // The facts that belong to such a copy.
 function factsFor(results: string, ids: string[], change: (text: string) => string = (t) => t): void {
@@ -63,7 +67,7 @@ test('a run folder becomes one run on one clock', () => {
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['facts.json', 'sample-one.json', 'sample.json'])
+  expect(readdirSync(out).sort()).toEqual(['controls.json', 'facts.json', 'sample-one.json', 'sample.json'])
 
   const run = JSON.parse(readFileSync(join(out, 'sample.json'), 'utf8')) as Run
   expect(run).toMatchObject({ id: 'sample', servers: 3, real: false, virtax: true, clock: 'caller', sample: true })
@@ -99,7 +103,8 @@ test('a folder that is not a checked run is refused and nothing is written', () 
   expect(good.stderr).toBe('')
   expect(good.status).toBe(0)
   const before = bytes(out)
-  expect(Object.keys(before)).toEqual(['facts.json', 'run-A-good.json'])
+  expect(Object.keys(before)).toEqual(['controls.json', 'facts.json', 'run-A-good.json'])
+  expect(JSON.parse(readFileSync(join(out, 'controls.json'), 'utf8'))).toEqual({})
   expect((JSON.parse(readFileSync(join(out, 'run-A-good.json'), 'utf8')) as Run).sample).toBe(false)
 
   const faults: [string, RegExp, (dir: string) => void, boolean?][] = [
@@ -148,6 +153,106 @@ test('a folder that is not a checked run is refused and nothing is written', () 
     expect(bytes(out), name).toEqual(before)
   }
   console.log(`facts refusals checked: ${wrong.length}`)
+})
+
+test('a run is held to its own pace, and to a panic that was asked for shortly before the silence', () => {
+  const results = mkdtempSync(join(tmpdir(), 'results-'))
+  const out = mkdtempSync(join(tmpdir(), 'data-'))
+  const first = (ms: number) => (dir: string) => edit(dir, 'events.jsonl', (t) => t.replace('"t_ms":4003', `"t_ms":${ms}`).replace('"t_ms":4011', `"t_ms":${ms}`).replace('"t_ms":4019', `"t_ms":${ms}`))
+  // A caller that asks every 200 ms has a row without an answer after each answer.
+  const slow = (dir: string) => edit(dir, 'count.csv', (t) => t.replace(/^(\d+)100,\d+$|^(\d*[13579])00,\d+$/gm, (row) => `${row.split(',')[0]},`))
+  const cases: [string, RegExp | null, (dir: string) => void][] = [
+    ['a panic asked for 500 ms before the last answer', null, first(3500)],
+    ['a panic asked for 1,100 ms before the last answer', /without a crash/, first(2900)],
+    ['an answer every 200 ms', null, slow],
+  ]
+  for (const [name, refusal, change] of cases) {
+    rmSync(join(results, 'run-A'), { recursive: true, force: true })
+    asRun(results, 'run-A', change)
+    factsFor(results, ['run-A'])
+    const made = build('--results', results, '--out', out)
+    if (refusal) expect(made.stderr, name).toMatch(refusal)
+    else expect(made.stderr, name).toBe('')
+    expect(made.status, name).toBe(refusal ? 1 : 0)
+    if (!refusal) expect((JSON.parse(readFileSync(join(out, 'run-A.json'), 'utf8')) as Run).pause_ms, name).toBe(1200)
+  }
+})
+
+test('a control that failed is kept with its verdict and its role, apart from the runs', () => {
+  const results = mkdtempSync(join(tmpdir(), 'results-'))
+  const out = mkdtempSync(join(tmpdir(), 'data-'))
+  const facts = (change: (text: string) => string = (t) => t) =>
+    factsFor(results, ['run-A-good', 'run-plain'], (t) => change(t.replace(/("run-plain":\{)"value":3/, '$1"must_fail":true,"value":0')))
+
+  asRun(results, 'run-A-good')
+  asControl(results, 'run-plain')
+  facts()
+  const good = build('--results', results, '--out', out)
+  expect(good.stderr).toBe('')
+  expect(good.status).toBe(0)
+  // No file of its own: a page takes each file of a run for a run.
+  expect(readdirSync(out).sort()).toEqual(['controls.json', 'facts.json', 'run-A-good.json'])
+  const controls = JSON.parse(readFileSync(join(out, 'controls.json'), 'utf8')) as Record<string, Control>
+  expect(Object.keys(controls)).toEqual(['run-plain'])
+  const control = controls['run-plain']!
+  expect(control).toMatchObject({ id: 'run-plain', role: 'control', verdict: 'FAIL', virtax: true, sample: false })
+  expect(control).not.toHaveProperty('pause_ms')
+  // The last answer before the silence, and the end of the recording: the rows of the raw file say both.
+  const csv = readFileSync(join(results, 'run-plain', 'count.csv'), 'utf8').trim().split('\n')
+  const [lastTime, lastCount] = csv.filter((row) => /^\d+,\d+$/.test(row)).at(-1)!.split(',').map(Number)
+  expect(control.samples.at(-1)).toEqual([lastTime, lastCount])
+  expect(control.silence).toEqual({ from: lastTime, to: Number(csv.at(-1)!.split(',')[0]), ms: Number(csv.at(-1)!.split(',')[0]) - lastTime!, back: null })
+  const before = bytes(out)
+
+  const pass = (name: string) => (dir: string) => edit(dir, 'verdict.json', (t) => t.replace(`"${name}": "FAIL"`, `"${name}": "PASS"`))
+  const answer = (row: string) => (dir: string) => edit(dir, 'count.csv', (t) => t.replace(new RegExp(`^${row.split(',')[0]},$`, 'm'), row))
+  const faults: [string, RegExp, (dir: string) => void][] = [
+    ['a control that one checker passes', /control.*python/, pass('python')],
+    ['a control that the other checker passes', /control.*go/, pass('go')],
+    ['a control that was seen to pass', /control.*observed/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"observed":"FAIL"', '"observed":"PASS"'))],
+    ['a failed run that was not meant to fail', /verdict of the python checker is not PASS/, (dir) => edit(dir, 'meta.json', (t) => t.replace(',"expected":"FAIL"', ''))],
+    ['a run that says something else about what it expects', /expected/, (dir) => edit(dir, 'meta.json', (t) => t.replace('"expected":"FAIL"', '"expected":"MAYBE"'))],
+    ['a control whose count goes on after the crash', /goes on/, answer(`4500,${lastCount! + 1}`)],
+    ['a control without a silence', /no silence/, (dir) => edit(dir, 'count.csv', (t) => t.replace(/^\d+,\n/gm, ''))],
+    ['a control whose commit git does not know', /commit/, (dir) => edit(dir, 'meta.json', (t) => t.replace(/"commit":"[0-9a-f]{40}"/, `"commit":"${'0123456789'.repeat(4)}"`))],
+  ]
+  for (const [name, reason, change] of faults) {
+    rmSync(join(results, 'run-plain'), { recursive: true, force: true })
+    asControl(results, 'run-plain', change)
+    const bad = build('--results', results, '--out', out)
+    expect(bad.status, name).toBe(1)
+    expect(bad.stderr, name).toMatch(reason)
+    expect(bad.stderr, name).toContain('run-plain')
+    expect(bytes(out), name).toEqual(before)
+  }
+
+  // A machine that starts again counts from its beginning. That is a failed control too.
+  rmSync(join(results, 'run-plain'), { recursive: true, force: true })
+  asControl(results, 'run-plain', (dir) => {
+    answer('8900,1')(dir)
+    answer('9000,3')(dir)
+  })
+  expect(build('--results', results, '--out', out).status).toBe(0)
+  const again = (JSON.parse(readFileSync(join(out, 'controls.json'), 'utf8')) as Record<string, Control>)['run-plain']!
+  expect(again.silence).toEqual({ from: lastTime, to: 8900, ms: 8900 - lastTime!, back: 1 })
+
+  // The facts may not mix the two.
+  const mixed: [string, RegExp, (text: string) => string][] = [
+    ['a fact of ours that names the control', /control/, (t) => t.replace('"run":"run-A-good"', '"run":"run-plain"')],
+    ['a control that names a run of ours', /not among the controls/, (t) => t.replace('"run":"run-plain"', '"run":"run-A-good"')],
+  ]
+  for (const [name, reason, change] of mixed) {
+    facts(change)
+    const bad = build('--results', results, '--out', out)
+    expect(bad.status, name).toBe(1)
+    expect(bad.stderr, name).toMatch(reason)
+  }
+
+  // Controls alone are not a run.
+  rmSync(join(results, 'run-A-good'), { recursive: true })
+  const alone = build('--results', results, '--out', out)
+  expect(alone.status).toBe(1)
+  expect(alone.stderr).toMatch(/no run/)
 })
 
 test('without a run nothing is built, and a sample is never taken for one', () => {

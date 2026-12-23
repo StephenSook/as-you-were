@@ -6,11 +6,13 @@ import { pathToFileURL } from 'node:url'
 
 const note = 'sample, not a run: made by make-sample.ts'
 
-type Shape = { id: string; servers: number; virtax: boolean; first: number; panic: number; pause: number; end: number }
+// A control has no pause: after the crash no answer comes any more.
+type Shape = { id: string; servers: number; virtax: boolean; first: number; panic: number; pause: number; end: number; control?: true }
 
 const shapes: Shape[] = [
   { id: 'sample', servers: 3, virtax: true, first: 1200, panic: 4000, pause: 1200, end: 10000 },
   { id: 'sample-one', servers: 1, virtax: false, first: 500, panic: 3000, pause: 1100, end: 8000 },
+  { id: 'sample-plain', servers: 1, virtax: true, first: 300, panic: 3000, pause: Infinity, end: 9000, control: true },
 ]
 
 export function sums(dir: string): string {
@@ -37,9 +39,11 @@ function write(root: string, s: Shape): void {
     real: false,
     virtax: s.virtax,
     clock: 'caller',
+    ...(s.control ? { expected: 'FAIL', observed: 'FAIL' } : {}),
   }))
-  put('cases.json', json({ sample: true, note, cases: [{ name: 'crash every server at once', expected: 'the machine goes on' }] }))
-  put('verdict.json', json({ sample: true, note, python: 'PASS', go: 'PASS' }))
+  put('cases.json', json({ sample: true, note, cases: [{ name: 'crash every server at once', expected: s.control ? 'the machine is gone' : 'the machine goes on' }] }))
+  const verdict = s.control ? 'FAIL' : 'PASS'
+  put('verdict.json', json({ sample: true, note, python: verdict, go: verdict }))
   put('guest.jsonl', jsonl([{ sample: true, note, boot_id: 'sample-boot-id', when: 'before' }, { sample: true, note, boot_id: 'sample-boot-id', when: 'after' }]))
 
   // One reply every 100 ms, none during the pause. The step sizes are fixed so that the folder never changes.
@@ -62,7 +66,7 @@ function write(root: string, s: Shape): void {
   }
   put('count.csv', csv.join('\n') + '\n')
   put('caller.jsonl', jsonl(replies))
-  const after = replies.find((r) => r.t_ms === s.panic + s.pause)!.count
+  const after = replies.find((r) => r.t_ms === s.panic + s.pause)?.count ?? null
 
   const events: unknown[] = []
   for (let n = 1; n <= s.servers; n++) {
@@ -75,7 +79,7 @@ function write(root: string, s: Shape): void {
       ['protected', s.panic + 3900 + late * 7, null, 'next second kernel loaded', 'recorded'],
     ] as const
     const lines = ['sample: [  412.004117] sysrq: Trigger a crash']
-    for (const [step, t_ms, c, text, kind] of steps) {
+    for (const [step, t_ms, c, text, kind] of s.control ? steps.slice(0, 1) : steps) {
       lines.push(`sample: [  ${(t_ms / 1000 + 408).toFixed(6)}] ${text}`)
       events.push({ sample: true, t_ms, server: n, step, count: c, text, file: `console-${n}.log`, line: lines.length, kind })
     }
@@ -89,14 +93,14 @@ function write(root: string, s: Shape): void {
 function facts(): string {
   const commit = '0636515b3e3cdd315459a1f82685ebc284210f11'
   const entry = (run: Shape, more: object) => ({ sample: true, note, unit: 'rounds', n: 3, commit, run: run.id, ...more })
-  const [three, one] = shapes as [Shape, Shape]
-  const control = { value: 0, worst: null, must_fail: true, source_line: `site/tests/rounds/${three.id}/cases.json:7` }
+  const [three, one, plain] = shapes as [Shape, Shape, Shape]
+  const control = { value: 0, worst: null, must_fail: true, source_line: `site/tests/rounds/${plain.id}/verdict.json:4` }
   return JSON.stringify({
     'run-a': entry(one, { value: 3, worst: one.pause, source_line: `site/tests/rounds/${one.id}/verdict.json:4` }),
     'run-b': entry(three, { value: 3, worst: three.pause, source_line: `site/tests/rounds/${three.id}/verdict.json:4` }),
-    'control-plain': entry(three, control),
-    'control-no-kept-disk': entry(three, control),
-    'control-no-capture': entry(three, control),
+    'control-plain': entry(plain, control),
+    'control-no-kept-disk': entry(plain, control),
+    'control-no-capture': entry(plain, control),
   }, null, 2) + '\n'
 }
 

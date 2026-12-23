@@ -4,15 +4,15 @@ import '../styles/evidence.css'
 import { plot } from './chart.ts'
 
 // The reading under the pointer: the answer nearest in time, or the silence.
-const chart = document.querySelector<SVGSVGElement>('svg.chart')
-const readout = document.querySelector<HTMLElement>('.readout')
-const probe = chart?.querySelector<SVGGElement>('.probe')
-const rows = [...document.querySelectorAll('table.rows tbody tr')].map((tr) => {
-  const [time, count] = [...tr.querySelectorAll('td')].map((td) => td.textContent ?? '')
-  return { t: Number(time!.replaceAll(',', '')), n: Number(count!.replaceAll(',', '')), time: time!, count: count! }
-})
-
-if (chart && readout && probe && rows.length > 1) {
+for (const figure of document.querySelectorAll<HTMLElement>('.round')) {
+  const chart = figure.querySelector<SVGSVGElement>('svg.chart')!
+  const readout = figure.querySelector<HTMLElement>('.readout')!
+  const probe = chart.querySelector<SVGGElement>('.probe')!
+  const rows = [...figure.querySelectorAll('table.rows tbody tr')].map((tr) => {
+    const [time, count] = [...tr.querySelectorAll('td')].map((td) => td.textContent ?? '')
+    return { t: Number(time!.replaceAll(',', '')), n: Number(count!.replaceAll(',', '')), time: time!, count: count! }
+  })
+  const silence = Number(chart.dataset.silence)
   const from = Number(chart.dataset.t0)
   const to = Number(chart.dataset.t1)
   const [low, high] = [Number(chart.dataset.y0), Number(chart.dataset.y1)]
@@ -25,8 +25,8 @@ if (chart && readout && probe && rows.length > 1) {
     const t = from + ((px - plot.left) / (plot.right - plot.left)) * (to - from)
     const before = rows.findLast((row) => row.t <= t) ?? rows[0]!
     const after = rows.find((row) => row.t > t)
-    // Inside a hole of more than one step there was no answer.
-    const silent = after !== undefined && after.t - before.t > 150 && t > before.t
+    // The rows of a control end at its crash.
+    const silent = t > before.t && (after?.t ?? (chart.dataset.control ? Infinity : before.t)) - before.t > silence
     const x = plot.left + ((before.t - from) / (to - from)) * (plot.right - plot.left)
     const y = plot.bottom - ((before.n - low) / (high - low)) * (plot.bottom - plot.top)
     const mark = String(silent ? Math.min(Math.max(px, plot.left), plot.right) : x)

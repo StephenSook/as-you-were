@@ -1,0 +1,10 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "cases": [
+    {
+      "name": "crash every server at once",
+      "expected": "the machine is gone"
+    }
+  ]
+}

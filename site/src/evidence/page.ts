@@ -1,5 +1,5 @@
 // The evidence page as HTML text, written by the build.
-import type { Facts, Run } from '../data/run.ts'
+import type { Control, Facts, Run } from '../data/run.ts'
 import { chartHtml } from './chart.ts'
 import { factsHtml } from './table.ts'
 
@@ -29,6 +29,8 @@ export function plainHtml(markdown: string): string {
 
 export type Evidence = {
   run: Run
+  // The same crash on virtax without my part, when it is recorded.
+  control: Control | null
   facts: Facts
   repo: string
   // docs/LIMITS.md as it is in the repository.
@@ -58,6 +60,7 @@ ${factsHtml(e.facts, e.repo)}
 <section>
 <h2>One round</h2>
 ${chartHtml(e.run, e.repo)}
+${e.control ? chartHtml(e.control, e.repo, e.run) : ''}
 </section>
 
 <section>

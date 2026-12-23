@@ -16,12 +16,13 @@ function pages(dir: string, under = ''): string[] {
 
 // What a page may take its numbers from: the runs that it names, or every run when it names none,
 // then the facts file and the list of allowed numbers.
-function sources(runs: string[]) {
+function sources(runs: string[], controls = false) {
   const data = join(dist, 'data')
-  const all = readdirSync(data).filter((n) => n.endsWith('.json') && n !== 'facts.json')
+  const all = readdirSync(data).filter((n) => n.endsWith('.json') && n !== 'facts.json' && n !== 'controls.json')
   const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : all
   const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
   texts.push(readFileSync(join(data, 'facts.json'), 'utf8'))
+  if (controls) texts.push(readFileSync(join(data, 'controls.json'), 'utf8'))
   // The evidence page quotes the page of limits as it is in the repository.
   texts.push(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))
   expect(texts.length).toBeGreaterThan(0)
@@ -39,7 +40,8 @@ test('every number on every page comes from a run file, with and without scripts
     const texts: string[] = []
     const still = await plain.newPage()
     await still.goto(path)
-    const from = sources(await named(still))
+    // Only a page that shows a control may take its numbers.
+    const from = sources(await named(still), (await still.locator('[data-control]').count()) > 0)
     texts.push(await still.locator('body').innerText())
     await page.goto(path)
     texts.push(await page.locator('body').innerText())

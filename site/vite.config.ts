@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import type { Facts, Run } from './src/data/run.ts'
+import type { Controls, Facts, Run } from './src/data/run.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
 import { stageHtml } from './src/stage/render.ts'
@@ -23,7 +23,7 @@ function changedInVirtax(): string[] {
 function firstRun(): Run {
   const dir = join(site, 'public', 'data')
   const runs = (existsSync(dir) ? readdirSync(dir) : [])
-    .filter((name) => name.endsWith('.json') && name !== 'facts.json')
+    .filter((name) => name.endsWith('.json') && name !== 'facts.json' && name !== 'controls.json')
     .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as Run)
     .sort((a, b) => Number(a.sample) - Number(b.sample) || b.servers - a.servers || b.date_utc.localeCompare(a.date_utc))
   if (!runs[0]) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
@@ -37,11 +37,14 @@ function runPages(): Plugin {
     transformIndexHtml(html) {
       if (html.includes('<!--evidence-->')) {
         const run = firstRun()
+        const read = (name: string): unknown => JSON.parse(readFileSync(join(site, 'public', 'data', name), 'utf8'))
+        const facts = read('facts.json') as Facts
         return html
           .replace('<html lang="en">', run.sample ? '<html lang="en" data-sample>' : '<html lang="en">')
           .replace('<!--evidence-->', evidenceHtml({
             run,
-            facts: JSON.parse(readFileSync(join(site, 'public', 'data', 'facts.json'), 'utf8')) as Facts,
+            control: (read('controls.json') as Controls)[facts['control-plain']?.run ?? ''] ?? null,
+            facts,
             repo: repository,
             limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
             changed: changedInVirtax(),

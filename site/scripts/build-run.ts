@@ -5,10 +5,11 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { kinds, steps, type Fact, type Facts, type Kind, type Run, type RunEvent, type Step } from '../src/data/run.ts'
+import { kinds, silenceOver, steps, type Control, type Controls, type Fact, type Facts, type Kind, type Run, type RunEvent, type Step } from '../src/data/run.ts'
 
-// The caller writes one row every 100 ms. A longer hole is a silence.
-const SILENCE_MS = 150
+// The time of a planted panic is the time at which it was asked for. The kernel falls a little later, and until then answers
+// come: in the rounds that were recorded so far for up to 515 ms.
+const ASKED_MS = 1000
 
 export class Refused extends Error {}
 
@@ -82,15 +83,23 @@ function whole(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
 }
 
-export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Run {
-  const { meta, verdict } = raw
+// A control says in its own file that it must fail.
+function isControl({ meta }: Raw): boolean {
+  if (meta.expected !== undefined && meta.expected !== 'PASS' && meta.expected !== 'FAIL') {
+    throw new Refused(`meta.json says that "${String(meta.expected)}" is expected, not PASS or FAIL`)
+  }
+  return meta.expected === 'FAIL'
+}
+
+type Answered = Omit<Run, 'pause_ms'> & { panics: number[] }
+
+// What a run and a control have in common: they are whole, they are on the caller's clock, and each event names its source.
+function answered(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Answered {
+  const { meta } = raw
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(raw.id)) throw new Refused('the folder name cannot be a run id')
   if (meta.run_id !== raw.id) throw new Refused(`meta.json names run "${String(meta.run_id)}"`)
   if ((meta.sample === true) !== sample) {
     throw new Refused(sample ? 'it is not marked as a sample' : 'it is a sample, not a run')
-  }
-  for (const checker of ['python', 'go']) {
-    if (verdict[checker] !== 'PASS') throw new Refused(`the verdict of the ${checker} checker is not PASS`)
   }
   if (meta.clock !== 'caller') throw new Refused(`its clock is "${String(meta.clock)}", the page needs the caller's clock`)
   const { commit, date_utc, servers, real, virtax } = meta
@@ -120,25 +129,38 @@ export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) =
   if (events[0]?.step !== 'panic') throw new Refused('its first event is not a panic')
   const panics = events.filter((e) => e.step === 'panic').map((e) => e.t_ms)
 
-  const answered = raw.counts.filter((row): row is [number, number, number] => row[1] !== null)
-  const samples = answered.map(([t, count]): [number, number] => [t, count])
-  const sample_lines = answered.map(([, , line]) => line)
-  // A silence in the middle needs a panic and a comeback (below). One at either end has no comeback at all.
-  const [firstRow, lastRow, lastAnswer] = [raw.counts[0], raw.counts.at(-1), answered.at(-1)]
-  if (!firstRow || !lastRow || !lastAnswer) throw new Refused('count.csv holds no count')
+  const rows = raw.counts.filter((row): row is [number, number, number] => row[1] !== null)
+  const samples = rows.map(([t, count]): [number, number] => [t, count])
+  const sample_lines = rows.map(([, , line]) => line)
+  const firstRow = raw.counts[0]
+  if (!firstRow || samples.length === 0) throw new Refused('count.csv holds no count')
   if (firstRow[1] === null) throw new Refused(`the run starts in a silence: no count at ${firstRow[0]} ms`)
+  if (new Set(samples.map(([, count]) => count)).size < 2) throw new Refused('the count never changes')
+  raw.counts.forEach(([t], i) => {
+    if (i > 0 && t <= raw.counts[i - 1]![0]) throw new Refused(`count.csv goes back in time at ${t} ms`)
+  })
+  return { id: raw.id, commit, date_utc, servers, real, virtax, clock: 'caller', events, samples, sample_lines, sample, panics }
+}
+
+export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Run {
+  for (const checker of ['python', 'go']) {
+    if (raw.verdict[checker] !== 'PASS') throw new Refused(`the verdict of the ${checker} checker is not PASS`)
+  }
+  const { panics, ...run } = answered(raw, sample, knownCommit)
+  const { samples } = run
+  // A silence in the middle needs a panic and a comeback (below). One at the end has no comeback at all.
+  const [lastRow, lastAnswer] = [raw.counts.at(-1)!, samples.at(-1)!]
   if (lastRow[1] === null) {
     throw new Refused(`the run ends in a silence: no count after ${lastAnswer[0]} ms, for the last ${lastRow[0] - lastAnswer[0]} ms`)
   }
-  if (new Set(samples.map(([, count]) => count)).size < 2) throw new Refused('the count never changes')
+  const silence = silenceOver(samples)
   let pause_ms = 0
   for (let i = 1; i < samples.length; i++) {
     const [t0, c0] = samples[i - 1]!
     const [t1, c1] = samples[i]!
-    if (t1 <= t0) throw new Refused(`count.csv goes back in time at ${t1} ms`)
     if (c1 < c0) throw new Refused(`the count goes back at ${t1} ms`)
-    if (t1 - t0 <= SILENCE_MS) continue
-    if (!panics.some((t) => t >= t0 - SILENCE_MS && t <= t1)) {
+    if (t1 - t0 <= silence) continue
+    if (!panics.some((t) => t >= t0 - ASKED_MS && t <= t1)) {
       throw new Refused(`no count for ${t1 - t0} ms from ${t0} ms on, without a crash`)
     }
     if (c1 !== c0 + 1) throw new Refused(`after the pause the count goes on with ${c1}, not with ${c0 + 1}`)
@@ -146,7 +168,29 @@ export function toRun(raw: Raw, sample: boolean, knownCommit: (commit: string) =
   }
   if (pause_ms === 0) throw new Refused('the count has no pause, so nothing shows a crash')
 
-  return { id: raw.id, commit, date_utc, servers, real, virtax, clock: 'caller', pause_ms, events, samples, sample_lines, sample }
+  return { ...run, pause_ms }
+}
+
+// A control proves something only when it failed: both checkers say so, it was seen, and the count shows it.
+export function toControl(raw: Raw, sample: boolean, knownCommit: (commit: string) => boolean): Control {
+  for (const checker of ['python', 'go']) {
+    if (raw.verdict[checker] !== 'FAIL') throw new Refused(`it is a control and must fail, but the ${checker} checker says ${String(raw.verdict[checker])}`)
+  }
+  if (raw.meta.observed !== 'FAIL') throw new Refused(`it is a control and must fail, but meta.json says that ${String(raw.meta.observed)} was observed`)
+  const { panics, ...run } = answered(raw, sample, knownCommit)
+  const { samples } = run
+  const end = raw.counts.at(-1)![0]
+  // The silence that begins at a panic.
+  const at = samples.findIndex(([t], i) => {
+    const next = samples[i + 1]?.[0] ?? end
+    return next - t > silenceOver(samples) && panics.some((panic) => panic >= t - ASKED_MS && panic <= next)
+  })
+  if (at < 0) throw new Refused('it is a control and must fail, but there is no silence after its panic')
+  const [from, count] = samples[at]!
+  const next = samples[at + 1]
+  if (next && next[1] > count) throw new Refused(`it is a control and must fail, but its count goes on with ${next[1]} after the crash`)
+  const to = next?.[0] ?? end
+  return { ...run, role: 'control', verdict: 'FAIL', silence: { from, to, ms: to - from, back: next?.[1] ?? null } }
 }
 
 // The facts file: one entry for each run and control that the evidence page shows.
@@ -199,9 +243,12 @@ function main(args: string[]): number {
   }
 
   const runs: Run[] = []
+  const controls: Controls = {}
   for (const name of dirs) {
     try {
-      runs.push(toRun(readRaw(join(root, name)), sample, knownCommit))
+      const raw = readRaw(join(root, name))
+      if (isControl(raw)) controls[raw.id] = toControl(raw, sample, knownCommit)
+      else runs.push(toRun(raw, sample, knownCommit))
     } catch (fault) {
       if (!(fault instanceof Refused)) throw fault
       console.error(`refused ${name}: ${fault.message}`)
@@ -209,12 +256,20 @@ function main(args: string[]): number {
     }
   }
 
+  if (runs.length === 0) {
+    console.error(`refused: no run in ${root}, only controls`)
+    return 1
+  }
+
   const factsFile = sample ? join(root, 'sample-facts.json') : join(root, 'facts.json')
   let facts: Facts
   try {
     facts = readFacts(factsFile, sample, join(site, '..'), knownCommit)
     for (const [id, fact] of Object.entries(facts)) {
-      if (!runs.some((run) => run.id === fact.run)) throw new Refused(`${id} names the run ${fact.run}, which is not among the runs`)
+      if (fact.must_fail === true) {
+        if (!controls[fact.run]) throw new Refused(`${id} names the control ${fact.run}, which is not among the controls`)
+      } else if (controls[fact.run]) throw new Refused(`${id} names ${fact.run} as a run, but that is a control`)
+      else if (!runs.some((run) => run.id === fact.run)) throw new Refused(`${id} names the run ${fact.run}, which is not among the runs`)
     }
   } catch (fault) {
     if (!(fault instanceof Refused)) throw fault
@@ -226,11 +281,13 @@ function main(args: string[]): number {
   mkdirSync(out, { recursive: true })
   const written = new Map(runs.map((run) => [`${run.id}.json`, JSON.stringify(run) + '\n']))
   written.set('facts.json', JSON.stringify(facts) + '\n')
+  // The controls have one file together, so that no page can open one of them as a run.
+  written.set('controls.json', JSON.stringify(controls) + '\n')
   for (const [name, text] of written) writeFileSync(join(out, name), text)
   for (const old of readdirSync(out)) {
     if (old.endsWith('.json') && !written.has(old)) rmSync(join(out, old))
   }
-  console.log(`runs written: ${runs.length} (${runs.map((run) => run.id).join(', ')})${sample ? ', sample data' : ''}`)
+  console.log(`runs written: ${runs.length} (${runs.map((run) => run.id).join(', ')}), controls: ${Object.keys(controls).length}${sample ? ', sample data' : ''}`)
   return 0
 }
 

@@ -20,7 +20,7 @@ const name: Record<Step, string> = {
 const id = (e: RunEvent): string => `at-${e.t_ms}-${e.server}-${e.step}`
 
 // Where a run's raw files lie in the repository.
-export const folder = (run: Run): string => `${run.sample ? 'site/tests/rounds' : 'results'}/${run.id}`
+export const folder = (run: Pick<Run, 'id' | 'sample'>): string => `${run.sample ? 'site/tests/rounds' : 'results'}/${run.id}`
 
 // The events of one step, one for each server at most. When a server takes the same step again, that is a new one.
 export function steps(run: Run): RunEvent[][] {

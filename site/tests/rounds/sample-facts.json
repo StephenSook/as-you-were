@@ -27,11 +27,11 @@
     "unit": "rounds",
     "n": 3,
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
-    "run": "sample",
+    "run": "sample-plain",
     "value": 0,
     "worst": null,
     "must_fail": true,
-    "source_line": "site/tests/rounds/sample/cases.json:7"
+    "source_line": "site/tests/rounds/sample-plain/verdict.json:4"
   },
   "control-no-kept-disk": {
     "sample": true,
@@ -39,11 +39,11 @@
     "unit": "rounds",
     "n": 3,
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
-    "run": "sample",
+    "run": "sample-plain",
     "value": 0,
     "worst": null,
     "must_fail": true,
-    "source_line": "site/tests/rounds/sample/cases.json:7"
+    "source_line": "site/tests/rounds/sample-plain/verdict.json:4"
   },
   "control-no-capture": {
     "sample": true,
@@ -51,10 +51,10 @@
     "unit": "rounds",
     "n": 3,
     "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
-    "run": "sample",
+    "run": "sample-plain",
     "value": 0,
     "worst": null,
     "must_fail": true,
-    "source_line": "site/tests/rounds/sample/cases.json:7"
+    "source_line": "site/tests/rounds/sample-plain/verdict.json:4"
   }
 }
