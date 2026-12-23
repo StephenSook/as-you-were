@@ -1,0 +1,1 @@
+{"after":{"id":"mch_10240eee2d82bd3a038c","made":"2026-12-23T18:28:52.994195206Z","on":"worker-0","phase":"running"},"before":{"id":"mch_10240eee2d82bd3a038c","made":"2026-12-23T18:28:52.994195206Z","on":"worker-0","phase":"running"},"case":"live","disk_survived":true,"first":"caller","schema":2,"virtax":"vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."}

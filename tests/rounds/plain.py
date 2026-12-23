@@ -111,7 +111,8 @@ def judge(folder, seen):
         return 3, "invalid", (f"INVALID {folder.name}: the server died of shadow stack faults, {len(faults)} lines in faults.txt: "
                               f"{faults[0][:120]}")
     if "broke_off" in meta:
-        return incomplete("the round broke off")
+        why = meta["broke_off"]
+        return incomplete("the round broke off" + (f": {why}" if isinstance(why, str) else ""))
     # Drawn anew for each round, so it is the round's name, whatever its folder is called.
     kept = meta["value"]
     if kept in seen:
