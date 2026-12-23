@@ -2,6 +2,43 @@
 
 A monitor (`virtax-vmm`) that is told to keep its machine writes everything a new monitor needs into one directory while the machine runs. The bodies are the messages of `virtax/worker/vmm/proto/virtax/vmm/kept.proto`; this page says how the bytes lie in the files. All numbers are little-endian. The code is the authority: `virtax/worker/vmm/src/keep/record.rs` and `access.rs`.
 
+## Keeping a machine, and going on with it
+
+The monitor serves one more service on its socket, `virtax.vmm.kept.Keeping`, with one call, `Keep`. It is called before the monitor is given a machine, and it holds for that machine.
+
+| | calls, in this order |
+|---|---|
+| a machine that starts | `Keeping.Keep{directory}`, `Vmm.Take`, `Vmm.Start` |
+| a machine that arrives in a move | `Keeping.Keep{directory}`, `Vmm.Prepare`, `Vmm.Restore` |
+| a machine that goes on after its monitor or its server's Linux ended | `Keeping.Keep{directory, back{exits}}`, `Vmm.Prepare`, `Vmm.Restore` |
+
+`directory` is one machine's own, by its whole path, and is made if it is missing. For the last row, everything comes from it, through `virtax_vmm::keep`:
+
+```
+pub fn load(directory: &Path, after: After) -> Result<Kept, Refused>;
+pub enum After { Vmm, Panic }
+pub struct Kept { pub prepare: PrepareRequest, pub state: saved::State, pub paused: bool, pub backing: kept::Backing, pub assets: Vec<kept::Asset> }
+```
+
+`Kept::prepare` goes into `Vmm.Prepare` as it is. In `Kept::state` two things are missing, because no monitor can write them: `processors` and `chips`. The caller fills them in. `processors[i]` is the processor with the number `present[i]`. Then `Vmm.Restore{state: virtax_vmm::saved::encode(&state), paused: Some(kept.paused)}`.
+
+A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
+
+`Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`.
+
+The files, in this order when the machine starts: `access`, `devices`, `serial`, `hotplug`, `processors`, `plugged`, `memory`, and `order` with the phase `STARTING`. The phase becomes `RUNNING` or `PAUSED` when the machine is whole.
+
+## What has to lie on the same file system
+
+Beside the directory, on the same file system: the machine's assets, and the tables of its disks' requests. If one of them does not, the machine runs and is not protected, and `order` or `devices` says why.
+
+- The assets: the monitor's `--assets`. A normal machine starts its first program from such a file, so without it the machine's memory points to a file that is gone.
+- A disk's table (message `Table`): the monitor finds the file by the name behind the descriptor that GET_INFLIGHT_FD answers with, and notes its inode, length and shape. After the end it opens the same file, checks inode and length, and gives it back with SET_INFLIGHT_FD before it enables a queue. It never asks for a new one then, and a storage server that refuses the table gets no queue.
+
+What the storage server has to do for this: answer SET_INFLIGHT_FD with an error when it refuses (REPLY_ACK), and make a new table each time it is asked with GET_INFLIGHT_FD, also in the second Linux: a machine that starts its disk again, after its own restart, has nothing in flight and asks again.
+
+A machine does not wait for its storage server to come back: `Vmm.Restore` returns, the machine runs, and a disk whose server is not there yet keeps the size, features and queues it had. Its requests wait. When the server is there, the monitor compares what it offers with what the machine knows, and only then starts the queues. A larger disk is the same disk; a smaller one, another shape or a missing feature is refused and tried again.
+
 ## A record
 
 Files `order`, `devices`, `serial`, `hotplug`, `processors`, `plugged`: one record each, in two slots.
@@ -23,11 +60,11 @@ File `access`: the numbers of each processor's accesses to devices.
 
 | at | bytes | what |
 |---|---|---|
-| 0 | 8 | `virtax-a` |
+| 0 | 8 | `virtax-n` |
 | 8 | 4 | version, 1 |
 | 12 | 4 | processors |
 | 64 | 4 each | words: the PCI address, the clock's index, vsock's next port, how the machine ended (0: it runs) |
-| 4096 + 64 n | 24 | processor n: u64 begun, u64 finished, u64 the one carried out again (0: none) |
+| 4096 + 64 n | 24 | processor n: u64 begun, u64 finished, u64 the one carried out again (0: none; highest bit set: a write the processor is past) |
 
 An access that changed a device stands with its answer (message `Access`) in the record of that device's new state, so that both are there or neither.
 

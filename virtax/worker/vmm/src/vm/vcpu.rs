@@ -1,16 +1,21 @@
 use std::cell::Cell;
 use std::os::unix::thread::JoinHandleExt;
 use std::ptr::null_mut;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Once};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use anyhow::Context;
 use kvm_bindings::kvm_run;
 use kvm_ioctls::{VcpuExit, VcpuFd};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::Ending;
 use super::bus::{Bus, lock};
+use crate::keep::Keep;
+use crate::keep::access::{self, Again};
+use crate::proto::kept::{self, Exit};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wanted {
@@ -146,6 +151,182 @@ pub struct Buses {
     pub ports: Bus,
     pub memory: Bus,
     pub psci: super::arch::Psci,
+    /// Where the machine is kept, if it is.
+    pub keep: Option<Arc<Keep>>,
+}
+
+/// Where an access of a processor goes.
+#[derive(Clone, Copy)]
+struct Way {
+    port: bool,
+    write: bool,
+    place: u64,
+}
+
+impl Way {
+    fn new(port: bool, write: bool, place: u64) -> Self {
+        Self { port, write, place }
+    }
+}
+
+impl Buses {
+    fn carry(&self, way: Way, data: &mut [u8]) {
+        let bus = if way.port { &self.ports } else { &self.memory };
+        if way.write {
+            bus.write(way.place, data);
+        } else {
+            bus.read(way.place, data);
+        }
+    }
+
+    /// Carries out the access processor `id` left KVM with. In a machine that
+    /// is kept it has a number, and a string of ports is carried out one
+    /// after the other.
+    fn access(&self, id: usize, way: Way, data: &mut [u8]) {
+        let Some(keep) = &self.keep else {
+            return self.carry(way, data);
+        };
+        let run = RUN.with(Cell::get);
+        // SAFETY: `run` is this thread's own mapping of its vcpu's kvm_run, set while the vcpu runs on it. KVM filled `io` for a port, and the registers since they were asked for (`watched`).
+        let (size, count, instruction) = unsafe {
+            let instruction = super::arch::instruction(&*run);
+            match way.port {
+                true => {
+                    let io = (*run).__bindgen_anon_1.io;
+                    (u32::from(io.size), io.count, instruction)
+                }
+                false => (data.len() as u32, 1, instruction),
+            }
+        };
+        if way.port
+            && way.write
+            && let Some(ending) = super::arch::asks_to_end(way.place, data)
+        {
+            keep.ending(&ending);
+        }
+        let access = kept::Access {
+            processor: id as u32,
+            number: 0,
+            instruction,
+            port: way.port,
+            write: way.write,
+            place: way.place,
+            size,
+            count,
+            value: Vec::new(),
+        };
+        let mark = || {
+            // SAFETY: as above; KVM writes the exit reason only while the vcpu runs.
+            let reason = unsafe { AtomicU32::from_ptr(&raw mut (*run).exit_reason) };
+            reason.fetch_or(access::BEGUN, Ordering::Release);
+        };
+        access::numbered(keep.numbers(), access, mark, data, |part| {
+            self.carry(way, part);
+        });
+    }
+}
+
+/// Carries out what the processors of a machine that comes back were in when
+/// its vmm ended, each access once, before any of them runs.
+pub fn come_back(vcpus: &mut [VcpuFd], buses: &Buses, keep: &Keep) -> anyhow::Result<()> {
+    install();
+    let all = keep.again()?;
+    // Refused before anything is touched.
+    for (exit, again) in &all {
+        if let Again::Refuse(why) = again {
+            anyhow::bail!("processor {} cannot go on: {why}", exit.processor);
+        }
+    }
+    for (exit, again) in all {
+        let way = Way {
+            port: exit.port,
+            write: exit.write,
+            place: exit.place,
+        };
+        match again {
+            Again::Done | Again::Ask | Again::Refuse(_) => continue,
+            Again::Make(had) => {
+                let mut data = exit.data.clone();
+                access::numbered_again(keep.numbers(), &exit, true, &mut data, had, |part| {
+                    buses.carry(way, part);
+                });
+            }
+            Again::Recorded(value) => {
+                let vcpu = vcpus
+                    .get_mut(exit.processor as usize)
+                    .with_context(|| format!("no processor {}", exit.processor))?;
+                RUN.with(|run| run.set(vcpu.get_kvm_run()));
+                let given = give(vcpu, buses, keep, &exit, way, &value);
+                RUN.with(|run| run.set(null_mut()));
+                given.with_context(|| {
+                    format!(
+                        "processor {} cannot be given the answer it is owed",
+                        exit.processor
+                    )
+                })?;
+            }
+        }
+        access::finish_again(keep.numbers(), exit.processor);
+        tracing::info!(
+            processor = exit.processor,
+            place = format!("{:#x}", exit.place),
+            write = exit.write,
+            "an access its vmm left half done is carried out"
+        );
+    }
+    Ok(())
+}
+
+/// Lets the processor make its access again, no more than its one
+/// instruction and with no interrupt before it, and answers it with `value`.
+fn give(
+    vcpu: &mut VcpuFd,
+    buses: &Buses,
+    keep: &Keep,
+    exit: &Exit,
+    way: Way,
+    value: &[u8],
+) -> anyhow::Result<()> {
+    super::arch::watched(vcpu);
+    super::arch::step(vcpu, true)?;
+    let length = (exit.size * exit.count) as usize;
+    let had = value.len() / exit.size.max(1) as usize;
+    let given = Cell::new(false);
+    let answer = |port: bool, place: u64, data: &mut [u8]| {
+        anyhow::ensure!(
+            !given.replace(true) && port == way.port && place == way.place && data.len() == length,
+            "it makes another access than the one it was in"
+        );
+        data[..value.len()].copy_from_slice(value);
+        access::numbered_again(keep.numbers(), exit, false, data, had, |part| {
+            buses.carry(way, part);
+        });
+        Ok(())
+    };
+    let stepped = loop {
+        match vcpu.run() {
+            Ok(VcpuExit::IoIn(port, data)) if !way.write => {
+                answer(true, u64::from(port), data)?;
+            }
+            Ok(VcpuExit::MmioRead(address, data)) if !way.write => answer(false, address, data)?,
+            Ok(VcpuExit::IoOut(port, data)) if way.write => {
+                answer(true, u64::from(port), &mut data.to_vec())?;
+            }
+            // What the same instruction does with the answer it was given.
+            Ok(VcpuExit::MmioWrite(address, data)) if given.get() => {
+                let way = Way::new(false, true, address);
+                buses.access(exit.processor as usize, way, &mut data.to_vec());
+            }
+            Ok(VcpuExit::Debug(_)) => break Ok(()),
+            Ok(other) => break Err(anyhow::anyhow!("it left with {other:?}")),
+            Err(error) if matches!(error.errno(), libc::EINTR | libc::EAGAIN) => {}
+            Err(error) => break Err(error.into()),
+        }
+    };
+    super::arch::step(vcpu, false)?;
+    stepped?;
+    anyhow::ensure!(given.get(), "it did not make the access it was in");
+    Ok(())
 }
 
 /// Interrupts processor thread `thread` out of KVM_RUN.
@@ -316,7 +497,13 @@ fn settle(vcpu: &mut VcpuFd) {
 }
 
 fn run(id: usize, cell: Vcpu, gate: &Gate, buses: &Buses, endings: &UnboundedSender<Ending>) {
-    RUN.with(|run| run.set(lock(&cell).get_kvm_run()));
+    {
+        let mut vcpu = lock(&cell);
+        RUN.with(|run| run.set(vcpu.get_kvm_run()));
+        if buses.keep.is_some() {
+            super::arch::watched(&mut vcpu);
+        }
+    }
     // SAFETY: pthread_self has no preconditions.
     buses.psci.here(id, unsafe { libc::pthread_self() });
     let ending = loop {
@@ -339,10 +526,18 @@ fn run(id: usize, cell: Vcpu, gate: &Gate, buses: &Buses, endings: &UnboundedSen
         let mut vcpu = lock(&cell);
         buses.psci.before_run(id, &vcpu);
         match vcpu.run() {
-            Ok(VcpuExit::IoIn(port, data)) => buses.ports.read(u64::from(port), data),
-            Ok(VcpuExit::IoOut(port, data)) => buses.ports.write(u64::from(port), data),
-            Ok(VcpuExit::MmioRead(address, data)) => buses.memory.read(address, data),
-            Ok(VcpuExit::MmioWrite(address, data)) => buses.memory.write(address, data),
+            Ok(VcpuExit::IoIn(port, data)) => {
+                buses.access(id, Way::new(true, false, port.into()), data);
+            }
+            Ok(VcpuExit::IoOut(port, data)) => {
+                buses.access(id, Way::new(true, true, port.into()), &mut data.to_vec());
+            }
+            Ok(VcpuExit::MmioRead(address, data)) => {
+                buses.access(id, Way::new(false, false, address), data);
+            }
+            Ok(VcpuExit::MmioWrite(address, data)) => {
+                buses.access(id, Way::new(false, true, address), &mut data.to_vec());
+            }
             Ok(VcpuExit::Shutdown) => break Some(Ending::Reset),
             Ok(VcpuExit::SystemEvent(kind, _)) => match kind {
                 kvm_bindings::KVM_SYSTEM_EVENT_SHUTDOWN => break Some(Ending::PowerOff),
@@ -370,6 +565,9 @@ fn run(id: usize, cell: Vcpu, gate: &Gate, buses: &Buses, endings: &UnboundedSen
     RUN.with(|run| run.set(null_mut()));
     tracing::debug!(?ending, "a processor stops");
     if let Some(ending) = ending {
+        if let Some(keep) = &buses.keep {
+            keep.ending(&ending);
+        }
         let _ = endings.send(ending);
     }
 }

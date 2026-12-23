@@ -7,6 +7,7 @@ use tonic::transport::Server;
 use tower::Layer;
 use virtax_program::telemetry::grpc::{GrpcServerLayer, GrpcTrust, orders_trace_mode};
 use virtax_vmm::orders::Orders;
+use virtax_vmm::proto::kept::keeping_server::KeepingServer;
 use virtax_vmm::storage::Storage;
 use virtax_vmm::vmm_server::VmmServer;
 use virtax_vmm::{CLOSING, ENDING, SHUTTING};
@@ -105,7 +106,9 @@ async fn run(
         })
     };
     let served = virtax_program::serve_unix(
-        Server::builder().add_service(layer.layer(VmmServer::new(orders.clone()))),
+        Server::builder()
+            .add_service(layer.layer(VmmServer::new(orders.clone())))
+            .add_service(layer.layer(KeepingServer::new(orders.clone()))),
         &flags.orders,
         stop.clone(),
     )

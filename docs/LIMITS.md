@@ -1,3 +1,9 @@
 # Limits
 
 In work. What this does not do, and what it costs.
+
+- What a machine wrote to its serial port in the last moment before its monitor or its server ended can be missing from the console. It is never there twice.
+- Connections through vsock (`vx run`, `vx ssh` through the console's own channel) end with the monitor. The machine is told so and new ones work.
+- A machine is not protected, and its record says why, when it was started by firmware, when one of its disks is a plain file of the server, when its assets or its disks' tables do not lie beside what is kept of it, or when one of its devices has no place in the record. An arm64 machine is not protected.
+- A processor that the crash stopped inside KVM while KVM moved it past a write, or handed it the answers of a string instruction, makes the comeback of that machine a refusal with the reason, not a guess.
+- A string instruction on a port of a kept machine is carried out for every element. virtax itself passes on only the first byte.
