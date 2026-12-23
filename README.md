@@ -32,7 +32,7 @@ This is virtax v0.1.18 without any change of ours, the control that everything h
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
 
 ## Limits
 
