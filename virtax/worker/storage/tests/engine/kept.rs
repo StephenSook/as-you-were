@@ -267,14 +267,16 @@ fn cut_log(layer: &Path, blocks: usize) {
     std::fs::write(&path, log).expect("the log");
 }
 
-/// The pool has nothing yet of what the machine was told is written, and a
-/// crash leaves this server's drive without the end of it, or without all.
+/// The pool has nothing yet of what the machine was told is written, or only
+/// the beginning, and a crash leaves this server's drive without the end of
+/// it, or without all.
 #[test]
 fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
     for (lost, frozen) in [
         ("nothing", false),
         ("the end", false),
         ("all", false),
+        ("all but what the pool has", false),
         ("nothing", true),
         ("the end", true),
         ("all", true),
@@ -285,8 +287,12 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
         opened_by(&place, Some(HERE));
         let first = Server::boots(&place, "a", None);
         let disk = first.engine.warm(&volume).expect("a volume warms");
-        place.set_broken(true);
+        let pooled = 3 * u64::from(lost.ends_with("the pool has"));
         for block in 0..8 {
+            if block == pooled {
+                assert!(first.engine.settle(Duration::from_secs(60)));
+                place.set_broken(true);
+            }
             model.write(&disk, block * 4096, &pattern(block + 1, 4096));
         }
         if frozen {
@@ -310,6 +316,8 @@ fn a_disk_whose_log_ends_before_what_was_answered_is_refused() {
         match (lost, second.engine.warm(&volume).map_err(|e| e.to_string())) {
             ("nothing", Ok(disk)) => model.check(&disk),
             ("the end", Err(why)) if why.contains("and 8 were answered") => {}
+            ("all but what the pool has", Err(why))
+                if why.contains("after 3 batches, and 8 were answered") => {}
             ("all", Err(why)) if why.contains("after 0 batches, and 8 were answered") => {}
             (_, other) => panic!(
                 "{lost} lost, frozen {frozen}: {:?}",
