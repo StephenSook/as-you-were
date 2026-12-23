@@ -46,6 +46,8 @@
   --plate-part: 0.05;
   --plate: calc(var(--h) * var(--plate-part) / (1 - var(--plate-part)));
   --rim: calc(var(--u) * 1.5);
+  /* The plate of the next second Linux reaches out by so many rims. */
+  --wider: 2.4;
   /* Between a server and the beam there is air. Only the memory reaches the beam. */
   --air: calc(var(--u) * 2.4);
   --carry: calc(var(--plate) + var(--h) + var(--air));
@@ -73,6 +75,7 @@
     --beam-h: 62px;
     --bar-w: calc(var(--u) * 3.6);
     --rim: calc(var(--u) * 3);
+    --wider: 1.7;
     --air: calc(var(--u) * 5);
     --front: calc(var(--h) * 0.56 + var(--u) * 8);
     --foot: 162px;

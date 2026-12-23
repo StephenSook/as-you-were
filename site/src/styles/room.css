@@ -454,8 +454,8 @@
 /* The next second Linux, asleep under the server again. It is there from the moment the run says "protected". */
 .next {
   --fh: var(--plate);
-  --fw: calc(var(--w) + var(--rim) * 2.4);
-  --fd: calc(var(--d) + var(--rim) * 2.4);
+  --fw: calc(var(--w) + var(--rim) * var(--wider));
+  --fd: calc(var(--d) + var(--rim) * var(--wider));
   opacity: 0;
   transform: translateY(100%);
   transition:

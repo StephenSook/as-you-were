@@ -102,7 +102,8 @@ export function space(run: Run): void {
     room.style.setProperty('--yaw', `${(yaw * (1 - s)).toFixed(3)}deg`)
     world.style.setProperty('--tipped', s.toFixed(3))
     world.style.setProperty('--flat', clamp(1 - p * 3.2).toFixed(3))
-    world.style.setProperty('--night', clamp((s - 0.5) * 3).toFixed(3))
+    // The count turns white when the night is behind it. A phone's road is no wider than the count, so there it is sooner.
+    world.style.setProperty('--night', clamp((s - (narrow < 1 ? 0.5 : 0.12)) * 3).toFixed(3))
     world.style.setProperty('--late', clamp(s * 2.4 - 1.4).toFixed(3))
     world.style.setProperty('--away', clamp((gone(at) - gone(to())) / 260).toFixed(3))
     const reading = targets.findLastIndex((i) => i >= 0 && at >= place(i) - 60)
