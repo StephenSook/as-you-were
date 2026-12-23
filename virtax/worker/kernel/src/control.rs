@@ -7,9 +7,9 @@ use virtax_machine::{Bytes, HostFile};
 
 use crate::abi::{self, Plain};
 use crate::failures::{
-    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, LayerExists, LayerInUse,
-    LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchRegion, NotShared, NotTogether,
-    RegionInUse, RemoveFailure, Unencodable, WriteFailure, unknown,
+    CreateFailure, Error, ExportFailure, ForgetFailure, FreezeFailure, KeepFull, LayerExists,
+    LayerInUse, LayerIncomplete, MergeFailure, NoRoom, NoSuchLayer, NoSuchRegion, NotShared,
+    NotTogether, RegionInUse, RemoveFailure, Unencodable, WriteFailure, unknown,
 };
 use crate::names::{MemoryLayerName, MemoryName, RegionName, decoded};
 use crate::pages::{Pages, counted, listed};
@@ -95,6 +95,10 @@ impl Control {
             })),
             abi::LAYER_EXISTS => Err(CreateFailure::LayerExists(LayerExists {
                 layer: own.clone(),
+            })),
+            abi::KEEP_FULL => Err(CreateFailure::KeepFull(KeepFull {
+                needs: size,
+                free: Bytes(argument.region.size),
             })),
             other => return Err(unknown(other).into()),
         })
@@ -525,6 +529,106 @@ impl Control {
             regions: argument.regions,
         })
     }
+
+    /// What the kept region has, that machines' pages come from so that a
+    /// second kernel finds them; a module that keeps nothing says so
+    /// (`armed`). One of ABI 2 or before does not know the question (ENOTTY).
+    pub fn keep_status(&self) -> io::Result<KeepStatus> {
+        let mut argument = abi::KeepStatus::zeroed();
+        // SAFETY: the argument is the struct this ioctl takes, and lives through the call.
+        unsafe { abi::keep_status(self.0.as_raw_fd(), &mut *argument) }?;
+        Ok(KeepStatus {
+            armed: argument.armed != 0,
+            found: argument.found != 0,
+            size: Bytes(argument.size),
+            free: Bytes(argument.free),
+            layers: argument.layers,
+            regions: argument.regions,
+            pages: Bytes(argument.pages),
+        })
+    }
+
+    /// The regions that a kernel that crashed had and that this one did not
+    /// make again, and why: each region that was there before the crash is
+    /// among these or among [`Control::regions`]. They stay listed until the
+    /// module goes.
+    pub fn refused(&self) -> io::Result<Vec<Refused>> {
+        const AT_ONCE: usize = 64;
+        let mut entries: Vec<abi::Refused> = std::iter::repeat_with(|| *abi::Refused::zeroed())
+            .take(AT_ONCE)
+            .collect();
+        let mut all = Vec::new();
+        loop {
+            let mut argument = abi::Regions::zeroed();
+            argument.entries = entries.as_mut_ptr().addr() as u64;
+            argument.capacity = AT_ONCE as u64;
+            argument.from = all.len() as u64;
+            // SAFETY: the argument is the struct this ioctl takes and points at entries, which has room for capacity entries; both live through the call.
+            unsafe { abi::refused(self.0.as_raw_fd(), &mut *argument) }?;
+            let count = usize::try_from(argument.count).map_err(|_| io::ErrorKind::InvalidData)?;
+            for entry in entries.iter().take(count.min(AT_ONCE)) {
+                let named = |name| {
+                    let name = decoded(name);
+                    (!name.is_empty()).then_some(name)
+                };
+                all.push(Refused {
+                    region: named(&entry.region).map(RegionName),
+                    own: named(&entry.own).map(MemoryLayerName),
+                    memory: named(&entry.memory).map(MemoryName),
+                    size: Bytes(entry.size),
+                    why: match entry.why {
+                        abi::LOST_PAGE => RefusedFor::LostPage,
+                        abi::DAMAGED => RefusedFor::Damaged,
+                        abi::NO_LAYER => RefusedFor::NoLayer,
+                        abi::NO_FILE => RefusedFor::NoFile,
+                        other => return Err(unknown(other)),
+                    },
+                });
+            }
+            if count == 0 || all.len() as u64 >= argument.total {
+                return Ok(all);
+            }
+        }
+    }
+}
+
+/// One region of a kernel that crashed that was not made again. It has no
+/// names where what the kept region says of it is damaged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refused {
+    pub region: Option<RegionName>,
+    pub own: Option<MemoryLayerName>,
+    pub memory: Option<MemoryName>,
+    pub size: Bytes,
+    pub why: RefusedFor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusedFor {
+    /// A page of one of its layers is there, and which one it is, is not known.
+    LostPage,
+    /// What the kept region says of it, or of one of its layers, is damaged.
+    Damaged,
+    /// One of its layers is not there.
+    NoLayer,
+    /// One of its layers comes from a file, whose pages are not all in memory.
+    NoFile,
+}
+
+/// The kept region: whether there is one, its bytes, those of the pages it
+/// can give out now, the layers and regions whose pages come from it, and the
+/// bytes of all the pages it gives out. Those are the memory for machines:
+/// the kernel does not count them in MemTotal. `found`: a kernel that crashed
+/// had used the region, and this one found what was in it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeepStatus {
+    pub armed: bool,
+    pub found: bool,
+    pub size: Bytes,
+    pub free: Bytes,
+    pub layers: u64,
+    pub regions: u64,
+    pub pages: Bytes,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

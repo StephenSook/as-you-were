@@ -2,6 +2,7 @@
 #include <linux/module.h>
 
 #include "abi.h"
+#include "keep.h"
 #include "virtax.h"
 
 /*
@@ -45,9 +46,10 @@ static int __init virtax_host_init(void)
 	error = virtax_inodes_init();
 	if (error)
 		goto pages;
+	virtax_keep_init();
 	error = misc_register(&virtax_control_device);
 	if (error)
-		goto inodes;
+		goto keep;
 	error = misc_register(&virtax_memory_device);
 	if (error)
 		goto control;
@@ -64,7 +66,9 @@ memory:
 	misc_deregister(&virtax_memory_device);
 control:
 	misc_deregister(&virtax_control_device);
-inodes:
+keep:
+	virtax_host_forget();
+	virtax_keep_exit();
 	virtax_inodes_exit();
 pages:
 	virtax_pages_exit();
@@ -78,6 +82,7 @@ static void __exit virtax_host_exit(void)
 	misc_deregister(&virtax_memory_device);
 	misc_deregister(&virtax_control_device);
 	virtax_host_forget();
+	virtax_keep_exit();
 	virtax_inodes_exit();
 	virtax_pages_exit();
 }

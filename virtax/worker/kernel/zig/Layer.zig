@@ -1,6 +1,7 @@
 const abi = @import("abi.zig");
 const kernel = @import("kernel.zig");
 const list = @import("list.zig");
+const tables = @import("tables.zig");
 const Away = @import("Away.zig");
 
 const Layer = @This();
@@ -8,9 +9,20 @@ const Layer = @This();
 pub const Origin = enum { file, received, kept };
 pub const Error = error{ OutOfMemory, Unreadable };
 
+const table = kernel.keep.table;
+
 name: abi.Name,
 is: abi.Is,
 origin: Origin,
+/// What it is called in its pages' notes in the kept region, 0 without one.
+number: u32,
+/// Whether pages have that number in their notes: not of a layer that others
+/// were merged into, whose pages keep the notes they had.
+noted: bool,
+/// Of a layer that others were merged into: the numbers its pages have in
+/// their notes beside its own, the highest layer first (c/keep.h). It holds each.
+parts: ?[*]u32,
+parts_count: u32,
 store: *kernel.Store,
 file: ?*kernel.File,
 pages: u64,
@@ -37,7 +49,17 @@ pub fn find(wanted: *const abi.Name) ?*Layer {
     return list.find(Layer, all, wanted);
 }
 
+/// A layer that no second kernel finds before `tables.writeLayer`.
 pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
+    const number = table.number(table.layers) orelse return null;
+    return make(name, is, origin, pages, number) orelse {
+        table.put(table.layers, number);
+        return null;
+    };
+}
+
+/// The layer that has the number, which is then its own to put.
+pub fn make(name: abi.Name, is: abi.Is, origin: Origin, pages: u64, number: u32) ?*Layer {
     const layer = kernel.heap.make(Layer) orelse return null;
     const touched = kernel.heap.words(@max(1, (pages + 63) / 64)) orelse {
         kernel.heap.free(layer);
@@ -47,7 +69,11 @@ pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
         .name = name,
         .is = is,
         .origin = origin,
-        .store = kernel.store.new() orelse {
+        .number = number,
+        .noted = true,
+        .parts = null,
+        .parts_count = 0,
+        .store = kernel.store.new(number) orelse {
             kernel.heap.free(touched);
             kernel.heap.free(layer);
             return null;
@@ -67,6 +93,35 @@ pub fn create(name: abi.Name, is: abi.Is, origin: Origin, pages: u64) ?*Layer {
     return layer;
 }
 
+/// Makes the layer one that `inputs`, the lowest first, are merged into: what
+/// their pages have in their notes, its own will have.
+pub fn takeParts(layer: *Layer, inputs: []const *Layer) error{ OutOfMemory, TooMany }!void {
+    if (layer.number == 0) return;
+    layer.noted = false;
+    layer.parts = kernel.heap.many(u32, tables.most_parts) orelse return error.OutOfMemory;
+    var at = inputs.len;
+    while (at > 0) {
+        at -= 1;
+        const input = inputs[at];
+        if (input.noted) try layer.addPart(input.number);
+        if (input.parts) |parts| {
+            for (parts[0..input.parts_count]) |part| try layer.addPart(part);
+        }
+    }
+}
+
+/// Adds the number below those the layer has, unless it has it, and holds it.
+pub fn addPart(layer: *Layer, part: u32) error{TooMany}!void {
+    const parts = layer.parts.?;
+    for (parts[0..layer.parts_count]) |has| {
+        if (has == part) return;
+    }
+    if (layer.parts_count == tables.most_parts) return error.TooMany;
+    table.hold(table.layers, part);
+    parts[layer.parts_count] = part;
+    layer.parts_count += 1;
+}
+
 pub fn hold(layer: *Layer) void {
     _ = @atomicRmw(u32, &layer.refs, .Add, 1, .monotonic);
 }
@@ -78,12 +133,19 @@ pub fn put(layer: *Layer) void {
 
 fn free(layer: *Layer) void {
     kernel.store.free(layer.store);
+    // No page has its number in a note now but those that merged layers have.
+    table.put(table.layers, layer.number);
+    if (layer.parts) |parts| {
+        for (parts[0..layer.parts_count]) |part| table.put(table.layers, part);
+        kernel.heap.free(parts);
+    }
     if (layer.file) |file| kernel.file.close(file);
     kernel.heap.free(layer.touched);
     kernel.heap.free(layer);
 }
 
 pub fn unlist(layer: *Layer) void {
+    tables.hideLayer(layer);
     list.unlink(Layer, "next", &all, layer);
     @atomicStore(bool, &layer.listed, false, .release);
     Away.unlisted(layer);
@@ -93,10 +155,17 @@ pub fn unlist(layer: *Layer) void {
 /// As [`unlist`], under the module's lock, its last reference dropped only
 /// once the lock is released.
 pub fn unlistLater(layer: *Layer) void {
+    tables.hideLayer(layer);
     list.unlink(Layer, "next", &all, layer);
     @atomicStore(bool, &layer.listed, false, .release);
     Away.unlisted(layer);
     layer.putLater();
+}
+
+/// Takes a layer that was forgotten before a crash off the list again.
+pub fn delist(layer: *Layer) void {
+    list.unlink(Layer, "next", &all, layer);
+    layer.listed = false;
 }
 
 /// Drops a reference to `layer` under the module's lock: the last one
@@ -171,6 +240,16 @@ pub fn lookup(layer: *Layer, index: u64) Error!?*kernel.Page {
     };
     if (found != null) layer.touch(index);
     return found;
+}
+
+/// Whether the layer may have a page at `index`, with nothing brought into
+/// memory to find out: one of a file that was not read yet counts.
+pub fn mayHave(layer: *Layer, index: u64) bool {
+    if (kernel.store.get(layer.store, index) != null) return true;
+    return switch (layer.origin) {
+        .file => index < layer.pages and !kernel.store.isAbsent(layer.store, index),
+        .received, .kept => kernel.store.slot(layer.store, index) != 0,
+    };
 }
 
 fn fromStore(layer: *Layer, index: u64) Error!?*kernel.Page {
