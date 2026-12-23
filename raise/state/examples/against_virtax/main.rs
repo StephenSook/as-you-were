@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use virtax::{Irqchip, cpu};
 use vm_memory::{Address, Bytes, GuestAddress, GuestMemoryBackend, GuestMemoryMmap, GuestMemoryRegion};
 use zerocopy::{FromBytes, IntoBytes};
@@ -42,6 +42,8 @@ const CODE: u64 = 0x10_1000;
 const OWN: u64 = 0x20_0000;
 const VALUES: u64 = 0x1000;
 const STACK: u64 = 0xf000;
+/// What KVM and the machine share: 64 bytes for each thing.
+const SHARED: u64 = 0x3000;
 
 fn main() -> anyhow::Result<()> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -184,9 +186,11 @@ fn one(random: &mut Random, seen: &mut Seen, count: u32, spoil: bool) -> anyhow:
 impl Seen {
     fn hold(&mut self, machine: &Machine, host: &virtax::state::Host, crash: &File, spoil: bool) -> anyhow::Result<()> {
         let first = device::look(crash)?;
+        let began = Instant::now();
         let before = machine.save(host)?;
         let mut second = device::look(crash)?;
         let after = machine.save(host)?;
+        let took = began.elapsed();
         if spoil {
             // Somewhere in the first processor's page of its interrupt controller, in a register that is compared.
             let record = Record::any(&second).map_err(anyhow::Error::msg)?;
@@ -209,8 +213,8 @@ impl Seen {
         ensure!(ours.state.processors.len() == machine.vcpus.len(), "a processor is missing");
         for at in 0..machine.vcpus.len() {
             let note = format!("processor {at}: its timer had fired (interrupt ");
-            let fired = ours.notes.iter().find_map(|line| line.strip_prefix(&note)?.strip_suffix(')')?.parse().ok());
-            self.processor([&before.processors[at], &after.processors[at]], &ours.state.processors[at], fired)?;
+            let fired = ours.notes.iter().any(|line| line.starts_with(&note));
+            self.processor([&before.processors[at], &after.processors[at]], &ours.state.processors[at], fired, took)?;
         }
         let chips = ours.state.chips.as_ref().context("no interrupt controllers")?;
         let (before, after) = (&before.chips, &after.chips);
@@ -228,7 +232,8 @@ impl Seen {
         &mut self,
         right: [&saved::Processor; 2],
         ours: &saved::Processor,
-        fired: Option<usize>,
+        fired: bool,
+        took: Duration,
     ) -> anyhow::Result<()> {
         let [before, after] = right;
         self.compare("cpuid", &before.cpuid.concat(), &ours.cpuid.concat());
@@ -241,21 +246,35 @@ impl Seen {
         self.compare("events", &before.events, &ours.events);
         self.compare("tsc_khz", before.tsc_khz.as_bytes(), ours.tsc_khz.as_bytes());
         const LEFT: usize = 0x390;
+        let word = |page: &[u8], at: usize| u32::read_from_bytes(&page[at..at + 4]).unwrap_or(0);
+        // The timer's entry has its interrupt, 1 << 16 when it is masked, and at 17 whether it starts again by itself.
+        let (table, start) = (word(&before.lapic, 0x320), word(&before.lapic, 0x380));
+        let mode = table >> 17 & 3;
         let split = |page: &[u8]| (page[..LEFT].to_vec(), page[LEFT + 4..].to_vec());
-        // A timer that has fired, and KVM has not made an interrupt of it: virtax's save loses it, ours keeps it.
+        // A timer that has fired, and KVM has not made an interrupt of it: virtax's save loses it, ours keeps it. Which
+        // interrupt it is, and whether it can have fired, is taken from what virtax says of the timer.
         let mut page = before.lapic.clone();
-        if let Some(vector) = fired {
+        if fired {
+            let vector = (table & 0xff) as usize;
             page[0x200 + 16 * (vector / 32) + vector / 8 % 4] |= 1 << (vector % 8);
             self.kept_timers += 1;
+            let runs = mode == 0 && word(&page, LEFT) != 0;
+            self.compare("a timer that had fired", &[0; 2], &[u8::from(table >> 16 & 1 != 0), u8::from(runs)]);
         }
         let (first, second) = (split(&page), split(&ours.lapic));
         self.compare("lapic", &[first.0, first.1].concat(), &[second.0, second.1].concat());
-        let left = |page: &[u8]| u32::read_from_bytes(&page[LEFT..LEFT + 4]).map(u64::from).unwrap_or(u64::MAX);
-        let (first, second) = (left(&before.lapic), left(&after.lapic));
-        let ours_left = left(&ours.lapic);
-        let table = u32::read_from_bytes(&before.lapic[0x320..0x324]).unwrap_or(0);
-        if table >> 17 & 3 == 1 && !(second..=first).contains(&ours_left) {
-            // It started again in between.
+        let left = |page: &[u8]| u64::from(word(page, LEFT));
+        let (first, second, ours_left) = (left(&before.lapic), left(&after.lapic), left(&ours.lapic));
+        let again = if second > first {
+            // It started again once at least, before ours was read or after.
+            ours_left <= first || (second..=start.into()).contains(&ours_left)
+        } else {
+            // Then it can only have gone all the way round. A tick is as many ns as it divides by.
+            let divider = word(&before.lapic, 0x3e0);
+            let divides = [2, 4, 8, 16, 32, 64, 128, 1][(divider & 3 | divider >> 1 & 4) as usize];
+            took.as_nanos() >= u128::from(start) * divides && ours_left <= start.into()
+        };
+        if mode == 1 && !(second..=first).contains(&ours_left) && again {
             self.started_again += 1;
         } else {
             self.between("lapic, the timer's count", [second, first], ours_left);
@@ -377,6 +396,28 @@ impl Machine {
         let orders = unsafe { std::slice::from_raw_parts((&raw const orders).cast::<u8>(), size_of::<Orders>()) };
         memory.write_slice(orders, GuestAddress(own))?;
         memory.write_slice(&values(random, parts), GuestAddress(own + VALUES))?;
+        // Three of four use what KVM offers a machine beside the hardware: the wall clock, the clock, the time that was
+        // taken from it, the end of an interrupt without an exit, and word of a page that is not there yet.
+        let mut msrs = Vec::new();
+        if random.below(4) != 0 {
+            let shared = |at: u32, bits| (own + SHARED + 64 * u64::from(at)) | bits;
+            for (at, value) in [
+                (0, shared(0, 0)),
+                (1, shared(1, 1)),
+                (3, shared(3, 1)),
+                (4, shared(4, 1)),
+                (6, 0x60 + random.below(0x80)),
+                (2, shared(2, 1 | 1 << 3)),
+            ] {
+                msrs.push(kvm_msr_entry { index: 0x4b56_4d00 + at, data: value, ..Default::default() });
+            }
+        }
+        // Whether it has the register that restrains guesses of the processor (IBRS).
+        if leaf(0x8000_0008, 0).is_some_and(|leaf| leaf.ebx >> 14 & 1 != 0) && random.below(2) == 0 {
+            msrs.push(kvm_msr_entry { index: 0x48, data: 1, ..Default::default() });
+        }
+        let set = vcpu.set_msrs(&Msrs::from_entries(&msrs)?)?;
+        ensure!(set == msrs.len(), "KVM does not take the register {:#x}", msrs[set].index);
         Ok(())
     }
 
@@ -491,6 +532,11 @@ fn values(random: &mut Random, parts: u64) -> Vec<u8> {
     area
 }
 
+/// What a counter of events counts, and how far it is.
+fn events_of(counter: u32) -> (u64, u64) {
+    (0x3_0070 + u64::from(counter), 0x1234_5678_9a00 + u64::from(counter))
+}
+
 fn scatter(random: &mut Random, processor: &mut saved::Processor) -> anyhow::Result<()> {
     let mut regs = kvm_regs::read_from_bytes(&processor.regs[..]).map_err(|_| anyhow::anyhow!("regs"))?;
     for value in [&mut regs.rax, &mut regs.rcx, &mut regs.rdx, &mut regs.rsi, &mut regs.rdi, &mut regs.r15] {
@@ -539,6 +585,14 @@ fn scatter(random: &mut Random, processor: &mut saved::Processor) -> anyhow::Res
             0xc000_0082 | 0xc000_0083 | 0xc000_0102 => msr.data = random.address(),
             0xc000_0103 => msr.data = random.next() & 0xffff_ffff,
             0x277 => msr.data = 0x0007_0406_0007_0406,
+            // What a Windows machine tells of itself, and of its end.
+            0x4000_0000 | 0x4000_0100..=0x4000_0104 => msr.data = random.next(),
+            0xc001_0015 => msr.data = 1 << 18 | 1 << 24,
+            // Counters of events that stand still. The first four have two numbers each.
+            0xc001_0000..=0xc001_0003 => msr.data = events_of(msr.index & 3).0,
+            0xc001_0004..=0xc001_0007 => msr.data = events_of(msr.index & 3).1,
+            0xc001_0200..=0xc001_020b if msr.index & 1 == 0 => msr.data = events_of((msr.index & 15) / 2).0,
+            0xc001_0200..=0xc001_020b => msr.data = events_of((msr.index & 15) / 2).1,
             0x3b => msr.data = random.next() & 0xffff,
             _ => {}
         }
