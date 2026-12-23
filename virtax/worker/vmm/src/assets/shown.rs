@@ -170,7 +170,16 @@ impl Shown {
 
     /// The assets in `path`, which must be the very ones named `name`.
     pub fn open_as(path: &Path, name: &SeenName) -> Result<Self, Unmade> {
-        let opened = seen::opened_as(path, name)?;
+        Self::opened(path, name, seen::opened_as(path, name)?)
+    }
+
+    /// The assets in `path`, which were seen to be those named `name` just
+    /// before (`keep::load`): they are not read once more for it.
+    pub fn open_checked(path: &Path, name: &SeenName) -> Result<Self, Unmade> {
+        Self::opened(path, name, seen::open(path)?)
+    }
+
+    fn opened(path: &Path, name: &SeenName, opened: Opened) -> Result<Self, Unmade> {
         Self::new(path, name.clone(), opened).map_err(|error| Unmade::Unmappable {
             path: path.to_path_buf(),
             error,

@@ -48,6 +48,11 @@ struct Held {
 /// Where a machine is kept while it runs.
 struct Keeping {
     directory: PathBuf,
+    /// The machine is kept because every one is, and not because anybody
+    /// asked for it: it runs also when it cannot be.
+    unasked: bool,
+    /// Why it is not kept in the run it is in.
+    lack: Option<String>,
     /// How its processors left KVM last, until it has come back.
     back: Option<Vec<Exit>>,
     /// The fittings as they were asked for.
@@ -56,20 +61,63 @@ struct Keeping {
     seen: Option<proto::Seen>,
     /// Its state was handed out, and it has not run since.
     handed_out: bool,
+    /// This vmm took it up from the one before.
+    came_back: bool,
     /// What is kept of the run it is in.
     keep: Option<Arc<Keep>>,
 }
 
 impl Keeping {
-    fn new(asked: kept::KeepRequest, fittings: proto::Fittings) -> Self {
+    fn new(asked: kept::KeepRequest, unasked: bool, fittings: proto::Fittings) -> Self {
         Self {
             directory: asked.directory.into(),
+            unasked,
+            lack: None,
             back: asked.back.map(|back| back.exits),
             fittings,
             seen: None,
             handed_out: false,
+            came_back: false,
             keep: None,
         }
+    }
+
+    /// Has the machine's kernel and the assets it sees beside what `keep`
+    /// keeps of it. One that cannot be there stays where it is, and the
+    /// machine is not protected: what is there, and why not all.
+    fn keep_assets(
+        &mut self,
+        keep: &Keep,
+        seen: Option<(SeenName, PathBuf)>,
+    ) -> (Vec<kept::Asset>, Option<String>) {
+        let (mut assets, mut lack) = (Vec::new(), None);
+        let mut beside =
+            |file: &mut String, name: Option<&SeenName>| match crate::keep::assets::keep(
+                keep.directory(),
+                Path::new(file),
+                name,
+            ) {
+                Ok(asset) => {
+                    file.clone_from(&asset.file);
+                    assets.push(asset);
+                }
+                Err(error) => lack = Some(format!("{error:#}")),
+            };
+        if let Some(proto::fittings::Boot::Kernel(boot)) = &mut self.fittings.boot {
+            beside(&mut boot.kernel, None);
+            if let Some(initramfs) = &mut boot.initramfs {
+                beside(initramfs, None);
+            }
+        }
+        self.seen = seen.map(|(name, file)| {
+            let mut file = file.display().to_string();
+            beside(&mut file, Some(&name));
+            proto::Seen {
+                assets: name.to_string(),
+                file,
+            }
+        });
+        (assets, lack)
     }
 
     /// What `machine` is to be started with again.
@@ -103,21 +151,6 @@ impl Keeping {
     }
 }
 
-fn asset(path: &Path) -> anyhow::Result<kept::Asset> {
-    let said = || format!("cannot read {} to keep its hash", path.display());
-    let file = std::fs::File::open(path).with_context(said)?;
-    Ok(kept::Asset {
-        file: path.display().to_string(),
-        size: file.metadata().with_context(said)?.len(),
-        sha256: crate::assets::seen::name_of(&file, path)?.to_string(),
-    })
-}
-
-fn file_system(path: &Path) -> std::io::Result<u64> {
-    use std::os::unix::fs::MetadataExt;
-    std::fs::metadata(path).map(|metadata| metadata.dev())
-}
-
 impl Held {
     /// Begins to keep the run the machine is started for, if it is kept.
     fn begin_keeping(&mut self, cache: &Path) -> anyhow::Result<Option<Arc<Keep>>> {
@@ -135,41 +168,26 @@ impl Held {
                 Some(shape.size + shape.room.memory)
             }
         };
-        let mut assets = Vec::new();
-        if let crate::fitting::Boot::Kernel {
-            kernel, initramfs, ..
-        } = &self.fittings.boot
-        {
-            assets.push(asset(kernel.as_path())?);
-            if let Some(initramfs) = initramfs {
-                assets.push(asset(initramfs.as_path())?);
-            }
-        }
+        let seen = match &mut self.assets {
+            Some(shown) => Some(shown.seen(cache)?),
+            None => None,
+        };
         kept.handed_out = false;
         kept.seen = None;
-        if let Some(shown) = &mut self.assets {
-            let (name, file) = shown.seen(cache)?;
-            assets.push(kept::Asset {
-                file: file.display().to_string(),
-                size: std::fs::metadata(&file)?.len(),
-                sha256: name.to_string(),
-            });
-            kept.seen = Some(proto::Seen {
-                assets: name.to_string(),
-                file: file.display().to_string(),
-            });
-        }
+        kept.lack = None;
         let order = kept.order(&self.machine, &self.fittings);
-        let keep = Arc::new(Keep::begin(&kept.directory, order, memory)?);
-        keep.order(|order| order.assets = assets);
-        if let Some(seen) = &kept.seen
-            && file_system(Path::new(&seen.file))? != keep.file_system()?
-        {
-            keep.unprotected(
-                "the assets it sees are not beside what is kept of it, on the same file system",
-                true,
-            );
-        }
+        let keep = match Keep::begin(&kept.directory, order, memory) {
+            Ok(keep) => Arc::new(keep),
+            Err(error) if kept.unasked => {
+                let why = format!("{error:#}");
+                tracing::warn!(why, "the machine is not protected");
+                kept.lack = Some(why);
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
+        };
+        let (assets, lack) = kept.keep_assets(&keep, seen);
+        keep.assets(kept.order(&self.machine, &self.fittings), assets, lack);
         kept.keep = Some(keep.clone());
         Ok(Some(keep))
     }
@@ -181,6 +199,7 @@ impl Held {
         };
         let keep = Arc::new(Keep::take_up(&kept.directory, exits)?);
         kept.seen.clone_from(&kept.fittings.seen);
+        kept.came_back = true;
         kept.keep = Some(keep.clone());
         Ok(Some(keep))
     }
@@ -203,20 +222,36 @@ impl Held {
             Phase::Paused => kept::Phase::Paused,
             Phase::Stopped | Phase::Hibernated => return,
         };
-        let built = busy(self).built.map(|built| *built);
+        let prepare = self.order_as_built(kept, machine, fittings);
         keep.order(|order| {
-            order.prepare = Some(proto::PrepareRequest {
-                built,
-                ..kept.order(machine, fittings)
-            });
+            order.prepare = Some(prepare);
             order.set_phase(phase);
         });
     }
 
-    /// The machine ended: nothing of it is kept any more.
+    /// What `kept` is to be started with again, in the shape it has now.
+    fn order_as_built(
+        &self,
+        kept: &Keeping,
+        machine: &Machine,
+        fittings: &Fittings,
+    ) -> proto::PrepareRequest {
+        proto::PrepareRequest {
+            built: busy(self).built.map(|built| *built),
+            ..kept.order(machine, fittings)
+        }
+    }
+
+    /// The machine ended: nothing of it is kept any more, but the files one
+    /// that came back has nowhere else, which this vmm starts it again from.
     fn forget_kept(&mut self) {
-        if let Some(keep) = self.kept.as_mut().and_then(|kept| kept.keep.take()) {
+        if let Some(kept) = &mut self.kept
+            && let Some(keep) = kept.keep.take()
+        {
             keep.end();
+            if !kept.came_back {
+                crate::keep::assets::let_go(&kept.directory, &[]);
+            }
         }
     }
 }
@@ -244,14 +279,17 @@ struct Shared {
 }
 
 impl Shared {
-    fn keeping(&self, machine: &Machine) -> Option<kept::KeepRequest> {
-        lock(&self.keeping).take().or_else(|| {
-            let directory = self.keep_each.get()?.join(machine.id.as_str());
-            Some(kept::KeepRequest {
-                directory: directory.display().to_string(),
-                back: None,
-            })
-        })
+    fn keeping(&self, machine: &Machine, fittings: proto::Fittings) -> Option<Keeping> {
+        let asked = lock(&self.keeping).take();
+        if let Some(asked) = asked {
+            return Some(Keeping::new(asked, false, fittings));
+        }
+        let directory = self.keep_each.get()?.join(machine.id.as_str());
+        let each = kept::KeepRequest {
+            directory: directory.display().to_string(),
+            back: None,
+        };
+        Some(Keeping::new(each, true, fittings))
     }
 }
 
@@ -835,11 +873,14 @@ impl Orders {
     pub async fn finish(&self) {
         let _ = self
             .blocking(|shared| {
-                if let Holding::Busy(held) = &mut *lock(&shared.holding)
-                    && held.vm.take().is_some()
-                {
-                    held.forget_kept();
-                    tracing::info!(machine = %held.machine.id, "the vmm ends, and its machine with it");
+                if let Holding::Busy(held) = &mut *lock(&shared.holding) {
+                    if held.vm.take().is_some() {
+                        held.forget_kept();
+                        tracing::info!(machine = %held.machine.id, "the vmm ends, and its machine with it");
+                    }
+                    if let Some(kept) = held.kept.as_ref().filter(|kept| kept.keep.is_none()) {
+                        crate::keep::assets::let_go(&kept.directory, &[]);
+                    }
                 }
                 Ok(())
             })
@@ -907,9 +948,7 @@ impl Shared {
             endings,
         };
         let start = |setup: Setup<'_>, beginning: Beginning<'_>| match keep {
-            Some(keep) => {
-                Vm::start_kept(setup, beginning, paused, keep.clone()).inspect_err(|_| keep.end())
-            }
+            Some(keep) => Vm::start_kept(setup, beginning, paused, keep),
             None if paused => Vm::start_paused(setup, beginning),
             None => Vm::start(setup, beginning),
         };
@@ -1334,9 +1373,7 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
-            let kept = shared
-                .keeping(&machine)
-                .map(|keeping| Keeping::new(keeping, asked));
+            let kept = shared.keeping(&machine, asked);
             let held = Held {
                 machine,
                 fittings,
@@ -1383,6 +1420,7 @@ impl vmm_server::Vmm for Orders {
             }
             let state = held.fittings.state.take();
             if let Err(error) = shared.boot(held, state.as_ref(), paused) {
+                held.forget_kept();
                 held.fittings.state = state;
                 return Err(cannot_start(format!("{error:#}")));
             }
@@ -1425,9 +1463,17 @@ impl vmm_server::Vmm for Orders {
                 let fittings = Fittings::try_from(request.fittings.clone().unwrap_or_default())
                     .map_err(|error| Status::invalid_argument(error.to_string()))?;
                 let cache = self.shared.assets.clone();
-                let shown = tokio::task::spawn_blocking(move || carried(&fittings, &taken, &cache))
-                    .await
-                    .map_err(|error| Status::internal(format!("an order failed: {error}")))??;
+                let comes_back = lock(&self.shared.keeping)
+                    .as_ref()
+                    .is_some_and(|kept| kept.back.is_some());
+                let shown = tokio::task::spawn_blocking(move || match &fittings.seen {
+                    Some(seen) if comes_back && seen.assets == taken => {
+                        Shown::open_checked(&seen.file, &taken).map_err(unshown)
+                    }
+                    _ => carried(&fittings, &taken, &cache),
+                })
+                .await
+                .map_err(|error| Status::internal(format!("an order failed: {error}")))??;
                 Some(shown)
             }
             None => None,
@@ -1856,12 +1902,14 @@ impl vmm_server::Vmm for Orders {
                 .gain(std::path::Path::new(&file), &within)
                 .map_err(|error| ungained(&at, error))?;
             let (name, file) = shown.seen(&shared.assets).map_err(unseen)?;
-            if let Some(kept) = &mut held.kept {
-                kept.seen = Some(proto::Seen {
-                    assets: name.to_string(),
-                    file: file.display().to_string(),
-                });
-                held.write_order();
+            if let Some(kept) = &mut held.kept
+                && let Some(keep) = kept.keep.clone()
+            {
+                let (assets, lack) = kept.keep_assets(&keep, Some((name, file)));
+                if let Some(kept) = &held.kept {
+                    let order = held.order_as_built(kept, &held.machine, &held.fittings);
+                    keep.assets(order, assets, lack);
+                }
             }
             Ok(Response::new(busy(held)))
         })
@@ -2173,10 +2221,15 @@ impl keeping_server::Keeping for Orders {
             let protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
                 Some(Ok(protection)) => protection,
                 Some(Err(error)) => return Err(Status::internal(error.to_string())),
-                None => kept::Protection {
-                    lacks: vec![String::from("nothing is written of it while it runs")],
-                    ..Default::default()
-                },
+                None => {
+                    let lack = held.kept.as_ref().and_then(|kept| kept.lack.clone());
+                    let why = lack
+                        .unwrap_or_else(|| String::from("nothing is written of it while it runs"));
+                    kept::Protection {
+                        lacks: vec![why],
+                        ..Default::default()
+                    }
+                }
             };
             Ok(Response::new(protection))
         })

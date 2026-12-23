@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use virtax_machine::proto as machine;
 use virtax_vmm::keep::access::{BEGUN, answer_again};
 use virtax_vmm::keep::record::Record;
-use virtax_vmm::keep::{After, NOT_WRITTEN, load, protection};
+use virtax_vmm::keep::{After, NOT_WRITTEN, Refused, load, protection};
 use virtax_vmm::proto::kept;
 use virtax_vmm::*;
 
@@ -73,37 +73,63 @@ fn words<'a>(environment: &'a [(&'static str, String)]) -> Vec<(&'static str, &'
         .collect()
 }
 
-impl Little {
-    async fn start(program: Program) -> Self {
-        Self::start_in(program, &vmm::program(), Keeps::Told).await
+/// How a machine is started.
+struct Start {
+    program: Program,
+    /// The build of its vmm, and what is in that one's environment.
+    of: String,
+    environment: Vec<(&'static str, String)>,
+    keeps: Keeps,
+    /// Its processors, of which the program uses the first.
+    cpus: u32,
+    directory: tempfile::TempDir,
+    /// Where its kernel and its assets lie, for a machine that has some.
+    files: Option<PathBuf>,
+}
+
+impl Start {
+    fn of(program: Program) -> Self {
+        Self {
+            program,
+            of: vmm::program(),
+            environment: Vec::new(),
+            keeps: Keeps::Told,
+            cpus: 1,
+            directory: tempfile::tempdir().unwrap(),
+            files: None,
+        }
     }
 
-    /// Starts the machine in a vmm of the build `of`.
-    async fn start_in(program: Program, of: &str, keeps: Keeps) -> Self {
-        let directory = tempfile::tempdir().unwrap();
-        Self::start_with(program, of, keeps, 1, directory, Vec::new()).await
-    }
-
-    /// Starts the machine with `cpus` processors, of which the program uses
-    /// the first, in a vmm in this `environment`.
-    async fn start_with(
-        program: Program,
-        of: &str,
-        keeps: Keeps,
-        cpus: u32,
-        directory: tempfile::TempDir,
-        mut environment: Vec<(&'static str, String)>,
-    ) -> Self {
+    async fn run(self) -> Little {
+        let Self {
+            program,
+            of,
+            mut environment,
+            keeps,
+            cpus,
+            directory,
+            files,
+        } = self;
         let each = directory.path().join("each");
         let kept = each.join("little");
         let disk = directory.path().join("disk");
         std::fs::write(&disk, vec![0; 1 << 20]).unwrap();
-        let kernel = program.kernel(directory.path());
+        let assets = files.as_ref().map(|files| {
+            let (from, made) = (files.join("from"), files.join("made"));
+            std::fs::create_dir(&from).unwrap();
+            std::fs::create_dir(&made).unwrap();
+            std::fs::write(from.join("asset"), vec![7; 4 << 20]).unwrap();
+            std::os::unix::fs::symlink(made, directory.path().join("assets")).unwrap();
+            Assets {
+                from: vec![from.display().to_string()],
+            }
+        });
+        let kernel = program.kernel(files.as_deref().unwrap_or(directory.path()));
         if keeps == Keeps::Each {
             environment.push(("VIRTAX_KEEP_MACHINES", each.display().to_string()));
         }
         let words = words(&environment);
-        let mut vmm = Vmm::of(of, directory.path(), Path::new(NO_BLOCKS), &words).await;
+        let mut vmm = Vmm::of(&of, directory.path(), Path::new(NO_BLOCKS), &words).await;
         if keeps == Keeps::Told {
             let told = vmm.keep(&kept, None).await;
             told.expect("the vmm keeps the machine");
@@ -138,6 +164,7 @@ impl Little {
                         block: "root".into(),
                         file: disk.display().to_string(),
                     }],
+                    assets,
                     ..Default::default()
                 }),
             })
@@ -149,10 +176,10 @@ impl Little {
             .expect("the machine starts");
         let msrs = vmm.msrs().await;
         assert!(!msrs.is_empty());
-        Self {
-            said: match keeps {
-                Keeps::Not => Said::in_process(vmm.id(), MEMORY),
-                _ => Said::of(&kept.join("memory")),
+        Little {
+            said: match kept.join("memory") {
+                memory if memory.exists() => Said::of(&memory),
+                _ => Said::in_process(vmm.id(), MEMORY),
             },
             directory,
             kept,
@@ -161,6 +188,12 @@ impl Little {
             environment,
             seen: BTreeMap::new(),
         }
+    }
+}
+
+impl Little {
+    async fn start(program: Program) -> Self {
+        Start::of(program).run().await
     }
 
     fn vmm(&self) -> &Vmm {
@@ -450,7 +483,11 @@ fn rand() -> u64 {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs /dev/kvm"]
 async fn every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id() {
-    let mut little = Little::start_in(Program::Writes, &vmm::program(), Keeps::Each).await;
+    let each = Start {
+        keeps: Keeps::Each,
+        ..Start::of(Program::Writes)
+    };
+    let mut little = each.run().await;
     little.counted(100).await;
     let (left, _) = little.crash();
     let before = little.said.count();
@@ -512,6 +549,7 @@ impl Little {
             let asked = keeping.protection(kept::ProtectionRequest {}).await;
             let said = asked.expect("the vmm answers").into_inner();
             assert_eq!(said.processors, 2);
+            assert!(said.started > 0 && said.since == 0);
             let mut why = said.lacks;
             why.retain(|why| why.starts_with(NOT_WRITTEN));
             if is(&why, said.written) {
@@ -533,12 +571,11 @@ impl Little {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs /dev/kvm and a C compiler"]
 async fn a_running_machine_says_that_a_crash_would_lose_it() {
-    let directory = tempfile::tempdir().unwrap();
-    let stand_in = StandIn::new(directory.path());
-    let environment = stand_in.environment.clone();
-    let (of, told) = (vmm::program(), Keeps::Told);
-    let mut little =
-        Little::start_with(Program::Writes, &of, told, 2, directory, environment).await;
+    let mut start = Start::of(Program::Writes);
+    let stand_in = StandIn::new(start.directory.path());
+    start.environment.clone_from(&stand_in.environment);
+    start.cpus = 2;
+    let mut little = start.run().await;
     let no_device = |why: &[String], written| {
         why == [format!(
             "{NOT_WRITTEN}: the host module has no device for it"
@@ -583,16 +620,153 @@ async fn a_running_machine_says_that_a_crash_would_lose_it() {
     assert_eq!(little.said.wrong(), 0);
 }
 
+/// A panic of the host's kernel takes the files a machine was started from
+/// when they lie in the host's memory: it comes back without them and with
+/// what it gained, starts itself again after that, and is started again. The
+/// last vmm leaves none of them behind.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm"]
+async fn a_machine_needs_none_of_the_files_it_was_started_from() {
+    let files = tempfile::tempdir_in("/dev/shm").unwrap();
+    let start = Start {
+        files: Some(files.path().to_owned()),
+        ..Start::of(Program::Restarts)
+    };
+    let mut little = start.run().await;
+    little.counted(100).await;
+    let started = load(&little.kept, After::Vmm).unwrap().assets;
+    let gained = files.path().join("gained");
+    std::fs::write(&gained, b"gained").unwrap();
+    let gain = GainRequest {
+        file: gained.display().to_string(),
+        at: "gained".into(),
+    };
+    little.vmm().orders.clone().gain(gain).await.unwrap();
+    let kept = load(&little.kept, After::Vmm).unwrap();
+    assert_eq!(kept.assets.len(), 2, "{:?}", kept.assets);
+    assert_eq!(kept.assets[0], started[0]);
+    assert_ne!(kept.assets[1], started[1]);
+    let (left, _) = little.crash();
+    drop(files);
+    little.come_back(left, Without::Nothing).await;
+    little.counted(little.said.count() + 100).await;
+
+    little.vmm().type_in(vec![1]).await;
+    let since = Instant::now();
+    while little.vmm.as_mut().unwrap().busy().await.boots < 2 {
+        assert!(since.elapsed() < PATIENCE, "it does not start again");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    // Its memory is a new one.
+    little.said = Said::of(&little.kept.join("memory"));
+    little.counted(little.said.count() + 100).await;
+    assert_eq!(load(&little.kept, After::Vmm).unwrap().assets, kept.assets);
+
+    let mut orders = little.vmm().orders.clone();
+    orders.stop(StopRequest::default()).await.unwrap();
+    assert!(matches!(
+        load(&little.kept, After::Vmm),
+        Err(Refused::Nothing(_))
+    ));
+    orders.start(StartRequest::default()).await.unwrap();
+    little.said = Said::of(&little.kept.join("memory"));
+    little.counted(little.said.count() + 100).await;
+    assert_eq!(load(&little.kept, After::Vmm).unwrap().assets, kept.assets);
+    let last = little.vmm.take().unwrap();
+    assert!(last.running.stop().await.success());
+    let left: Vec<_> = std::fs::read_dir(&little.kept).unwrap().collect();
+    assert!(left.is_empty(), "{left:?}");
+    let shared = little.kept.with_file_name(".assets");
+    assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
+}
+
+/// A file system in memory with room for `bytes`, which only this thread and
+/// what it starts see.
+struct SmallDisk(std::ffi::CString);
+
+impl SmallDisk {
+    fn at(path: &Path, bytes: u64) -> Self {
+        let size = std::ffi::CString::new(format!("size={bytes}")).unwrap();
+        let at = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+        let done = |done: libc::c_int| assert_eq!(done, 0, "{}", std::io::Error::last_os_error());
+        let private = libc::MS_REC | libc::MS_PRIVATE;
+        let none = std::ptr::null();
+        // SAFETY: each call takes flags, null, and strings that live here.
+        unsafe {
+            done(libc::unshare(libc::CLONE_NEWNS));
+            done(libc::mount(none, c"/".as_ptr(), none, private, none.cast()));
+            let kind = c"tmpfs".as_ptr();
+            done(libc::mount(
+                kind,
+                at.as_ptr(),
+                kind,
+                0,
+                size.as_ptr().cast(),
+            ));
+        }
+        Self(at)
+    }
+}
+
+impl Drop for SmallDisk {
+    fn drop(&mut self) {
+        // SAFETY: the string lives.
+        unsafe { libc::umount2(self.0.as_ptr(), libc::MNT_DETACH) };
+    }
+}
+
+/// A machine that is kept because every one is runs also when what it is kept
+/// on is full, says that it is not protected and why, and takes no room with
+/// what did not fit: first its assets do not, then its memory.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm and root"]
+async fn a_full_disk_costs_a_machine_its_protection_and_nothing_else() {
+    for (room, begins, files) in [
+        (
+            MEMORY + (8 << 20),
+            "its assets are not beside what is kept of it",
+            1,
+        ),
+        (MEMORY / 2, "cannot keep the machine in ", 0),
+    ] {
+        let from = tempfile::tempdir().unwrap();
+        let start = Start {
+            files: Some(from.path().to_owned()),
+            keeps: Keeps::Each,
+            ..Start::of(Program::Writes)
+        };
+        let each = start.directory.path().join("each");
+        std::fs::create_dir(&each).unwrap();
+        let small = SmallDisk::at(&each, room);
+        let mut little = start.run().await;
+        little.counted(100).await;
+        let keeping = &mut little.vmm.as_mut().unwrap().keeping;
+        let said = keeping.protection(kept::ProtectionRequest {}).await;
+        let said = said.unwrap().into_inner();
+        let why = said.lacks.iter().find(|why| why.starts_with(begins));
+        let why = why.unwrap_or_else(|| panic!("{:?}", said.lacks));
+        assert!(why.contains("No space left on device"), "{why}");
+        assert_eq!(said.since, 0);
+        let shared = std::fs::read_dir(each.join(".assets"));
+        assert_eq!(shared.map_or(0, Iterator::count), files);
+        let own = std::fs::read_dir(&little.kept).unwrap().count();
+        assert_eq!(own == 0, files == 0, "{own} files");
+        assert_eq!(little.said.wrong(), 0);
+        drop(little);
+        drop(small);
+    }
+}
+
 /// The vmm of a machine that is not kept does not touch the device.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs /dev/kvm and a C compiler"]
 async fn a_machine_that_is_not_kept_is_not_given_to_the_host_module() {
-    let directory = tempfile::tempdir().unwrap();
-    let stand_in = StandIn::new(directory.path());
+    let mut start = Start::of(Program::Writes);
+    let stand_in = StandIn::new(start.directory.path());
     stand_in.takes(2);
-    let environment = stand_in.environment.clone();
-    let (of, not) = (vmm::program(), Keeps::Not);
-    let little = Little::start_with(Program::Writes, &of, not, 2, directory, environment).await;
+    start.environment.clone_from(&stand_in.environment);
+    (start.cpus, start.keeps) = (2, Keeps::Not);
+    let little = start.run().await;
     little.counted(1000).await;
     assert_eq!(stand_in.answers(), [0; 0]);
 }
@@ -705,7 +879,12 @@ async fn an_access_takes_so_long() {
     builds.push(("not kept", vmm::program(), Keeps::Not));
     builds.extend(before.map(|before| ("before", before, Keeps::Not)));
     for (name, build, keeps) in builds {
-        let little = Little::start_in(Program::Timed, &build, keeps).await;
+        let timed = Start {
+            of: build,
+            keeps,
+            ..Start::of(Program::Timed)
+        };
+        let little = timed.run().await;
         while little.said.count() < little::TIMES {
             assert!(since.elapsed() < Duration::from_secs(120));
             tokio::time::sleep(Duration::from_millis(20)).await;

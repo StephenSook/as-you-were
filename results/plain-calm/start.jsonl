@@ -1,4 +1,3 @@
-{"ns": 60096295349775, "end": "ConnectionRefusedError: Connection refused"}
-{"ns": 60096497416186, "asked": {"q": 1}}
-{"ns": 60096500071671, "answer": {"q": 1, "count": 1, "boot": "b84e88dc-0ce2-403d-92c8-9fea8990d764", "proof": null}}
-{"ns": 60096500104663, "end": "answered"}
+{"ns": 62442015434458, "asked": {"q": 1}}
+{"ns": 62442019412409, "answer": {"q": 1, "count": 1, "boot": "6a251029-89f5-4290-a5ab-7b1dce8edee8", "proof": null}}
+{"ns": 62442019454458, "end": "answered"}

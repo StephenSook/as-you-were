@@ -56,6 +56,11 @@ def ask(host, port, seconds, path, value, again):
                 time.sleep(0.2)
 
 
+# The panic is on the console before the other processors stop: for a moment the server still answers, also a new connection.
+# It starts again two seconds after the panic. Only from here on does an answer say that something lived on.
+SETTLED = 2e9
+
+
 def lines(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
@@ -86,18 +91,25 @@ def check(folder):
         missing.append("a wrong answer before the crash")
     if not after:
         missing.append("no new connection was answered")
-    panics = (folder / "console-1.txt").read_text(errors="replace").count("Kernel panic - not syncing")
-    if panics != meta["planted"]:
-        missing.append(f"{panics} panics on the console, {meta['planted']} planted")
+    elif after[0]["ns"] < crash + SETTLED:
+        missing.append("the new connection was answered before the server was down")
+    if not any(crash - 5e8 < x["ns"] < crash for x in old if "answer" in x):
+        missing.append("no answer in the last half second before the crash")
+    ended = [x["end"] for x in old if "end" in x and x["ns"] >= crash]
+    if not ended:
+        missing.append("nothing says how the connection ended")
+    alive = any(x["ns"] > crash + SETTLED for x in old if "answer" in x)
+    if ended and not alive and "reset" not in ended[-1].lower():
+        missing.append(f"the connection ended with {ended[-1]}, and not with a reset")
+    console = (folder / "console-1.txt").read_text(errors="replace")
+    panics, ours = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
+    if not panics == ours == meta["planted"]:
+        missing.append(f"{panics} panics on the console, {ours} of them by sysrq, {meta['planted']} planted")
     if missing:
         print(f"INCOMPLETE {folder.name}: {'; '.join(missing)}")
         return 2
 
-    # Answers can be under way when the crash is asked for. Half a second later none of them is.
-    ended = [x for x in old if "end" in x and x["ns"] >= crash]
-    alive = any(x["ns"] > crash + 5e8 for x in old if "answer" in x)
-    how = ended[-1]["end"] if ended else "open"
-    connection = "kept" if alive else "reset" if "reset" in how.lower() else f"lost ({how})"
+    connection = "kept" if alive else "reset"
     boot = "same" if after[0]["answer"]["boot"] == before[0]["boot"] else "different"
     value = "kept" if right(after[0]["answer"]) else "gone"
     server = "same" if meta["server_boot_before"] == meta["server_boot_after"] else "different"

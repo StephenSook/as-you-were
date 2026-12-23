@@ -164,7 +164,26 @@ program!(
 "
 );
 
+// Counts until a byte is typed, and starts itself again then.
+program!(
+    restarts,
+    "
+2:  inc rbx
+    mov [rbp], rbx
+    mov edx, 0x3fd
+    in al, dx
+    test al, 1
+    jz 2b
+    mov al, 0xfe
+    out 0x64, al
+3:  hlt
+    jmp 3b
+"
+);
+
 unsafe extern "C" {
+    static kept_restarts: u8;
+    static kept_restarts_end: u8;
     static kept_timed: u8;
     static kept_timed_end: u8;
     static kept_reads: u8;
@@ -183,6 +202,7 @@ pub enum Program {
     ReadsStrings,
     Writes,
     WritesStrings,
+    Restarts,
     Timed,
 }
 
@@ -210,6 +230,7 @@ impl Program {
                     &raw const kept_writes_strings,
                     &raw const kept_writes_strings_end,
                 ),
+                Self::Restarts => (&raw const kept_restarts, &raw const kept_restarts_end),
                 Self::Timed => (&raw const kept_timed, &raw const kept_timed_end),
             };
             std::slice::from_raw_parts(from, usize::try_from(to.offset_from(from)).unwrap())

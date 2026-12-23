@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=41
+bad=0 n=${1:-9} build=${2:-} least=55
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -25,6 +25,8 @@ trap leave EXIT
 # shellcheck source=/dev/null
 . "$here/checks.sh"
 field() { server show "$n" | sed -n "s/^$1=//p"; }
+admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
+there() { if ip link show "$1" > /dev/null 2>&1; then echo yes; else echo no; fi; }
 boot() { server ssh "$n" cat /proc/sys/kernel/random/boot_id; }
 linuxes() { server console "$n" --from "$1" | grep -ac 'Linux version'; }
 
@@ -49,6 +51,42 @@ printf '#!/bin/sh\necho planted >&2\nexit 1\n' > "$dir/broken/virtax-install"
 stops 'an installation that fails' 'the installation failed' server up "$n" --virtax "$dir/broken"
 says 'its unfinished server does not run on' '' field pid
 stops 'the same once more' 'the installation failed' server up "$n" --virtax "$dir/broken"
+server forget "$n"
+
+# Cables and bridges of others: neither used nor taken away.
+other=$((n % 99 + 1)) net=${AYW_NET:-88}
+admin ip tuntap add dev "ayw$net-$other" mode tap
+stops 'a cable that somebody else made is not taken' 'belongs to somebody else' server up "$other" --virtax none
+server down "$other" || true
+says 'and not taken away' yes there "ayw$net-$other"
+admin ip link delete "ayw$net-$other" 2> /dev/null || true
+admin ip link add ayw251 type bridge
+AYW_NET=251 stops 'a bridge that somebody else made is not taken' 'not one of ours' server up "$other" --virtax none
+AYW_NET=251 server down "$other" || true
+says 'and not taken away' yes there ayw251
+admin ip link delete ayw251 2> /dev/null || true
+
+# Ctrl+C at a keyboard goes to all programs of the command, in the middle of the start.
+interrupted() {
+  python3 -I - "$here/server.sh" "$dir/state/ayw$net-$n/qemu.pid" "$n" << 'PY'
+import os, signal, subprocess, sys, time
+p = subprocess.Popen(["bash", sys.argv[1], "up", sys.argv[3], "--virtax", "none"], start_new_session=True,
+                     stderr=subprocess.DEVNULL, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+for _ in range(600):
+    if os.path.exists(sys.argv[2]):
+        break
+    time.sleep(0.1)
+time.sleep(1)
+os.killpg(p.pid, signal.SIGINT)
+print("ended with an error" if p.wait(60) else "went on")
+PY
+}
+says 'Ctrl+C in the middle of a start' 'ended with an error' interrupted
+says 'leaves no server' '' field pid
+says 'and no cable' no there "ayw$net-$n"
+ln -s "$dir/state" "$dir/link"
+stops 'a folder for the servers that is a link' 'is a link' env AYW_STATE="$dir/link" bash "$here/server.sh" forget "$n"
+if [ -d "$dir/state/ayw$net-$n" ]; then ok 'nothing was deleted through it'; else no 'deleted through the link'; fi
 server forget "$n"
 
 with=(--virtax none --mem 3072 --add kdump-tools --append 'crashkernel=640M ayw_mark=1')
@@ -78,6 +116,19 @@ takes 'up once more with the same options' server up "$n" "${with[@]}"
 stops 'up with other options on one that runs' 'down first' server up "$n" --virtax none --mem 2048
 stops 'up with --fresh on one that runs' 'down first' server up "$n" "${with[@]}" --fresh
 says 'the same process still runs' "$pid" field pid
+
+# Somebody types a name at the login prompt, somebody else looks on.
+timeout 5 bash "$here/server.sh" console "$n" --from "$(server console "$n" --size)" --follow > "$dir/seen.txt" &
+looks=$!
+sleep 1
+long=ayw-typed-by-a-test
+takes 'a line typed into the console' server console "$n" --send "$long"
+wait "$looks" || true
+if grep -aqF "$long" "$dir/seen.txt" && grep -aq 'Password:' "$dir/seen.txt"; then ok 'its answer is seen by who follows the console'; else no "seen: $(tail -2 "$dir/seen.txt")"; fi
+
+# Somebody else has a server of the same number, in a folder of their own. Their down is not ours.
+AYW_STATE=$dir/else server down "$n" || true
+takes 'the down of somebody else does not cut our cable' server ssh "$n" true
 
 # An orderly end, then another disk is asked for: the old one has to stay until somebody says --fresh.
 server ssh "$n" 'echo kept > /root/note'
@@ -118,20 +169,22 @@ said=$(server crash "$n" --by nmi 2>&1) || true
 if grep -q '^panic=.*Kernel panic - not syncing: NMI' <<< "$said"; then ok 'a panic by an interrupt from outside'; else no "no panic: $said"; fi
 sleep 10
 says 'it stays dead' 0 linuxes "$second"
-stops 'and does not answer' '' timeout 8 bash "$here/server.sh" ssh "$n" true
+stops 'and does not answer' 'timed out' timeout 8 bash "$here/server.sh" ssh "$n" true
 says 'its process is still there to be looked at' "$pid" field pid
 
 bridge=$(field bridge) name=$(field folder)
 # The bridge goes with the last server on it. Meanwhile no other one may put its cable there.
-stops 'the network is changed by one at a time' '' flock /sys/class/net timeout 3 bash "$here/server.sh" down "$((n % 99 + 1))"
+says 'the network is changed by one at a time' 124 bash -c "flock /sys/class/net timeout 3 bash '$here/server.sh' down $other; echo \$?"
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
 
 # The control for the shadow stacks: a server as it was before, and the same one program in it.
 if grep -qw user_shstk /proc/cpuinfo && [ "$(qemu-system-x86_64 -cpu help | grep -cw shstk)" = 0 ]; then
-  least=$((least + 2))
+  least=$((least + 3))
   takes 'a server with shadow stacks by half' server up "$n" --virtax none --mem 1024 --shadow-stacks --cpu host,migratable=off,+invtsc
-  # Another program has to run on that processor meanwhile, or there is nobody whom it could kill.
+  printf nousershstk > "$dir/state/ayw$net-$n/shadow"
+  stops 'one that should have none, and has them, is refused' 'it has shadow stacks' server wait "$n"
+  # Another program has to run on that processor meanwhile, or there is none that it could kill.
   timeout 20 bash "$here/server.sh" ssh "$n" "timeout 6 taskset -c 1 yes > /dev/null & sleep 0.3
     for _ in 1 2 3 4 5; do taskset -c 1 python3 -I -c '$ask'; done; wait" > /dev/null 2>&1 || true
   # Either line can come alone: when init itself is hit before the others, Linux panics at once.

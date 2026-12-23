@@ -111,10 +111,33 @@ copy_of() { # copy_of <round> <new name>
 }
 again() { (cd "$dir/$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS); }
 says 'a round that lost everything ends with 0' 0 ends "$results/plain-1"
+says 'and says what happened' 'CONTROL plain virtax: connection reset, boot id different, value gone' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' | head -1"
 says 'a round without a crash ends with 1' 1 ends "$results/plain-calm"
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
+# What would let the control pass for a wrong reason: x are the caller's lines, c is the console, m the notes of the round.
+spoil() { # spoil <new name> <what> <change in Python>
+  copy_of plain-1 "$1"
+  python3 -I - "$dir/$1" "$3" << 'PY'
+import json, pathlib, sys
+at = pathlib.Path(sys.argv[1])
+x = [json.loads(line) for line in (at / "caller.jsonl").read_text().splitlines()]
+c, m = (at / "console-1.txt").read_text("latin-1"), json.loads((at / "meta.json").read_text())
+exec(sys.argv[2])
+(at / "caller.jsonl").write_text("".join(json.dumps(line) + "\n" for line in x))
+(at / "console-1.txt").write_text(c, "latin-1")
+PY
+  again "$1"
+  says "$2" 2 ends "$dir/$1"
+}
+spoil quiet 'no answers in the last second before the crash' 'x = [y for y in x if not m["crash_ns"] - 1e9 < y["ns"] < m["crash_ns"]]'
+spoil open 'nothing says how the connection ended' 'x = [y for y in x if "end" not in y]'
+spoil slow 'the connection ended, but not with a reset' 'x[-1]["end"] = "TimeoutError: timed out"'
+spoil itself 'a panic that is not the planted one' 'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
+spoil early 'a new connection that the old server still answered' 'n = at / "after.jsonl"; l = [json.loads(y) for y in n.read_text().splitlines()]; l[-2]["ns"] = m["crash_ns"] + 300_000_000; n.write_text("".join(json.dumps(y) + "\n" for y in l[-2:]))'
+spoil twice 'one more panic' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
 copy_of plain-1 sick
 echo '[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.so.6 (planted)' > "$dir/sick/faults.txt"
 again sick
@@ -122,4 +145,4 @@ says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/si
 says 'and all of them are counted' '4 rounds: 1 lost everything, 1 did not, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 26
+finish selftest 33

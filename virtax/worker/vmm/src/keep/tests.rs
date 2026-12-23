@@ -248,6 +248,58 @@ fn a_running_machine_says_whether_a_crash_finds_its_processors() {
     ));
 }
 
+/// A machine runs before it is protected, and may lose that again: since when
+/// it is so is said beside when it was started.
+#[test]
+fn a_running_machine_says_since_when_it_is_protected() {
+    let directory = tempfile::tempdir().unwrap();
+    let keep = running(directory.path());
+    let times = || {
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        let now = protection(directory.path()).unwrap();
+        (now.started, now.since)
+    };
+    keep.order(|order| order.unprotected.clear());
+    let (started, since) = times();
+    assert!(started > 0 && since == 0);
+    let null = Path::new("/dev/null");
+    assert!(keep.write_down(null, 2, |_, _, _| Ok(())));
+    let (same, first) = times();
+    assert!(same == started && first > started);
+    assert_eq!(times(), (started, first));
+
+    keep.unprotected("something is missing", true);
+    assert_eq!(times(), (started, 0));
+    keep.order(|order| order.unprotected.clear());
+    let (_, second) = times();
+    assert!(second > first);
+
+    // A disk that lacked something until later than that.
+    let mut disks = kept::Devices {
+        since: second + 5,
+        ..Default::default()
+    };
+    let mut devices = keep.answers(Part::Devices).unwrap();
+    devices.changed(&disks, None);
+    assert_eq!(times(), (started, second + 5));
+    disks.disks.push(kept::Disk {
+        lack: String::from("no table"),
+        ..Default::default()
+    });
+    devices.changed(&disks, None);
+    assert_eq!(times(), (started, 0));
+    devices.changed(&kept::Devices::default(), None);
+
+    // The one that comes back is another run, and its processors are too.
+    drop(keep);
+    let keep = Keep::take_up(directory.path(), Vec::new()).unwrap();
+    keep.order(|order| order.set_phase(kept::Phase::Running));
+    let (again, since) = times();
+    assert!(again > second && since == 0);
+    assert!(keep.write_down(null, 2, |_, _, _| Ok(())));
+    assert!(times().1 > second);
+}
+
 /// The call to the host module, made on a file that does not know it.
 #[test]
 fn a_device_that_is_none_takes_no_processor() {
@@ -346,4 +398,38 @@ fn a_processors_last_access_is_found_in_any_devices_record() {
     assert_eq!(again(exit(0x500)), Again::Recorded(b"B".to_vec()));
     // An older one that stands in another record is not taken for it.
     assert!(matches!(again(exit(0x3f8)), Again::Refuse(_)));
+}
+
+#[test]
+fn a_machine_whose_assets_are_not_there_is_not_protected() {
+    let machines = tempfile::tempdir().unwrap();
+    let directory = machines.path().join("one");
+    std::fs::create_dir(&directory).unwrap();
+    let keep = running(&directory);
+    let from = machines.path().join("kernel");
+    std::fs::write(&from, b"kernel").unwrap();
+    let asset = assets::keep(&directory, &from, None).unwrap();
+    keep.assets(prepare(), vec![asset.clone()], None);
+    assert_eq!(
+        load(&directory, After::Vmm).unwrap().assets,
+        std::slice::from_ref(&asset)
+    );
+
+    let lacks = || protection(&directory).unwrap().lacks;
+    keep.assets(
+        prepare(),
+        vec![asset.clone()],
+        Some(String::from("no room")),
+    );
+    let lack = format!("{NOT_BESIDE}: no room");
+    assert!(lacks().contains(&lack), "{:?}", lacks());
+    // Its vmm alone may end: it holds what it could not keep elsewhere.
+    assert!(load(&directory, After::Vmm).is_ok());
+    keep.assets(prepare(), vec![asset.clone()], None);
+    assert!(!lacks().contains(&lack), "{:?}", lacks());
+
+    std::fs::remove_file(&asset.file).unwrap();
+    let refused = load(&directory, After::Vmm).unwrap_err().to_string();
+    assert!(refused.contains(&asset.file), "{refused}");
+    assert!(lacks().iter().any(|lack| lack.contains(&asset.file)));
 }

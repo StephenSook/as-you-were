@@ -26,6 +26,11 @@ message Protection {
   // them the host module writes down as the host's kernel ends.
   uint32 processors = 2;
   uint32 written = 3;
+  // When this vmm had the machine ready to run, and since when it is
+  // protected, in milliseconds since 1970 by the host's clock; `since` is 0
+  // while it is not.
+  uint64 started = 4;
+  uint64 since = 5;
 }
 
 // The next machine this vmm takes or prepares is kept: what a new vmm needs
@@ -89,6 +94,10 @@ message Order {
   // The machine's processors, and how many of them it writes down so.
   uint32 processors = 7;
   uint32 written = 8;
+  // When its vmm had it ready to run, and since when nothing here says that
+  // it is not protected, in milliseconds since 1970; 0 while it is not so.
+  uint64 started = 9;
+  uint64 since = 10;
 }
 
 enum Phase {
@@ -129,6 +138,9 @@ message Devices {
   repeated Access answered = 3;
   // What a saved device has no place for, of each disk.
   repeated Disk disks = 4;
+  // Since when no disk lacks anything, in milliseconds since 1970; 0 while
+  // one does.
+  uint64 since = 5;
 }
 
 message Disk {

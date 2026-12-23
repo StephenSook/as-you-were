@@ -19,18 +19,21 @@ nanoseconds() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLO
 
 console() { # console <n> <from byte> <file>
   # Addresses are taken out, and the hashes of the certificates in Linux: they are public, but look like keys to a scanner.
+  # So are the names of the programs for which Ubuntu loads a profile: they have nothing to do with this.
   # Apart from that the console is kept as it came.
   server console "$1" --from "$2" | tr -d '\r' |
-    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$3"
+    sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; s/(operation=\"profile_load\".* name=)\"[^\"]*\"/\1\"(name)\"/" > "$3"
 }
 
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
   local code=0
+  # First of all the server, or a full disk would leave it running.
+  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true
+  server down "$1" --hard || true
   console "$1" "$3" "$2/console-1.txt" || true
   server faults "$1" --from "$3" > "$2/faults.txt" || true
   echo '{"broke_off": true}' > "$2/meta.json"
   (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
-  server down "$1" --hard || true
   check "$2" || code=$?
   exit "$code"
 }
@@ -69,6 +72,7 @@ run() {
   else
     planted=1 said=$(server crash "$n" --restart 2)
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
+    sleep 2 # for a moment it still answers, see plain.py
   fi
   python3 -I "$here/plain.py" ask "$address" "$port" 180 "$out/after.jsonl" "$value" --again
   wait "$caller"

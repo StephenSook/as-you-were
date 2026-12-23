@@ -20,7 +20,7 @@ pub fn program() -> String {
 
 /// A vmm, and its machine's console.
 pub struct Vmm {
-    running: Running,
+    pub running: Running,
     pub orders: VmmClient<Channel>,
     pub keeping: KeepingClient<Channel>,
     pub typing: mpsc::Sender<ConsoleRequest>,
@@ -92,12 +92,16 @@ impl Vmm {
         self.running.id().unwrap()
     }
 
-    pub async fn msrs(&mut self) -> Vec<u32> {
+    pub async fn busy(&mut self) -> Busy {
         let asked = self.orders.holding(HoldingRequest { msrs: true }).await;
         match asked.unwrap().into_inner().holding {
-            Some(holding_answer::Holding::Busy(busy)) => busy.built.unwrap().msrs,
+            Some(holding_answer::Holding::Busy(busy)) => *busy,
             other => panic!("the vmm has no machine: {other:?}"),
         }
+    }
+
+    pub async fn msrs(&mut self) -> Vec<u32> {
+        self.busy().await.built.unwrap().msrs
     }
 
     pub async fn type_in(&self, bytes: Vec<u8>) {
