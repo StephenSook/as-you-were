@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::raised::{Entry, Records};
-use super::{Cluster, Processes, Worker, durable};
+use super::raised::{Entry, Records, WAITS_FOR_VIEW};
+use super::{Cluster, Processes, Shared, Worker, durable, lock};
 use crate::names::MachineId;
 use crate::state::{Phase, State};
 use crate::waiting;
@@ -39,7 +39,7 @@ struct Past {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Ended {
+pub(super) struct Ended {
     why: String,
     /// It was kept strictly at any time since it ended.
     strict: bool,
@@ -96,6 +96,30 @@ impl Records {
     }
 }
 
+#[cfg(test)]
+impl Ended {
+    pub(super) fn because(why: &str) -> Self {
+        Self {
+            why: why.into(),
+            ..Self::default()
+        }
+    }
+}
+
+impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Why `id`, which ended with a Linux before this one, is not to be
+    /// started from its disks here, as the cluster has it labelled now.
+    pub(super) fn stands_still(&self, id: &MachineId) -> Option<String> {
+        let ended = lock(&self.ended).get(id).cloned()?;
+        (ended.strict || self.parts.cluster.kept_strictly(id)).then(|| {
+            format!(
+                "{}. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks",
+                ended.why
+            )
+        })
+    }
+}
+
 impl<C: Cluster, P: Processes> Worker<C, P> {
     /// Reads, once, what this worker kept of the Linux it ran in last. When
     /// that was another one, every machine it held then and that does not run
@@ -140,6 +164,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     fn keep_past(&mut self) -> Result<(), String> {
         let file = path(&self.shared.parts.paths.held);
         self.before.unwritten = true;
+        if let Some(past) = &self.before.past {
+            lock(&self.shared.ended).clone_from(&past.ended);
+        }
         serde_json::to_vec(&self.before.past)
             .map_err(|error| error.to_string())
             .and_then(|bytes| {
@@ -173,8 +200,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     /// Looks at each machine that ended with a Linux before this one and has
     /// no file, and at each that was started again since. Answers those that
-    /// stand still, each with what it is told. The ones
-    /// with a file, and those in `alone`, are spoken for already.
+    /// stand still, each with what it is told. The ones with a file, and those
+    /// in `alone`, are spoken for already. That a machine runs here this
+    /// worker knows by itself; where it is, how it is labelled and whether a
+    /// person stopped it are judged only from a view that follows the cluster.
     pub(super) fn ended_before(
         &mut self,
         state: &State,
@@ -186,7 +215,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(mut past) = self.before.past.take() else {
             return BTreeMap::new();
         };
-        let (mut stand, mut changed) = (BTreeMap::new(), false);
+        let (mut stand, mut standing, mut changed) = (BTreeMap::new(), Vec::new(), false);
         for (id, mut ended) in std::mem::take(&mut past.ended) {
             let machine = state.machines.get(&id);
             let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
@@ -196,13 +225,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 ended.why = why;
                 changed = true;
             }
-            if file.is_some() || alone.contains_key(&id) || busy || (machine.is_none() && !follows)
-            {
+            if file.is_some() || alone.contains_key(&id) || busy {
                 past.ended.insert(id, ended);
                 continue;
             }
             if self.runs_still(&id) {
-                if let Some(socket) = self.socket_of(&id) {
+                // A strict one is never started from its disks: it came here
+                // with its memory.
+                if !ended.strict
+                    && let Some(socket) = self.socket_of(&id)
+                {
                     let says = format!("started again from its disks: {}, {}", ended.why, now());
                     tracing::warn!(%id, "{says}");
                     past.again.insert(id, Again { says, socket });
@@ -210,11 +242,38 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 changed = true;
                 continue;
             }
-            let Some(here) = machine.filter(|machine| machine.on.as_ref() == Some(&node)) else {
+            let here = machine.filter(|machine| machine.on.as_ref() == Some(&node));
+            if !follows {
+                // An ordinary one goes on to its start as ever, which waits
+                // for the storage server to open its disks.
+                if here.is_some() && (ended.strict || self.shared.parts.cluster.kept_strictly(&id))
+                {
+                    stand.insert(
+                        id.clone(),
+                        format!(
+                            "{}. It has the label recovery=strict, and {WAITS_FOR_VIEW}",
+                            ended.why
+                        ),
+                    );
+                }
+                past.ended.insert(id, ended);
+                continue;
+            }
+            let Some(here) = here else {
                 changed = true;
                 continue;
             };
             let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
+            if here.arriving.is_some() {
+                // It comes here with its memory. The last step of its start
+                // refuses a strict one that comes without.
+                changed |= !strict || !ended.strict;
+                if strict {
+                    ended.strict = true;
+                    past.ended.insert(id, ended);
+                }
+                continue;
+            }
             let stopped = ended.stopped || here.wanted == Phase::Stopped;
             changed |= (strict, stopped) != (ended.strict, ended.stopped);
             (ended.strict, ended.stopped) = (strict, stopped);
@@ -222,16 +281,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 changed = true;
                 continue;
             }
-            if strict && here.wanted != Phase::Stopped {
-                stand.insert(
-                    id.clone(),
-                    format!(
-                        "{}. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks",
-                        ended.why
-                    ),
-                );
+            let stands = strict && here.wanted != Phase::Stopped;
+            past.ended.insert(id.clone(), ended);
+            if stands {
+                standing.push(id);
             }
-            past.ended.insert(id, ended);
+        }
+        lock(&self.shared.ended).clone_from(&past.ended);
+        for id in standing {
+            if let Some(why) = self.shared.stands_still(&id) {
+                stand.insert(id, why);
+            }
         }
         for (id, again) in std::mem::take(&mut past.again) {
             let slot = self.slots.get(&id);

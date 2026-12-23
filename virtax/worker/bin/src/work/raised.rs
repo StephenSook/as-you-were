@@ -246,6 +246,11 @@ impl Raised {
     }
 }
 
+/// What a machine waits for while this worker's view may be older than what
+/// the cluster agreed.
+pub(super) const WAITS_FOR_VIEW: &str =
+    "it waits for this server's view of the cluster to catch up";
+
 /// Why a machine with this file does not run, and what a person can do;
 /// `free` when a stop is enough.
 fn refusal(entry: &Entry, free: bool) -> String {
@@ -264,6 +269,12 @@ fn refusal(entry: &Entry, free: bool) -> String {
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Why `id` is not to be started here from its disks, as its file and its
+    /// label say now.
+    pub(super) fn not_from_disks(&self, id: &MachineId) -> Option<String> {
+        self.not_started(id).or_else(|| self.stands_still(id))
+    }
+
     /// Why `id` is not to be started here, as its file says now.
     pub(super) fn not_started(&self, id: &MachineId) -> Option<String> {
         let records = self.raised.as_ref()?;
@@ -301,7 +312,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// Looks at every machine that has a file. The ones found running that
     /// are the ones their files mean are this worker's from now on, as after
     /// its own restart, and are answered; for the others nothing is done but
-    /// a stop, and they are told why.
+    /// a stop, and they are told why. No file is taken away and no stop is a
+    /// person's while this worker's view does not follow the cluster: the view
+    /// may be from before the machine came here or was started.
     pub(super) async fn take_back(&mut self) -> Vec<MachineId> {
         let Some(records) = self.shared.raised.clone() else {
             return Vec::new();
@@ -319,6 +332,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let follows = self.shared.parts.cluster.follows_now();
         let mut back = Vec::new();
         let (mut alone, mut untold) = (BTreeMap::new(), BTreeSet::new());
+        let here = |id: &MachineId| {
+            let machine = state.machines.get(id);
+            machine.filter(|machine| machine.on.as_ref() == Some(&node))
+        };
+        let stopping =
+            |id: &MachineId| here(id).is_none_or(|machine| machine.wanted == Phase::Stopped);
         let all = records.all().unwrap_or_else(|why| {
             for (id, machine) in state.here(&node) {
                 let slot = self.slots.get(id);
@@ -332,20 +351,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     untold.insert(id.clone());
                 }
             }
+            if !follows {
+                let runs = |slot: &super::Slot| slot.busy.is_none() && slot.running.is_some();
+                for (id, _) in self.slots.iter().filter(|(_, slot)| runs(slot)) {
+                    if stopping(id) {
+                        alone.insert(id.clone(), format!("{why}. It runs, and {WAITS_FOR_VIEW}"));
+                    }
+                }
+            }
             BTreeMap::new()
         });
         for (id, entry) in &all {
             if self.slots.get(id).is_some_and(|slot| slot.busy.is_some()) {
                 continue;
             }
-            let machine = state.machines.get(id);
-            if machine.is_none() && !follows {
-                continue;
-            }
-            let here = machine.filter(|machine| machine.on.as_ref() == Some(&node));
-            let stopping = here.is_none_or(|machine| machine.wanted == Phase::Stopped);
+            let stopping = stopping(id);
             if self.runs_still(id) {
                 if stopping {
+                    if !follows {
+                        alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
+                    }
                     continue;
                 }
                 match self.is_the_one(&records, entry, id) {
@@ -383,10 +408,24 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     Entry::Unreadable(_) => true,
                 };
             let free = entry.until() == Until::Stop || was_reset;
+            if !follows {
+                let why = match stopping {
+                    true => format!(
+                        "it did not come back: {}, and {WAITS_FOR_VIEW}",
+                        entry.why()
+                    ),
+                    false => refusal(entry, free),
+                };
+                alone.insert(id.clone(), why);
+                if !free {
+                    untold.insert(id.clone());
+                }
+                continue;
+            }
             if free && stopping {
                 self.raised.given_up.insert(id.clone());
             }
-            let over = here.is_none_or(|machine| machine.phase == Phase::Stopped);
+            let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
             if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
                 alone.insert(id.clone(), refusal(entry, free));
                 if !free {
@@ -420,7 +459,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if self.raised.alone.get(id) != Some(why) {
                 tracing::error!(%id, "{why}");
             }
-            waiting::says(id, waiting::Source::Raised, why.clone());
+            // Of one that is on another worker, that one speaks.
+            let runs = |slot: &super::Slot| slot.running.is_some();
+            if here(id).is_some() || self.slots.get(id).is_some_and(runs) {
+                waiting::says(id, waiting::Source::Raised, why.clone());
+            }
         }
         for id in self.raised.untold.symmetric_difference(&untold) {
             let unsettled = lock(&self.shared.unsettled).contains(id);

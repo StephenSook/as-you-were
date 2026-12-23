@@ -1167,6 +1167,9 @@ struct Shared<C, P> {
     /// Where the machines that are to go on without a start have their files,
     /// on a host whose machines outlive its Linux.
     raised: Option<raised::Records>,
+    /// The machines that ended with the Linux before and were neither started
+    /// nor given up since.
+    ended: Mutex<BTreeMap<MachineId, again::Ended>>,
     /// held.json, written one state at a time, the newest last.
     held_file: Arc<durable::Kept>,
     /// The record of the regions left over, written as held.json is.
@@ -2839,6 +2842,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 refused_tried: Mutex::new(BTreeMap::new()),
                 steps: Arc::new(durable::Disk),
                 raised: None,
+                ended: Mutex::default(),
                 left_over_file: Arc::new(durable::Kept::new(
                     left_over::path(&held_path),
                     "the regions left over",
@@ -8712,7 +8716,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         keeping: durable::Keeping,
         window: &mut Option<durable::Window>,
     ) -> anyhow::Result<()> {
-        if let Some(why) = self.shared.not_started(id) {
+        let standing = match wanted.arriving.is_some() {
+            true => self.shared.not_started(id),
+            false => self.shared.not_from_disks(id),
+        };
+        if let Some(why) = standing {
             bail!("{why}");
         }
         if let Some(unopened) = lock(&self.shared.unopened).get(id) {
@@ -8836,6 +8844,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 }
             }
             return Err(error);
+        }
+        // The disks are open, so this worker's view follows the cluster now:
+        // what it lacked when this start began is in it.
+        if adopted.is_none()
+            && let Some(why) = self.shared.not_from_disks(id)
+        {
+            bail!("{why}");
         }
         for disk in &wanted.disks {
             if let Some(live) = state

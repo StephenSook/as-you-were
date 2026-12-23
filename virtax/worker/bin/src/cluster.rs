@@ -476,6 +476,9 @@ pub struct Local {
     /// again only once its holder gives it back.
     #[cfg(test)]
     ninth: std::sync::atomic::AtomicBool,
+    /// Whether this worker's view is behind what the cluster agreed.
+    #[cfg(test)]
+    behind: std::sync::atomic::AtomicBool,
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
@@ -510,6 +513,8 @@ impl Local {
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
+            behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
             strict: Arc::default(),
         })
     }
@@ -528,6 +533,15 @@ impl Local {
             true => labelled.insert(machine.clone()),
             false => labelled.remove(machine),
         };
+    }
+
+    /// Has this worker's view not follow the cluster from now on, or follow
+    /// it again.
+    #[cfg(test)]
+    pub fn behind(&self, behind: bool) {
+        self.behind
+            .store(behind, std::sync::atomic::Ordering::SeqCst);
+        self.changed.send_modify(|generation| *generation += 1);
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -591,6 +605,7 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            behind: std::sync::atomic::AtomicBool::new(false),
             strict: self.strict.clone(),
         }
     }
@@ -678,6 +693,11 @@ impl Local {
 impl Cluster for Local {
     fn node(&self) -> &NodeName {
         &self.node
+    }
+
+    #[cfg(test)]
+    fn follows_now(&self) -> bool {
+        !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
     }
 
     #[cfg(test)]

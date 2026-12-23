@@ -56,4 +56,6 @@ A server that lost its power, that restarted through its firmware or whose secon
 
 The label is read when the worker finds that the machine ended. Taking it away later frees nothing; adding it to a machine that was not started yet counts. A machine whose start was under way when the Linux ended counts as one that ran. While a server's Linux goes on, the label changes nothing here.
 
+Right after a crash the worker's view of the cluster may be older than what the cluster agreed: from before the machine came here, was started or got its label. So until the view has caught up, no file is taken away, no stop counts as a person's, no machine that runs is ended for what the view says, and a machine with a file or with the label stands still and says that it waits for this view. An ordinary machine is not held for it: virtax's storage server opens its disks only once the view has caught up, and when they are open the worker looks at the file and the label once more.
+
 `VIRTAX_RAISED_ENDED=<folder>` names a folder on the server's own drive, not in what a reset empties. Whoever gives up on the machines of a Linux writes there one file named by that Linux' boot id, with the reason in its first line, before the reset. The worker adds it to both texts. Without the file, the texts say only that the server's Linux ended and the machine was not brought back.

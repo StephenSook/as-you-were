@@ -620,6 +620,15 @@ async fn the_last_step_of_a_start_reads_the_file_again() {
         "with no file it goes on: {ordinary:?}"
     );
     assert_ne!(ordinary, Err(refused));
+
+    // One that ended with the Linux before and has the label by now.
+    host.local.label_strict(&host.machine, true);
+    crate::work::lock(&worker.shared.ended).insert(
+        host.machine.clone(),
+        crate::work::again::Ended::because("its Linux ended"),
+    );
+    let refused = start().await.unwrap_err();
+    assert!(refused.contains("its Linux ended"), "{refused}");
     host.end();
 }
 
@@ -1174,4 +1183,238 @@ async fn a_vmm_started_for_a_machine_is_not_taken_for_a_spare_one() {
     );
     working.end().await;
     host.end();
+}
+
+/// How the view of a worker that was just started again may differ from what
+/// the cluster agreed: it is from before the machine came here, from before a
+/// person started it, or from before it was made.
+const OLDER: [&str; 3] = ["elsewhere", "stopped", "unknown"];
+
+impl Host {
+    /// Has the worker's view be an older one, which does not follow yet, and
+    /// answers what the cluster agreed since.
+    fn older(&self, what: &str) -> State {
+        let agreed = (*self.local.state()).clone();
+        self.local.behind(true);
+        self.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&self.machine).unwrap();
+                match what {
+                    "elsewhere" => machine.on = Some("worker-1".into()),
+                    "stopped" => (machine.wanted, machine.phase) = (Phase::Stopped, Phase::Stopped),
+                    _ => {
+                        state.machines.remove(&self.machine);
+                    }
+                }
+            })
+            .unwrap();
+        agreed
+    }
+
+    /// The view catches up with what the cluster agreed.
+    fn follows(&self, agreed: State) {
+        self.local.change(|state| *state = agreed.clone()).unwrap();
+        self.local.behind(false);
+    }
+}
+
+/// While a worker's view does not follow the cluster, it is no reason to let
+/// go of a strict machine that ended with the Linux before: once the view has
+/// caught up, the machine stands still.
+#[tokio::test]
+async fn an_older_view_lets_no_strict_machine_go() {
+    for what in OLDER {
+        let host = Host::new(&format!("older-{what}")).await;
+        host.local.label_strict(&host.machine, true);
+        host.lose_the_vmms();
+        let agreed = host.older(what);
+        let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+        working.passes(5, &host).await;
+        host.follows(agreed);
+        host.is_told(&["recovery=strict", "not started from its disks"])
+            .await;
+        working.passes(10, &host).await;
+        assert_eq!(host.starts(), 1, "{what}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// So it is told while the view has the machine here and may be old in all
+/// else.
+#[tokio::test]
+async fn a_strict_machine_waits_for_a_view_that_follows() {
+    let host = Host::new("older-here").await;
+    host.local.label_strict(&host.machine, true);
+    host.lose_the_vmms();
+    host.local.behind(true);
+    let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+    host.is_told(&[
+        "recovery=strict",
+        "waits for this server's view of the cluster",
+    ])
+    .await;
+    working.passes(10, &host).await;
+    assert_eq!(host.starts(), 1);
+    host.local.behind(false);
+    host.is_told(&["recovery=strict", "stop it"]).await;
+    working.end().await;
+    host.end();
+}
+
+/// The label is not in the older view. The storage server opens a disk only
+/// once the view follows, so the start that began before that looks at the
+/// label once more when its disks are open.
+#[tokio::test]
+async fn a_label_that_an_older_view_lacks_stops_the_start_that_began_without_it() {
+    let host = Host::new("older-label").await;
+    host.lose_the_vmms();
+    host.local.behind(true);
+    let disk = String::from("older-label.root");
+    {
+        let mut here = host.here.lock().unwrap();
+        here.warmed.clear();
+        here.warming_slowly.insert(disk.clone());
+    }
+    let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+    working.passes(5, &host).await;
+    assert_eq!(host.starts(), 1, "its disk is not open");
+    host.local.label_strict(&host.machine, true);
+    host.local.behind(false);
+    host.here.lock().unwrap().warming_slowly.clear();
+    host.is_told(&["recovery=strict", "not started from its disks"])
+        .await;
+    working.passes(10, &host).await;
+    assert_eq!(host.starts(), 1);
+    working.end().await;
+    host.end();
+}
+
+/// An ordinary machine is not held for a view that never follows: whether it
+/// starts is the storage server's to say, as it is without a folder.
+#[tokio::test]
+async fn an_ordinary_machine_is_not_held_for_a_view_that_never_follows() {
+    for knows in [true, false] {
+        let host = Host::new(&format!("never-follows-{knows}")).await;
+        host.lose_the_vmms();
+        host.local.behind(true);
+        let records = knows.then(|| host.records(NOW, true));
+        let working = host.work_with(records, &host.local);
+        soon("it is started from its disks", || host.starts() == 2).await;
+        soon("it says so", || again(&host).is_empty() != knows).await;
+        assert_eq!(host.told(), "");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A machine with a file is refused, whatever an older view says: that view's
+/// stop is no person's word that its memory is given up.
+#[tokio::test]
+async fn an_older_view_does_not_take_the_file_of_a_machine_away() {
+    for what in OLDER {
+        let host = Host::new(&format!("older-file-{what}")).await;
+        host.write(&host.refused("a page is missing"));
+        host.lose_the_vmms();
+        let agreed = host.older(what);
+        let working = host.work(NOW);
+        working.passes(5, &host).await;
+        assert!(host.file().exists(), "{what}");
+        assert_eq!(host.told().is_empty(), what != "stopped", "{what}");
+        host.follows(agreed);
+        host.is_told(&["did not come back", "a page is missing", "stop it"])
+            .await;
+        working.passes(10, &host).await;
+        assert_eq!((host.starts(), host.file().exists()), (1, true), "{what}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A machine that came back runs on under an older view that has it stopped,
+/// elsewhere or not at all, also while the files do not read, and is taken
+/// back once the view follows.
+#[tokio::test]
+async fn an_older_view_does_not_end_a_machine_that_came_back() {
+    for what in OLDER {
+        for reads in [true, false] {
+            let host = Host::new(&format!("older-back-{what}-{reads}")).await;
+            host.write(&host.record());
+            let (folder, away) = (host.folder(), host.directory.path().join("away"));
+            if !reads {
+                std::fs::rename(&folder, &away).unwrap();
+            }
+            let agreed = host.older(what);
+            let working = host.work(NOW);
+            working.passes(10, &host).await;
+            assert_eq!(host.processes.count(), 1, "{what} {reads}: it runs on");
+            if !reads {
+                std::fs::rename(&away, &folder).unwrap();
+                working.passes(5, &host).await;
+            }
+            assert!(host.file().exists(), "{what}");
+            host.follows(agreed);
+            soon("the file is gone", || !host.file().exists()).await;
+            working.passes(5, &host).await;
+            assert_eq!((host.starts(), host.processes.count()), (1, 1), "{what}");
+            assert_eq!(host.told(), "", "{what}");
+            working.end().await;
+            host.end();
+        }
+    }
+}
+
+/// A machine that runs elsewhere now is told nothing from here: what its own
+/// worker tells the cluster of it stands.
+#[tokio::test]
+async fn nothing_is_told_of_a_machine_that_is_elsewhere() {
+    let host = Host::new("elsewhere-now").await;
+    host.write(&Record {
+        until: Until::Reset,
+        ..host.refused("a processor did not stop")
+    });
+    host.lose_the_vmms();
+    host.older("elsewhere");
+    host.local.behind(false);
+    let before = crate::waiting::told(&host.machine).len();
+    let working = host.work(NOW);
+    working.passes(5, &host).await;
+    assert_eq!(crate::waiting::told(&host.machine)[before..], []);
+    assert!(host.file().exists(), "it may still run here");
+    working.end().await;
+    host.end();
+}
+
+/// A machine on its way here from another worker comes with its memory, so
+/// that it ended here before is no reason to hold it. Only when it comes
+/// without is a strict one not started, and an ordinary one is, which is no
+/// start after the end of this host's Linux.
+#[tokio::test]
+async fn a_machine_that_moves_here_is_not_held_for_what_ended_here() {
+    for strict in [true, false] {
+        let host = Host::new(&format!("moves-here-{strict}")).await;
+        host.local.label_strict(&host.machine, strict);
+        host.lose_the_vmms();
+        host.local
+            .change(|state| {
+                let machine = state.machines.get_mut(&host.machine).unwrap();
+                machine.arriving = Some("worker-1".into());
+            })
+            .unwrap();
+        let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+        if strict {
+            soon("its start is refused at its last step", || {
+                crate::waiting::reason(&host.machine, Source::Worker)
+                    .is_some_and(|why| why.contains("recovery=strict"))
+            })
+            .await;
+        } else {
+            soon("it is started", || host.starts() == 2).await;
+        }
+        working.passes(5, &host).await;
+        assert_eq!((host.told(), again(&host)), Default::default());
+        assert_eq!(host.starts(), if strict { 1 } else { 2 });
+        working.end().await;
+        host.end();
+    }
 }
