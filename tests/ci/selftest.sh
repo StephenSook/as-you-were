@@ -643,8 +643,15 @@ workflow_group() {
   sed -i '/^  rust:/,/^  suite:/ s/persist-credentials: false/&\n          ref: ${{ env.COMMIT }}/' "$repo/.github/workflows/ci.yml"
   want 1 'job rust takes the tip' 'workflow: a build job that leaves main out' check
   wf other
-  printf 'on: push\n' > "$repo/.github/workflows/more.yml"
-  want 1 'only ci.yml is read' 'workflow: a second workflow that the list cannot cover' check
+  printf 'on:\n  pull_request:\n' > "$repo/.github/workflows/more.yml"
+  want 1 'runs on every pull request' 'workflow: a second workflow that the list cannot cover' check
+  wf beside
+  printf 'on:\n  push:\n    branches: ['"'"'try/**'"'"']\n  schedule:\n    - cron: x\n' > "$repo/.github/workflows/try.yml"
+  printf 'on:\n  pull_request:\n    paths: [a]\n  push:\n    branches: [main]\n    paths: [a]\n' > "$repo/.github/workflows/models.yml"
+  want 0 'beside ci.yml: models.yml, try.yml' 'workflow: one that no merge waits for, and one for its own paths' check
+  wf main-push
+  printf 'on:\n  push:\n    branches: [main]\n' > "$repo/.github/workflows/more.yml"
+  want 1 'runs on every push to main' 'workflow: a second workflow on main' check
 }
 
 suite_group() {
@@ -1040,7 +1047,7 @@ case $group in
     suite_group
     ;;
   workflow)
-    planned=6
+    planned=8
     workflow_group
     ;;
   tools)

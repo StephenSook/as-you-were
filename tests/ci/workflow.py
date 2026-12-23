@@ -4,15 +4,36 @@
 #            a matrix on its own, and nothing else.
 #   commit   a job that builds or tests takes what GitHub would merge (no "ref:" for its checkout). Only
 #            the jobs that read the commits of the branch take the branch's own tip.
+#   others   another workflow is left alone when no merge waits for all of it: it runs on no pull request and
+#            no push to main, or only for its own paths (merge-ok.sh refuses its red checks when it ran).
 # It reads the few shapes that ci.yml uses and refuses any other, so that nothing is passed over.
 import re, sys
 from pathlib import Path
 
 HISTORY = {'history', 'secrets', 'papers'}
 folder = Path('.github/workflows')
-files = sorted(p.name for p in folder.iterdir())
-if files != ['ci.yml']:
-    sys.exit(f'workflow: only ci.yml is read here, and {folder.as_posix()} holds {", ".join(files)}')
+others = sorted(p.name for p in folder.iterdir() if p.name != 'ci.yml')
+for other in others:
+    lines = (folder / other).read_text(encoding='utf-8').splitlines()
+    if 'on:' not in lines:
+        sys.exit(f'workflow: {other} has no line "on:" that this check can read')
+    events, event = {}, None
+    for line in lines[lines.index('on:') + 1:]:
+        if line and not line.startswith(' ') and not line.startswith('#'):
+            break
+        found = re.fullmatch(r'  ([\w_]+):(.*)', line)
+        if found:
+            event = found.group(1)
+            events[event] = found.group(2)
+        elif event:
+            events[event] += '\n' + line
+    if 'pull_request' in events and not re.search(r'^\s+paths:', events['pull_request'], re.M):
+        sys.exit(f'workflow: {other} runs on every pull request, and tests/ci/jobs.txt covers only ci.yml')
+    push = events.get('push')
+    if push is not None and not re.search(r'^\s+paths:', push, re.M):
+        branches = re.search(r'branches: \[([^\]]*)\]', push)
+        if not branches or re.search(r"(^|[\s,'\"])(main|\*\*?)($|[\s,'\"])", branches.group(1)):
+            sys.exit(f'workflow: {other} runs on every push to main, and tests/ci/jobs.txt covers only ci.yml')
 lines = (folder / 'ci.yml').read_text(encoding='utf-8').splitlines()
 try:
     start = lines.index('jobs:')
@@ -60,4 +81,5 @@ if not names:
     bad.append('workflow: no job was found')
 if bad:
     sys.exit('\n'.join(bad))
-print(f'workflow: {len(names)} jobs, all in tests/ci/jobs.txt; {", ".join(sorted(HISTORY))} read the branch tip')
+beside = f'; beside ci.yml: {", ".join(others)}' if others else ''
+print(f'workflow: {len(names)} jobs, all in tests/ci/jobs.txt; {", ".join(sorted(HISTORY))} read the branch tip{beside}')
