@@ -1,0 +1,518 @@
+/* What stands in space: the beam with the count, the memory, the servers and the ground under them.
+   Everything stands on one line, the middle of the room. Every box is a set of flat faces, folded together. */
+/* The window into the room. Flat, so that headline and button are never behind something in the room. When the page
+   tips back, tilt.ts takes this window away: page and room are then one space, seen by the same camera. */
+.view {
+  position: absolute;
+  inset: 0;
+  perspective: var(--lens);
+  perspective-origin: 50% var(--ground-y);
+  pointer-events: none;
+}
+
+.room,
+.room .load,
+.number,
+.beam,
+.servers,
+.server,
+.block,
+.next,
+.floor {
+  transform-style: preserve-3d;
+}
+
+.room {
+  position: absolute;
+  left: 50%;
+  top: var(--ground-y);
+  width: 0;
+  height: 0;
+  /* The beam is as long as the servers under it. Over one server it reaches out on both sides. */
+  --span: var(--n);
+  --beam-w: calc(var(--pitch) * var(--span));
+  /* What the page tips back, the room turns up again: the servers stay standing. */
+  transform: translateZ(var(--near, 0px)) rotateX(calc(-1 * (var(--look) + var(--tip, 0deg)))) rotateY(calc(var(--yaw, 0deg) + var(--turn, 0deg)));
+}
+
+[data-servers='1'] {
+  --span: 1.9;
+}
+
+/* Boxes. --fw, --fh and --fd are width, height and depth of the box. */
+.block,
+.next,
+.beam {
+  position: absolute;
+  left: calc(50% - var(--fw) / 2);
+  bottom: 0;
+  width: var(--fw);
+  height: var(--fh);
+}
+
+.face {
+  position: absolute;
+  display: block;
+  font-style: normal;
+}
+
+.face.front,
+.face.back {
+  inset: 0;
+}
+
+.face.front {
+  transform: translateZ(calc(var(--fd) / 2));
+}
+
+/* Turned over its upper edge, so that its words stand right when the server lies on its front. */
+.face.back {
+  transform: translateZ(calc(var(--fd) / -2)) rotateX(180deg);
+}
+
+.face.top {
+  left: 0;
+  right: 0;
+  top: calc(var(--fd) / -2);
+  height: var(--fd);
+  transform: rotateX(90deg);
+}
+
+.face.left,
+.face.right {
+  top: 0;
+  bottom: 0;
+  width: var(--fd);
+}
+
+.face.left {
+  left: calc(var(--fd) / -2);
+  transform: rotateY(-90deg);
+}
+
+.face.right {
+  right: calc(var(--fd) / -2);
+  transform: rotateY(90deg);
+}
+
+/* The count, and the beam that it stands on. */
+.room .load {
+  position: absolute;
+  left: calc(var(--beam-w) / -2);
+  bottom: var(--carry);
+  width: var(--beam-w);
+  height: 0;
+}
+
+.beam {
+  --fw: var(--beam-w);
+  --fh: var(--beam-h);
+  --fd: var(--beam-d);
+}
+
+.beam .face {
+  background: var(--ink);
+}
+
+.beam .top {
+  background: var(--server);
+}
+
+.beam .left,
+.beam .right {
+  background: color-mix(in oklab, var(--ink), black 30%);
+}
+
+.number {
+  --thick: 0.17em;
+  /* The number is as wide as its beam. A digit takes 0.405 em at the smallest width of the type and 0.0062 em more
+     for each percent, a comma 0.206 em and 0.0029 em: that gives the width of the type. */
+  --em: calc(var(--pitch-u) * var(--span) * var(--type-number-width) / var(--type-number-size));
+  --more: calc((var(--em) - 0.405 * var(--digits) - 0.206 * var(--commas)) / (0.0062 * var(--digits) + 0.0029 * var(--commas)));
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--beam-h);
+  height: 0.69em;
+  font-family: var(--type-display);
+  font-weight: var(--type-number-weight);
+  font-stretch: calc(50% + 1% * clamp(0, var(--more), 100));
+  font-size: calc(var(--u) * var(--type-number-size));
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+  /* Digits of one width, or the number shakes while it counts. */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+.count,
+.deep::before {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* The line of the letters stands on the beam. */
+  bottom: -0.235em;
+}
+
+.count {
+  transform: translateZ(calc(var(--thick) / 2));
+}
+
+.deep {
+  --k: 1;
+  position: absolute;
+  inset: 0;
+  font-style: normal;
+  color: var(--server);
+  transform: translateZ(calc(var(--thick) * (0.5 - var(--k) / 7)));
+}
+
+.deep::before {
+  content: attr(data-n);
+}
+
+.deep:nth-child(3) { --k: 2; }
+.deep:nth-child(4) { --k: 3; }
+.deep:nth-child(5) { --k: 4; }
+.deep:nth-child(6) { --k: 5; }
+.deep:nth-child(7) { --k: 6; }
+.deep:nth-child(8) { --k: 7; }
+
+.servers {
+  position: absolute;
+  left: calc(var(--pitch) * var(--n) / -2);
+  bottom: 0;
+  width: calc(var(--pitch) * var(--n));
+  display: flex;
+}
+
+.server {
+  position: relative;
+  width: var(--pitch);
+  height: var(--carry);
+}
+
+/* The memory. It has no transition and no animation: it stays where it is and as bright as it is.
+   It stands on the ground and reaches up to the beam. */
+.bar {
+  position: absolute;
+  left: calc(50% - var(--bar-w) / 2);
+  bottom: 0;
+  width: var(--bar-w);
+  height: var(--carry);
+  transform: translateZ(calc(var(--bar-w) / 2));
+  transform-style: preserve-3d;
+  --glow: linear-gradient(90deg, var(--teal), color-mix(in oklab, var(--teal), var(--frost) 82%) 38% 62%, var(--teal));
+  background: var(--glow);
+}
+
+.bar::before,
+.bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: var(--bar-w);
+  height: 100%;
+  background: var(--teal);
+}
+
+.bar::before {
+  right: 100%;
+  transform-origin: 100% 50%;
+  transform: rotateY(-90deg);
+}
+
+.bar::after {
+  left: 100%;
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+}
+
+/* The air of the room around the memory. While the page is lit it cannot be seen. */
+.halo {
+  position: absolute;
+  left: calc(50% - var(--pitch) * 0.8);
+  bottom: calc(var(--carry) * -0.25);
+  width: calc(var(--pitch) * 1.6);
+  height: calc(var(--carry) * 1.5);
+  transform: translateZ(calc(var(--d) * -0.6));
+  background:
+    radial-gradient(26% 58% at 50% 50%, color-mix(in oklab, var(--teal), transparent 35%), transparent),
+    radial-gradient(closest-side, color-mix(in oklab, var(--teal), transparent 62%), transparent);
+  opacity: 0;
+  transition: opacity var(--time-ground) var(--ease-ground);
+}
+
+[data-ground='silent'] .halo,
+[data-ground='silent'] .pool {
+  opacity: 1;
+}
+
+/* The ground of one server, seen from above: down is towards the visitor. */
+.floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--pitch) * -1);
+  height: calc(var(--pitch) * 2);
+  transform: rotateX(90deg);
+}
+
+.floor > * {
+  position: absolute;
+}
+
+.pool {
+  inset: 0 -20%;
+  background: radial-gradient(closest-side, var(--teal), color-mix(in oklab, var(--teal), transparent 55%) 34%, transparent);
+  opacity: 0;
+  transition: opacity var(--time-ground) var(--ease-ground);
+}
+
+/* The shadow of a standing server, and the one that comes down with it. */
+.shade {
+  left: calc(50% - var(--w) / 2);
+  bottom: 50%;
+  width: var(--w);
+  height: calc(var(--h) * 0.9);
+  transform-origin: 0 100%;
+  transform: skewX(-38deg) scaleY(1);
+  background: color-mix(in oklab, var(--ink), transparent 80%);
+  transition:
+    transform var(--time-rise) var(--ease-rise),
+    opacity var(--time-ground) var(--ease-ground);
+}
+
+[data-ground='silent'] .shade {
+  opacity: 0;
+}
+
+.server[data-state='down'] .shade {
+  transform: skewX(-38deg) scaleY(0);
+}
+
+.server[data-state='second']:not([data-full]) .shade {
+  transform: skewX(-38deg) scaleY(0.62);
+}
+
+.under {
+  left: calc(50% - var(--w) / 2 - var(--u) * 0.6);
+  top: calc(50% + var(--d) / 2);
+  width: calc(var(--w) + var(--u) * 1.2);
+  height: calc(var(--h) + var(--u) * 1.6);
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  background: color-mix(in oklab, var(--ink), transparent 45%);
+  /* The shadow is under the server all the way down: it is longer than the server is low. */
+  transition:
+    transform calc(var(--time-fall) * 0.66) cubic-bezier(0.6, 0, 0.8, 0.7),
+    opacity var(--time-ground) var(--ease-ground);
+}
+
+.server:not([data-state='running']) .under {
+  transform: scaleY(1);
+}
+
+/* The blow. The ground breaks where the server hits it, at the moment that it hits. */
+.crack {
+  left: calc(50% - var(--w));
+  top: calc(50% + var(--d) / 2 + var(--rim) * 1.2);
+  width: calc(var(--w) * 2);
+  height: calc(var(--h) * 1.5);
+  overflow: visible;
+  opacity: 0;
+}
+
+.crack path {
+  fill: var(--ink);
+}
+
+.server:not([data-state='running']) .crack {
+  opacity: 1;
+  transition: opacity 30ms linear calc(var(--time-fall) * 0.66);
+}
+
+/* The server's first Linux: a slab that falls on its face, towards the visitor. */
+.first {
+  --fw: var(--w);
+  --fh: var(--h);
+  --fd: var(--d);
+  bottom: var(--plate);
+  transform-origin: 50% 100% calc(var(--d) / 2);
+  transition: transform var(--time-fall) var(--ease-fall);
+}
+
+.first .face {
+  background: var(--ink);
+  transition: opacity var(--time-ground) var(--ease-ground);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--server), var(--line) 30%);
+}
+
+.first .front {
+  /* Open in the middle: the memory stands in it. */
+  --slot: calc(50% - var(--bar-w) * 0.62);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - var(--slot)) 100%, calc(100% - var(--slot)) 17%, var(--slot) 17%, var(--slot) 100%, 0 100%);
+  background:
+    repeating-linear-gradient(to bottom, var(--ink) 0 3px, transparent 3px 9px) 50% 6% / 64% 21px no-repeat,
+    linear-gradient(100deg, color-mix(in oklab, var(--server), var(--line) 22%), var(--server) 60%);
+}
+
+.first .top {
+  background: var(--line);
+}
+
+/* Lying, it turns its back to the light and its head to the visitor. */
+.server:not([data-state='running']) .first .top {
+  background: var(--ink);
+}
+
+.first .back {
+  transform-style: preserve-3d;
+  background: radial-gradient(60% 46% at 50% 0, color-mix(in oklab, var(--teal), transparent 10%), transparent), var(--server);
+}
+
+.server:not([data-state='running']) .first {
+  transform: translate3d(0, var(--plate), calc(var(--rim) * 1.2)) rotateX(-90deg);
+}
+
+/* When the second Linux is the whole server again, the dead one is gone. */
+.server[data-full] :is(.first .face, .under, .crack) {
+  opacity: 0;
+}
+
+.panic {
+  position: absolute;
+  inset: 24% 9% auto;
+  color: var(--frost);
+  font: var(--type-log) var(--type-mono);
+  font-size: clamp(9px, calc(var(--u) * 0.98), 17px);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  /* The light inside a standing server does not show the words on its back. */
+  backface-visibility: hidden;
+  /* Drawn long, because it is read from the side, as words on a road are. */
+  transform-origin: 0 0;
+  transform: scaleY(1.7);
+}
+
+/* The second Linux. Asleep it is the light plate that the server stands on. It rises out of the ground around the memory:
+   first as far as a small system goes, then, when it is the whole server, to the full height. */
+.second,
+.next {
+  --fw: calc(var(--w) + var(--rim));
+  --fd: calc(var(--d) + var(--rim));
+}
+
+.second {
+  --fh: calc(var(--plate) + var(--h));
+  /* How much of the full height is out of the ground. */
+  --up: var(--plate-part);
+}
+
+.server[data-state='second'] .second {
+  --up: 0.66;
+}
+
+.server[data-state='second'][data-full] .second {
+  --up: 1;
+}
+
+.second .face {
+  background: color-mix(in oklab, var(--fog), var(--line) 25%);
+  transition: transform var(--time-rise) var(--ease-rise);
+}
+
+.second :is(.front, .left, .right) {
+  transform-origin: 50% 100%;
+}
+
+.second .front {
+  --slot: calc(50% - var(--bar-w) * 0.62);
+  background: linear-gradient(color-mix(in oklab, var(--fog), var(--frost) 45%), var(--frost));
+  transform: translateZ(calc(var(--fd) / 2)) scaleY(var(--up));
+}
+
+.second .left {
+  transform: rotateY(-90deg) scaleY(var(--up));
+}
+
+.second .right {
+  transform: rotateY(90deg) scaleY(var(--up));
+}
+
+.server[data-state='second'] .second .front {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - var(--slot)) 100%, calc(100% - var(--slot)) 15%, var(--slot) 15%, var(--slot) 100%, 0 100%);
+}
+
+.second .top {
+  background: color-mix(in oklab, var(--frost), white 70%);
+  transform: translateY(calc(var(--fh) * (1 - var(--up)))) rotateX(90deg);
+}
+
+/* The next second Linux, asleep under the server again. It is there from the moment the run says "protected". */
+.next {
+  --fh: var(--plate);
+  --fw: calc(var(--w) + var(--rim) * var(--wider));
+  --fd: calc(var(--d) + var(--rim) * var(--wider));
+  opacity: 0;
+  transform: translateY(100%);
+  transition:
+    transform var(--time-rise) var(--ease-rise),
+    opacity var(--time-press) linear;
+}
+
+.next .face {
+  background: var(--fog);
+}
+
+.next .front {
+  background: var(--frost);
+}
+
+.server[data-protected] .next {
+  opacity: 1;
+  transform: none;
+}
+
+/* What each server says, written on the beam over its light. */
+.word {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 100%;
+  height: var(--beam-h);
+  display: grid;
+  align-content: center;
+  transform: translateZ(calc(var(--beam-d) / 2 + 0.5px));
+  color: var(--frost);
+  font: var(--type-label) var(--type-text);
+  line-height: 20px;
+}
+
+@media (max-width: 640px) {
+  .word {
+    font-size: min(13px, 3.3vw);
+    line-height: 17px;
+    letter-spacing: -0.01em;
+  }
+
+  .does {
+    display: block;
+    text-wrap: balance;
+  }
+}
+
+.which {
+  color: var(--soft);
+}
+
+@media (max-width: 640px) and (max-height: 740px) {
+  .panic {
+    inset: 8% 7% auto;
+    font-size: 9px;
+    line-height: 1.15;
+    transform: none;
+  }
+}

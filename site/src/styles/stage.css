@@ -1,372 +1,311 @@
-/* The first screen: headline, the caller's count, the servers, one button. */
-.stage {
-  /* The servers also shrink on a low screen, so that the first screen holds the button. */
-  --w: clamp(84px, min(26.7vw, 15.5svh), 150px);
-  --gap: clamp(12px, 5vw - 8px, 96px);
-  --h: calc(var(--w) * 1.7);
-  --d: calc(var(--w) * 0.56);
-  --bar-w: calc(var(--w) * 0.17);
-  --bar-h: calc(var(--h) * 0.56);
-  --lying: calc(var(--h) * 0.3);
-  --edge-line: var(--ink);
+/* The first screen: headline, the caller's count on its beam, the servers that stand under it, one button.
+   This file sets the sizes and everything that is flat. room.css holds what stands in space. */
+/* Lengths that the scripts read: registered, so that a script gets them in pixels. */
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 13px;
+}
 
+@property --back {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 130px;
+}
+
+:root {
+  /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
+  --stage-h: max(100svh, 560px);
+  --u: min(0.93vw, (var(--stage-h) - var(--band) - 230px) / 46);
+  /* The height of the band that says "sample". */
+  --band: 0px;
+
+  /* The camera looks down by the angle that is missing to the tilt: the page that tips back becomes the ground of the servers. */
+  --tilt: var(--time-tilt);
+  --look: calc(90deg - var(--tilt));
+  /* The camera stands as far away as the scene is large, so every screen sees the same picture. */
+  --lens: calc(var(--u) * 130);
+  --back: calc(var(--u) * 10);
+  /* The line where the servers stand, from the top of the stage. The camera looks at it. */
+  --spare: max(0px, var(--stage-h) - var(--band) - 230px - 46 * var(--u));
+  --ground-y: calc(var(--stage-h) - var(--front) - var(--foot) - 0.5 * var(--spare));
+  /* How far a fallen server reaches down the screen, and the room for button and label under it. */
+  --front: calc(var(--u) * 11);
+  --foot: 146px;
+
+  /* From the middle of one server to the middle of the next, in units, and as a length. */
+  --pitch-u: 21.6;
+  --pitch: calc(var(--u) * var(--pitch-u));
+  --w: calc(var(--u) * 13);
+  --h: calc(var(--u) * 15.4);
+  --d: calc(var(--u) * 4.6);
+  --beam-h: max(calc(var(--u) * 3.9), 50px);
+  --beam-d: calc(var(--d) + var(--u) * 0.4);
+  --bar-w: calc(var(--u) * 1.8);
+  /* The light plate under a server: the second Linux, asleep. */
+  --plate-part: 0.05;
+  --plate: calc(var(--h) * var(--plate-part) / (1 - var(--plate-part)));
+  --rim: calc(var(--u) * 1.5);
+  /* The plate of the next second Linux reaches out by so many rims. */
+  --wider: 2.4;
+  /* Between a server and the beam there is air. Only the memory reaches the beam. */
+  --air: calc(var(--u) * 2.4);
+  --carry: calc(var(--plate) + var(--h) + var(--air));
+}
+
+:root[data-sample] {
+  --band: 68px;
+}
+
+@media (max-width: 640px) {
+  :root[data-sample] {
+    --band: 40px;
+  }
+
+  :root {
+    --tilt: var(--time-tilt-phone);
+    --lens: 1100px;
+    --back: 300px;
+    --u: 1vw;
+    --pitch-u: 27.3;
+    --w: calc(var(--u) * 19.6);
+    /* On a phone only the height gives way when the screen is low. */
+    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - 376px - 34 * var(--u)) / 1.5, 56 * var(--u));
+    --d: calc(var(--u) * 8.6);
+    --beam-h: 62px;
+    --bar-w: calc(var(--u) * 3.6);
+    --rim: calc(var(--u) * 3);
+    --wider: 1.7;
+    --air: calc(var(--u) * 5);
+    --front: calc(var(--h) * 0.56 + var(--u) * 8);
+    --foot: 162px;
+    --type-number-size: 25;
+    --spare: 0px;
+  }
+}
+
+/* A small phone: everything that is not a server gives way. */
+@media (max-width: 640px) and (max-height: 740px) {
+  :root {
+    --stage-h: max(100svh, 620px);
+    --h: clamp(24 * var(--u), (var(--stage-h) - var(--band) - 340px - 30 * var(--u)) / 1.5, 56 * var(--u));
+    --beam-h: 56px;
+    --type-number-size: 21;
+  }
+}
+
+.world {
   position: relative;
-  min-height: 100svh;
+  perspective: var(--lens);
+  perspective-origin: 50% var(--ground-y);
+}
+
+.stage {
+  position: relative;
+  height: var(--stage-h);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-12);
-  padding: var(--s-24) var(--s-24) var(--s-32);
-  overflow: hidden;
+  padding: var(--s-24) var(--s-24) 0;
   background: var(--teal);
   color: var(--ink);
   text-align: center;
-  transition:
-    background-color var(--time-ground) var(--ease-ground),
-    color var(--time-ground) var(--ease-ground);
+  transition: color calc(var(--time-ground) * 0.4) linear calc(var(--time-ground) * 0.2);
 }
 
 .stage[data-ground='silent'] {
   background: var(--deep);
   color: var(--frost);
-  --edge-line: var(--line);
+  /* At once with the dark, or the count would sink into it for a moment. */
+  transition: color 70ms linear;
+}
+
+/* With scripts the ground is a sheet of its own behind the stage, because it is what tips back. */
+.ground {
+  display: none;
+}
+
+.js .stage {
+  background: none;
+}
+
+.js .ground {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--stage-h);
+  display: block;
+  overflow: hidden;
+}
+
+/* The part of the ground that belongs to the stage: dark, and lit while the work runs. */
+.here {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  overflow: hidden;
+  background: var(--deep);
+}
+
+.lit,
+.flood {
+  position: absolute;
+  background: var(--teal);
+}
+
+.lit {
+  inset: 0;
+  /* The flood has covered the ground when this one takes over. */
+  transition: opacity 0s linear var(--time-ground);
+}
+
+.here[data-ground='silent'] .lit {
+  opacity: 0;
+  transition: opacity calc(var(--time-ground) * 0.6) var(--ease-ground);
+}
+
+/* The light runs out of the memory over the ground. A small disc made large: its edge is soft, as light is. */
+.flood {
+  left: calc(50% + var(--at) * var(--pitch) - 400px);
+  top: calc(var(--ground-y) - 400px);
+  width: 800px;
+  height: 800px;
+  border-radius: 50%;
+  transform: scale(var(--reach, 4.4));
+  transition: transform var(--time-ground) cubic-bezier(0.5, 0, 0.6, 1);
+}
+
+.here[data-ground='silent'] .flood {
+  transform: scale(0);
+  transition: none;
 }
 
 /* Shown on every page that was built from the made-up sample folder. */
 .sample-flag {
+  /* What falls into the room comes from behind the band. */
+  position: relative;
+  z-index: 1;
   align-self: stretch;
   margin: calc(-1 * var(--s-24)) calc(-1 * var(--s-24)) 0;
-  padding: var(--s-8) var(--s-16);
+  padding: 2px var(--s-16) 6px;
   background: var(--amber);
   color: var(--ink);
   font-family: var(--type-display);
   font-weight: 900;
-  font-stretch: 72%;
-  font-size: clamp(32px, 5vw, 64px);
+  font-stretch: 78%;
+  font-size: clamp(32px, 5vw, 60px);
   line-height: 1;
 }
 
 .name {
-  align-self: flex-start;
+  height: 22px;
+  margin: var(--s-12) 0 var(--s-4);
   font-family: var(--type-display);
-  font-weight: 800;
-  font-stretch: 90%;
-  font-size: 22px;
-  line-height: 1;
+  font-weight: 900;
+  font-stretch: 118%;
+  font-size: 20px;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+.stage:not([data-sample]) .name {
+  margin-top: 0;
+}
+
+/* Beside the headline where both have room, over it where not. */
+@media (min-width: 1100px) {
+  .stage .name {
+    position: absolute;
+    left: var(--s-24);
+    top: calc(var(--band) + var(--s-24));
+    margin: 0;
+  }
+
+  .stage h1 {
+    margin-top: var(--s-12);
+  }
+
+  .stage:not([data-sample]) h1 {
+    margin-top: 0;
+  }
 }
 
 .stage h1 {
   font-family: var(--type-display);
   font-weight: var(--type-headline-weight);
   font-stretch: var(--type-headline-width);
-  font-size: min(var(--type-headline-size), 7svh);
+  font-size: min(var(--type-headline-size), 6.6svh);
   line-height: var(--type-headline-line);
+  letter-spacing: -0.005em;
   text-wrap: balance;
 }
 
-.count {
-  font-family: var(--type-display);
-  font-weight: var(--type-number-weight);
-  font-stretch: var(--type-number-width);
-  font-size: min(var(--type-number-size), 19svh);
-  line-height: var(--type-number-line);
-  /* Digits of one width, or the number shakes while it counts. */
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum';
-}
-
-/* The servers stand in one room that is seen from a little above. */
-.servers {
-  margin-top: auto;
-  display: flex;
-  justify-content: center;
-  gap: var(--gap);
-  perspective: 1300px;
-  perspective-origin: 50% calc(100% - var(--h) * 2.1);
-}
-
-.server {
-  position: relative;
-  width: var(--w);
-  height: calc(var(--h) + var(--foot));
-  transform-style: preserve-3d;
-  /* Under the ground line: room for the plate that lies in front, then two lines of words. */
-  --foot: calc(var(--lying) + var(--words));
-  --words: 46px;
-}
-
-.block,
-.bar,
-.pool {
-  position: absolute;
-  left: 0;
-  bottom: var(--foot);
-}
-
-.block {
-  width: var(--w);
-  transform-style: preserve-3d;
-}
-
-.face {
-  position: absolute;
-  display: block;
-  border: 2px solid var(--edge-line);
-}
-
-/* The server's first Linux: a block that falls on its back. */
-.first {
-  height: var(--h);
-  transform-origin: 50% 100% calc(-1 * var(--d));
-  transition:
-    transform var(--time-fall) var(--ease-fall),
-    opacity var(--time-ground) var(--ease-ground);
-}
-
-.first .face {
-  background: var(--server);
-}
-
-.first .front {
-  inset: 0;
-  border-radius: var(--shape-sheet);
-  background:
-    repeating-linear-gradient(to bottom, var(--ink) 0 3px, transparent 3px 9px) 50% 12% / 56% 16% no-repeat,
-    var(--server);
-  overflow: hidden;
-}
-
-.first .top,
-.first .bottom {
-  left: 0;
-  width: 100%;
-  height: var(--d);
-}
-
-.first .top {
-  top: 0;
-  transform-origin: 50% 0;
-  transform: rotateX(-90deg);
-  background: var(--line);
-}
-
-.first .bottom {
-  bottom: 0;
-  transform-origin: 50% 100%;
-  transform: rotateX(90deg);
-  background: var(--ink);
-}
-
-.first .left,
-.first .right {
-  top: 0;
-  width: var(--d);
-  height: 100%;
-  background: var(--ink);
-}
-
-.first .left {
-  left: 0;
-  transform-origin: 0 50%;
-  transform: rotateY(90deg);
-}
-
-.first .right {
-  right: 0;
-  transform-origin: 100% 50%;
-  transform: rotateY(-90deg);
-}
-
-.server:not([data-state='running']) .first {
-  transform: rotateX(90deg);
-}
-
-/* When the second Linux is the whole server again, the dead one is gone. */
-.server[data-full] .first {
-  opacity: 0;
-}
-
-.panic {
-  position: absolute;
-  inset: 34% 8% auto;
-  color: var(--frost);
-  font: var(--type-log) var(--type-mono);
-  font-size: clamp(9px, 0.9vw, 13px);
-  line-height: 1.35;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-/* The memory. It has no transition and no animation: it stays where it is and as bright as it is. */
-.bar {
-  left: calc(50% - var(--bar-w) / 2);
-  width: var(--bar-w);
-  height: var(--bar-h);
-  transform: translateZ(3px);
-  border: 2px solid var(--ink);
-  border-bottom-width: 0;
-  background: linear-gradient(90deg, var(--teal) 30%, color-mix(in oklab, var(--teal), var(--frost) 60%) 50%, var(--teal) 70%);
-}
-
-/* Its light on the ground. On the lit ground it cannot be seen, in the silence it is the only light. */
-.pool {
-  left: -30%;
-  width: 160%;
-  height: calc(var(--w) * 1.5);
-  transform-origin: 50% 100%;
-  transform: translateY(1px) rotateX(-90deg);
-  background: radial-gradient(closest-side at 50% 82%, var(--teal), transparent);
-  opacity: 0.55;
-}
-
-/* The second Linux. Asleep it is a thin plate that lies in front of the memory. It stands up around the memory,
-   and when it is the whole server again it has a server's depth. Only its transform changes. */
-.second {
-  --thin: 0.14;
-  height: calc(var(--h) * 0.68);
-  transform-origin: 50% 100% 0;
-  transform: translateZ(8px) rotateX(-90deg) scaleZ(var(--thin));
-  transition: transform var(--time-rise) var(--ease-rise);
-}
-
-.second .face {
-  border-style: dashed;
-  border-color: currentColor;
-  background: none;
-}
-
-.second .front,
-.second .back {
-  inset: 0;
-  border-bottom-width: 0;
-}
-
-.second .front {
-  transform: translateZ(var(--d));
-}
-
-.second .top {
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: var(--d);
-  transform-origin: 50% 0;
-  transform: rotateX(90deg);
-}
-
-.second .left,
-.second .right {
-  top: 0;
-  width: var(--d);
-  height: 100%;
-}
-
-.second .left {
-  left: 0;
-  transform-origin: 0 50%;
-  transform: rotateY(-90deg);
-}
-
-.second .right {
-  right: 0;
-  transform-origin: 100% 50%;
-  transform: rotateY(90deg);
-}
-
-.server[data-state='second'] .second {
-  transform: translateZ(8px) rotateX(0deg) scaleZ(var(--thin));
-}
-
-.server[data-state='second'][data-full] .second {
-  transform: translateZ(8px) rotateX(0deg) scaleZ(0.7);
-}
-
-/* Awake, it is solid. The memory shows through the slot that it stands around. */
-.server[data-state='second'] .second .face {
-  border-style: solid;
-  border-color: var(--ink);
-  background: var(--fog);
-}
-
-.server[data-state='second'] .second .front,
-.server[data-state='second'] .second .back {
-  --leg: calc(50% - var(--bar-w) / 2 - 6px);
-  background:
-    linear-gradient(var(--frost), var(--frost)) 0 0 / var(--leg) 100% no-repeat,
-    linear-gradient(var(--frost), var(--frost)) 100% 0 / var(--leg) 100% no-repeat,
-    linear-gradient(var(--frost), var(--frost)) 0 0 / 100% calc(100% - var(--bar-h) - 6px) no-repeat;
-}
-
-/* The next second Linux, asleep in front again. It is there from the moment the run says "protected". */
-.next {
-  position: absolute;
-  left: 0;
-  bottom: var(--foot);
-  width: var(--w);
-  height: calc(var(--h) * 0.5);
-  transform-origin: 50% 100%;
-  transform: translateZ(calc(14px + var(--d) * 0.7)) rotateX(-90deg);
-  border: 2px dashed currentColor;
-  opacity: 0;
-  transition: opacity var(--time-ground) var(--ease-ground);
-}
-
-.server[data-protected] .next {
-  opacity: 1;
-}
-
-.word {
-  position: absolute;
-  left: calc(var(--gap) / -2 + 2px);
-  right: calc(var(--gap) / -2 + 2px);
-  bottom: 0;
-  height: 44px;
-  transform: translateZ(0);
-  font: var(--type-label) var(--type-text);
-}
-
-.which {
-  display: block;
-  opacity: 0.72;
-}
-
-.does {
-  display: block;
+.stage h1 br {
+  display: none;
 }
 
 .act {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 62px;
+  height: 74px;
   display: grid;
   place-items: center;
-  min-height: 78px;
 }
 
 .act > * {
   grid-area: 1 / 1;
 }
 
+/* A slab like the servers, seen from the front. */
 .crash {
-  min-height: 56px;
-  padding: 0 var(--s-32);
-  border: 2px solid var(--frost);
+  --edge: var(--shape-edge);
+  position: relative;
+  min-width: 268px;
+  min-height: 62px;
+  margin-bottom: var(--edge);
+  padding: 0 var(--s-32) 3px;
+  border: 0;
   border-radius: var(--shape-button);
   background: var(--ink);
   color: var(--frost);
   font-family: var(--type-display);
-  font-weight: 800;
-  font-stretch: 80%;
-  font-size: 26px;
+  font-weight: 900;
+  font-stretch: 92%;
+  font-size: 30px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 var(--shape-edge) 0 var(--frost);
-  transition:
-    transform var(--time-press) var(--ease),
-    box-shadow var(--time-press) var(--ease);
+  transform-style: preserve-3d;
+  transition: transform var(--time-press) var(--ease);
+}
+
+/* Its thickness stays on the ground while the slab goes down on it. */
+.crash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--server);
+  transform: translate3d(0, var(--edge), -1px);
+  transition: transform var(--time-press) var(--ease);
+}
+
+.crash:hover {
+  transform: translateY(-2px);
+}
+
+.crash:hover::before {
+  transform: translate3d(0, calc(var(--edge) + 2px), -1px);
 }
 
 .crash:active,
 .crash[aria-disabled='true'] {
-  transform: translateY(5px);
-  box-shadow: 0 2px 0 var(--frost);
+  transform: translateY(calc(var(--edge) - 2px));
+}
+
+.crash:active::before,
+.crash[aria-disabled='true']::before {
+  transform: translate3d(0, 2px, -1px);
 }
 
 .crash[aria-disabled='true'] {
@@ -380,6 +319,15 @@ html:not(.js) .crash,
 }
 
 .after {
+  font-family: var(--type-display);
+  font-weight: 900;
+  font-stretch: 92%;
+  font-size: clamp(32px, 3.2vw, 46px);
+  line-height: 1;
+}
+
+.after a {
+  margin-left: var(--s-12);
   font: var(--type-lead) var(--type-text);
 }
 
@@ -388,8 +336,12 @@ html:not(.js) .crash,
 }
 
 .label {
-  max-width: 64ch;
+  position: absolute;
+  left: var(--s-16);
+  right: var(--s-16);
+  bottom: 20px;
   font: var(--type-label) var(--type-text);
+  text-wrap: balance;
 }
 
 /* For someone who does not see the number count: the two numbers that matter, said once. */
@@ -403,22 +355,55 @@ html:not(.js) .crash,
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
+/* Between phone and desk the headline takes the width that it has alone. */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .stage h1 {
+    font-size: min(5.2vw, 6.2svh);
+  }
+}
+
+@media (max-width: 640px) {
   .stage {
     padding-inline: var(--s-16);
   }
 
   .sample-flag {
     margin-inline: calc(-1 * var(--s-16));
+    font-size: min(32px, 8.2vw);
+    line-height: 32px;
   }
 
-  .server {
-    --words: 62px;
+  .name {
+    margin-block: var(--s-16) var(--s-8);
   }
 
-  .word {
-    height: 60px;
+  .stage h1 {
+    font-size: min(36px, 9.2vw);
+    line-height: 1.02;
+    white-space: nowrap;
+  }
+
+  .stage h1 br {
+    display: inline;
+  }
+
+  .act {
+    bottom: 78px;
+  }
+
+  .label {
+    bottom: 14px;
     font-size: 13px;
-    line-height: 19px;
+    line-height: 18px;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 740px) {
+  .name {
+    margin-block: var(--s-8) 2px;
+  }
+
+  .act {
+    bottom: 66px;
   }
 }

@@ -39,6 +39,21 @@ A folder is refused when: it is empty, a sum is wrong, a checker did not say PAS
 `art/server_block.py` builds one server as a 3D model from its own numbers and writes the line drawing `art/server-block.svg`.
 It needs the Blender package: `python art/server_block.py --wire art/server-block.svg`. The drawing is committed, so the build of the page does not need Blender. `--still out.png` renders a picture of the same model.
 
+## How the first screen is made
+
+Boxes in space, folded from flat HTML elements by the style sheets. No pictures, no canvas.
+
+| File | What it holds |
+|---|---|
+| `src/stage/render.ts` | the words and the faces of every box, written into the page by the build |
+| `src/styles/stage.css` | the sizes, the camera, and all that is flat |
+| `src/styles/room.css` | the beam with the count, the memory, the servers, the ground, and how a server falls and the second Linux rises |
+| `src/entrance.ts` | the entrance, once in a session. Any key, press or wheel ends it at once |
+| `src/space/tilt.ts` | tips the page back with the scroll until it is the ground of the servers, then drives along it |
+| `src/space/way.ts` | lays the run on that ground to scale: a lane for each server, dark from its panic until its machines run, a dash for each answer that the caller got |
+
+Without scripts, with reduced motion, or on a screen lower than 560 px nothing tips. The run is then a plain list under the first screen.
+
 ## Fonts and tools
 
 - Anybody, Instrument Sans and Martian Mono are in `public/fonts/`, each with its SIL Open Font License 1.1 text beside it. They are the Latin cuts of the Fontsource packages, version 5.3.1.

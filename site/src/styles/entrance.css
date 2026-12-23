@@ -1,0 +1,56 @@
+/* What the page looks like before the entrance has moved anything: night, and the memory of each server, already lit.
+   The bars are the one thing that the entrance never touches. entrance.ts brings the rest. */
+[data-loader='playing'][data-entrance='full'] *,
+[data-entrance='still'] * {
+  transition: none !important;
+}
+
+[data-loader='playing'][data-entrance='full'] {
+  & .stage {
+    color: var(--frost);
+  }
+
+  /* The camera starts near and from the side. */
+  & .room {
+    --turn: -26deg;
+    --near: 380px;
+  }
+
+  & .lit,
+  & .shade,
+  & .word,
+  & .load,
+  & .name span,
+  & h1,
+  & .act,
+  & .label,
+  & .second,
+  & .first {
+    opacity: 0;
+  }
+
+  & .halo,
+  & .pool {
+    opacity: 1;
+  }
+
+  & .flood {
+    transform: scale(0);
+  }
+}
+
+.name span {
+  display: inline-block;
+  transform-origin: 0 50%;
+}
+
+/* A visitor who was here before, who follows a link to an event, or who wants no motion gets a short fade. */
+[data-entrance='short'] main {
+  animation: appear 200ms linear !important;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,10 +1,15 @@
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/stage.css'
+import './styles/room.css'
 import './styles/road.css'
+import './styles/space.css'
+import './styles/entrance.css'
 import { loadRun } from './data/run.ts'
+import { enter } from './entrance.ts'
 import { roadHtml } from './road/road.ts'
 import { stageHtml } from './stage/render.ts'
+import { roomy, space } from './space/tilt.ts'
 import { mount } from './stage/stage.ts'
 
 // Says above the stage what went wrong. The words are set as text, so a run id from the address cannot be markup.
@@ -44,7 +49,10 @@ async function open(): Promise<void> {
     if (road) road.outerHTML = roadHtml(run, road.dataset.repo!)
     document.documentElement.toggleAttribute('data-sample', run.sample)
   }
-  mount(stage, run)
+  const start = mount(stage, run)
+  if (roomy()) space(run)
+  await enter(stage)
+  start()
 }
 
 void open()

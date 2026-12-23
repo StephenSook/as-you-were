@@ -47,40 +47,61 @@ export const word: Record<Step | 'start', string> = {
 const LEAD_MS = 2000
 
 // The part of the run that the stage plays: by itself from `lead` up to the crash, and after the press from `from` to `to`.
-export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number } {
+export function span(run: Run): { lead: number; from: number; to: number; first: number; standing: number; before: number; after: number; last: number } {
   const at = run.samples.findIndex(([t], i) => i > 0 && t - run.samples[i - 1]![0] === run.pause_ms)
   const panic = run.events.find((e) => e.step === 'panic')!.t_ms
   const from = Math.min(run.samples[at - 1]![0], panic)
   const lead = Math.max(run.samples[0]![0], from - LEAD_MS)
   const to = Math.max(run.events.at(-1)!.t_ms, Math.min(run.samples.at(-1)![0], run.samples[at]![0] + 5000))
   const countAt = (time: number) => run.samples.findLast(([t]) => t <= time)![1]
-  return { lead, from, to, first: countAt(lead), standing: countAt(from), before: run.samples[at - 1]![1], after: run.samples[at]![1] }
+  return { lead, from, to, first: countAt(lead), standing: countAt(from), before: run.samples[at - 1]![1], after: run.samples[at]![1], last: countAt(to) }
 }
 
-const faces = (names: string[], inner = ''): string => names.map((n) => `<i class="face ${n}">${n === 'front' ? inner : ''}</i>`).join('')
+// The faces of a box, for the style sheet to fold together. A name can carry what stands on that face.
+const box = (faces: Record<string, string>): string =>
+  Object.entries(faces).map(([name, inner]) => `<i class="face ${name}">${inner}</i>`).join('')
+
+// Where the ground breaks under a fallen server, seen from above. The server lies on the empty middle.
+const cracks =
+  '<svg class="crack" viewBox="0 0 200 200" preserveAspectRatio="none"><path d="M52 34 38 38 27 31 8 40 26 35 37 43 52 41ZM52 78 41 84 33 81 14 92 0 88 14 95 34 86 40 90 52 87ZM52 118 40 126 36 138 18 148 14 162 21 151 40 142 45 130 58 124ZM66 130 64 146 54 156 58 174 48 192 61 174 58 158 69 149 74 130ZM98 130 101 144 94 154 100 170 97 154 105 145 105 130ZM126 130 128 142 140 153 136 168 150 186 141 168 144 151 134 140 133 130ZM148 124 160 132 164 144 182 150 192 166 185 147 168 141 165 129 148 116ZM148 84 164 90 176 84 198 92 176 80 164 85 148 76ZM148 40 160 34 176 40 190 28 175 36 160 30 148 33Z"/></svg>'
 
 function server(n: number): string {
   return `<li class="server" data-server="${n}" data-state="running">
-<div class="pool"></div>
-<div class="block first">${faces(['top', 'left', 'right', 'bottom', 'front'], '<span class="panic"></span>')}</div>
+<div class="floor"><i class="shade"></i><i class="pool"></i><i class="under"></i>${cracks}</div>
+<div class="halo"></div>
 <div class="bar"></div>
-<div class="block second">${faces(['back', 'top', 'left', 'right', 'front'])}</div>
-<div class="next"></div>
+<div class="block second">${box({ left: '', right: '', front: '', top: '' })}</div>
+<div class="next">${box({ top: '', left: '', right: '', front: '' })}</div>
+<div class="block first">${box({ front: '', left: '', right: '', top: '', back: '<span class="panic"></span>' })}</div>
 <p class="word"><span class="which">Server ${n}</span> <span class="does">${word.start}</span></p>
 </li>`
 }
 
+// The digits stand in space: behind the count stand copies of it, drawn by the style sheet from data-n.
+const DEPTH = 7
+
 export function stageHtml(run: Run, has: { proof: boolean }): string {
   const proof = has.proof ? ' <a href="evidence/">See the proof</a>' : ''
+  const { first, last, before, after } = span(run)
+  // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
+  const digits = String(last).length
   return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-ground="running"${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
-<p class="name">As You Were</p>
-<h1>${headline(run.servers)}</h1>
-<p class="count" aria-hidden="true">${shown(span(run).first)}</p>
-<p class="heard">Count before the crash: ${shown(span(run).before)}. First count after: ${shown(span(run).after)}.</p>
-<ol class="servers" data-servers="${run.servers}">
+<p class="name"><span>As</span> <span>You</span> <span>Were</span></p>
+<h1>${headline(run.servers).replace('. ', '. <br>')}</h1>
+<p class="heard">Count before the crash: ${shown(before)}. First count after: ${shown(after)}.</p>
+<div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
+<div class="load" style="--digits:${digits};--commas:${Math.floor((digits - 1) / 3)}">
+<div class="number">
+<p class="count" aria-hidden="true">${shown(first)}</p>
+${`<i class="deep" data-n="${shown(first)}" aria-hidden="true"></i>`.repeat(DEPTH)}
+</div>
+<div class="beam">${box({ top: '', left: '', right: '', front: '' })}</div>
+</div>
+<ol class="servers">
 ${Array.from({ length: run.servers }, (_, i) => server(i + 1)).join('\n')}
 </ol>
+</div></div>
 <div class="act">
 <button class="crash" type="button" disabled>${press(run.servers)}</button>
 <p class="after">Pause: ${shown(run.pause_ms)} ms.${proof}</p>
