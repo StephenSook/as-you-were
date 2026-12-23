@@ -177,7 +177,6 @@ void virtax_store_free(struct xarray *store)
 {
 	u32 layer = virtax_store_of(store)->layer;
 	unsigned long index;
-	bool named = false;
 	u64 pages = 0;
 	u64 slots = 0;
 	u64 seen = 0;
@@ -193,10 +192,8 @@ void virtax_store_free(struct xarray *store)
 		if (!xa_is_value(entry)) {
 			if (virtax_counted(entry))
 				pages++;
-			if (layer) {
+			if (layer)
 				virtax_keep_unplace(entry);
-				named |= virtax_keep_names(entry, layer);
-			}
 			virtax_page_put(entry);
 		} else if (slot) {
 			virtax_away_free_slot(slot - 1);
@@ -210,9 +207,6 @@ void virtax_store_free(struct xarray *store)
 	virtax_store_freed(store, &pages, &slots);
 	atomic64_set(&virtax_store_of(store)->held, 0);
 	atomic64_set(&virtax_store_of(store)->away, 0);
-	/* A page that a merged layer has too keeps this layer's number in its note: then no other layer gets it. */
-	if (!named)
-		virtax_keep_number_free(layer);
 	/*
 	 * Empty now, every page and slot given back; a batch still writing back
 	 * a page of it holds its memory until it is done, and finds nothing to

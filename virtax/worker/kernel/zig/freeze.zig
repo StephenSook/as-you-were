@@ -3,6 +3,7 @@ const kernel = @import("kernel.zig");
 const Chain = @import("Chain.zig");
 const Layer = @import("Layer.zig");
 const Region = @import("Region.zig");
+const tables = @import("tables.zig");
 
 pub const Error = error{ TooDeep, OutOfMemory };
 
@@ -17,7 +18,10 @@ pub fn region(frozen: *Region, name: abi.Name) Error!void {
     chain.* = old.*;
     chain.layers[chain.depth] = own;
     chain.depth += 1;
+    tables.writeLayer(own, .tied);
+    tables.writeRegion(frozen, chain);
     old.top().is = .shared;
+    tables.writeLayer(old.top(), .listed);
     @atomicStore(*Chain, &frozen.chain, chain, .release);
     waitForFaults(frozen);
     retire(old);

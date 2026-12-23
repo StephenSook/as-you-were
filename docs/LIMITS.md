@@ -7,4 +7,7 @@ In work. What this does not do, and what it costs.
 - Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
 - A page from the kept region costs more to hand out than one of the kernel's: a first touch took 1.1 times, a copy on write 1.3 times as long, on a busy server where the same code differed by up to 1.5 times. A guest's memory was as fast, also after a crash. `results/module/costs.txt` has every turn.
 - The kept region is not in `MemTotal`. How much of it machines can have, and how much is free, says the module (`Control::keep_status`).
-- A Linux that starts after a crash does not use a region that has machines' pages in it for new machines. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
+- A Linux that starts after a crash finds machines again only when it is the same build of the kernel with the same version of the module, and the region has the same layout. Otherwise it does not use the region and says why. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
+- A machine that has a layer with a lost page, a damaged table entry, a file behind it or a merge in it is not brought back; the module says how many regions it refused.
+- The tables have room for 1023 regions of machines' memory and 4095 layers.
+- Which pages a machine wrote since its last point is not kept: after a crash all its pages count as written.

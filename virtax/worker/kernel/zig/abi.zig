@@ -200,7 +200,8 @@ pub const Regions = extern struct {
 /// The kept region: its bytes, those of the pages it can give out now, the
 /// layers and regions whose pages come from it, and the bytes of all the
 /// pages it gives out: the memory for machines, which the kernel's own count
-/// of its memory leaves out. All 0 where nothing is kept.
+/// of its memory leaves out; `found` is 1 where a kernel that crashed had used
+/// it and this one found what was in it again. All 0 where nothing is kept.
 pub const KeepStatus = extern struct {
     size: u64,
     free: u64,
@@ -208,7 +209,7 @@ pub const KeepStatus = extern struct {
     regions: u64,
     pages: u64,
     armed: u32,
-    reserved: u32,
+    found: u32,
 };
 
 pub const Open = extern struct {

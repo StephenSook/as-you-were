@@ -539,6 +539,7 @@ impl Control {
         unsafe { abi::keep_status(self.0.as_raw_fd(), &mut *argument) }?;
         Ok(KeepStatus {
             armed: argument.armed != 0,
+            found: argument.found != 0,
             size: Bytes(argument.size),
             free: Bytes(argument.free),
             layers: argument.layers,
@@ -551,10 +552,12 @@ impl Control {
 /// The kept region: whether there is one, its bytes, those of the pages it
 /// can give out now, the layers and regions whose pages come from it, and the
 /// bytes of all the pages it gives out. Those are the memory for machines:
-/// the kernel does not count them in MemTotal.
+/// the kernel does not count them in MemTotal. `found`: a kernel that crashed
+/// had used the region, and this one found what was in it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeepStatus {
     pub armed: bool,
+    pub found: bool,
     pub size: Bytes,
     pub free: Bytes,
     pub layers: u64,

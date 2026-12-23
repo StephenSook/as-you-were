@@ -1,7 +1,9 @@
 use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd};
 
-use virtax_host_module::{Control, Memory, MemoryLayerName, MemoryName, PAGE, RegionName};
+use virtax_host_module::{
+    Control, Incoming, Memory, MemoryLayerName, MemoryName, PAGE, RegionName, Storage,
+};
 use virtax_machine::Bytes;
 
 pub(crate) fn layer(name: &str) -> MemoryLayerName {
@@ -28,13 +30,32 @@ pub(crate) fn bytes(of: &str, index: u64, time: u64) -> Vec<u8> {
 
 /// A machine's memory, taken and mapped as a vmm has it.
 pub(crate) struct Machine {
-    region: RegionName,
+    pub(crate) region: RegionName,
     pages: u64,
     memory: Option<Memory>,
     at: *mut u8,
 }
 
-fn memory(name: &str) -> MemoryName {
+/// The layer `name` of `pages` pages, handed in up to page `given`.
+pub(crate) fn handed_in(control: &Control, name: &str, pages: u64, given: u64) -> Incoming {
+    control
+        .receive(&layer(name), Bytes(pages * PAGE))
+        .expect("the module answers")
+        .expect("the layer is new");
+    let incoming = Storage::open()
+        .expect("the host module is loaded")
+        .incoming(&layer(name))
+        .expect("the layer takes pages")
+        .expect("the layer is there");
+    for index in 0..given {
+        incoming
+            .write(index * PAGE, &bytes(name, index, 1))
+            .expect("the layer takes the page");
+    }
+    incoming
+}
+
+pub(crate) fn memory(name: &str) -> MemoryName {
     MemoryName::try_from(name).expect("a memory's name")
 }
 
@@ -58,7 +79,23 @@ impl Machine {
         Self::of(name, region.name, pages)
     }
 
-    fn of(name: &str, region: RegionName, pages: u64) -> Self {
+    /// The machine as the kernel before the crash had it: a region of the same
+    /// size and own layer in a memory of that name.
+    pub(crate) fn found(control: &Control, name: &str, own: &str, pages: u64) -> Self {
+        let regions = control
+            .regions()
+            .expect("the module answers")
+            .expect("the module lists its regions");
+        let region = regions
+            .iter()
+            .find(|region| region.memory.as_ref() == Some(&memory(name)))
+            .unwrap_or_else(|| panic!("no region is in the memory {name}: {regions:?}"));
+        assert_eq!(region.own, layer(own));
+        assert_eq!(region.size, Bytes(pages * PAGE));
+        Self::of(name, region.region.clone(), pages)
+    }
+
+    pub(crate) fn of(name: &str, region: RegionName, pages: u64) -> Self {
         let memory = Memory::take(&memory(name))
             .expect("the module answers")
             .expect("the memory is there");
@@ -93,6 +130,36 @@ impl Machine {
         let bytes = bytes(of, index, time);
         // SAFETY: a whole page of the live, writable mapping.
         unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), self.page(index), bytes.len()) };
+    }
+
+    fn read(&self, index: u64) -> Vec<u8> {
+        let mut bytes = vec![0; PAGE as usize];
+        // SAFETY: a whole page of the live mapping.
+        unsafe {
+            std::ptr::copy_nonoverlapping(self.page(index), bytes.as_mut_ptr(), bytes.len());
+        }
+        bytes
+    }
+
+    /// Fails unless the page is as `of` had it the `time`th time.
+    pub(crate) fn holds(&self, index: u64, of: &str, time: u64) {
+        self.holds_as(index, of, index, time);
+    }
+
+    /// Fails unless the page is as `of` had its page `from` the `time`th time.
+    pub(crate) fn holds_as(&self, index: u64, of: &str, from: u64, time: u64) {
+        assert!(
+            self.read(index) == bytes(of, from, time),
+            "page {index} is not what {of} had in {from} the {time}th time"
+        );
+    }
+
+    /// Fails unless the page is zeros.
+    pub(crate) fn holds_zeros(&self, index: u64) {
+        assert!(
+            self.read(index).iter().all(|byte| *byte == 0),
+            "page {index} is not zeros"
+        );
     }
 
     /// Sends the first `pages` pages through a pipe, which then holds each of

@@ -189,23 +189,52 @@ pub const inode = struct {
 /// The kept region (c/keep.h).
 pub const keep = struct {
     extern fn virtax_keep_armed() bool;
+    extern fn virtax_keep_found() bool;
     extern fn virtax_keep_size() u64;
     extern fn virtax_keep_pages() u64;
     extern fn virtax_keep_free() u64;
-    extern fn virtax_keep_number() c_int;
-    extern fn virtax_keep_number_free(layer: u32) void;
+    extern fn virtax_keep_had(at: *u64, layer: *u32, index: *u64) ?*Page;
+    extern fn virtax_keep_lost(layer: u32) bool;
     pub const armed = virtax_keep_armed;
+    pub const found = virtax_keep_found;
     pub const size = virtax_keep_size;
     pub const pages = virtax_keep_pages;
     pub const free = virtax_keep_free;
-    pub const freeNumber = virtax_keep_number_free;
+    pub const had = virtax_keep_had;
+    pub const lost = virtax_keep_lost;
 
-    /// What a new layer is called in its pages' notes, 0 when nothing is
-    /// kept; null when no number is left.
-    pub fn number() ?u32 {
-        const made = virtax_keep_number();
-        return if (made < 0) null else @intCast(made);
-    }
+    /// The region's tables (c/tables.c): what `zig/tables.zig` writes there
+    /// and who has which number.
+    pub const table = struct {
+        extern fn virtax_keep_number(table: u32) c_int;
+        extern fn virtax_keep_number_again(table: u32, number: u32) bool;
+        extern fn virtax_keep_number_hold(table: u32, number: u32) void;
+        extern fn virtax_keep_number_put(table: u32, number: u32) void;
+        extern fn virtax_keep_number_shared(table: u32, number: u32) bool;
+        extern fn virtax_keep_open(table: u32, number: u32) *anyopaque;
+        extern fn virtax_keep_close(table: u32, number: u32) void;
+        extern fn virtax_keep_entry(table: u32, number: u32, damaged: *bool) ?*const anyopaque;
+        extern fn virtax_keep_wipe(table: u32, number: u32) void;
+        extern fn virtax_keep_named() u64;
+        pub const layers: u32 = 0;
+        pub const regions: u32 = 1;
+        pub const again = virtax_keep_number_again;
+        pub const hold = virtax_keep_number_hold;
+        pub const put = virtax_keep_number_put;
+        pub const isShared = virtax_keep_number_shared;
+        pub const open = virtax_keep_open;
+        pub const close = virtax_keep_close;
+        pub const entry = virtax_keep_entry;
+        pub const wipe = virtax_keep_wipe;
+        pub const named = virtax_keep_named;
+
+        /// A number for a new layer or region, 0 when nothing is kept; null
+        /// when none is left.
+        pub fn number(of: u32) ?u32 {
+            const made = virtax_keep_number(of);
+            return if (made < 0) null else @intCast(made);
+        }
+    };
 };
 
 /// How a fault that must wait for room may wait, and its answers.

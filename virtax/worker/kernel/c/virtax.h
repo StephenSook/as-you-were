@@ -136,11 +136,23 @@ void virtax_protect(struct inode *inode, u64 first, u64 count);
 
 void virtax_keep_note(struct page *page, u32 layer, u64 index);
 bool virtax_keep_armed(void);
+bool virtax_keep_found(void);
 u64 virtax_keep_size(void);
 u64 virtax_keep_pages(void);
 u64 virtax_keep_free(void);
-int virtax_keep_number(void);
-void virtax_keep_number_free(u32 layer);
+struct page *virtax_keep_had(u64 *at, u32 *layer, u64 *index);
+bool virtax_keep_lost(u32 layer);
+int virtax_keep_number(u32 table);
+bool virtax_keep_number_again(u32 table, u32 number);
+void virtax_keep_number_hold(u32 table, u32 number);
+void virtax_keep_number_put(u32 table, u32 number);
+bool virtax_keep_number_shared(u32 table, u32 number);
+void *virtax_keep_open(u32 table, u32 number);
+void virtax_keep_close(u32 table, u32 number);
+const void *virtax_keep_entry(u32 table, u32 number, bool *damaged);
+void virtax_keep_wipe(u32 table, u32 number);
+u64 virtax_keep_named(void);
+bool virtax_keep_find(u32 *layers, u32 *regions, u64 *pages, u32 *refused);
 
 int virtax_pages_init(void);
 void virtax_pages_exit(void);

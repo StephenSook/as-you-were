@@ -67,6 +67,7 @@ memory:
 control:
 	misc_deregister(&virtax_control_device);
 keep:
+	virtax_host_forget();
 	virtax_keep_exit();
 	virtax_inodes_exit();
 pages:
