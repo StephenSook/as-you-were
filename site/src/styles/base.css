@@ -57,6 +57,16 @@ a {
   box-shadow: 0 0 0 6px var(--frost);
 }
 
+/* A fault that the visitor must know of: it stands where the eye is, in the colour of a warning, and says what to do. */
+.notice {
+  align-self: stretch;
+  padding: var(--s-12) var(--s-16);
+  border-radius: var(--shape-sheet);
+  background: var(--amber);
+  color: var(--ink);
+  font: var(--type-label) var(--type-text);
+}
+
 /* A page of one or two lines, like the one for an unknown address. */
 .plain {
   display: grid;
