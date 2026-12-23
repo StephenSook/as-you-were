@@ -135,7 +135,7 @@ base() {
   out=$cache/base-$id.qcow2
   if [ ! -f "$out" ]; then
     need qemu-system-x86_64 qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need curl curl
-    [ -w /dev/kvm ] || die '/dev/kvm is missing or not ours to open'
+    may_kvm
     fetch "$ubuntu" "$ubuntu_sha" "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img"
     work=$(mktemp -d "$cache/making.XXXXXX")
     mkdir "$work/seed"

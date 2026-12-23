@@ -10,7 +10,8 @@
 #       --virtax release|none|<dir>   the makers' own v0.1.18 (as is), no virtax, or our build: see image.sh for what <dir> holds
 #       --add "<packages>"            also install these Ubuntu packages, as of the day that image.sh names: --add kdump-tools
 #       --append "<arguments>"        more kernel arguments, taken as they are: --append 'memmap=2G!4G crashkernel=512M',
-#                                     --append mitigations=off
+#                                     --append mitigations=off. Of two crashkernel= the last one counts, and that is this
+#                                     one, but a size with ,high loses to any without, as the package kdump-tools adds it
 #       --files <dir>                 lay this folder over / before the system starts (owner root); may be given again
 #       --fresh                       throw the disk away and start from the state right after the installation
 #       --cpu <model>                 processor for qemu (host,+invtsc)
@@ -170,7 +171,9 @@ settings() { # settings <kernel arguments> <folder>...: the small disk that make
   shift
   [[ $args != *\'* && $args != *$'\n'* ]] || die 'a kernel argument with a quote or a new line in it does not work'
   [ ! -d "$tree" ] || rm -r -- "$tree"
-  mkdir -p "$tree"/{etc/netplan,etc/ssh,root/.ssh,disk}
+  mkdir -p "$tree"/{etc/netplan,etc/ssh,etc/sysctl.d,root/.ssh,disk}
+  # Else Ubuntu keeps the end of a program off the console, and Linux says only ten of them in 5 s: faults has to see all.
+  printf 'kernel.printk = 7 4 1 7\nkernel.printk_ratelimit = 0\n' > "$tree/etc/sysctl.d/99-ayw-console.conf"
   cp "$dir"/ssh_host_ed25519_key "$dir"/ssh_host_ed25519_key.pub "$tree/etc/ssh/"
   cp "$state/key.pub" "$tree/root/.ssh/authorized_keys"
   echo "$name" > "$tree/etc/hostname"
@@ -370,7 +373,7 @@ up() {
   fi
   need "$qemu" qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need mke2fs e2fsprogs; need ip iproute2
   need ssh openssh-client; need curl curl
-  [ -w /dev/kvm ] || die '/dev/kvm is missing or not ours to open'
+  may_kvm
   grep -qE '^(1|Y)' /sys/module/kvm_{amd,intel}/parameters/nested 2> /dev/null || die 'KVM inside KVM is switched off here'
   [ "${#dir}" -le 95 ] || die "the path $dir is too long for a socket"
 

@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=39
+bad=0 n=${1:-9} build=${2:-} least=41
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -61,6 +61,10 @@ says 'a program that asks for a shadow stack gets none' -1 server ssh "$n" "task
 # shellcheck disable=SC2016 # the server puts these in
 says 'and no other program dies of it' 0 server ssh "$n" 'bad=0; for _ in $(seq 50); do taskset -c 1 true || bad=$((bad + 1)); done; echo $bad'
 takes 'nothing of that kind on its console' server faults "$n"
+seen=$(server console "$n" --size)
+server ssh "$n" "python3 -I -c 'import ctypes; ctypes.string_at(0)'" > /dev/null 2>&1 || true
+says 'but the end of a common program is there' 1 bash -c "bash '$here/server.sh' console $n --from $seen | grep -ac 'python3.*segfault at 0 .* error 4 '"
+takes 'which is no fault of the computer' server faults "$n"
 says 'the added kernel argument' ayw_mark=1 server ssh "$n" grep -o ayw_mark=1 /proc/cmdline
 says 'the added package' 'install ok installed' server ssh "$n" "dpkg-query -W -f '\${Status}' kdump-tools"
 says 'the added argument counts, not the one of that package' $((640 << 20)) server ssh "$n" cat /sys/kernel/kexec_crash_size
@@ -127,7 +131,9 @@ if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'n
 if grep -qw user_shstk /proc/cpuinfo && [ "$(qemu-system-x86_64 -cpu help | grep -cw shstk)" = 0 ]; then
   least=$((least + 2))
   takes 'a server with shadow stacks by half' server up "$n" --virtax none --mem 1024 --shadow-stacks --cpu host,migratable=off,+invtsc
-  timeout 15 bash "$here/server.sh" ssh "$n" "taskset -c 1 python3 -I -c '$ask'; for _ in \$(seq 50); do taskset -c 1 true; done" > /dev/null 2>&1 || true
+  # Another program has to run on that processor meanwhile, or there is nobody whom it could kill.
+  timeout 20 bash "$here/server.sh" ssh "$n" "timeout 6 taskset -c 1 yes > /dev/null & sleep 0.3
+    for _ in 1 2 3 4 5; do taskset -c 1 python3 -I -c '$ask'; done; wait" > /dev/null 2>&1 || true
   # Either line can come alone: when init itself is hit before the others, Linux panics at once.
   stops 'one program kills it, and the console says so' 'error [4-7][0-9a-f] \|Attempted to kill init' server faults "$n"
   server forget "$n"

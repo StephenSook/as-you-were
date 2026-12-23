@@ -2,6 +2,10 @@
 # Words that image.sh and server.sh share. Read in by them, not run by itself.
 
 die() { say "$*"; exit 1; }
+may_kvm() {
+  [ -e /dev/kvm ] || die 'there is no /dev/kvm: this computer has no KVM, or is a virtual one that was given none'
+  [ -w /dev/kvm ] || die "/dev/kvm is not ours to open: sudo usermod -aG kvm $(id -un), then log in again"
+}
 need() { command -v "$1" > /dev/null || die "$1 is missing (Ubuntu: apt-get install $2)"; }
 
 own_folder() { # own_folder <path>: makes it if it is not there; stops when anybody else could have put something into it
