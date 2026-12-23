@@ -11,3 +11,5 @@ In work. What this does not do, and what it costs.
 - After a crash and until a worker is back, writes stay on the server's own drive alone. Past the bound of what the log may have outside the pool, virtax slows each write.
 
 - After a crash the storage server does not start while a pool volume is missing, smaller than it was, or, of a file, another one. It says which. systemd starts it again every 2 seconds, so it goes on once the drive is mounted. A file it had never opened before the crash must have the size the configuration names.
+
+- On a server set up to keep disks through a crash the storage server does not start while `/keep` is not mounted, so virtax runs no machine there until it is.
