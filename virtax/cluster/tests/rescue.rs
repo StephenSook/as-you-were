@@ -456,3 +456,47 @@ fn ordinary_commands_and_mode() {
         .expect("fixture");
     assert_eq!(member.health(), p::Health::Crashed);
 }
+
+#[test]
+fn refused_owner_can_pass_an_unfinished_reservation() {
+    for carried in [false, true] {
+        let mut s = running(true);
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+        if carried {
+            done(&mut s, Change::TakeOverMachine(take()));
+        }
+        let mut s = State::decode(&s.encode()).expect("restart");
+        let mut back = claim("home");
+        back.operation = "back".into();
+        back.boot = 11;
+        back.expected_epoch = 2;
+        if carried {
+            back.from = "peer".into();
+            back.previous_boot = 22;
+        }
+        let mut stale = back.clone();
+        stale.boot -= 1;
+        refused(&mut s, Change::ReserveRescue(stale));
+        done(&mut s, Change::ReserveRescue(back));
+        refused(&mut s, Change::TakeOverMachine(take()));
+        refused(&mut s, finish());
+        let mut t = take();
+        t.operation = "back".into();
+        t.boot = 11;
+        t.epoch = 3;
+        t.fenced = 3;
+        done(&mut s, Change::TakeOverMachine(t));
+        done(
+            &mut s,
+            Change::FinishRescue(p::FinishRescue {
+                machine: "vm".into(),
+                operation: "back".into(),
+                epoch: 3,
+                boot: 11,
+                opened: 3,
+            }),
+        );
+        let r = placed(&s).recovery.as_ref().unwrap();
+        assert_eq!((r.epoch, r.boot, r.restore_required), (3, 11, false));
+    }
+}

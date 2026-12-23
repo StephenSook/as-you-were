@@ -101,7 +101,8 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
     Ok(())
 }
 
-// Claim: allocate exactly once. Both doors compare against the same predecessor.
+// Claim (Back as well): compare with the latest reservation, even if its
+// writer stopped before Start. Replacing it invalidates both later commands.
 pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
     let m = machine_at(state, &c.machine)?;
     let r = recovery(m)?;
@@ -112,12 +113,11 @@ pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
         || r.reservation
             .as_ref()
             .is_some_and(|last| last.operation == c.operation)
-        || r.restore_required
         || r.epoch != c.expected_epoch
         || c.boot == 0
         || r.boot == 0
         || r.boot != c.previous_boot
-        || (c.from == c.to && c.boot <= r.boot)
+        || (c.from == c.to && (c.boot < r.boot || (c.boot == r.boot && !r.restore_required)))
     {
         return Err(refused(
             &m.id,

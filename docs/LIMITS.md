@@ -26,3 +26,4 @@ In work. What this does not do, and what it costs.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
 - RDMA is unencrypted. Use a private storage network. The node key admits a node to the keeper. A node with that key is trusted.
 - The software card tests live Linux guests and fixed file mappings. They do not show that a card can still read kept memory after a kernel crash.
+- A strict vote needs an agreed directory of fresh writer slots. The card reads up to 65536 bytes at once. The directory fits 340 attempts per generation. Stop when full. Do not reuse a slot or reinitialize a lost memory in a live group. A restarted writer must read both peers. The vote handles save references. The caller supplies the immutable copies and the rule that drops resets.

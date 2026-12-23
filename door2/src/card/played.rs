@@ -49,13 +49,18 @@ impl Played {
 impl Card for Played {
     fn read(&mut self, mut r: Region, l: Lane, off: usize, n: usize) -> Result<Vec<u8>, Gone> {
         let f = self.begin(&mut r)?;
+        if f == Some(Fault::LateWrite) {
+            self.next = f;
+        }
         let mut b = self.inner.read(r, l, off, n)?;
         if f == Some(Fault::TornRead) {
             let Write(slot, _, start, old) = self.before.as_ref().ok_or(Gone::Refused)?;
-            if (*slot, *start, old.len()) != (r, off, n) || n < 2 {
+            let at = start.checked_sub(off).ok_or(Gone::Refused)?;
+            if *slot != r || old.len() < 2 || at > n || old.len() > n - at {
                 return Err(Gone::Refused);
             }
-            b[..n / 2].copy_from_slice(&old[..n / 2]);
+            let half = old.len() / 2;
+            b[at..at + half].copy_from_slice(&old[..half]);
         }
         if f == Some(Fault::LostCompletion) {
             return Err(Gone::Uncertain);

@@ -10,6 +10,7 @@ rig = ["verbs"]
 verbs = ["dep:virtax-cluster", "dep:tonic", "dep:tokio", "dep:toml", "dep:serde"]
 
 [dependencies]
+sha2 = "0.10"
 virtax-cluster = { path = "../virtax/cluster", optional = true }
 tonic = { version = "0.14", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time"], optional = true }
