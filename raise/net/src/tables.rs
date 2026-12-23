@@ -149,10 +149,20 @@ impl Table {
         Ok(Self { name: name.to_owned(), key: map.key, value: map.value, entries })
     }
 
+    /// Whether it is from a map with keys and values of these sizes. One without entries has to fit as well: another
+    /// size means another build of virtax, and that has to be known now and not with the first entry.
+    fn fits(&self, key: usize, value: usize) -> Result<(), String> {
+        if (self.key, self.value) == (key, value) {
+            return Ok(());
+        }
+        Err(format!("entries of {} and {} bytes for a map of {key} and {value}", self.key, self.value))
+    }
+
     /// Puts every entry into the map of the same name under `folder`.
     pub fn write(&self, folder: &Path) -> Result<(), String> {
         let path = folder.join(&self.name);
         let map = Pinned::open(&path)?;
+        self.fits(map.key, map.value).map_err(|error| format!("{}: {error}", path.display()))?;
         for (key, value) in &self.entries {
             map.put(key, value).map_err(|error| format!("{}: {error}", path.display()))?;
         }
@@ -201,6 +211,13 @@ mod hex {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_table_fits_only_a_map_of_its_sizes() {
+        let table = Table { name: "FLOWS".into(), key: 16, value: 24, entries: Vec::new() };
+        assert_eq!(table.fits(16, 24), Ok(()));
+        assert!(table.fits(16, 32).is_err() && table.fits(12, 24).is_err());
+    }
 
     #[test]
     fn a_table_is_read_as_it_was_written() {
