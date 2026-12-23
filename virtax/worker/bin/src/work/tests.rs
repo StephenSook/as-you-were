@@ -1171,6 +1171,9 @@ struct StartsOf {
     /// How many times any vmm was asked what it holds.
     holdings: std::sync::atomic::AtomicUsize,
     keeping: Mutex<FakeKeeping>,
+    /// The machines whose guest has a disk of theirs open here: a vmm stops
+    /// their queues before it answers with their state.
+    disks_open: Mutex<BTreeSet<String>>,
 }
 
 /// What the stand-in vmms say of how they keep their machines.
@@ -1705,6 +1708,9 @@ impl Vmm for FakeVmm {
                     .as_ref()
                     .map(|(machine, _)| machine.id.clone())
                     .ok_or_else(|| Status::failed_precondition("this vmm has no machine"))?;
+                while self.6.disks_open.lock().unwrap().contains(&machine) {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
                 states.save(&machine)?
             }
             None => vec![7, 7, 7],
