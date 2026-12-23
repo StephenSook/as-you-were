@@ -217,8 +217,15 @@ papers_group() {
   git -C "$repo" config user.name T
   git -C "$repo" config user.email 1+t@users.noreply.github.com
   git -C "$repo" config core.autocrlf false
+  # Our own changes to virtax do not count here: the planted one stands on the folder as it was imported.
+  local start
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  start=$(grep -oE '^Import commit: `[0-9a-f]{40}`' "$repo/docs/VIRTAX-IMPORT.md" | grep -oE '[0-9a-f]{40}')
+  git -C "$repo" rm -rq virtax
+  git -C "$repo" checkout -q "$start" -- virtax
   printf 'x\n' >> "$repo/virtax/NOTICE"
-  git -C "$repo" commit -qam 'Planted change'
+  git -C "$repo" add -A virtax
+  git -C "$repo" commit -qm 'Planted change'
   # shellcheck disable=SC2016 # the backticks are part of the page
   printf 'Import commit: `%s`\n' "$(git -C "$repo" rev-parse HEAD)" > "$repo/docs/VIRTAX-IMPORT.md"
   want 1 '2395 files, 2 different' 'import: one changed file of virtax' bash "$repo/tests/import.sh"
