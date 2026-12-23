@@ -9,8 +9,8 @@ const escape = (text: string): string =>
 
 export const shown = (n: number): string => n.toLocaleString('en-US')
 
-export function headline(servers: number): string {
-  if (servers === 1) return 'Crash the server. The work goes on.'
+export function headline({ servers, virtax }: Pick<Run, 'servers' | 'virtax'>): string {
+  if (servers === 1) return virtax ? 'A virtax server crashes, and its machines go on.' : 'Crash the server. The work goes on.'
   if (servers === 2) return 'Crash both servers. The work goes on.'
   return `Crash all ${words[servers] ?? servers} servers. The work goes on.`
 }
@@ -22,6 +22,8 @@ export function press(servers: number): string {
 }
 
 export function label(run: Run): string {
+  // The band above can be cut off a picture. This line then still says what the numbers are.
+  if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
   const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   const kind = run.real ? 'real' : 'virtual'
   const planted = run.events.some((e) => e.step === 'panic') && run.events.every((e) => e.step !== 'panic' || e.kind === 'planted crash')
@@ -111,10 +113,10 @@ export function stageHtml(run: Run, has: { proof: boolean }): string {
   const { first, last, before, after } = span(run)
   // The number fills its beam at one height, whatever its length: the style sheet picks the width of the digits.
   const digits = String(last).length
-  return `<section class="stage" id="stage" data-run="${escape(run.id)}"${run.sample ? ' data-sample' : ''}>
+  return `<section class="stage" id="stage" data-run="${escape(run.id)}" data-servers="${run.servers}"${run.sample ? ' data-sample' : ''}>
 ${run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name">${mark}<span>As</span> <span>You</span> <span>Were</span></p>
-<h1>${headline(run.servers).replace('. ', '. <br>')}</h1>
+<h1>${headline(run).replace(/([.,]) /, '$1 <br>')}</h1>
 <p class="heard">Count before the crash: ${shown(before)}. First count after: ${shown(after)}.</p>
 <div class="view"><div class="room" data-servers="${run.servers}" style="--n:${run.servers}">
 <div class="load" style="--digits:${digits};--commas:${Math.floor((digits - 1) / 3)}">

@@ -35,7 +35,7 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await expect(page.locator('.server')).toHaveCount(data.servers)
   await expect(page.locator('.server[data-state="running"] > .bar')).toHaveCount(3)
   await expect(page.locator('h1')).toHaveText('Crash all three servers. The work goes on.')
-  await expect(page.locator('.label')).toContainText('3 virtual servers, real time. I crashed them on purpose.')
+  await expect(page.locator('.label')).toHaveText('Made-up sample of 3 servers. Not a run.')
 
   await watch(page)
   await page.locator('.crash').click()
@@ -121,7 +121,7 @@ test('a run with one server draws one server and never says "all"', async ({ pag
   await expect(page.locator('.server')).toHaveCount(1)
   await expect(page.locator('h1')).toHaveText('Crash the server. The work goes on.')
   await expect(page.locator('.crash')).toHaveText('Crash it')
-  await expect(page.locator('.label')).toContainText('1 virtual server, real time. I crashed it on purpose. Own small program, not virtax.')
+  await expect(page.locator('.label')).toHaveText('Made-up sample of 1 server. Not a run.')
   // The words of the page. The log lines of the run below may say what they like.
   expect(await page.locator('.stage').innerText()).not.toMatch(/\ball\b/i)
   expect(await page.locator('.road h2, .rail').allInnerTexts()).not.toContainEqual(expect.stringMatching(/\ball\b/i))
