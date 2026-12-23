@@ -243,6 +243,7 @@ impl Gate {
     pub fn left_open(&self, rings: impl Iterator<Item = usize>, last: u64) {
         let mut holding = locked(&self.holding);
         holding.behind = rings.collect();
+        holding.wakes.clear();
         holding.turns = holding.turns.max(last);
     }
 

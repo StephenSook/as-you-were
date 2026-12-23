@@ -257,6 +257,31 @@ impl<B: Block> Device<B> {
         })
     }
 
+    /// Makes a new table in place of the one kept, once no request in that one
+    /// has to be done again.
+    fn new_table(
+        &mut self,
+        table: &Table,
+        asked: &VhostUserInflight,
+        most: u16,
+    ) -> std::result::Result<(VhostUserInflight, File), String> {
+        let mut owed = locked(&table.owed);
+        if *owed == Owed::Open {
+            return Err(
+                "not all that the crash left open in the one kept is done again".to_owned(),
+            );
+        }
+        if self.slots.iter().any(|slot| slot.running.is_some()) {
+            return Err("a ring runs with the one kept".to_owned());
+        }
+        // No crash finds the table before from here on: no ring runs with it.
+        self.inflight = None;
+        let made = inflight::create(&table.dir, asked.num_queues, asked.queue_size, most)
+            .map_err(|error| error.to_string())?;
+        *owed = Owed::Nothing;
+        Ok(made)
+    }
+
     fn slot(&mut self, index: u32) -> Result<&mut Slot> {
         usize::try_from(index)
             .ok()
@@ -660,21 +685,13 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
 
     fn get_inflight_fd(&mut self, asked: &VhostUserInflight) -> Result<(VhostUserInflight, File)> {
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
-        if let Some(table) = &self.kept {
-            let mut owed = locked(&table.owed);
-            if *owed == Owed::Open {
-                tracing::error!(volume = %self.volume, "a new request table is refused: not all that the crash left open in the one kept is done again");
-                return Err(Error::InvalidOperation("the kept table is still needed"));
-            }
-            if self.slots.iter().any(|slot| slot.running.is_some()) {
-                return Err(Error::InvalidOperation("a ring runs with the kept table"));
-            }
-            // No crash finds the table before from here on: no ring runs with it.
-            self.inflight = None;
-            let made = inflight::create(&table.dir, asked.num_queues, asked.queue_size, most)
-                .map_err(queue_error)?;
-            *owed = Owed::Nothing;
-            return Ok(made);
+        if let Some(table) = self.kept.clone() {
+            // This request has no answer that refuses it. The vmm would wait
+            // for one, and with it its machine: the session ends instead.
+            return self.new_table(&table, asked, most).map_err(|why| {
+                tracing::error!(volume = %self.volume, %why, "no new request table is made for the vmm: its session ends");
+                Error::BackendInternalError
+            });
         }
         inflight::make(asked.num_queues, asked.queue_size, most).map_err(|refused| {
             tracing::error!(%refused, "no region of what is in flight is made for the vmm; its sessions go on without one");
@@ -683,16 +700,20 @@ impl<B: Block> VhostUserBackendReqHandlerMut for Device<B> {
     }
 
     fn set_inflight_fd(&mut self, given: &VhostUserInflight, file: File) -> Result<()> {
-        if self
-            .inflight
-            .as_ref()
-            .is_some_and(|region| region.matches(given, &file))
+        let runs = self.slots.iter().any(|slot| slot.running.is_some());
+        // A kept one is looked at again: its machine can have been reset, and
+        // nothing be open in it any more.
+        if (self.kept.is_none() || runs)
+            && self
+                .inflight
+                .as_ref()
+                .is_some_and(|region| region.matches(given, &file))
         {
             return Ok(());
         }
         let most = u16::try_from(self.slots.len()).unwrap_or(u16::MAX);
         if let Some(table) = &self.kept {
-            if self.slots.iter().any(|slot| slot.running.is_some()) {
+            if runs {
                 return Err(Error::InvalidParam);
             }
             self.inflight = None;

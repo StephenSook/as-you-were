@@ -305,6 +305,12 @@ impl Region {
         }
     }
 
+    /// What it was given as.
+    #[cfg(test)]
+    pub fn given(&self) -> VhostUserInflight {
+        VhostUserInflight::new(self.bytes as u64, 0, self.queues, self.size)
+    }
+
     pub fn matches(&self, given: &VhostUserInflight, file: &File) -> bool {
         given.num_queues == self.queues
             && given.queue_size == self.size

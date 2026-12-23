@@ -175,7 +175,7 @@ struct Crashed<B: Block> {
     memory: GuestMemoryMmap,
     device: crate::vhost::Device<B>,
     kicks: Vec<EventFd>,
-    _kept: tempfile::TempDir,
+    kept: tempfile::TempDir,
 }
 
 const APART: u64 = 0x40000;
@@ -223,7 +223,7 @@ impl<B: Block> Crashed<B> {
             memory,
             device,
             kicks: vec![EventFd::new(0).unwrap(), EventFd::new(0).unwrap()],
-            _kept: kept,
+            kept,
         };
         for (ring, sector) in (0..).zip(sectors) {
             crashed.hand(ring, 0, OUT, sector);
@@ -278,6 +278,17 @@ impl<B: Block> Crashed<B> {
         let given = unsafe { File::from_raw_fd(libc::dup(kick.as_raw_fd())) };
         device.set_vring_kick(ring as u8, Some(given)).unwrap();
         device.set_vring_enable(ring, true).unwrap();
+    }
+
+    fn stop(&mut self, ring: u32) {
+        use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+        self.device.get_vring_base(ring).unwrap();
+    }
+
+    /// The table as the vmm finds it by its path.
+    fn table(&self) -> File {
+        let path = self.kept.path().join("round").join("inflight");
+        File::options().read(true).write(true).open(path).unwrap()
     }
 
     fn answered(&self, ring: u64) -> u16 {
@@ -365,6 +376,47 @@ fn a_ring_can_be_stopped_while_another_is_not_there_again() {
     assert_eq!(stopped.recv_timeout(limit), Ok(1), "ring 0 hangs");
     assert_eq!(stopped.recv_timeout(limit), Ok(1), "ring 1 hangs");
     assert_eq!(disk.done(), ["write 4096", "write 4096"]);
+}
+
+/// The machine resets its disk while ring 0 waits for ring 1 to be there
+/// again. That ends every request, answered or not: the vmm gives the table
+/// back with none marked, and gets a new one.
+#[test]
+fn a_machine_that_starts_anew_does_not_wait_for_what_it_had_open_before() {
+    use vhost::vhost_user::VhostUserBackendReqHandlerMut as _;
+    use vhost::vhost_user::message::VhostUserInflight;
+    for started in [false, true] {
+        let disk = Arc::new(Recorded::default());
+        let mut crashed = Crashed::with(disk, [8, 32], &[0, 1]);
+        if started {
+            crashed.start(0);
+            std::thread::sleep(Duration::from_millis(50));
+            crashed.stop(0);
+        }
+        let given = crashed.device.inflight.as_ref().unwrap().given();
+        let asked = VhostUserInflight::new(0, 0, 2, SIZE);
+        // As it is, it is still needed.
+        let as_it_is = crashed.table();
+        crashed.device.set_inflight_fd(&given, as_it_is).unwrap();
+        assert!(crashed.device.get_inflight_fd(&asked).is_err());
+
+        let emptied = crashed.table();
+        for row in 0..2 * u64::from(SIZE) {
+            let queue = row / u64::from(SIZE);
+            let mark = queue * given.mmap_size / 2 + 16 + row % u64::from(SIZE) * 16;
+            std::os::unix::fs::FileExt::write_all_at(&emptied, &[0], mark).unwrap();
+        }
+        crashed.device.set_inflight_fd(&given, emptied).unwrap();
+        let (given, new) = crashed.device.get_inflight_fd(&asked).unwrap();
+        crashed.device.set_inflight_fd(&given, new).unwrap();
+        for index in [AVAILABLE + 2, USED + 2] {
+            let at = Crashed::<Recorded>::at(0, index);
+            crashed.memory.write_obj(0u16, at).unwrap();
+        }
+        crashed.start(0);
+        crashed.hand(0, 0, OUT, 8);
+        crashed.until_answered(0, 1);
+    }
 }
 
 /// The machine's vmm is gone and its memory replaced by zeroes: an index of
