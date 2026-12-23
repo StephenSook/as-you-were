@@ -421,7 +421,7 @@ pub async fn serve(
     }
     link.keep_identity(identity.clone());
     if let Some(keep) = &keep {
-        keep.with_store(identity.id());
+        keep.with_store(identity.id(), &config.local);
     }
     let known = keep.as_ref().map(|keep| keep.pools()).transpose();
     let known = known.map_err(Error::Keep)?;

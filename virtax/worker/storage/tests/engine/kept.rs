@@ -26,7 +26,7 @@ impl Server {
             None => assert!(!raised.exists()),
         }
         let keep = Arc::new(Keep::open(&root, &raised, HERE, now).expect("the keeping"));
-        keep.with_store("store".to_owned());
+        keep.with_store("store".to_owned(), &place.dir.path().join(HERE));
         let cluster = Kept {
             keep: keep.clone(),
             link: place.record.view(HERE),
