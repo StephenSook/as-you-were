@@ -211,6 +211,11 @@ pub trait Backend: Send {
     fn away(&self) -> bool {
         false
     }
+    /// Why what serves the device says that it must not be used here any
+    /// more, if it does.
+    fn refused(&self) -> Option<String> {
+        None
+    }
     fn restore_more(&mut self, _device: &saved::Device) -> anyhow::Result<()> {
         Ok(())
     }
@@ -1218,6 +1223,10 @@ impl Function for Transport {
 
     fn away(&self) -> bool {
         self.backend.away()
+    }
+
+    fn refused(&self) -> Option<String> {
+        self.backend.refused()
     }
 
     fn rejoiner(&self) -> Option<Rejoin> {

@@ -168,6 +168,11 @@ fn a_machine_that_cannot_go_on_is_refused_by_name() {
         refused(&|keep| keep.ending(&Ending::PowerOff), After::Vmm),
         Refused::Ended(Ending::PowerOff)
     ));
+    let not_served = |keep: &Keep| keep.ending(&Ending::NotServed("elsewhere".into()));
+    assert!(matches!(
+        refused(&not_served, After::Panic),
+        Refused::Ended(Ending::NotServed(_))
+    ));
     assert!(matches!(
         refused(&Keep::end, After::Vmm),
         Refused::Nothing(_)

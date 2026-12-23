@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const LOAD: u32 = 0;
 const CHECK: u32 = 1;
@@ -43,6 +43,8 @@ pub struct Seen {
     pub connections: AtomicU64,
     pub frames: AtomicU64,
     pub wrong: AtomicU64,
+    /// When the last of the frames came.
+    pub last: Mutex<Option<Instant>>,
     pub says: Mutex<Says>,
     pub checked: Mutex<Option<Says>>,
     check: AtomicU64,
@@ -93,6 +95,7 @@ fn receive(mut from: TcpStream, seen: &Seen) -> std::io::Result<()> {
             )));
         }
         seen.frames.fetch_add(1, Ordering::Relaxed);
+        *seen.last.lock().unwrap() = Some(Instant::now());
         match kind {
             STATUS => *seen.says.lock().unwrap() = Says::read(body),
             CHECKED => *seen.checked.lock().unwrap() = Some(Says::read(body)),

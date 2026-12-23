@@ -42,6 +42,8 @@ struct Held {
     /// The machine ended itself and its disks are being let go: it is not
     /// yet stopped, and nothing more may be done with it until it is.
     ending: bool,
+    /// Why this vmm ended it, when it must not run here any more.
+    ended: Option<String>,
     kept: Option<Keeping>,
 }
 
@@ -1058,6 +1060,9 @@ impl Shared {
                 return Err(refused);
             }
         }
+        if held.kept.as_ref().is_some_and(|kept| kept.back.is_some()) {
+            prepared.end_when_refused();
+        }
         match prepared.restore(&state, paused) {
             Ok(vm) => {
                 if let Some(kept) = &mut held.kept {
@@ -1091,7 +1096,11 @@ impl Shared {
                 shared.let_go_late(run, kind, &name);
             }
         }));
+        if held.kept.as_ref().is_some_and(|kept| kept.came_back) {
+            vm.end_when_refused();
+        }
         held.vm = Some(vm);
+        held.ended = None;
         held.run = run;
         held.boots += 1;
         sized(held);
@@ -1176,6 +1185,11 @@ impl Shared {
             Ending::Crash(reason) => {
                 tracing::error!(machine = %held.machine.id, %reason, "the machine crashed");
                 held.phase = Phase::Stopped;
+            }
+            Ending::NotServed(why) => {
+                tracing::error!(machine = %held.machine.id, why, "the machine is ended: it does not belong to this server any more");
+                held.phase = Phase::Stopped;
+                held.ended = Some(why);
             }
         }
         if held.phase == Phase::Stopped {
@@ -1404,6 +1418,7 @@ impl vmm_server::Vmm for Orders {
                 channel: None,
                 prepared: None,
                 ending: false,
+                ended: None,
                 kept,
             };
             if let Some(sink) = &shared.telemetry {
@@ -1673,8 +1688,9 @@ impl vmm_server::Vmm for Orders {
                 return Err(wrong_phase(held.phase));
             };
             if let Err(lost) = vm.resume() {
+                let refused = vm.refused();
                 shared.publish(&holding);
-                return Err(blocks_lost(&lost));
+                return Err(refused.map_or_else(|| blocks_lost(&lost), cannot_start));
             }
             held.phase = Phase::Running;
             if let Some(kept) = &mut held.kept {
@@ -2237,7 +2253,7 @@ impl keeping_server::Keeping for Orders {
                 return Err(unoccupied());
             };
             let keep = held.kept.as_ref().and_then(|kept| kept.keep.as_ref());
-            let protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
+            let mut protection = match keep.map(|keep| crate::keep::protection(keep.directory())) {
                 Some(Ok(protection)) => protection,
                 Some(Err(error)) => return Err(Status::internal(error.to_string())),
                 None => {
@@ -2250,6 +2266,7 @@ impl keeping_server::Keeping for Orders {
                     }
                 }
             };
+            protection.ended = held.ended.clone().unwrap_or_default();
             Ok(Response::new(protection))
         })
         .await

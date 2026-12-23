@@ -29,7 +29,7 @@ use virtax_vmm::proto::{kept, saved};
 use virtax_vmm::*;
 
 use far::{Says, Seen};
-use storage::{Cluster, Storage};
+use storage::{Cluster, Refusing, Storage};
 use vmm::Vmm;
 
 const MEMORY: u64 = 512 << 20;
@@ -238,6 +238,16 @@ struct Went {
     answer: Duration,
 }
 
+/// A machine whose vmm and storage server ended.
+struct Ended {
+    at: Instant,
+    left: crash::Left,
+    /// What it had said of itself until then.
+    before: Says,
+    /// How many of the bytes typed the serial port had taken.
+    taken: u64,
+}
+
 impl Round {
     fn tables(directory: &Path) -> PathBuf {
         directory.join("keep/storage")
@@ -390,9 +400,8 @@ impl Round {
         })
     }
 
-    /// Ends the vmm and the storage server where they are, and has new ones
-    /// go on, the storage server's `held` later.
-    async fn end(&mut self, control: Control, held: Duration) -> Result<Went, String> {
+    /// Ends the vmm and the storage server where they are.
+    async fn stop(&mut self, control: Control) -> Ended {
         self.ends += 1;
         let storage = self.storage.take().expect("a storage server runs");
         let vmm = self.vmm.take().expect("a vmm runs");
@@ -447,40 +456,34 @@ impl Round {
             let (mut record, _) = Record::open(&self.keep.join("devices")).unwrap();
             assert!(record.put(&devices.encode_to_vec()));
         }
+        Ended {
+            at: ended,
+            left,
+            before,
+            taken,
+        }
+    }
+
+    fn blocks(&self) -> PathBuf {
+        self.directory.path().join("blocks.sock")
+    }
+
+    /// Ends the vmm and the storage server where they are, and has new ones
+    /// go on, the storage server's `held` later.
+    async fn end(&mut self, control: Control, held: Duration) -> Result<Went, String> {
+        let Ended {
+            at: ended,
+            left,
+            before,
+            taken,
+        } = self.stop(control).await;
         let at = self.directory.path().to_owned();
         let (tables, cluster) = (Self::tables(&at), self.cluster.clone());
-        let blocks = at.join("blocks.sock");
         let next = tokio::spawn(async move {
             tokio::time::sleep(held).await;
             Storage::start(&at, &tables, &cluster, true).await
         });
-        let mut read = load(&self.keep, After::Vmm).map_err(|why| format!("refused: {why}"))?;
-        let present = read.state.present.clone();
-        read.state.processors = left
-            .processors
-            .into_iter()
-            .zip(0u32..)
-            .filter(|(_, id)| present.contains(id))
-            .map(|(processor, _)| processor)
-            .collect();
-        read.state.chips = Some(left.chips);
-        let mut vmm = Vmm::of(
-            &vmm::program(),
-            &self.directory.path().join("keep"),
-            &blocks,
-            &[],
-        )
-        .await;
-        self.console.push(vmm.written.clone());
-        vmm.keep(&self.keep, Some(left.exits)).await?;
-        let refused = |status: tonic::Status| format!("refused: {}", status.message());
-        vmm.orders.prepare(read.prepare).await.map_err(refused)?;
-        let restore = RestoreRequest {
-            state: virtax_vmm::saved::encode(&read.state),
-            paused: Some(read.paused),
-        };
-        vmm.orders.restore(restore).await.map_err(refused)?;
-        self.vmm = Some(vmm);
+        self.go_on(left).await?;
         let seen = self.seen.clone();
         let after = |says: Says| {
             let (seen, at) = (seen.clone(), says.number("at_us"));
@@ -520,6 +523,38 @@ impl Round {
         self.typed = given;
         self.call();
         Ok(Went { word, answer })
+    }
+
+    /// Has a new vmm go on with the machine.
+    async fn go_on(&mut self, left: crash::Left) -> Result<(), String> {
+        let mut read = load(&self.keep, After::Vmm).map_err(|why| format!("refused: {why}"))?;
+        let present = read.state.present.clone();
+        read.state.processors = left
+            .processors
+            .into_iter()
+            .zip(0u32..)
+            .filter(|(_, id)| present.contains(id))
+            .map(|(processor, _)| processor)
+            .collect();
+        read.state.chips = Some(left.chips);
+        let mut vmm = Vmm::of(
+            &vmm::program(),
+            &self.directory.path().join("keep"),
+            &self.blocks(),
+            &[],
+        )
+        .await;
+        self.console.push(vmm.written.clone());
+        vmm.keep(&self.keep, Some(left.exits)).await?;
+        let refused = |status: tonic::Status| format!("refused: {}", status.message());
+        vmm.orders.prepare(read.prepare).await.map_err(refused)?;
+        let restore = RestoreRequest {
+            state: virtax_vmm::saved::encode(&read.state),
+            paused: Some(read.paused),
+        };
+        vmm.orders.restore(restore).await.map_err(refused)?;
+        self.vmm = Some(vmm);
+        Ok(())
     }
 
     /// Has the machine read all it has again, and works out what it says.
@@ -812,4 +847,88 @@ async fn what_is_kept_is_what_a_save_gives() {
     round.work(Duration::from_millis(300)).await;
     round.check().await.unwrap();
     assert!(different.is_empty(), "{}", different.join("\n"));
+}
+
+/// How the word that a disk is another server's now reaches the vmm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Heard {
+    /// When it asks for the disk for the first time.
+    AtTheAttach,
+    /// While the machine writes to it.
+    InTheMiddle,
+    /// While the machine is held by an order.
+    WhileHeld,
+}
+
+/// A machine that came back is another server's: it ends at once, nothing
+/// more of it leaves, its disk is not asked for again, and its vmm says why.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
+    const WHY: &str = "server two has it open";
+    let rounds = number("VIRTAX_TRY_ELSEWHERE", 3);
+    let ways = [Heard::AtTheAttach, Heard::InTheMiddle, Heard::WhileHeld];
+    for (way, at) in ways
+        .into_iter()
+        .flat_map(|way| (0..rounds).map(move |at| (way, at)))
+    {
+        let mut round = Round::start(2).await;
+        round
+            .work(Duration::from_millis(300 + random() % 500))
+            .await;
+        let Ended { left, before, .. } = round.stop(Control::None).await;
+        let refusing = Refusing::default();
+        let cluster = round.cluster.clone();
+        if way == Heard::AtTheAttach {
+            refusing.serve(round.blocks());
+            round.go_on(left).await.unwrap();
+        } else {
+            let directory = round.directory.path();
+            let storage = Storage::alone(directory, &Round::tables(directory), true).await;
+            round.go_on(left).await.unwrap();
+            let done = |says: &Says| says.number("writes") + says.number("reads");
+            let enough = done(&before) + 1000;
+            let seen = round.seen.clone();
+            assert!(until(PATIENCE, || done(&seen.says()) > enough).await);
+            let mut orders = round.vmm().orders.clone();
+            if way == Heard::WhileHeld {
+                orders.pause(PauseRequest {}).await.unwrap();
+            }
+            cluster.lock().unwrap().elsewhere = true;
+            storage.talk(&cluster).await;
+            round.storage = Some(storage);
+            let said = || cluster.lock().unwrap().said.is_some();
+            assert!(until(PATIENCE, said).await, "the worker is not asked");
+            if way == Heard::WhileHeld {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                let refused = orders.resume(ResumeRequest {}).await.unwrap_err();
+                assert!(refused.message().contains(WHY), "{}", refused.message());
+            }
+        }
+        let vmm = round.vmm.as_mut().unwrap();
+        let since = Instant::now();
+        while vmm.busy().await.phase() != machine::Phase::Stopped {
+            assert!(since.elapsed() < PATIENCE, "{way:?}: the machine runs on");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let stopped = Instant::now();
+        let asked = refusing.0.lock().unwrap().clone();
+        let word = asked.first().copied().or(cluster.lock().unwrap().said);
+        let word = word.expect("the word was given");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let last = round.seen.last.lock().unwrap().unwrap();
+        let after = last.saturating_duration_since(word);
+        let asked = refusing.0.lock().unwrap().len();
+        result(&format!(
+            "elsewhere {way:?} {at}: its last frame {} us after the word, stopped after {} us, asked {asked} times",
+            after.as_micros(),
+            stopped.duration_since(word).as_micros(),
+        ));
+        assert!(after < Duration::from_millis(250));
+        assert_eq!(asked, usize::from(way == Heard::AtTheAttach));
+        let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
+        let ended = said.unwrap().into_inner().ended;
+        assert!(ended.contains(WHY), "{ended}");
+        assert!(load(&round.keep, After::Vmm).is_err());
+    }
 }

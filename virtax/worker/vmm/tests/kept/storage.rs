@@ -8,12 +8,15 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::UnboundedReceiverStream;
+use tonic::{Request, Response, Status};
 use virtax_program::testing::Running;
 use virtax_storage::storage_link_client::StorageLinkClient;
+use virtax_storage::storage_server::{self, StorageServer};
 use virtax_storage::{
-    Answered, AnyLayer, AskSegment, AskVolume, Held, Layer, NoSuchVolume, PoolFull, Segment,
-    SegmentAnswer, TalkRequest, Volume, VolumeAnswer, answered, any_layer, asked, layer, segment,
-    talk_answer, talk_request,
+    Answered, AnyLayer, AskSegment, AskVolume, AttachAnswer, AttachRequest, CannotServe,
+    DetachAnswer, DetachRequest, Held, Layer, NoSuchVolume, PoolFull, Segment, SegmentAnswer,
+    TalkRequest, Volume, VolumeAnswer, answered, any_layer, asked, layer, segment, talk_answer,
+    talk_request,
 };
 
 pub const VOLUME: &str = "data";
@@ -26,6 +29,10 @@ const NODE: &str = "one";
 #[derive(Default)]
 pub struct Cluster {
     given: Vec<Segment>,
+    /// Another server has the volume.
+    pub elsewhere: bool,
+    /// When that was said.
+    pub said: Option<Instant>,
 }
 
 impl Cluster {
@@ -33,6 +40,9 @@ impl Cluster {
         let live = format!("{VOLUME}-live");
         match ask {
             asked::Ask::Volume(AskVolume { volume }) if volume == VOLUME => {
+                if self.elsewhere {
+                    self.said.get_or_insert_with(Instant::now);
+                }
                 let of_it = |segment: &&Segment| {
                     let layer = Some(AnyLayer {
                         kind: Some(any_layer::Kind::Disk(live.clone())),
@@ -48,7 +58,7 @@ impl Cluster {
                             layer: live.clone(),
                             is: layer::Is::Live.into(),
                         }],
-                        open: Some(NODE.to_owned()),
+                        open: Some(if self.elsewhere { "two" } else { NODE }.to_owned()),
                         left: None,
                     }),
                 })
@@ -82,6 +92,7 @@ impl Cluster {
 pub struct Storage {
     running: Running,
     pub blocks: PathBuf,
+    link: PathBuf,
 }
 
 impl Storage {
@@ -93,6 +104,13 @@ impl Storage {
         cluster: &Arc<Mutex<Cluster>>,
         again: bool,
     ) -> Self {
+        let storage = Self::alone(directory, tables, again).await;
+        storage.talk(cluster).await;
+        storage
+    }
+
+    /// The same, with no worker there yet.
+    pub async fn alone(directory: &Path, tables: &Path, again: bool) -> Self {
         let local = directory.join("local");
         std::fs::create_dir_all(&local).unwrap();
         std::fs::create_dir_all(tables).unwrap();
@@ -136,8 +154,17 @@ impl Storage {
             assert!(since.elapsed() < Duration::from_secs(20));
             tokio::time::sleep(Duration::from_millis(2)).await;
         }
+        Self {
+            running,
+            blocks,
+            link,
+        }
+    }
+
+    /// The worker comes, and answers what the storage server asks.
+    pub async fn talk(&self, cluster: &Arc<Mutex<Cluster>>) {
         let (says, said) = mpsc::unbounded_channel();
-        let mut client = StorageLinkClient::new(virtax_program::unix_channel(&link));
+        let mut client = StorageLinkClient::new(virtax_program::unix_channel(&self.link));
         let talk = client.talk(UnboundedReceiverStream::new(said)).await;
         let mut asks = talk.expect("the storage server talks").into_inner();
         let cluster = cluster.clone();
@@ -155,7 +182,6 @@ impl Storage {
                 });
             }
         });
-        Self { running, blocks }
     }
 
     /// Stops it where it is, with the requests it has. It ends when it is
@@ -168,5 +194,43 @@ impl Storage {
         // SAFETY: `status` is a valid place for the answer.
         let of = unsafe { libc::waitpid(id, &raw mut status, libc::WUNTRACED) };
         assert!(of == id && libc::WIFSTOPPED(status), "it stops");
+    }
+}
+
+/// Says of every volume that it is not to be served here any more, as the
+/// storage server does, and when it was asked.
+#[derive(Clone, Default)]
+pub struct Refusing(pub Arc<Mutex<Vec<Instant>>>);
+
+impl Refusing {
+    pub fn serve(&self, blocks: PathBuf) {
+        let router =
+            tonic::transport::Server::builder().add_service(StorageServer::new(self.clone()));
+        tokio::spawn(async move {
+            let stop = tokio_util::sync::CancellationToken::new();
+            virtax_program::serve_unix(router, &blocks, stop).await
+        });
+    }
+}
+
+#[tonic::async_trait]
+impl storage_server::Storage for Refusing {
+    async fn attach(
+        &self,
+        request: Request<AttachRequest>,
+    ) -> Result<Response<AttachAnswer>, Status> {
+        let volume = request.into_inner().volume;
+        let mut asked = self.0.lock().unwrap();
+        asked.push(Instant::now());
+        Err(virtax_program::failure(
+            tonic::Code::FailedPrecondition,
+            format!("volume {volume} is not served: server two has it open"),
+            "virtax.storage.NotServed",
+            &CannotServe { volume },
+        ))
+    }
+
+    async fn detach(&self, _: Request<DetachRequest>) -> Result<Response<DetachAnswer>, Status> {
+        Err(Status::unimplemented("nothing was attached"))
     }
 }
