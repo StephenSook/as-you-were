@@ -17,3 +17,4 @@ In work. One line per virtax function that is called or changed on the path of a
 - The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
 - The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
 - The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
+- `tests/rounds/layers.sh` makes its ten machines with `virtax/cli/src/machine.rs`: `create`, also with `--point`, `capture`, and `pause --wait`; and reads the disk of a point from `vx point get --json`. If one of them changes, the round ends as INCOMPLETE.
