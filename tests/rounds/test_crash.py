@@ -4,13 +4,14 @@ import shutil
 
 import pytest
 
+from faults import crash_lines
 from run import observed
 from judge import judge
 
 START = "[    0.000000] Linux version 7.0.0-56-generic"
 RECORD = "[    0.000000] Kernel command line: elfcorehdr=0x34000000"
-OOPS = "[   12.002000] Oops: general protection fault, maybe for address"
-BUG = "[   12.003000] BUG: unable to handle page fault"
+OOPS = "[   12.002000] Oops"
+BUG = "[   12.003000] BUG:"
 
 
 def edited(played, tmp_path, lines):
@@ -22,6 +23,13 @@ def edited(played, tmp_path, lines):
     (path / panic["console"]).write_text("\n".join(lines) + "\n")
     trace.write_text("".join(json.dumps(e) + "\n" for e in events))
     return path, json.loads((path / "meta.json").read_text())["trial"]
+
+
+def test_the_excerpt_holds_the_marks_only():
+    told = ["a line of the old Linux", OOPS + ": general protection fault, maybe for address 0xdead", "Call Trace:",
+            START + " (user@host) #1 SMP", "[    0.000000] Kernel command line: root=/dev/private "
+            "elfcorehdr=0x34000000 console=ttyS0", "login:"]
+    assert crash_lines("\r\n".join(told)) == [OOPS, START, RECORD]
 
 
 @pytest.mark.parametrize("marker", [OOPS, BUG])

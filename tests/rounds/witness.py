@@ -1,24 +1,27 @@
 """Both original TCP streams. A later inspection can explain failure but cannot repair it."""
 from contextlib import contextmanager
+import ctypes
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import socket
+import struct
 import threading
 import time
 
 if __package__:
-    from .work import advance, sha
+    from .work import BLOCK, advance, record, sha
 else:
-    from work import advance, sha
+    from work import BLOCK, advance, record, sha
 
 # What a request gets that is on its way when the server dies: the whole time for a comeback.
 RECOVERY = 120  # seconds
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+REPLY = 2**17  # bytes. The probes of 1024 processors fit.
 # The server came back, the recovery time passed, and the original connection gave no answer.
 # Did a second connection find the same guest, or nothing at all?
 SILENT = ("connection_silent", "guest_silent")
@@ -61,7 +64,7 @@ def unique_fields(items):
 def packet(sock, deadline, over=None):
     # A drip feed must not renew the timeout.
     buf = bytearray()
-    while len(buf) < 2048:
+    while len(buf) < REPLY:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or over and over.is_set():
             raise TimeoutError
@@ -75,75 +78,116 @@ def packet(sock, deadline, over=None):
         if b == b"\n":
             row = json.loads(buf, object_pairs_hook=unique_fields)
             if not isinstance(row, dict) or "error" in row:
-                raise ValueError("guest_error")
+                raise Violation("guest_error")
             return row
         buf.extend(b)
-    raise ValueError("oversized_reply")
+    raise Violation("oversized_reply")
+
+
+class Missing(Exception):
+    """Not measured. The name says what."""
+
+
+class Violation(ValueError):
+    """Measured, and not as it has to be. The name says what."""
 
 
 def validate(row, extra):
     if row.keys() != IDENTITY | {"proof"} | extra:
-        raise ValueError("guest_fields")
+        raise Violation("guest_fields")
     for k, v in row.items():
-        if k in {"pid", "start_ticks", "clock", "count"}:
+        if k in {"pid", "start_ticks", "clock", "count", "cpus", "starts"}:
             ok = type(v) is int and v > 0
         elif k == "op":
             ok = v in ("work", "arm", "pulse", "challenge", "finish")
         else:
             ok = isinstance(v, str) and (BOOT if k == "boot" else DIGEST).fullmatch(v)
         if not ok:
-            raise ValueError("guest_fields")
+            raise Violation("guest_fields")
 
 
-class Missing(Exception):
-    pass
-
-
-def progress(devices, chain, previous=None, *, cpus=None):
-    if not isinstance(devices, dict) or set(devices) != {
-            "cpus", "timers", "readback", "console", "kernel"}:
-        raise Missing("missing_devices")
-    counts = devices["cpus"]
+def processors(devices, previous=None, cpus=None):
+    """Each one of its own: it ran again, and a timer that was bound to it started and fired."""
+    counts, timers = devices.get("cpus"), devices.get("timers")
     if (not isinstance(counts, dict) or not counts
-            or any(not k.isdecimal() or type(n) is not int for k, n in counts.items())
-            or (cpus is not None and set(counts) != {str(i) for i in range(cpus)})
-            or (previous and counts.keys() != previous["cpus"].keys())):
-        raise Missing("missing_processor")
+            or any(not k.isdecimal() or type(n) is not int for k, n in counts.items())):
+        raise Missing("missing_processors")
+    if cpus and set(counts) != {str(i) for i in range(cpus)} or (
+            previous and counts.keys() != previous["cpus"].keys()):
+        raise Violation("processors_changed")
     if any(n <= (previous["cpus"][k] if previous else 0) for k, n in counts.items()):
-        raise ValueError("processor_stalled")
-    timers = devices["timers"]
+        raise Violation("processor_stalled")
     if (not isinstance(timers, dict) or timers.keys() != counts.keys()
             or any(not isinstance(t, list) or [type(n) for n in t] != [int, int] for t in timers.values())):
-        raise Missing("missing_timer")
+        raise Missing("missing_timers")
     if any(fired - start < 10_000_000 or previous and start <= previous["timers"][k][1]
            for k, (start, fired) in timers.items()):
-        raise ValueError("timer_stalled")
-    if devices["readback"] != sha(bytes.fromhex(chain) * 128):
-        raise ValueError("disk_readback")
-    line = "witness-" + chain
-    if devices["console"] != line:
-        raise ValueError("console_stalled")
-    if cpus and not re.fullmatch(r"6\.18\.66[\w.+-]*", devices["kernel"]):
-        raise ValueError("guest_kernel")
+        raise Violation("timer_stalled")
 
 
-def handshake(sock, mode, session, deadline, port=None):
-    word = sha(os.environ.get("TRY_WORD", "").encode())
-    sock.sendall(json.dumps(dict(mode=mode, session=session, word=word, port=port)).encode() + b"\n")
+def disk(devices, chain, written=None):
+    """`written` are the numbers that have to be there, as the caller worked them out."""
+    kept, new = devices.get("kept"), devices.get("readback")
+    if not isinstance(kept, list) or [type(k) for k in kept] != [int, str] or not isinstance(new, str):
+        raise Missing("missing_disk")
+    if new != sha(record(chain)):
+        raise Violation("disk_readback")
+    if written is not None and kept != [len(written) * BLOCK, sha(b"".join(map(record, written)))]:
+        raise Violation("disk_lost_writes")
+
+
+def progress(devices, chain, previous=None, *, written=None, cpus=None, starts=None):
+    if not isinstance(devices, dict):
+        raise Missing("missing_devices")
+    processors(devices, previous, cpus)
+    disk(devices, chain, written)
+    if type(devices.get("starts")) is not int:
+        raise Missing("missing_starts")
+    if starts and devices["starts"] != starts:
+        raise Violation("machine_started_again")
+    if not isinstance(devices.get("console"), str):
+        raise Missing("missing_console")
+    if devices["console"] != "witness-" + chain:
+        raise Violation("console_stalled")
+
+
+def handshake(sock, mode, session, deadline, word=None, port=None, numbers=None):
+    """Only `tell` carries the word, as a hash. All others learn whether the guest has it already.
+    `numbers`: the session of an earlier connection, to look what the disk has of it."""
+    hello = dict(mode=mode, session=session, port=port, numbers=numbers)
+    if mode == "tell":
+        hello["word"] = word
+    sock.sendall(json.dumps(hello).encode() + b"\n")
     row = packet(sock, deadline)
     if mode == "inspect":
         devices = row.pop("devices", None)
         progress(devices, session)
-    validate(row, {"verifier"})
+    validate(row, {"verifier", "word", "cpus", "starts"})
     verifier = row.pop("verifier")
     if row.pop("proof") != sha((verifier + session).encode()):
-        raise ValueError("shell_challenge")
+        raise Violation("shell_challenge")
+    row["word_ok"] = knows(row.pop("word"), word, session)
     if mode == "inspect":
         row.update(devices=devices, challenge=session)
     return row, verifier
 
 
-def inspect(target, timeout=15):
+def knows(answer, word, challenge):
+    # The answer itself is kept out of every file: with it a short word could be guessed.
+    return None if word is None else answer == sha((word + challenge).encode())
+
+
+def tell(target, word, timeout=15):
+    """Give the guest a word, once in its life. A guest that has another one keeps that."""
+    with connect(target, timeout) as sock:
+        row, _ = handshake(sock, "tell", secrets.token_hex(32), time.monotonic() + timeout,
+                           sha(word.encode()))
+    if not row["word_ok"]:
+        raise Violation("wrong_word")
+
+
+def inspect(target, timeout=15, word=None, numbers=None):
+    word = word and sha(word.encode())
     end = time.monotonic() + timeout
     for _ in range(60):
         left = end - time.monotonic()
@@ -151,7 +195,7 @@ def inspect(target, timeout=15):
             break
         try:
             with connect(target, min(left, 2)) as sock:
-                return handshake(sock, "inspect", secrets.token_hex(32), end)[0]
+                return handshake(sock, "inspect", secrets.token_hex(32), end, word, numbers=numbers)[0]
         except OSError:
             time.sleep(0.15)
     raise TimeoutError("inspection")
@@ -165,23 +209,24 @@ def fresh_pulse(arm_sent_ms, listened_ms, arm, pulse):
     return pulse["clock"] - arm["clock"] > (listened_ms + 1 - arm_sent_ms) * 1_000_000
 
 
-def guest_spoke(records, seen_ms=None):
-    """Did the guest speak on its own after the event? A crash is over when it was seen. Without
-    one the caller's own event is over when it begins to listen for the last word."""
-    pairs = [(records[i-1], records[i]) for i in range(1, len(records)) if records[i][1]["op"] == "pulse"]
-    return any(fresh_pulse(sent["t_ms"], row["t_ms"] if seen_ms is None else seen_ms, arm, pulse)
-               for (sent, arm), (row, pulse) in (pairs[-1:] if seen_ms is None else pairs))
+def guest_spoke(records, over_ms):
+    """Did the guest speak on its own after the event was over? A crash is over when it was seen.
+    Any other event of the caller is over when it turns to the guest again."""
+    return any(fresh_pulse(records[i-1][0]["t_ms"], over_ms, records[i-1][1], records[i][1])
+               for i in range(1, len(records)) if records[i][1]["op"] == "pulse")
 
 
 def struck(messages, asked_ms, seen_ms):
     """Was a request of ours sent between the order to crash and the sight of it? If not, the
     crash met a silent connection and the round says nothing about running ones."""
-    return any(m["sender"] == "caller" and asked_ms < m["t_ms"] <= seen_ms for m in messages)
+    return any(m["sender"] == "caller" and asked_ms < m["t_ms"] < seen_ms for m in messages)
 
 
 class Witness:
     @classmethod
-    def open(cls, target: str, output: Path, *, first="caller", timeout=120, console=None, cpus=None):
+    def open(cls, target: str, output: Path, *, first="caller", timeout=120, console=None, cpus=None,
+             word=None):
+        """`cpus`: how many processors the machine was made with, if the caller knows."""
         if first not in ("caller", "guest") or timeout <= 0:
             raise ValueError("first or timeout")
         self = cls()
@@ -199,7 +244,8 @@ class Witness:
         self.sock = connect(target, min(timeout, 5))
         self.original = self.sock
         self.reverse = self.peer = None
-        self.console, self.cpus = console, cpus
+        self.console, self.word = console, word and sha(word.encode())
+        self.written = []  # What was confirmed to us, worked out from what we asked.
         self.probes = []
         self.start = clock()
         self.records = []
@@ -208,12 +254,18 @@ class Witness:
             with socket.create_server((self.sock.getsockname()[0], 0)) as listener:
                 end = time.monotonic() + timeout
                 self.identity, self.verifier = handshake(
-                    self.sock, "open", self.session, end, listener.getsockname()[1])
+                    self.sock, "open", self.session, end, self.word, listener.getsockname()[1])
+                about = {k: self.identity.pop(k) for k in ("cpus", "starts", "word_ok")}
+                self.cpus, self.starts = about["cpus"], about["starts"]
+                if about["word_ok"] is False:
+                    raise Violation("wrong_word")
+                if cpus and cpus != self.cpus:
+                    raise Violation("processors_changed")
                 listener.settimeout(max(0.001, end - time.monotonic()))
                 self.reverse, _ = listener.accept()
                 self.peer = self.reverse
             self.mark("open", dict(**self.identity, session=self.session, first=first,
-                                   streams=2, cpus=cpus))
+                                   streams=2, **about))
             self.exchange("work")
             self.exchange("arm" if first == "guest" else "work")
             self.before = dict(**self.identity, last_count=self.count, chain=self.chain)
@@ -289,11 +341,12 @@ class Witness:
             raise
 
     def patience(self):
-        return self.timeout if self.crash()[0] is None else RECOVERY
+        silenced = any(e["step"] == "silenced" for e in self.steps)
+        return self.timeout if self.crash()[0] is None and not silenced else RECOVERY
 
     def ask(self, op, timeout):
         if self.sock is not self.original or self.reverse is not self.peer:
-            raise ValueError("reconnected")
+            raise Violation("reconnected")
         end = time.monotonic() + timeout
         count = self.count + 1
         nonce = self.pulse if op == "pulse" else secrets.token_hex(32)
@@ -314,38 +367,66 @@ class Witness:
         answer = packet(self.sock, end, self.over)
         reverse = packet(self.reverse, end, self.over)
         if reverse != {"chain": chain, "count": count} or type(reverse["count"]) is not int:
-            raise ValueError("reverse_sequence")
+            raise Violation("reverse_sequence")
         probe = count == 1 or op == "challenge"
         devices = answer.pop("devices", None) if probe else None
-        validate(answer, {"clock", "count", "op", "chain"})
+        validate(answer, {"clock", "count", "op", "chain", "word"})
         proof_ok = answer["proof"] == caller["expected_proof"]
-        observed = dict(**answer, t_ms=self.elapsed(), proof_ok=proof_ok, reverse=reverse["chain"])
+        word_ok = knows(answer.pop("word"), self.word, chain)
+        observed = dict(**answer, t_ms=self.elapsed(), proof_ok=proof_ok, word_ok=word_ok,
+                        reverse=reverse["chain"])
         if probe:
             observed["devices"] = devices
         save(self.path / "guest.jsonl", observed)
         self.records.append((caller, observed))
         for key in sorted(IDENTITY):
             if answer[key] != self.identity[key]:
-                raise ValueError("guest_restarted" if key == "boot" else key + "_changed")
+                raise Violation("guest_restarted" if key == "boot" else "identity_changed")
         if answer["count"] != count or answer["op"] != op:
-            raise ValueError("out_of_order")
+            raise Violation("out_of_order")
         if answer["clock"] <= self.last_clock:
-            raise ValueError("clock_not_advancing")
+            raise Violation("clock_not_advancing")
         if answer["chain"] != chain or not proof_ok:
-            raise ValueError("chain_or_challenge")
+            raise Violation("chain_or_challenge")
+        if word_ok is False:
+            raise Violation("wrong_word")
         self.chain, self.count, self.last_clock = chain, count, answer["clock"]
+        self.written.append(chain)
         if probe:
-            progress(devices, chain, self.probes[0] if self.probes else None, cpus=self.cpus)
+            progress(devices, chain, self.probes[0] if self.probes else None,
+                     written=self.written, cpus=self.cpus, starts=self.starts)
             self.probes.append(devices)
+            if self.console:
+                self.listen(devices["console"])
         if op == "arm":
             self.pulse = sha(bytes.fromhex(nonce))
+
+    def listen(self, line):
+        """The guest says that it printed this line. Did the other end of its serial port show it?"""
+        printed = self.console(line)
+        if printed is False:
+            raise Violation("console_stalled")
+        if printed is not True:
+            raise Missing("missing_console")
+        with (self.path / "guest-console.log").open("a") as f:
+            f.write(line + "\n")
+            f.flush()
+            os.fsync(f.fileno())
 
     def crash(self):
         """When it was asked for and when it was seen, on the caller's clock."""
         steps = {e["step"]: e for e in self.steps}
         panic = steps.get("panic")
-        asked = panic and panic["data"].get("offset_ms") or steps.get("dispatch", {}).get("t_ms")
-        return asked, panic and panic["t_ms"]
+        asked = panic and panic["data"].get("asked_ms") or steps.get("dispatch", {}).get("t_ms")
+        return asked, panic and panic["data"].get("seen_ms", panic["t_ms"])
+
+    def cut(self):
+        """From now on both connections are dead for the caller: its own Linux drops what comes in on
+        them, before TCP sees it. The guest and every new connection stay as they are."""
+        drop = ctypes.create_string_buffer(struct.pack("=HBBI", 0x06, 0, 0, 0), 8)  # BPF: return 0
+        program = struct.pack("@HP", 1, ctypes.addressof(drop))
+        for sock in (self.original, self.peer):
+            sock.setsockopt(socket.SOL_SOCKET, 26, program)  # SO_ATTACH_FILTER
 
     def complete(self):
         for name, expected in (("caller.jsonl", [pair[0] for pair in self.records]),
@@ -374,26 +455,20 @@ class Witness:
             if self.broken:
                 raise self.broken
             if self.boundary:
-                for op in (["pulse"] if self.first == "guest" else []) + ["challenge", "finish"]:
+                turn = len(self.records)
+                # Whoever speaks first after the event: a word of the guest's own has to come.
+                for op in ([] if self.first == "guest" else ["arm"]) + ["pulse", "challenge", "finish"]:
                     self.exchange(op)
                 for stream in (self.sock, self.reverse):
                     stream.shutdown(socket.SHUT_WR)
                     stream.settimeout(self.patience())
                     if stream.recv(1):
-                        raise ValueError("extra_reply")
-                if self.first == "guest" and not guest_spoke(self.records, self.crash()[1]):
+                        raise Violation("extra_reply")
+                seen = self.crash()[1]
+                if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if seen is None else seen):
                     raise Missing("unproven_pulse")
                 if len(self.probes) != 2:
                     raise Missing("missing_devices")
-                if self.console:
-                    for probe in self.probes:
-                        printed = self.console(probe["console"])
-                        if printed is False:
-                            raise ValueError("console_stalled")
-                        if printed is not True:
-                            raise Missing("missing_console")
-                elif self.cpus:
-                    raise Missing("missing_console")
                 result = dict(**self.identity, first_count=self.before["last_count"] + 1,
                               last_count=self.count, chain=self.chain,
                               console=[d["console"] for d in self.probes] if self.console else [],
@@ -409,15 +484,18 @@ class Witness:
             result = dict(verdict="FAIL", reason=reason if re.fullmatch("[a-z_]+", reason)
                           else "malformed_reply")
         finally:
+            verifier = self.verifier
             self.close()
         if result["verdict"] == "PASS" and not self.complete():
             result = dict(verdict="INCOMPLETE", reason="missing_transcript")
-        stream = {"result": result["reason"], "count": self.count}
+        # Both connections are closed, so the verifier opens nothing any more. With it anybody can
+        # work out each proof again.
+        stream = {"result": result["reason"], "count": self.count, "verifier": verifier}
         silent = False
         if result["reason"] == "missing_reply":
             stream["waited_ms"] = self.waited
             silent = (self.waited >= RECOVERY * 1000
-                      and any(e["step"] == "kernel_changed" for e in self.steps))
+                      and any(e["step"] in ("kernel_changed", "silenced") for e in self.steps))
         self.mark("stream", stream)
         if silent:
             result = dict(verdict="FAIL", reason="connection_silent")
@@ -438,14 +516,14 @@ class Witness:
             elif any(diagnostic[k] != self.identity[k] for k in IDENTITY):
                 result.update(verdict="FAIL", reason="identity_changed")
         if result["verdict"] == "PASS" and any(
-                row["data"].get("case") == "restart" for row in self.steps):
-            result = dict(verdict="INCOMPLETE", reason="restart_not_observed")
+                row["data"].get("case") in ("restart", "stopped", "cut") for row in self.steps):
+            result.update(verdict="INCOMPLETE", reason="event_not_observed")
         recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
                         or e["data"].get("case") == "panic" for e in self.steps)
         if recovery and result["verdict"] == "PASS":
             asked, seen = self.crash()
             running = None not in (asked, seen) and struck([m for m, _ in self.records], asked, seen)
-            result = dict(verdict="INCOMPLETE", reason="recovery_checks_pending" if running
+            result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if running
                           else "no_request_in_crash")
         self.mark("close", result)
         save(self.path / "verdict.json", result, "x")

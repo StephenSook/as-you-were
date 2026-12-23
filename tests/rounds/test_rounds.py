@@ -5,17 +5,11 @@ import shutil
 
 import pytest
 
+from conftest import change
 from judge import judge
 from faults import catalog, schedule, verify_barriers
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-
-
-def change(path, name, mutate):
-    file = path / name
-    rows = [json.loads(line) for line in file.read_text().splitlines()]
-    mutate(rows)
-    file.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
 @pytest.fixture
@@ -267,7 +261,7 @@ def test_replay_all_controls():
     root = RESULTS / "witness-checks"
     trials = json.loads((root / "cases.json").read_text())
     reports = [json.loads(line) for line in (root / "rounds.jsonl").read_text().splitlines()]
-    assert trials == list(schedule(*catalog(), 4))
+    assert trials == list(schedule(*catalog(), 3))
     assert len(trials) == len(reports)
     for trial, report in zip(trials, reports):
         path = root / f"{trial['round']}-{trial['case']}"
@@ -319,6 +313,21 @@ def test_silence_given_up_too_early(seeded, reason, silence, counts):
     assert observed(path, trial) == counts
 
 
+@pytest.mark.parametrize("case,counts", [("restart", False), ("panic", True)])
+def test_a_start_that_is_not_on_the_disk(seeded, case, counts):
+    """virtax confirms a write before it is safe from a crash of the server, so a crash can take the
+    count of starts back. An orderly restart cannot."""
+    from run import observed
+    path = seeded / f"1-{case}"
+    trial = json.loads((path / "meta.json").read_text())["trial"]
+    assert observed(path, trial)
+    def back(rows):
+        first = next(e["data"] for e in rows if e["step"] == "open")
+        next(e["data"] for e in rows if e["step"] == "inspection")["starts"] = first["starts"]
+    change(path, "events.jsonl", back)
+    assert observed(path, trial) == counts
+
+
 def test_crash_on_a_silent_connection(seeded):
     from run import observed
     path = seeded / "1-panic"
@@ -327,6 +336,6 @@ def test_crash_on_a_silent_connection(seeded):
     last = json.loads((path / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
     def later(rows):
         panic = next(e for e in rows if e["step"] == "panic")["data"]
-        panic.update(offset_ms=last, asked_ns=meta["start_ns"] + last * 1_000_000)
+        panic.update(asked_ms=last, asked_ns=meta["start_ns"] + last * 1_000_000)
     change(path, "events.jsonl", later)
     assert not observed(path, meta["trial"])

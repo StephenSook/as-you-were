@@ -1,16 +1,19 @@
 """A whole crash round on loopback, with the server played by stand.py."""
 import json
+import shutil
 import signal
 import threading
 import time
+from uuid import uuid4
 
 import pytest
 
-from conftest import play
+from conftest import change, play
 import faults
 import judge
 import run
 import witness
+from stand import LINE
 from witness import Witness
 
 
@@ -21,6 +24,10 @@ def crash(rig, path, first="caller"):
     look = faults.random_panic(rig, w, prior, "1")
     result = w.check(diagnostic=look or rig.inspection, recovery=True)
     return result, {e["step"]: e["data"] for e in rows(path / "events.jsonl")}
+
+
+def said(result):
+    return result["verdict"], result["reason"]
 
 
 def rows(path):
@@ -43,7 +50,7 @@ def test_slow_comeback(stand, tmp_path, first):
     """The guest stands still for longer than one ordinary reply may take, then goes on."""
     result, steps = crash(stand(away=6), tmp_path / "slow", first)
     assert steps["stream"]["result"] == "continuous"
-    assert result == {"verdict": "INCOMPLETE", "reason": "recovery_checks_pending"}
+    assert said(result) == ("INCOMPLETE", "recovery_checks_pending")
     assert steps["traffic_stopped"]["reason"] == "answered"
     assert 5500 < steps["traffic_stopped"]["silence_ms"] < 30_000
 
@@ -53,10 +60,33 @@ def test_numbers_run_until_the_crash_is_seen(stand, tmp_path, first):
     """A server that takes long to crash must not be hit while the connection is silent."""
     path = tmp_path / "late"
     result, steps = crash(stand(away=1, slow=5), path, first)
-    asked = steps["panic"]["offset_ms"]
+    asked = steps["panic"]["asked_ms"]
     assert asked > 4900
     assert any(asked < t < asked + 100 for t in requests(path))
     assert result["reason"] == "recovery_checks_pending"
+
+
+def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
+    """A direct jump into the second Linux has no panic line. The caller finds the crash itself. Then
+    its time is a latest one, and the event says so."""
+    rig = stand(away=1, takeover=True)
+    call = rig.call
+
+    def older(action, *args, timeout=120):
+        answer = call(action, *args, timeout=timeout)
+        if action == "crash":
+            rig.text = rig.text.replace(LINE, "[   12.000000] sysrq: Trigger a crash\n"
+                                        "[   12.000000] BUG: kernel NULL pointer") + rig.after_crash
+            rig.after_crash = ""
+            time.sleep(0.5)
+            raise RuntimeError("no panic banner")
+        return answer
+
+    monkeypatch.setattr(rig, "call", older)
+    _, steps = crash(rig, tmp_path / "older")
+    panic = steps["panic"]
+    assert (panic["seen_by"], panic["clock_source"]) == ("search", "dispatch")
+    assert panic["seen_ms"] - panic["asked_ms"] >= 500
 
 
 def test_a_silent_crash_is_no_evidence(stand, tmp_path):
@@ -65,8 +95,8 @@ def test_a_silent_crash_is_no_evidence(stand, tmp_path):
     w.mark("boundary", {"case": "panic"})
     w.mark("dispatch", {})
     time.sleep(0.05)
-    w.mark("panic", {"offset_ms": w.elapsed()})
-    assert w.check() == {"verdict": "INCOMPLETE", "reason": "no_request_in_crash"}
+    w.mark("panic", {"seen_ms": w.elapsed()})
+    assert said(w.check()) == ("INCOMPLETE", "no_request_in_crash")
 
 
 def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
@@ -81,8 +111,9 @@ def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
     threading.Timer(2, guest.send_signal, [signal.SIGCONT]).start()
     w.exchange("work")
     w.mark("panic", {})
-    assert w.check() == {"verdict": "INCOMPLETE", "reason": "recovery_checks_pending"}
-    assert w.steps[-2]["data"] == {"result": "continuous", "count": 5}
+    assert said(w.check()) == ("INCOMPLETE", "recovery_checks_pending")
+    end = w.steps[-2]["data"]
+    assert (end["result"], end["count"]) == ("continuous", 7)
 
 
 def test_new_start_ends_the_wait(stand, tmp_path):
@@ -106,7 +137,7 @@ def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, a
     result, steps = crash(stand(away=away), tmp_path / "limit")
     assert steps["traffic_stopped"]["reason"] == reason
     assert (steps["traffic_stopped"]["silence_ms"] >= 2000) == (reason == "TimeoutError")
-    assert (result["verdict"], result["reason"]) == answer
+    assert said(result) == answer
 
 
 def test_no_answer_after_the_server_came_back(stand, tmp_path, short):
@@ -130,9 +161,32 @@ def test_no_answer_while_the_server_is_away(stand, tmp_path, short):
 def test_silence_is_counted_and_the_run_goes_on(tmp_path):
     root = play(tmp_path, 2, "panic", "live", recovery=2, lost=True)
     found = [(r["case"], r["verdict"], r["observed"], r["hits"]) for r in rows(root / "rounds.jsonl")]
-    dead, alive = ("panic", "FAIL", "guest_silent", 1), ("live", "PASS", "continuous", 1)
+    dead, alive = ("panic", "FAIL", "guest_silent", 1), ("live", "PASS", "no_crash_continuous", 1)
     assert sorted(found) == [alive, alive, dead, dead]
     assert found[-1] == alive  # The guest was brought back for the rounds after a loss.
+
+
+@pytest.mark.parametrize("case,answer", [("stopped", "guest_silent"), ("cut", "connection_silent")])
+def test_silence_without_a_crash(hushed, case, answer):
+    row, = [r for r in rows(hushed / "rounds.jsonl") if r["case"] == case]
+    assert (row["verdict"], row["reasons"], row["hits"]) == ("FAIL", [answer], 1)
+
+
+@pytest.mark.parametrize("waited,same,answer", [
+    (120_000, True, ("FAIL", "guest_silent")), (119_999, True, ("INCOMPLETE", "missing_reply")),
+    (120_000, False, ("FAIL", "server_restarted"))])
+def test_silence_needs_its_time_and_the_server(played, tmp_path, replay, waited, same, answer):
+    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    asked = rows(raw / "caller.jsonl")[-1]["t_ms"]
+    change(raw, "guest.jsonl", lambda lines: lines.pop())
+    def silent(lines):
+        for e in lines[2:]:
+            e["t_ms"] = asked + waited
+        lines[2]["data"].update(result="missing_reply", waited_ms=waited)
+    change(raw, "events.jsonl", silent)
+    if not same:
+        change(raw, "meta.json", lambda m: m[0].update(server_boot_after=str(uuid4())))
+    assert replay(raw) == answer
 
 
 def test_a_round_is_longer_than_the_recovery_time():

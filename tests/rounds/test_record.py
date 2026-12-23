@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from judge import judge
+from judge import judge, report
 import record
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,7 +78,15 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     output = root / "facts.json"
     old = output.read_bytes()
     plain = json.loads(old)["control-plain"]
-    assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 4
+    assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 3
+    record.facts(root, checker, verify=True)
+    # The run that the fact names is there, and it is made from the same files.
+    named = root / plain["run"]
+    assert record.check(named, checker) == ("FAIL", "FAIL")
+    shutil.move(named, tmp_path / "away")
+    with pytest.raises(ValueError, match="run-plain"):
+        record.facts(root, checker, verify=True)
+    shutil.move(tmp_path / "away", named)
     (root / RAW.name / "1-panic/guest.jsonl").unlink()
     with pytest.raises((ValueError, OSError)):
         record.facts(root, checker)
@@ -88,7 +96,7 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
 def test_saved_control(tmp_path, checker):
     run = tmp_path / "run-plain"
     record.pack(RAW / "1-panic", run, checker)
-    sample = ROOT / "tests/rounds/sample/run-plain"
+    sample = ROOT / "results/run-plain"
     assert record.check(sample, checker) == ("FAIL", "FAIL")
     assert record.sums(run) == record.sums(sample)
 
@@ -127,12 +135,21 @@ def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
     assert record.pack(raw, tmp_path / "run-idle", checker) == "INCOMPLETE"
 
 
-def test_every_counted_verdict_is_ours():
+def test_every_counted_verdict_is_ours(checker):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
     counted = [p.parent for p in sorted(results.rglob("verdict.json"))
                if "superseded" not in p.relative_to(results).parts]
-    assert counted
+    packed = [p for p in counted if p.name.startswith("run-")]
+    counted = [p for p in counted if p not in packed]
+    assert counted and packed
+    for p in packed:
+        said, = record.rows(p / "verdict.json")
+        assert record.check(p, checker) == (said["python"], said["go"])
+    for p in {p.parent for p in counted if (p.parent / "rounds.jsonl").exists()}:
+        for row in record.rows(p / "rounds.jsonl"):
+            found = report(p / f"{row['round']}-{row['case']}")
+            assert {k: row[k] for k in found} == found and row["hits"] == 1
     wrong = [p.relative_to(results).as_posix() for p in counted
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong

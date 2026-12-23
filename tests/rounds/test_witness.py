@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from witness import Witness, replay
+from witness import Missing, Witness, replay
 
 
 @pytest.mark.parametrize("first", ["guest", "caller"])
@@ -94,7 +94,7 @@ def test_guest_connection_and_devices(service, tmp_path, first):
     w.mark("boundary", {"case": "live"})
     assert w.check()["verdict"] == "PASS"
     before, after = [row[1]["devices"] for row in w.records if "devices" in row[1]]
-    assert set(before["cpus"]) == {str(n) for n in os.sched_getaffinity(0)}
+    assert set(before["cpus"]) == {str(n) for n in range(len(os.sched_getaffinity(0)))}
     assert all(after["cpus"][k] > n for k, n in before["cpus"].items())
     assert before["readback"] != after["readback"]
     assert after["timers"].keys() == before["cpus"].keys()
@@ -110,10 +110,16 @@ def test_lost_guest_connection(service, tmp_path):
     assert w.check()["verdict"] == "FAIL"
 
 
-def test_no_console_print(service, tmp_path):
-    w = Witness.open(service(), tmp_path / "silent", console=lambda line: False)
+@pytest.mark.parametrize("heard,answer", [
+    (False, ("FAIL", "console_stalled")), (None, ("INCOMPLETE", "missing_console"))])
+def test_no_console_print(service, tmp_path, heard, answer):
+    told = [True, heard]
+    target = service()
+    w = Witness.open(target, tmp_path / "silent", console=lambda line: told.pop(0))
     w.mark("boundary", {})
-    assert w.check() == {"verdict": "FAIL", "reason": "console_stalled"}
+    assert tuple(w.check().values()) == answer
+    with pytest.raises((ValueError, Missing), match=answer[1]):
+        Witness.open(target, tmp_path / "deaf", console=lambda line: heard)
 
 
 def test_truncated_last_reply(service, tmp_path):

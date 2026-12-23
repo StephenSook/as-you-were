@@ -16,11 +16,20 @@ from witness import clock
 
 LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
+ARGUMENTS = "console=ttyS0 nousershstk"
+SECOND = "7.0.0-played-second"
+# These tests may be allowed any part of a computer. A guest has all of its own and counts them from 0.
+PROCESSORS = """
+import os
+mine, allowed, bind = sorted(os.sched_getaffinity(0)), os.sched_getaffinity, os.sched_setaffinity
+os.sched_getaffinity = lambda pid: {mine.index(cpu) for cpu in allowed(pid)}
+os.sched_setaffinity = lambda pid, cpus: bind(pid, {mine[cpu] for cpu in cpus})
+"""
 # One Linux runs every guest here, so each start gets a boot ID and a kernel name of its own.
-GUEST = """
-import os, pathlib, runpy, sys, time
-work, kernel, boot, cpus = sys.argv[1:5]
-del sys.argv[1:5]
+GUEST = PROCESSORS + """
+import pathlib, sys, time
+work, kernel, boot, cpus, idle = sys.argv[1:6]
+del sys.argv[1:6]
 os.sched_setaffinity(0, range(int(cpus)))
 real, read = os.uname(), pathlib.Path.read_text
 os.uname = lambda: os.uname_result((real[0], real[1], kernel, real[3], real[4]))
@@ -32,20 +41,40 @@ def nap(seconds):
         sleep(0.05)
     sleep(seconds)
 time.sleep = nap
-runpy.run_path(work, run_name="__main__")
+# A disk that lost one block. Linux still has it in its memory and shows it to an ordinary read.
+opened = os.open
+def lossy(path, flags, *a, **k):
+    lost = pathlib.Path("lost-block")
+    if flags & os.O_DIRECT and str(path).startswith("witness.numbers-") and lost.exists():
+        data, at = bytearray(read_bytes(path)), int(lost.read_text()) * 4096
+        data[at:at+4096] = bytes(4096)
+        path = "surface"
+        pathlib.Path(path).write_bytes(data)
+    return opened(path, flags, *a, **k)
+read_bytes = lambda p: pathlib.Path(p).read_bytes()
+os.open = lossy
+source = read(pathlib.Path(work))
+assert source.count("IDLE = 150 ") == 1
+exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
+     {"__name__": "__main__", "__file__": work})
 """
 
 
 class Stand(Rig):
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False):
+                 lost=False, takeover=False, forgets=False, idle=150):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
-        the server knows no such machine when it is back."""
+        the server knows no such machine when it is back. With `takeover` a second Linux starts
+        with the record of the crash, and with `forgets` the disk lost a confirmed number."""
         super().__init__(7)
         self.folder, self.cpus = folder, cpus
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
+        self.takeover, self.forgets, self.idle = takeover, forgets, idle
+        self.arguments, self.second_boot = ARGUMENTS, None
+        self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
+        self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
         self.children = []
         self.machine, self.version = "m-played", VERSION
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
@@ -56,7 +85,7 @@ class Stand(Rig):
         with self.log.open("x") as out:
             self.children.append(subprocess.Popen(
                 [sys.executable, "-c", GUEST, str(Path(__file__).with_name("work.py")),
-                 KERNEL, str(uuid4()), str(self.cpus), "0"],
+                 KERNEL, str(uuid4()), str(self.cpus), str(self.idle), "0"],
                 cwd=self.folder, stdout=out, env={"PATH": os.environ["PATH"]}))
         for _ in range(500):
             if (first := self.log.read_text()).endswith("\n"):
@@ -72,24 +101,47 @@ class Stand(Rig):
     def inspection(self, timeout=2):
         return super().inspection(min(timeout, 2))
 
+    def ear(self):
+        return self.listener
+
     def call(self, action, *args, timeout=120):
         if action == "ssh":
             if "/proc/cpuinfo" in args[0]:
-                return f"6.8.0-played\nmodel name : played\n{'0' * 64}  SHA256SUMS\n"
+                return f"6.8.0-played\nmodel name : played\n{'0' * 64}  SHA256SUMS\n{self.arguments}\n"
+            if "/proc/vmcore" in args[0]:
+                there = self.second_boot == self.boot
+                return f"{SECOND}\n#1 SMP played\n{self.boot}\n" if there else ""
+            if "virtax-vmm" in args[0]:
+                return f"{self.children[-1].pid}\n"
+            if args[0].startswith("kill -"):
+                how, pid = args[0].split()[1:3]
+                assert int(pid) == self.children[-1].pid
+                self.children[-1].send_signal(dict([("-STOP", signal.SIGSTOP), ("-CONT", signal.SIGCONT)])[how])
+                return ""
             return self.boot + "\nN\n"
         if action == "console":
             return str(len(self.text)) if args[0] == "--size" else self.text[int(args[1]):]
         if action == "wait":
+            self.text += self.after_crash + self.extra
             return ""
         assert action == "crash"
         before, start = self.boot, len(self.text)
         time.sleep(self.slow)
         asked = clock()
-        time.sleep(0.1)
+        time.sleep(0.3)
         child = self.children[-1]
         child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        if self.forgets:
+            # The last number can still be on its way. The one before it was confirmed.
+            numbers = max(self.folder.glob("witness.numbers-*"), key=lambda p: p.stat().st_mtime_ns)
+            blocks = numbers.stat().st_size // 4096
+            (self.folder / "lost-block").write_text(str(blocks - 2))
         self.text += LINE + "\n"
         self.boot = str(uuid4())
+        self.second_boot = self.boot if self.takeover else None
+        release, record = (SECOND, " elfcorehdr=0x34000000") if self.takeover else ("6.8.0-played", "")
+        self.after_crash = (f"[    0.000000] Linux version {release} (played)\n"
+                            f"[    0.000000] Kernel command line: {ARGUMENTS}{record}\n")
         if self.away is not None:
             timer = threading.Timer(self.away, child.send_signal, [signal.SIGCONT])
             timer.daemon = True
@@ -102,14 +154,12 @@ class Stand(Rig):
 
     def vx(self, *args, timeout=60):
         action = args[:2]
-        if action == ("machine", "logs"):
-            return self.log.read_text()
         if action == ("machine", "get"):
             if not self.known:
                 raise RuntimeError("vx machine get")
             up = self.children[-1].poll() is None
             return json.dumps(dict(id=self.machine, phase="running" if up else "stopped",
-                                   on="played", made="played"))
+                                   on="played", made="played", shape=dict(cpus=self.cpus)))
         if action == ("machine", "stop"):
             if not self.known:
                 raise RuntimeError("vx machine stop")

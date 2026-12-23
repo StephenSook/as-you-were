@@ -1,23 +1,33 @@
-"""Decide from the caller's files. Missing evidence cannot erase a violation."""
+"""Decide from the caller's files. Missing evidence cannot erase a violation.
+
+Each check below looks at one thing and names what it finds. README.md says which file and field each
+one reads. recheck.go holds the same checks under the same names, written a second time."""
 import json
 import re
 from pathlib import Path
 from typing import Literal
 
 if __package__:
-    from .witness import (BOOT, DIGEST, IDENTITY, RECOVERY, Missing, fresh_pulse, progress, replay,
-                          unique_fields, validate)
-    from .work import sha
-    from .faults import catalog, schedule
+    from . import witness as w
+    from .faults import SUITES, catalog, lives, planted_line, schedule
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, struck, unique_fields
+    from .work import BLOCK, advance, record, sha
 else:
-    from witness import (BOOT, DIGEST, IDENTITY, RECOVERY, Missing, fresh_pulse, progress, replay,
-                         unique_fields, validate)
-    from work import sha
-    from faults import catalog, schedule
+    import witness as w
+    from faults import SUITES, catalog, lives, planted_line, schedule
+    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, struck, unique_fields
+    from work import BLOCK, advance, record, sha
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
-FAULT = re.compile(r"segfault at .*? error (?:44|46)\b|exitcode=0x0000008b\b")
+RECOVERY = w.RECOVERY
+# The test server died of the computer under it, not of a planted crash.
+FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
+SCHEMA = 4  # of a round's files. A round in an older form counts for nothing.
+VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
+OURS = re.compile(r"vx 0\.1\.18(?:\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.")
+KERNEL = re.compile(r"6\.18\.66[\w.+-]*")
+FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "meta.json", "verdict.json")
 
 
 def totals(verdicts):
@@ -49,12 +59,14 @@ def read(path):
     return rows, bool(rows)
 
 
-SCHEMA = 3  # of a round's files. A round in an older form counts for nothing.
-VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
+def text(path, reason="missing_console"):
+    if path.is_symlink() or not path.is_file():
+        raise Missing(reason)
+    return path.read_text(errors="replace")
 
 
 def server_record(meta):
-    return (meta.get("schema") == SCHEMA and meta.get("virtax") == VERSION
+    return (meta.get("schema") == SCHEMA and isinstance(meta.get("virtax"), str)
             and meta.get("post_notifiers") is False
             and all(type(meta.get(k)) is int and meta[k] > 0
                     for k in ("server", "start_ns", "start_ticks", "end_ticks", "qemu_pid"))
@@ -64,209 +76,491 @@ def server_record(meta):
                     for k in ("server_boot_before", "server_boot_after")))
 
 
-def check_trial(meta, boundary, messages):
-    required = {"start_ticks", "end_ticks", "qemu_pid", "trial", "server_boot_before",
-                "server_boot_after", "event_id", "server", "start_ns", "post_notifiers"}
-    if not (required & meta.keys() or "event_id" in boundary):
-        return "PASS"  # Standalone controls have no server trial.
-    if not server_record(meta) or not isinstance(meta.get("trial"), dict):
-        return "INCOMPLETE"
-    if (not all(m.get("expected_proof") for m in messages) or not meta["event_id"]
-            or boundary.get("event_id") != meta["event_id"]):
-        return "INCOMPLETE"
-    if (meta["start_ticks"] != meta["end_ticks"] or
-            meta["server_boot_before"] != meta["server_boot_after"]):
-        return "FAIL"
+class Round:
+    def __init__(self, path):
+        self.path = path
+        read_all = [read(path / name) for name in FILES]
+        self.lost = [name for name, (_, ok) in zip(FILES, read_all) if not ok]
+        self.events, self.asked, self.answers, metas, results = [rows for rows, _ in read_all]
+        self.meta = metas[0] if len(metas) == 1 else {}
+        self.result = results[0] if len(results) == 1 else {}
+        self.steps, self.stamps = {}, {}
+        for e in self.events:
+            if isinstance(e.get("step"), str) and isinstance(e.get("data"), dict):
+                self.steps.setdefault(e["step"], e["data"])
+                self.stamps.setdefault(e["step"], e.get("t_ms"))
+        self.open = self.steps.get("open", {})
+        self.case = self.meta.get("case")
+        self.crash = self.case == "panic" or "panic" in self.steps
+        self.pairs = list(zip(self.asked, self.answers))
+        # The numbers as they follow from what the caller asked, never from what the guest says.
+        self.chains = []
+        try:
+            chain = self.open["session"]
+            for n, m in enumerate(self.asked, 1):
+                chain = advance(chain, n, m["nonce"])
+                self.chains.append(chain)
+        except (KeyError, TypeError, ValueError):
+            pass
+        self.looked = [self.steps["inspection"]] if "inspection" in self.steps else []
+        self.probes = [(n, a["devices"]) for n, a in enumerate(self.answers, 1)
+                       if (n == 1 or a.get("op") == "challenge") and isinstance(a.get("devices"), dict)]
+
+    def step(self, name, reason):
+        if name not in self.steps:
+            raise Missing(reason)
+        return self.steps[name]
+
+
+def every(items, check):
+    """A gap in one row does not hide a violation in a later one."""
+    gap = None
+    for item in items:
+        try:
+            check(item)
+        except Violation:
+            raise
+        except Missing as exc:
+            gap = gap or exc
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+            gap = gap or Missing("")
+    if gap:
+        raise gap
+
+
+def each(*parts):
+    every(parts, lambda part: part())
+
+
+def files(r):
+    if r.lost:
+        raise Missing("missing_" + r.lost[0].split(".")[0])
+    if not r.meta or not r.result:
+        raise Missing("missing_meta")
+
+
+def events(r):
+    seen = set()
+    last = [-1]
+
+    def check(item):
+        n, e = item
+        step = e["step"]
+        if step in seen and step not in ("confirmed", "read_back") or step in ("guest_error", "reconnect"):
+            raise Violation("step_twice" if step in seen else step)
+        seen.add(step)
+        if type(e["t_ms"]) is not int or not isinstance(e["data"], dict):
+            raise Missing("")
+        if e["t_ms"] < last[0]:
+            raise Violation("times_disagree")
+        last[0] = e["t_ms"]
+        if (e["line"], e["file"], e["kind"], e["text"]) != (n, "events.jsonl", "witness", step) or not {
+                "count", "server"} <= e.keys():
+            raise Missing("")
+    every(enumerate(r.events, 1), check)
+
+
+def compare(row, first):
+    for k in sorted(IDENTITY):  # The boot ID comes first: it says the most.
+        if k in row and k in first and row[k] != first[k]:
+            raise Violation("guest_restarted" if k == "boot" else "identity_changed")
+    if not IDENTITY <= row.keys() & first.keys():
+        raise Missing("")
+
+
+def same_guest(r):
+    every(r.answers, lambda a: compare(a, r.open))
+
+
+def new_connection(r):
+    """A second connection finds the same guest. How well it is there, the device checks see."""
+    if "inspection" in r.steps:
+        compare(r.steps["inspection"], r.open)
+    elif r.case != "live" or r.crash:
+        raise Missing("missing_inspection")
+
+
+def numbers(r):
+    for rows in (r.asked, r.answers):
+        last = [0]
+
+        def check(row):
+            n = row["count"]
+            if type(n) is not int:
+                raise Missing("")
+            if n <= last[0]:
+                raise Violation("out_of_order")
+            gap, last[0] = n != last[0] + 1, n
+            if gap:
+                raise Missing("")
+        every(rows, check)
+    if len(r.asked) - len(r.answers) not in (0, 1):
+        raise Missing("")
+
+
+def replies(r):
+    """Every answer on the old connection continues the numbers that the caller asked for."""
+    before = dict(t_ms=-1, clock=-1)
+    nonces = set()
+
+    def check(item):
+        n, (m, a) = item
+        fields = {k: v for k, v in a.items()
+                  if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
+        if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
+            w.validate(fields, {"clock", "count", "op", "chain"})
+        if a["clock"] <= before["clock"]:
+            raise Violation("clock_not_advancing")
+        if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
+            raise Violation("times_disagree")
+        before.update(t_ms=a["t_ms"], clock=a["clock"])
+        if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
+                or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
+            raise Violation("chain_or_challenge")
+        nonces.add(m["nonce"])
+        if a["reverse"] != a["chain"]:
+            raise Violation("reverse_sequence")
+    every(enumerate(r.pairs), check)
+    if not DIGEST.fullmatch(r.open["session"]):
+        raise Missing("")
+
+
+def proofs(r):
+    """Only the guest's memory holds what is needed to sign the next number."""
+    verifier = r.steps.get("stream", {}).get("verifier")
+
+    def check(item):
+        n, a = item
+        if a.get("proof_ok") is False or a["proof"] == "0" * 64:
+            raise Violation("chain_or_challenge")
+        if isinstance(verifier, str) and a["proof"] != sha((verifier + r.chains[n]).encode()):
+            raise Violation("chain_or_challenge")
+        if a["proof"] != r.asked[n]["expected_proof"]:
+            raise Violation("chain_or_challenge")
+        if a["proof_ok"] is not True:
+            raise Missing("")
+    every(enumerate(r.answers), check)
+    if not isinstance(verifier, str) or not DIGEST.fullmatch(verifier):
+        raise Missing("missing_verifier")
+
+
+def word(r):
+    def check(row):
+        if row["word_ok"] is False:
+            raise Violation("wrong_word")
+        if row["word_ok"] is not True:
+            raise Missing("")
+    every([r.open] + r.answers + r.looked, check)
+
+
+def stream(r):
+    """How the old connection ended, and whether a silence was long enough to be a failure."""
+    end = r.step("stream", "missing_stream")
+    result = end["result"]
+    if result == "continuous":
+        return
+    if not (result.startswith("missing_") or result == "unproven_pulse"):
+        raise Violation(result)
+    # The guest gets the blame only with a server that is there: another start of it after a crash,
+    # the same one without.
+    if r.crash:
+        boots = [r.steps.get("kernel_changed", {}).get(k) for k in ("before", "after")]
+    else:
+        boots = [r.meta["server_boot_before"], r.meta["server_boot_after"]]
+    if (result == "missing_reply" and len(r.asked) == len(r.answers) + 1
+            and (boots[0] != boots[1]) == r.crash
+            and all(isinstance(b, str) and BOOT.fullmatch(b) for b in boots)
+            and min(end["waited_ms"], r.stamps["stream"] - r.asked[-1]["t_ms"]) >= RECOVERY * 1000):
+        raise Violation("connection_silent" if "inspection" in r.steps else "guest_silent")
+    raise Missing(result)
+
+
+def kernel(devices):
+    if not isinstance(devices.get("kernel"), str):
+        raise Missing("missing_kernel")
+    if not KERNEL.fullmatch(devices["kernel"]):
+        raise Violation("guest_kernel")
+
+
+def twice(r, reason):
+    if len(r.probes) != 2:
+        raise Missing(reason)
+
+
+def processors(r):
+    def old():
+        previous = None
+        for _, devices in r.probes:
+            w.processors(devices, previous, r.open["cpus"])
+            kernel(devices)
+            previous = devices
+
+    def new(row):
+        w.processors(row["devices"], None, r.open["cpus"])
+        kernel(row["devices"])
+
+    def made():
+        if r.open["cpus"] != r.meta["before"]["cpus"]:
+            raise Violation("processors_changed")
+    each(old, lambda: every(r.looked, new), made, lambda: twice(r, "missing_processors"))
+
+
+def starts(r):
+    """The same life of the machine: by its own count on its disk, and by virtax' record."""
+    def again(devices):
+        now, first = devices["starts"], r.open["starts"]
+        if type(now) is not int or type(first) is not int:
+            raise Missing("missing_starts")
+        if now != first:
+            raise Violation("machine_started_again")
+
+    def record_of_virtax():
+        before, after = r.meta["before"], r.meta["after"]
+        if before["phase"] != "running" or not all(before[k] for k in ("id", "on", "made", "cpus")):
+            raise Missing("missing_machine")
+        if after["phase"] == "unknown":
+            # Without virtax there is no record to ask. A server that is whole again has one.
+            if r.meta["stage"] != "second_linux":
+                raise Missing("missing_machine")
+        elif before != after:
+            raise Violation("machine_changed")
+    each(lambda: every([d for _, d in r.probes] + [n["devices"] for n in r.looked], again),
+         record_of_virtax, lambda: twice(r, "missing_starts"))
+
+
+def on_disk(r):
+    """How many of the caller's numbers a new connection found on the guest's disk after the event.
+    None: there was no second look, or what is there is not the beginning of them."""
+    try:
+        size, digest = r.looked[0]["devices"]["kept"]
+        n, rest = divmod(size, BLOCK)
+        chains, last = r.chains, r.asked[-1]
+        if last["op"] == "arm" and len(r.answers) < len(r.asked):
+            # The guest got this one and spoke by itself after it, and no word of that came through.
+            chains = chains + [advance(chains[-1], len(chains) + 1, sha(bytes.fromhex(last["nonce"])))]
+        if not rest and n <= len(chains) and digest == sha(b"".join(map(record, chains[:n]))):
+            return n
+    except (IndexError, KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
+def disk(r):
+    def new(row):
+        w.disk(row["devices"], row["challenge"])
+        # A number may have been on its way: it is there or not. What is there has to be whole.
+        n = on_disk(r)
+        if n is None or n < len(r.answers):
+            raise Violation("disk_lost_writes")
+
+    def of_a_database():
+        confirmed, back = set(), set()
+        for e in r.events:
+            if e["step"] == "confirmed":
+                if e["data"]["txid"] in confirmed:
+                    raise Violation("confirmed_twice")
+                confirmed.add(e["data"]["txid"])
+                back = None
+            elif e["step"] == "read_back":
+                back = e["data"]["txids"]
+                if len(set(back)) != len(back) or not confirmed <= set(back):
+                    raise Violation("disk_lost_writes")
+        if back is None:
+            raise Missing("missing_disk")
+    each(lambda: every(r.probes, lambda p: w.disk(p[1], r.chains[p[0]-1], r.chains[:p[0]])),
+         lambda: every(r.looked, new), of_a_database, lambda: twice(r, "missing_disk"))
+
+
+def console(r):
+    """What the host's end of the guest's serial port showed, not what the guest says it printed."""
+    def said(line, chain):
+        if not isinstance(line, str):
+            raise Missing("missing_console")
+        if line != "witness-" + chain:
+            raise Violation("console_stalled")
+
+    def new(row):
+        said(row["devices"]["console"], row["challenge"])
+        if row["printed"] is False:
+            raise Violation("console_stalled")
+        if row["printed"] is not True:
+            raise Missing("missing_console")
+
+    def kept():
+        if text(r.path / "guest-console.log").splitlines() != [p[1].get("console") for p in r.probes]:
+            raise Missing("missing_console")
+    each(lambda: every(r.probes, lambda p: said(p[1].get("console"), r.chains[p[0]-1])),
+         lambda: every(r.looked, new), kept, lambda: twice(r, "missing_console"))
+
+
+def carried(r):
+    """The old connection brought replies to what was asked after the crash was seen."""
+    if r.crash and not any(m["op"] == "challenge" and m["t_ms"] >= r.steps["panic"]["seen_ms"]
+                           for m, _ in r.pairs):
+        raise Missing("no_reply_after_crash")
+
+
+def spoke(r):
+    """The guest said something by itself after the event, on the old connection."""
+    fresh = False
+    over = r.steps["panic"]["seen_ms"] if r.crash else r.asked[2]["t_ms"]
+    for (m, a), (m2, a2) in zip(r.pairs, r.pairs[1:]):
+        if m2["op"] == "pulse":
+            if m2["nonce"] != sha(bytes.fromhex(m["nonce"])):
+                raise Violation("wrong_pulse")
+            fresh |= fresh_pulse(m["t_ms"], over, a, a2)
+    if not fresh:
+        raise Missing("unproven_pulse")
+
+
+def server(r):
+    """One round of the plan, on one and the same test server."""
+    if not server_record(r.meta):
+        raise Missing("missing_server")
+    if r.meta["start_ticks"] != r.meta["end_ticks"]:
+        raise Violation("server_replaced")
+    if not r.crash and r.meta["server_boot_before"] != r.meta["server_boot_after"]:
+        raise Violation("server_restarted")
+    trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
     cases, seeds = catalog()
-    trial = meta["trial"]
-    if (trial not in schedule(cases, seeds, len(seeds)) or trial["case"] != meta["case"]
-            or trial["first"] != meta["first"] or trial["seed"] != boundary.get("seed")):
-        return "INCOMPLETE"
-    return "PASS"
+    if (not any(trial in schedule(cases, seeds, len(seeds), trial["takeover"], suite) for suite in SUITES)
+            or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
+            or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
+        raise Missing("missing_trial")
+    if not (OURS.fullmatch(r.meta["virtax"]) if trial["takeover"] else r.meta["virtax"] == VERSION):
+        raise Missing("other_virtax")
+    if r.open["streams"] != 2:
+        raise Missing("missing_stream")
 
 
-def silent(steps, stamps, messages, answers):
-    """The server is proven back and the last question got the whole recovery time, for nothing."""
-    boots = [steps.get("kernel_changed", {}).get(k) for k in ("before", "after")]
-    stream = steps.get("stream", {})
-    if (not all(isinstance(b, str) and BOOT.fullmatch(b) for b in boots) or boots[0] == boots[1]
-            or stream.get("result") != "missing_reply" or len(messages) != len(answers) + 1):
-        return False
-    waited = min(stream["waited_ms"], stamps["stream"] - messages[-1]["t_ms"])
-    return waited >= RECOVERY * 1000 and stamps["kernel_changed"] <= stamps["stream"]
+def crash(r):
+    """The planted crash is on this server's console, and another Linux runs there now."""
+    if not r.crash:
+        return
+    panic, changed = r.step("panic", "missing_crash"), r.step("kernel_changed", "missing_crash")
+    dispatch, number = r.step("dispatch", "missing_crash"), r.meta["server"]
+    if (any((s["event_id"], s["server"]) != (r.meta["event_id"], number) for s in (dispatch, panic, changed))
+            or panic["console"] != f"console-{number}.log" or panic["planted"] != "sysrq"
+            or panic["hits"] != 1 or panic["console_from"] < dispatch["offset"]
+            or (changed["before"], changed["after"])
+            != (r.meta["server_boot_before"], r.meta["server_boot_after"])):
+        raise Missing("missing_crash")
+    if changed["before"] == changed["after"]:
+        raise Violation("same_kernel")
+    ran = lives(text(r.path / panic["console"], "missing_crash"))
+    if planted_line(ran) != panic["line"]:
+        raise Missing("missing_crash")
+    if any(life.crashes for life in ran[1:]):
+        raise Violation("server_crashed_again")
+
+
+def taken_over(r):
+    """The Linux that came after the crash is a second one that was started by it, and it is known
+    which. A server that only started again shows no record of a crash."""
+    if not r.crash:
+        return
+    ran = lives(text(r.path / r.steps["panic"]["console"], "missing_crash_record"))
+    if len(ran) < 2 or not ran[1].record:
+        raise Missing("missing_crash_record")
+    second = r.step("second_linux", "missing_second_linux")
+    now, stage = r.steps["kernel_changed"]["after"], r.meta["stage"]
+    if (r.meta["trial"]["takeover"] is not True or not second["build"] or second["release"] != ran[1].release
+            or not BOOT.fullmatch(second["boot"]) or second["boot"] == r.meta["server_boot_before"]
+            or stage not in ("second_linux", "full_server")
+            or (second["boot"] == now) != (stage == "second_linux")):
+        raise Missing("missing_second_linux")
+
+
+def requests(r):
+    """Requests of the caller were on their way when the server died."""
+    if not r.crash:
+        return
+    panic = r.step("panic", "missing_crash_times")
+    asked, seen = panic["asked_ms"], panic["seen_ms"]
+    if (asked != (panic["asked_ns"] - r.meta["start_ns"]) // 1_000_000
+            or not r.stamps["dispatch"] <= asked <= seen <= r.stamps["panic"]):
+        raise Missing("missing_crash_times")
+    if not struck(r.asked, asked, seen):
+        raise Missing("no_request_in_crash")
+
+
+def questions(r):
+    """The caller asked all that it has to ask, before and after the event."""
+    ops = "".join(m["op"][0] for m in r.asked)
+    first, running, last = ("wa", "(pa)*", "pcf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
+    if (not re.fullmatch(first + (running if r.crash else "") + last, ops)
+            or len(r.answers) != len(r.asked)):
+        raise Missing("missing_questions")
+    if not r.crash and [e["step"] for e in r.events] != ["open", "boundary", "stream", "close"]:
+        raise Missing("unexpected_step")
+
+
+def order(r):
+    t = r.stamps
+    if (not t["open"] <= r.asked[0]["t_ms"] or r.answers[-1]["t_ms"] > t["stream"]
+            or not r.answers[1]["t_ms"] <= t["boundary"] <= r.asked[2]["t_ms"]):
+        raise Violation("times_disagree")
+
+
+def closing(r):
+    if r.events[-1]["step"] != "close" or r.events[-1]["data"] != r.result:
+        raise Missing("")
+    n = len(r.answers)
+    if not n or (r.result["last_count"], r.result["first_count"]) != (n, 3):
+        raise Missing("")
+    if r.result["chain"] != r.chains[n-1]:
+        raise Violation("chain_or_challenge")
+    # Alone, the caller cannot accept a crash round: it does not know the server.
+    said = ("INCOMPLETE", "recovery_checks_pending") if r.crash else ("PASS", "continuous")
+    if (r.result["verdict"], r.result["reason"]) != said:
+        raise Missing("")
+    if r.case not in ("live", "panic"):
+        raise Missing("event_not_observed")
+
+
+CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, processors,
+          starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions, order, closing)
+
+
+def report(path, checks=None):
+    """All that is wrong, side by side: a restarted guest does not hide a disk that lost writes.
+    With nothing wrong, the first thing that is missing. The verdict that the caller wrote down is no
+    input."""
+    path = Path(path)
+    r = Round(path)
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r))
+    try:
+        for log in path.glob("*.log"):
+            if platform_faults(text(log)):
+                return dict(found, verdict="INVALID", reasons=["server_fault"])
+        if not text(path / "console-scan.log").startswith("checked "):
+            return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
+    except (Missing, OSError):
+        return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
+    wrong, gap = [], None
+    for check in checks or CHECKS:
+        try:
+            check(r)
+        except Violation as exc:
+            if str(exc) not in wrong:
+                wrong.append(str(exc))
+        except Missing as exc:
+            gap = gap or str(exc) or "missing_" + check.__name__
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError, OSError):
+            gap = gap or "missing_" + check.__name__
+    if wrong:
+        return dict(found, verdict="FAIL", reasons=wrong)
+    if gap:
+        return dict(found, verdict="INCOMPLETE", reasons=[gap])
+    # A round without a crash says nothing about a crash, and its name says that.
+    return dict(found, verdict="PASS", reasons=["crash_survived" if r.crash else "no_crash_continuous"])
+
+
+def explain(path, checks=None):
+    """The verdict and the name of its foremost reason."""
+    answer = report(path, checks)
+    return answer["verdict"], answer["reasons"][0]
 
 
 def judge(path: Path) -> Verdict:
-    try:
-        for log in Path(path).glob("console-*.log"):
-            if log.is_symlink() or not log.is_file():
-                return "INCOMPLETE"
-            if platform_faults(log.read_text(errors="replace")):
-                return "INVALID"
-        return evaluate(path)
-    except (KeyError, TypeError, ValueError, OverflowError, IndexError, OSError):
-        return "INCOMPLETE"
-
-
-def evaluate(path):
-    path = Path(path)
-    inputs = [read(path / name) for name in ("events.jsonl", "caller.jsonl", "guest.jsonl",
-                                            "meta.json", "verdict.json")]
-    events, messages, answers, metas, results = [rows for rows, ok in inputs]
-    missing = not all(ok for rows, ok in inputs) or len(metas) != 1 or len(results) != 1
-    if metas and "provenance" in metas[0]:
-        scan = path / "console-scan.log"
-        if not scan.is_file() or not scan.read_bytes().startswith(b"checked "):
-            return "INCOMPLETE"
-    steps, stamps = {}, {}
-    confirmed = set()
-    last = -1
-    for i, event in enumerate(events, 1):
-        step, data = event.get("step"), event.get("data")
-        if not isinstance(data, dict) or not isinstance(step, str):
-            missing = True
-            continue
-        if step == "confirmed":
-            txid = data.get("txid")
-            if not isinstance(txid, str) or not txid:
-                missing = True
-            elif txid in confirmed:
-                return "FAIL"
-            else:
-                confirmed.add(txid)
-            continue
-        if step == "read_back":
-            ids = data.get("txids")
-            if not isinstance(ids, list) or not all(type(t) is str for t in ids):
-                missing = True
-            elif not confirmed.issubset(ids) or len(set(ids)) != len(ids):
-                return "FAIL"
-            continue
-        if step in steps or step in {"guest_error", "reconnect"}:
-            return "FAIL"
-        if step == "stream" and data.get("result") not in (
-                None, "continuous", "missing_reply", "missing_boundary", "missing_transcript",
-                "unproven_pulse", "missing_processor", "missing_console", "missing_devices", "missing_timer"):
-            return "FAIL"
-        if not {"count", "server", "step", "line", "file", "kind", "text"} <= event.keys():
-            missing = True
-        if type(event.get("t_ms")) is not int or event.get("line") != i:
-            missing = True
-        elif event["t_ms"] < last:
-            return "FAIL"
-        else:
-            last = event["t_ms"]
-        steps[step], stamps[step] = data, event.get("t_ms")
-    initial = steps.get("open", {})
-    first = initial.get("first")
-    session = initial.get("session")
-    missing |= first not in ("caller", "guest") or not IDENTITY <= initial.keys()
-    for row in answers + [steps.get("inspection", {})]:
-        if any(row[k] != initial[k] for k in IDENTITY & row.keys() & initial.keys()):
-            return "FAIL"
-    for rows in (messages, answers):
-        last = 0
-        for row in rows:
-            n = row.get("count")
-            if type(n) is not int:
-                missing = True
-                continue
-            if n <= last:
-                return "FAIL"
-            if n != last + 1:
-                missing = True
-            last = n
-    previous = sent = -1
-    probes = []
-    for row in answers:
-        if row.get("proof_ok") is False or row.get("proof") == "0" * 64:
-            return "FAIL"
-        if not IDENTITY | {"clock", "count", "op", "chain", "proof", "proof_ok", "t_ms"} <= row.keys():
-            missing = True
-            continue
-        try:
-            validate({k: v for k, v in row.items() if k not in ("t_ms", "proof_ok", "reverse", "devices")},
-                     {"clock", "count", "op", "chain"})
-        except ValueError:
-            return "FAIL"
-        missing |= row["proof_ok"] is not True
-        if "reverse" not in row:
-            missing = True
-        elif row["reverse"] != row["chain"]:
-            return "FAIL"
-        if row["count"] == 1 or row["op"] == "challenge":
-            try:
-                progress(row.get("devices"), row["chain"], probes[0] if probes else None, cpus=2)
-                probes.append(row["devices"])
-            except Missing:
-                missing = True
-            except ValueError:
-                return "FAIL"
-        if row["clock"] <= previous:
-            return "FAIL"
-        previous = row["clock"]
-    if not isinstance(session, str) or not DIGEST.fullmatch(session):
-        missing = True
-    for i, (msg, ans) in enumerate(zip(messages, answers), 1):
-        try:
-            if msg["count"] != i or ans["count"] != i:
-                missing = True
-                continue
-            if (msg["op"] != ans["op"] or replay(messages[:i]) != ans["chain"]
-                    or msg["sender"] != ("guest" if msg["op"] == "pulse" else "caller")
-                    or not sent <= msg["t_ms"] <= ans["t_ms"]
-                    or (session and msg["session"] != session)):
-                return "FAIL"
-            if msg["op"] == "pulse" and msg["nonce"] != sha(bytes.fromhex(messages[i-2]["nonce"])):
-                return "FAIL"
-            if "expected_proof" not in msg:
-                missing = True
-            elif msg["expected_proof"] != ans["proof"]:
-                return "FAIL"
-            sent = ans["t_ms"]
-        except (KeyError, TypeError, ValueError, IndexError):
-            missing = True
-    if silent(steps, stamps, messages, answers):
-        return "FAIL"
-    if missing or not results or not metas:
-        return "INCOMPLETE"
-    result, meta = results[0], metas[0]
-    case = meta.get("case")
-    if case == "panic" or "panic" in steps or confirmed:
-        # Kernel recovery and the database workload have separate acceptance gates.
-        return "INCOMPLETE"
-    if case != "live" or steps.get("boundary", {}).get("case") != case:
-        return "INCOMPLETE"
-    ops = ["work", "arm", "pulse"] if first == "guest" else ["work", "work"]
-    ops += ["challenge", "finish"]
-    if (meta.get("schema") != SCHEMA or initial.get("cpus") != 2 or initial.get("streams") != 2
-            or len(probes) != 2 or result.get("console") != [p["console"] for p in probes]
-            or len(answers) != len(ops) or len(messages) != len(ops)
-            or "disk_survived" not in meta or len(events) != 4
-            or result.get("verdict") != "PASS" or steps.get("close") != result
-            or steps.get("stream") != {"count": len(ops), "result": "continuous"}
-            or list(steps) != ["open", "boundary", "stream", "close"]
-            or not isinstance(meta.get("before"), dict) or not isinstance(meta.get("after"), dict)
-            or not all(meta["before"].get(k) for k in ("id", "on", "made", "phase"))
-            or not meta.get("virtax") or meta.get("first") != first
-            or not {"first_count", "last_count", "chain", "reason"} | IDENTITY <= result.keys()):
-        return "INCOMPLETE"
-    if meta["virtax"] != VERSION:
-        return "INCOMPLETE"
-    if (not events[0]["t_ms"] <= messages[0]["t_ms"]
-            or not answers[1]["t_ms"] <= events[1]["t_ms"] <= messages[2]["t_ms"]
-            or answers[-1]["t_ms"] > events[2]["t_ms"]
-            or [e["count"] for e in events] != [None, 2, len(ops), len(ops)]
-            or any(e["server"] != 0 or e["file"] != "events.jsonl" or e["kind"] != "witness"
-                   or e["text"] != e["step"] for e in events)
-            or result["chain"] != answers[-1]["chain"] or result["last_count"] != len(ops)
-            or result["first_count"] != 3 or result["reason"] != "continuous"
-            or any(result[k] != initial[k] for k in IDENTITY)
-            or [m["op"] for m in messages] != ops or len({m["nonce"] for m in messages}) != len(ops)
-            or meta["before"] != meta["after"] or meta["before"]["phase"] != "running"
-            or meta.get("disk_survived") is not True or events[1]["count"] != 2):
-        return "FAIL"
-    if first == "guest" and not fresh_pulse(
-            messages[1]["t_ms"], messages[2]["t_ms"], answers[1], answers[2]):
-        return "INCOMPLETE"
-    return check_trial(meta, steps["boundary"], messages)
+    return explain(path)[0]
