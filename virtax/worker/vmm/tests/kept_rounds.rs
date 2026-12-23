@@ -143,6 +143,8 @@ struct Open {
     waiting: u16,
     /// Whether the used ring's index names other ones.
     differs: bool,
+    /// Whether no driver had the disk.
+    let_go: bool,
 }
 
 /// Reads the disk's rings in the machine's memory and the storage server's
@@ -150,10 +152,16 @@ struct Open {
 fn open(keep: &Path) -> Open {
     let (_, body) = newest(&keep.join("devices")).unwrap().unwrap();
     let devices = kept::Devices::decode(&body[..]).unwrap();
-    let table = devices.disks[0]
-        .table
-        .as_ref()
-        .expect("the disk has a table");
+    let mut open = Open {
+        marked: 0,
+        waiting: 0,
+        differs: false,
+        let_go: devices.disks[0].spent,
+    };
+    // Its driver let the disk go.
+    let Some(table) = devices.disks[0].table.as_ref().filter(|_| !open.let_go) else {
+        return open;
+    };
     let marks = std::fs::read(&table.file).unwrap();
     let memory = std::fs::File::open(keep.join("memory")).unwrap();
     let read = |at: u64, length: usize| {
@@ -163,11 +171,6 @@ fn open(keep: &Path) -> Open {
     };
     let half = |bytes: &[u8], at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
     let row = (16 + 16 * table.size as usize).next_multiple_of(64);
-    let mut open = Open {
-        marked: 0,
-        waiting: 0,
-        differs: false,
-    };
     let transport = disk(&devices.devices).unwrap().transport.as_ref().unwrap();
     for (index, queue) in transport.queues.iter().enumerate() {
         if !queue.enabled {
@@ -228,6 +231,8 @@ struct Round {
     /// Whether the used ring's index named other requests than were open at
     /// the last end.
     differs: bool,
+    /// Whether no driver had its disk then.
+    let_go: bool,
     console: Vec<Arc<Mutex<Vec<u8>>>>,
 }
 
@@ -254,6 +259,11 @@ impl Round {
     }
 
     async fn start(cpus: u32) -> Self {
+        Self::start_with(cpus, 0).await
+    }
+
+    /// A machine whose disk is reset every `resets` milliseconds.
+    async fn start_with(cpus: u32, resets: u64) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let at = directory.path();
         let keep = at.join("keep/machines/worker");
@@ -262,6 +272,7 @@ impl Round {
         let init = at.join("from/init");
         std::fs::create_dir_all(&init).unwrap();
         std::fs::create_dir_all(at.join("from/services")).unwrap();
+        std::fs::create_dir_all(at.join("from/sys")).unwrap();
         std::fs::copy(wanted("VIRTAX_TRY_GUEST"), init.join("root")).unwrap();
         let address = wanted("VIRTAX_TRY_ADDRESS");
         let (port, seen) = far::listen(&address);
@@ -270,7 +281,7 @@ impl Round {
         vmm.keep(&keep, None).await.unwrap();
         let before = Before::watch(keep.join("devices"));
         let command_line = format!(
-            "console=ttyS0 panic=-1 root=/dev/pmem0 rootfstype=erofs rootflags=dax ro init=/init/root ip={machines}::{address}:255.255.255.0::eth0:off -- {address} {port} {} {}",
+            "console=ttyS0 panic=-1 root=/dev/pmem0 rootfstype=erofs rootflags=dax ro init=/init/root ip={machines}::{address}:255.255.255.0::eth0:off -- {address} {port} {} {} {resets}",
             number("VIRTAX_TRY_DISK_THREADS", 24),
             number("VIRTAX_TRY_PAUSE_US", 400),
         );
@@ -337,6 +348,7 @@ impl Round {
             typed: 0,
             ends: 0,
             differs: false,
+            let_go: false,
             directory,
         };
         assert!(up, "the machine comes up:\n{}", round.said());
@@ -431,6 +443,7 @@ impl Round {
         let before = self.seen.says();
         let open = open(&self.keep);
         self.differs = open.differs;
+        self.let_go = open.let_go;
         let taken = self.taken(&left.exits);
         let owed = left
             .exits
@@ -527,6 +540,15 @@ impl Round {
 
     /// Has a new vmm go on with the machine.
     async fn go_on(&mut self, left: crash::Left) -> Result<(), String> {
+        self.go_on_with(left, |_| {}).await
+    }
+
+    /// The same, with `change` made to what was kept.
+    async fn go_on_with(
+        &mut self,
+        left: crash::Left,
+        change: impl FnOnce(&mut virtax_vmm::keep::Kept),
+    ) -> Result<(), String> {
         let mut read = load(&self.keep, After::Vmm).map_err(|why| format!("refused: {why}"))?;
         let present = read.state.present.clone();
         read.state.processors = left
@@ -537,6 +559,7 @@ impl Round {
             .map(|(processor, _)| processor)
             .collect();
         read.state.chips = Some(left.chips);
+        change(&mut read);
         let mut vmm = Vmm::of(
             &vmm::program(),
             &self.directory.path().join("keep"),
@@ -744,6 +767,88 @@ async fn a_machine_does_not_wait_for_its_storage_server() {
         answer.as_millis()
     ));
     assert!(word < held / 2 && answer > held && longest > 4900);
+}
+
+/// A disk that no driver has when both end is taken again by its driver under
+/// the new ones, and is as safe as before: also when the driver takes it
+/// before its storage server is there.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_disk_that_its_driver_let_go_is_taken_again() {
+    let mut round = Round::start_with(2, 200).await;
+    let ends = number("VIRTAX_TRY_RESETS", 5);
+    let mut let_go = 0;
+    for at in 0..ends {
+        let seen = round.seen.clone();
+        round.work(Duration::from_millis(200)).await;
+        let off = || seen.says().number("off") == 1;
+        assert!(until(PATIENCE, off).await, "{}", round.said());
+        let held = Duration::from_millis(800 * (at % 2));
+        let went = round.end(Control::None, held).await;
+        let_go += u64::from(round.let_go);
+        let resets = seen.says().number("resets");
+        let again = || seen.says().number("resets") > resets;
+        assert!(until(PATIENCE, again).await, "{}", round.said());
+        let vmm = round.vmm.as_mut().unwrap();
+        let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
+        let lacks = said.unwrap().into_inner().lacks;
+        let went = went.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
+        result(&format!(
+            "reset {at}: ended with the disk let go {}, its storage server held back {} ms, went on after {} ms, its disk after {} ms, lacks {lacks:?}",
+            round.let_go,
+            held.as_millis(),
+            went.word.as_millis(),
+            went.answer.as_millis()
+        ));
+        assert!(!lacks.iter().any(|lack| lack.contains("block")));
+    }
+    assert!(2 * let_go > ends, "{let_go} of {ends} ends say something");
+    round.check().await.unwrap();
+}
+
+/// An interrupt can be lost between an answer in a queue and its delivery, so
+/// each queue's is raised at a comeback. Its vectors are masked here: then a
+/// raised one stays to be seen.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn each_queue_is_called_when_its_machine_comes_back() {
+    let mut round = Round::start(2).await;
+    round.work(Duration::from_millis(500)).await;
+    let Ended { left, .. } = round.stop(Control::None).await;
+    let mask = |kept: &mut virtax_vmm::keep::Kept| {
+        kept.paused = true;
+        for msix in kept
+            .state
+            .devices
+            .iter_mut()
+            .filter_map(|device| device.msix.as_mut())
+        {
+            msix.masked = true;
+            for vector in &mut msix.vectors {
+                vector.pending = false;
+            }
+        }
+    };
+    round.go_on_with(left, mask).await.unwrap();
+    let (_, body) = newest(&round.keep.join("devices")).unwrap().unwrap();
+    let devices = kept::Devices::decode(&body[..]).unwrap().devices;
+    let (mut raised, mut silent) = (0, Vec::new());
+    for device in &devices {
+        let transport = device.transport.as_ref().unwrap();
+        let vectors = &device.msix.as_ref().unwrap().vectors;
+        for (number, queue) in transport.queues.iter().enumerate() {
+            match vectors.get(queue.vector as usize) {
+                Some(vector) if queue.enabled && vector.pending => raised += 1,
+                Some(_) if queue.enabled => silent.push(format!("{} {number}", device.name)),
+                _ => {}
+            }
+        }
+    }
+    result(&format!(
+        "called: {raised} queues of {} devices, not called: {silent:?}",
+        devices.len()
+    ));
+    assert!(silent.is_empty() && raised > devices.len());
 }
 
 /// Where two states of a machine differ, by device.

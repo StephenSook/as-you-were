@@ -269,7 +269,10 @@ mod tests {
         let one = machines.directory("one");
         let seen = machines.file("seen", b"seen");
         let name = "0".repeat(64).parse().unwrap();
-        let elsewhere = tempfile::tempdir_in("/dev/shm").unwrap();
+        let on = |at: &Path| std::fs::metadata(at).unwrap().dev();
+        let mut others = ["/dev/shm", "/var/tmp"].map(Path::new).into_iter();
+        let other = others.find(|at| on(at) != on(&one));
+        let elsewhere = tempfile::tempdir_in(other.expect("two file systems")).unwrap();
         let far = elsewhere.path().join("seen");
         std::fs::copy(&seen, &far).unwrap();
         let error = keep(&one, &far, Some(&name)).unwrap_err();
