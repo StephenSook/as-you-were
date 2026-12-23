@@ -12,6 +12,7 @@ plain.py check <folder>...
 import hashlib
 import json
 import pathlib
+import re
 import socket
 import sys
 import time
@@ -81,6 +82,8 @@ def wait(path, value, seconds):
 # It starts again two seconds after the panic. Only from here on does an answer say that something lived on.
 SETTLED = 2e9
 
+BOOT = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+
 
 # What a round consists of. One that broke off has only the last three.
 FILES = ("start.jsonl", "caller.jsonl", "after.jsonl", "console-1.txt", "faults.txt", "meta.json")
@@ -115,38 +118,61 @@ def judge(folder, seen):
         return incomplete(f"this is the same round as {seen[kept]}")
     seen[kept] = folder.name
 
-    old, new = lines(folder / "caller.jsonl"), lines(folder / "after.jsonl")
+    start, old, new = (lines(folder / name) for name in FILES[:3])
     missing, crash, planted = [], meta["crash_ns"], meta["planted"]
     before = [x["answer"] for x in old if "answer" in x and x["ns"] < crash]
     late = [x["answer"] for x in old if "answer" in x and x["ns"] >= crash]
-    first = next((i for i, x in enumerate(new) if "answer" in x), None)
+    asked = sum("asked" in x for x in new)
     if len(before) < 20:
-        missing.append(f"only {len(before)} answers before the crash")
-    if not all(right(answer, kept) for answer in before):
-        missing.append("a wrong answer before the crash")
+        return incomplete(f"only {len(before)} answers before the crash")
+
+    # The first caller of all found a machine without a value. From then on one machine answers, each question once and in turn.
+    opened = [x["answer"] for x in start if "answer" in x]
+    if len(opened) != 1 or opened[0]["proof"] is not None:
+        return incomplete("start.jsonl does not show a new machine without a value")
+    born = opened[0]["boot"]
+    if not all(re.fullmatch(BOOT, str(x)) for x in (born, meta["server_boot_before"], meta["server_boot_after"])):
+        return incomplete("a boot id is none")
+    if not all(right(answer, kept) for answer in before + late):
+        missing.append("a wrong answer on the open connection")
+    if any(answer["boot"] != born for answer in before + late):
+        missing.append("not one machine on the open connection")
+    talk = [x for x in old if "end" not in x]
+    if any((x.get("asked") or x.get("answer", {})).get("q") != i // 2 + 1 or ("asked" in x) == i % 2 for i, x in enumerate(talk)):
+        missing.append("questions and answers on the open connection are not in turn")
+    counts = [opened[0]["count"]] + [answer["count"] for answer in before + late]
+    steps = [b - a for a, b in zip(counts, counts[1:])]
+    # The new caller of a calm round asks the same machine in between.
+    if min(steps) < 1 or sum(steps) - len(steps) > asked or set(steps[:len(before)]) != {1}:
+        missing.append("the machine did not count each question once")
     if not any(crash - 5e8 < x["ns"] < crash for x in old if "answer" in x):
         missing.append("no answer in the last half second before the crash")
-    ended = [x["end"] for x in old if "end" in x and x["ns"] >= crash]
-    if not ended:
-        missing.append("nothing says how the connection ended")
+
+    end = old[-1].get("end")
     alive = any(x["ns"] > crash + SETTLED for x in old if "answer" in x)
-    if ended and not alive and "reset" not in ended[-1].lower():
-        missing.append(f"the connection ended with {ended[-1]}, and not with a reset")
+    connection = "kept" if end == "time is over" and alive else "reset" if "reset" in str(end).lower() else ""
+    if end is None or sum("end" in x for x in old) != 1 or old[-1]["ns"] < crash:
+        missing.append("nothing says how the connection ended")
+    elif not connection:
+        missing.append(f"the connection ended with {end}, and not with a reset")
     console = (folder / "console-1.txt").read_text(errors="replace")
     panics, ours = (console.count(f"Kernel panic - not syncing{x}") for x in ("", ": sysrq triggered crash"))
     if planted not in (0, 1) or not panics == ours == planted:
         missing.append(f"{panics} panics on the console, {ours} of them by sysrq, {planted} planted")
 
-    connection, boot, value = "kept" if alive else "reset", "", ""
+    boot, value = "", ""
+    first = next((i for i, x in enumerate(new) if "answer" in x), None)
     if first is None:
         missing.append("no new connection was answered")
     else:
         if new[first]["ns"] < crash + SETTLED:
             missing.append("the new connection was answered before the server was down")
-        answer, asked = new[first]["answer"], sum("asked" in x for x in new[:first])
-        boot = "same" if before and answer["boot"] == before[0]["boot"] else "different"
+        answer = new[first]["answer"]
+        boot = "same" if answer["boot"] == born else "different"
         # Gone is what the machine says itself: it has no value, and it counts from the start, so not more than was asked.
-        if right(answer, kept):
+        if not re.fullmatch(BOOT, str(answer["boot"])):
+            missing.append("a boot id is none")
+        elif right(answer, kept) and answer["count"] > before[-1]["count"]:
             value = "kept"
         elif answer["proof"] is None and 1 <= answer["count"] <= asked and boot == "different":
             value = "gone"
