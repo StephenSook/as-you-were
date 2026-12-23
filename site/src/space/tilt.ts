@@ -67,11 +67,12 @@ export function space(run: Run): void {
     tilt = parseFloat(css.getPropertyValue('--tilt'))
     lag = parseFloat(css.getPropertyValue('--time-lag'))
     back = parseFloat(css.getPropertyValue('--back'))
-    // The road is as wide as its lanes and a shoulder on each side.
-    const lanes = stage.querySelector<HTMLElement>('.servers')!.offsetWidth
-    const wide = Math.min(stage.offsetWidth, lanes + Math.min(220, lanes * 0.24))
+    const unit = parseFloat(css.getPropertyValue('--u'))
+    // The road is as wide as the beam and a shoulder on each side. A phone gives it the whole width.
+    const beam = stage.querySelector<HTMLElement>('.beam')!.offsetWidth
+    const wide = innerWidth <= 640 ? stage.offsetWidth : Math.min(stage.offsetWidth, beam * 1.09)
     narrow = wide / stage.offsetWidth
-    way = lay(run, road, marks, stage, wide)
+    way = lay(run, road, marks, stage, { beam, wide, unit })
     ground.style.top = `${way.top}px`
     ground.style.height = `${way.end - way.top}px`
     ground.style.setProperty('--stage-end', `${stage.offsetHeight - way.top}px`)
@@ -94,7 +95,9 @@ export function space(run: Run): void {
     room.style.setProperty('--yaw', `${(yaw * (1 - s)).toFixed(3)}deg`)
     world.style.setProperty('--tipped', s.toFixed(3))
     world.style.setProperty('--flat', clamp(1 - p * 3.2).toFixed(3))
+    world.style.setProperty('--night', clamp((s - 0.5) * 3).toFixed(3))
     world.style.setProperty('--late', clamp(s * 2.4 - 1.4).toFixed(3))
+    world.style.setProperty('--away', clamp((gone(at) - gone(to())) / 260).toFixed(3))
     const reading = targets.findLastIndex((i) => i >= 0 && at >= place(i) - 60)
     if (reading !== shown) {
       links.forEach((link, i) => (i === reading ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current')))

@@ -11,6 +11,7 @@ export type Way = {
   stops: number[]
 }
 
+// All three are for a scene with a unit of 13 px, and grow with it.
 const PX_PER_MS = 1.25
 // Between the stage and the crash: room for the heading.
 const HEAD = 330
@@ -18,12 +19,13 @@ const TAIL = 460
 
 const px = (n: number): string => `${Math.round(n * 10) / 10}px`
 
-export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTMLElement, width: number): Way {
+export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTMLElement, size: { beam: number; wide: number; unit: number }): Way {
+  const { beam, wide, unit } = size
   const items = [...road.querySelectorAll<HTMLElement>('.events > li')]
   const lanes = [...stage.querySelectorAll<HTMLElement>('.server')]
   const height = stage.offsetHeight
   const middle = stage.offsetWidth / 2
-  const pitch = lanes[0]!.offsetWidth
+  const pitch = beam / lanes.length
   const left = middle - (pitch * lanes.length) / 2
   marks.replaceChildren()
   const mark = (name: string, x: number, y: number, w: number, h: number): void => {
@@ -49,8 +51,9 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
     return { top: -height * 4, end: y + TAIL / 2, stops }
   }
 
+  const perMs = (PX_PER_MS * unit) / 13
   const zero = run.events.find((e) => e.step === 'panic')!.t_ms
-  const at = (t: number): number => height + HEAD + (t - zero) * PX_PER_MS
+  const at = (t: number): number => height + (HEAD * unit) / 13 + (t - zero) * perMs
 
   const stops = items.map((item, i) => {
     const e: RunEvent = run.events[i]!
@@ -64,11 +67,11 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
     const own = run.events.filter((e) => e.server === lane + 1)
     const down = own.find((e) => e.step === 'panic')
     const up = own.find((e) => e.step === 'machine_runs')
-    if (down && up) mark('hush', left + lane * pitch, at(down.t_ms), pitch, (up.t_ms - down.t_ms) * PX_PER_MS)
+    if (down && up) mark('hush', left + lane * pitch, at(down.t_ms), pitch, (up.t_ms - down.t_ms) * perMs)
   })
 
   const gaps = run.samples.slice(1).map(([t], i) => t - run.samples[i]![0]).sort((a, b) => a - b)
-  const dash = Math.max(2, gaps[Math.floor(gaps.length / 2)]! * PX_PER_MS * 0.5)
+  const dash = Math.max(2, gaps[Math.floor(gaps.length / 2)]! * perMs * 0.5)
   const top = at(run.samples[0]![0])
   const end = at(Math.max(run.samples.at(-1)![0], run.events.at(-1)!.t_ms))
   const lines = lanes.map((_, lane) => lane * pitch).concat(lanes.length * pitch)
@@ -82,9 +85,9 @@ export function lay(run: Run, road: HTMLElement, marks: HTMLElement, stage: HTML
   answers.append(path)
   marks.append(answers)
 
-  marks.style.setProperty('--every', px(100 * PX_PER_MS))
-  for (const x of [middle - width / 2 - 26, middle + width / 2 + 12]) mark('ticks', x, top, 14, end - top)
-  road.style.setProperty('--shoulder', px(width / 2))
+  marks.style.setProperty('--every', px(100 * perMs))
+  for (const x of [middle - wide / 2 - 26, middle + wide / 2 + 12]) mark('ticks', x, top, 14, end - top)
+  road.style.setProperty('--shoulder', px(wide / 2))
 
   return { top, end: Math.max(...stops, end) + TAIL, stops }
 }

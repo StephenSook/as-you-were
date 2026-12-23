@@ -11,7 +11,9 @@
 .space .world {
   --flat: 1;
   --tipped: 0;
+  --night: 0;
   --late: 0;
+  --away: 0;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -42,15 +44,15 @@
 
 /* Count and beam stand before the night now, so they take the colours that they have in the dark. */
 .tipped .number {
-  color: color-mix(in oklab, currentColor, var(--frost) calc(var(--tipped) * 100%));
+  color: color-mix(in oklab, currentColor, var(--frost) calc(var(--night) * 100%));
 }
 
 .tipped .beam .front {
-  background: color-mix(in oklab, var(--ink), var(--server) calc(var(--tipped) * 100%));
+  background: color-mix(in oklab, var(--ink), var(--server) calc(var(--night) * 100%));
 }
 
 .tipped .beam .top {
-  background: color-mix(in oklab, var(--server), var(--line) calc(var(--tipped) * 60%));
+  background: color-mix(in oklab, var(--server), var(--line) calc(var(--night) * 60%));
 }
 
 .tipped .stage > :is(.name, h1, .act, .label, .sample-flag) {
@@ -67,6 +69,14 @@
   height: var(--stage-end);
 }
 
+/* The part of the run long before the crash lies in the night. */
+.space .here::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--stage-h);
+  background: linear-gradient(to top, transparent, var(--ink) min(100%, 90 * var(--u) + 20svh));
+}
+
 .space .flood {
   top: calc(var(--line) - 400px);
 }
@@ -78,7 +88,7 @@
   inset: 0 0 auto;
   height: 24%;
   background: linear-gradient(var(--ink) 18%, transparent);
-  opacity: var(--tipped);
+  opacity: var(--away);
   pointer-events: none;
 }
 
@@ -153,7 +163,7 @@
   padding: 0 24px;
   background: var(--teal);
   color: var(--ink);
-  font-size: calc(var(--u) * 6);
+  font-size: calc(var(--shoulder) * 0.166);
   font-weight: 900;
   font-stretch: 66%;
   line-height: 1;
@@ -162,7 +172,7 @@
 
 .space .events > li {
   display: block;
-  padding: 12px 18px 0;
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.3) 0;
   border: 0;
   color: var(--ink);
 }
@@ -189,18 +199,19 @@
 
 .space .events .what {
   font-weight: 600;
-  line-height: 24px;
+  font-size: clamp(14px, calc(var(--u) * 1.4), 24px);
+  line-height: 1.33;
 }
 
 .space .events code {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 18px;
+  margin-top: 0.3em;
+  font-size: clamp(11px, calc(var(--u) * 1), 17px);
+  line-height: 1.4;
 }
 
 .space .events a {
-  font-size: 13px;
-  line-height: 22px;
+  font-size: clamp(11px, calc(var(--u) * 1), 17px);
+  line-height: 1.7;
 }
 
 /* The ruler: the time of each step stands beside the road, like a milestone. */
@@ -217,7 +228,7 @@
   font-family: var(--type-display);
   font-weight: 900;
   font-stretch: 50%;
-  font-size: calc(var(--u) * 7.6);
+  font-size: calc(var(--u) * 6.6);
   line-height: 0.7em;
   white-space: nowrap;
   transform-origin: 50% 100%;

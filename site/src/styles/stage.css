@@ -1,5 +1,18 @@
 /* The first screen: headline, the caller's count on its beam, the servers that stand under it, one button.
    This file sets the sizes and everything that is flat. room.css holds what stands in space. */
+/* Lengths that the scripts read: registered, so that a script gets them in pixels. */
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 13px;
+}
+
+@property --back {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 130px;
+}
+
 :root {
   /* One unit for the whole scene. It follows the width and the height of the screen, so that the first screen holds the button. */
   --stage-h: max(100svh, 560px);
@@ -10,8 +23,9 @@
   /* The camera looks down by the angle that is missing to the tilt: the page that tips back becomes the ground of the servers. */
   --tilt: var(--time-tilt);
   --look: calc(90deg - var(--tilt));
-  --lens: 1700px;
-  --back: 130px;
+  /* The camera stands as far away as the scene is large, so every screen sees the same picture. */
+  --lens: calc(var(--u) * 130);
+  --back: calc(var(--u) * 10);
   /* The line where the servers stand, from the top of the stage. The camera looks at it. */
   --ground-y: calc(var(--stage-h) - var(--front) - var(--foot));
   /* How far a fallen server reaches down the screen, and the room for button and label under it. */
