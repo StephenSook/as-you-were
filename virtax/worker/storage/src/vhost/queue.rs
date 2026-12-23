@@ -212,7 +212,11 @@ impl<B: Block> Shared<B> {
 
     /// Takes again what the vmm's region marks in flight, in the order it was
     /// first taken, before anything new: marked still, it is carried out as
-    /// when it was taken.
+    /// when it was taken. Between two rings there is no such order, and none
+    /// is owed: requests marked in both were open at the same time and neither
+    /// was answered, so either may come last. No read saw one of them and is
+    /// then contradicted, as the gate holds a read of a place until the change
+    /// before it is answered (see [`super::room::Gate`]).
     fn take_again(self: &Arc<Self>, heads: &[u16]) {
         let memory = self.serving.memory.as_ref();
         let (table, size) = {
