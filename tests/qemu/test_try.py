@@ -220,18 +220,35 @@ class Network(unittest.TestCase):
         run = subprocess.run(["python3", "-I", "-c", program, str(HERE)], env=environment, capture_output=True, text=True)
         return run.stdout.strip() + run.stderr.strip()[-200:]
 
-    def test_the_next_number_with_free_addresses_is_taken(self):
+    def test_the_next_number_that_no_other_server_has_is_taken(self):
         self.assertEqual(self.picked(), "88")
+        # A server of somebody else who works with these scripts: its bridge has their mark.
+        subprocess.run(["ip", "link", "set", self.card, "alias", "as-you-were"], check=True)
         subprocess.run(["ip", "address", "add", "198.18.88.1/24", "dev", self.card], check=True)
         self.assertEqual(self.picked(), "89")
-        subprocess.run(["ip", "route", "add", "198.18.88.0/21", "dev", self.card, "table", "77"], check=True)
-        self.assertEqual(self.picked(), "96")
-        subprocess.run(["ip", "route", "add", "198.18.0.0/15", "dev", self.card], check=True)
-        self.assertIn("a use for all addresses", self.picked())
+        # One that was made here by hand, and one of an earlier ./try.
+        for number in ("89", "91"):
+            (self.state / "new" / f"aywt{number}-1").mkdir(parents=True)
+        self.assertEqual(self.picked(), "90")
+        (self.state / "new" / "aywt91-1.try").touch()
+        self.assertEqual(self.picked(), "91")
+
+    def test_a_program_that_uses_the_whole_range_stops_it(self):
         # The way to everything is no reason, also when a VPN has cut it into halves.
-        subprocess.run(["ip", "route", "delete", "198.18.0.0/15", "dev", self.card], check=True)
         subprocess.run(["ip", "route", "add", "128.0.0.0/1", "dev", self.card, "table", "77"], check=True)
-        self.assertEqual(self.picked(), "96")
+        self.assertEqual(self.picked(), "88")
+        for words in (["address", "add", "198.18.0.1/30"], ["route", "add", "198.18.0.0/16"], ["route", "add", "198.19.7.0/24", "table", "77"]):
+            subprocess.run(["ip", *words[:3], "dev", self.card, *words[3:]], check=True)
+            self.assertIn("somebody else uses 198.18.0.0/15" if words[2] != "198.18.0.0/16" else "198.18.0.0/16 is reached through", self.picked())
+            subprocess.run(["ip", words[0], "delete", words[2], "dev", self.card, *words[3:]], check=True)
+        self.assertEqual(self.picked(), "88")
+
+    def test_names_with_made_up_addresses_are_noticed(self):
+        def none():
+            raise OSError("no internet")
+        self.assertTrue(try_py.made_up(lambda: "198.18.3.7"))
+        self.assertFalse(try_py.made_up(lambda: "140.82.121.3"))
+        self.assertFalse(try_py.made_up(none))
 
     def test_server_sh_does_not_take_addresses_that_are_in_use(self):
         subprocess.run(["ip", "address", "add", f"192.168.{NET}.1/24", "dev", self.card], check=True)
