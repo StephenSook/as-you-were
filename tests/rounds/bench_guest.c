@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 Stephen Sookra
+ * SPDX-License-Identifier: Apache-2.0
+ */
 /* Run inside the guest. The measured interval ends when fsync returns. */
 #define _GNU_SOURCE
 #include <errno.h>
