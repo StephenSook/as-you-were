@@ -175,6 +175,7 @@ def judge(folder):
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
         whole = whole and wake["found"] == {"regions": 0, "layers": 0, "bytes": 0} and console.count(COPY) == 1
+        whole = whole and "look: 6 devices of machines work\n" in console
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {
         "whole": lambda: whole,
@@ -192,6 +193,7 @@ def judge(folder):
         and wake["reasons"][0].endswith("the kernel that crashed had it laid out in another way"),
         "unused": lambda: refused
         and wake["reasons"] == ["virtax's module found nothing of the dead Linux in the kept memory"],
+        "device": lambda: refused and wake["reasons"] == ["there is no /dev/vhost-net, which machines need"],
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "old": lambda: whole and not missing,

@@ -68,6 +68,11 @@ if [ -n "$host" ]; then
 else
   pack virtax_host
 fi
+# Every device that machines need is in the kernel or in the image.
+while read -r device module; do
+  [ "$device" != '#' ] || continue
+  grep -q "/${module//_/[-_]}\.ko$" "/lib/modules/$release/modules.builtin" || [ -e "$tree/modules/$module" ] || pack "$module"
+done < "$(dirname "${BASH_SOURCE[0]}")/devices"
 
 for folder in "${add[@]}"; do cp -a -- "$folder/." "$tree/"; done
 find "$tree" -exec touch -h -d @0 {} +

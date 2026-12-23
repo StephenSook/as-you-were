@@ -17,6 +17,7 @@ OOPS = (
 LOOK = (
     "look: the machines would go on now\n"
     "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
+    "look: 6 devices of machines work\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
@@ -30,6 +31,7 @@ WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "diffe
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
+DEVICE = "there is no /dev/vhost-net, which machines need"
 
 
 OTHER_BOOT = "the disks in /keep/storage were kept by boot another-boot, and boot b1 crashed"
@@ -136,6 +138,9 @@ CASES = [
     ("where the copy stays", "WRONG", ("layout", PANIC, no(LAYOUT))),
     ("kept memory with nothing in it", "as it has to be", ("unused", PANIC + TAKEN, no(UNUSED))),
     ("that goes on all the same", "WRONG", ("unused", PANIC + LOOK)),
+    ("no device for network cards", "as it has to be", ("device", PANIC, no(DEVICE))),
+    ("another reason than that", "WRONG", ("device", PANIC, no(UNUSED))),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]

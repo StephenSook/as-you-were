@@ -4,6 +4,7 @@ pub mod devices;
 pub mod disks;
 pub mod host;
 pub mod iommu;
+pub mod needed;
 pub mod order;
 pub mod processor;
 pub mod still;

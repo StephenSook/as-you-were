@@ -19,12 +19,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <linux/vhost.h>
 
 #include "plant.h"
 
@@ -122,6 +124,30 @@ static int opens(const char *path, int how)
 	if (file >= 0)
 		close(file);
 	return file >= 0;
+}
+
+/* Every device that the programs of machines open by its name, and the one for network cards is asked to do something. */
+static void devices(void)
+{
+	FILE *list = fopen("/look.devices", "r");
+	char line[160], name[64], path[80];
+	int opened = 0;
+
+	while (list && fgets(line, sizeof(line), list)) {
+		int file;
+
+		if (*line == '#' || sscanf(line, "%63s", name) != 1)
+			continue;
+		snprintf(path, sizeof(path), "/dev/%s", name);
+		file = open(path, O_RDWR | O_CLOEXEC);
+		if (file < 0 || (!strcmp(name, "vhost-net") && ioctl(file, VHOST_SET_OWNER)))
+			printf("look: FAILED %s: %s\n", path, strerror(errno));
+		else
+			opened++;
+		if (file >= 0)
+			close(file);
+	}
+	printf("look: %d devices of machines work\n", opened);
 }
 
 static int reaches(int server, const struct sockaddr_un *name)
@@ -256,6 +282,7 @@ int main(void)
 		return 1;
 	}
 	room();
+	devices();
 
 	lists = (const volatile word *)head + WORDS;
 	marks = lists + WORDS * PLANT_LISTS;

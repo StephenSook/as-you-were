@@ -4,6 +4,7 @@
 
 mod sys;
 
+use std::cell::Cell;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
@@ -11,7 +12,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use raise_first::order::Order;
-use raise_first::{devices, disks, host, processor, still, watchdogs};
+use raise_first::{devices, disks, host, needed, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -71,9 +72,8 @@ fn main() {
         Ok(())
     };
     wake.reasons.extend([begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
-    // The module writes into kept memory, so it loads only when every processor has stopped and nothing else is wrong.
     if wake.reasons.is_empty() {
-        match same_module() {
+        match machine_devices() {
             Ok(found) => wake.found = Some(found),
             Err(reason) => wake.reasons.push(reason),
         }
@@ -188,6 +188,17 @@ fn same_processor(wake: &mut Wake) -> Result<(), String> {
             wake.differences[0]
         )),
     }
+}
+
+/// Gets every device that machines need, virtax's own last: its module writes into kept memory, so it loads only when
+/// every processor has stopped and nothing else is wrong.
+fn machine_devices() -> Result<host::Found, String> {
+    let found = Cell::new(None);
+    needed::provide(Path::new("/dev"), |module| match module {
+        host::NAME => same_module().map(|there| found.set(Some(there))),
+        _ => load(module, ""),
+    })?;
+    found.take().ok_or("virtax's module was there before it was loaded".into())
 }
 
 /// Loads virtax's module as the dead Linux had it, which takes over the kept memory. Before that it copies what the
