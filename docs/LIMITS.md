@@ -8,3 +8,4 @@ In work. What this does not do, and what it costs.
 - The second Linux has to be the same build of the kernel as the first.
 - A machine is not protected on a server whose processors run the interrupt controllers of the machines themselves (`avic=1` of kvm_amd, `enable_apicv=1` of kvm_intel). virtax's installer switches that on. `raise/install/apic.sh check` says so with the reason, `apic.sh off` switches it off from the next load of KVM on, and virtax's installer then warns at each of its runs that it stayed off.
 - Zeros written over a page of a shared layer take a page of memory; without a kept region they take none.
+- A Linux that starts after a crash does not use a region that has machines' pages in it for new machines. `keep_anew=1` of the module lays it out anew, and those machines are gone then.
