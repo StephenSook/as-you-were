@@ -1,6 +1,7 @@
 //! What goes on with the machines of a server whose Linux crashed. The first program of the second Linux (raise/first)
 //! runs it once nobody can write into their memory any more, and starts the server's own system beside the machines
-//! when it ends well. As `/mount` it only mounts that system, for a server on which no machine goes on.
+//! when it ends well. On a server without a machine it brings back the network alone, for the connections that go through
+//! it. As `/mount` it only mounts that system, for a server on which no machine goes on.
 
 mod drive;
 mod files;
@@ -34,6 +35,9 @@ const NET_LOG: &str = "/run/raise/net.txt";
 const NETWORK: &str = "the network is there";
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
+/// The first program's word for what this server is kept for, and the one for a server that has no worker.
+const KEEPS: &str = "RAISE_KEEPS";
+const CONNECTIONS: &str = "connections";
 /// How long one machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -84,12 +88,15 @@ fn image(folder: &Path) -> Result<(), String> {
 }
 
 fn next() -> Result<(), String> {
+    if std::env::var(KEEPS).is_ok_and(|keeps| keeps == CONNECTIONS) {
+        return without_machines(&Steps::since_start(Path::new(steps::FILE))?);
+    }
     let order = Order::read(&read("/proc/cmdline")?)?;
     let room = Path::new(host::ROOM);
     let steps = Steps::begin(room, order.number, Path::new(steps::FILE))?;
     let kept = machines::kept(Path::new(MACHINES))?;
     if kept.is_empty() {
-        return Err("no machine was kept".into());
+        return without_machines(&steps);
     }
     let boot = read("/proc/sys/kernel/random/boot_id")?;
     let files = Files { folder: files::FOLDER.into(), from: order.boot.clone(), boot };
@@ -107,6 +114,28 @@ fn next() -> Result<(), String> {
         steps.done(why);
     }
     done
+}
+
+/// An ingress node, a control server, or a worker on which no machine ran. The callers' connections that go through it
+/// need its network, and its own system does the rest.
+fn without_machines(steps: &Steps) -> Result<(), String> {
+    let list = Path::new(NET_FILE).exists();
+    steps.done(nothing_kept(list));
+    let network = list.then(network);
+    go_over(steps)?;
+    if let Some(network) = network {
+        // Without its network the server's own system makes a new one, as after any start.
+        steps.done(network.and_then(wait).as_ref().map_or_else(|why| &**why, |()| NETWORK));
+    }
+    Ok(())
+}
+
+fn nothing_kept(list: bool) -> &'static str {
+    if list {
+        "no machine was kept: the network comes back, then the server's own system starts"
+    } else {
+        "no machine was kept and there is no list of the network: the server's own system starts"
+    }
 }
 
 /// From here on everything has the name that it had in the dead Linux, for this program and for what it starts.
@@ -245,6 +274,12 @@ mod tests {
     async fn the_storage_server_waits_for_the_network_only_when_its_pool_is_behind_it() {
         assert_eq!(order(true).await, ["network", "storage", "machines"]);
         assert_eq!(order(false).await, ["storage", "network", "machines"]);
+    }
+
+    #[test]
+    fn a_server_without_a_machine_says_what_it_does() {
+        assert!(nothing_kept(true).contains("the network comes back"));
+        assert!(nothing_kept(false).contains("there is no list of the network"));
     }
 
     #[test]
