@@ -130,6 +130,7 @@ pub struct Maker {
     guest: vm_memory::GuestMemoryMmap,
     root: Arc<Mutex<pci::Root>>,
     cpus: u8,
+    gate: Option<Arc<crate::hold::Gate>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -400,6 +401,10 @@ impl Maker {
                 net.name
             )
         })?;
+        let device = match &self.gate {
+            Some(gate) => device.held(net.name.as_str(), gate.clone()),
+            None => device,
+        };
         Ok((
             Label {
                 kind: saved::Kind::Net,
@@ -696,7 +701,12 @@ fn processors(
 }
 
 impl Built {
-    fn make(setup: Setup<'_>, shape: Shape, defer: bool) -> anyhow::Result<Self> {
+    fn make(
+        setup: Setup<'_>,
+        shape: Shape,
+        defer: bool,
+        gate: Option<Arc<crate::hold::Gate>>,
+    ) -> anyhow::Result<Self> {
         let Setup {
             machine,
             fittings,
@@ -764,6 +774,7 @@ impl Built {
             guest: guest.clone(),
             root: root.clone(),
             cpus: queues,
+            gate,
         });
         let add = |label: Label, device: Box<dyn Backend>| -> anyhow::Result<()> {
             maker.add(label, device).map(drop)
@@ -1172,22 +1183,35 @@ impl Prepared {
 
 impl Vm {
     pub fn start(setup: Setup<'_>, beginning: Beginning<'_>) -> anyhow::Result<Self> {
-        Self::start_as(setup, beginning, Wanted::Run)
+        Self::start_as(setup, beginning, Wanted::Run, None)
     }
 
     pub fn start_paused(setup: Setup<'_>, beginning: Beginning<'_>) -> anyhow::Result<Self> {
-        Self::start_as(setup, beginning, Wanted::Pause)
+        Self::start_as(setup, beginning, Wanted::Pause, None)
+    }
+
+    /// As [`Vm::start`] or [`Vm::start_paused`]; with a gate the machine is
+    /// strict: what its nets send waits at the gate (`crate::hold`).
+    pub fn start_gated(
+        setup: Setup<'_>,
+        beginning: Beginning<'_>,
+        paused: bool,
+        gate: Option<Arc<crate::hold::Gate>>,
+    ) -> anyhow::Result<Self> {
+        let wanted = if paused { Wanted::Pause } else { Wanted::Run };
+        Self::start_as(setup, beginning, wanted, gate)
     }
 
     fn start_as(
         setup: Setup<'_>,
         beginning: Beginning<'_>,
         wanted: Wanted,
+        gate: Option<Arc<crate::hold::Gate>>,
     ) -> anyhow::Result<Self> {
         match beginning {
             Beginning::Boot => {
                 let shape = Shape::of_machine(setup.machine)?;
-                let mut built = Built::make(setup, shape, false)?;
+                let mut built = Built::make(setup, shape, false, gate)?;
                 comeback::booted(&built.guest)?;
                 let entry = arch::boot(
                     &built.guest,
@@ -1207,7 +1231,7 @@ impl Vm {
             Beginning::Carry(state) => {
                 let shape = Shape::of_state(state)?;
                 fits(state, shape.room.cpus, setup.memory)?;
-                let mut built = Built::make(setup, shape, false)?;
+                let mut built = Built::make(setup, shape, false, gate)?;
                 comeback::carried(&built.guest)?;
                 built.set(state)?;
                 built.finish(wanted, How::Carried)
@@ -1218,11 +1242,20 @@ impl Vm {
     /// Builds a machine of `shape` with all but its state, to be restored
     /// from a state of a machine built the same.
     pub fn prepare(setup: Setup<'_>, shape: Shape) -> anyhow::Result<Prepared> {
+        Self::prepare_gated(setup, shape, None)
+    }
+
+    /// As [`Vm::prepare`]; with a gate the machine is strict.
+    pub fn prepare_gated(
+        setup: Setup<'_>,
+        shape: Shape,
+        gate: Option<Arc<crate::hold::Gate>>,
+    ) -> anyhow::Result<Prepared> {
         anyhow::ensure!(
             setup.memory.keeps_contents(),
             "a machine is restored only into memory that holds what was written into it, and plain memory starts empty"
         );
-        let mut built = Built::make(setup, shape, true)?;
+        let mut built = Built::make(setup, shape, true, gate)?;
         built.steps.log("prepared");
         built.steps = Steps::new();
         Ok(Prepared(built))

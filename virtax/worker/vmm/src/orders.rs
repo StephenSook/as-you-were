@@ -58,6 +58,9 @@ struct Shared {
     out: mpsc::UnboundedSender<Vec<u8>>,
     runs: std::sync::atomic::AtomicU64,
     telemetry: Option<virtax_program::telemetry::VmmSink>,
+    /// The gate of the machine this vmm is given next or has, when that
+    /// machine is strict (`crate::hold`): closed before the machine is given.
+    gate: Mutex<Option<Arc<crate::hold::Gate>>>,
 }
 
 #[derive(Clone)]
@@ -569,6 +572,7 @@ impl Orders {
                 out,
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
+                gate: Mutex::default(),
             }),
             console,
             stopping,
@@ -702,9 +706,9 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let start = if paused { Vm::start_paused } else { Vm::start };
+        let gate = lock(&self.gate).clone();
         let vm = match state {
-            None => start(setup, Beginning::Boot)?,
+            None => Vm::start_gated(setup, Beginning::Boot, paused, gate)?,
             Some(saved) => {
                 let decoding = std::time::Instant::now();
                 let state = crate::saved::decode(&saved.0)
@@ -715,7 +719,7 @@ impl Shared {
                     bytes = saved.0.len(),
                     "the machine's state is read"
                 );
-                start(setup, Beginning::Carry(&state))?
+                Vm::start_gated(setup, Beginning::Carry(&state), paused, gate)?
             }
         };
         self.install(held, vm, ended);
@@ -751,7 +755,7 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let prepared = Vm::prepare(setup, shape)?;
+        let prepared = Vm::prepare_gated(setup, shape, lock(&self.gate).clone())?;
         held.prepared = Some((prepared, ended));
         Ok(())
     }
@@ -1904,6 +1908,8 @@ fn no_such_device(name: &str) -> Status {
         },
     )
 }
+
+mod gate;
 
 #[cfg(test)]
 mod tests;

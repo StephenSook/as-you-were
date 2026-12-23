@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package virtax.vmm.gate;
+
+// The gate of a strict machine: nothing the machine sends leaves this monitor
+// before it is let through here. What waits lies in the machine's own
+// transmit rings, so every save of the machine carries it.
+service Gate {
+  // Before the monitor is given a machine: the machine it gets is strict, and
+  // its gate is closed from its first instruction on.
+  rpc Close(CloseRequest) returns (Standing);
+  // Lets waiting frames leave, up to a place for each transmit queue named,
+  // and never a frame that came to wait after this was asked.
+  rpc Open(OpenRequest) returns (Standing);
+  rpc Look(LookRequest) returns (Standing);
+}
+
+message CloseRequest {
+  // The number under which this monitor owns the machine.
+  uint64 owner = 1;
+}
+
+message OpenRequest {
+  // The caller's owner number: another one than the gate's opens nothing.
+  uint64 owner = 1;
+  repeated Upto upto = 2;
+}
+
+message Upto {
+  string net = 1;
+  // The transmit queue, counted from 0 among the net's transmit queues.
+  uint32 queue = 2;
+  // Frames below this place may leave.
+  uint64 place = 3;
+}
+
+message LookRequest {}
+
+message Standing {
+  uint64 owner = 1;
+  repeated Lane lanes = 2;
+}
+
+// One transmit queue. A place counts the frames of this queue since the
+// machine was made and never goes back.
+message Lane {
+  string net = 1;
+  uint32 queue = 2;
+  // The place of the next frame to leave.
+  uint64 next = 3;
+  // The place up to which frames wait, as the monitor last saw the ring.
+  uint64 waiting_to = 4;
+  // Frames below this place may leave.
+  uint64 open_to = 5;
+  // Frames the tap did not take: gone, as on a wire.
+  uint64 lost = 6;
+}

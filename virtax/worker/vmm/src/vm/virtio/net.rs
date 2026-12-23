@@ -9,12 +9,14 @@ use vhost::{VhostBackend, VhostUserMemoryRegionInfo, VringConfigData};
 use virtio_queue::{Queue, QueueT};
 use vm_memory::{Bytes, GuestMemoryBackend, GuestMemoryMmap, GuestMemoryRegion};
 
+use super::held::{self, Held};
 use super::ring::{self, Stop};
 use super::tap::{self, Queues};
 use super::{
     Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
     VERSION_1,
 };
+use crate::hold::{Gate, ToTap};
 
 const QUEUE_SIZE: u16 = 256;
 const CSUM: u64 = 1 << 0;
@@ -48,6 +50,8 @@ struct Control {
 struct Pair {
     first: usize,
     vhost: Device,
+    /// The transmit queue, when the monitor serves it itself: a strict machine's.
+    held: Option<Held>,
 }
 
 type Device = Vhost<Arc<GuestMemoryMmap>>;
@@ -60,6 +64,9 @@ pub struct Net {
     pairs: Vec<Pair>,
     idle: Vec<Device>,
     control: Option<Control>,
+    /// The gate of a strict machine, and this net's name there. With it no
+    /// transmit queue goes to vhost: see `crate::hold`.
+    gate: Option<(String, Arc<Gate>)>,
 }
 
 impl Net {
@@ -72,7 +79,16 @@ impl Net {
             pairs: Vec::new(),
             idle: Vec::new(),
             control: None,
+            gate: None,
         })
+    }
+
+    /// The net of a strict machine: what it sends waits in its own transmit
+    /// rings until `gate` lets it leave.
+    #[must_use]
+    pub fn held(mut self, name: &str, gate: Arc<Gate>) -> Self {
+        self.gate = Some((name.to_owned(), gate));
+        self
     }
 
     fn pairs(&self) -> u16 {
@@ -84,7 +100,7 @@ impl Net {
         memory: &Arc<GuestMemoryMmap>,
         features: u64,
         pair: usize,
-        rings: [Active; 2],
+        rings: &[Active; 2],
     ) -> anyhow::Result<Device> {
         let vhost = match self.idle.pop() {
             Some(vhost) => vhost,
@@ -107,6 +123,9 @@ impl Net {
             .collect();
         vhost.set_mem_table(&regions)?;
         for (index, active) in rings.iter().enumerate() {
+            if index == 1 && self.gate.is_some() {
+                continue;
+            }
             let queue = &active.queue;
             vhost.set_vring_num(index, queue.size())?;
             vhost.set_vring_addr(
@@ -217,9 +236,22 @@ impl Backend for Net {
             let (Some(Some(receive)), Some(Some(transmit))) = (queues.next(), queues.next()) else {
                 continue;
             };
+            let rings = [receive, transmit];
+            let vhost = self.start_pair(&memory, features, pair, &rings)?;
+            let [_, transmit] = rings;
+            let held = match &self.gate {
+                Some((name, gate)) => Some(held::start(
+                    memory.clone(),
+                    transmit,
+                    gate.lane(name, u16::try_from(pair)?)?,
+                    Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
+                )?),
+                None => None,
+            };
             started.push(Pair {
                 first: pair * 2,
-                vhost: self.start_pair(&memory, features, pair, [receive, transmit])?,
+                vhost,
+                held,
             });
         }
         self.pairs = started;
@@ -240,8 +272,12 @@ impl Backend for Net {
 
     fn quiesce(&mut self) -> anyhow::Result<Positions> {
         let mut positions = vec![None; usize::from(self.queues())];
-        for pair in std::mem::take(&mut self.pairs) {
+        for mut pair in std::mem::take(&mut self.pairs) {
+            let held = pair.held.take();
             let stopped = (0..2).try_for_each(|index| -> anyhow::Result<()> {
+                if index == 1 && held.is_some() {
+                    return Ok(());
+                }
                 pair.vhost.set_backend(index, None)?;
                 let next = u16::try_from(pair.vhost.get_vring_base(index)?)?;
                 if let Some(position) = positions.get_mut(pair.first + index) {
@@ -251,6 +287,16 @@ impl Backend for Net {
             });
             self.idle.push(pair.vhost);
             stopped?;
+            if let Some(held) = held {
+                held.stop.set();
+                let queue = held
+                    .thread
+                    .join()
+                    .map_err(|_| anyhow::anyhow!("the net's held transmit thread panicked"))?;
+                if let Some(position) = positions.get_mut(pair.first + 1) {
+                    *position = Some(Position::of(&queue));
+                }
+            }
         }
         if let Some(control) = self.control.take() {
             control.stop.set();
@@ -266,13 +312,17 @@ impl Backend for Net {
     }
 
     fn reset(&mut self) -> Ending {
+        let mut ending = Ending::default();
         for pair in std::mem::take(&mut self.pairs) {
             for index in 0..2 {
                 let _ = pair.vhost.set_backend(index, None);
             }
             self.idle.push(pair.vhost);
+            if let Some(held) = pair.held {
+                held.stop.set();
+                ending.join(held.thread);
+            }
         }
-        let mut ending = Ending::default();
         if let Some(control) = self.control.take() {
             control.stop.set();
             ending.join(control.thread);

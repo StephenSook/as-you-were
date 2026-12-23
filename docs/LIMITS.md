@@ -4,3 +4,6 @@ In work. What this does not do, and what it costs.
 
 - The test servers are virtual computers. KVM shows them no AVIC, so what a machine does with AVIC on is not tried by any round on them, only on a real server.
 - The test servers have no shadow stacks, neither for programs nor in the kernel line. A real server may have them.
+- A strict machine's frames leave through its monitor and not through the kernel's vhost: each frame is copied once more and costs one system call. What that costs in frames a second is not measured yet.
+- The gate of a strict machine has no receiver outside the server yet. A frame's owner number and place end at the tap: one copy, no receiver (`docs/HOLD.md`).
+- Nothing opens the gate by itself yet, and no save is tied to it: it is opened by an order that names a place.
