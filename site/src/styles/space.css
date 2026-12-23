@@ -55,8 +55,13 @@
   background: color-mix(in oklab, var(--server), var(--line) calc(var(--night) * 60%));
 }
 
-.tipped .stage > :is(.name, h1, .act, .label, .sample-flag) {
+.tipped .stage > :is(.name, h1, .act, .label) {
   opacity: var(--flat);
+}
+
+/* The button that has faded cannot be pressed by a click on the road. */
+.away .act {
+  pointer-events: none;
 }
 
 .space .ground {
@@ -85,31 +90,41 @@
 .space .world::after {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: 24%;
-  background: linear-gradient(var(--ink) 18%, transparent);
+  inset: var(--band) 0 auto;
+  height: 20%;
+  background: linear-gradient(var(--ink) 14%, transparent);
   opacity: var(--away);
   pointer-events: none;
 }
 
-/* The band stays in sight when the first screen has tipped away. */
+/* The band does not tip with the page. From the first moment of the tilt a second one, of the same size, takes its place. */
 .space[data-sample] .world::before {
   content: 'Sample data. Not a run.';
   position: absolute;
   z-index: 2;
   inset: 0 0 auto;
-  padding: 3px 0 7px;
+  padding: 2px var(--s-16) 6px;
   background: var(--amber);
   color: var(--ink);
-  font: 900 28px/1 var(--type-display);
+  font: 900 clamp(32px, 5vw, 60px) / 1 var(--type-display);
   font-stretch: 78%;
   text-align: center;
-  opacity: calc(1 - var(--flat));
   visibility: hidden;
 }
 
 .tipped[data-sample] .world::before {
   visibility: visible;
+}
+
+.tipped .sample-flag {
+  visibility: hidden;
+}
+
+@media (max-width: 640px) {
+  .space[data-sample] .world::before {
+    font-size: min(32px, 8.2vw);
+    line-height: 32px;
+  }
 }
 
 .marks > * {

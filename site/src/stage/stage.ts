@@ -75,6 +75,7 @@ export function mount(stage: HTMLElement, run: Run): () => void {
       count: show,
       done: () => {
         stage.dataset.played = ''
+        stage.dispatchEvent(new Event('played'))
       },
     })
   })

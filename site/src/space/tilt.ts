@@ -5,6 +5,8 @@ import type { Run } from '../data/run.ts'
 import { lay, type Way } from './way.ts'
 
 const REST_MS = 110
+const HINT_AFTER_MS = 900
+const HINT_MS = 1300
 // The part of the first screen of scroll that tips the page.
 const FROM = 0.03
 const TO = 0.52
@@ -12,6 +14,8 @@ const TO = 0.52
 const SPEED = 1.5
 
 const clamp = (n: number): number => Math.min(1, Math.max(0, n))
+// The build writes 110ms as .11s.
+const inMs = (time: string): number => parseFloat(time) * (/\dms/.test(time) ? 1 : 1000)
 const smooth = (n: number): number => n * n * (3 - 2 * n)
 
 export function space(run: Run): void {
@@ -46,6 +50,8 @@ export function space(run: Run): void {
   let look = 0
   let last = 0
   let frame = 0
+  // The start of the hint, and 0 when there is none.
+  let hint = 0
 
   const from = (): number => FROM * screen
   const to = (): number => TO * screen
@@ -65,7 +71,7 @@ export function space(run: Run): void {
     screen = innerHeight
     line = room.offsetTop
     tilt = parseFloat(css.getPropertyValue('--tilt'))
-    lag = parseFloat(css.getPropertyValue('--time-lag'))
+    lag = inMs(css.getPropertyValue('--time-lag'))
     back = parseFloat(css.getPropertyValue('--back'))
     const unit = parseFloat(css.getPropertyValue('--u'))
     // The road is as wide as the beam and a shoulder on each side. A phone gives it the whole width.
@@ -88,6 +94,7 @@ export function space(run: Run): void {
     const s = smooth(p)
     const move = `translateZ(${(-back * s).toFixed(2)}px) rotateX(${(tilt * s).toFixed(3)}deg) translateY(${(-gone(at)).toFixed(2)}px)`
     root.classList.toggle('tipped', p > 0)
+    root.classList.toggle('away', p > 0.3)
     sheet.style.transform = p > 0 ? move : ''
     marks.style.transform = move
     ground.style.transform = p > 0 ? `${move} scaleX(${(1 - (1 - narrow) * s).toFixed(4)})` : ''
@@ -106,16 +113,21 @@ export function space(run: Run): void {
   }
 
   function tick(now: number): void {
-    const dt = Math.min(64, now - last)
+    // The clock of a frame can lie a little before the moment that asked for it.
+    const dt = Math.min(64, Math.max(0, now - last))
     last = now
-    const goal = window.scrollY
+    // After the run the page lifts once, a little, to show that there is a road under it.
+    const since = hint ? (now - hint) / HINT_MS : 1
+    if (since >= 1) hint = 0
+    const lift = since > 0 && since < 1 ? (from() + 0.17 * (to() - from())) * Math.sin(Math.PI * since) ** 2 : 0
+    const goal = Math.max(window.scrollY, lift)
     const step = 1 - Math.exp(-dt / lag)
     at += (goal - at) * step
     if (Math.abs(goal - at) < 0.3) at = goal
     yaw += (look - yaw) * (1 - Math.exp(-dt / 220))
     if (Math.abs(look - yaw) < 0.004) yaw = look
     draw()
-    frame = at !== goal || yaw !== look ? requestAnimationFrame(tick) : 0
+    frame = hint || at !== goal || yaw !== look ? requestAnimationFrame(tick) : 0
   }
   function wake(): void {
     if (frame) return
@@ -160,6 +172,7 @@ export function space(run: Run): void {
     const y = window.scrollY
     if (y !== before) down = y > before
     before = y
+    hint = 0
     wake()
     wait()
   }, { passive: true })
@@ -197,6 +210,11 @@ export function space(run: Run): void {
       look = yaw
     })
   }
+
+  stage.addEventListener('played', () => {
+    hint = performance.now() + HINT_AFTER_MS
+    wake()
+  })
 
   world.append(rail)
   measure()
