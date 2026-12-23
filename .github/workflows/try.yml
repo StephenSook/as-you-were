@@ -52,7 +52,8 @@ jobs:
           code=0
           received() { cat "/sys/class/net/$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p;q')/statistics/rx_bytes"; }
           before=$(received)
-          ./try --yes || code=$?
+          set -o pipefail
+          ./try --yes 2>&1 | python3 tests/qemu/record.py try.cast || code=$?
           echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
           case $code in
             0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.' ;;
@@ -71,6 +72,8 @@ jobs:
         if: always()
         with:
           name: try
-          path: ~/.local/state/as-you-were/try-*
+          path: |
+            ~/.local/state/as-you-were/try-*
+            try.cast
           if-no-files-found: warn
           retention-days: 14

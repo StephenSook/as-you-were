@@ -291,6 +291,9 @@ class Workflow(unittest.TestCase):
         for code in (0, 1, 2, 3, 130):
             (folder / "try").write_text(f"#!/bin/sh\nexit {code}\n")
             (folder / "try").chmod(0o755)
+            (folder / "tests/qemu").mkdir(parents=True, exist_ok=True)
+            shutil.copy(HERE / "record.py", folder / "tests/qemu")
+            (folder / "try.cast").unlink(missing_ok=True)
             run = subprocess.run(["bash", "-e", "-c", self.step("./try --yes")], cwd=folder, capture_output=True, text=True,
                                  env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary")})
             self.assertEqual(run.returncode, code, run.stdout + run.stderr)
@@ -497,6 +500,15 @@ print("ended with", code, stopped)
         for part in ("tree ", "virtax         vx 0.1.18", "Linux 7.0", "CONTROL as it was said", "  caller.jsonl", f"./try check {self.folder / 'round'}"):
             self.assertIn(part, text)
         self.assertEqual(subprocess.run([TRY, "check", self.folder / "round"], capture_output=True).returncode, 0)
+
+    def test_a_recording_has_all_that_was_said(self):
+        cast = self.folder / "try.cast"
+        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 0.3; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
+                             capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stdout), (3, "one\ntwo\n"), run.stderr)
+        head, first, second = map(json.loads, cast.read_text().splitlines())
+        self.assertEqual((head["version"], first[1:], second[1:]), (2, ["o", "one\r\n"], ["o", "two\r\n"]))
+        self.assertGreater(second[0] - first[0], 0.2)
 
 
 class Forget(unittest.TestCase):
