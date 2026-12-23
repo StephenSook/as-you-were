@@ -51,6 +51,8 @@ crate::ordered!(Machines => "machines_taken"; feeds itself);
 /// numbered beside it in the order it was made.
 impl Feeds for Machines {
     fn feed(derived: &mut Derived, before: Option<&Self::Row>, after: Option<&Self::Row>) {
+        derived.strict_machines -= usize::from(before.is_some_and(|m| m.recovery.is_some()));
+        derived.strict_machines += usize::from(after.is_some_and(|m| m.recovery.is_some()));
         derived.given.moved(
             before.into_iter().flat_map(given),
             after.into_iter().flat_map(given),

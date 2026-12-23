@@ -63,6 +63,8 @@ enum Placement {
 enum Health {
   HEALTH_ALIVE = 0;
   HEALTH_DEAD = 1;
+  // A stopped processor whose registered memory still counts.
+  HEALTH_CRASHED = 2;
 }
 
 message Member {
@@ -216,6 +218,9 @@ message Change {
     HasSaid has_said = 121;
     Pin pin = 122;
     PinnedSaid pinned_said = 123;
+    ReserveRescue reserve_rescue = 124;
+    TakeOverMachine take_over_machine = 125;
+    FinishRescue finish_rescue = 126;
   }
 }
 
@@ -267,6 +272,48 @@ message Placed {
   // From rules 8: what the machine needs of a worker, fixed when it was
   // made; x86-64 when absent, as for every machine made before rules 8.
   optional virtax.machine.Needs needs = 21;
+  // Absent for ordinary machines, including all older snapshots.
+  Recovery recovery = 22;
+}
+
+message ReserveRescue {
+  string machine = 1;
+  string operation = 2;
+  string from = 3;
+  string to = 4;
+  uint64 expected_epoch = 5;
+  uint64 previous_boot = 6;
+  uint64 boot = 7;
+}
+
+message TakeOverMachine {
+  string machine = 1;
+  string operation = 2;
+  uint64 epoch = 3;
+  uint64 boot = 4;
+  uint64 save = 5;
+  // Receiver floor after draining outstanding writes.
+  uint64 fenced = 6;
+  repeated Switch.Volume volumes = 7;
+}
+
+message FinishRescue {
+  string machine = 1;
+  string operation = 2;
+  uint64 epoch = 3;
+  uint64 boot = 4;
+  // Floor checked at disk open.
+  uint64 opened = 5;
+}
+
+message Recovery {
+  uint64 epoch = 1;
+  uint64 save = 2;
+  uint64 boot = 3;
+  ReserveRescue reservation = 4;
+  // Match exact retries without exposing disk records in machine replies.
+  optional bytes takeover_digest = 5;
+  bool restore_required = 6;
 }
 
 // The last move or hibernation of a machine that was called off, why and

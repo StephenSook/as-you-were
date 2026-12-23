@@ -296,7 +296,8 @@ fn differences_at_d6666079(before: &State, after: &State) -> Vec<event::What> {
                         node: name.to_string(),
                         to: match member.health() {
                             virtax_cluster::proto::Health::Alive => node_health::To::Alive,
-                            virtax_cluster::proto::Health::Dead => node_health::To::Dead,
+                            virtax_cluster::proto::Health::Dead
+                            | virtax_cluster::proto::Health::Crashed => node_health::To::Dead,
                         } as i32,
                     }));
                 }

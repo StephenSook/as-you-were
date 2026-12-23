@@ -755,7 +755,11 @@ fn changed_disk<T>(
 mod measure_tests;
 
 fn applied(state: &mut State, change: Change) -> Applied {
+    rescue::competing(state, &change)?;
     match change {
+        Change::ReserveRescue(c) => rescue::reserve(state, c),
+        Change::TakeOverMachine(c) => rescue::take_over(state, c),
+        Change::FinishRescue(c) => rescue::finish(state, c),
         Change::HoldAddresses(hold) => hold_addresses(state, hold),
         Change::Built(built) => self::built(state, built),
         Change::RaiseRules(raise) => raise_rules(state, &raise),
@@ -1303,6 +1307,7 @@ fn health(state: &mut State, change: proto::FoundHealth) -> Applied {
     let health = match change.found() {
         proto::Found::Alive => proto::Health::Alive,
         proto::Found::Dead => proto::Health::Dead,
+        proto::Found::Crashed => proto::Health::Crashed,
     };
     in_place(state, &change.node, |member| member.set_health(health));
     Ok(Answer::of(member_at(state, &change.node)?))
@@ -3223,11 +3228,21 @@ fn create_machine(state: &mut State, change: proto::CreateMachine) -> Applied {
             .map(|kind| model::Device { kind: Some(kind) })
             .collect(),
     };
+    let requested = rescue::strict(&by);
     let by = match &start.from {
         Some(point) => inherited(by, &point.labels, &point.tags),
         None => by,
     };
+    if rescue::strict(&by) != requested {
+        return Err(malformed(
+            "set recovery=strict explicitly when restoring a strict point",
+        ));
+    }
     let mut machine = proto::Placed {
+        recovery: requested.then(|| proto::Recovery {
+            epoch: 1,
+            ..Default::default()
+        }),
         id: change.id,
         shape: Some(shape),
         inside: start.inside,
@@ -4496,7 +4511,10 @@ fn reported(state: &mut State, reported: proto::Reported) -> Applied {
         Some(Reported::GivenBack(report)) => pool::given_back(state, &report),
         Some(Reported::Local(local)) => pool::local(state, &by, &local),
         Some(Reported::Dropped(report)) => dropped(state, &report),
-        Some(Reported::Transition(transition)) => transitioned(state, transition),
+        Some(Reported::Transition(transition)) => {
+            rescue::initial_boot(state, &transition, at.0)?;
+            transitioned(state, transition)
+        }
         Some(Reported::Granted(granted)) => {
             let (Some(segment), Some(layer)) = (granted.granted, granted.to) else {
                 return Err(malformed("the segment and the layer it is granted to"));
@@ -5361,6 +5379,7 @@ mod room;
 /// The size of the pieces the cluster hands a pool volume out in, one to a worker at a time.
 pub use room::PIECE as POOL_PIECE;
 pub use room::no_piece;
+pub(crate) mod rescue;
 #[cfg(test)]
 mod room_tests;
 mod switch;

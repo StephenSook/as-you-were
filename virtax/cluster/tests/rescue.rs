@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: Apache-2.0
+#![allow(deprecated, reason = "compare and reload whole snapshots")]
+use virtax_cluster::apply::{Outcome, apply_to};
+use virtax_cluster::proto::{self as p, change::Change, reported::Reported};
+use virtax_cluster::state::{Machines, Members, State, Volumes};
+use virtax_machine::proto::{self as m, Phase};
+
+fn apply(state: &mut State, change: Change) -> Outcome {
+    apply_to(
+        state,
+        p::Change {
+            change: Some(change),
+        },
+    )
+}
+
+fn done(state: &mut State, change: Change) {
+    if let Outcome::Refused(r) = apply(state, change) {
+        panic!("{}", r.reason);
+    }
+}
+
+fn refused(state: &mut State, change: Change) {
+    let before = state.clone();
+    assert!(matches!(apply(state, change), Outcome::Refused(_)));
+    assert!(*state == before, "refusal changed state");
+}
+
+fn placed(state: &State) -> &p::Placed {
+    state
+        .table::<Machines>()
+        .get(&"vm".into())
+        .expect("fixture")
+}
+
+fn report(by: &str, incarnation: u64, sequence: u64, what: Reported) -> Change {
+    Change::Reported(p::Reported {
+        by: by.into(),
+        incarnation,
+        sequence,
+        reported: Some(what),
+        ..Default::default()
+    })
+}
+
+fn transition(by: &str, boot: u64, seq: u64, to: Phase) -> Change {
+    report(
+        by,
+        boot,
+        seq,
+        Reported::Transition(p::Transition {
+            machine: "vm".into(),
+            on: by.into(),
+            to: to as i32,
+        }),
+    )
+}
+
+fn segment(at: u64) -> p::Segment {
+    p::Segment {
+        on: "pool".into(),
+        at,
+        ..Default::default()
+    }
+}
+
+fn described(value: &str) -> m::Described {
+    m::Described {
+        labels: Some(m::Labels {
+            labels: [("recovery".into(), value.into())].into(),
+        }),
+        ..Default::default()
+    }
+}
+
+fn running(strict: bool) -> State {
+    let rules = virtax_cluster::APPLIES.to;
+    let mut state = State::decode(&prost::Message::encode_to_vec(&p::State {
+        rules,
+        ..Default::default()
+    }))
+    .expect("current rules");
+    for worker in ["home", "peer"] {
+        done(
+            &mut state,
+            Change::Join(p::JoinNode {
+                name: worker.into(),
+                at: worker.into(),
+                kind: p::NodeKind::Worker as i32,
+                applies: Some(virtax_cluster::APPLIES),
+                has: Some(virtax_cluster::host_has()),
+            }),
+        );
+    }
+    for disk in ["boot", "data"] {
+        done(
+            &mut state,
+            Change::CreateDisk(p::CreateDisk {
+                id: disk.into(),
+                size: 1 << 30,
+                live: format!("{disk}-live"),
+                base: format!("{disk}-base"),
+                ..Default::default()
+            }),
+        );
+        done(
+            &mut state,
+            report(
+                "",
+                0,
+                0,
+                Reported::Ready(p::ReadyDisk {
+                    disk: disk.into(),
+                    ..Default::default()
+                }),
+            ),
+        );
+    }
+    done(
+        &mut state,
+        Change::CreateMachine(p::CreateMachine {
+            id: "vm".into(),
+            on: "home".into(),
+            described: strict.then(|| described("strict")),
+            start: Some(m::Start {
+                from: Some(m::start::From::Efi(m::FromEfi {
+                    disk: "boot".into(),
+                    size: Some(m::Size {
+                        cpus: 1,
+                        memory: 1 << 30,
+                        most: None,
+                    }),
+                    ..Default::default()
+                })),
+            }),
+            devices: vec![p::NewDevice {
+                kind: Some(p::new_device::Kind::Block(m::BlockDevice {
+                    name: "extra".into(),
+                    disk: "data".into(),
+                    ..Default::default()
+                })),
+            }],
+            ..Default::default()
+        }),
+    );
+    done(&mut state, transition("home", 11, 1, Phase::Running));
+    for (seq, disk) in [(2, "boot"), (3, "data")] {
+        done(
+            &mut state,
+            report(
+                "home",
+                11,
+                seq,
+                Reported::Granted(p::reported::Granted {
+                    by: "home".into(),
+                    granted: Some(segment(seq)),
+                    to: Some(p::StoredLayerName {
+                        name: Some(p::stored_layer_name::Name::Disk(format!("{disk}-live"))),
+                    }),
+                    ..Default::default()
+                }),
+            ),
+        );
+    }
+    announce(&mut state, "peer", 22);
+    let loaded = State::decode(&state.encode()).expect("reload fixture");
+    assert!(
+        loaded == state,
+        "fixture round trip: {:?}",
+        state.differing_tables(&loaded)
+    );
+    state
+}
+
+fn announce(state: &mut State, node: &str, boot: u64) {
+    done(
+        state,
+        report(
+            node,
+            boot,
+            1,
+            Reported::Local(p::reported::Local::default()),
+        ),
+    );
+}
+
+#[tokio::test]
+async fn strict_needs_a_node_key_before_proposal() {
+    use virtax_cluster::{Cluster, Learner, Node, NodeAddress, NodeName, NotProposed, Worker};
+    let node = Node::Learner(Learner::Worker(Worker {
+        name: NodeName::from("home".to_owned()),
+        at: NodeAddress::from("home".to_owned()),
+    }));
+    let cluster =
+        Cluster::new(node, toml::from_str("controls=[]").expect("configuration")).expect("cluster");
+    for strict in [false, true] {
+        let c = Change::CreateMachine(p::CreateMachine {
+            described: strict.then(|| described("strict")),
+            ..Default::default()
+        });
+        let answer = cluster
+            .proposer()
+            .propose(p::Change { change: Some(c) })
+            .await;
+        if strict {
+            assert!(
+                matches!(answer, Err(NotProposed::Unknown(reason)) if reason.contains("node key"))
+            );
+        } else {
+            assert!(matches!(answer, Err(NotProposed::NoLeader)));
+        }
+    }
+}
+
+#[test]
+fn stale_destination_boot() {
+    let mut s = running(true);
+    let mut stale = claim("peer");
+    stale.boot -= 1;
+    refused(&mut s, Change::ReserveRescue(stale));
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    announce(&mut s, "peer", 23);
+    refused(&mut s, Change::TakeOverMachine(take()));
+}
+
+#[test]
+fn local_and_old_boot() {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("home")));
+    let mut local = take();
+    local.operation = "home".into();
+    done(&mut s, Change::TakeOverMachine(local));
+    let Change::FinishRescue(mut f) = finish() else {
+        unreachable!()
+    };
+    f.operation = "home".into();
+    f.opened = 1;
+    refused(&mut s, Change::FinishRescue(f.clone()));
+    f.opened = 2;
+    done(&mut s, Change::FinishRescue(f));
+    refused(&mut s, transition("home", 11, 4, Phase::Stopped));
+    done(&mut s, transition("home", 22, 1, Phase::Paused));
+    assert_eq!(placed(&s).phase(), Phase::Paused);
+}
+
+fn claim(to: &str) -> p::ReserveRescue {
+    p::ReserveRescue {
+        machine: "vm".into(),
+        from: "home".into(),
+        to: to.into(),
+        operation: to.into(),
+        expected_epoch: 1,
+        previous_boot: 11,
+        boot: 22,
+    }
+}
+
+fn take() -> p::TakeOverMachine {
+    p::TakeOverMachine {
+        machine: "vm".into(),
+        operation: "peer".into(),
+        epoch: 2,
+        boot: 22,
+        save: 7,
+        fenced: 2,
+        volumes: [(2, "boot"), (3, "data")]
+            .into_iter()
+            .map(|(at, disk)| p::switch::Volume {
+                volume: disk.into(),
+                live: format!("{disk}-live"),
+                end: at * 4096,
+                sequence: at,
+                held: vec![segment(at)],
+            })
+            .collect(),
+    }
+}
+
+fn finish() -> Change {
+    Change::FinishRescue(p::FinishRescue {
+        machine: "vm".into(),
+        operation: "peer".into(),
+        epoch: 2,
+        boot: 22,
+        opened: 2,
+    })
+}
+
+#[test]
+fn owner_number_does_not_wrap() {
+    for current in [u64::MAX - 1, u64::MAX] {
+        let mut s = running(true);
+        let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| {
+            m.recovery.as_mut().expect("strict").epoch = current;
+        }) else {
+            panic!("missing machine")
+        };
+        let mut c = claim("peer");
+        c.expected_epoch = current;
+        if current == u64::MAX {
+            refused(&mut s, Change::ReserveRescue(c));
+        } else {
+            done(&mut s, Change::ReserveRescue(c));
+        }
+        assert_eq!(
+            placed(&s).recovery.as_ref().expect("strict").epoch,
+            u64::MAX
+        );
+    }
+}
+
+#[test]
+fn race_both_doors() {
+    for (a, b) in [("home", "peer"), ("peer", "home")] {
+        let mut s = running(true);
+        done(&mut s, Change::ReserveRescue(claim(a)));
+        refused(&mut s, Change::ReserveRescue(claim(b)));
+        assert_eq!(placed(&s).recovery.as_ref().expect("fixture").epoch, 2);
+        refused(
+            &mut s,
+            Change::StopMachine(p::StopMachine {
+                machine: "vm".into(),
+                ..Default::default()
+            }),
+        );
+    }
+}
+
+#[test]
+fn stale_report() {
+    let mut s = running(true);
+    let mut wrong = claim("home");
+    wrong.previous_boot += 1;
+    refused(&mut s, Change::ReserveRescue(wrong));
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    refused(&mut s, transition("home", 11, 4, Phase::Stopped));
+    done(&mut s, Change::TakeOverMachine(take()));
+    refused(&mut s, transition("peer", 22, 1, Phase::Running));
+    done(&mut s, finish());
+    refused(&mut s, transition("home", 11, 5, Phase::Stopped));
+    refused(&mut s, transition("peer", 21, 6, Phase::Stopped));
+    refused(&mut s, transition("", 0, 0, Phase::Stopped));
+    done(&mut s, transition("peer", 22, 2, Phase::Paused));
+    assert_eq!(placed(&s).phase(), Phase::Paused);
+}
+
+#[test]
+fn wrong_disk() {
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    refused(&mut s, finish());
+    for flaw in 0..7 {
+        let mut t = take();
+        match flaw {
+            0 => {
+                t.volumes.pop();
+            }
+            1 => t.volumes[1] = t.volumes[0].clone(),
+            2 => t.volumes[1].live = "old".into(),
+            3 => t.volumes[1].held.clear(),
+            4 => t.volumes[0].held.push(segment(2)),
+            5 => t.volumes[0].held[0].at = 3,
+            _ => t.fenced = 1,
+        }
+        refused(&mut s, Change::TakeOverMachine(t));
+    }
+    done(&mut s, Change::TakeOverMachine(take()));
+    for d in take().volumes {
+        let v = s.table::<Volumes>().get(&d.volume).expect("fixture");
+        assert_eq!(v.open.as_deref(), Some("peer"));
+        assert_eq!(v.held.as_deref(), Some("peer"));
+        let left = v.left.as_ref().expect("fixture");
+        assert_eq!(
+            (&left.layer, left.end, left.sequence),
+            (&d.live, d.end, d.sequence)
+        );
+    }
+    let held: Vec<_> = s
+        .segments()
+        .iter()
+        .filter_map(|v| match &v.r#use {
+            Some(p::segment::Use::Held(h)) => Some(h.by.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(held, ["peer", "peer"]);
+}
+
+#[test]
+fn duplicate_after_reload() {
+    let mut s = running(true);
+    for c in [
+        Change::ReserveRescue(claim("peer")),
+        Change::TakeOverMachine(take()),
+        finish(),
+    ] {
+        let outcome = apply(&mut s, c.clone());
+        assert!(matches!(outcome, Outcome::Done(_)), "{outcome:?}");
+        let mut again = State::decode(&s.encode()).expect("fixture");
+        assert!(again == s, "round trip: {:?}", s.differing_tables(&again));
+        assert_eq!(apply(&mut again, c), outcome);
+        assert!(again == s);
+        s = again;
+    }
+    let r = placed(&s).recovery.as_ref().expect("fixture");
+    assert_eq!((r.epoch, r.save, r.restore_required), (2, 7, false));
+    let mut bad = take();
+    bad.save += 1;
+    refused(&mut s, Change::TakeOverMachine(bad));
+    let mut next = claim("home");
+    next.expected_epoch = 2;
+    next.from = "peer".into();
+    next.previous_boot = 22;
+    next.boot = 33;
+    announce(&mut s, "home", 33);
+    done(&mut s, Change::ReserveRescue(next));
+    assert_eq!(placed(&s).recovery.as_ref().expect("fixture").epoch, 3);
+    refused(&mut s, finish());
+}
+
+#[test]
+fn ordinary_commands_and_mode() {
+    let mut s = running(false);
+    assert!(placed(&s).recovery.is_none());
+    refused(&mut s, Change::ReserveRescue(claim("peer")));
+    let mut replay = State::decode(&s.encode()).expect("fixture");
+    for c in [
+        transition("home", 11, 4, Phase::Paused),
+        transition("home", 11, 5, Phase::Running),
+    ] {
+        let actual = apply(&mut s, c.clone());
+        assert!(matches!(actual, Outcome::Done(_)));
+        assert_eq!(actual, apply(&mut replay, c));
+        assert!(s == replay);
+    }
+    let mut strict = running(true);
+    for (state, label) in [(&mut strict, "keep"), (&mut s, "strict")] {
+        refused(
+            state,
+            Change::UpdateMachine(p::UpdateMachine {
+                machine: "vm".into(),
+                described: Some(described(label)),
+            }),
+        );
+    }
+    done(
+        &mut strict,
+        Change::Health(p::FoundHealth {
+            node: "home".into(),
+            found: p::Found::Crashed as i32,
+        }),
+    );
+    let member = strict
+        .table::<Members>()
+        .get(&"home".into())
+        .expect("fixture");
+    assert_eq!(member.health(), p::Health::Crashed);
+}

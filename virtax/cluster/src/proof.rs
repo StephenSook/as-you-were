@@ -13,6 +13,12 @@ impl NodeProof {
         Self(key.and_then(|key| format!("Bearer {}", key.expose()).parse().ok()))
     }
 
+    pub fn configured(&self) -> bool {
+        self.0
+            .as_ref()
+            .is_some_and(|value| value.as_bytes().len() > "Bearer ".len())
+    }
+
     pub fn carry(&self) -> Carry {
         Carry(self.0.clone())
     }

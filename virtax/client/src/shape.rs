@@ -1187,6 +1187,7 @@ mod tests {
 
     fn placed() -> cluster::Placed {
         cluster::Placed {
+            recovery: None,
             needs: Some(machine::Needs {
                 architecture: machine::Architecture::X8664.into(),
                 interrupt_controller: None,

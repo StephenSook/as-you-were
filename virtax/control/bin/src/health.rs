@@ -51,7 +51,8 @@ pub async fn check(api: Api, stop: CancellationToken) {
             let found = found(seen.get(node).copied(), since, allowed, Instant::now());
             let now = match member.health() {
                 Health::Alive => Found::Alive,
-                Health::Dead => Found::Dead,
+                // A missed heartbeat says nothing about the registered memory.
+                Health::Dead | Health::Crashed => Found::Dead,
             };
             if found == now {
                 continue;

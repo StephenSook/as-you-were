@@ -1171,6 +1171,10 @@ pub struct Machine {
     pub gently: Option<Duration>,
     /// The last move, hibernation or start of it that was called off.
     pub called_off: Option<CalledOff>,
+    /// The agreed owner number for strict recovery.
+    pub owner_number: Option<u64>,
+    /// The save carried at takeover, for strict recovery.
+    pub save_number: Option<u64>,
     /// What it needs of the worker it runs on.
     pub needs: Needs,
 }
@@ -1205,6 +1209,8 @@ impl Machine {
                 at: wire::time(off.at.as_ref()),
                 why: off.why,
             }),
+            owner_number: placed.recovery.as_ref().map(|r| r.epoch),
+            save_number: placed.recovery.as_ref().map(|r| r.save),
             needs: Needs::from_wire(placed.needs),
         })
     }

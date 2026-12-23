@@ -45,6 +45,8 @@ words! {
         Alive => "alive",
         /// It has sent nothing for too long.
         Dead => "dead",
+        /// The processor has stopped but the memory still counts.
+        Crashed => "crashed, memory counts",
     }
 }
 
@@ -215,6 +217,7 @@ impl Member {
         let health = match member.health() {
             cluster::Health::Alive => Health::Alive,
             cluster::Health::Dead => Health::Dead,
+            cluster::Health::Crashed => Health::Crashed,
         };
         let bytes = |value: Option<u64>| value.map(Bytes::new);
         let membership = match member.membership() {

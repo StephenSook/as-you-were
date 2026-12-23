@@ -48,6 +48,14 @@ fn expected(state: &State, switch: &proto::Switch) -> Result<(), &'static str> {
     if told != (0, 0) && applied.is_some_and(|applied| applied > told) {
         return Err("the worker it leaves has reported since it proposed the switch");
     }
+    disks_expected(state, machine, switch)
+}
+
+pub(super) fn disks_expected(
+    state: &State,
+    machine: &proto::Placed,
+    switch: &proto::Switch,
+) -> Result<(), &'static str> {
     let disks: BTreeSet<&str> = blocks(machine.shape.as_ref())
         .map(|block| block.disk.as_str())
         .collect();
@@ -109,6 +117,17 @@ pub fn switch(state: &mut State, switch: proto::Switch) -> Applied {
         let carried = machine.from.take();
         (carried, Answer::of(&*machine))
     })?;
+    carry(state, &switch);
+    state.delete::<crate::state::CallsOff>(&switch.machine);
+    if let Some(point) = carried {
+        super::drop_taken_tied(state, &point, &switch.machine);
+    }
+    super::forget_regions(state, &switch.machine);
+    settle_drains(state);
+    Ok(answer)
+}
+
+pub(super) fn carry(state: &mut State, switch: &proto::Switch) {
     for told in &switch.volumes {
         state.update::<Volumes, _>(&String::from(&told.volume), |volume| {
             volume.open = Some(switch.to.clone());
@@ -122,11 +141,4 @@ pub fn switch(state: &mut State, switch: proto::Switch) -> Applied {
         let layer = disk_layer(&told.live);
         state.hand_over(&switch.from, &switch.to, &HashSet::from([layer]));
     }
-    state.delete::<crate::state::CallsOff>(&switch.machine);
-    if let Some(point) = carried {
-        super::drop_taken_tied(state, &point, &switch.machine);
-    }
-    super::forget_regions(state, &switch.machine);
-    settle_drains(state);
-    Ok(answer)
 }

@@ -3,6 +3,7 @@ use crate::state::{ReportedUpTo, State};
 use proto::reported::Reported;
 
 pub fn reported(state: &mut State, reported: proto::Reported) -> Applied {
+    super::rescue::check_report(state, &reported)?;
     if reported.by.is_empty() {
         return super::reported(state, reported);
     }

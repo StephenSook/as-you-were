@@ -3046,6 +3046,18 @@ fn seeded_beside(state: &mut proto::State) -> Beside {
 )]
 pub const NOT_MADE: &[(&str, &str)] = &[
     (
+        "ReserveRescue",
+        "the old log has no strict machine; rescue.rs races both doors",
+    ),
+    (
+        "TakeOverMachine",
+        "the old log has no strict machine; rescue.rs checks both disks",
+    ),
+    (
+        "FinishRescue",
+        "the old log has no strict machine; rescue.rs repeats the open after reload",
+    ),
+    (
         "PinnedSaid",
         "of the ninth rules, and the fixtures are logs at rules 5: below them it is refused as an empty change, as by every build before; apply's pin tests apply it at 9",
     ),
