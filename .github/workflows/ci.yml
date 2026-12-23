@@ -48,6 +48,7 @@ jobs:
       - run: bash tests/ci/selftest.sh green
       - run: bash tests/ci/selftest.sh upstream
       - run: bash tests/ci/selftest.sh rounds
+      - run: bash tests/ci/selftest.sh faults
 
   history:
     runs-on: ubuntu-24.04

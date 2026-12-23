@@ -40,7 +40,7 @@ want() { # want <0|1> <text that must be in the output, or -> <name> <command...
   out=$("$@" 2>&1) || rc=$?
   ran=$((ran + 1))
   if [ "$code" = 0 ] && [ "$rc" = 0 ] && { [ "$text" = - ] || grep -qF -- "$text" <<< "$out"; }; then
-    echo "ok   $name"
+    echo "ok   $name (control)"
   elif [ "$code" = 1 ] && [ "$rc" = 1 ] && grep -qF -- "$text" <<< "$out"; then
     echo "ok   $name"
   else
@@ -501,6 +501,17 @@ claims_group() {
   printf 'raise/count.rs\tno such line\tplanted reason\n' >> "$repo/tests/claims-allowed.txt"
   want 1 'allows nothing' 'claims: an allowance that fits no line' "${claims[@]}" "$repo" "$python"
 
+  claims_base table
+  printf '<!-- made by tests/facts.py table -->\nold\n<!-- end of what facts.py made -->\n' > "$repo/docs/NUMBERS.md"
+  facts_check() { (cd "$repo" && "$python" tests/facts.py check); }
+  want 1 'is not what facts.py writes' 'claims: a table of facts that nothing wrote' facts_check
+  (cd "$repo" && "$python" tests/facts.py table)
+  want 0 - 'claims: the table as facts.py wrote it' facts_check
+  sed -i '/^| pause /s/1.5 s/1.4 s/' "$repo/docs/NUMBERS.md"
+  want 1 'is not what facts.py writes' 'claims: one digit of a table changed by hand' facts_check
+  sed -i '/end of what facts.py made/d' "$repo/docs/NUMBERS.md"
+  want 1 'needs its two marks' 'claims: a table without its end' facts_check
+
   claims_base stale
   sed -i 's/"value": 1.5/"value": 1.4/' "$repo/results/pause.txt"
   want 1 'differs from the result files' 'claims: a result file changed, the facts did not' \
@@ -829,6 +840,21 @@ rounds_group() {
   # shellcheck disable=SC2016 # the dollar signs belong to the planted program
   want 1 '2: rounds-count: how many is 1 to 99' 'rounds: none asked for is not a success' \
     bash -c 'said=$(bash "$1" "$2" 0 x true); echo "$?: $said"; exit 1' - "$here/rounds-count.sh" "$repo"
+}
+
+faults_group() {
+  python=$(command -v python3 || command -v python)
+  table() { "$python" "$here/faults.py" 'a test' < "$work/$1"; }
+  printf '%s\n' 'ok   text: a long dash' 'ok   text: a clean tree (control)' 'text: 2 of 2 checks of the check ran, 0 wrong' > "$work/good"
+  want 0 '1 planted faults and 1 controls' 'faults: a fault and a control' table good
+  printf 'job\tstep\t2026-01-01T00:00:00Z %s\n' 'ok   green: || true' 'green: 1 of 1 checks of the check ran, 0 wrong' > "$work/log"
+  want 0 '| green | \|\| true | planted fault | yes |' 'faults: a line of a log, with the sign of a table in it' table log
+  printf '%s\n' 'FAIL text: a long dash: exit 0' 'text: 1 of 1 checks of the check ran, 1 wrong' > "$work/missed"
+  want 1 '| text | a long dash | planted fault | NO |' 'faults: a fault that was not caught' table missed
+  printf '%s\n' 'ok   text: a long dash' 'text: 1 of 2 checks of the check ran, 0 wrong' > "$work/short"
+  want 1 '1 of 2 checks ran' 'faults: a group that stopped early' table short
+  : > "$work/nothing"
+  want 1 'no output of a self-test' 'faults: nothing to count' table nothing
 }
 
 suite_group() {
@@ -1216,7 +1242,7 @@ case $group in
     merge_group
     ;;
   claims)
-    planned=29
+    planned=33
     claims_group
     ;;
   suite)
@@ -1226,6 +1252,10 @@ case $group in
   workflow)
     planned=8
     workflow_group
+    ;;
+  faults)
+    planned=5
+    faults_group
     ;;
   rounds)
     planned=7
