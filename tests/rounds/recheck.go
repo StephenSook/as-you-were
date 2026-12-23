@@ -579,12 +579,18 @@ func (r *round) onDisk() int64 {
 	return n
 }
 
-// meeting gives the longest silence around a crash, and whether a request stood in it: from the order
-// to crash until the first answer to what was asked after the next Linux was there. -1: not measured.
-func (r *round) meeting() (silence int64, met bool) {
-	if !r.crash || attempt(func() {
-		order := number(r.steps["panic"]["asked_ms"])
-		waited, rested := int64(0), int64(0)
+// meeting says how long the request waited that met the crash, and how long the caller heard nothing
+// around it. False: nothing shows that one did. A pause of the caller could hide the stop of the machine,
+// so there is none from the order to crash on, until the next Linux was there or until a long wait has
+// lasted past the old one's last line.
+func (r *round) meeting() (waited, silence int64, ok bool) {
+	if !r.crash {
+		return
+	}
+	met := false
+	hidden := attempt(func() {
+		p := r.steps["panic"]
+		order, line := number(p["asked_ms"]), number(p["seen_ms"])
 		for i := 1; i < len(r.asked); i++ {
 			sent, last := number(r.asked[i]["t_ms"]), number(r.answers[i-1]["t_ms"])
 			var got int64
@@ -598,19 +604,18 @@ func (r *round) meeting() (silence int64, met bool) {
 			if got <= order {
 				continue
 			}
-			rested = max(rested, sent-last)
-			if got-last > silence {
-				silence, waited = got-last, got-sent
+			paused := sent-last > rest
+			need(met || !paused, "")
+			if wait := got - sent; !paused && (wait > waited || wait == waited && got-last > silence) {
+				waited, silence = wait, got-last
 			}
+			met = met || got > line && got-sent > rest
 			if back := r.stamps["kernel_changed"]; back != nil && sent >= number(back) {
 				break
 			}
 		}
-		met = waited > rest && rested <= rest
-	}) != nil {
-		return -1, false
-	}
-	return silence, met
+	})
+	return waited, silence, hidden == nil && waited > rest
 }
 
 func disk(r *round) {
@@ -838,7 +843,7 @@ func requests(r *round) {
 	asked, seen := number(p["asked_ms"]), number(p["seen_ms"])
 	need(asked == (number(p["asked_ns"])-number(r.meta["start_ns"]))/1000000 && asked <= seen &&
 		number(r.stamps["dispatch"]) <= asked && seen <= number(r.stamps["panic"]), "missing_crash_times")
-	_, met := r.meeting()
+	_, _, met := r.meeting()
 	need(met, "no_request_met_the_crash")
 }
 
@@ -925,6 +930,7 @@ type answer struct {
 	Reasons   []string `json:"reasons"`
 	Confirmed int      `json:"confirmed"`
 	OnDisk    *int64   `json:"on_disk"`
+	Waited    *int64   `json:"waited_ms"`
 	Silence   *int64   `json:"silence_ms"`
 }
 
@@ -938,8 +944,8 @@ func judge(dir string) (a answer) {
 	if n := r.onDisk(); n >= 0 {
 		a.OnDisk = &n
 	}
-	if ms, _ := r.meeting(); ms >= 0 {
-		a.Silence = &ms
+	if waited, silence, met := r.meeting(); met {
+		a.Waited, a.Silence = &waited, &silence
 	}
 	if !manifest(dir) {
 		return say("INCOMPLETE", "wrong_checksum")

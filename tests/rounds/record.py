@@ -20,7 +20,7 @@ else:
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
-SAID = ("reasons", "confirmed", "on_disk", "silence_ms")  # What the judges say besides the verdict.
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")  # What the judges say besides the verdict.
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl"}
 
@@ -205,7 +205,8 @@ def controls(root, checker):
             pack(base / name, dest, checker)
             said, = rows(dest / "verdict.json")
             answer = said["python"]
-            if (answer != row["verdict"] or any(row[k] != said[k] for k in SAID)
+            if (answer != row["verdict"] or any(row.get(k, said[k]) != said[k] for k in SAID)
+                    or not set(SAID) - {"waited_ms"} <= row.keys()  # The first rounds did not say it.
                     or any(row[k] != v for k, v in case.items())
                     or row["hits"] != 1 or row["observed"] != case["reason"]
                     and not (case["case"] == "panic" and row["observed"] in SILENT)):

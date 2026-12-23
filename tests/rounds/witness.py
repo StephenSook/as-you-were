@@ -218,22 +218,26 @@ def guest_spoke(records, over_ms):
                for i in range(1, len(records)) if records[i][1]["op"] == "pulse")
 
 
-def meeting(asked, answered, ordered, back, ended):
-    """The longest silence around a crash, and whether a request stood in it. From the order to crash
-    until the first answer to what was asked after the next Linux was there, the caller has to ask at
-    once each time. So a stop of the machine cannot hide between two requests. `answered` are the
-    times of the answers. A request without one waited until the connections were given up, `ended`."""
-    silence = waited = 0
-    asleep = False
+def meeting(asked, answered, ordered, seen, back, ended):
+    """How long the request waited that met the crash, and the whole silence around it. None: nothing
+    shows that one did. From the order to crash the caller has to ask at once each time, or the stop of
+    the machine can lie between two requests. It may pause again after a long wait that lasted past the
+    old Linux' last line, `seen`: that Linux ends within a moment of it. Else it has to ask on until the
+    next Linux is there, `back`. `answered` are the times of the answers. A request without one waited
+    until the connections were given up, `ended`."""
+    longest, met = (0, 0), False
     for n, m in enumerate(asked[1:], 1):
-        before, after = answered[n-1], answered[n] if n < len(answered) else ended
-        if after > ordered:
-            asleep |= m["t_ms"] - before > REST
-            if after - before > silence:
-                silence, waited = after - before, after - m["t_ms"]
-            if back is not None and m["t_ms"] >= back:
-                break
-    return silence, waited > REST and not asleep
+        before, sent, after = answered[n-1], m["t_ms"], answered[n] if n < len(answered) else ended
+        if after <= ordered:
+            continue
+        if sent - before <= REST:
+            longest = max(longest, (after - sent, after - before))
+        elif not met:
+            return None
+        met |= after > seen and after - sent > REST
+        if back is not None and sent >= back:
+            break
+    return longest if longest[0] > REST else None
 
 
 class Witness:
@@ -422,10 +426,12 @@ class Witness:
             os.fsync(f.fileno())
 
     def crash(self):
-        """When it was asked for and when another Linux was there, on the caller's clock."""
+        """When it was asked for, when it was seen, and when another Linux was there, on the caller's
+        clock."""
         steps = {e["step"]: e for e in self.steps}
-        asked = steps.get("panic", {}).get("data", {}).get("asked_ms") or steps.get("dispatch", {}).get("t_ms")
-        return asked, steps.get("kernel_changed", {}).get("t_ms")
+        panic = steps.get("panic", {"data": {}})
+        return (panic["data"].get("asked_ms") or steps.get("dispatch", {}).get("t_ms"),
+                panic["data"].get("seen_ms", panic.get("t_ms")), steps.get("kernel_changed", {}).get("t_ms"))
 
     def cut(self):
         """From now on both connections are silent for the caller: its own Linux keeps back what comes
@@ -473,7 +479,7 @@ class Witness:
                     stream.settimeout(self.patience())
                     if stream.recv(1):
                         raise Violation("extra_reply")
-                back = self.crash()[1]
+                back = self.crash()[2]
                 if not guest_spoke(self.records, self.records[turn][0]["t_ms"] if back is None else back):
                     raise Missing("unproven_pulse")
                 result = dict(**self.identity, first_count=self.before["last_count"] + 1,
@@ -528,9 +534,9 @@ class Witness:
         recovery |= any(e["step"] in ("dispatch", "panic", "kernel_changed")
                         or e["data"].get("case") == "panic" for e in self.steps)
         if recovery and result["verdict"] == "PASS":
-            asked, back = self.crash()
-            met = asked is not None and meeting([m for m, _ in self.records],
-                                                [a["t_ms"] for _, a in self.records], asked, back, None)[1]
+            asked, seen, back = self.crash()
+            met = None not in (asked, seen) and meeting(
+                [m for m, _ in self.records], [a["t_ms"] for _, a in self.records], asked, seen, back, None)
             result.update(verdict="INCOMPLETE", reason="recovery_checks_pending" if met
                           else "no_request_met_the_crash")
         self.mark("close", result)

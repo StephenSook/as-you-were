@@ -204,7 +204,7 @@ def started_anew(r, case, reasons):
     # observations in that case, never infer a reset.
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
     waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
-              and r.silence >= RECOVERY * 1000)
+              and (r.silence or 0) >= RECOVERY * 1000)
     return stream == "original_connection_lost" or (
         case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
@@ -233,12 +233,12 @@ def rounds(rig, bound, trials, root, answers=None):
         hit = not error and scan == "checked" and observed(out, trial)
         rows, _ = read(out / "meta.json")
         beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
-        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "silence_ms")})
+        beside.update({k: found[k] for k in ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms")})
         save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
              hits=int(hit), stream=stream, console_scan=scan))
         if error:
             raise error
-        silent = "" if found["silence_ms"] is None else f"silence {found['silence_ms']} ms"
+        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms"
         print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
         ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:

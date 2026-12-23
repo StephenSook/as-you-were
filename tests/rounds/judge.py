@@ -102,14 +102,15 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
-        self.silence, self.met = None, False
+        self.waited = self.silence = None
         try:
             if self.crash:
-                self.silence, self.met = meeting(
-                    self.asked, [a["t_ms"] for a in self.answers], self.steps["panic"]["asked_ms"],
+                panic = self.steps["panic"]
+                self.waited, self.silence = meeting(
+                    self.asked, [a["t_ms"] for a in self.answers], panic["asked_ms"], panic["seen_ms"],
                     self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
         except (KeyError, TypeError, IndexError):
-            pass
+            pass  # Nothing shows that a request met the crash.
         self.looked = [self.steps["inspection"]] if "inspection" in self.steps else []
         self.probes = [(n, a["devices"]) for n, a in enumerate(self.answers, 1)
                        if (n == 1 or a.get("op") == "challenge") and isinstance(a.get("devices"), dict)]
@@ -488,7 +489,7 @@ def requests(r):
     if (asked != (panic["asked_ns"] - r.meta["start_ns"]) // 1_000_000
             or not r.stamps["dispatch"] <= asked <= seen <= r.stamps["panic"]):
         raise Missing("missing_crash_times")
-    if not r.met:
+    if r.waited is None:
         raise Missing("no_request_met_the_crash")
 
 
@@ -536,7 +537,7 @@ def report(path, checks=None):
     input."""
     path = Path(path)
     r = Round(path)
-    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), silence_ms=r.silence)
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

@@ -43,7 +43,8 @@ def silence(path):
     asked, answered = rows(path / "caller.jsonl"), rows(path / "guest.jsonl")
     steps = {e["step"]: e for e in rows(path / "events.jsonl")}
     return witness.meeting(asked, [a["t_ms"] for a in answered], steps["panic"]["data"]["asked_ms"],
-                           steps["kernel_changed"]["t_ms"], steps["traffic_stopped"]["t_ms"])[0]
+                           steps["panic"]["data"]["seen_ms"], steps["kernel_changed"]["t_ms"],
+                           steps["traffic_stopped"]["t_ms"])[1]
 
 
 def requests(path):

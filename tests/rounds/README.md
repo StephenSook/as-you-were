@@ -57,11 +57,13 @@ Five things need a word more:
   What is there has to be whole and in order, with nothing after the last one.
 - **The crash has to meet a request.** The last line of a crashed server is not its end: the processor
   that prints it stops the others afterwards, and the guest answers until then. So the caller asks on
-  until another Linux is there. From the order to crash until then it never waits more than 500 ms
-  with its next number, and no server crashes and comes back in so short a time. So the stop lies in
-  the wait of a request, or of a line that the guest was asked for before (`arm`) and sends by itself.
-  The longest silence is `silence_ms`. tests/rounds/recorded holds three real rounds in which the
-  caller stopped too early: everything was well afterwards, and they have to be INCOMPLETE.
+  until another Linux is there, and never waits more than 500 ms with its next number: no server
+  crashes and comes back in so short a time. So the stop lies in the wait of a request, or of a line
+  that the guest was asked for before (`arm`) and sends by itself. That wait is `waited_ms`, and
+  `silence_ms` is the whole time in which the caller heard nothing. A pause of the caller counts for
+  nothing once a request has waited longer than 500 ms and past the last line of the old Linux.
+  tests/rounds/recorded holds three real rounds of a caller that stopped at that line: one met no
+  request and has to be INCOMPLETE, though all was well afterwards. The other two met one.
 - **What a plain server loses is counted.** `confirmed` is how many numbers were answered to the caller
   in this round, and `on_disk` how many of them a new connection found on the guest's disk after the
   event. An orderly restart has to keep them all, or the round does not count (`hits` 0).
@@ -230,7 +232,7 @@ there holds what the two judges say, see below.
 ## rounds.jsonl
 
 One line for each round of a series, written by `run.py`. The verdict.json of a run folder has the
-fields `reasons`, `confirmed`, `on_disk` and `silence_ms` too, and in place of `verdict` what each judge says:
+fields `reasons`, `confirmed`, `on_disk`, `waited_ms` and `silence_ms` too, and in place of `verdict` what each judge says:
 `python` and `go`.
 
 | Field | Meaning |
@@ -243,7 +245,8 @@ fields `reasons`, `confirmed`, `on_disk` and `silence_ms` too, and in place of `
 | `on_disk` | How many of them a new connection found on the guest's disk. Null: it did not come to that, or what lies there is not the beginning of them. |
 | `hits` | 1: the event reached the guest, and the round counts. |
 | `stream` | How the two old connections ended. |
-| `silence_ms` | The longest time around the crash in which the caller heard nothing, worked out by both judges from the times of its requests and answers. The stop of the machine lies in it. Without an answer it lasts until the connections were given up. Null without a crash. |
+| `waited_ms` | How long the request waited that met the crash, worked out by both judges from the times when it was sent and answered. Without an answer it waited until the connections were given up. Null: no crash, or nothing shows that one met it. |
+| `silence_ms` | The same from the last answer before it: the whole time in which the caller heard nothing. The stop of the machine lies in it. |
 | `stage` `by_hand` | As in meta.json. |
 | `console_scan` | `checked`, or what the search for a server that died by itself said. |
 
