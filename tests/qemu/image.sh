@@ -13,7 +13,11 @@
 #   virtax-*.service                   units
 #   virtax-install vx                  the installer and the command line tool
 #
-# AYW_CACHE   where all of it is kept (default: ~/.cache/as-you-were). No keys in it, several users may share it.
+# AYW_CACHE   where all of it is kept (default: ~/.cache/as-you-were). No keys are in it. It has to be ours alone.
+#
+# What lies there is checked each time before it is used: a download against the hash in this file, what was made here
+# against the hash that was written down when it was made. The second only finds damage, so the folder has to be ours.
+# For the finished disk of 2.9 GB this takes 1.4 s at each start on an AMD EPYC 4345P, 4.5 s without its SHA instructions.
 set -euo pipefail
 
 ubuntu=https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
@@ -28,18 +32,24 @@ virtax_sums_sha=3ad2b516eaa32556e7787b1bed29a3c2bec85940b0f56f31a5312abf27cd2f87
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
 umask 022
-mkdir -p "$cache"
 
 say() { printf 'image: %s\n' "$*" >&2; }
-die() { say "$*"; exit 1; }
-need() { command -v "$1" > /dev/null || die "$1 is missing (Ubuntu: apt-get install $2)"; }
+# shellcheck source=/dev/null
+. "$here/common.sh"
+own_folder "$cache"
 
-fetch() { # fetch <address> <sha256> <file>
+same() { # same <file> <sha256> <name>
+  [ "$(sha256sum < "$1" | cut -d' ' -f1)" = "$2" ] || die "$3 has another hash than it has to have: look at it, delete it, start again ($1)"
+}
+
+fetch() { # fetch <address> <sha256> <file>: the file is there afterwards, and it is the right one
   if [ ! -f "$3" ]; then
     say "downloading ${1##*/}"
     curl -fsSL --retry 3 -o "$3.part" "$1"
-    echo "$2  $3.part" | sha256sum --check --quiet >&2 || die "${1##*/} has another hash than the one that stands here"
+    same "$3.part" "$2" "${1##*/}"
     mv "$3.part" "$3"
+  else
+    same "$3" "$2" "${1##*/}"
   fi
 }
 
@@ -146,8 +156,12 @@ base() {
     [ -n "$log" ] || die "the disk was not finished, see $work/console.txt"
     [ "${log#* }" = "$packages_sha" ] || die "the packages on the disk are ${log#* }, this file wants $packages_sha"
     qemu-img convert -O qcow2 "$work/disk.qcow2" "$out.part"
+    sha256sum < "$out.part" | cut -d' ' -f1 > "$out.sha256"
     mv "$out.part" "$out"
     rm -r -- "$work"
+  else
+    [ -f "$out.sha256" ] || die "nothing says which hash $out has to have: delete it and start again"
+    same "$out" "$(cat "$out.sha256")" "${out##*/}"
   fi
   echo "$out"
 }
@@ -161,6 +175,7 @@ release() {
     sum=$(awk -v file="$file" '$2 == file { print $1 }' "$out/SHA256SUMS")
     fetch "$virtax_from/releases/$virtax/$file" "$sum" "$out/$file"
   done
+  cp "$here/../../virtax/release/install-vx.sh" "$cache/virtax-$virtax/"
   echo "$cache/virtax-$virtax"
 }
 
@@ -210,11 +225,16 @@ PY
     tar -C "$work/server" -czf virtax-server-linux-x86_64.tar.gz .
     tar -C "$work/vx" -czf vx-linux-x86_64.tar.gz vx LICENSE LICENSES NOTICE
     sha256sum -- manifest.json virtax-* vx-* > SHA256SUMS
-    cd "$cache"
     rm -r -- "$work/server" "$work/vx"
+    cp "$here/../../virtax/release/install-vx.sh" "$work/"
+    cd "$work"
+    find releases install-vx.sh -type f -exec sha256sum -- {} + > made.sha256
+    cd "$cache"
     mv "$work" "$to"
   else
     rm -r -- "$work"
+    (cd "$to" && sha256sum --check --quiet --strict made.sha256 >&2) ||
+      die "a file in it has another hash than it has to have: delete it and start again ($to)"
   fi
   echo "$to"
 }

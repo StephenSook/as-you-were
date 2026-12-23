@@ -30,7 +30,8 @@
 # To put one changed program into a running server: server.sh ssh 1 'cat > /usr/local/bin/x.new' < x, move it into place
 # and restart its unit (virtax-worker, virtax-storage, virtax-control, virtax-ingress).
 #
-# AYW_STATE   disks, consoles and keys of the servers (default: ~/.local/state/as-you-were). Keep it out of any repository.
+# AYW_STATE   disks, consoles and keys of the servers (default: ~/.local/state/as-you-were). Keep it out of any repository;
+#             it has to be ours alone.
 # AYW_CACHE   what they are made from, see image.sh
 # AYW_NET     third part of their addresses (88): server n is 192.168.<net>.<10+n> on the bridge ayw<net>. Whoever
 #             works beside others on one computer takes a number of their own; then nothing is shared.
@@ -38,15 +39,14 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-repo=$(cd "$here/../.." && pwd)
 state=${AYW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/as-you-were}
 net=${AYW_NET:-88}
 qemu=${QEMU:-qemu-system-x86_64}
 
 say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2; }
-die() { say "$*"; exit 1; }
+# shellcheck source=/dev/null
+. "$here/common.sh"
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/server.sh" >&2; exit 2; }
-need() { command -v "$1" > /dev/null || die "$1 is missing (Ubuntu: apt-get install $2)"; }
 admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 now() { python3 -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 
@@ -238,7 +238,6 @@ guest=docker.io/library/python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759
 install_virtax() { # install_virtax <folder from image.sh> <disk to make>
   local version web port began=$SECONDS
   version=$(ls "$1/releases")
-  cp "$repo/virtax/release/install-vx.sh" "$1/install-vx.sh"
   # 10.0.2.2 is this computer's own loopback as the server sees it, so nothing is open to a network.
   (cd "$1" && exec python3 -u -m http.server 0 --bind 127.0.0.1) > "$dir/web.txt" 2>&1 9>&- &
   web=$!
@@ -263,7 +262,7 @@ install_virtax() { # install_virtax <folder from image.sh> <disk to make>
 }
 
 up() {
-  local virtax=release append='' fresh='' base from='' id=none below folders=()
+  local virtax=release append='' fresh='' base from='' id=none below made folders=()
   mem=6144 cpus=4 cpu=host,migratable=off,+invtsc more_qemu=''
   while [ $# -gt 0 ]; do
     [ "$1" = --fresh ] || [ $# -ge 2 ] || usage
@@ -287,7 +286,8 @@ up() {
   grep -qE '^(1|Y)' /sys/module/kvm_{amd,intel}/parameters/nested 2> /dev/null || die 'KVM inside KVM is switched off here'
   [ "${#dir}" -le 95 ] || die "the path $dir is too long for a socket"
 
-  (umask 077; mkdir -p "$dir")
+  own_folder "$state"
+  own_folder "$dir"
   exec 9> "$dir/lock"
   flock -n 9 || die 'somebody else is starting it right now'
   [ -f "$state/key" ] || ssh-keygen -q -t ed25519 -N '' -C ayw -f "$state/key"
@@ -297,12 +297,14 @@ up() {
   fi
   base=$(bash "$here/image.sh" base)
   below=$base
+  # A disk only fits the very bytes that it was laid over. The same recipe made again gives other bytes.
+  made=$(cat "$base.sha256")
   network
   if [ "$virtax" != none ]; then
     from=$(bash "$here/image.sh" virtax "$virtax")
     id=$(basename "$from")
     # Everything that decides what the installed disk holds is in its name, so an old one is never taken for a new one.
-    below=$dir/installed-$id.$(printf '%s %s %s' "$base" "$guest" "$(inside)" | sha256sum | cut -c1-12).qcow2
+    below=$dir/installed-$id.$(printf '%s %s %s' "$made" "$guest" "$(inside)" | sha256sum | cut -c1-12).qcow2
     if [ ! -f "$below" ]; then
       qemu-img create -q -f qcow2 -F qcow2 -b "$base" "$dir/new.qcow2"
       settings ''
@@ -310,12 +312,13 @@ up() {
       fresh=1
     fi
   fi
-  if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from")" != "$below" ]; then
-    die "its disk was made with $(basename "$(cat "$dir/disk.from")" .qcow2), not with this virtax: say --fresh to throw it away"
+  if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
+    die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
   fi
   if [ -n "$fresh" ] || [ ! -f "$dir/disk.qcow2" ]; then
     qemu-img create -q -f qcow2 -F qcow2 -b "$below" "$dir/disk.qcow2"
     echo "$below" > "$dir/disk.from"
+    echo "$made" > "$dir/disk.over"
   fi
   settings "$append" "${folders[@]}"
   start "$dir/disk.qcow2"
