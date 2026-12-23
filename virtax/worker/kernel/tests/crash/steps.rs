@@ -368,6 +368,7 @@ pub(crate) fn found() -> String {
     let mut after = None;
     for (at, (_, act)) in ACTS.iter().enumerate() {
         act(&mut world);
+        agrees();
         if at + 1 == acts {
             before = world.seen();
         } else if at == acts {

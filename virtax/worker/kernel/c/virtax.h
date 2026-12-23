@@ -168,6 +168,7 @@ u64 virtax_keep_named(void);
 void virtax_keep_say_refused(const char *region, const char *own, u32 why);
 bool virtax_keep_find(void);
 void virtax_keep_finish(u32 *layers, u32 *regions, u64 *pages, u32 *refused);
+u32 virtax_tables_differ(u32 *regions);
 
 int virtax_pages_init(void);
 void virtax_pages_exit(void);

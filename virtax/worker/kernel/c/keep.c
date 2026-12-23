@@ -1046,7 +1046,8 @@ static void virtax_keep_check_page(void *context, u32 layer, u64 index, struct p
 				   layer, noted);
 }
 
-static void virtax_keep_check_region(struct virtax_keep_check *check, u32 number)
+/* Whether the number is a region's. */
+static bool virtax_keep_check_region(struct virtax_keep_check *check, u32 number)
 {
 	const struct virtax_keep_region *entry;
 	bool damaged;
@@ -1056,7 +1057,7 @@ static void virtax_keep_check_region(struct virtax_keep_check *check, u32 number
 	if (damaged)
 		virtax_keep_differ(check, "the entry of region %u is damaged", number);
 	if (!entry || entry->slot.state == VIRTAX_KEEP_NONE)
-		return;
+		return false;
 	for (level = 0; level < entry->depth; level++) {
 		const struct virtax_keep_layer *layer = virtax_keep_layer_is(check, entry->chain[level]);
 
@@ -1065,18 +1066,19 @@ static void virtax_keep_check_region(struct virtax_keep_check *check, u32 number
 			virtax_keep_differ(check, "region %u has layer %u, whose entry says %u", number, entry->chain[level],
 					   layer ? layer->slot.state : 0);
 	}
+	return true;
 }
 
 /*
- * Whether the notes, the counts and the tables say what the layers have: how
- * many places differ. Only while nothing makes or gives back a page.
+ * Whether the notes, the counts and the tables say what the layers and regions
+ * have: how many places differ. Only while nothing makes or gives back a page.
  */
 static int virtax_keep_check_get(char *text, const struct kernel_param *parameter)
 {
 	struct virtax_keep_check *check;
 	unsigned int differences;
 	unsigned long at;
-	u32 number;
+	u32 number, live, noted = 0;
 
 	if (!virtax_keeps())
 		return -ENXIO;
@@ -1113,9 +1115,13 @@ static int virtax_keep_check_get(char *text, const struct kernel_param *paramete
 					   virtax_keep_users(VIRTAX_KEEP_TABLE_LAYERS, number), entry ? entry->slot.state : 0);
 	}
 	for (number = 1; number < VIRTAX_KEEP_REGIONS; number++)
-		virtax_keep_check_region(check, number);
+		noted += virtax_keep_check_region(check, number);
+	differences = virtax_tables_differ(&live);
 	virtax_unlock();
-	differences = check->differences;
+	if (differences || live != noted)
+		virtax_keep_differ(check, "%u regions and layers are not as their entries say, %u regions have %u entries",
+				   differences, live, noted);
+	differences += check->differences;
 	kvfree(check->had);
 	kvfree(check);
 	return sysfs_emit(text, "%u\n", differences);

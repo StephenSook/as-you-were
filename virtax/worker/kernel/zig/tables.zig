@@ -98,6 +98,41 @@ pub fn hideLayer(layer: *const Layer) void {
     writeLayer(layer, if (table.isShared(table.layers, layer.number)) .hidden else .none);
 }
 
+fn agreeLayer(layer: *const Layer) bool {
+    var damaged = false;
+    const entry = readLayer(layer.number, &damaged) orelse return false;
+    return names.same(&entry.name, &layer.name) and entry.pages == layer.pages and
+        entry.origin == @backingInt(layer.origin) and entry.whole == @intFromBool(layer.isWhole()) and
+        entry.provided == @intFromBool(layer.is == .provided) and entry.parts == layer.parts_count;
+}
+
+fn agreeRegion(region: *const Region) bool {
+    var damaged = false;
+    const entry = readRegion(region.number, &damaged) orelse return false;
+    const memory = if (region.memory) |of| of.name else std.mem.zeroes(abi.Name);
+    if (!names.same(&entry.name, &region.name) or !names.same(&entry.memory, &memory) or entry.at != region.at or
+        entry.pages != region.pages or entry.depth != region.chain.depth) return false;
+    for (region.chain.layers[0..entry.depth], entry.chain[0..entry.depth]) |layer, number| {
+        if (layer.number != number) return false;
+    }
+    return true;
+}
+
+/// For keep_check: how many regions there are, and how many regions and
+/// layers are not what their entries say. Under the module's lock.
+export fn virtax_tables_differ(regions: *u32) callconv(.c) u32 {
+    var differ: u32 = 0;
+    regions.* = 0;
+    var region = Region.all;
+    while (region) |found| : (region = found.next) {
+        regions.* += 1;
+        differ += @intFromBool(!agreeRegion(found));
+    }
+    var layer = Layer.all;
+    while (layer) |found| : (layer = found.next) differ += @intFromBool(!agreeLayer(found));
+    return differ;
+}
+
 /// The layer's entry as a kernel that crashed left it; null when nothing has
 /// the number.
 pub fn readLayer(number: u32, damaged: *bool) ?*const LayerEntry {
