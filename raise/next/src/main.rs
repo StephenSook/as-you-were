@@ -6,6 +6,7 @@ mod drive;
 mod files;
 mod machines;
 mod programs;
+mod raid;
 mod steps;
 
 use drive::{REAL, SETTING, Setting};
@@ -23,7 +24,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use steps::Steps;
 
-const USAGE: &str = "usage: raise-next image <folder>\n\
+const USAGE: &str = "usage: raise-next check\n\
+                     Whether this server's own system could be brought back in the second Linux: nothing, or one line that \
+                     says why not.\n\
+                     usage: raise-next image <folder>\n\
                      It puts this program and what it has to know of this server into a folder for the image of the \
                      second Linux\n(raise/image/build.sh --add <folder>), and prints the drivers that the image needs \
                      for it.";
@@ -42,7 +46,8 @@ fn main() -> ExitCode {
     let name = Path::new(words.first().unwrap_or(&"")).file_name().unwrap_or_default();
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
-        (Some("mount"), []) => Setting::read(Path::new(SETTING)).and_then(|setting| setting.mount()),
+        (Some("mount"), []) => mount(),
+        (_, ["check"]) => describe().map(|_| ()),
         (_, ["image", folder]) => image(Path::new(folder)),
         _ => {
             eprintln!("{USAGE}");
@@ -62,10 +67,21 @@ fn read(path: &str) -> Result<String, String> {
     fs::read_to_string(path).map(|text| text.trim().to_owned()).map_err(|error| format!("{path}: {error}"))
 }
 
+/// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.
+fn mount() -> Result<(), String> {
+    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| println!("raise-next: {wrong}"));
+    Ok(())
+}
+
+/// On the running server.
+fn describe() -> Result<Setting, String> {
+    let mounts = read("/proc/self/mountinfo")?;
+    drive::describe(&mounts, &drive::NEEDED, Path::new("/sys"), Path::new("/dev"))
+}
+
 /// On the running server.
 fn image(folder: &Path) -> Result<(), String> {
-    let mounts = read("/proc/self/mountinfo")?;
-    let setting = drive::describe(&mounts, &drive::NEEDED, Path::new("/sys"), Path::new("/dev"))?;
+    let setting = describe()?;
     let write = || -> std::io::Result<()> {
         fs::create_dir_all(folder.join("raise"))?;
         fs::write(drive::under(folder, Path::new(SETTING)), serde_json::to_vec_pretty(&setting)?)?;
@@ -111,7 +127,7 @@ fn next() -> Result<(), String> {
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
     let network = network();
     let setting = Setting::read(Path::new(SETTING))?;
-    setting.mount()?;
+    setting.mount()?.iter().for_each(|wrong| steps.done(wrong));
     for from in ALONG {
         // What the network's program mounts there from now on is at both places.
         drive::attach(Path::new("none"), Path::new(from), "", libc::MS_SHARED | libc::MS_REC)?;
@@ -152,7 +168,14 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         }
         Ok::<_, String>(refused)
     })?;
-    if refused.len() == kept.len() { Err(none(&refused)) } else { Ok(()) }
+    if refused.len() == kept.len() {
+        return Err(none(&refused));
+    }
+    // Only now, because it takes much of what the drives can do.
+    if let Err(why) = setting.release() {
+        steps.done(&format!("the server's drives are NOT made equal again: {why}"));
+    }
+    Ok(())
 }
 
 /// Why the server starts again although machines were kept.
