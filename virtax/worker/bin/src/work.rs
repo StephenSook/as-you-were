@@ -7249,11 +7249,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             lock(&self.last_parts).remove(&(id.clone(), attempt.clone()));
         }
         let written = started.elapsed();
+        // The lock of this machine alone while its mark is written: what comes
+        // of another one does not wait for that. A move that is called off
+        // takes this lock too, so its machine is not marked afterwards.
+        let machine = self.receive_lock(&id);
+        let _receiving = machine.lock().await;
+        if self.receiving.lock().await.contains_key(&id) {
+            self.marks_as_arriving(&id)?;
+        }
         match self.receiving.lock().await.get_mut(&id) {
-            Some(receiving) => {
-                self.marks_as_arriving(&id)?;
-                receiving.state = Some(state);
-            }
+            Some(receiving) => receiving.state = Some(state),
             None => bail!("the move of machine {id} was called off while its last came"),
         }
         lock(&self.landing).insert(id.clone());
@@ -7989,21 +7994,24 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         Ok(())
     }
 
+    /// A machine the cluster has switched here stays arriving: what was
+    /// sent of it is forgotten, never that it moved here and did not run
+    /// here, so it is never started here from its disks. Whether it is one
+    /// shows only in a view that follows.
+    fn switched_here(&self, id: &MachineId) -> bool {
+        let view = self.shared.view();
+        view.followed.is_none()
+            || view.state.machines.get(id).is_some_and(|machine| {
+                machine.on.as_ref() == Some(&self.node()) && machine.moving.is_none()
+            })
+    }
+
     async fn forget_coming(&mut self, id: &MachineId, from: &NodeName) {
         if let Some(window) = self.window_of(id) {
             window.end();
         }
         lock(&self.landing).remove(id);
-        // A machine the cluster has switched here stays arriving: what was
-        // sent of it is forgotten, never that it moved here and did not run
-        // here, so it is never started here from its disks. Whether it is one
-        // shows only in a view that follows.
-        let view = self.shared.view();
-        let switched_here = view.followed.is_none()
-            || view.state.machines.get(id).is_some_and(|machine| {
-                machine.on.as_ref() == Some(&self.node()) && machine.moving.is_none()
-            });
-        if !switched_here {
+        if !self.switched_here(id) {
             self.arriving(id, false);
             self.unannounce(id);
         }
@@ -8049,6 +8057,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             tracing::warn!(socket = %vmm.socket().display(), "the vmm held for a machine that is not coming does not end: {error:#}");
         }
         self.shared.stop_receiving(id).await;
+        // A last that was under way may have marked it since. None does now.
+        if !self.switched_here(id) {
+            self.arriving(id, false);
+        }
         self.forget_attempts();
         let Some(expected) = removed else {
             return;
