@@ -1417,6 +1417,12 @@ impl Keep {
         Ok(volumes.into_iter().collect())
     }
 
+    /// Each disk that was open when it was last kept here, as far as it can be
+    /// read.
+    pub fn volumes(&self) -> Vec<VolumeName> {
+        self.records().held.keys().cloned().collect()
+    }
+
     /// Each disk of which an answer is in the folder.
     fn kept(&self) -> io::Result<Vec<VolumeName>> {
         // A damaged one is refused as it is.

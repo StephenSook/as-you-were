@@ -293,6 +293,33 @@ fn a_disk_given_up_after_a_crash_writes_nothing_into_its_old_places() {
     second.ends();
 }
 
+/// The disks are opened ahead of their machines while a worker comes back, who
+/// can say that one is another server's: none is opened by that word.
+#[test]
+fn no_disk_is_opened_ahead_once_the_worker_is_back() {
+    let place = Place::small();
+    let volume = VolumeName::from("v");
+    opened_by(&place, Some(HERE));
+    let first = Server::boots(&place, "a", None);
+    first.engine.warm(&volume).expect("a volume warms");
+    first.ends();
+    for back in [true, false] {
+        let next = Server::boots(&place, "a", Some("a"));
+        if back {
+            next.keep.worker_is_back().unwrap();
+        }
+        next.engine.warm_kept();
+        let start = Instant::now();
+        let long = Duration::from_millis(500);
+        while next.engine.disk(&volume).is_none() && (!back || start.elapsed() < long) {
+            assert!(start.elapsed() < Duration::from_secs(60), "not opened");
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(next.engine.disk(&volume).is_none(), back);
+        next.ends();
+    }
+}
+
 /// The storage server that takes the disks over waits for the end of the one
 /// before it, and the machines wait for both. One of its threads used to sleep
 /// on for the rest of a second.

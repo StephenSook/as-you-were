@@ -482,6 +482,9 @@ pub async fn serve(
         vhost_directory(&sockets.blocks),
         config.queues.get(),
     ));
+    if engine.kept().is_some_and(|keep| keep.raised()) {
+        engine.warm_kept();
+    }
     let storage_meter = opentelemetry::global::meter("virtax-storage");
     let _bucket_counters = bucket_counters(&storage_meter, &counted_pools);
     let _open_volumes = {

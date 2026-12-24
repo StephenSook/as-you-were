@@ -143,6 +143,14 @@ impl Place {
     /// A machine that wrote its first blocks, and the crash after that: what
     /// was started since serves the disk from what was kept.
     async fn after_a_crash(&self, run: &Server) -> (Program, Machine) {
+        let machine = self.crashes(run).await;
+        let second = self.starts(run, &KEEPS, Stdio::inherit());
+        let machine = self.again(run, machine).await;
+        (second, machine)
+    }
+
+    /// The machine as the crash leaves it, with the leave to serve its disk.
+    async fn crashes(&self, run: &Server) -> Machine {
         let first = self.starts(run, &KEEPS, Stdio::inherit());
         listens(&run.link()).await;
         let worker = AtWork::at(run, self.root.path()).await;
@@ -159,9 +167,7 @@ impl Place {
         drop(worker);
         let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap();
         fs::write(virtax_storage::raised_file(&run.link()), boot).unwrap();
-        let second = self.starts(run, &KEEPS, Stdio::inherit());
-        let machine = self.again(run, machine).await;
-        (second, machine)
+        machine
     }
 
     /// The machine once its disk is attached again, by whichever server is
@@ -318,6 +324,30 @@ async fn one_that_keeps_disks_leaves_a_socket_alone_at_which_another_listens() {
         UnixStream::connect(run.blocks()).unwrap();
     }
     drop(listens);
+}
+
+/// The machines ask for their disks a while after the storage server listens,
+/// and each would wait for its disk's log to be read back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_disk_kept_through_a_crash_is_opened_before_a_machine_asks_for_it() {
+    let (place, run) = (Place::new(), Place::run());
+    let machine = place.crashes(&run).await;
+    let _raised = place.starts(&run, &KEEPS, Stdio::inherit());
+    listens(&run.blocks()).await;
+    let mut storage = run.storage();
+    let start = Instant::now();
+    loop {
+        let serving = storage.serving(virtax_storage::ServingRequest {});
+        let warm = serving.await.expect("answered").into_inner().warm;
+        if warm == [NAME] {
+            break;
+        }
+        assert!(start.elapsed() < PATIENCE, "it is not opened: {warm:?}");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let machine = place.again(&run, machine).await;
+    machine.one(WRITE, 7, 2);
+    assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
 /// The one of the unit says what it lacks before it tells the one of the
