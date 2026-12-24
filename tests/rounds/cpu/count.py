@@ -27,6 +27,8 @@ TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocks
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
 PLANTED = "Kernel panic - not syncing: "
 LISTS = ("work", "tick", "late", "struck", "ran")
+# The machine knows its neighbour by this address (cpu/src/network.rs), and the second Linux has it too.
+NEIGHBOUR = "02:00:00:00:00:91"
 # So long may something of the machine stand still, in ns. On a slow computer a program does so without a crash too.
 STANDS = 1.5e9
 
@@ -89,6 +91,12 @@ class Round:
         about, console, far = self.about, self.text("console.txt"), self.text("far.txt")
         if about["faults"]:
             return "INVALID", ["programs of the test server died of the computer under it"]
+        # Rounds from before this was written down have no such file.
+        tap = self.folder / "tap.txt"
+        self.facts["tap"] = tap.read_text().strip() if tap.exists() else "not recorded"
+        if tap.exists() and self.facts["tap"] != NEIGHBOUR:
+            return "INVALID", [f"the tap had the address {self.facts['tap'] or '(none)'} before the crash and not {NEIGHBOUR}: "
+                               "the machine looks for a neighbour that the second Linux does not have"]
         if about["notifiers"] != "N":
             self.missing.append(f"crash_kexec_post_notifiers was {about['notifiers']}")
         if about["kept"].split()[1:] != [str(about.get("most", about["processors"]))]:

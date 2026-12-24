@@ -177,7 +177,7 @@ async fn start(
     let programs = std::env::current_exe().map_err(|error| error.to_string())?;
     let programs = programs.parent().expect("a folder").to_owned();
     let network = Network::find(address)?;
-    network.up()?;
+    network.up(true)?;
     let sockets = Path::new(SOCKETS);
     let mut server = storage::start(&programs, Path::new(STORAGE), sockets, Path::new(disk), None).await?;
     let mut monitor = Monitor::start(&programs, sockets, Path::new(ASSETS), "").await?;
@@ -309,7 +309,7 @@ async fn second() -> Result<(), String> {
     let setting = fs::read(ORDER).map_err(|error| format!("{ORDER}: {error}"))?;
     let setting: Setting = serde_json::from_slice(&setting).map_err(|error| format!("{ORDER}: {error}"))?;
     drivers()?;
-    setting.network.up()?;
+    setting.network.up(false)?;
     steps.done("network");
 
     let line = fs::read_to_string("/proc/cmdline").map_err(|error| error.to_string())?;
