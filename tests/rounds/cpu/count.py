@@ -73,7 +73,7 @@ class Round:
             return "INVALID", ["programs of the test server died of the computer under it"]
         if about["notifiers"] != "N":
             self.missing.append(f"crash_kexec_post_notifiers was {about['notifiers']}")
-        if about["kept"].split()[1:] != [str(about["processors"])]:
+        if about["kept"].split()[1:] != [str(about.get("most", about["processors"]))]:
             self.missing.append(f"the module listed {about['kept']!r} before the crash")
         # A record of an earlier crash may still lie there when the crash path was not made ready in this life.
         if "machines can be kept" not in self.text("arm.txt"):
