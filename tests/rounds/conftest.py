@@ -183,13 +183,17 @@ def without_packets():
 SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
 
 
-def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_server=False, **kind):
+def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_server=False, row=None, **kind):
     """The rounds of run.py from end to end, with only the server played. One that holds a second Linux is
-    another one after each crash, as if it had been restarted, unless it has to be `one_server` for all."""
+    another one after each crash, as if it had been restarted, unless it has to be `one_server` for all. `row` is the seed
+    of a row of crashes."""
     root = folder / "rounds"
     root.mkdir()
     trials = [t for t in run.schedule(run.catalog(), SEEDS[:count], kind.get("takeover", False), suite)
               if t["case"] in cases]
+    if row:
+        trials, one_server = list(run.in_a_row(run.catalog(), row, count)), True
+        witness.save(root / "row.json", dict(seed=row, crashes=count), "x")
     witness.save(root / "cases.json", trials, "x")
     parts = [[]]
     for trial in trials:
@@ -212,7 +216,7 @@ def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_serv
                 patch.setattr(run, "origin", lambda: ("0" * 40, True))
                 for module in (witness, judge, run) if recovery else ():
                     patch.setattr(module, "RECOVERY", recovery)
-                run.rounds(rig, bound, part, root)
+                run.rounds(rig, bound, part, root, look=run.looks_of(rig, root) if row else None)
         finally:
             rig.stop()
     return root
@@ -303,11 +307,11 @@ def seen(tmp_path_factory):
 
 
 def damage(capture, path, start, address, ports):
-    """Packets for a port of ours that are none: a head of IP that is too short, no head of TCP behind it, and a
-    head of TCP that says that it is shorter or longer than it is."""
+    """Packets for a port of ours that are none: a head of IP that is too short with a good one of TCP behind it, no
+    head of TCP at all, and a head of TCP that says that it is shorter or longer than it is."""
     port = struct.pack(">H", ports[0])
     ip = b"\x45\0\0\x28\0\0\0\0\x40\6\0\0\x7f\0\0\1\x7f\0\0\1"
-    short, cut = b"\x42" + ip[1:10] + port + ip[12:] + bytes(20), ip[:3] + b"\x18" + ip[4:] + port * 2
+    short, cut = b"\x42" + ip[1:10] + port + ip[12:] + b"\x50" + bytes(19), ip[:3] + b"\x18" + ip[4:] + port * 2
     with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, 0) as wire:
         for packet in (short, cut, *(ip + port * 2 + bytes(8) + words + bytes(7) for words in (b"\x10", b"\xf0"))):
             wire.sendto(packet, ("lo", 0x0800))
