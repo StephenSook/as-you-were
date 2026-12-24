@@ -1,6 +1,6 @@
 """The head of every packet of the two connections, as the caller's own Linux sent it and got it. The file is one
 that a packet viewer opens, and its times are those of events.jsonl. The two addresses are replaced by some that are
-kept free for examples, and what the packets carried is left out."""
+kept free for examples. Left out are what the packets carried and the sum of TCP, which covers the addresses."""
 import ctypes
 import fcntl
 import json
@@ -132,7 +132,7 @@ def head(packet, ours):
     total = sum(struct.unpack(f">{size // 2}H", first))
     total = (total & 0xFFFF) + (total >> 16)
     first[10:12] = struct.pack(">H", ~(total + (total >> 16)) & 0xFFFF)
-    return bytes(first) + packet[size:end]
+    return bytes(first) + packet[size : size + 16] + bytes(2) + packet[size + 18 : end]
 
 
 def write(sock, path, start, ours):

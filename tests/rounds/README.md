@@ -296,7 +296,9 @@ it from there. Any packet viewer opens it. The file is there only if the caller 
 (CAP_NET_RAW, so root has it). A program of its own writes it, so no question waits for it. Nothing in it
 needs a secret, and nothing in it is one: the two addresses are replaced by 192.0.2.1 for the caller and
 192.0.2.2 for the server, which are kept free for examples, and what the packets carried is left out. The
-times are those of the other files: 0 is the beginning of the round.
+sum in the head of TCP covers the real addresses too and could give them away, so there is 0 in its place,
+and a viewer that checks it calls it wrong. The times are those of the other files: 0 is the beginning of
+the round.
 
 If `stream.packets` says that the file is whole, both judges read it (`every_packet`), up to the last
 question of the caller, after which the guest closes. Each connection has one opening and no later one, no

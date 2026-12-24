@@ -168,12 +168,14 @@ def test_without_the_right_there_is_no_file(seen, replay):
 
 
 def test_a_file_that_may_be_shown(seen):
-    """No address, nothing that was said, and the sums that a packet viewer checks."""
+    """No address, nothing that was said, and of the two sums only the one that fits what is there. That of TCP
+    covers the addresses too, so with it the real ones could be guessed."""
     raw = seen["survived"]
     assert stream(raw)["packets"] == dict(kept=len(records(raw)), lost=0)
     for _, packet, length in records(raw):
         assert {bytes(packet[12:16]), bytes(packet[16:20])} == {packets.CALLER, packets.SERVER}
         assert len(packet) == (packet[0] & 15) * 4 + (packet[32] >> 4) * 4 <= min(length, packets.LONGEST)
+        assert packet[(packet[0] & 15) * 4 + 16 :][:2] == bytes(2)
         total = sum(struct.unpack(">10H", packet[:20]))
         assert (total & 0xFFFF) + (total >> 16) == 0xFFFF
 
