@@ -665,6 +665,17 @@ Whether connections go on through a crash is shown by the rounds with a caller a
 answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are
 better than none. So a round that looks at `put` alone has to read its answer, as `network.sh` does.
 
+## The traps of a hardware breakpoint
+
+These have their own form too. In a machine with two processors `traps.py` writes a word that it watches, and counts after
+each turn whether every write trapped.
+
+| Program | What it does | What it shows, and what it does not |
+|---|---|---|
+| `traps.sh` | Counts on one server, without a crash. `traps.py sum` holds the runs of two builds against each other. | Whether a machine on our build misses more than one on plain virtax. |
+| `below.sh` | Two servers with plain virtax at the same time. The threads of their processors run where Linux likes, each on a processor of its own, or are moved on purpose. | Whether traps are lost below a test server. A real server has no KVM below it. |
+| `across.sh` | One machine on any server with our build, also a real one. Somebody else orders the crash, and it has to fall into the turn in which the machine stood still the longest. | Whether the machine misses a trap from the crash on. It is one crash, and with `PLANTED` it has to say so. |
+
 ## Tests
 
 `stand.py` plays a server on Linux loopback. The guest's program, both connections and all files are
