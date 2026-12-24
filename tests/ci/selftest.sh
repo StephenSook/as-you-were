@@ -1471,7 +1471,7 @@ case $group in
     upstream_group
     ;;
   green)
-    planned=14
+    planned=17
     green_group
     ;;
   tools)
