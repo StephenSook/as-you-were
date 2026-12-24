@@ -404,7 +404,11 @@ impl Lane {
     pub fn take(&self, number: u64, frame: Vec<u8>) {
         let mut buffer = self.buffer.lock().unwrap_or_else(PoisonError::into_inner);
         let place = self.taken_to.fetch_add(1, Ordering::AcqRel);
-        if place >= self.skip.load(Ordering::Acquire) {
+        if self.refused.load(Ordering::Acquire) {
+            // Asked under the lock under which a refusal empties the buffer: a frame that was on its way
+            // into it when the gate was refused is thrown away like those that waited, and counted.
+            self.thrown_away.fetch_add(1, Ordering::AcqRel);
+        } else if place >= self.skip.load(Ordering::Acquire) {
             self.buffered_bytes
                 .fetch_add(frame.len() as u64, Ordering::AcqRel);
             buffer.push_back(Copied {
@@ -2009,6 +2013,31 @@ mod tests {
             "the copy of the net before does not leave through it"
         );
         assert_eq!(leaves(&other), [0], "the other net's does");
+    }
+
+    #[test]
+    fn a_frame_that_is_on_its_way_into_the_buffer_when_the_gate_is_refused_is_thrown_away_too() {
+        let gate = Gate::alive(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let number = lane.number().expect("a number");
+        lane.take(number, vec![0; 60]);
+        gate.refuse(1, "the receiver said no").expect("refused");
+        assert_eq!((lane.thrown_away(), lane.buffered_bytes()), (1, 0));
+
+        // The queue's thread had marked this one used before the refusal, and puts it now.
+        lane.take(number, vec![1; 60]);
+
+        assert_eq!(
+            (
+                lane.thrown_away(),
+                lane.buffered_bytes(),
+                lane.taken_to(),
+                lane.next()
+            ),
+            (2, 0, 2, 2),
+            "it has its place, and no copy is left behind"
+        );
+        assert_eq!(leaves(&lane), [0u64; 0]);
     }
 
     #[test]
