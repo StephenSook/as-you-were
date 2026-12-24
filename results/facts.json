@@ -339,6 +339,76 @@
     "value": 3.1,
     "worst": 3.3
   },
+  "capture-while-away-lines": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 10,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:17",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the machines of the trial: every line confirmed before the stop was on the disk after a stop and a start",
+    "value": 10,
+    "worst": 10
+  },
+  "capture-while-away-met": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 5,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:15",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the starts of the trial: the storage server said that the vmm attaches again",
+    "value": 0,
+    "worst": 0
+  },
+  "capture-while-away-point-lines": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 5,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:18",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the points of the trial: a machine made from it had every line that was confirmed before the crash",
+    "value": 5,
+    "worst": 5
+  },
+  "capture-while-away-ready": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 5,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:16",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the starts of the trial: the point became ready",
+    "value": 5,
+    "worst": 5
+  },
+  "capture-while-away-wait-captured": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 4,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:19",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "seconds",
+    "value": 3.1,
+    "worst": 6.1
+  },
+  "capture-while-away-wait-control": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 5,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:20",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "seconds",
+    "value": 4.1,
+    "worst": 7.2
+  },
+  "capture-while-away-went-on": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 10,
+    "run": "results/strict-two-joins-1/capture-trial/program/capture-trial.sh as the program of tests/rounds/three.sh ours: a trial, see notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:14",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the machines of the trial, a captured one and one beside it in each start: lines were confirmed again by themselves after the comeback",
+    "value": 10,
+    "worst": 10
+  },
   "cloud-init-off-ping-silent": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
@@ -5279,6 +5349,136 @@
     "unit": "minutes of the whole job on a new public computer",
     "value": 4.2,
     "worst": 4.2
+  },
+  "two-joins-kept-away": {
+    "commit": "2c98ba544a457c6df5778722d0f6da6e81d0cbba",
+    "n": 10,
+    "run": "results/strict-two-joins-1/stand-in/forced_test.rs at the end of virtax/worker/vmm/tests/kept_rounds.rs, by tests/rounds/monitor.sh 1 5 1 with ONLY=a_machine_resumed_while_the_join",
+    "source_line": "results/strict-two-joins-1/facts.txt:12",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the forced plays with a stand-in for a kept machine: the disk was away for about a minute",
+    "value": 2,
+    "worst": 2
+  },
+  "two-joins-kept-back": {
+    "commit": "2c98ba544a457c6df5778722d0f6da6e81d0cbba",
+    "n": 10,
+    "run": "results/strict-two-joins-1/stand-in/forced_test.rs at the end of virtax/worker/vmm/tests/kept_rounds.rs, by tests/rounds/monitor.sh 1 5 1 with ONLY=a_machine_resumed_while_the_join",
+    "source_line": "results/strict-two-joins-1/facts.txt:13",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the forced plays with a stand-in for a kept machine: the disk answered again by itself",
+    "value": 10,
+    "worst": 10
+  },
+  "two-joins-ours-asker-hung": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 5,
+    "run": "an earlier form of tests/strict/joins.sh with a helper at the monitor's socket, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:5",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns with a helper at the monitor's socket: a machine on our build that is not kept confirmed no line for two minutes",
+    "value": 2,
+    "worst": 2
+  },
+  "two-joins-ours-controls": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 15,
+    "run": "bash tests/strict/joins.sh run <n> <out> <the unpacked release of this commit> 5",
+    "source_line": "results/strict-two-joins-1/facts.txt:3",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns without the pause and the resume: lines were confirmed again by themselves",
+    "value": 15,
+    "worst": 15
+  },
+  "two-joins-ours-earlier-hung": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 9,
+    "run": "an earlier form of tests/strict/joins.sh, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:4",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns with vx machine pause and resume, earlier form of the script: a machine on our build that is not kept confirmed no line for two minutes",
+    "value": 4,
+    "worst": 4
+  },
+  "two-joins-ours-ended": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 6,
+    "run": "bash tests/strict/joins.sh run <n> <out> <the unpacked release of this commit> 5",
+    "source_line": "results/strict-two-joins-1/facts.txt:2",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of those hangs: lines were confirmed again after systemctl restart virtax-storage",
+    "value": 6,
+    "worst": 6
+  },
+  "two-joins-ours-hung": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 15,
+    "run": "bash tests/strict/joins.sh run <n> <out> <the unpacked release of this commit> 5",
+    "source_line": "results/strict-two-joins-1/facts.txt:1",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns with vx machine pause and resume: a machine on our build that is not kept confirmed no line for two minutes",
+    "value": 6,
+    "worst": 6
+  },
+  "two-joins-ours-lines": {
+    "commit": "9f17fa828d56ffde1507b49eb21747a73aec7462",
+    "n": 6,
+    "run": "bash tests/strict/joins.sh run <n> <out> <the unpacked release of this commit> 5",
+    "source_line": "results/strict-two-joins-1/facts.txt:6",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the machines on our build, with every form of the script: every line confirmed before the stop was on the disk after a stop and a start",
+    "value": 6,
+    "worst": 6
+  },
+  "two-joins-virtax-asker-hung": {
+    "commit": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+    "n": 8,
+    "run": "an earlier form of tests/strict/joins.sh with a helper at the monitor's socket, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:9",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns with a helper at the monitor's socket: a machine on virtax v0.1.19 alone confirmed no line for two minutes",
+    "value": 3,
+    "worst": 3
+  },
+  "two-joins-virtax-controls": {
+    "commit": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+    "n": 5,
+    "run": "an earlier form of tests/strict/joins.sh, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:8",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns without the pause and the resume on virtax v0.1.19 alone: lines were confirmed again by themselves",
+    "value": 5,
+    "worst": 5
+  },
+  "two-joins-virtax-ended": {
+    "commit": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+    "n": 5,
+    "run": "an earlier form of tests/strict/joins.sh, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:10",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the hangs on virtax v0.1.19 alone: lines were confirmed again after systemctl restart virtax-storage",
+    "value": 5,
+    "worst": 5
+  },
+  "two-joins-virtax-hung": {
+    "commit": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+    "n": 5,
+    "run": "an earlier form of tests/strict/joins.sh, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:7",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the turns with vx machine pause and resume: a machine on virtax v0.1.19 alone confirmed no line for two minutes",
+    "value": 2,
+    "worst": 2
+  },
+  "two-joins-virtax-lines": {
+    "commit": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04",
+    "n": 3,
+    "run": "an earlier form of tests/strict/joins.sh, see results/strict-two-joins-1/notes.txt",
+    "source_line": "results/strict-two-joins-1/facts.txt:11",
+    "source_sha256": "30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d",
+    "unit": "of the machines on virtax v0.1.19 alone: every line confirmed before the stop was on the disk after a stop and a start",
+    "value": 3,
+    "worst": 3
   },
   "vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e": {
     "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
