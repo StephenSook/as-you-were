@@ -90,8 +90,12 @@ def halt(process, seconds=5):
             f"n=$((n+1)); [ $n -le {seconds * 10} ] || {{ kill -CONT {process}; exit 1; }}; sleep 0.1; done")
 
 
-class NoImage(RuntimeError):
-    """There is no disk to start the guest from. The text says what to do and holds no address."""
+class Told(RuntimeError):
+    """An error of ours. The text says what is wrong and holds no address, so it may be shown and kept."""
+
+
+class NoImage(Told):
+    """There is no disk to start the guest from. The text says what to do."""
 
 
 # The programs that lie on the server and that run there, by their hash. `release` is the list of what was made together,
@@ -375,14 +379,20 @@ class Rig:
         return self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
 
-    def stop_guest(self):
-        """All processors of the guest stand still, from outside: the process that runs it is stopped.
-        There is one process with processors of a guest on this server, or none is touched."""
+    def only_guest(self):
+        """The one process on this server with processors of a guest."""
         found = self.guests()
-        if len(found) != 1 or not found[0].isdecimal():
-            raise ValueError("the machine's process")
-        self.call("ssh", halt(found[0]), timeout=15)
+        if len(found) > 1:
+            raise Told("another machine runs on this server, and only one of them may be stopped")
+        if not found or not found[0].isdecimal():
+            raise Told("no process on this server runs the machine")
         return found[0]
+
+    def stop_guest(self):
+        """All processors of the guest stand still, from outside: the process that runs it is stopped."""
+        process = self.only_guest()
+        self.call("ssh", halt(process), timeout=15)
+        return process
 
     def go_on(self, process):
         self.call("ssh", f"kill -CONT {process}", timeout=10)

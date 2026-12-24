@@ -10,21 +10,23 @@ import re
 import secrets
 import stat
 import subprocess
+import threading
 import time
+import traceback
 
 if __package__:
     from .bars import planted
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
-    from .virtax import ROUND, NoImage, Rig, recovery, session, startup
+    from .virtax import ROUND, Rig, Told, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
     from bars import planted
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
-    from virtax import ROUND, NoImage, Rig, recovery, session, startup
+    from virtax import ROUND, Rig, Told, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
 
@@ -340,9 +342,26 @@ def key_scan(keys, out):
     return "FOUND" if 1 in codes else "unchecked" if any(codes) or not codes else "checked"
 
 
+@contextmanager
+def noted(path, name):
+    """A thread of the caller that ends with an error breaks nothing off. A line says which it was and where, without the
+    text of the error, which can hold an address."""
+    def note(died):
+        where = [f"{Path(at.filename).name}:{at.lineno}" for at in traceback.extract_tb(died.exc_traceback)]
+        save(path, {"in": name, "thread": died.thread and died.thread.name, "error": died.exc_type.__name__, "where": where})
+        before(died)
+    before, threading.excepthook = threading.excepthook, note
+    try:
+        yield
+    finally:
+        threading.excepthook = before
+
+
 def rounds(rig, bound, trials, root, answers=None):
     """Every trial that reached the guest counts. One that missed it ends the run, and so does one that
     must not be shown to others."""
+    if any(trial["case"] == "stopped" for trial in trials):
+        rig.only_guest()
     with rig.keys(bound[0]) as keys:
         return with_keys(rig, bound, trials, root, [] if answers is None else answers, keys)
 
@@ -351,7 +370,8 @@ def with_keys(rig, bound, trials, root, answers, keys):
     ok = True
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
-        row, error = counted(rig, bound, trial, out, keys, lambda: recovery(ROUND[rig.kind]))
+        with noted(root / "threads.jsonl", out.name):
+            row, error = counted(rig, bound, trial, out, keys, lambda: recovery(ROUND[rig.kind]))
         verdict, reason, hit = row["verdict"], row["observed"], row["hits"]
         answers.append(verdict)
         save(root / "rounds.jsonl", row)
@@ -409,9 +429,10 @@ def main():
                 rig.create(owner)
             ok, _ = rounds(rig, bound, trials, root, answers)
     except (Exception, KeyboardInterrupt) as e:
-        save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__), "x")
-        print("INCOMPLETE", e if isinstance(e, NoImage) else type(e).__name__,
-              "check the session journal", flush=True)
+        why = dict(why=str(e)) if isinstance(e, Told) else {}
+        save(root / "interrupted.json", dict(status="INCOMPLETE", reason=type(e).__name__, **why), "x")
+        print("INCOMPLETE", why.get("why", type(e).__name__),
+              *["check the session journal"] * (args.rig == "qemu"), flush=True)
         return 2
     finally:
         save(root / "totals.json", totals(answers), "x")

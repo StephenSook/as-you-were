@@ -520,6 +520,11 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 | `console-N.log` | From the console of server N: the line with the name of the round, the planted crash, each later start of a kernel with its crash record, and each later crash. Nothing else of the console is kept. |
 | `console-scan.log` | Written after the round: `checked`, or the lines of a server that died by itself. |
 
+Two more lie beside the folders of a run, and only if something of the caller's went wrong. `interrupted.json` says
+why the run broke off: the kind of error, and `why` in words where the error is one of ours. `threads.jsonl` has a
+line for each part of the caller that ended with an error while the round went on: in which round, which part, the
+kind of error and the lines of the programs. No judge reads them, and no text is kept that could hold an address.
+
 The names that the caller can write besides those above: `guest_error` `oversized_reply`
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
