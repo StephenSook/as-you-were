@@ -8,6 +8,7 @@ use std::cell::Cell;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -52,6 +53,9 @@ const KEPT: &str = "/keep/machines";
 /// What `NEXT` has done so far, a line for each step, and why it ended when it did not end well.
 const STEPS: &str = "/run/raise/steps.txt";
 const WHY: &str = "/run/raise/why";
+/// Which machines run, as `NEXT` says it when it is asked, and where their monitors listen.
+const LIVING: &str = "/run/raise/living";
+const MONITORS: &str = "/run/virtax/vmm";
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
@@ -135,7 +139,7 @@ fn main() {
         }
         let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
-        note(&wake, Some(&why));
+        note(&wake, Some(&why), None);
         why
     } else {
         say("nothing goes on; the server starts again in the old way");
@@ -392,26 +396,52 @@ fn go_on(wake: &Wake) -> String {
         Err(error) => Some(format!("{NEXT}: {error}")),
     };
     let mounted = is_mounted();
+    let living = wrong.is_some().then(living);
     match wrong {
         // A machine that runs again must not end because of something else.
-        Some(why) if mounted && !Went::read(&steps).machines.is_empty() => {
+        Some(why) if mounted && living.as_ref().is_some_and(|living| !living.is_empty()) => {
             say(&format!("{why}, but there are machines that run again"));
         }
         Some(why) => return why,
         None if !mounted => return format!("{NEXT} did not mount the server's own system on {REAL}"),
         None => {}
     }
-    note(wake, None);
+    note(wake, None, living);
     say(&format!("the server's own system starts beside the {}", wake.keeps));
     consoles::finish();
     sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
 }
 
+/// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, and a machine
+/// that has such a line can have ended since. So the monitors are asked, by a second start of that program. When this one
+/// does not get there either, every machine counts whose monitor listens.
+fn living() -> Vec<String> {
+    let ask = || -> std::io::Result<Option<String>> {
+        let mut asking = Command::new(NEXT).arg("living").stdout(fs::File::create(LIVING)?).spawn()?;
+        match limits::ended(&mut asking, PATIENCE)? {
+            Some(status) if status.success() => fs::read_to_string(LIVING).map(Some),
+            _ => Ok(None),
+        }
+    };
+    match ask() {
+        Ok(Some(living)) => return living.lines().map(str::to_owned).collect(),
+        Ok(None) => say("the monitors could not be asked which machines run"),
+        Err(error) => say(&format!("the monitors could not be asked which machines run: {error}")),
+    }
+    let sockets = fs::read_dir(MONITORS).into_iter().flatten().flatten();
+    let listening = sockets.filter(|socket| UnixStream::connect(socket.path()).is_ok());
+    let machine = |name: &str| Some(name.strip_prefix("raised-")?.strip_suffix(".sock")?.to_owned());
+    listening.filter_map(|socket| machine(socket.file_name().to_str()?)).collect()
+}
+
 /// Writes down how it went on after the checks, or why it did not, and gives the steps to the kernel's log, from where
 /// the server's own system takes them into its journal.
-fn note(wake: &Wake, ended: Option<&str>) {
+fn note(wake: &Wake, ended: Option<&str>, living: Option<Vec<String>>) {
     let steps = fs::read_to_string(STEPS).unwrap_or_default();
-    let went = Went { boot: wake.boot.clone(), ended: ended.map(str::to_owned), ..Went::read(&steps) };
+    let mut went = Went { boot: wake.boot.clone(), ended: ended.map(str::to_owned), ..Went::read(&steps) };
+    if let Some(living) = living {
+        went.only(living);
+    }
     say(&went.text());
     for line in steps.lines().map(str::trim_start).chain([&*went.text()]) {
         // Opened for each line: the kernel takes ten at once from an open file, and throws the next ones away.
