@@ -8,13 +8,19 @@
 # is one whose monitor never ended. Nothing in this round shows that a machine survives the end of a Linux.
 #
 # `crash` is one: a real panic of the server's Linux, and a second Linux brings the machines back. Of the four machines two
-# are kept (one of them has the label recovery=strict), what is kept of the third is damaged right before, and the fourth is
-# too large for the kept region, so it was never kept. What is looked at is what the worker makes of each of them.
+# are kept (one of them has the label recovery=strict), what is kept of the third is damaged right before, and the fourth
+# was started while the kept disk had no room for it, so it was never kept. What is looked at is what the worker makes of each of them.
+#
+# `restarts` is no crash either. On a server that is ready for one, the worker of the same four machines is started again three
+# times with `systemctl restart`, as an update or a person does it. All four machines have to run on as if nothing had been.
 #
 #   worker.sh run <n> <folder> <build>   one round on server n of tests/qemu/server.sh with our build (see image.sh), raw
 #                                        output into the new folder. The server's disk starts from the installed state.
-#   worker.sh crash <n> <folder>         one round on server n, which next.sh made ready with REGION=2 SECOND=2560 and which has
-#                                        no machine yet. It goes on running afterwards.
+#   worker.sh restarts <n> <folder>      one round on server n, which next.sh made ready with REGION=2 SECOND=2560 and which has
+#                                        no machine yet. It goes on running afterwards, with its machines.
+#   worker.sh crash <n> <folder> [<folder of restarts>]
+#                                        the same with a crash. With the folder of a round with restarts, which was the last
+#                                        thing on this server, the crash comes to the machines of that round.
 #   worker.sh check <folder>...          what the raw output of these rounds shows, counted again from the files
 #
 # Exit code: 0 all is as it has to be, 1 it is not, 2 a round is not complete, 3 the server died of the computer under it.
@@ -24,18 +30,22 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
 usage() { sed -n '3,/^set -/s/^# \{0,1\}//p' "$here/worker.sh" >&2; exit 2; }
 
-hang_up() { # the caller ends, and its file is whole before it is counted
-  # ignored: one that ended by itself is not there to be ended, and its file shows when it did
-  kill "$caller" 2> /dev/null || true
-  # ignored: a signal ended it, so its code is never 0, and `check` counts what it wrote
-  wait "$caller" || true
-  caller=
+callers=()
+hang_up() { # the callers end, and their files are whole before they are counted
+  local caller
+  for caller in "${callers[@]}"; do
+    # ignored: one that ended by itself is not there to be ended, and its file shows when it did
+    kill "$caller" 2> /dev/null || true
+    # ignored: a signal ended it, so its code is never 0, and `check` counts what it wrote
+    wait "$caller" || true
+  done
+  callers=()
 }
 
 end() { # end <n> <folder> <from byte> [stays up]: whatever happened, what was seen is kept, and the server goes down
   local code=$? sums
   trap - EXIT
-  [ -z "${caller:-}" ] || hang_up
+  hang_up
   # Not -b alone: it would ask for the boot id that was laid over the server's own.
   # shellcheck disable=SC2016 # the server has to work it out
   server ssh "$1" 'journalctl -b "$(journalctl -n 1 -o json | jq -r ._BOOT_ID)" -u virtax-worker -o short-monotonic --no-hostname' \
@@ -78,7 +88,7 @@ UNIT
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
   python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
-  caller=$!
+  callers=($!)
   look before
   step end   # the worker, three monitors, and the boot id for whoever reads it from now on
   look after
@@ -102,8 +112,15 @@ step() { # step <name> [<part of worker.py>]: its output, and when it began and 
   echo "$1 $began $(now)" >> "$out/steps.txt"
 }
 
-crash() {
-  local n=$1 out=$2 start address value machines at port tree boot
+port_of() { # port_of <machine>: a public port that leads to it
+  local at port
+  read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '$1:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
+  [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
+  echo "$port"
+}
+
+restarts() {
+  local n=$1 out=$2 start address value machines tree name port machine names=(stays lost strict plain) ports=()
   mkdir "$out"
   start=$(server console "$n" --size)
   # shellcheck disable=SC2064 # these very values
@@ -114,13 +131,51 @@ crash() {
   address=$(server show "$n" | sed -n 's/^address=//p')
   server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
   machines=$(inside make-kept)
-  read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '${machines%%,*}:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
-  [ "$at" = "$address" ] || { echo 'the public port is at another address than the server' >&2; exit 2; }
+  value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+  for machine in ${machines//,/ }; do
+    name=${names[${#ports[@]}]}
+    port=$(port_of "$machine")
+    ports+=("$port")
+    python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start-$name.jsonl" "$value" --again
+    python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller-$name.jsonl" "$value" &
+    callers+=($!)
+  done
+  inside protected "$machines" > "$out/protected.json"
+  look before
+  for name in 1 2 3; do
+    step "restart-$name" restart
+    look "after-$name"
+  done
+  hang_up
+  jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" --arg port "${ports[0]}" \
+    --arg load "$(cut -d' ' -f1-3 /proc/loadavg)" \
+    '{utc: $utc, tree: $tree, value: $value, load: $load, restarts: 3, port: $port, machines: ($machines | split(","))}' > "$out/meta.json"
+}
+
+crash() {
+  local n=$1 out=$2 earlier=${3:-} start address value machines port tree boot
+  mkdir "$out"
+  start=$(server console "$n" --size)
+  # shellcheck disable=SC2064 # these very values
+  trap "end $n '$out' $start up" EXIT
+  tree=$(git -C "$here" rev-parse 'HEAD^{tree}')
+  [ -z "$(git -C "$here" status --porcelain)" ] || tree="$tree with changes"
+  server ssh "$n" 'cd /usr/local/bin && sha256sum virtax-* vx' > "$out/build.txt"
+  address=$(server show "$n" | sed -n 's/^address=//p')
+  server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
+  if [ -n "$earlier" ]; then
+    machines=$(jq -r '.machines | join(",")' "$earlier/meta.json")
+    port=$(jq -r .port "$earlier/meta.json")
+    cp "$earlier/after-3.json" "$out/restarted.json"
+  else
+    machines=$(inside make-kept)
+    port=$(port_of "${machines%%,*}")
+  fi
   value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   python3 -I "$here/plain.py" ask "$address" "$port" 30 "$out/start.jsonl" "$value" --again
   inside protected "$machines" > "$out/protected.json"
   python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
-  caller=$!
+  callers=($!)
   look before
   inside damage "$machines" > "$out/damage.json"
   server crash "$n" > "$out/crash.txt"
@@ -138,7 +193,8 @@ crash() {
   hang_up
   server console "$n" --from "$start" > "$out/console.txt"
   jq -n --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" --arg value "$value" --arg machines "$machines" --arg load "$(cut -d' ' -f1-3 /proc/loadavg)" \
-    '{utc: $utc, tree: $tree, value: $value, load: $load, crash: true, machines: ($machines | split(","))}' > "$out/meta.json"
+    --arg earlier "${earlier##*/}" \
+    '{utc: $utc, tree: $tree, value: $value, load: $load, crash: true, after_restarts: $earlier, machines: ($machines | split(","))}' > "$out/meta.json"
 }
 
 check() {
@@ -158,7 +214,8 @@ check() {
 
 case ${1:-}:$# in
   run:4) shift; run "$@" ;;
-  crash:3) shift; crash "$@" ;;
+  restarts:3) shift; restarts "$@" ;;
+  crash:3 | crash:4) shift; crash "$@" ;;
   check:1) usage ;;
   check:*) shift; check "$@" ;;
   *) usage ;;
