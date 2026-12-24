@@ -32,8 +32,9 @@ on 'net=$(vx network create --name waits --json | jq -r .id)
     disk=$(vx disk copy "$(cat /root/python.disk)" --json | jq -r .id); vx disk wait "$disk" >&2
     id=$(vx machine create "$disk" --name "waits-$number" --cpus 2 --memory 256M --net "eth0=$net" --wait --json \
       -- python -I -c "$(cat /root/program)" | jq -r .id)
-    echo "$id $(vx port allocate ports tcp --to "$id:eth0:8080" --json | jq -r .port) $(vx port allocate stood tcp --to "$id:eth0:8081" --json | jq -r .port)"
+    echo "$id $(vx port allocate ports tcp --to "$id:eth0:8080" --json | jq -r .port) $(vx port allocate ports tcp --to "$id:eth0:8081" --json | jq -r .port)"
   done; sync' > "$out/machines"
+[ "$(grep -cE '^mch_[a-zA-Z0-9]+ [0-9]+ [0-9]+$' "$out/machines")" = "$machines" ] || { echo "there are not $machines machines with two ports each" >&2; exit 2; }
 
 answers() { # answers: every machine does, and the next second Linux is loaded
   local port
