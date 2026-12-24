@@ -908,7 +908,8 @@ class Halves(unittest.TestCase):
             self.assertRegex(line, f"^(?:{steps[key]})")
             word = re.sub(r"^(image: |server 2: |round: |03:00:00 )", "", line)
             text = (HERE / file).read_text(encoding="utf-8")
-            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines")):
+            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines"),
+                                *((f"${set_to[1]}", set_to[2]) for set_to in re.finditer(r"\b(again)='([^']*)'", text))):
                 text = text.replace(name, value)
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 

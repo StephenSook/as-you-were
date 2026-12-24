@@ -448,7 +448,8 @@ def series(tmp_path, monkeypatch):
         if order:
             with (root / "orders.jsonl").open("a") as f:
                 f.write(json.dumps(dict(run=name, round=1, case="panic", seed=seed, event_id=name, rig="qemu",
-                                        virtax=OURS if ours else PLAIN, build="b", commit=commit)) + "\n")
+                                        virtax=OURS if ours else PLAIN, build="b", commit=commit,
+                                        qemu_pid=71, caller_pid=72)) + "\n")
         plan = [dict(case=case, round=1, seed=seed, takeover=ours) for case in ("panic", "live")]
         for trial in plan:
             clients, seen = stock_judge.places(root / name, trial["case"])
@@ -500,32 +501,36 @@ def test_an_order_without_its_round_counts_as_a_failure(series):
     assert "its_files_are_not_here" in text
 
 
-def without(series, name, **other):
-    """The line that `next.sh play` puts into the list of the orders."""
-    line = dict(run=name, no_result="NOT A RESULT", said="NOT A RESULT: the kernel killed", killed=["2026-12-24T08:11:00+00:00 oom-kill:"],
-                began="2026-12-24T08:09:00+00:00", ended="2026-12-24T08:12:00+00:00") | other
+def without(series, name, pid=None, **other):
+    """What `next.sh play` puts into the list of the orders, and into the folder of the run: that the kernel ended this program."""
+    line = dict(run=name, no_result="NOT A RESULT", why="lack of memory", began="2026-12-24T08:09:00+00:00",
+                ended="2026-12-24T08:12:00+00:00") | other
     with (series.root / "orders.jsonl").open("a") as f:
         f.write(json.dumps(line) + "\n")
+    if pid:
+        (series.root / name / "kernel.txt").write_text(
+            f"2026-12-24T08:11:00+00:00 kernel: oom-kill:constraint=CONSTRAINT_NONE,task=qemu-system-x86,pid={pid},uid=0\n")
 
 
+@pytest.mark.parametrize("pid", [71, 72])
 @pytest.mark.parametrize("name", ["2-ours", "2-plain"])
-def test_a_round_that_lost_its_memory_is_neither_for_nor_against(series, name):
+def test_a_round_that_lost_its_memory_is_neither_for_nor_against(series, name, pid):
     series("1-ours", waited=(1900, 2000, 2100))
     series("1-plain")
     (stock_judge.places(series(name), "panic")[0] / "verdict.json").unlink()
-    without(series, name)
-    without(series, "3-ours", no_result="NOT STARTED", killed=[])
+    without(series, name, pid)
+    without(series, "3-ours", no_result="NOT STARTED")
     text = series.again()
     assert [facts(text)[f"stock-went-on-{kind}"]["n"] for kind in ("ours", "plain")] == [1, 1]
     assert f"\n{name} panic" in text and "no_result:lack_of_memory" in text
     assert re.search("(?m)^3-ours .* not_started:lack_of_memory$", text) and "1-ours, 1-plain, " + name in text
 
 
-@pytest.mark.parametrize("other", [dict(killed=[]), dict(no_result="NOT STARTED"), dict(ended="2026-12-24T08:09:30+00:00")])
+@pytest.mark.parametrize("other", [dict(pid=None), dict(pid=73), dict(no_result="NOT STARTED"), dict(ended="2026-12-24T08:09:30+00:00")])
 def test_a_round_does_not_leave_the_number_without_the_words_of_the_kernel(series, other):
     series("1-ours", waited=(1900, 2000, 2100))
     series("2-ours")
-    without(series, "2-ours", **other)
+    without(series, "2-ours", **dict(pid=71) | other)
     with pytest.raises(ValueError, match="does not fit this crash"):
         series.again()
 
@@ -598,7 +603,7 @@ def test_no_name_in_the_list_of_the_orders_becomes_a_line(series, name, lost):
     """An order without its files has no folder whose name could be looked at."""
     series("1-ours", waited=(1900, 2000, 2100))
     if lost:
-        without(series, name, no_result="NOT STARTED", killed=[])
+        without(series, name, no_result="NOT STARTED")
     else:
         series("2-ours")
         shutil.rmtree(series.root / "2-ours")

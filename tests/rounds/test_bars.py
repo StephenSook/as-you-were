@@ -124,7 +124,7 @@ def test_each_lie_is_caught_at_its_point(what):
 def test_what_is_only_measured_moves_no_verdict(recovered, monkeypatch):
     raw = recovered / "1-panic"
     measured = bars.BARS["measured"]
-    assert measured.keys() == set(judge.SAID) - {"reasons", "rig"}
+    assert measured.keys() == {*judge.SAID, "worker_restarted_ms"} - {"reasons", "rig"}
     huge = 10**9
 
     class Slow(judge.Round):
