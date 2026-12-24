@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Makes what a test server starts from. Each part comes from its maker's own address and has to match a hash in this file.
+# Makes what a test server starts from. Each part is loaded and has to match a hash in this file, or in packages.txt beside it.
 #
 #   image.sh base                      Ubuntu 24.04 with Linux 7.0 on a disk, without any key or name; prints its path
+#   image.sh packages                  loads the packages of Ubuntu for that disk (packages.txt), and makes nothing yet
 #   image.sh virtax release            virtax as its makers publish it, the release of virtax.txt; prints the folder to install from
 #   image.sh virtax <folder>           the same with our own build in it; prints the folder to install from
 #   image.sh virtax ours               the same with our build as release.txt names it, which is loaded once
@@ -25,9 +26,15 @@
 # For the finished disk of 2.9 GB this takes 1.4 s at each start on an AMD EPYC 4345P, 4.5 s without its SHA instructions.
 set -euo pipefail
 
-ubuntu=https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
+# From its makers, and from two that keep a copy of all that is there. It is taken by its hash, wherever it comes from.
+image=releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
+ubuntu=("https://cloud-images.ubuntu.com/$image" "https://free.nchc.org.tw/ubuntu-cloud-images/$image"
+  "https://mirror.nju.edu.cn/ubuntu-cloud-images/$image")
 ubuntu_sha=ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
-packages_of=20261223T000000Z # all Ubuntu packages as they were at this moment (snapshot.ubuntu.com)
+packages_of=20261223T000000Z # what apt takes on a server later on: Ubuntu as it was at this moment (snapshot.ubuntu.com)
+# Where the packages of packages.txt are looked for. The first has what is in use today, the others also what is not any more:
+# all that Ubuntu ever built, and its archive as it was on that day, which was so slow at times that no disk was finished.
+archives=(http://archive.ubuntu.com/ubuntu/ https://launchpad.net/ubuntu/+archive/primary/+files/ "https://snapshot.ubuntu.com/ubuntu/$packages_of/")
 packages_sha=40f27b6c2b6fe5e5cecace62e49b113241267b42c803d22fd8f6783ea559ed0e
 kernel=7.0.0-56-generic
 virtax_from=https://storage.googleapis.com/virtax-releases
@@ -53,30 +60,74 @@ same() { # same <file> <sha256> <name>
   [ "$(sha256sum < "$1" | cut -d' ' -f1)" = "$2" ] || die "$3 has another hash than it has to have: look at it, delete it, start again ($1)"
 }
 
-fetch() { # fetch <address> <sha256> <file>: the file is there afterwards, and it is the right one
-  local code
-  if [ ! -f "$3" ]; then
-    say "downloading ${1##*/}"
-    # A connection that has gone silent has to end, or whoever waits for it waits for ever.
-    curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 10000 --speed-time 30 --max-time 3600 -o "$3.part" "$1" || {
-      code=$?
-      [ "$code" != 28 ] || die "${1##*/} stopped coming in (30 s with less than 10 kB each): look at this computer's internet, then start again"
-      die "${1##*/} could not be loaded, curl ended with $code"
-    }
-    # A wrong one does not stay: it would only be loaded over again.
-    [ "$(sha256sum < "$3.part" | cut -d' ' -f1)" = "$2" ] || { rm -- "$3.part"; die "what came from $1 has another hash than it has to have"; }
-    mv "$3.part" "$3"
-  else
-    same "$3" "$2" "${1##*/}"
+load() { # load <seconds> <bytes> <address> <sha256> <file>: gives up when for so long less than that came in each second
+  local code=0 rest=''
+  [ ! -s "$5.part" ] || rest=1
+  why=$(curl -fsSL --connect-timeout 10 --speed-time "$1" --speed-limit "$2" --max-time 3600 -C - -o "$5.part" "$3" 2>&1) || code=$?
+  if [ "$code" = 0 ] && [ "$(sha256sum < "$5.part" | cut -d' ' -f1)" = "$4" ]; then
+    mv "$5.part" "$5"
+    return
   fi
+  case $code:$why in
+    0:*) why='it has another hash than it has to have' ;;
+    22:*416* | 33:* | 36:*) ;; # it does not go on in the middle
+    23:*) die "${5##*/} cannot be written: $why" ;;
+    *) return 1 ;; # what did come in stays, and the next one goes on behind it
+  esac
+  rm -f -- "$5.part"
+  # What was there before can be what is wrong, and it can have come from elsewhere.
+  if [ -n "$rest" ]; then load "$@"; else return 1; fi
+}
+
+so_far='' # what is here already besides the file that is being loaded
+fetch() { # fetch <sha256> <file> <address...>: the file is there afterwards, and it is the right one. came is the address that had it
+  local sum=$1 file=$2 seconds bytes began=$SECONDS last
+  shift 2
+  if [ -f "$file" ]; then same "$file" "$sum" "${file##*/}"; return; fi
+  # Each address has a short time first, so that one that hangs does not hold up the others. A slow line gets through later.
+  while read -r seconds bytes; do
+    last=''
+    for came in "$@"; do
+      if load "$seconds" "$bytes" "$came" "$sum" "$file"; then return; fi
+      why="$(cut -d/ -f1-3 <<< "$came"): ${why#curl: }"
+      last+=$'\n'"  $why"
+      say "${file##*/} did not come from $why"
+    done
+    sleep 1
+  done <<< $'10 200000\n20 50000\n60 5000'
+  die "${file##*/} did not come in $((SECONDS - began)) s from any address that has it, each was asked three times. The last answers:$last
+  Here are$so_far $(($(stat -c %s "$file.part" 2> /dev/null || echo 0) / 1000)) kB of this file. All of that stays: start again, and it goes on from there"
+}
+
+packages() { # all of packages.txt, in the folder of that name
+  local to=$cache/packages list sum path at from=("${archives[@]}") addresses told='' count=0
+  list=$(grep -v '^#' "$here/packages.txt")
+  mkdir -p "$to"
+  while read -r sum _ path; do
+    if [ ! -f "$to/${path##*/}" ] && [ -z "$told" ]; then
+      told=1
+      say "downloading $(wc -l <<< "$list") packages of Ubuntu, $(awk '{sum += $2} END {printf "%.0f", sum / 1e6}' <<< "$list") MB"
+    fi
+    addresses=()
+    for at in "${from[@]}"; do
+      case $at in */+files/) addresses+=("$at${path##*/}") ;; *) addresses+=("$at$path") ;; esac
+    done
+    came=''
+    so_far=" $count of the $(wc -l <<< "$list") packages, and"
+    fetch "$sum" "$to/${path##*/}" "${addresses[@]}"
+    # The next one begins where this one came from, and not at an address that has just hung.
+    while [[ -n $came && $came != "${from[0]}"* ]]; do from=("${from[@]:1}" "${from[0]}"); done
+    count=$((count + 1))
+  done <<< "$list"
+  so_far=''
 }
 
 unfinished() { # unfinished <console> <exit code of its virtual computer> <seconds>: why there is no disk, for somebody who reads only this
   local took="$(($3 / 60)) min $(($3 % 60)) s" said
   if [ "$2" = 124 ]; then
-    echo "the disk was not finished after $took, and it takes a few minutes elsewhere: this computer or its internet is too slow for it. Take another computer, or start again when it has less to do. Its last words ($1):"
+    echo "the disk was not finished after $took, so its virtual computer was stopped. It loads nothing from the internet. Start again, what was loaded stays. Its last words ($1):"
   elif grep -qa AYW-IMAGE-FAILED "$1"; then
-    echo "a step on the way to the disk failed after $took. Its last words are below: if they are about the network, start again, what was loaded stays ($1):"
+    echo "a step on the way to the disk failed after $took. Start again, what was loaded stays. Its last words ($1):"
   else
     echo "the virtual computer that makes the disk ended after $took with $2, before it was done. Start again, what was loaded stays. Its last words ($1):"
   fi
@@ -98,9 +149,17 @@ echo 'APT::Snapshot "@PACKAGES_OF@";' > /etc/apt/apt.conf.d/50ayw-snapshot
 apt-get -qq purge snapd unattended-upgrades > /dev/null
 # A restart has to go through the firmware as on a real server, not through a second kernel.
 echo 'kexec-tools kexec-tools/load_kexec boolean false' | debconf-set-selections
-apt-get -qq update
-apt-get -qq install --no-install-recommends linux-image-@KERNEL@ linux-headers-@KERNEL@ \
-  dkms kexec-tools nftables iptables jq binutils zstd > /dev/null
+# They come from the computer that this one runs on, at the address that it was started with: nothing here waits for the
+# internet. They lie in memory, so none of them is left on the disk.
+from=$(sed 's/.*s=//' /sys/class/dmi/id/product_serial)
+mkdir /dev/shm/ayw
+cd /dev/shm/ayw
+curl -fsS -o list "${from}packages.txt"
+sed -i '/^#/d; s/ .*\// /' list
+while read -r _ name; do curl -fsS -o "$name" "${from}packages/$name"; done < list
+sed 's/ /  /' list | sha256sum --check --quiet
+apt-get -qq install --no-install-recommends ./*.deb > /dev/null
+cd /
 [ -e /boot/vmlinuz-@KERNEL@ ]
 if grep '^LOAD_KEXEC=true' /etc/default/kexec; then false; fi
 systemctl -q disable apt-daily.timer apt-daily-upgrade.timer motd-news.timer man-db.timer
@@ -160,7 +219,7 @@ RECIPE
 script() { recipe | sed "s/@PACKAGES_OF@/$packages_of/g; s/@KERNEL@/$kernel/g"; }
 finished() {
   local id
-  id=$(printf '%s %s' "$ubuntu_sha" "$(script)" | sha256sum | cut -c1-12)
+  id=$(printf '%s %s %s' "$ubuntu_sha" "$(script)" "$(grep -v '^#' "$here/packages.txt")" | sha256sum | cut -c1-12)
   echo "$cache/base-$id.qcow2"
 }
 
@@ -172,22 +231,26 @@ there() { # by their exact names: what an older version of this file left behind
 }
 
 base() {
-  local out work port log code=0 began most=1200
+  local out work port log code=0 began most=900
   out=$(finished)
   if [ ! -f "$out" ]; then
     need qemu-system-x86_64 qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need curl curl
     may_kvm
-    fetch "$ubuntu" "$ubuntu_sha" "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img"
+    [ -f "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img" ] || say 'downloading ubuntu-24.04-server-cloudimg-amd64.img, 608 MB'
+    fetch "$ubuntu_sha" "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img" "${ubuntu[@]}"
+    packages
     work=$(mktemp -d "$cache/making.XXXXXX")
     making=$work
     mkdir "$work/seed"
     script > "$work/seed/user-data"
     printf 'instance-id: ayw-image\n' > "$work/seed/meta-data"
     : > "$work/seed/vendor-data"
+    cp "$here/packages.txt" "$work/seed/"
+    ln -s "$cache/packages" "$work/seed/packages"
     qemu-img create -q -f qcow2 -F qcow2 -b "$cache/ubuntu-24.04-${ubuntu_sha:0:12}.img" "$work/disk.qcow2" 40G
     serve "$work/seed" "$work/web.txt" || die "the folder for the new server is not handed out, see $work/web.txt"
     # 10.0.2.2 is this computer's own loopback as the new server sees it, so nothing is open to a network.
-    say "making the disk, a few minutes (log: $work/console.txt)"
+    say "making the disk, a minute or two (log: $work/console.txt)"
     # In the foreground: else it has a process group of its own, and Ctrl+C does not reach it.
     began=$SECONDS
     timeout --foreground "$most" qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
@@ -214,11 +277,12 @@ base() {
 release() {
   local out=$cache/virtax-$virtax/releases/$virtax file sum
   mkdir -p "$out"
-  fetch "$virtax_from/releases/$virtax/SHA256SUMS" "$virtax_sums_sha" "$out/SHA256SUMS"
+  [ -f "$out/vx-linux-x86_64.tar.gz" ] || say "downloading virtax $virtax, $(of_virtax megabytes) MB" # the last one
+  fetch "$virtax_sums_sha" "$out/SHA256SUMS" "$virtax_from/releases/$virtax/SHA256SUMS"
   for file in manifest.json virtax-server-linux-x86_64.tar.gz virtax-guest-x86_64.tar.gz \
     "virtax-host-dkms_${virtax}_all.deb" virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz; do
     sum=$(awk -v file="$file" '$2 == file { print $1 }' "$out/SHA256SUMS")
-    fetch "$virtax_from/releases/$virtax/$file" "$sum" "$out/$file"
+    fetch "$sum" "$out/$file" "$virtax_from/releases/$virtax/$file"
   done
   cp "$here/../../virtax/release/install-vx.sh" "$cache/virtax-$virtax/"
   echo "$cache/virtax-$virtax"
@@ -320,7 +384,8 @@ ours() { # our build, as release.sh made it
   [ -z "$now" ] || grep -qx "virtax $now" "$list" || say 'virtax/ here is not what our build was made from. It is taken all the same: name a folder with your own build to try that'
   to=$cache/ours-${sum:0:12}
   if [ ! -d "$to" ]; then
-    fetch "$from/$name" "$sum" "$cache/$name"
+    [ -f "$cache/$name" ] || say "downloading $name"
+    fetch "$sum" "$cache/$name" "$from/$name"
     work=$(mktemp -d "$cache/making.XXXXXX")
     tar -xJf "$cache/$name" -C "$work" --no-same-owner || die "$name could not be unpacked, see $work"
     complete "$work" || die "$name is not whole, see $work"
@@ -379,6 +444,7 @@ flock -n 9 || {
 }
 case "${1:-}:$#" in
   base:1) base ;;
+  packages:1) packages ;;
   virtax:2) virtax "$2" ;;
   module:2) module "$2" ;;
   ours:1) ours ;;

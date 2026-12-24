@@ -88,8 +88,9 @@ takes 'our build from the cache, put into virtax' theirs virtax ours
 change "$got/raise/first"
 stops 'one byte changed in it afterwards' 'another hash' theirs virtax ours
 
-# A download that goes silent in the middle ends, and says so. Three seconds instead of thirty, or this takes long.
-sed -i 's/--speed-time 30/--speed-time 3/; s/--retry 3/--retry 0/' "$at/image.sh"
+# A download that goes silent in the middle ends, and says so. A second instead of up to sixty, or this takes long. The rest of
+# loading is in test_loading.py.
+sed -i "s/10 200000.n20 50000.n60 5000/1 2000/" "$at/image.sh"
 python3 -I - "$dir/port" << 'PY' &
 import os, socket, sys, time
 door = socket.create_server(("127.0.0.1", 0))
@@ -104,7 +105,7 @@ silent=$!
 until [ -f "$dir/port" ]; do sleep 0.1; done
 none=$(printf '0%.0s' {1..64})
 printf 'from http://127.0.0.1:%s\nfile %s 100000 %s\n' "$(cat "$dir/port")" "$none" "${name/0123/3210}" > "$at/release.txt"
-stops 'a download that goes silent' 'stopped coming in' timeout 20 bash "$at/image.sh" ours
+stops 'a download that goes silent' 'did not come in . s from any address' timeout 20 bash "$at/image.sh" ours
 kill "$silent"
 
 copy=$dir/cache/$(basename "$disk")
@@ -123,7 +124,10 @@ small=$dir/small.qcow2
 qemu-img create -q -f qcow2 "$small" 1M
 sum=$(sha256sum < "$small" | cut -d' ' -f1)
 cp "$small" "$dir/cache/ubuntu-24.04-${sum:0:12}.img"
-sed -i "s/^ubuntu_sha=.*/ubuntu_sha=$sum/; s/most=1200/most=2/" "$at/image.sh"
+sed -i "s/^ubuntu_sha=.*/ubuntu_sha=$sum/; s/most=900/most=2/" "$at/image.sh"
+mkdir "$dir/cache/packages"
+echo 'no package' > "$dir/cache/packages/none_1_all.deb"
+echo "$(sha256sum < "$dir/cache/packages/none_1_all.deb" | cut -d' ' -f1) 11 pool/none_1_all.deb" > "$at/packages.txt"
 mkdir "$dir/qemu"
 cat > "$dir/qemu/qemu-system-x86_64" << 'PLANTED'
 #!/bin/bash
@@ -133,7 +137,7 @@ printf '[    1.0] Linux says something\r\nE: %s (planted)\r\n' "$SAYS" > "$conso
 [ "$SAYS" != slow ] || sleep 20
 PLANTED
 chmod 755 "$dir/qemu/qemu-system-x86_64"
-for says in 'slow:too slow for it' 'broken:a step on the way to the disk failed after 0 min' 'gone:ended after 0 min 0 s with 0, before'; do
+for says in 'slow:not finished after 0 min 2 s, so its virtual computer was stopped' 'broken:a step on the way to the disk failed after 0 min' 'gone:ended after 0 min 0 s with 0, before'; do
   export SAYS=${says%%:*}
   PATH=$dir/qemu:$PATH stops "a disk that is not finished, $SAYS" "${says#*:}" bash "$at/image.sh" base
   PATH=$dir/qemu:$PATH stops 'and what was said last' "^E: $SAYS (planted)" bash "$at/image.sh" base
