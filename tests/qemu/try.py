@@ -59,6 +59,7 @@ ROUND = HERE.parent / "rounds" / "plain.sh"
 ARMS = HERE.parent / "rounds" / "arms.py"
 SERVER = HERE / "server.sh"
 MEMORY = 4096
+MAKING = 4096  # what image.sh gives to the virtual computer that makes the disk
 
 
 def place(name, standard, below):
@@ -486,6 +487,7 @@ def look(memory, server):
     # Estimates, rounded up from the size of the files after a run: the most that is there at once was not measured.
     there, broken = server.there()
     disk = [(0 if "base" in there else 5e9) + (0 if "virtax" in there else 1e9), 1e9 if "installed" in there else 2e9]
+    memory = max(memory, 0 if "base" in there else MAKING)
     report = doctor.look([CACHE, STATE], disk, (memory + 512) * 2**20)
     if broken and not report.missing:  # else it may be for want of what is named already
         report.lacks(f"what is here from the last time could not be looked at: {broken}", by_hand=True)

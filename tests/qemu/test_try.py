@@ -223,6 +223,18 @@ class Doctor(unittest.TestCase):
             self.assertEqual(run.returncode, 2, run.stderr)
             self.assertIn("that says nothing about virtax", run.stderr)
 
+    def test_the_memory_that_making_the_disk_needs(self):
+        """The virtual computer that makes the disk has its own size, whatever size the server gets."""
+        class Here:
+            def __init__(self, *there):
+                self.there = lambda: (there, "")
+
+        def needed(memory, *there):
+            report = try_py.look(memory, Here(*there))
+            return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
+        self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
+        self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
+
     def test_no_memory_is_no_size(self):
         run = subprocess.run([TRY, "--mem", "0"], env=self.path_without("jq"), stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual((run.returncode, (self.folder / "state").exists()), (2, False), run.stdout)
