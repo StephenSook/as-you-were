@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
-use raise_dead::{Dead, Vmcore, beginning, give_away};
+use raise_dead::{Dead, Vmcore, beginning, give_away, words};
 use raise_first::grow::{self, Block, Door, Known, Online, Plan, Span, Use};
 use raise_first::{devices, holders, iommu};
 use serde::{Deserialize, Serialize};
@@ -176,17 +176,34 @@ fn processors() -> Result<Vec<String>, String> {
     Ok(all)
 }
 
-/// Where the dead Linux had found the list of the memory before it, when it was a second one too. It is an error when it
-/// kept away from pages that the hardware had found broken: which ones is not read here, so with a single one nothing is
-/// taken.
+/// Where the dead Linux had found the list of the memory before it, when it was a second one too. It is an error when the
+/// hardware had found a part of its memory broken: which one is not read here, so nothing is taken then. A page that kills
+/// Linux is marked but not counted (mce_panic in arch/x86/kernel/cpu/mce/core.c), and firmware that reports one only
+/// writes into the log.
 fn before(memory: &Vmcore, told: &str) -> Result<Option<u64>, String> {
     let begins = beginning(told)?;
     let dead = Dead::new(memory, told, &build()?, begins)?;
-    let long = |name| dead.u64(address(name)?.wrapping_sub(address("_stext")?).wrapping_add(begins));
-    match long("num_poisoned_pages")? {
-        0 => Ok(Some(long("elfcorehdr_addr")?).filter(|at| *at != u64::MAX)),
-        pages => Err(format!("{pages} pages of the dead Linux' memory were broken, and which ones is not known here")),
+    let place = |name| Ok::<u64, String>(address(name)?.wrapping_sub(address("_stext")?).wrapping_add(begins));
+    if let Some(broken) = broken(
+        dead.u64(place("num_poisoned_pages")?)?,
+        dead.u32(place("mce_panicked")?)?,
+        words::hardware(&words::last()?),
+    ) {
+        return Err(broken);
     }
+    Ok(Some(dead.u64(place("elfcorehdr_addr")?)?).filter(|at| *at != u64::MAX))
+}
+
+/// Why a part of the dead Linux' memory may be broken: the pages that it kept away from, how many of its processors died
+/// of a machine check, and what the hardware had reported last.
+fn broken(pages: u64, checks: u32, reported: Option<&str>) -> Option<String> {
+    let what = match (pages, checks, reported) {
+        (0, 0, None) => return None,
+        (0, 0, Some(line)) => format!("the hardware of the dead Linux had reported an error ({line})"),
+        (0, _, _) => "the dead Linux died of a machine check".into(),
+        _ => format!("{pages} pages of the dead Linux' memory were broken"),
+    };
+    Some(format!("{what}, and which memory is broken is not known here"))
 }
 
 /// Whether the kernel has memory low enough to copy the data of a card there that reaches no further.
@@ -385,6 +402,24 @@ fn put(path: &str, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_is_taken_when_a_part_of_it_may_be_broken() {
+        let line = Some("mce: [Hardware Error]: Machine check events logged");
+        assert_eq!(broken(0, 0, None), None);
+        for (pages, checks, reported, why) in [
+            (0, 0, line, "the hardware of the dead Linux had reported an error (mce: [Hardware Error]: Machine check"),
+            // The page that killed it is not among the counted ones.
+            (0, 1, None, "the dead Linux died of a machine check, and which memory"),
+            (0, 2, line, "the dead Linux died of a machine check, and which memory"),
+            (3, 0, None, "3 pages of the dead Linux' memory were broken, and which memory"),
+            (3, 1, line, "3 pages"),
+        ] {
+            let said = broken(pages, checks, reported).expect("a reason");
+            assert!(said.starts_with(why), "{said}");
+            assert!(said.ends_with("is broken is not known here"), "{said}");
+        }
+    }
 
     #[test]
     fn why_it_did_not_end_well_is_said_until_something_else_is_loaded() {

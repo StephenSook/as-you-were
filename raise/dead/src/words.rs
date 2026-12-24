@@ -36,6 +36,11 @@ pub fn reason(words: &[Word]) -> Option<String> {
     Some(led.map_or_else(|| words[panic].text.clone(), |led| format!("{}; {}", led.text, words[panic].text)))
 }
 
+/// The last thing that the hardware reported as broken: the kernel marks such lines (HW_ERR, include/linux/printk.h).
+pub fn hardware(words: &[Word]) -> Option<&str> {
+    words.iter().rev().map(|word| word.text.as_str()).find(|text| text.contains("[Hardware Error]"))
+}
+
 fn read<M: Memory>(dead: &Dead<M>, told: &str, lines: usize) -> Result<Vec<Word>, String> {
     let word = |name: String| {
         let found = told.lines().find_map(|line| line.strip_prefix(&*name)?.strip_prefix('='));
@@ -199,6 +204,19 @@ mod tests {
         // A ring that leads nowhere.
         let told = format!("{TOLD}{LOG}");
         assert!(read(&Dead::any(&pages, &told).expect("a dead kernel"), &told, 1).is_err());
+    }
+
+    #[test]
+    fn broken_hardware_is_heard() {
+        let words = |lines: &[&str]| lines.iter().map(|text| Word { at: 1, text: (*text).into() }).collect::<Vec<_>>();
+        let (memory, firmware) = (
+            "mce: [Hardware Error]: CPU 3: Machine Check Exception: 5 Bank 9: bea0000000000108",
+            "{1}[Hardware Error]: Hardware error from APEI Generic Hardware Error Source: 0",
+        );
+        let end = "Kernel panic - not syncing: Fatal machine check";
+        assert_eq!(hardware(&words(&["one", firmware, memory, "two", end])), Some(memory));
+        assert_eq!(hardware(&words(&[firmware, end])), Some(firmware));
+        assert_eq!(hardware(&words(&["mce: CPU0: Thermal monitoring enabled (TM1)", end])), None);
     }
 
     #[test]
