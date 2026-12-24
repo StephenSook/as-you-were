@@ -5,6 +5,8 @@
 #   first.sh waits <raise-first>      what becomes of the server when the program that goes on with the machines never
 #                                     ends? <raise-first> is the build that goes on whatever it found
 #                                     (--features control-go-on-anyway). This takes three minutes and a half.
+#   first.sh ends <raise-first>       the same build, with a program that ends badly: is it said why, and does the server stay
+#                                     when a machine runs again?
 #   first.sh restart <raise-first>    a driver hangs when the server restarts, does its watchdog end that? This takes two
 #                                     minutes, and needs the headers of the kernel that runs.
 # It needs /dev/kvm, and root for the kernel's file. KERNEL names another one.
@@ -12,7 +14,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-[ $# = 2 ] || { sed -n '3,9s/^# //p' "$0" >&2; exit 2; }
+[ $# = 2 ] || { sed -n '3,11s/^# //p' "$0" >&2; exit 2; }
 first=$2
 kernel=${KERNEL:-/boot/vmlinuz-$(uname -r)}
 work=$(mktemp -d)
@@ -75,13 +77,14 @@ except BlockingIOError: pass'
   done
 }
 
-waits() {
+said() { tr -d '\r' < "$work/$1.serial" | grep -c "$2" || [ $? = 1 ]; }
+one_goes_on='  1034 ms machine web-1 goes on'
+
+with_next() { # with_next <kind>...: a start for each folder of these names, all at once
   local kind
-  for kind in none one; do
-    mkdir "$work/$kind"
+  for kind; do
     # It stands for /next, and for the server's own system.
     "${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$work/$kind/next" "$here/first/next.c"
-    [ "$kind" = none ] || echo '  1034 ms machine web-1 goes on' > "$work/$kind/steps"
     image "$work/$kind"
     (
       boot "$work/$kind.cpio" "file,id=port,path=$work/$kind.serial" 240 console=ttyS0
@@ -89,11 +92,30 @@ waits() {
     ) &
   done
   wait
-  for kind in none one; do
+  for kind; do
     tr -d '\r' < "$work/$kind.serial" | sed "s/^/$kind: /"
     echo "$kind: $(cat "$work/$kind.took") s"
   done
-  said() { tr -d '\r' < "$work/$1.serial" | grep -c "$2" || [ $? = 1 ]; }
+}
+
+ends() {
+  mkdir "$work"/{why,none,one}
+  echo 'no machine goes on: web-1: it is torn' > "$work/why/why"
+  echo '   812 ms the storage server is started' > "$work/none/steps"
+  echo "$one_goes_on" > "$work/one/steps"
+  touch "$work"/{none,one}/killed
+  with_next why none one
+  check 'its own words are the reason' 1 "$(said why '^raise-first: no machine goes on: web-1: it is torn; the server starts again$')"
+  check 'when it was killed, it is what it did last' 1 \
+    "$(said none '^raise-first: /next ended: signal: 9 (SIGKILL), after: the storage server is started; the server starts again$')"
+  check 'when one goes on, its server stays' '1 1 1 0' \
+    "$(said one '^raise-first: /next ended: .*, but there are machines that run again$') $(said one '^raise-first: it went on in a second Linux with 1 of 1 machines; the network did not come back with it$') $(said one '^planted: the own system runs') $(said one 'the server starts again')"
+}
+
+waits() {
+  mkdir "$work"/{none,one}
+  echo "$one_goes_on" > "$work/one/steps"
+  with_next none one
   check 'no machine goes on: the server starts again, and says why' '1 0 yes' \
     "$(said none '^raise-first: /next did not end in 180 s; the server starts again$') $(said none 'own system') $([ "$(cat "$work/none.took")" -lt 230 ] && echo yes)"
   check 'one goes on: its server stays, and /next with it' '1 1 0' \
@@ -123,6 +145,7 @@ restart() {
 
 case $1 in
   consoles) consoles ;;
+  ends) ends ;;
   restart) restart ;;
   waits) waits ;;
   *) echo "there is no $1" >&2; exit 2 ;;

@@ -71,6 +71,19 @@ Right after a crash the worker's view of the cluster may be older than what the 
 
 One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
 
+## What is written down of a crash, and of what would be lost in one
+
+| file | who writes it, and when | what is in it |
+|---|---|---|
+| `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash | what it found, `went_on` for whether every check passed, and `reasons` when not |
+| `/keep/raise/went.json` | the same program, when `raise-next` has ended or was given up. The newest crash alone | `boot`, the Linux that ended; `machines`, those that go on; `refused`, the others with why; `network`, whether it came back, `null` when there was none to bring back; `ended`, why the server starts again after all, `null` when it does not |
+| `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |
+| `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm` and `disarm`, and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
+
+`raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
+
+Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux.
+
 ## How long the first program of the second Linux waits
 
 `raise-first` runs before and around `raise-next`. The table has each thing it waits for. It says on every console what it gave up.
@@ -78,7 +91,7 @@ One program: cloud-init. The first program has put the network back before the s
 | it waits for | at most | what happens then |
 |---|---|---|
 | a console that takes no line | not at all; 0.5 s before the server's own system starts or the server starts again | the rest of what it had for that console is lost there <!-- not a result: a limit in the program --> |
-| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again <!-- not a result: a limit in the program --> |
+| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again. It is the same when `raise-next` ends badly or is killed <!-- not a result: a limit in the program --> |
 | the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
 | every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
 | a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |
