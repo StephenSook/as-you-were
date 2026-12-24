@@ -1,6 +1,6 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
 use std::process::Command;
@@ -8,6 +8,7 @@ use std::process::Command;
 use raise_first::keeps::Keeps;
 use raise_state::device;
 
+use crate::gap;
 use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
@@ -42,6 +43,10 @@ const KEEP: &str = "/keep";
 /// The installer's words for the kernel, and what is there since a start with them came up.
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
+/// Of raise/install/arm.sh.
+const LOCK: &str = "/run/raise/arm.lock";
+const MAKING: &str = "/run/raise/making";
+const EARLY: &str = "/run/raise/early";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Nobody but a person decides that, because a damaged one may have the only copy of machines.
 const ANEW: &str =
@@ -145,6 +150,19 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         Err(error) => reasons.push(format!("{CHANNELS}: {error}")),
     }
     reasons
+}
+
+/// Since when raise/install/arm.sh makes a second Linux ready, and what it is at. It holds the lock as long as it does.
+pub fn making() -> Option<String> {
+    let held = File::open(LOCK).is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)));
+    let text = fs::read_to_string(MAKING).ok().filter(|_| held)?;
+    let (since, what) = text.trim().split_once(' ')?;
+    Some(format!("for {} s now: {what}", (gap::now() / 1000).saturating_sub(since.parse().ok()?)))
+}
+
+/// Whether what is loaded was made in an earlier start and has not been held against a new one yet.
+pub fn is_early() -> bool {
+    Path::new(EARLY).exists()
 }
 
 /// What a person should know although it is no reason against the server as it runs now.

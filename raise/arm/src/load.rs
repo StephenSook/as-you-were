@@ -30,6 +30,9 @@ const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// "armed", or why the machines' pages do not lie in kept memory.
 const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
+/// The reason when no record is there.
+pub const NONE: &str = "no second Linux is loaded: raise arm";
+
 /// What of the image puts the network back.
 const NETWORK: &str = "bin/raise-net";
 /// What of the image goes on after the checks.
@@ -332,7 +335,7 @@ pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
 
 pub fn record() -> Result<Record, String> {
     let text = fs::read_to_string(RECORD).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => "no second Linux is loaded: raise arm".into(),
+        io::ErrorKind::NotFound => NONE.into(),
         _ => format!("{RECORD}: {error}"),
     })?;
     serde_json::from_str(&text).map_err(|error| format!("{RECORD}: {error}"))

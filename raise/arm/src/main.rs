@@ -311,13 +311,21 @@ fn judge() -> (Vec<String>, Option<load::Record>) {
 
 fn reasons() -> (Vec<String>, Option<load::Record>) {
     let record = load::record();
-    let mut reasons = match &record {
+    let making = server::making();
+    let mut reasons = match (&record, &making) {
         // What else is missing does not count while there is no place for one.
-        Err(_) if comeback() => return (vec![SECOND.into()], None),
+        (Err(_), _) if comeback() => return (vec![SECOND.into()], None),
         // To load one is no way out then, and the reason that is one comes from the server.
-        Err(_) if server::has_no_place() => Vec::new(),
-        Err(reason) => vec![reason.clone()],
-        Ok(_) => Vec::new(),
+        (Err(_), _) if server::has_no_place() => Vec::new(),
+        (Err(reason), Some(how)) if reason == load::NONE => {
+            vec![format!("no second Linux is loaded yet. One is being made ready {how}")]
+        }
+        (Err(reason), _) => vec![reason.clone()],
+        (Ok(_), _) if server::is_early() => vec![format!(
+            "the second Linux that is loaded is of an earlier time, and whether it still fits this server is {}",
+            making.map_or("not known".into(), |how| format!("being looked at {how}"))
+        )],
+        (Ok(_), _) => Vec::new(),
     };
     let record = record.ok();
     reasons.extend(record.iter().flat_map(load::check));

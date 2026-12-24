@@ -354,6 +354,21 @@ check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
 check 'it is told again, and the file for the worker says so' '0 0 0 0' "$(watched) $(lacks)"
 on 'raise disarm > said'
 check 'one that a person takes out is back, and the person is told so' '1 0 0 0' "$(on 'grep -c "systemctl stop raise-watch.timer" said') $(watched)"
+making() { # making <first command>: one is made while the list of the network is not there. What raise says, and its end
+  # shellcheck disable=SC2016 # it runs over there
+  on 'systemctl stop raise-watch.timer raise-net; mv /keep/raise/net.json list; raise disarm > /dev/null; '"$1"'
+    systemd-run --quiet --unit by-hand bash /usr/lib/raise/arm.sh now
+    for _ in $(seq 100); do ! grep -q "network yet" /run/raise/making || break; sleep 0.1; done
+    raise loaded | grep -v "raise-net\|net.json" | sed "s/ [0-9]* s / some /"; cat /sys/kernel/kexec_crash_loaded
+    mv list /keep/raise/net.json; systemctl start raise-net
+    for _ in $(seq 300); do systemctl -q is-active by-hand || break; sleep 0.2; done
+    systemctl start raise-watch.timer; raise loaded > /dev/null; echo $?'
+}
+how='for some now: virtax has not made all of its network yet'
+check 'after a start the image from before is loaded at once, and called protected only when it still fits' \
+  "NOT PROTECTED: the second Linux that is loaded is of an earlier time, and whether it still fits this server is being looked at $how 1 0" "$(making : | xargs)"
+check 'without one it says that the second Linux is being made ready' \
+  "NOT PROTECTED: no second Linux is loaded yet. One is being made ready $how 0 0" "$(making 'rm /usr/lib/raise/second-*.img' | xargs)"
 # shellcheck disable=SC2016 # it runs over there
 on 'echo $(($(cat /sys/module/kvm/parameters/halt_poll_ns) + 1)) > /sys/module/kvm/parameters/halt_poll_ns'
 check 'another setting of KVM' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: .*kvm.halt_poll_ns"')"
