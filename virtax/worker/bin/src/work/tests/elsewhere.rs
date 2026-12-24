@@ -148,14 +148,23 @@ async fn a_disk_is_dropped_only_where_it_is_this_workers() {
         };
         soon("the storage server says what it has", knows).await;
         let as_it_was = host.local.state().volumes[&volume].clone();
-        for (holder, written_since, is_ours) in [
-            (us, false, true),
-            (None, false, true),
-            (None, true, false),
-            (Some(OTHER), false, false),
-            (Some(OTHER), true, false),
+        let machine = host.local.state().machines[&host.machine].clone();
+        for (on, holder, written_since, is_ours) in [
+            (us, us, false, true),
+            (us, None, false, true),
+            (None, None, false, true),
+            (us, None, true, false),
+            (Some(OTHER), None, false, false),
+            (Some(OTHER), Some(OTHER), false, false),
+            (Some(OTHER), Some(OTHER), true, false),
         ] {
             host.disk_is(holder, written_since);
+            let mut placed = machine.clone();
+            placed.on = on.map(NodeName::from);
+            let of = host.machine.clone();
+            host.local
+                .change(|state| state.machines.insert(of, placed))
+                .unwrap();
             let given = working.shared.letting_go(&volume, false);
             let dropped = Order::Drop {
                 volume: volume.clone(),
@@ -169,10 +178,14 @@ async fn a_disk_is_dropped_only_where_it_is_this_workers() {
             assert_eq!(
                 given,
                 LettingGo::By(order),
-                "{holder:?}, written since: {written_since}, keeps machines: {keeps}"
+                "on {on:?}, {holder:?}, written since: {written_since}, keeps machines: {keeps}"
             );
+            let (of, was) = (host.machine.clone(), machine.clone());
             host.local
-                .change(|state| state.volumes.insert(volume.clone(), as_it_was.clone()))
+                .change(|state| {
+                    state.volumes.insert(volume.clone(), as_it_was.clone());
+                    state.machines.insert(of, was)
+                })
                 .unwrap();
         }
         working.end().await;

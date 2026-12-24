@@ -22,6 +22,14 @@ fn recorded(working: &Working, id: &str) -> Vec<HeldRegion> {
     machine.map_or_else(Vec::new, |machine| machine.regions.clone())
 }
 
+/// Has the module let no region go from now on but the first `goes`, as it does
+/// with memory that a machine runs on.
+fn runs_on_the_rest(host: &Host, goes: usize) {
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let next = move || asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    host.memory.0.lock().unwrap().in_use = Some(Arc::new(move || next() >= goes));
+}
+
 /// Has the worker's record be as one written before names were looked after:
 /// `id` has `regions`.
 fn record(working: &Working, id: &str, regions: &[HeldRegion]) {
@@ -46,7 +54,8 @@ fn vmm_of(working: &Working, id: &str) -> PathBuf {
 /// the module gives it the region name that the record has for the one that
 /// stands still. The host's Linux ends once more, and the second machine goes
 /// on: it is taken back with its own memory, also by a worker that finds the
-/// name in both records, and stays as it is when the first one is stopped.
+/// name in both records, and stays as it is when the first one is stopped. That
+/// stop ends: it does not wait for the memory that the second one runs on.
 #[tokio::test]
 async fn a_region_that_got_the_name_of_another_machines_is_that_ones_alone() {
     for both in [false, true] {
@@ -89,8 +98,10 @@ async fn a_region_that_got_the_name_of_another_machines_is_that_ones_alone() {
         assert_eq!(recorded(&working, &second), its);
         assert_eq!(recorded(&working, &first).len(), 0);
 
+        runs_on_the_rest(&host, 0);
         host.stop().await;
         working.passes(3, &host).await;
+        host.memory.0.lock().unwrap().in_use = None;
         assert_eq!(listed(&host)[&its[0].name], its[0].own);
         assert_eq!((host.starts(), host.processes.count()), (2, 1));
         host.wants(Phase::Running).await;
@@ -140,7 +151,8 @@ async fn a_start_takes_no_region_for_its_own_that_is_another_machines() {
 
 /// A stop gives up the regions of the machine that was stopped alone. One that
 /// the module has for another machine by now stays, though the record has its
-/// name; and while the module does not say whose its regions are, none goes.
+/// name, and the stop does not wait for it; and while the module does not say
+/// whose its regions are, none goes.
 #[tokio::test]
 async fn a_stop_gives_up_no_region_of_another_machine() {
     let (first, second) = ("name-stop-1", "name-stop-2");
@@ -161,7 +173,9 @@ async fn a_stop_gives_up_no_region_of_another_machine() {
     working.passes(3, &host).await;
     let before: Vec<RegionName> = listed(&host).into_keys().collect();
     assert_eq!(before, [had[0].name.clone(), its[0].name.clone()]);
+    runs_on_the_rest(&host, 1);
     host.memory.0.lock().unwrap().listing = Listing::Lists;
+    host.stop().await;
     soon("its own region goes", || listed(&host).len() == 1).await;
     working.passes(3, &host).await;
     assert_eq!(listed(&host)[&its[0].name], its[0].own);

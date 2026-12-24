@@ -694,6 +694,61 @@ async fn what_the_next_linux_did_not_bring_back_starts_only_when_nothing_keeps_i
     }
 }
 
+/// The Linux that was to bring the machine back ended as well, and the host's
+/// firmware started it again; the file is there still. Nothing is left of the
+/// machine then: an ordinary one is started from its disks and says why, one
+/// that was kept strictly waits for a person. Without the firmware's start, as
+/// in the Linux that the file was written in, it stays as it is.
+#[tokio::test]
+async fn a_file_of_a_comeback_that_ended_in_a_restart_keeps_no_ordinary_machine_down() {
+    const ENDED_TOO: &str = "the Linux that was to go on with it ended as well";
+    for (name, why, mode, label) in [
+        ("whole-refused", Some("a page is missing"), "keep", false),
+        ("whole-unsaid", None, "keep", false),
+        ("whole-label", Some("a page is missing"), "keep", true),
+        ("whole-mode", Some("a page is missing"), "strict", false),
+    ] {
+        let host = Host::new(name).await;
+        host.local.label_strict(&host.machine, label);
+        host.lose_the_vmms();
+        host.write(&Record {
+            mode: mode.into(),
+            why: why.map(String::from),
+            ..host.record()
+        });
+        let said = why.unwrap_or(ENDED_TOO);
+        let working = host.work(LATER);
+        host.is_told(&["did not come back", said]).await;
+        working.passes(5, &host).await;
+        assert_eq!(host.starts(), 1, "{name}: not by the firmware");
+        working.end().await;
+
+        crate::waiting::forget(&host.machine);
+        let working = host.work_with(Some(host.records(LATER, true)), &host.local);
+        if label || mode == "strict" {
+            host.is_told(&["did not come back", said, "stop it"]).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.starts(), 1, "{name}");
+            assert!(host.file().exists());
+            host.stop().await;
+            host.wants(Phase::Running).await;
+            soon("a person's start is an ordinary one", || host.starts() == 2).await;
+        } else {
+            soon("it is started from its disks", || host.starts() == 2).await;
+            soon("it says so, and why", || {
+                let says = again(&host);
+                says.contains("started again from its disks") && says.contains(said)
+            })
+            .await;
+            assert!(!host.file().exists());
+        }
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), host.told()), (2, String::new()), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// While the host's Linux goes on, a strict machine is started, stopped,
 /// started and found again by its worker as any other; and one that came back
 /// says nothing of a start, nor does one after a worker's restart.
