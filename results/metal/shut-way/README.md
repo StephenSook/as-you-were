@@ -4,12 +4,12 @@ These rounds are trials of As You Were itself on a real server, not counted ones
 
 **What was seen.** After a crash the machine went on after 2.0 s, as in every other round. Its caller heard nothing for 13.2 s. The next rounds with the same programs were silent for 2.3 to 3.4 s. The judge lets such a round pass, because nothing was lost and 13 s are less than its limit. A person at the other end would have seen a dead connection.
 
-**How it was looked for.** Ideas first, each with a test that could end it: the provider's gateway had forgotten the server's address (no: a round without any machine answered after 2.0 s). A queue of the machine's network device was read by nobody (no: 60 of 60 quiet connections were answered). The server's own firewall dropped the packets (no: it wrote none down). Then a small program in the second Linux wrote down every packet on every network device between the card and the machine, and one round after the other was played until it happened again. That was `k1`.
+**How it was looked for.** Ideas first, each with a test that could end it: the provider's gateway had forgotten the server's address (no: a round without any machine answered after 2.0 s). A queue of the machine's network device was not read any more (no: 60 of 60 quiet connections were answered). The server's own firewall dropped the packets (no: it wrote none down). Then a small program in the second Linux wrote down every packet on every network device between the card and the machine, and one round after the other was played until it happened again. That was `k1`.
 
 **What it was.**
 
 1. The second Linux makes a pair of network devices, `vx-ing` for the server and its other end for virtax's ingress node. The kernel gives `vx-ing` a random hardware address. The first packets pass, and the ingress node notes that address.
-2. A moment later udev, a part of Ubuntu that knows nothing of this, gives `vx-ing` its lasting address, as Ubuntu does with each such device (`MACAddressPolicy=persistent`). Nobody tells the ingress node.
+2. A moment later udev, a part of Ubuntu that knows nothing of this, gives `vx-ing` its lasting address, as Ubuntu does with each such device (`MACAddressPolicy=persistent`). The ingress node is not told.
 3. From then on the ingress node sends to the old address. Linux drops a packet that is for another address, without a word.
 4. As soon as the machine sends anything, the server asks for the ingress node, and that question carries the new address. Then all is well again. So it is seen only when the machine's first answer got through before step 2 and the machine has nothing more to say. In `k1` the way stayed shut until virtax's own services asked, 9 s later.
 

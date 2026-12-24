@@ -20,7 +20,7 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
   ends with 1: that network is newer than the list. From before its first change until it is done there is the file
   `/run/raise/net-begun`. A second `put` that finds it changes nothing and ends with 1, whether the other one still runs or
-  broke off half way: only a new start of the server makes such a network whole. A `put` that was refused before it changed
+  broke off half way: only a new start of the server makes such a network whole (`results/net/ended-tap`). A `put` that was refused before it changed
   anything takes the file away again.
 - Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
   memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
@@ -159,7 +159,7 @@ this second network loses every connection through a public port: the answers of
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
 | **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset |
-| Hardware addresses of the neighbours | the kernel | asked for again |
+| Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer <!-- not a result: a setting of raise-net --> |
 
 Two kinds of values cannot be copied as they are:
 

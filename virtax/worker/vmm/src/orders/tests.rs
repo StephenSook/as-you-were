@@ -914,6 +914,71 @@ async fn a_machine_that_another_vmm_keeps_is_not_started_unprotected() {
     }
 }
 
+/// Polls an order once: what it sends to a thread that blocks is on its way
+/// then, and what comes after that is not.
+fn begun<T>(order: std::pin::Pin<&mut impl Future<Output = T>>) {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(order.poll(&mut context).is_pending());
+}
+
+/// A take that began before the vmm was told to keep its next machine has
+/// nothing to keep it by: it is refused, and the next one is kept.
+#[tokio::test]
+async fn a_machine_that_is_to_be_kept_since_it_was_on_its_way_is_not_taken_without() {
+    let two = two();
+    let cache = tempfile::tempdir().expect("a directory");
+    let orders = orders_in(cache.path());
+    let mut take = Box::pin(orders.take(Request::new(taking(&two.first, None, None))));
+    {
+        let _holding = lock(&orders.shared.holding);
+        begun(take.as_mut());
+        *lock(&orders.shared.keeping) = Some(kept::KeepRequest {
+            directory: cache.path().join("one").display().to_string(),
+            ..Default::default()
+        });
+    }
+    let status = take.await.expect_err("it is refused");
+    assert_eq!(status.code(), Code::Aborted, "{status:?}");
+    let take = orders.take(Request::new(taking(&two.first, None, None)));
+    take.await.expect("the vmm takes it");
+    let holding = lock(&orders.shared.holding);
+    let Holding::Busy(held) = &*holding else {
+        panic!("the vmm has the machine");
+    };
+    assert!(held.kept.is_some(), "it is to be kept");
+}
+
+/// A machine that was started between the two halves of a prepare runs on.
+#[tokio::test]
+async fn a_prepare_that_a_start_crossed_does_not_end_the_machine() {
+    let two = two();
+    let cache = tempfile::tempdir().expect("a directory");
+    let orders = orders_in(cache.path());
+    let request = preparing(&two.second, None);
+    let mut prepare = Box::pin(orders.prepare(Request::new(request)));
+    begun(prepare.as_mut());
+    let taken = || matches!(&*lock(&orders.shared.holding), Holding::Busy(_));
+    for _ in 0..1000 {
+        if taken() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    assert!(taken());
+    let phase = |now: Option<Phase>| {
+        let mut holding = lock(&orders.shared.holding);
+        let Holding::Busy(held) = &mut *holding else {
+            panic!("the vmm has its machine no more");
+        };
+        held.phase = now.unwrap_or(held.phase);
+        held.phase
+    };
+    phase(Some(Phase::Running));
+    let status = prepare.await.expect_err("it is refused");
+    assert_eq!(status.code(), Code::FailedPrecondition, "{status:?}");
+    assert_eq!(phase(None), Phase::Running);
+}
+
 /// A vmm that has no part in the machine another one keeps, refused or never
 /// started, ends and takes nothing of it along.
 #[tokio::test]

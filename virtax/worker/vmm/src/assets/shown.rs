@@ -105,6 +105,13 @@ pub enum Ungained {
     Unwritable(Unwritable),
 }
 
+impl Ungained {
+    /// Whether the machine may see a part of it all the same.
+    pub fn half(&self) -> bool {
+        matches!(self, Self::Unwritable(Unwritable::Write(_)))
+    }
+}
+
 fn needs(node: &Node, path: &Path) -> Result<u64, Ungained> {
     match &node.content {
         Content::Regular { size, .. } => Ok(size.div_ceil(BLOCK) * BLOCK),

@@ -5,7 +5,8 @@
 #     as-you-were-<id>-x86_64.tar.xz     the programs, the memory module's package, the licences and manifest.json. Whose
 #                                        software is linked in, with its texts: THIRD-PARTY.txt (notices.py)
 #     as-you-were-<id>-source.tar.gz     all source of that commit, with the licences
-#     as-you-were-<id>-glibc-source.tar  Ubuntu's source of the C library that is linked into the programs of the second Linux
+#     as-you-were-<id>-glibc-<version>-source.tar  Ubuntu's source of the C library that is linked into programs of the second
+#                                        Linux. It is that of this computer, and glibc.txt has to know its version
 #     release.txt                        all three, with length and hash. As tests/qemu/release.txt it says what `image.sh virtax ours` loads
 #
 # package.sh installs from such a folder on a test server that has nothing else of ours: whether something is missing in it.
@@ -57,11 +58,18 @@ changed=$(git -C "$repo" diff --name-only --no-renames "$import" "$commit" -- vi
 virtax=$(here=$tree/tests/qemu && of_virtax version)
 
 # Before anything is built, because that takes long: which C library gets linked in, unchanged as Ubuntu has it, and its source.
-libc=$(realpath "$(gcc -print-file-name=libc.a)")
-libc=$(dpkg -S "$libc") || die "no package of Ubuntu has the C library here ($libc)"
-libc=${libc%%: *}
-[ -z "$(dpkg --verify "$libc")" ] || die "the files of $libc are not as Ubuntu made them"
-glibc_source=$(bash "$tree/tests/qemu/image.sh" glibc "$(dpkg-query -W -f '${source:Version}' "$libc")")
+linked_libc() { # its version and its hash
+  local file package
+  file=$(realpath "$(gcc -print-file-name=libc.a)")
+  package=$(dpkg -S "$file") || die "no package of Ubuntu has the C library here ($file)"
+  package=${package%%: *}
+  [ -z "$(dpkg --verify "$package")" ] || die "the files of $package are not as Ubuntu made them"
+  echo "$(dpkg-query -W -f '${source:Version}' "$package") $(sha256sum < "$file" | cut -d' ' -f1)"
+}
+name=as-you-were-$id
+libc=$(linked_libc)
+libc_source=$name-glibc-${libc% *}-source.tar
+bash "$tree/tests/qemu/image.sh" glibc "${libc% *}" "$out/$libc_source"
 
 parts=$work/parts
 mkdir "$parts"
@@ -143,6 +151,8 @@ fi
 
 say 'writing down whose software is linked in'
 python3 -I "$tree/tests/qemu/notices.py" write "$parts" "$parts/THIRD-PARTY.txt" "${linked[@]}" >&2
+# Ubuntu can update itself while this builds. Then nothing says which of the two C libraries a program has.
+[ "$(linked_libc)" = "$libc" ] || die "the C library here is not the one any more that it was at the beginning, glibc ${libc% *}: start again"
 
 glibc=$(release/glibc-needed "${programs[@]/#/$parts/}")
 kernel=$(sed -n 's/^kernel=//p' "$tree/tests/qemu/image.sh")
@@ -177,19 +187,17 @@ json.dump({
 PY
 
 say 'packing it'
-name=as-you-were-$id
 time=$(git -C "$repo" show -s --format=%ct "$commit")
 same=(--sort=name "--mtime=@$time" --owner=0 --group=0 --numeric-owner)
 tar "${same[@]}" -C "$parts" -c . | xz -T0 -6 > "$out/$name-x86_64.tar.xz"
 git -C "$repo" archive --format=tar --prefix="$name/" "$commit" | gzip -n -9 > "$out/$name-source.tar.gz"
-# Its files are packed already, and stay as Ubuntu signed them.
-grep -v '^#' "$tree/tests/qemu/glibc.txt" | sed 's|.*/||' | tar "${same[@]}" -C "$glibc_source" --files-from=- -cf "$out/$name-glibc-source.tar"
 {
   echo "# Made by tests/qemu/release.sh. <SHA-256> <length> <file>"
   echo "commit $commit"
   echo "virtax $(git -C "$repo" rev-parse "$commit:virtax")"
+  echo "glibc ${libc% *}"
   echo "from https://github.com/StephenSook/as-you-were/releases/download/build-$id"
-  for file in "$name-x86_64.tar.xz" "$name-source.tar.gz" "$name-glibc-source.tar"; do
+  for file in "$name-x86_64.tar.xz" "$name-source.tar.gz" "$libc_source"; do
     echo "file $(sha256sum < "$out/$file" | cut -d' ' -f1) $(stat -c %s "$out/$file") $file"
   done
 } > "$out/release.txt"

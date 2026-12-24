@@ -203,6 +203,99 @@ went on too. `ways-facts.txt` has the sums, counted anew from `told.json` by `te
 - The case `restart` in `results/round` is `run.py`'s own control: a server that starts anew in the ordinary way has to FAIL.
 - The computer had other work (`load.txt`), and the server had four of its cores to itself.
 
+### A caller who is silent after the first answer
+
+Made with `tests/rounds/asked.sh` on 24 December between 06:52 and 07:25 UTC, on the same server. These rounds are trials and
+not counted ones: `raise-net` was exchanged by hand, and virtax's own start in the second Linux was held up for 10 s
+(`planted.txt`), as late as it comes on a real server. One caller has a question under way when the server crashes, hears the
+answer, says nothing for 5 s, and asks again. The scripts are those of commit 3dbef3cfe, and in `asked-before-3` and
+`asked-repair-*` of the ones before it, with the same `asked.py`.
+
+| Folder | `raise-net` | First answer | The next one, 5 s later | One more | Verdict |
+|---|---|---|---|---|---|
+| `asked-before-1` | of build 00354d0e3 | 1.598 s | 6.971 s | 0.001 s | FAIL |
+| `asked-before-2` | the same | 2.076 s | 6.731 s | 0.004 s | FAIL |
+| `asked-before-3` | the same | 3.598 s | 6.902 s | 0.001 s | FAIL |
+| `asked-quick-1` | the same source, and commit e798d1dbd: the card asks for its router 20 times a second | 2.077 s | 7.453 s | 0.001 s | FAIL |
+| `asked-quick-2` | the same | 1.924 s | 7.024 s | 0.001 s | FAIL |
+| `asked-quick-3` | the same | 1.951 s | 6.646 s | 0.002 s | FAIL |
+| `asked-quick-4` | the same | 1.934 s | 6.522 s | 0.001 s | FAIL |
+| `asked-repair-1` | with commit 78d06d4f8: `vx-ing` has its address from before the crash | 1.922 s | 0.001 s | 0.003 s | PASS |
+| `asked-repair-2` | the same | 1.915 s | 0.001 s | 0.001 s | PASS |
+| `asked-repair-3` | the same | 1.882 s | 0.001 s | 0.001 s | PASS |
+| `asked-1` | the source of 00354d0e3 with both commits | 1.948 s | 0.001 s | 0.001 s | PASS |
+| `asked-2` | the same | 1.979 s | 0.001 s | 0.001 s | PASS |
+| `asked-3` | the same | 1.972 s | 0.001 s | 0.009 s | PASS |
+
+- What closed the way: the second Linux makes the pair of devices to the ingress node, and the kernel makes up a hardware
+  address for the host's end. The ingress node notes it with the first packet. When the server's own system starts, udev
+  gives that end another one, and Linux drops what still comes for the old one. Anything that the machine or the server
+  sends to the ingress node opens the way again. `devices.txt` shows that udev's own rule for that (`99-default.link`)
+  looked at the device in each of these rounds.
+- "One more" is asked after udev was told to look at `vx-ing` once more.
+- **Two versions of this test before that one were green for nothing.** `run.py` played beside the caller, and its own caller
+  never stops asking, so the way was open again before anybody could notice.
+
+### A server whose processors are all busy
+
+`tests/rounds/port.sh` of commit e089bf861 as it was before its last change, with `LOAD=40`: 40 programs that do nothing but
+count, on the same eight threads of the computer on which the server has its four processors. The build is that of `ways-1`.
+`verdict-out.txt` is made anew from `told.json` with the judge of commit 03107e41e, which leaves out questions that were
+asked after the crash. "In" and "out" are connections, and then questions on UDP ways.
+
+| Folder | In | Out | The caller heard nothing for | Verdicts |
+|---|---|---|---|---|
+| `busy-1` | 66 of 66, 36 of 36 | 51 of 51, 33 of 33 | 13.581 s | none opened in the last 5 ms: INCOMPLETE |
+| `busy-2` | 60 of 60, 36 of 36 | 51 of 51, 34 of 34 | 18.236 s | PASS both ways |
+| `busy-3` | 66 of 66, 36 of 36 | 50 of 50, 30 of 30 | 16.682 s | none opened in the last 5 ms: INCOMPLETE |
+
+Everything takes longer, and nothing was lost. `busy-facts.txt` has the sums.
+
+### A switch that opens late
+
+In `neighbours`. `table.txt` is a measurement in three network namespaces without a crash, made with `measure.sh.txt`: a
+router behind a switch that passes nothing for the first N milliseconds after the card is up, and somebody who sends a
+number every 10 ms. "Plain" is Linux as it is, "stale" and "probe" have the router's address from before, "often" asks every
+50 ms, and the two with "wrong" have an address that is no longer right. Two runs each:
+
+| N | Linux as it is | The address from before is kept | It asks every 50 ms |
+|---|---|---|---|
+| 300 ms | first packet after 1,032 and 1,060 ms, 0 lost | 313 to 321 ms, 30 lost | 306 and 308 ms, 0 lost |
+| 1,500 ms | 2,042 and 2,049 ms, 0 lost | 1,510 to 1,522 ms, 150 lost | 1,538 and 1,539 ms, 0 lost |
+| 3,500 ms | 4,121 and 4,124 ms, 310 lost | 3,514 to 4,119 ms, 309 to 350 lost | 3,534 and 3,542 ms, 0 lost |
+
+An address that is no longer right keeps the server silent for 3.1 s ("probe") or 8.2 to 8.3 s ("stale"), without any switch.
+`room.txt` and the last lines of `table.txt` have many senders at once: how many packets wait in 1 MiB. The room that Linux
+counts for a packet is more than its bytes, so 1,092 small ones fit, and by the same count 455 of 1,400 bytes.
+
+The folders are crashes with `tests/rounds/switch.sh`, whose switch passes nothing for 300 ms after the card came up. They
+are trials and not counted ones. `raise-net` is that of build 00354d0e3 in `switch-before`, one with what is commit e798d1dbd now in all
+others, and with 78d06d4f8 too in `switch-4` to `switch-6` and `busy-switch-2` to `busy-switch-4`.
+
+| Folder | Questions lost in the closed switch | First packet after it opened | In | Out | The caller heard nothing for |
+|---|---|---|---|---|---|
+| `switch-before` | 1 | 723 ms: FAIL | 54 of 54, 36 of 36 | 50 of 50, 36 of 36 | 2.980 s |
+| `switch-1` | 6 | 41 ms | 61 of 61, 35 of 35 | 56 of 56, 35 of 35 | 2.268 s |
+| `switch-2` | 6 | 41 ms | 54 of 54, 36 of 36 | 50 of 50, not measured | 2.209 s |
+| `switch-3` | 5 | 39 ms | 54 of 54, 36 of 36 | 51 of 51, 35 of 35 | 2.302 s |
+| `switch-4` | 6 | 44 ms | 66 of 66, 36 of 36 | 55 of 55, 36 of 36 | 2.697 s |
+| `switch-5` | 7 | 41 ms | 54 of 54, 35 of 35 | 52 of 52, 34 of 34 | 4.275 s |
+| `switch-6` | 6 | 44 ms | 55 of 55, 34 of 34 | 52 of 52, 36 of 36 | 2.741 s |
+| `busy-switch-1` (40 programs count) | 3 | 44 ms | 50 of 50, 24 of 24 | 49 of 50, 36 of 36: FAIL | 24.504 s |
+| `busy-switch-2` (the same) | 3 | 0 ms | 57 of 57, 36 of 36 | 54 of 54, 31 of 31 | 19.140 s |
+| `busy-switch-3` (the same) | 6 | 59 ms | 64 of 64, 36 of 36 | 54 of 54, 36 of 36 | 17.587 s |
+| `busy-switch-4` (the same) | none: INCOMPLETE | 73 ms | 66 of 66, 36 of 36 | 57 of 57, 35 of 35 | 21.200 s |
+
+- Eight of these rounds have no connection from the last 5 ms on one of the two ways, or no UDP question under way, and are
+  INCOMPLETE by the rule of `port.sh`. What `run.py` recorded of its own machine beside them is left out here.
+- **A connection that stands still although the machine runs.** In `busy-switch-1` one connection had 6,270 of 11,521 numbers
+  when the round ended, 59 s after the server was back. Nothing was lost: one piece of 85 bytes was missing, and everything
+  behind it had arrived and waited in the machine's Linux (`held.txt`). TCP waits twice as long after each try that fails,
+  and after 24.5 s without the server the caller's Linux came to say this piece again only 67 s after the server was back.
+  8 s after the round had ended the machine's Linux had everything. A person sees one connection of many stand still for up
+  to two minutes, which is Linux' longest pause, while new connections to the same machine work at once. `port.sh` waits
+  for such a piece now, for 130 s at most, and the three rounds after that have every number.
+
 ## A public port that the list does not have yet
 
 Made with `tests/rounds/late.sh`: virtax v0.1.19, installed as its makers do it from the release of commit 365fe78ab, with
@@ -246,6 +339,33 @@ sure. One crash each. The computer had much other work (`load.txt`). The machine
 
 `list-of-another-version` is no round. The image for a crash had a newer `raise-net` than the server, so it could not read the
 list. The machines went on, but callers were refused until virtax came back, 133 s after the crash (`docs/LIMITS.md`).
+
+## When `raise-net put` is ended in the middle
+
+Made with `tests/rounds/late.sh` and `LATE=unfinished` on 24 December between 07:57 and 08:18 UTC, on one virtual server with
+four processors, with virtax v0.1.19. A program that has the real `raise-net` in itself takes its place in the second Linux.
+It ends `put`, with all that this has started, as soon as a certain path is there (`ENDED_AT`), and then asks for `put` once
+more. `unfinished-1.txt` is what the network was made of before the second one, `unfinished-2.txt` after it: links,
+addresses, routes, nft's rules and virtax' pins. What stands in virtax' tables was not compared. The callers are outside and
+open new connections all the time, to one port of each of two machines.
+
+| Folder | Ended when this was there | `raise-net` | The second `put` | First answer after the crash | Tries that were refused | Verdict |
+|---|---|---|---|---|---|---|
+| `ended-tap` | the tap of the second machine | 00354d0e3 with the repair of the way to the ingress node | refused, nothing changed | 30.61 s | 0 | PASS |
+| `ended-host` | the way to the ingress node | the same | refused, nothing changed | 40.10 s | 0 | PASS |
+| `ended-all` | everything, and the cards were not up yet | the same | refused, nothing changed | 17.13 s | 0 | PASS |
+| `ended-card-old` | the name of the server's card | the same | refused, nothing changed | 23.63 s | 416 | FAIL |
+| `ended-card-1` | the same | silence first | refused, nothing changed | 13.17 s | 0 | PASS |
+| `ended-card-2` | the same | silence first | refused, nothing changed | 15.92 s | 0 | PASS |
+| `ended-card-3` | the same | silence first | refused, nothing changed | 16.61 s | 0 | PASS |
+
+- In all of them both machines are the same start as before the crash, and no caller was answered by a wrong machine.
+- `ended-card-old` is a fault that this round found. The card had its name and nothing kept the server from answering, so
+  the server's own system brought the card up and callers were refused until virtax led them again. Since then `put` makes
+  the silence before it names a card.
+- `raise-net` is a trial build in all of them, put in by hand; `programs.txt` has its hash. The other programs are those of
+  commit 00354d0e3.
+- The computer had much other work (`load.txt`), so the seconds are no measurement of how long this takes on a server.
 
 ## Servers of a cluster
 
@@ -380,3 +500,21 @@ last 5 ms before the crash, and then a round is INCOMPLETE. Their raw files are 
 | 05:53:48 | PASS | PASS | the same |
 | 05:54:45 | none late | none late | the same |
 | 05:55:46 | PASS | PASS | the same; `ways-1` to `ways-5` and the two controls came next, in a row |
+
+After the counted rounds, trials all of them. The ones that are kept are in the three sections above; these are the others:
+
+| Time (UTC) | Case | What it said | Why it is not kept here |
+|---|---|---|---|
+| 06:24:02 | busy, and a switch | no verdict | Stopped by hand for a more urgent order, after the crash. |
+| 06:30:34 | silent after the answer, over TCP, `raise-net` before the repair | PASS | Green for nothing: `run.py` played beside it. |
+| 06:32:02 | the same, after the repair | PASS | the same |
+| 06:34:00 | the same over UDP, before the repair | PASS | the same |
+| 06:35:24 | the same, after the repair | PASS | the same |
+| 06:37:22 | the same, before the repair | no verdict | A unit of our own that was to watch the device was taken for one that saves crash dumps, so `raise arm` refused the new image. The old image had a `raise-net` that did not know the list, and the network did not come back. |
+| 06:41:10 | the same, before the repair | PASS | Green for nothing. The record of the device showed why. |
+| 06:43:33, 06:45:20, 06:47:07 | alone with the caller, before the repair | FAIL, 6.671, 6.951 and 6.360 s | The programs were not from a commit yet. |
+| 06:44:29, 06:46:13, 06:47:55, 06:56:03 | the same, after the repair | PASS, 0.001 s each | the same |
+| 06:53:21, 06:54:09 | the same, after the repair | no verdict, 0.001 s each | The round asked virtax for the machine's log while its start was held up. |
+| 06:54:59 | `port.sh`, after the repair | in PASS, out none late | One round, to see that nothing else changed. |
+| 07:35, 07:37, 07:40 | `raise-net put` ended in the middle | never began | Another machine was on the server, then the image of the second Linux was made of the wrong folder, then that Linux had not enough room for the machines that the server still had written down. No crash. |
+| 08:04, 08:05 | the same | never began | Not enough room, as at 07:40, because of the removed machines of the rounds before. They were taken away by hand from then on. No crash. |

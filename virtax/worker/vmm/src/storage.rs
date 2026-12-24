@@ -1,4 +1,5 @@
 use std::future::Future;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -80,6 +81,11 @@ impl Lease {
         &self.volume
     }
 
+    /// Lets the volume go, and waits at most `bound` for the answer.
+    pub fn let_go_within(mut self, bound: Duration) {
+        self.storage.detach_bound = bound.min(self.storage.detach_bound);
+    }
+
     /// The number the storage server answered this attachment with: 0 from
     /// one of the build before, whose detach then names no attachment.
     pub fn attachment(&self) -> u64 {
@@ -139,12 +145,22 @@ impl Storage {
     }
 
     pub fn attach(&self, volume: &VolumeName, block: &BlockName) -> Result<Lease, Refused> {
+        self.attach_within(volume, block, self.attach_bound)
+    }
+
+    /// As [`Self::attach`], and waits at most `bound`.
+    pub fn attach_within(
+        &self,
+        volume: &VolumeName,
+        block: &BlockName,
+        bound: Duration,
+    ) -> Result<Lease, Refused> {
         let mut client = self.client.clone();
         let request = AttachRequest {
             volume: volume.to_string(),
             r#as: block.to_string(),
         };
-        let bound = self.attach_bound;
+        let bound = bound.min(self.attach_bound);
         let answered = wait(&self.runtime, async move {
             tokio::time::timeout(bound, client.attach(request)).await
         })
@@ -182,6 +198,18 @@ impl Storage {
                 },
             }),
         }
+    }
+}
+
+impl Storage {
+    /// Connects to `socket` when it can be done at once: a storage server that
+    /// takes no connection up would hold who waits for it.
+    pub fn connect_now(&self, socket: &Path) -> std::io::Result<UnixStream> {
+        let stream = wait(&self.runtime, async {
+            tokio::net::UnixStream::connect(socket).await?.into_std()
+        })?;
+        stream.set_nonblocking(false)?;
+        Ok(stream)
     }
 }
 

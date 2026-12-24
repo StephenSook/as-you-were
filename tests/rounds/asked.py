@@ -8,9 +8,10 @@
   asked.py judge asked <what the caller printed> <any file>
       devices.txt and steps.txt have to be beside what the caller printed.
 
-In the rounds of ways.py some machine always has something to say. Whatever it sends opens a way again that had closed
-behind the first answer, so they do not notice. That is why run.py does not play beside this caller either, and why this
-round says nothing of the machine itself but that it is the one from before: it answers with a word that it made up once.
+A caller who never stops asking hides a way that closed behind the first answer: whatever the machine sends opens it again.
+So the rounds of ways.py do not notice, and neither did this one while run.py played beside it: a raise-net with that fault
+passed three times out of three. Alone with this caller it failed each time. Nothing else may talk to a machine here, and
+the round says nothing of the machine itself but that it is the one from before: it answers with a word that it made up once.
 """
 
 import json
