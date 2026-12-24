@@ -17,6 +17,7 @@ virtax-control	virtax/control/bin/tests/control.rs	every_control_node_says_when_
 virtax-control	virtax/control/bin/tests/load.rs	probe_control_under_load	not run	a probe: prints control's memory and round trip after each round of stress-like load
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_far_endpoints_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_learned_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
+virtax-host-module	virtax/worker/kernel/tests/costs/asked.rs	a_guest_whose_written_pages_are_asked_for	not run	a measurement: needs root, KVM and the host module loaded (try/costs)
 virtax-host-module	virtax/worker/kernel/tests/costs/guest.rs	a_guests_memory	not run	a measurement: needs root, KVM and the host module loaded (try/costs)
 virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages	not run	a measurement: needs root and the host module loaded (try/costs)
 virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages_from_four_threads	not run	a measurement: needs root and the host module loaded (try/costs)
