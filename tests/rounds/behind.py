@@ -1,0 +1,145 @@
+"""One worker of three servers crashes and comes back. When does it follow the cluster's log again?
+
+Every change of a cluster reaches a worker through the log that the leading control node sends it. Here the leader stays,
+and only server 3 with its worker crashes, again and again:
+
+  crash     its Linux panics
+  held      its Linux panics while the worker has a change that it was sent and has not answered: it was stopped (SIGSTOP)
+            just before. This is what a crash can meet by chance, made to happen every time
+
+  behind.py <new folder> [--crash 3] [--held 3]
+
+One line for each time in the folder's behind.jsonl. `follows_s` is the time from the worker's start until a machine runs
+there that was asked for after it; null if none did within two minutes. Then the leading control node is started again,
+and `follows_after_leader_s` says how long it took from there. The folder of each time has the journals and the
+connections that the log goes by, as the Linux at each end shows them; they name addresses."""
+import argparse
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from cluster import DESK, SERVERS, Machine
+from run import locked_server
+from virtax import Rig, session
+from witness import save
+
+HIT, WORKER, CONTROL = Rig(62), "worker-3", "ctl-3"
+WAIT = 120  # seconds
+
+
+def leader():
+    return json.loads(Rig(DESK).call("ssh", "timeout 4 vx node list --json", timeout=8))["leader"]
+
+
+def server_of(control):
+    return Rig(59 + int(control[-1]))
+
+
+def until(probe, seconds):
+    """What it said, or None. A server that is away has no answer yet."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            if said := probe():
+                return said
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            pass
+        time.sleep(.2)
+    return None
+
+
+def led_from_elsewhere():
+    """Not from the server that crashes: another leader opens new connections, and that is not the question."""
+    for _ in range(6):
+        if (led := until(leader, 30)) != CONTROL:
+            return led
+        HIT.call("ssh", "systemctl restart virtax-control", timeout=30)
+        time.sleep(5)
+    raise RuntimeError("server 3 leads again and again")
+
+
+def worker():
+    """Since when it runs, on this server's own clock, and the time there now."""
+    said = HIT.call("ssh", "systemctl show virtax-worker -P ActiveState -P ExecMainStartTimestampMonotonic; "
+                    "cat /proc/uptime /proc/sys/kernel/random/boot_id", timeout=6).split()
+    return dict(active=said[0] == "active", since=int(said[1]) / 1e6, now=float(said[2]), boot=said[4])
+
+
+def evidence(folder, led):
+    folder.mkdir()
+    away = f"192.168.{os.environ['AYW_NET']}.72"
+    (folder / "leader-to-worker.txt").write_text(server_of(led).call("ssh", f"ss -Htnoi dst {away} dport = :7402"))
+    (folder / "worker.txt").write_text(HIT.call("ssh", "ss -Htn sport = :7402"))
+    for number in SERVERS:
+        for unit in ("worker", "control"):
+            (folder / f"{number}-{unit}.txt").write_text(Rig(number).call(
+                "ssh", f"journalctl --no-pager -o short-precise -u virtax-{unit} --since -5min || true", timeout=60))
+
+
+def once(root, n, kind, m, owner):
+    disk, net = m.disk(owner), m.make(owner, "network", "create")["id"]
+    led, before = led_from_elsewhere(), worker()
+    if kind == "held":
+        HIT.call("ssh", "kill -STOP $(systemctl show virtax-worker -P MainPID)", timeout=6)
+        m.make(owner, "network", "create")
+        time.sleep(.3)
+    HIT.call("crash", "--restart", "1", timeout=60)
+    now = until(lambda: (w := worker())["active"] and w["boot"] != before["boot"] and w, 90)
+    if now is None:
+        raise RuntimeError("the worker did not start again")
+    started = time.monotonic() - (now["now"] - now["since"])
+
+    def asked():
+        return m.make(owner, "machine", "create", disk, "--cpus", "1", "--memory", "512M", "--net", "eth0=" + net,
+                      command=("--", "sleep", "infinity"))["id"]
+
+    def runs():
+        return json.loads(m.vx("machine", "get", m.machine, "--json", timeout=6))["phase"] == "running"
+
+    # The cluster takes nothing for a worker that it has not heard yet.
+    m.machine = until(asked, 60)
+    asked_s = round(time.monotonic() - started, 2)
+    follows = until(runs, WAIT)
+    took, after = round(time.monotonic() - started, 2), None
+    row = dict(n=n, kind=kind, leader=led, leader_then=leader(), asked_s=asked_s, follows_s=took if follows else None,
+               load=os.getloadavg()[0])
+    evidence(root / f"{n}-{kind}", led)
+    if not follows:
+        again = time.monotonic()
+        server_of(led).call("ssh", "systemctl restart virtax-control", timeout=30)
+        if until(runs, 60):
+            after = round(time.monotonic() - again, 2)
+    save(root / "behind.jsonl", dict(row, follows_after_leader_s=after))
+    print(f"{n} {kind}:", f"followed after {took} s" if follows else
+          f"did not follow in {took} s, and then {after} s after another start of the leader", flush=True)
+    if not follows and after is None:
+        raise RuntimeError("it does not follow another leader either")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("folder", type=Path)
+    p.add_argument("--crash", type=int, default=3)
+    p.add_argument("--held", type=int, default=3)
+    args = p.parse_args()
+    args.folder.mkdir(mode=0o700)
+    # In turn, so that a server that gets busier does not hit one kind alone.
+    plan = [kind for i in range(max(args.crash, args.held)) for kind in ("crash", "held") if i < getattr(args, kind)]
+    with ExitStack() as stack:
+        for number in (*SERVERS, DESK):
+            stack.enter_context(locked_server(Rig(number)))
+        m = Machine(2)  # One for worker-3.
+        save(args.folder / "about.json", dict(virtax=m.vx("version").strip(), plan=plan))
+        for n, kind in enumerate(plan, 1):
+            with session(f"behind-{os.getpid()}-{n}") as owner:
+                once(args.folder, n, kind, m, owner)
+
+
+if __name__ == "__main__":
+    main()

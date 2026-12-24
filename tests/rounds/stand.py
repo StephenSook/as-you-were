@@ -10,10 +10,11 @@ import threading
 import time
 from uuid import uuid4
 
-from judge import VERSION
+from judge import VIRTAX
 from virtax import Rig
 from witness import clock
 
+VERSION = f"vx 0.1.18, built from {VIRTAX['0.1.18']}."
 LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
