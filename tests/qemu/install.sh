@@ -626,6 +626,19 @@ on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
 check 'and a second Linux is loaded, whose kernel comes from there' '0 1' "$(armed)"
 on 'systemctl start raise-watch.timer'
 
+echo '== nobody reads, and an answer that is not whole'
+on 'systemctl stop raise-watch.timer'
+check 'raise arm comes to its end when the one who read has gone' '0 1 0' \
+  "$(on '{ sleep 0.5; raise arm; echo $? > ended; } 2> /dev/null | true
+    cat ended /sys/kernel/kexec_crash_loaded; jq ".lacks | length" /run/raise/server.json' | xargs)"
+on 'raise disarm > /dev/null; mkdir /keep/raise/wakes.jsonl'
+check 'raise status names each reason also when it cannot say the rest' '1 1 1' \
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: no second Linux is loaded" said
+    grep -c "^NOT PROTECTED: /keep/raise/wakes.jsonl: " said' | xargs)"
+check 'and so for programs' '1 false 2' \
+  "$(on 'raise status --json > said; echo $?; jq ".protected, (.why | length)" said' | xargs)"
+on 'rmdir /keep/raise/wakes.jsonl; bash /usr/lib/raise/arm.sh now > /dev/null; systemctl start raise-watch.timer'
+
 echo '== a place that is smaller than asked'
 # Nobody can make it smaller while something is loaded.
 on 'systemctl stop raise-watch.timer; raise disarm'
