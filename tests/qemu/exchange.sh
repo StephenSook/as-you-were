@@ -4,11 +4,13 @@
 #
 #   exchange.sh <n> [<exchanges>]
 #
-# n is a server of server.sh on which a second Linux waits: place/restarts.sh <n> 1 makes one.
+# n is a server of server.sh on which a second Linux waits: place/restarts.sh <n> 1 makes one. COMMIT names the commit
+# that is installed there, for the line with the result.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -ge 1 && $1 =~ ^[1-9]$ && ${2:-20} =~ ^[1-9][0-9]*$ ]] || { sed -n '5s/^# *//p' "$0" >&2; exit 2; }
-bash "${SERVER:-$here/server.sh}" ssh "$1" "bash -s ${2:-20}" << 'EOS'
+commit=${COMMIT:-$(git -C "$here" rev-parse HEAD 2> /dev/null || echo unknown)}
+bash "${SERVER:-$here/server.sh}" ssh "$1" "bash -s ${2:-20} $commit" << 'EOS'
 set -uo pipefail
 without() { raise status --json | jq .without_ms; }
 # The look of each minute would come in between.
@@ -27,7 +29,10 @@ done
 touch "$seen/end"
 wait
 mapfile -t took < <(printf '%s\n' "${took[@]}" | sort -n)
-echo "middle $(((took[($1 - 1) / 2] + took[$1 / 2]) / 2)) ms, most ${took[-1]} ms"
+middle=$(((took[($1 - 1) / 2] + took[$1 / 2]) / 2))
+echo "middle $middle ms, most ${took[-1]} ms"
+printf 'FACT {"id": "exchange-gap", "value": %s, "unit": "ms without a second Linux while raise arm loads another one, middle", "n": %s, "worst": %s, "commit": "%s", "run": "bash tests/qemu/exchange.sh <server> %s"}\n' \
+  "$middle" "$1" "${took[-1]}" "$2" "$1"
 echo "raise said that none is loaded: $(grep -c 'the second Linux was taken out' "$seen/lacks") times in $1 exchanges"
 [ "$(grep -c 'the second Linux was taken out' "$seen/lacks")" = "$1" ] && [ "$(raise status --json | jq .protected)" = true ]
 EOS

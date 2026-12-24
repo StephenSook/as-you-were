@@ -16,9 +16,16 @@
 
 ## Many starts, nothing planted
 
-`bash tests/qemu/cold.sh <server> 50` on commit d6c742e3f: 50 starts in a row, and each had its kept disk. `raise-keep.service` took 1118 ms in the middle and 2867 ms at most (`starts.txt`). Its limit is 30 s.
+`bash tests/qemu/cold.sh <server> 50`, 50 starts in a row, twice. Each start had its kept disk.
 
-A series before that ended at start 27, because the drive of the computer under the virtual server was full and QEMU held the server still. Its 26 starts all had the disk and are not counted (`not-counted.txt`).
+| Commit | Installed from | Starts | Without the kept disk | `raise-keep.service`, middle and most | Raw file |
+|---|---|---|---|---|---|
+| dffc49451 | the archive of its release | 50 | 0 | 1146 ms, 1253 ms | `starts.txt` |
+| d6c742e3f | its tree | 50 | 0 | 1118 ms, 2867 ms | `superseded/starts.txt` |
+
+`keep.sh` is the same file in both. The limit of the service is 30 s.
+
+A series before these ended at start 27, because the drive of the computer under the virtual server was full and QEMU held the server still. Its 26 starts all had the disk and are not counted (`not-counted.txt`).
 
 ## What this does not show
 
