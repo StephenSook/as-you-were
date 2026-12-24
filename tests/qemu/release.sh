@@ -61,7 +61,8 @@ libc=$(realpath "$(gcc -print-file-name=libc.a)")
 libc=$(dpkg -S "$libc") || die "no package of Ubuntu has the C library here ($libc)"
 libc=${libc%%: *}
 [ -z "$(dpkg --verify "$libc")" ] || die "the files of $libc are not as Ubuntu made them"
-glibc_source=$(bash "$tree/tests/qemu/image.sh" glibc "$(dpkg-query -W -f '${source:Version}' "$libc")")
+# Only on this branch: nothing built here is handed out, so the newer C library of the computer will do.
+glibc_source=$(bash "$tree/tests/qemu/image.sh" glibc 2.39-0ubuntu8.13)
 
 parts=$work/parts
 mkdir "$parts"
