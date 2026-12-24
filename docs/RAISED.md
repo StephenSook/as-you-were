@@ -28,7 +28,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 ## Who writes it, and when
 
 1. For every machine that was kept, before the first one is restored and before anything can refuse: the file with `why` empty. Written beside its place under another ending than `.json`, synced, renamed, and the folder synced.
-2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop.
+2. A machine that is refused: the same file with `why`, and with `until` set to `reset` when a processor of the Linux that ended did not stop. The worker reads `reset`, but nothing in this build writes it: when a processor did not stop, the second Linux goes on with no machine and restarts the server (`raise/first`), so `raise-next` writes `stop` in every file. Here the worker comes to `reset` only through a file that does not read.
 3. Only the worker takes a file away. It gives the file the ending `.taking` first, reads it once more and then removes it, so a refusal that is written at that moment stays. A `.taking` file that a worker left behind counts as the machine's file again, unless there is a newer one.
 
 ## What the worker does with it
