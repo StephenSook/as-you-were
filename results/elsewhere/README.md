@@ -15,7 +15,7 @@ A machine runs on server A and moves to server B. The control nodes do not hear 
 | `straight-1` | it crashes and keeps its network | ours, 00354d0e3 | one machine all the time, on B, with its memory. virtax asked B's worker, which ran again within the 5 s that it waits, and refused to bring the machine back |
 | `plain-alive-2` | it does not crash and has no network for 18 s | virtax 0.1.19 alone | two, for at least 73.1 s, until the test stopped looking. The disk did not start again |
 | `alive-1` | the same | ours, 00354d0e3 | the same, for at least 92.9 s |
-| `cut-1`, `cut-2`, `cut-3` | it crashes and has no network for 18 s | ours, 35828c8be | two, for at most 37.0 s: B had its network again after 18 s, heard that the machine is A's, and ended its one 38.6 s after the crash at the latest. The disk started again, with the lines the machine had confirmed on A after it was given back. All three PASS |
+| `cut-1`, `cut-2`, `cut-3` | it crashes and has no network for 18 s | ours, 35828c8be | two, for at most 37.0 s: B had its network again after 18 s, heard that the machine is A's, and ended its one 38.6 s after the crash at the latest. The disk started again in all three, with the lines the machine had confirmed on A after it was given back. The machine started again there: it did not go on from its memory. All three PASS |
 | `straight-1` | it crashes and keeps its network | ours, 35828c8be | one machine all the time, on B. virtax refused to give it back. INCOMPLETE: there never were two |
 | `alive-1` | it does not crash and has no network | ours, 35828c8be | two, for at least 73.1 s. The disk did not start again. This is the LIMIT: B did not crash, so the operator's word was false from the start |
 
@@ -25,7 +25,7 @@ With 00354d0e3 and with virtax alone it is one round each, and `cut` twice. With
 
 - Only A's machine answered callers. No answer came from B's one after the machine had been given away.
 - B's machine wrote on: 394 lines in `cut-2`, 485 in `alive-1`, 388 in `plain-alive-2`. They were found on B's own drive, and none of them on the machine's disk.
-- What the machine had done on B after its move is lost by the operator's word, with virtax alone too: of 32 lines confirmed between the order to move and the crash 2 are on the disk in `plain-crash-3`, and 3 of 33 in `cut-2`. With 35828c8be it is 4 of 35, 3 of 34 and 3 of 34 in the three `cut`.
+- What the machine had done on B after its move is lost by the operator's word, with virtax alone too: of 32 lines confirmed between the order to move and the crash 2 are on the disk in `plain-crash-3`, and 3 of 33 in `cut-2`. With 35828c8be it is 4 of 35, 3 of 34 and 3 of 34 in the three `cut`. By `--silent` the operator says that the machine does not run on B any more, and virtax goes on with what the pool has.
 
 ## Why the disk does not start again
 
