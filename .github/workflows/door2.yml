@@ -1,0 +1,105 @@
+name: door2
+
+# Only on this branch: every test of virtax's cluster with the rules of a strict machine, and each of these rules
+# broken once. No worker and no cluster runs here.
+on:
+  push:
+    branches: ['look/door2']
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  FAST: --config=profile.test.package.virtax-cluster.opt-level=0 --config=profile.test.package.virtax-cluster.debug=0
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - run: cd virtax && cargo fmt -p virtax-cluster -- --check
+      - run: cd virtax && cargo clippy --locked -p virtax-cluster --all-targets -- -D warnings
+
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: raft
+            words: --lib -- raft::
+          - name: the other parts of the library
+            words: --lib -- --skip raft::
+          - name: the test programs
+    name: tests, ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - if: matrix.name != 'the test programs'
+        run: cd virtax && cargo test --locked $FAST -p virtax-cluster ${{ matrix.words }}
+      - if: matrix.name == 'the test programs'
+        run: |
+          cd virtax
+          cargo test --locked $FAST -p virtax-cluster --no-fail-fast --test '*'
+          cargo test --locked $FAST -p virtax-cluster --doc
+
+  faults:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    name: faults, part ${{ matrix.part }} of 9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - run: cd door2 && python3 -B tests/twins_cluster.py part=${{ matrix.part }}/9 | tee "$RUNNER_TEMP/part-${{ matrix.part }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.part }}
+          path: ${{ runner.temp }}/part-${{ matrix.part }}.txt
+          if-no-files-found: error
+
+  # The parts together have to be the whole list: each fault by its name, once.
+  sum:
+    needs: faults
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/parts
+          merge-multiple: true
+      - run: |
+          cd door2/tests && python3 -B - "$RUNNER_TEMP/parts" <<'P'
+          from pathlib import Path
+          import re
+          import sys
+          from twins_cluster import FIRST, SECOND
+          said = "".join(p.read_text() for p in sorted(Path(sys.argv[1]).glob("part-*.txt")))
+          print(said)
+          red = re.findall(r"^caught (.*?): ", said, re.M)
+          explained = re.findall(r"^second (.*?): ", said, re.M)
+          print(f"together: {len(FIRST) + len(SECOND)} faults given, {len(red) + len(explained)} run, "
+                f"{len(red)} red, {len(explained)} explained")
+          if sorted(red) != sorted(c[0] for c in FIRST) or sorted(explained) != sorted(c[0] for c in SECOND):
+              raise SystemExit("not the whole list, each once")
+          P
