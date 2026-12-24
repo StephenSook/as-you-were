@@ -61,12 +61,14 @@ os.sched_getaffinity = lambda pid: all_of_them(pid) - ({1} if pathlib.Path("proc
 opened = os.open
 def lossy(path, flags, *a, **k):
     lost, again = pathlib.Path("lost-block"), pathlib.Path("written-again")
+    if not str(path).startswith("witness.numbers-"):
+        return opened(path, flags, *a, **k)
     if flags & os.O_APPEND and again.exists():  # So many numbers later the program puts the lost one back.
         again.write_text(str(left := int(again.read_text()) - 1))
         if not left:
             lost.unlink()
             again.unlink()
-    if flags & os.O_DIRECT and str(path).startswith("witness.numbers-") and lost.exists():
+    if flags & os.O_DIRECT and lost.exists():
         data, at = bytearray(read_bytes(path)), int(lost.read_text()) * 4096
         data[at:at+4096] = bytes(4096)
         path = "surface"

@@ -437,6 +437,16 @@ def test_a_crash_stops_the_whole_played_guest_at_once(stand):
             child.kill()
 
 
+def test_only_a_number_puts_a_lost_one_back(stand):
+    """The guest's console writes ten times a second and took part in the count. Two of its lines could put the lost
+    number back before anybody looked, and in the middle of one the guest could read a count that was not there."""
+    rig = stand()
+    assert rig.inspection()["devices"]["console"]
+    (rig.folder / "written-again").write_text("9")
+    time.sleep(0.5)
+    assert (rig.folder / "written-again").read_text() == "9"
+
+
 @pytest.mark.parametrize("kind", ["qemu", "metal"])
 def test_a_round_is_longer_than_all_its_waits(kind):
     """A driver gives the server its own time to come back. The caller must not give up before that, and a round has
