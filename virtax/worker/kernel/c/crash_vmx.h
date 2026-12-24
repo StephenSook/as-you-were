@@ -48,7 +48,8 @@ struct virtax_crash_vmx {
 	u64 spec_ctrl;
 	/*
 	 * What the stop broke off, the word on top of its stack, and its
-	 * registers in KVM's order. All 0 on the processor that crashed.
+	 * registers in KVM's order. All 0 on the processor that crashed, unless
+	 * a non-maskable interrupt ended this Linux there.
 	 */
 	u64 ip;
 	u64 top;
@@ -71,13 +72,17 @@ const char *virtax_crash_line(const char *text, const char *name, size_t *length
 
 /* Takes the places out of the text of VIRTAX_CRASH_ARM. NULL, or the name that is missing or makes no sense. */
 const char *virtax_crash_vmx_learn(const char *text);
+/* Nothing is written down any more. */
+void virtax_crash_vmx_end(void);
+/* Where the non-maskable interrupt came that is being handled here, or 0. */
+u64 virtax_crash_vmx_broke_at(void);
 /* A machine's processor is kept from here on. False: this KVM has its control structure somewhere else. */
 bool virtax_crash_vmx_keeps(struct virtax_crash_vmx *note, const void *vmx);
 /* KVM is about to let the guest run. */
 void virtax_crash_vmx_enters(void *vmx);
 /* The guest, which had the debug registers for itself, has left. */
 void virtax_crash_vmx_leaves(struct virtax_crash_vmx *note, u64 entries);
-/* The thread of the guest's processor runs here, and this processor of the server stops. */
+/* The thread of the guest's processor runs here, and this processor of the server stops. `regs`: NULL where it crashed. */
 void virtax_crash_vmx_stops(struct virtax_crash_vmx *note, const void *vmx, const struct pt_regs *regs);
 /* On a processor that stops, first for each that is kept and then once: nothing of a control structure stays in it. */
 void virtax_crash_vmx_gives(const void *vmx, unsigned int cpu);
