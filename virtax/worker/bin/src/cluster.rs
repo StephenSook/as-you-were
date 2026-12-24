@@ -488,6 +488,9 @@ pub struct Local {
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
+    /// Whether a test's cluster has routes for its worker's network.
+    #[cfg(test)]
+    routing: std::sync::atomic::AtomicBool,
 }
 
 impl Local {
@@ -524,6 +527,8 @@ impl Local {
             as_asked: Mutex::default(),
             #[cfg(test)]
             strict: Arc::default(),
+            #[cfg(test)]
+            routing: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -531,6 +536,13 @@ impl Local {
     #[cfg(test)]
     pub fn at_the_ninth_rules(&self) {
         self.ninth.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Has routes from now on, as the state has the nets of the machines.
+    #[cfg(test)]
+    pub fn routed(&self) {
+        self.routing
+            .store(true, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// Labels `machine` with `recovery=strict`, or takes the label away.
@@ -634,6 +646,7 @@ impl Local {
             #[cfg(test)]
             as_asked: Mutex::default(),
             strict: self.strict.clone(),
+            routing: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -742,6 +755,42 @@ impl Cluster for Local {
             change(self);
         }
         !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
+    }
+
+    #[cfg(test)]
+    fn routes(&self, tap: &dyn Fn(&str, &str) -> String) -> Option<virtax_network::Routes> {
+        use virtax_network::{Egress, NetRoute, NetworkId, Place, Position, Routes};
+        if !self.routing.load(std::sync::atomic::Ordering::SeqCst) {
+            return None;
+        }
+        let state = self.state();
+        let nets = state.machines.iter().flat_map(|(id, machine)| {
+            let on = machine.on.as_ref();
+            machine.shape.nets.iter().filter_map(move |net| {
+                let place = match on? == &self.node {
+                    true => Place::Here {
+                        tap: tap(&id.0, &net.name.0).parse().ok()?,
+                    },
+                    false => Place::On {
+                        worker: std::net::Ipv4Addr::new(10, 50, 0, 2),
+                    },
+                };
+                Some(NetRoute {
+                    scope: crate::net::scope_of_net(net)?,
+                    address: net.address.parse().ok()?,
+                    network: NetworkId::new("net_a"),
+                    place,
+                    egress: Egress::Everything,
+                    at: Position(1),
+                    owner: id.0.clone(),
+                    name: net.name.0.clone(),
+                })
+            })
+        });
+        Some(Routes {
+            nets: nets.collect(),
+            ..Routes::default()
+        })
     }
 
     #[cfg(test)]

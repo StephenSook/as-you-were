@@ -1,0 +1,12 @@
+With ordinary memory in place of the kept disk a write is confirmed when it is in the page cache.
+--- a/virtax/worker/storage/src/engine/engine.rs
++++ b/virtax/worker/storage/src/engine/engine.rs
+@@ -562,7 +562,7 @@
+ 
+     /// A live log that a crash of the server's Linux must not cut short.
+     pub(super) fn write_through_if_kept(&self, store: &LayerStore) {
+-        if self.kept().is_some() {
++        if self.kept().is_some() && std::env::var_os("ROUND_UNPROTECTED").is_none() {
+             store.write_through();
+         }
+     }

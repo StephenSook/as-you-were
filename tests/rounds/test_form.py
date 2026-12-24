@@ -332,7 +332,7 @@ def names(value, prefix=""):
                 yield from names(inner, prefix + key + ".")
 
 
-def test_the_page_names_every_field(played, recovered, metal, hushed, silence, seen, service, tmp_path):
+def test_the_page_names_every_field(played, recovered, metal, restarted, hushed, silence, seen, service, tmp_path):
     found = {}
     half = Liar(service(), deaf("reverse"))
     w = witness.Witness.open(half.target, tmp_path / "half", timeout=1)
@@ -340,7 +340,7 @@ def test_the_page_names_every_field(played, recovered, metal, hushed, silence, s
     half.close()
     cut, = [e["data"] for e in w.steps if e["step"] == "unfinished"]
     found["events.jsonl"] = set(names({"unfinished": cut}))
-    for raw in [p for root in (played, recovered, metal, hushed) for p in root.iterdir() if p.is_dir()] + [silence, *seen.values()]:
+    for raw in [p for root in (played, recovered, metal, restarted, hushed) for p in root.iterdir() if p.is_dir()] + [silence, *seen.values()]:
         for name in judge.FILES:
             for row in rows(raw / name):
                 if name == "events.jsonl":

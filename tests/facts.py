@@ -14,6 +14,8 @@ from pathlib import Path
 WANTED = ('id', 'value', 'unit', 'n', 'worst', 'commit', 'run')
 ROOT, TARGET = Path('results'), Path('results/facts.json')
 ROUNDS = Path(__file__).with_name('rounds')
+# Who counts the crashes of a folder and writes its again.txt.
+COUNTS = {'stock': 'stock_judge.py'}
 
 
 def read():
@@ -201,9 +203,11 @@ def tables(check):
 
 def main(check):
     lines = read()
-    for kept in sorted({run.parents[1] for run in ROOT.glob('*/*/judged')} - {ROOT / 'superseded'}):
+    crashes = {run.parents[1] for run in ROOT.glob('*/*/judged')} | {ROOT / name for name in COUNTS if (ROOT / name).exists()}
+    for kept in sorted(crashes - {ROOT / 'superseded'}):
         if not (kept / 'again.txt').is_file():
-            sys.exit(f'{kept.as_posix()} has crashes and no again.txt: python3 tests/rounds/again.py {kept.as_posix()}')
+            sys.exit(f'{kept.as_posix()} has crashes and no again.txt: '
+                     f'python3 tests/rounds/{COUNTS.get(kept.name, "again.py")} {kept.as_posix()}')
     if ROUNDS.is_dir():
         # By its full name, because the rounds use a part of tests/qemu.
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -214,7 +218,7 @@ def main(check):
                            check=True, timeout=30)
         # The lines of kept crashes say what the judges say, so both judges are asked again.
         for made in sorted(ROOT.glob('*/again.txt')):
-            subprocess.run([sys.executable, ROUNDS / 'again.py', made.parent, '--check'],
+            subprocess.run([sys.executable, ROUNDS / COUNTS.get(made.parent.name, 'again.py'), made.parent, '--check'],
                            check=True, timeout=180, stdout=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory() as d:
             try:

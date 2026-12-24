@@ -1335,6 +1335,71 @@ mod tests {
     }
 
     #[test]
+    fn the_last_exit_is_read_from_what_kvm_left_of_it() {
+        // Every number here is different, so that none can be taken for another.
+        let left = |reason: u32, what: [u32; 6]| {
+            let mut made = Made::new();
+            let run = made.processor[record::RUN];
+            made.word(run + offset_of!(kvm::kvm_run, exit_reason), reason);
+            for (at, value) in what.into_iter().enumerate() {
+                made.word(run + offset_of!(kvm::kvm_run, __bindgen_anon_1) + 4 * at, value);
+            }
+            made.word(made.processor[record::PORT], 0x0403_0201);
+            made.word(made.processor[record::PORT] + 4, 0x0807_0605);
+            made
+        };
+        let last = |made: &Made| made.whole().expect("a whole machine").exits.remove(0);
+        // Three times two bytes to port 0x3f8 with one instruction, and what the guest gave for them.
+        let port = |write: u32, count| left(kvm::KVM_EXIT_IO, [write | 2 << 8 | 0x3f8 << 16, count, 0, 0, 0, 0]);
+        let said = Exit {
+            reason: kvm::KVM_EXIT_IO,
+            port: true,
+            write: true,
+            place: 0x3f8,
+            size: 2,
+            count: 3,
+            data: vec![1, 2, 3, 4, 5, 6],
+            ..Default::default()
+        };
+        let inside = |exit: &Exit, open| Exit { inside: true, open, ..exit.clone() };
+        let mut made = port(kvm::KVM_EXIT_IO_OUT, 3);
+        assert_eq!(last(&made), inside(&said, false));
+        made.set(record::SVM, VCPU_PORT_COUNT, 3);
+        assert_eq!(last(&made), inside(&said, true));
+        made.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+        assert_eq!(last(&made), Exit { open: true, ..said.clone() });
+        // What a guest wants to read is not there yet, and what is longer than the copy is not said in part.
+        assert_eq!(
+            last(&port(kvm::KVM_EXIT_IO_IN, 3)),
+            Exit { write: false, data: vec![], inside: true, ..said.clone() }
+        );
+        assert_eq!(last(&port(kvm::KVM_EXIT_IO_OUT, 5)), Exit { count: 5, data: vec![], inside: true, ..said });
+
+        // Four bytes to an address, the second part of two.
+        let memory = |write| left(kvm::KVM_EXIT_MMIO, [0xd000_0010, 1, 0x0d0c_0b0a, 0x1111_1111, 4, write]);
+        let said = Exit {
+            reason: kvm::KVM_EXIT_MMIO,
+            write: true,
+            place: 0x1_d000_0010,
+            size: 4,
+            count: 1,
+            data: vec![10, 11, 12, 13],
+            ..Default::default()
+        };
+        assert_eq!(last(&memory(1)), inside(&said, false));
+        assert_eq!(last(&memory(0)), Exit { write: false, data: vec![], inside: true, ..said.clone() });
+        let mut made = memory(1);
+        made.set(record::SVM, VCPU_MMIO_NEEDED, 1);
+        made.set(record::SVM, VCPU_MMIO_PART, 1);
+        made.set(record::SVM, VCPU_MMIO_PARTS, 2);
+        assert_eq!(last(&made), Exit { part: 1, parts: 2, ..inside(&said, true) });
+
+        // Any other reason says nothing of a place.
+        let halted = Exit { reason: kvm::KVM_EXIT_HLT, inside: true, ..Default::default() };
+        assert_eq!(last(&left(kvm::KVM_EXIT_HLT, [7; 6])), halted);
+    }
+
+    #[test]
     fn how_far_it_had_come_is_told_by_its_notes() {
         const KICKED: u32 = 2;
         let mut made = Made::new();

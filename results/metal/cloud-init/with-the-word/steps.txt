@@ -1,0 +1,4 @@
+  1022 ms no machine was kept: the network comes back, then the server's own system starts
+  1351 ms the server's own drives are there
+  1822 ms the network is there
+  1823 ms 11 processors run
