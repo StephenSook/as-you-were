@@ -551,6 +551,27 @@ fn check_disk_sender(state: &State, disk: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// A late ask can come after the server let the disk go. The place would stay
+/// with that server, and no other one could take the machine over again.
+fn check_holder(
+    state: &State,
+    layer: Option<&proto::StoredLayerName>,
+    by: &str,
+) -> Result<(), Refusal> {
+    let Some(proto::stored_layer_name::Name::Disk(name)) = layer.and_then(|l| l.name.as_ref())
+    else {
+        return Ok(());
+    };
+    for v in volumes_with(state, name) {
+        for m in state.table::<Machines>().on::<MachineDisk>(&v.name) {
+            if m.recovery.is_some() && m.on.is_none() && v.held.as_deref() != Some(by) {
+                return Err(refused(&m.id, "the server does not have the disk"));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Refusal> {
     if state.derived().strict_machines == 0 {
         return Ok(());
@@ -566,14 +587,15 @@ pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Ref
         Some(Reported::DiskWaiting(v)) => return check_disk(state, &v.disk, Some(r)),
         Some(Reported::Granted(v)) if r.by.is_empty() => {
             // A worker asks for places past its reports in order, so the ask names a server and no program. It is
-            // taken for one of the program that the server said last. A late one gives a place to a disk of that server.
+            // taken for one of the program that the server said last.
             let known = state.table::<Linuxes>().get(&v.by);
             let asked = proto::Reported {
                 by: v.by.clone(),
                 incarnation: known.map_or(0, |known| known.incarnation),
                 ..Default::default()
             };
-            return check_layer(state, v.to.as_ref(), &asked, &v.by);
+            check_layer(state, v.to.as_ref(), &asked, &v.by)?;
+            return check_holder(state, v.to.as_ref(), &v.by);
         }
         Some(Reported::Granted(v)) => return check_layer(state, v.to.as_ref(), r, &v.by),
         Some(Reported::GivenBack(v)) => return check_layer(state, v.layer.as_ref(), r, &v.node),

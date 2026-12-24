@@ -1757,6 +1757,33 @@ fn a_disk_gets_places_from_the_ask_that_a_worker_makes() {
     done(&mut s, runs_on("home", 33, 33));
     refused_for(&mut s, ask("home", 9), NOT_THE_OWNER);
 
+    // What the machine wrote last is brought into the pool after its stop, until the server lets the disk go.
+    let mut s = running(true);
+    done(&mut s, stop());
+    done(&mut s, transition("home", 11, 4, Phase::Stopped));
+    done(&mut s, ask("home", 8));
+    refused_for(&mut s, ask("peer", 9), "does not have the disk");
+    done(&mut s, report("home", 11, 5, let_go("home")));
+    refused_for(&mut s, ask("home", 9), "does not have the disk");
+    done(&mut s, start("home"));
+    done(&mut s, ask("home", 9));
+    // An ordinary machine beside it is asked for as virtax has it.
+    done(&mut s, stop());
+    done(&mut s, transition("home", 11, 6, Phase::Stopped));
+    done(&mut s, report("home", 11, 7, let_go("home")));
+    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| m.recovery = None) else {
+        panic!("missing machine")
+    };
+    let strict = p::Placed {
+        id: "strict".into(),
+        recovery: Some(p::Recovery::default()),
+        ..Default::default()
+    };
+    let Ok(None) = s.put::<Machines>(strict) else {
+        panic!("no such machine before")
+    };
+    done(&mut s, ask("home", 10));
+
     let mut s = lost();
     done(&mut s, Change::ReserveRescue(claim("peer")));
     done(&mut s, Change::TakeOverMachine(take()));
