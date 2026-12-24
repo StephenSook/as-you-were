@@ -27,18 +27,48 @@ use record::Journal;
 const POOL: u64 = 16 << 30;
 /// A disk's size.
 const DISK: u64 = 1 << 30;
+/// How long a move a test asks may hold its machine still, when the test is
+/// about the record and not about how long the machine is held still: what
+/// a caller asks with `--held-still-at-most`, so that a loaded host's slow
+/// agreement does not call the switch off.
+const GENEROUS_HOLD: Duration = Duration::from_secs(30);
+/// How much longer than the hold's bound a guest may be without its disk:
+/// what the bench takes to give it back, on the worker it moved to or the
+/// one it was held on, once the hold ends.
+const GIVEN_BACK_WITHIN: Duration = Duration::from_secs(1);
+
+/// The bound a test's moves are asked with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hold {
+    /// [`GENEROUS_HOLD`]: the test is about the record.
+    Generous,
+    /// The cluster's own, a second: the test is about it.
+    Bound,
+}
+
 /// The writes of a leg between two moves: 80 MiB of log, past a
 /// segment's end.
 const LEG: u64 = 20_000;
 /// How long each pass of a worker is held after it takes the state it
 /// decides from: a busy worker's pass, inside which a switch may land.
 const SLOW_PASS: Duration = Duration::from_millis(20);
-/// How fast a guest writes: 4 KiB blocks a second, 16 MiB/s, a busy disk
-/// whose moves still end.
+/// How fast a guest writes between moves: 4 KiB blocks a second, 16 MiB/s.
 const WRITES_PER_SECOND: u64 = 4000;
+/// How fast it writes while it moves: 64 blocks a second, each of which
+/// grows the disk's log by up to about 21 KiB, so about 1.3 MiB/s of log,
+/// which the rule for a disk's tail (`DISK_TAIL`, 4 MiB) follows while the
+/// worker it moves to answers within about three seconds, however loaded the
+/// host. The limit itself is pinned by a test of its own.
+const WRITES_PER_SECOND_MOVING: u64 = 64;
+/// The most writes a guest that fell behind its rate hands over at once:
+/// it does not make up what it did not write while it was held still.
+const WRITES_AHEAD: u64 = 64;
 /// How long the held pass of the worker a machine moves to is kept past its
 /// switch's answer.
 const HELD_PAST_THE_SWITCH: Duration = Duration::from_millis(10);
+
+/// Where a side keeps what its program shares, once it has started.
+type SharedSlot = Arc<Mutex<Option<Arc<crate::work::Shared<slowed::Slowed, FakeProcesses>>>>>;
 
 /// One worker: its program, its storage server, its vmms.
 struct Side {
@@ -50,6 +80,9 @@ struct Side {
     processes: Arc<FakeProcesses>,
     storage: Option<Serving>,
     worker: Option<Running>,
+    /// What its program shares between its tasks, once it has started: for
+    /// a test that sets what a missed step would have left.
+    shared: SharedSlot,
     /// Holds one pass of its program when a switch to it arms it.
     hold: Arc<slowed::Hold>,
     /// Every worker's hold, by name: what a switch from this worker arms.
@@ -365,15 +398,62 @@ impl Bench {
     }
 
     /// Asks `machine` to move to `to`: whether the cluster took the move.
-    async fn move_to(&self, machine: &str, to: &str) -> Result<(), String> {
+    async fn move_to(&self, machine: &str, to: &str, hold: Hold) -> Result<(), String> {
         self.try_propose(cluster::change::Change::MoveMachine(cluster::MoveMachine {
             machine: machine.into(),
             to: to.into(),
-            held_still_at_most: None,
+            held_still_at_most: match hold {
+                Hold::Generous => Some(GENEROUS_HOLD.as_millis() as u64),
+                Hold::Bound => None,
+            },
             draining: String::new(),
         }))
         .await
         .map(drop)
+    }
+
+    /// Waits until `machine` runs on `to`, asking its move again, with
+    /// `hold`, each time it is called off after `before`.
+    async fn until_moved_asking_again(
+        &self,
+        machine: &str,
+        to: &str,
+        mut before: Option<prost_types::Timestamp>,
+        hold: Hold,
+    ) {
+        let moved = tokio::time::timeout(PATIENCE * 3, async {
+            loop {
+                let placed = self.placed(machine);
+                if placed.as_ref().is_some_and(|placed| {
+                    placed.on.as_deref() == Some(to) && placed.phase() == model::Phase::Running
+                }) {
+                    return;
+                }
+                let off = placed.and_then(|placed| placed.called_off);
+                if let Some(off) = off
+                    && off.at != before
+                {
+                    tracing::info!(
+                        machine,
+                        to,
+                        why = off.why,
+                        "a move is called off: it is asked again"
+                    );
+                    before = off.at;
+                    if let Err(why) = self.move_to(machine, to, hold).await {
+                        tracing::info!(machine, to, %why, "the move is not asked again yet");
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        if moved.is_err() {
+            self.fail(&format!(
+                "{machine} is not moved to {to}, asked again each time it was called off: {:?}",
+                self.placed(machine)
+            ));
+        }
     }
 
     /// Stops the control node and starts it again on its keep, of this
@@ -536,6 +616,7 @@ impl Side {
             processes,
             storage: Some(storage),
             worker: None,
+            shared: Arc::default(),
             hold: holds.of(name),
             holds: Arc::clone(holds),
         };
@@ -576,6 +657,7 @@ impl Side {
         let program_stop = stop;
         let directory = self.directory.clone();
         let (hold, holds) = (Arc::clone(&self.hold), Arc::clone(&self.holds));
+        let shared_slot = Arc::clone(&self.shared);
         let (real, memories, processes, name) = (
             Arc::clone(&self.real),
             self.memories.clone(),
@@ -620,6 +702,7 @@ impl Side {
                 .answering(asked)
                 .with_landing(landing)
                 .with_runs(runs);
+                *shared_slot.lock().unwrap() = Some(Arc::clone(&worker.shared));
                 worker.work(stop).await
             }
         });
@@ -654,6 +737,10 @@ fn built() -> vmm::AsBuilt {
 struct Asked {
     /// Read back every slot at the next chance, and say what is wrong.
     read_back: bool,
+    /// Write nothing until told to write again.
+    paused: bool,
+    /// Write at [`WRITES_PER_SECOND_MOVING`]: the machine moves.
+    moving: bool,
     /// End.
     end: bool,
 }
@@ -676,6 +763,9 @@ struct Said {
     /// The requests answered as failed: through which worker, the write
     /// (none for a read), its status. The guest writes no more after one.
     failed: Vec<(String, Option<u64>, u8)>,
+    /// How long it was without its disk each time its machine was held
+    /// still, from the session's end to the next one's start.
+    gaps: Vec<Duration>,
 }
 
 /// A guest writing on machine `machine`'s disk `volume` through whichever
@@ -693,6 +783,9 @@ struct Serves {
     name: String,
     blocks: PathBuf,
     runs: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    /// The machines whose ring the guest has started there and not stopped:
+    /// a vmm's pause there answers once its machine's is stopped.
+    starts: Starts,
 }
 
 impl Writing {
@@ -706,7 +799,9 @@ impl Writing {
             move || {
                 let _entered = runtime.enter();
                 let mut guest = Guest::new();
-                let began = std::time::Instant::now();
+                let mut allowed = 0.0_f64;
+                let mut paced = std::time::Instant::now();
+                let mut ended: Option<std::time::Instant> = None;
                 // The side whose session is open, its attachment, and the
                 // session.
                 let mut open: Option<(usize, u64, guest::Session)> = None;
@@ -714,6 +809,7 @@ impl Writing {
                     if asked.lock().unwrap().end {
                         if let Some((side, number, session)) = open.take() {
                             guest.disconnect(session);
+                            sides[side].starts.rings.lock().unwrap().remove(&machine);
                             detach(&runtime, &sides[side], &volume, number);
                         }
                         return;
@@ -727,7 +823,9 @@ impl Writing {
                             // does, every request answered.
                             let (side, number, session) = open.take().expect("open");
                             guest.disconnect(session);
+                            sides[side].starts.rings.lock().unwrap().remove(&machine);
                             detach(&runtime, &sides[side], &volume, number);
+                            ended = Some(std::time::Instant::now());
                             said.lock()
                                 .unwrap()
                                 .sessions
@@ -735,12 +833,28 @@ impl Writing {
                             continue;
                         }
                         (None, Some(now)) => {
+                            // Said started before it is, and asked again: a
+                            // pause between the two waits for this ring, or
+                            // the ring is not started on a machine paused.
+                            sides[now]
+                                .starts
+                                .rings
+                                .lock()
+                                .unwrap()
+                                .insert(machine.clone());
+                            if !(sides[now].runs)(&machine) {
+                                sides[now].starts.rings.lock().unwrap().remove(&machine);
+                                continue;
+                            }
                             let number = attach(&runtime, &sides[now], &volume);
                             let socket = virtax_storage::vhost_socket(
                                 &sides[now].blocks,
                                 &volume.as_str().into(),
                             );
                             open = Some((now, number, guest.connect(&socket)));
+                            if let Some(ended) = ended.take() {
+                                said.lock().unwrap().gaps.push(ended.elapsed());
+                            }
                         }
                         (None, None) => {
                             std::thread::sleep(Duration::from_millis(1));
@@ -768,10 +882,20 @@ impl Writing {
                             .read_back
                             .push((sides[*side].name.clone(), wrong));
                     }
-                    let allowed = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX)
-                        * WRITES_PER_SECOND
-                        / 1000;
-                    guest.write_on(session, allowed);
+                    if asked.lock().unwrap().paused {
+                        std::thread::sleep(Duration::from_millis(1));
+                        continue;
+                    }
+                    let moving = asked.lock().unwrap().moving;
+                    let rate = match moving {
+                        true => WRITES_PER_SECOND_MOVING,
+                        false => WRITES_PER_SECOND,
+                    };
+                    let now = std::time::Instant::now();
+                    allowed = (allowed + rate as f64 * now.duration_since(paced).as_secs_f64())
+                        .min((guest.handed() + WRITES_AHEAD) as f64);
+                    paced = now;
+                    guest.write_on(session, allowed as u64);
                     said.lock().unwrap().answered = guest.answered;
                     std::thread::sleep(Duration::from_micros(200));
                 }
@@ -782,6 +906,16 @@ impl Writing {
             said,
             thread: Some(thread),
         }
+    }
+
+    /// Writes nothing more, or writes again, as `paused`.
+    fn pause(&self, paused: bool) {
+        self.asked.lock().unwrap().paused = paused;
+    }
+
+    /// Has the guest write at [`WRITES_PER_SECOND_MOVING`] while `moving`.
+    fn moving(&self, moving: bool) {
+        self.asked.lock().unwrap().moving = moving;
     }
 
     /// The writes answered so far.
@@ -909,6 +1043,7 @@ impl Bench {
                 let processes = Arc::clone(&side.processes);
                 Serves {
                     name: side.name.clone(),
+                    starts: Arc::clone(&side.processes.starts),
                     blocks: side.directory.join("blocks.sock"),
                     runs: Arc::new(move |machine: &str| {
                         processes.running.lock().unwrap().values().any(|(_, vmm)| {
@@ -948,6 +1083,10 @@ struct Scenario {
     /// after it took its state until the switch is agreed: that pass then
     /// decides from a state from before the switch, every time.
     held: bool,
+    /// The bound its moves are asked with. With [`Hold::Bound`] a move
+    /// called off is asked again, and the guest is never without its disk
+    /// past the bound and [`GIVEN_BACK_WITHIN`].
+    hold: Hold,
 }
 
 /// Runs `scenario`: a machine whose disk is written all along moves between
@@ -965,6 +1104,7 @@ async fn run(scenario: Scenario) {
         undone,
         raised,
         held,
+        hold,
     } = scenario;
     let older = raised.map(|_| cluster::Applies { from: 5, to: 8 });
     let mut bench = Bench::up(place, older).await;
@@ -1027,10 +1167,23 @@ async fn run(scenario: Scenario) {
                 .armed
                 .store(true, std::sync::atomic::Ordering::SeqCst);
         }
-        if let Err(why) = bench.move_to(&moved, to).await {
+        writing.moving(true);
+        let asked_at = bench
+            .placed(&moved)
+            .and_then(|placed| placed.called_off)
+            .and_then(|off| off.at);
+        if let Err(why) = bench.move_to(&moved, to, hold).await {
             bench.fail(&format!("move {n} to {to} is refused: {why}"));
         }
         let ends_on = if undoes { on } else { to };
+        if !undoes {
+            // A move a loaded host calls off (an expect not said in time,
+            // a hold's bound) is asked again: the test is about what the
+            // record holds once the machine has moved.
+            bench
+                .until_moved_asking_again(&moved, to, asked_at, hold)
+                .await;
+        }
         if undoes {
             // Asked back once worker-1 cannot run it: until then it is on
             // worker-1, or still moving there.
@@ -1060,6 +1213,7 @@ async fn run(scenario: Scenario) {
                 .store(false, std::sync::atomic::Ordering::SeqCst);
         }
         bench.until_on(&moved, ends_on, model::Phase::Running).await;
+        writing.moving(false);
         on = ends_on;
         let step = format!("move {n} to {to}{}", if undoes { ", undone" } else { "" });
         bench.check(&step, &[&moved_disk]);
@@ -1091,6 +1245,15 @@ async fn run(scenario: Scenario) {
         );
     }
     let said = writing.end();
+    if hold == Hold::Bound {
+        let longest = said.gaps.iter().max().copied().unwrap_or_default();
+        tracing::info!(gaps = ?said.gaps, "how long the guest was without its disk at each hold");
+        assert!(
+            longest <= Duration::from_secs(1) + GIVEN_BACK_WITHIN,
+            "the guest was without its disk {longest:?} at a hold, past the second a move may hold it still and the bench's {GIVEN_BACK_WITHIN:?}: {:?}",
+            said.gaps
+        );
+    }
     let pressed = pressure.end();
     tracing::info!(sessions = ?said.sessions, pressure = pressed.answered, "the bench's writes are done");
     let layers = bench.layers_of(&moved_disk);
@@ -1150,6 +1313,7 @@ async fn a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_w
         undone: None,
         raised: None,
         held: false,
+        hold: Hold::Generous,
     })
     .await;
 }
@@ -1163,6 +1327,7 @@ async fn a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_pl
         undone: Some(2),
         raised: None,
         held: false,
+        hold: Hold::Generous,
     })
     .await;
 }
@@ -1177,6 +1342,7 @@ async fn a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_rec
         undone: None,
         raised: Some(2),
         held: false,
+        hold: Hold::Generous,
     })
     .await;
 }
@@ -1194,8 +1360,302 @@ async fn a_disk_moved_while_its_destination_decides_from_before_each_switch_keep
         undone: None,
         raised: None,
         held: true,
+        hold: Hold::Generous,
     })
     .await;
+}
+
+/// A move undone (worker-1 cannot run the machine, which is brought back to
+/// worker-0) followed at once by a move of the machine to that same worker:
+/// worker-1 expects it within the five seconds it has, and it runs there.
+/// Before, worker-1 could hold the machine's queue for a minute waiting for
+/// its disks to be let go, though the machine was worker-0's again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_undone_is_followed_at_once_by_a_move_to_the_same_worker_that_is_expected() {
+    let bench = Bench::up(14, None).await;
+    let (moved, moved_disk) = (String::from("mch-u"), String::from("dsk-mch-u"));
+    bench.machine(&moved, "worker-0").await;
+    let writing = Writing::start(&moved, &moved_disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    // Written at the rate a move follows, so that no move here is called
+    // off for its disk's tail: the test is about the marks.
+    writing.moving(true);
+    let starts = &bench.sides[1].processes.starts;
+    starts
+        .unfit
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    starts
+        .refusing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Err(why) = bench.move_to(&moved, "worker-1", Hold::Generous).await {
+        bench.fail(&format!("the move to be undone is refused: {why}"));
+    }
+    let back = tokio::time::timeout(PATIENCE, async {
+        loop {
+            if bench.placed(&moved).is_some_and(|placed| {
+                placed.called_off.is_some() && placed.on.as_deref() == Some("worker-0")
+            }) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    starts
+        .unfit
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    starts
+        .refusing
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    if back.is_err() {
+        bench.fail(&format!(
+            "the move is not undone: {:?}",
+            bench.placed(&moved)
+        ));
+    }
+    bench
+        .until_on(&moved, "worker-0", model::Phase::Running)
+        .await;
+    // Asked at once, as the record has the machine back: nothing that
+    // belongs to the undone move calls this one off.
+    // Only what is called off after this move is asked counts.
+    let asked = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let after_ask = |at: Option<prost_types::Timestamp>| {
+        at.is_some_and(|at| {
+            Duration::new(
+                u64::try_from(at.seconds).unwrap_or(0),
+                u32::try_from(at.nanos).unwrap_or(0),
+            ) >= asked
+        })
+    };
+    if let Err(why) = bench.move_to(&moved, "worker-1", Hold::Generous).await {
+        bench.fail(&format!("the move after it is refused: {why}"));
+    }
+    let landed = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let placed = bench.placed(&moved);
+            if let Some(off) = placed.as_ref().and_then(|placed| placed.called_off.clone())
+                && after_ask(off.at)
+            {
+                return Err(off.why);
+            }
+            if placed.is_some_and(|placed| {
+                placed.on.as_deref() == Some("worker-1") && placed.phase() == model::Phase::Running
+            }) {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    match landed {
+        Ok(Ok(())) => {}
+        Ok(Err(why)) => bench.fail(&format!(
+            "the move after the undone one is called off: {why}"
+        )),
+        Err(_) => bench.fail(&format!(
+            "the move after the undone one does not land: {:?}",
+            bench.placed(&moved)
+        )),
+    }
+    let _ = writing.end();
+    bench.down().await;
+}
+
+/// Whether a stand-in vmm of `processes` runs `machine`.
+fn runs_it(processes: &FakeProcesses, machine: &str) -> bool {
+    processes.running.lock().unwrap().values().any(|(_, vmm)| {
+        vmm.0
+            .lock()
+            .unwrap()
+            .holding
+            .as_ref()
+            .is_some_and(|(held, phase)| {
+                held.id == machine && *phase == i32::from(machine::Phase::Running)
+            })
+    })
+}
+
+/// A machine marked brought back whose mark outlived its use (as one
+/// stopped before the pass that takes it back left it) is not taken back by
+/// that mark from a later switch: the record has it on the worker it moved
+/// to, which has not said yet that it runs it, and the worker it moved from
+/// keeps the still copy, held still, with its disks let go. It never runs
+/// the machine again there, and once the other worker runs it, it is that
+/// worker's alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_brought_back_mark_never_takes_back_the_still_copy_of_a_later_switch() {
+    let bench = Bench::up(17, None).await;
+    let (moved, moved_disk) = ("mch-s", "dsk-mch-s");
+    bench.machine(moved, "worker-0").await;
+    let writing = Writing::start(moved, moved_disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    // Written at the rate a move follows, so that no move here is called
+    // off for its disk's tail: the test is about the marks.
+    writing.moving(true);
+    let receiver = &bench.sides[1].processes.starts;
+    *receiver.gate.at.lock().unwrap() = Some(overtaken::Step::Restore);
+    let source = bench.sides[0]
+        .shared
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("worker-0 runs");
+    let marking = tokio::spawn({
+        let source = Arc::clone(&source);
+        async move {
+            loop {
+                source
+                    .brought_back
+                    .lock()
+                    .unwrap()
+                    .insert(MachineId::from("mch-s"));
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }
+    });
+    if let Err(why) = bench.move_to(moved, "worker-1", Hold::Generous).await {
+        bench.fail(&format!("the move is refused: {why}"));
+    }
+    let agreed = tokio::time::timeout(PATIENCE, async {
+        while bench
+            .placed(moved)
+            .is_none_or(|placed| placed.on.as_deref() != Some("worker-1"))
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    if agreed.is_err() {
+        bench.fail(&format!(
+            "the switch is not agreed: {:?}",
+            bench.placed(moved)
+        ));
+    }
+    // Past TELLING_RUN (10 s), and so past MOVING_ON, with worker-1 not
+    // saying it runs it: worker-0 keeps the still copy, and its passes see
+    // the mark. Its disk stays let go
+    // there: never resumed, as taking it back would have it written by two.
+    let volume = VolumeName::from(moved_disk);
+    let watching = Instant::now();
+    while watching.elapsed() < Duration::from_secs(16) {
+        let resumed = source
+            .parts
+            .link
+            .heard
+            .read(|heard| heard.resumed.contains(&volume));
+        assert!(
+            !resumed,
+            "worker-0 takes the disk back from a stale mark, while the record has the machine on worker-1"
+        );
+        assert!(
+            !runs_it(&bench.sides[0].processes, moved),
+            "worker-0 runs the machine again from a stale mark, while the record has it on worker-1"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    marking.abort();
+    receiver.gate.released.cancel();
+    bench
+        .until_on(moved, "worker-1", model::Phase::Running)
+        .await;
+    assert!(
+        !runs_it(&bench.sides[0].processes, moved),
+        "worker-1 runs the machine, and worker-0 does not"
+    );
+    let _ = writing.end();
+    bench.down().await;
+}
+
+/// The one test about how long a move may hold its machine still: its
+/// moves are asked with the cluster's own bound, a second, while the disk
+/// is written all along. A move the hold's bound calls off, as a loaded host
+/// may, is asked again until it goes; and at no hold is the guest without
+/// its disk past the bound and what the bench takes to give it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_whose_disk_is_written_all_along_is_never_held_still_past_its_bound() {
+    run(Scenario {
+        place: 12,
+        tag: "s",
+        moves: 4,
+        undone: None,
+        raised: None,
+        held: false,
+        hold: Hold::Bound,
+    })
+    .await;
+}
+
+/// How far behind what it has read the worker a machine moves to says it
+/// reads the disk, in the limit's test, while the rounds run: twice the
+/// tail the switch allows, so that no writer on any host closes it.
+const RECEIVER_READS_BEHIND: u64 = 2 * crate::work::disks::DISK_TAIL;
+
+/// The limit of the rule for a disk's tail as it stands: a machine whose
+/// disk the worker it moves to reads more than `DISK_TAIL` behind the pool,
+/// as one does that is written faster than it is followed, is never switched
+/// straight. The receiver here says it reads [`RECEIVER_READS_BEHIND`] less
+/// than it has, so that how fast a loaded host lets the guest write does not
+/// matter. The move is called off once its rounds have taken as long as
+/// they may, says what the switch waited for, and the machine runs on where
+/// it was. The switch's own answer is as it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_disk_written_faster_than_the_worker_it_moves_to_follows_is_called_off_and_says_why() {
+    let bench = Bench::up(10, None).await;
+    let (moved, moved_disk) = (String::from("mch-l"), String::from("dsk-mch-l"));
+    bench.machine(&moved, "worker-0").await;
+    let writing = Writing::start(&moved, &moved_disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG).await);
+    let receiver = bench.sides[1].directory.join("held.json");
+    crate::work::disks::ANSWERS_PUSHED_BEHIND
+        .lock()
+        .unwrap()
+        .insert(receiver.clone(), RECEIVER_READS_BEHIND);
+    if let Err(why) = bench.move_to(&moved, "worker-1", Hold::Generous).await {
+        bench.fail(&format!("the move is refused: {why}"));
+    }
+    let called_off = tokio::time::timeout(PATIENCE, async {
+        loop {
+            if let Some(off) = bench.placed(&moved).and_then(|placed| placed.called_off) {
+                return off;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    crate::work::disks::ANSWERS_PUSHED_BEHIND
+        .lock()
+        .unwrap()
+        .remove(&receiver);
+    let Ok(called_off) = called_off else {
+        bench.fail(&format!(
+            "the move is not called off: {:?}",
+            bench.placed(&moved)
+        ));
+    };
+    let why = called_off.why;
+    let waited = why.strip_prefix("the switch waited ").and_then(|rest| {
+        rest.split_once(
+            " s, as long as a move's rounds may take, and was still not ready: disk dsk-mch-l ",
+        )
+    });
+    // What follows the disk's name is the disk's own waiting reason, in
+    // whichever of its words a loaded host gives: not followed there (yet,
+    // or for why), read there behind the pool, not yet in the pool.
+    assert!(
+        waited.is_some_and(|(seconds, disk)| seconds.parse::<u64>().is_ok()
+            && (disk.starts_with("is not followed there")
+                || disk.starts_with("is read there ")
+                || disk.starts_with("has "))),
+        "the move says what the switch waited for: {why}"
+    );
+    bench
+        .until_on(&moved, "worker-0", model::Phase::Running)
+        .await;
+    let _ = writing.end();
+    bench.down().await;
 }
 
 mod slowed {
@@ -1409,6 +1869,14 @@ mod slowed {
             self.0.register(change)
         }
 
+        fn image_as_agreed(
+            &self,
+            disk: &crate::names::VolumeName,
+            digest: &crate::names::ImageDigest,
+        ) -> crate::cluster::ImageAgreed {
+            self.0.image_as_agreed(disk, digest)
+        }
+
         fn decide(&self, change: Change) -> impl Future<Output = Result<(), String>> + Send {
             self.0.decide(change)
         }
@@ -1597,4 +2065,520 @@ fn the_bench_s_view_forwards_every_method_of_the_cluster() {
         missing.is_empty(),
         "the bench's view does not forward {missing:?}"
     );
+}
+
+/// The slots of `holds`, a disk's slots as read, that hold an older write
+/// than the last one each was given up to write `through`: (slot, the write
+/// it was given last, the write it holds).
+fn older_than(holds: &[u64], through: u64) -> Vec<(u64, u64, u64)> {
+    holds
+        .iter()
+        .zip(0u64..)
+        .filter(|(_, slot)| *slot <= through)
+        .filter_map(|(held, slot)| {
+            let last = slot + (through - slot) / guest::SLOTS * guest::SLOTS;
+            (*held < last).then_some((slot, last, *held))
+        })
+        .collect()
+}
+
+impl Bench {
+    /// Asks a capture of `machine`, on its boot disk, as point `point`.
+    async fn capture(&self, machine: &str, point: &str) {
+        self.propose(cluster::change::Change::CaptureMachine(
+            cluster::CaptureMachine {
+                machine: machine.into(),
+                point: point.into(),
+                made: None,
+                described: None,
+                disks: vec![cluster::CapturedDisk {
+                    name: String::from("boot"),
+                    disk: format!("{point}-boot"),
+                    live: format!("{point}-after"),
+                }],
+            },
+        ))
+        .await;
+    }
+
+    /// Waits until `point` is ready.
+    async fn until_ready(&self, point: &str) {
+        let ready = tokio::time::timeout(PATIENCE, async {
+            while !self
+                .agreed()
+                .table::<virtax_cluster::state::Points>()
+                .get(&String::from(point))
+                .is_some_and(|found| found.ready)
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        if ready.is_err() {
+            self.fail(&format!("{point} is not ready in time"));
+        }
+    }
+
+    /// What each slot of `point`'s boot disk holds: read through a disk
+    /// copied from it, booted by a machine of its own on worker-0.
+    async fn point_holds(&self, point: &str) -> Vec<u64> {
+        let copy = format!("{point}-copy");
+        self.propose(cluster::change::Change::CopyDisk(cluster::CopyDisk {
+            id: copy.clone(),
+            disk: format!("{point}-boot"),
+            live: format!("{copy}-live"),
+            ..Default::default()
+        }))
+        .await;
+        let machine = format!("mch-{copy}");
+        self.propose(cluster::change::Change::CreateMachine(
+            cluster::CreateMachine {
+                id: machine.clone(),
+                made: None,
+                start: Some(model::Start {
+                    from: Some(model::start::From::Efi(model::FromEfi {
+                        architecture: None,
+                        disk: copy.clone(),
+                        size: Some(model::Size {
+                            cpus: 1,
+                            memory: 64 << 20,
+                            most: None,
+                        }),
+                    })),
+                }),
+                described: None,
+                devices: Vec::new(),
+                on: "worker-0".into(),
+            },
+        ))
+        .await;
+        self.until_on(&machine, "worker-0", model::Phase::Running)
+            .await;
+        let side = self.serves()[0].clone();
+        let runtime = tokio::runtime::Handle::current();
+        tokio::task::spawn_blocking(move || {
+            let _entered = runtime.enter();
+            let number = attach(&runtime, &side, &copy);
+            let socket = virtax_storage::vhost_socket(&side.blocks, &copy.as_str().into());
+            let mut guest = Guest::new();
+            let session = guest.connect(&socket);
+            let holds = guest.holds(&session);
+            guest.disconnect(session);
+            detach(&runtime, &side, &copy, number);
+            holds
+        })
+        .await
+        .expect("the copy is read")
+    }
+}
+
+/// A point's disks are frozen only while its machine is held still for it:
+/// a capture refused at its hold (as the host's module refuses a freeze of a
+/// region with as many layers as a region may have) and tried again leaves
+/// the disk as the guest writes it between the tries, though the state names
+/// its next live layer since the ask, and the point's disk holds what the
+/// disk held when its machine was held still for the try that went through.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_capture_tried_again_has_its_disk_frozen_only_while_its_machine_is_held_still() {
+    let bench = Bench::up(15, None).await;
+    let (machine, disk) = ("mch-r", "dsk-mch-r");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let refusing = &bench.sides[0].memories.refusing_freezes;
+    refusing.store(true, std::sync::atomic::Ordering::SeqCst);
+    bench.capture(machine, "pnt-r").await;
+    let refused = tokio::time::timeout(PATIENCE, async {
+        while crate::waiting::reason(&MachineId::from(machine), crate::waiting::Source::Capture)
+            .is_none()
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    if refused.is_err() {
+        bench.fail("the capture is not said refused");
+    }
+    bench.ok(
+        "the writes between the tries",
+        writing.until_written(LEG / 4).await,
+    );
+    let through = writing.answered() - u64::from(guest::DEPTH) - 1;
+    refusing.store(false, std::sync::atomic::Ordering::SeqCst);
+    bench.until_ready("pnt-r").await;
+    let holds = bench.point_holds("pnt-r").await;
+    let older = older_than(&holds, through);
+    let _ = writing.end();
+    if !older.is_empty() {
+        bench.fail(&format!(
+            "{} slots of the point's disk hold less than the disk held when its machine was held still, through write {through} (slot, written, held): {:?}",
+            older.len(),
+            &older[..older.len().min(10)]
+        ));
+    }
+    bench.down().await;
+}
+
+/// A point's disks are frozen only while its machine is held still for it:
+/// a machine asked to move in the same pass as a capture of it is captured
+/// where it runs, held still for the point, before it moves, and no move's
+/// freeze ends the point's disk first: the worker it moves to never takes
+/// the point.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_moved_while_a_capture_waits_is_held_still_for_the_point_where_it_runs_first() {
+    let bench = Bench::up(16, None).await;
+    let (machine, disk) = ("mch-m", "dsk-mch-m");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let held = bench.sides[0].hold.arm();
+    if tokio::time::timeout(PATIENCE, held.reached.cancelled())
+        .await
+        .is_err()
+    {
+        bench.fail("no pass of worker-0 took its state");
+    }
+    bench.capture(machine, "pnt-m").await;
+    if let Err(why) = bench.move_to(machine, "worker-1", Hold::Generous).await {
+        bench.fail(&format!("the move is refused: {why}"));
+    }
+    let through = writing.answered() - u64::from(guest::DEPTH) - 1;
+    held.released.cancel();
+    bench.ok(
+        "the writes after the asks",
+        writing.until_written(LEG / 4).await,
+    );
+    bench.until_ready("pnt-m").await;
+    bench
+        .until_on(machine, "worker-1", model::Phase::Running)
+        .await;
+    let taken_by: Vec<String> = bench
+        .journal
+        .shown()
+        .into_iter()
+        .filter(|shown| shown.contains("Taken(") && shown.contains("\"pnt-m\""))
+        .collect();
+    if !taken_by
+        .iter()
+        .all(|shown| shown.contains("by: \"worker-0\""))
+        || taken_by.is_empty()
+    {
+        bench.fail(&format!(
+            "the point is taken where its machine ran when it was asked, before the move: {taken_by:?}"
+        ));
+    }
+    let holds = bench.point_holds("pnt-m").await;
+    let older = older_than(&holds, through);
+    let _ = writing.end();
+    if !older.is_empty() {
+        bench.fail(&format!(
+            "{} slots of the point's disk hold less than the disk held when its machine was held still, through write {through} (slot, written, held): {:?}",
+            older.len(),
+            &older[..older.len().min(10)]
+        ));
+    }
+    bench.down().await;
+}
+
+impl Bench {
+    /// Waits until `machine`'s worker says a capture of it is tried again.
+    async fn until_capture_waits(&self, machine: &str) {
+        let said = tokio::time::timeout(PATIENCE, async {
+            while crate::waiting::reason(&MachineId::from(machine), crate::waiting::Source::Capture)
+                .is_none()
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        if said.is_err() {
+            self.fail("the capture is not said refused");
+        }
+    }
+
+    /// Fails unless every slot of `point`'s boot disk holds at least the last
+    /// write each was given through write `through`.
+    async fn holds_through(&self, point: &str, through: u64) {
+        let older = older_than(&self.point_holds(point).await, through);
+        if !older.is_empty() {
+            self.fail(&format!(
+                "{} slots of {point}'s disk hold less than the disk held when its machine was held still for it, through write {through} (slot, written, held): {:?}",
+                older.len(),
+                &older[..older.len().min(10)]
+            ));
+        }
+    }
+}
+
+/// Nothing but a point's own hold freezes the layer it names as a disk's
+/// top: two captures of one machine asked back to back, each held still on
+/// its own, the second while the guest has written since the first. Each
+/// point's disk holds what the disk held when its machine was held still for
+/// that point.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_points_waiting_on_one_machine_each_have_their_top_frozen_by_their_own_hold() {
+    two_points_waiting(11, "pnt-two-a", "pnt-two-b").await;
+}
+
+/// As [`two_points_waiting_on_one_machine_each_have_their_top_frozen_by_their_own_hold`],
+/// the point asked first named after the one asked second: each is held
+/// still for in the order they were asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_points_waiting_on_one_machine_are_held_still_for_in_the_order_they_were_asked() {
+    two_points_waiting(5, "pnt-two-d", "pnt-two-c").await;
+}
+
+async fn two_points_waiting(place: u8, first_point: &str, second_point: &str) {
+    let bench = Bench::up(place, None).await;
+    let (machine, disk) = ("mch-two", "dsk-mch-two");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let memories = &bench.sides[0].memories;
+    memories
+        .refusing_freezes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    bench.capture(machine, first_point).await;
+    bench.until_capture_waits(machine).await;
+    bench.capture(machine, second_point).await;
+    bench.ok(
+        "the writes before the first hold",
+        writing.until_written(LEG / 4).await,
+    );
+    let first = writing.answered() - u64::from(guest::DEPTH) - 1;
+    memories
+        .let_through
+        .store(1, std::sync::atomic::Ordering::SeqCst);
+    bench.until_ready(first_point).await;
+    bench.ok(
+        "the writes between the two holds",
+        writing.until_written(LEG / 4).await,
+    );
+    let second = writing.answered() - u64::from(guest::DEPTH) - 1;
+    memories
+        .refusing_freezes
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    bench.until_ready(second_point).await;
+    let _ = writing.end();
+    bench.holds_through(first_point, first).await;
+    bench.holds_through(second_point, second).await;
+    bench.down().await;
+}
+
+/// Nothing but a point's own hold freezes the layer it names as a disk's
+/// top: two captures waiting on one machine, the first refused at its hold
+/// (its disk left as it was) and the second let through in the same pass,
+/// are held still for in turn: the second never freezes the first's top
+/// before the first's own hold. Each point's disk holds what the disk held
+/// when its machine was held still for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_point_refused_at_its_hold_has_its_top_frozen_by_its_own_hold_and_no_later_one() {
+    let bench = Bench::up(9, None).await;
+    let (machine, disk) = ("mch-turn", "dsk-mch-turn");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let memories = &bench.sides[0].memories;
+    memories
+        .refusing_freezes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    bench.capture(machine, "pnt-turn-a").await;
+    bench.until_capture_waits(machine).await;
+    bench.capture(machine, "pnt-turn-b").await;
+    let real = Arc::clone(&bench.sides[0].real);
+    let seen = tokio::time::timeout(PATIENCE, async {
+        while !real
+            .state()
+            .points
+            .contains_key(&PointId::from("pnt-turn-b"))
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    if seen.is_err() {
+        bench.fail("worker-0's view does not have the second capture");
+    }
+    let before_the_first = writing.answered() - u64::from(guest::DEPTH) - 1;
+    // The next pass's two holds: the first refused, the second let through.
+    memories.next_freezes.lock().unwrap().extend([false, true]);
+    let drained = tokio::time::timeout(PATIENCE, async {
+        while !memories.next_freezes.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    if drained.is_err() {
+        bench.fail("the two holds are not tried");
+    }
+    bench.ok(
+        "the writes before the second point's own hold",
+        writing.until_written(LEG / 4).await,
+    );
+    let before_the_second = writing.answered() - u64::from(guest::DEPTH) - 1;
+    memories
+        .refusing_freezes
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    bench.until_ready("pnt-turn-a").await;
+    bench.until_ready("pnt-turn-b").await;
+    let _ = writing.end();
+    let taken: Vec<String> = bench
+        .journal
+        .shown()
+        .into_iter()
+        .filter(|shown| shown.contains("Taken("))
+        .filter_map(|shown| {
+            ["pnt-turn-a", "pnt-turn-b"]
+                .into_iter()
+                .find(|point| shown.contains(&format!("\"{point}\"")))
+                .map(String::from)
+        })
+        .collect();
+    if taken.first().map(String::as_str) != Some("pnt-turn-a") {
+        bench.fail(&format!(
+            "the point asked first is held still for first: taken in the order {taken:?}"
+        ));
+    }
+    bench.holds_through("pnt-turn-a", before_the_first).await;
+    bench.holds_through("pnt-turn-b", before_the_second).await;
+    bench.down().await;
+}
+
+/// A point's disks are frozen only while its machine is held still for it:
+/// a capture asked while a pass of the worker is under way, after the pass
+/// took its state and while nothing else of the machine is under way (its
+/// last reconcile changed nothing, and the pass hands it no work), leaves
+/// the disk as the guest writes it at that pass's end, though the newer
+/// state names its next live layer. The point's disk holds what the disk
+/// held when its machine was held still for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_capture_asked_during_a_quiet_pass_has_its_disk_frozen_only_while_its_machine_is_held_still()
+ {
+    let bench = Bench::up(13, None).await;
+    let (machine, disk) = ("mch-q", "dsk-mch-q");
+    bench.machine(machine, "worker-0").await;
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    // Nothing of the machine changes the view while it is quiet: no write,
+    // so no push of its live layer is told.
+    writing.pause(true);
+    let real = Arc::clone(&bench.sides[0].real);
+    let still = tokio::time::timeout(PATIENCE, async {
+        let mut seen = real.generation();
+        let mut since = std::time::Instant::now();
+        while since.elapsed() < Duration::from_millis(500) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let now = real.generation();
+            if now != seen {
+                (seen, since) = (now, std::time::Instant::now());
+            }
+        }
+    })
+    .await;
+    if still.is_err() {
+        bench.fail("worker-0's view does not stand still");
+    }
+    let hold = Arc::clone(&bench.sides[0].hold);
+    let reached = |held: &slowed::Held| {
+        let reached = held.reached.clone();
+        async move {
+            tokio::time::timeout(PATIENCE, reached.cancelled())
+                .await
+                .is_ok()
+        }
+    };
+    // A change of the machine: the pass after it hands the machine a
+    // reconcile, which changes nothing, so the machine is quiet in the pass
+    // that follows.
+    let changed = hold.arm();
+    bench
+        .propose(cluster::change::Change::UpdateMachine(
+            cluster::UpdateMachine {
+                machine: machine.into(),
+                described: Some(model::Described {
+                    name: Some(String::from("quiet")),
+                    ..Default::default()
+                }),
+            },
+        ))
+        .await;
+    if !reached(&changed).await {
+        bench.fail("no pass of worker-0 took the change");
+    }
+    let quiet = hold.arm();
+    changed.released.cancel();
+    if !reached(&quiet).await {
+        bench.fail("no next pass of worker-0 took its state");
+    }
+    bench.capture(machine, "pnt-q").await;
+    let seen = tokio::time::timeout(PATIENCE, async {
+        while !real.state().points.contains_key(&PointId::from("pnt-q")) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    if seen.is_err() {
+        bench.fail("worker-0's view does not have the capture");
+    }
+    let before_the_hold = hold.arm();
+    quiet.released.cancel();
+    if !reached(&before_the_hold).await {
+        bench.fail("no pass of worker-0 took the capture");
+    }
+    writing.pause(false);
+    bench.ok(
+        "the writes before the capture's hold",
+        writing.until_written(LEG / 4).await,
+    );
+    let through = writing.answered() - u64::from(guest::DEPTH) - 1;
+    before_the_hold.released.cancel();
+    bench.until_ready("pnt-q").await;
+    let holds = bench.point_holds("pnt-q").await;
+    let older = older_than(&holds, through);
+    let _ = writing.end();
+    if !older.is_empty() {
+        bench.fail(&format!(
+            "{} slots of the point's disk hold less than the disk held when its machine was held still, through write {through} (slot, written, held): {:?}",
+            older.len(),
+            &older[..older.len().min(10)]
+        ));
+    }
+    bench.down().await;
+}
+
+/// A capture held back as a point asked before it is held still for first
+/// is not a failure: when the two are tried in the wrong order, the later
+/// one is not tried, the earlier one is held still for in the same pass, and
+/// the later one in the next. Both are taken, each disk holding what it held
+/// when its machine was held still for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_point_tried_before_one_asked_before_it_waits_for_it_and_both_are_taken() {
+    let bench = Bench::up(7, None).await;
+    let (machine, disk) = ("mch-mis", "dsk-mch-mis");
+    bench.machine(machine, "worker-0").await;
+    super::super::lock(&super::super::MISORDERED).insert(MachineId::from(machine));
+    let writing = Writing::start(machine, disk, &bench.serves());
+    bench.ok("the first writes", writing.until_written(LEG / 4).await);
+    let memories = &bench.sides[0].memories;
+    memories
+        .refusing_freezes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    bench.capture(machine, "pnt-mis-a").await;
+    bench.until_capture_waits(machine).await;
+    bench.capture(machine, "pnt-mis-b").await;
+    bench.ok(
+        "the writes before the holds",
+        writing.until_written(LEG / 4).await,
+    );
+    let through = writing.answered() - u64::from(guest::DEPTH) - 1;
+    memories
+        .refusing_freezes
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    bench.until_ready("pnt-mis-a").await;
+    bench.until_ready("pnt-mis-b").await;
+    let _ = writing.end();
+    bench.holds_through("pnt-mis-a", through).await;
+    bench.holds_through("pnt-mis-b", through).await;
+    super::super::lock(&super::super::MISORDERED).remove(&MachineId::from(machine));
+    bench.down().await;
 }
