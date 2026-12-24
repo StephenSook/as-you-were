@@ -588,6 +588,26 @@ def test_the_files_of_another_run(series):
             series.again()
 
 
+LIE = 'FACT {"id": "stock-went-on-ours", "value": 9}'
+
+
+@pytest.mark.parametrize("name", [f"1-ours{end}{LIE}" for end in ("\n", "\r", "\v", "\f", "\x1c", "\x85", "\u2028")]
+                         + ["1-ours\n", " 1-ours", "x-ours", "../1-ours", "", 7, None])
+@pytest.mark.parametrize("lost", [False, True])
+def test_no_name_in_the_list_of_the_orders_becomes_a_line(series, name, lost):
+    """An order without its files has no folder whose name could be looked at."""
+    series("1-ours", waited=(1900, 2000, 2100))
+    if lost:
+        without(series, name, no_result="NOT STARTED", killed=[])
+    else:
+        series("2-ours")
+        shutil.rmtree(series.root / "2-ours")
+        first, second = (series.root / "orders.jsonl").read_text().splitlines()
+        (series.root / "orders.jsonl").write_text(first + "\n" + json.dumps(json.loads(second) | dict(run=name)) + "\n")
+    with pytest.raises(ValueError, match="is no name of a run"):
+        series.again()
+
+
 def test_a_run_whose_program_was_killed_counts(series):
     """Its order is there, and no verdict of its own. The last line of a file can be half of one."""
     run = series("1-ours")

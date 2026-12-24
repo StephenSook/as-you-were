@@ -17,13 +17,13 @@ from types import SimpleNamespace
 
 if __package__:
     from . import judge, record
-    from .again import listed, once, without_result
+    from .again import listed, once, one_line, without_result
     from .run import observed
     from .witness import OPEN
 else:
     import judge
     import record
-    from again import listed, once, without_result
+    from again import listed, once, one_line, without_result
     from run import observed
     from witness import OPEN
 
@@ -309,16 +309,21 @@ def again(root, checker, into):
             "round           verdict     went on  psql_ms  redis-cli_ms  curl_ms  reasons"]
     kinds = {"ours": [], "plain": []}
     waited = {client: [] for client in SESSIONS}
-    (orders, lost), series, rounds, neither = listed(root), {}, [], []
+    (orders, lost), series, rounds, neither = listed(root, RUN), {}, [], []
 
     def tell(name, *cells):
-        text.append(" ".join(f"{'-' if c is None else c:<{w}}" for c, w in zip((name, *cells), (15, 11, 8, 8, 13, 8, 0))))
+        text.append(one_line((15, 11, 8, 8, 13, 8, 0), (name, *cells)))
+
+    def kind_of(order):
+        kind = "ours" if "+ayw." in order["virtax"] else "plain"
+        if not order["run"].endswith(kind):
+            raise ValueError(f"{order['run']} is not of the kind that its name says")
+        return kind
 
     def count(order, good):
-        kind = "ours" if "+ayw." in order["virtax"] else "plain"
+        kind = kind_of(order)
         series.setdefault(kind, set()).add((order["virtax"], order["build"], order["commit"]))
         kinds[kind].append(good)
-        return kind
 
     for name, run in unpacked(root, into).items():
         trials = json.loads((run / "cases.json").read_text())
@@ -349,7 +354,7 @@ def again(root, checker, into):
             order, good = orders[event], said["verdict"] == "PASS"
             if [order[k] for k in ("run", "rig", "round", "case", "seed")] != [name, "qemu", 1, trial["case"], trial["seed"]]:
                 raise ValueError(f"{root}/orders.jsonl has the crash of {name} as one of another run or another trial")
-            if not name.endswith("ours" if "+ayw." in order["virtax"] else "plain") or name.endswith("ours") != trial["takeover"]:
+            if (kind_of(order) == "ours") != trial["takeover"]:
                 raise ValueError(f"{name} is not of the kind that its name says")
             if without_result(SimpleNamespace(folder=seen), order, lost):
                 neither.append(event)
@@ -362,7 +367,8 @@ def again(root, checker, into):
         tell(f"{name} {trial['case']}", said["verdict"], None if good is None else "yes" if good else "no",
              *took.values(), " ".join(said["reasons"]))
     for event in orders.keys() - {event for *_, event in rounds}:
-        tell(f"an order, {count(orders[event], False)}", None, "no", None, None, None, "its_files_are_not_here")
+        count(orders[event], False)
+        tell(orders[event]["run"], None, "no", None, None, None, "its_files_are_not_here")
     for name, line in lost.items():
         if line["no_result"] == "NOT STARTED":
             tell(name, None, None, None, None, None, "not_started:lack_of_memory")

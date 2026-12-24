@@ -45,6 +45,17 @@ KILLED = re.compile(r"^(\d{4}-\S+) (?:\S+ )?kernel: (oom-kill:.*)$", re.M)
 # What a run did with one order to crash: the line of its plan, its line in rounds.jsonl if it got that far, and the
 # name of the round's own on the server's console.
 Crash = namedtuple("Crash", "name folder trial row event ordered")
+# The names that a run can have, of run.py and of stock.py.
+RUN = re.compile("[a-z0-9][a-z0-9-]{0,39}")
+
+
+def one_line(widths, cells):
+    """A line of a table. What stands in it can come from somebody else's files, and tests/facts.py takes each line of
+    again.txt that begins with FACT for a number of ours. So one line stays one line, by what Python takes for its end."""
+    line = " ".join(f"{'-' if c is None else c:<{w}}" for c, w in zip(cells, widths, strict=True))
+    if line.splitlines() != [line]:
+        raise ValueError(f"this is no line of a table: {line!r}")
+    return line
 
 
 def waits(folder, silence):
@@ -85,10 +96,14 @@ def crashes(name, run):
     return found
 
 
-def listed(root):
-    """Each order to crash that run.py gave, by the name of the round's own, and the runs that ended without a result."""
+def listed(root, names=RUN):
+    """Each order to crash that run.py gave, by the name of the round's own, and the runs that ended without a result.
+    `names`: what a run can be called there. Nothing of a list with another name is used."""
     path = root / "orders.jsonl"
     lines = record.rows(path) if path.exists() else []
+    strange = [line["run"] for line in lines if not isinstance(line["run"], str) or not names.fullmatch(line["run"])]
+    if strange:
+        raise ValueError(f"{path}: {strange[0]!r} is no name of a run")
     given, without = ([line for line in lines if ("no_result" in line) == ended] for ended in (False, True))
     orders, lost = {line["event_id"]: line for line in given}, {line["run"]: line for line in without}
     if len(orders) != len(given) or len(lost) != len(without):
@@ -177,8 +192,7 @@ def again(root, checker):
                                                commit=commit, run=command)))
 
     def tell(name, *cells):
-        widths = 6, 11, 11, 8, 10, 12, 11, 25
-        lines.append(" ".join(f"{'-' if c is None else c:<{w}}" for c, w in zip((name, *cells), (*widths, 0))))
+        lines.append(one_line((6, 11, 11, 8, 10, 12, 11, 25, 0), (name, *cells)))
 
     for run, crash in kept:
         name, plain = crash.name, crash.name.rstrip("*")

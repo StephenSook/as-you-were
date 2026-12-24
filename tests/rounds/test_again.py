@@ -303,6 +303,27 @@ def test_an_order_whose_files_are_not_here_counts(two, checker):
     assert counts(text) == {WENT_ON: (1, 3), "vx-went-on-qemu-plain-bbbbbbbb": (0, 1)}
 
 
+LIE = 'FACT {"id": "vx-went-on-qemu-plain", "value": 9}'
+
+
+@pytest.mark.parametrize("name", (f"e-7\n{LIE}", f"e-7\r{LIE}", f"e-7\u2028{LIE}", "e-7\n", "../e-7", "E-7", "e" * 41, "", 7, None))
+@pytest.mark.parametrize("lost", (False, True))
+def test_no_name_in_the_list_of_the_orders_becomes_a_line(two, checker, name, lost):
+    """An order without its files has no folder whose name could be looked at, and its line comes from somebody else's file."""
+    listed(two, two / "e-2/judged", run=name, event_id="7" * 32, **(dict(no_result="NOT STARTED") if lost else {}))
+    with pytest.raises(ValueError, match="is no name of a run"):
+        again.again(two, checker)
+
+
+@pytest.mark.parametrize("end", ("\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"))
+@pytest.mark.parametrize("cells", ((f"e-2{{}}{LIE}", "PASS"), ("e-2", f"{{}}{LIE}"), ("e-2", "PASS{}")))
+def test_a_line_of_the_table_is_one_line(cells, end):
+    """Wherever the words come from. It ends lines as tests/facts.py does."""
+    with pytest.raises(ValueError, match="no line of a table"):
+        again.one_line((6, 0), [cell.replace("{}", end) for cell in cells])
+    assert again.one_line((6, 0), ("e-2", None)) == "e-2    -"
+
+
 def test_one_name_for_two_numbers(two, checker):
     """Two versions of virtax with one commit of ours. Neither number may stand for the other."""
     listed(two, two / "e-2/judged", run="e-7", event_id="7" * 32, virtax="vx 0.9.9, built from it.")
@@ -416,3 +437,10 @@ def test_the_end_of_a_round_that_has_no_result(tmp_path, command, code, lines):
         second = subprocess.run(play, env=env, capture_output=True, text=True)
         assert second.returncode == 2 and "another name" in second.stderr
         assert (tmp_path / "played").read_text() == "x\n"
+
+
+@pytest.mark.parametrize("name", (f"p-1\n{LIE}", "p-1\n", "../p-1", "p 1", "p" * 41, ""))
+def test_a_round_whose_name_the_list_cannot_have_is_not_played(tmp_path, name):
+    play = ["bash", Path(again.__file__).with_name("next.sh"), "play", name, "--", "touch", tmp_path / "played"]
+    done = subprocess.run(play, env=dict(os.environ, AYW_ORDERS=str(tmp_path / "orders.jsonl")), capture_output=True, text=True)
+    assert done.returncode == 2 and "is no name of a run" in done.stderr and not [*tmp_path.iterdir()]
