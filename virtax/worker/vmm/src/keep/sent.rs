@@ -1,7 +1,9 @@
-//! How far each transmit queue of a machine's nets has sent, for a net whose
-//! frames this vmm sends itself: how many, and where the ring stood after the
-//! last one. It is written before a frame leaves, so a vmm that comes after
-//! this one never sends a frame again that may have left.
+//! How far each transmit queue of a machine's nets has taken frames, for a
+//! net whose frames this vmm sends itself: how many, and where the ring stood
+//! after the last one. It is written before a frame is marked used, so a vmm
+//! that comes after this one goes on counting where this one stood. Which
+//! frames that vmm takes, the ring says: a frame leaves only after it is
+//! marked used there, and one that is marked used is taken by no later vmm.
 //!
 //! The file `sent`, little-endian: a page of 4096 bytes (`virtax-s`, u32
 //! version; at 64 for each of 8 nets the first 8 bytes of its name's SHA-256,
@@ -9,8 +11,8 @@
 //! queue. A word: the frames taken so far in the upper 48 bits, the ring's
 //! used index after the last of them in the lower 16; 0 before the first.
 //!
-//! x86 makes a processor's stores visible in their order: who sees what the
-//! system call that sends a frame wrote sees the word written before it.
+//! x86 makes a processor's stores visible in their order: who sees a frame
+//! marked used in the ring sees the word written before it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -46,16 +48,6 @@ pub struct Stood {
     pub place: u64,
     /// The ring's used index once the last frame was marked used.
     pub used: u16,
-}
-
-impl Stood {
-    /// Whether the last frame is still to be marked used in a ring that
-    /// stands at `used`. It may have left, so it is not sent. Any other
-    /// distance is a ring that was set up again since: its first frame was
-    /// not taken yet.
-    pub fn is_unmarked(self, used: u16) -> bool {
-        self.used == used.wrapping_add(1)
-    }
 }
 
 fn key(net: &str) -> u64 {

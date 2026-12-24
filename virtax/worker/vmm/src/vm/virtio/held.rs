@@ -1,19 +1,19 @@
 //! A net's transmit queue that the monitor serves itself, for a strict
-//! machine (`crate::hold`). A frame stays a waiting entry of the machine's
-//! ring until the gate lets it leave; only then is it sent and marked used.
+//! machine (`crate::hold`, whose head has the rule).
 //!
-//! The machine is not trusted. Each part of a frame is read once into the
-//! monitor's own memory and checked there; a ring that cannot be followed
-//! ends the queue, never the monitor.
+//! A frame that the machine hands over is taken off the ring at once: read
+//! once into the monitor's own memory and checked there, marked used, and put
+//! into the queue's buffer under the number of the next instant. It leaves
+//! when an opening reaches it. When the buffer is full, frames stay in the
+//! ring.
 //!
-//! The bytes that leave are those in the machine's memory at the instant of
-//! the save that holds the frame, not those at the opening: the machine runs
-//! on in between and may write into a frame that waits. The frames are
-//! copied while the machine stands and under the number of that instant: as
-//! the queue's thread is stopped for an instant, and before a queue that
-//! comes from a state is started. A frame without such a copy does not
-//! leave. A thread that starts again after a pause copies nothing: the
-//! processors may run by then, and the copies of the stop are the right ones.
+//! The order for each frame matters: the number is read, then the frame is
+//! taken, copied and marked used, and only then is its copy put where an
+//! opening finds it. A copy can so carry a number that is one too high, and
+//! then leaves one instant late; it never carries one that is too low.
+//!
+//! The machine is not trusted. A ring that cannot be followed ends the
+//! queue, never the monitor.
 
 use std::os::fd::AsRawFd;
 use std::sync::Arc;
@@ -25,14 +25,14 @@ use vm_memory::{Bytes, GuestMemoryMmap};
 
 use super::Active;
 use super::ring::{self, Stop};
-use crate::hold::{Copied, Lane, Way};
+use crate::hold::{Lane, Way};
 use crate::keep::sent::Sent;
 
 /// The header each frame begins with, as the tap is told to expect it.
 const HEADER: usize = 12;
 /// The largest frame the card takes, with its header: one of the largest
 /// sizes TCP is cut into, and the Ethernet header.
-const LARGEST: usize = HEADER + 65_535 + 14;
+const LARGEST: usize = crate::hold::LARGEST_FRAME as usize;
 
 /// The thread of one held transmit queue. It cannot be let go of while it
 /// runs: whoever drops this stops the thread and waits for its end, on every
@@ -40,8 +40,9 @@ const LARGEST: usize = HEADER + 65_535 + 14;
 /// sending for a queue that the machine has set up again.
 pub struct Held {
     stop: Stop,
-    /// The thread is stopped for an instant, with the machine standing.
-    instant: Arc<AtomicBool>,
+    /// The thread is stopped for an instant or a pause, and its machine
+    /// goes on later: it sends nothing more on its way out.
+    pausing: Arc<AtomicBool>,
     thread: Option<JoinHandle<Queue>>,
 }
 
@@ -50,24 +51,24 @@ impl Held {
     pub(super) fn of(stop: Stop, thread: JoinHandle<Queue>) -> Self {
         Self {
             stop,
-            instant: Arc::default(),
+            pausing: Arc::default(),
             thread: Some(thread),
         }
     }
 
-    /// Stops the thread for an instant, with the machine standing, and gives
-    /// back its queue as it stands: after a last look, and with what waits
-    /// copied under the instant's number if the gate has begun one. None for
-    /// a thread that panicked.
+    /// Stops the thread for an instant or a pause, and gives back its queue
+    /// as it stands, after a last look. None for a thread that panicked.
     pub fn end(mut self) -> Option<Queue> {
-        self.instant.store(true, Ordering::Release);
+        self.pausing.store(true, Ordering::Release);
         self.stop.set();
         self.thread.take().and_then(|thread| thread.join().ok())
     }
 
-    /// Tells the thread to stop because its ring goes, as when the machine
-    /// sets the card up again while it runs, and gives the thread to whoever
-    /// waits for its end. Nothing is copied: no instant holds what waits.
+    /// Tells the thread to stop because its ring goes: the machine sets the
+    /// card up again, or the machine is stopped. It gives the thread to
+    /// whoever waits for its end. On its way out the thread sends every copy
+    /// that an opening reaches: those are agreed, and nothing else would
+    /// send them when the machine is stopped.
     pub fn ending(mut self) -> Option<JoinHandle<Queue>> {
         self.stop.set();
         self.thread.take()
@@ -83,32 +84,28 @@ impl Drop for Held {
     }
 }
 
-/// Starts the thread of one transmit queue. `from_state` is the number
-/// under which the frames of a state are copied, for a queue that comes from
-/// one: that copy is made here, before this returns, because the machine
-/// stands only until whoever called lets its processors run.
+/// Starts the thread of one transmit queue.
 pub fn start(
     memory: Arc<GuestMemoryMmap>,
     mut active: Active,
     lane: Arc<Lane>,
     way: Arc<dyn Way>,
     sent: Option<Sent>,
-    from_state: Option<u64>,
 ) -> std::io::Result<Held> {
     let stop = Stop::new()?;
     let watching = stop.clone();
-    let instant = Arc::new(AtomicBool::new(false));
-    let for_instant = instant.clone();
-    starting(&mut active.queue, &memory, &lane, sent.as_ref(), from_state);
+    let pausing = Arc::new(AtomicBool::new(false));
+    let paused = pausing.clone();
+    begin(&mut active.queue, &memory, &lane, sent.as_ref());
     let thread = std::thread::Builder::new()
         .name("virtax-net-held".into())
         .spawn(move || {
             let sent = sent.as_ref();
-            serve(&memory, active, &watching, &for_instant, &lane, &*way, sent)
+            serve(&memory, active, &watching, &paused, &lane, &*way, sent)
         })?;
     Ok(Held {
         stop,
-        instant,
+        pausing,
         thread: Some(thread),
     })
 }
@@ -117,7 +114,7 @@ fn serve(
     memory: &GuestMemoryMmap,
     mut active: Active,
     stop: &Stop,
-    instant: &AtomicBool,
+    pausing: &AtomicBool,
     lane: &Lane,
     way: &dyn Way,
     sent: Option<&Sent>,
@@ -139,7 +136,8 @@ fn serve(
                 &mut active.queue,
                 memory,
                 lane,
-                instant.load(Ordering::Acquire),
+                way,
+                pausing.load(Ordering::Acquire),
             );
             return active.queue;
         }
@@ -153,63 +151,40 @@ fn serve(
     }
 }
 
-/// What is done to a queue before its thread starts, by whoever starts it and
-/// before that one returns. `from_state` is the number for the copies of a
-/// queue that comes from a state: the machine stands then, and the state is
-/// the instant of what waits. A queue that goes on after a pause copies
-/// nothing here: the processors may run before its thread does, and the
-/// copies that its stop took are the ones that the instant holds.
-pub(super) fn starting(
-    queue: &mut Queue,
-    memory: &GuestMemoryMmap,
-    lane: &Lane,
-    sent: Option<&Sent>,
-    from_state: Option<u64>,
-) {
-    begin(queue, memory, lane, sent);
-    if let Some(number) = from_state {
-        copy(queue, memory, lane, number);
-    }
-}
-
 /// What a queue's thread does as it is stopped. Always a last look, so that
-/// a state taken now says how far frames wait. And the copy of what waits,
-/// when it is stopped for an instant that the gate has begun: only then does
-/// the machine stand, and only then is there a number for the copy. A queue
-/// that is stopped because its ring goes copies nothing.
+/// a state taken now says how far frames wait in the ring. And unless it is
+/// stopped only for an instant or a pause, it sends the copies that an
+/// opening reaches.
 pub(super) fn stopping(
     queue: &mut Queue,
     memory: &GuestMemoryMmap,
     lane: &Lane,
-    for_instant: bool,
+    way: &dyn Way,
+    pausing: bool,
 ) {
     look(queue, memory, lane);
-    if for_instant && let Some(number) = lane.stands() {
-        copy(queue, memory, lane, number);
+    if !pausing {
+        leave(lane, way);
     }
 }
 
 /// The machine set the queue's ring up again, or took it down, and the
-/// queue's thread has ended. What waited in the ring is gone with it. And
-/// the word of a machine that is kept is set to a ring that stands at its
-/// beginning: the old word could be one ahead of the new ring by chance (a
-/// ring that had sent exactly one frame), and a monitor that came after this
-/// one would then take the new ring's first frame for one that may have left.
-pub(super) fn ring_gone(lane: &Lane, sent: Option<&Sent>) {
+/// queue's thread has ended. What waited in the ring is gone with it; the
+/// copies stay, and leave when their instant is agreed.
+pub(super) fn ring_gone(lane: &Lane) {
     lane.ring_gone();
-    if let Some(sent) = sent {
-        sent.set(lane.queue(), lane.next(), 0);
-    }
 }
 
 /// Where the queue goes on as its thread starts, for a machine that is kept
 /// (`crate::keep::sent`). After a pause it stands where it stopped. After a
-/// monitor that ended in the middle of a frame, the ring in the machine's
-/// memory says how far that monitor marked frames used, and the word it wrote
-/// before each frame says whether the frame at that index may have left: such
-/// a frame is marked used and not sent again. Then the word is set to where
-/// the queue stands, so that a ring that the machine sets up again later is
-/// not taken for one that is one frame behind.
+/// monitor that ended, the ring in the machine's memory says how far that
+/// monitor marked frames used, and the word it wrote before it marked each
+/// frame says how many it had taken. A frame that is not marked used was
+/// never put where it could leave, so it is taken again from the ring like
+/// any other. Its place is the word's: when the word is one ahead of the
+/// ring, one number stays unused, because that distance can also be a ring
+/// that the machine set up again, and then the number below the word's was
+/// another frame's. Then the word is set to where the queue stands.
 pub(super) fn begin(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, sent: Option<&Sent>) {
     let Some(sent) = sent else {
         return;
@@ -220,25 +195,15 @@ pub(super) fn begin(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, se
     let Ok(used) = queue.used_idx(memory, Ordering::Acquire).map(|used| used.0) else {
         return;
     };
-    // Every frame is marked used before the next one is taken: both stand at the used index.
+    // Every frame is marked used as it is taken: both stand at the used index.
     if used != queue.next_used() {
         queue.set_next_used(used);
         queue.set_next_avail(used);
     }
     if let Some(stood) = sent.stood(lane.queue()) {
-        // A ring in which nothing waits at that index gives no frame: then nothing is marked.
-        if stood.is_unmarked(used)
-            && let Some(chain) = queue.pop_descriptor_chain(memory)
-        {
-            if queue.add_used(memory, chain.head_index(), 0).is_err() {
-                ring::wrong(queue, "the used ring lies outside the machine's memory");
-                return;
-            }
-            lane.skip();
-        }
         lane.not_before(stood.place);
     }
-    sent.set(lane.queue(), lane.next(), queue.next_used());
+    sent.set(lane.queue(), lane.taken_to(), queue.next_used());
 }
 
 /// Tells the gate how far frames wait in the ring now. False for a ring that
@@ -284,40 +249,14 @@ fn read(
     Ok(frame)
 }
 
-/// Copies the frames that wait in the ring, for the gate, under the number
-/// of the instant for which the machine stands: to be called only while it
-/// stands. The ring itself is left as it is. Behind a frame at which the ring
-/// cannot be followed nothing is copied.
-pub(super) fn copy(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, instant: u64) {
-    if !ring::reachable(queue, memory) {
-        return;
-    }
-    let from = queue.next_avail();
-    let mut frames = Vec::new();
-    for at in 0..u64::from(queue.size()) {
-        let Some(chain) = queue.pop_descriptor_chain(memory) else {
-            break;
-        };
-        let head = chain.head_index();
-        let frame = read(chain, queue.size(), memory);
-        let ends = frame.is_err();
-        frames.push(Copied {
-            place: lane.next() + at,
-            instant,
-            head,
-            frame,
-        });
-        if ends {
-            break;
-        }
-    }
-    queue.set_next_avail(from);
-    lane.copied(frames);
+/// Sends the copies that an opening reaches, in order.
+pub(super) fn leave(lane: &Lane, way: &dyn Way) {
+    while lane.leave(|copy| way.send(lane.owner(), lane.queue(), copy.place, &copy.frame)) {}
 }
 
-/// One look at the ring: tells the gate how far frames wait, and sends those
-/// that may leave, in the order of the ring, from their copies. Whether it
-/// took any.
+/// One turn of the queue: the copies that may leave are sent, and the frames
+/// that the machine handed over are taken off the ring into the buffer while
+/// it has room. Whether it took any, which the machine is then told.
 pub(super) fn pass(
     queue: &mut Queue,
     memory: &GuestMemoryMmap,
@@ -326,48 +265,48 @@ pub(super) fn pass(
     way: &dyn Way,
     sent: Option<&Sent>,
 ) -> bool {
-    if !look(queue, memory, lane) {
+    leave(lane, way);
+    if !ring::reachable(queue, memory) {
         return false;
     }
     let mut took = false;
     let mut pass = ring::Pass::new(stop);
-    while let Some(place) = lane.may_send() {
-        // Only a frame that was copied at an instant leaves, and its copy is what leaves.
-        let Some(copied) = lane.copy_at(place) else {
+    while lane.has_room() {
+        if lane.taken_to() + 1 >= crate::hold::PLACES {
+            // More frames than a place counts: a queue would need years for that at any pace a card has.
+            ring::wrong(queue, "the queue has sent more frames than are counted");
             break;
-        };
+        }
+        // Read before the frame is taken: see the head of this file.
+        let number = lane.number();
         let Some(chain) = pass.next(queue, memory) else {
             break;
         };
         let head = chain.head_index();
-        if head != copied {
-            ring::wrong(queue, "the ring changed under a frame that waited");
-            break;
-        }
-        let bytes = match lane.take_copy(place).map(|copy| copy.frame) {
-            Some(Ok(bytes)) => bytes,
-            Some(Err(why)) => {
+        let frame = match read(chain, queue.size(), memory) {
+            Ok(frame) => frame,
+            Err(why) => {
                 ring::wrong(queue, why);
                 break;
             }
-            None => break,
         };
-        // Written down before the frame leaves or is dropped: a monitor after this one does not send it again.
+        // Written down before the frame is marked used: a monitor after this one goes on counting from it.
         if let Some(sent) = sent {
-            sent.set(lane.queue(), place + 1, queue.next_used().wrapping_add(1));
-        }
-        if !lane.sends(place) {
-            lane.skip();
-        } else if way.send(lane.owner(), lane.queue(), place, &bytes).is_err() {
-            lane.lose();
+            sent.set(
+                lane.queue(),
+                lane.taken_to() + 1,
+                queue.next_used().wrapping_add(1),
+            );
         }
         if queue.add_used(memory, head, 0).is_err() {
             ring::wrong(queue, "the used ring lies outside the machine's memory");
             break;
         }
-        lane.taken();
+        // Only now can an opening find it.
+        lane.take(number, frame);
         took = true;
     }
+    look(queue, memory, lane);
     // So that the machine says when the next frame comes to wait.
     let _ = queue.enable_notification(memory);
     took

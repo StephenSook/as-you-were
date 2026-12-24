@@ -172,12 +172,11 @@ def main(address, tcp_port, udp_port, out, remote):
     step(len(got) == 5000, f"each of 5,000 echoes came back, at 500 a second: {len(got)}")
     step(answers == list(range(answers[0], answers[0] + 200)), "200 lines on one connection were answered in order")
     step(all(row["state_and_gate_differ"] == 0 for row in whole), "each state says of the queue what the gate said at that instant")
-    # What really left between the first and the last instant of the load, as the gate counted it, beside what
-    # the openings allowed: an opening is a permission, and a frame that still waits at the next instant is
-    # allowed again there.
+    # What really left between the first and the last instant of the load, as the gate counted it, beside the
+    # copies that the monitor held at the instants: each of them leaves with the opening for its instant.
     left = sum(row["frames_left_since_the_instant_before"] for row in whole)
     opened = sum(row["frames_opened"] for row in whole)
-    step(left >= len(got) + 200, f"the frames left with the instants that hold them: {left} left between the first and the last of {len(whole)} instants in {took:.1f} s ({opened} were opened, a frame that waits longer counts again)")
+    step(left >= len(got) + 200, f"the frames left with the instants that hold them: {left} left between the first and the last of {len(whole)} instants in {took:.1f} s ({opened} copies were held at the instants; one that was opened and had not left yet at the next instant counts again)")
     on_server("/root/still.sh pump")
     time.sleep(1)
     standing = on_server("/root/still.sh look")
@@ -383,7 +382,7 @@ def facts(folder, commit, run):
             fact("load-pages", middle([row["pages"] for row in whole]), "pages written between two instants, middle", len(whole), max(row["pages"] for row in whole))
             if "frames_left_since_the_instant_before" in whole[0]:
                 fact("load-frames-left", sum(row["frames_left_since_the_instant_before"] for row in whole), "frames that left between the first and the last instant, as the gate counted them", len(whole), max(row["frames_left_since_the_instant_before"] for row in whole))
-                fact("load-frames-opened", sum(row["frames_opened"] for row in whole), "frames that openings allowed to leave; a frame that waits longer counts again", len(whole), max(row["frames_opened"] for row in whole))
+                fact("load-frames-opened", sum(row["frames_opened"] for row in whole), "copies that the monitor held at the instants; one that was opened and had not left yet at the next instant counts again", len(whole), max(row["frames_opened"] for row in whole))
             else:
                 # A round of the asker before it counted what left: only what was allowed.
                 fact("load-frames", sum(row["frames_let_go"] for row in whole), "frames that openings allowed to leave, each up to the place its state held; a frame that waits longer counts again", len(whole), max(row["frames_let_go"] for row in whole))

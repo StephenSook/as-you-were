@@ -9,8 +9,8 @@ service Gate {
   // Before the monitor is given a machine: the machine it gets is strict, and
   // its gate is closed from its first instruction on.
   rpc Close(CloseRequest) returns (Standing);
-  // Lets waiting frames leave, up to a place for each transmit queue named,
-  // and never a frame that came to wait after this was asked.
+  // The save of an instant is agreed: the copies that carry its number or an
+  // older one leave, in every queue, and none of a later instant.
   rpc Open(OpenRequest) returns (Standing);
   rpc Look(LookRequest) returns (Standing);
   // The saver's word why no save is agreed yet. Only words: the machine
@@ -22,8 +22,9 @@ service Gate {
   rpc Refuse(RefuseRequest) returns (Standing);
   // Makes the machine stand still for the instant of a save and answers its
   // state of that instant: processors paused, devices quiet, and for each
-  // transmit queue the place up to which frames wait. Nothing of the machine
-  // changes until GoOn.
+  // transmit queue the place up to which frames were taken, which the state
+  // holds as sent, and the place up to which frames wait in the ring. Nothing
+  // of the machine changes until GoOn.
   rpc Still(StillRequest) returns (Stilled);
   // Lets a machine that stands still for a save run on. It is not told that
   // it was resumed.
@@ -35,7 +36,7 @@ message StillRequest {
 }
 
 // An instant has a number. Still gives it; GoOn ends the instant by it,
-// once; Open names it, and lets no frame go that was copied at a later one.
+// once; Open names it, and lets no frame go that was taken after it.
 
 message Stilled {
   // The machine's state, as Vmm.Save answers it; each net of it says how its
@@ -76,19 +77,12 @@ message CloseRequest {
 message OpenRequest {
   // The caller's owner number: another one than the gate's opens nothing.
   uint64 owner = 1;
-  repeated Upto upto = 2;
-  // The instant whose save is agreed. Frames that were copied at it or
-  // before it leave, up to the places named; a frame copied at a later
-  // instant stays, and so does one that no instant copied.
+  // Was a list of places; an opening names an instant.
+  reserved 2;
+  // The instant whose save is agreed. The copies that carry its number or an
+  // older one leave, in every queue. A copy with a later number stays, and
+  // so does a frame that is still in the machine's ring.
   uint64 instant = 3;
-}
-
-message Upto {
-  string net = 1;
-  // The transmit queue, counted from 0 among the net's transmit queues.
-  uint32 queue = 2;
-  // Frames below this place may leave.
-  uint64 place = 3;
 }
 
 message LookRequest {}
@@ -102,9 +96,7 @@ message Standing {
   string waiting = 4;
   // Why the gate is refused for good; empty while it is not.
   string refused = 5;
-  // The number of the last instant. For a machine that came from a state
-  // and has not stood since: the number under which that state's frames
-  // were copied, which an opening for them names.
+  // The number of the last instant.
   uint64 instant = 6;
   // The instant for which the machine stands now; 0 while it does not.
   uint64 stands = 7;
@@ -123,9 +115,8 @@ message Lane {
   uint32 queue = 2;
   // The place of the next frame to leave.
   uint64 next = 3;
-  // The place up to which frames wait in the ring. A machine puts only a
-  // few frames into its ring while none of them is taken; the others wait
-  // further inside the machine.
+  // The place up to which frames wait: those taken off the ring into the
+  // buffer, and those that were in the ring at the last look.
   uint64 waiting_to = 4;
   // Frames below this place may leave.
   uint64 open_to = 5;
@@ -137,4 +128,11 @@ message Lane {
   // Frames that were made before the owner before and were therefore taken
   // from the ring without being sent again.
   uint64 skipped = 8;
+  // The place up to which frames were taken off the ring and marked used.
+  // From `next` to here they are copies in this vmm's buffer.
+  uint64 taken_to = 9;
+  // The bytes of those copies.
+  uint64 buffered_bytes = 10;
+  // Copies that were thrown away because the gate was refused.
+  uint64 thrown_away = 11;
 }

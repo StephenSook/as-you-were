@@ -388,22 +388,20 @@ async fn a_closed_gate_is_not_given_to_a_lower_owner_and_every_order_asks_whose_
         .into_inner();
     assert_eq!(standing.owner, 5);
 
-    // An opening that names no queue is still somebody's word: an old owner's changes nothing,
+    // An opening is somebody's word whatever it reaches: an old owner's changes nothing,
     let old = refusal(
         gate.open(OpenRequest {
             owner: 4,
             instant: 0,
-            upto: Vec::new(),
         })
         .await,
     );
     assert!(old.message().contains("belongs to owner 5"), "{old:?}");
-    // and a newer owner's refuses the gate, though it names no queue.
+    // and a newer owner's refuses the gate, though it reaches no copy.
     let newer = refusal(
         gate.open(OpenRequest {
             owner: 6,
             instant: 0,
-            upto: Vec::new(),
         })
         .await,
     );
