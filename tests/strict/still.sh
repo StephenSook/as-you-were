@@ -21,7 +21,7 @@ run() {
   mkdir "$out"
   over=$out/over
   mkdir -p "$over/etc/systemd/system/virtax-worker.service.d"
-  printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
+  printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1:new\nEnvironment=VIRTAX_STRICT_OWNERS=/var/lib/virtax-strict-owners\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
   server down "$n"
   server up "$n" --fresh --virtax "$build" --files "$over"
   address=$(server show "$n" | sed -n 's/^address=//p')

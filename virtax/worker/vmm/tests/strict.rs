@@ -72,6 +72,24 @@ async fn with_a_machine(
     VmmClient<Channel>,
     GateClient<Channel>,
 ) {
+    match owner {
+        Some(owner) => with_a_machine_in(owner, None).await,
+        None => with_a_machine_in("", None).await,
+    }
+}
+
+/// The same, with the folder in which the owner numbers given out are
+/// written down. No owner is "".
+async fn with_a_machine_in(
+    owner: &str,
+    owners: Option<&str>,
+) -> (
+    tempfile::TempDir,
+    Running,
+    VmmClient<Channel>,
+    GateClient<Channel>,
+) {
+    let owner = Some(owner).filter(|owner| !owner.is_empty());
     let directory = tempfile::tempdir().expect("a folder");
     let orders = directory.path().join("vmm.sock");
     let blocks = directory.path().join("blocks.sock");
@@ -87,6 +105,11 @@ async fn with_a_machine(
     let environment: Vec<(&str, &str)> = owner
         .iter()
         .map(|owner| (virtax_vmm::hold::STRICT_OWNER, *owner))
+        .chain(
+            owners
+                .iter()
+                .map(|owners| (virtax_vmm::hold::given::OWNERS, *owners)),
+        )
         .collect();
     let mut running =
         Running::start_with(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments, &environment);
@@ -168,7 +191,13 @@ async fn a_strict_machine_refuses_its_console_calls_into_it_and_shared_files_by_
         "{gain:?}"
     );
 
-    let late = refusal(gate.close(CloseRequest { owner: 2 }).await);
+    let late = refusal(
+        gate.close(CloseRequest {
+            owner: 2,
+            owner_is_new: false,
+        })
+        .await,
+    );
     assert!(
         late.message().contains("has a machine already"),
         "a gate is not closed behind a machine that is there: {late:?}"
@@ -367,19 +396,40 @@ async fn a_closed_gate_is_not_given_to_a_lower_owner_and_every_order_asks_whose_
     let mut running = Running::start(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments);
     let mut gate = GateClient::new(unix(&mut running, &orders).await);
 
-    let none = refusal(gate.close(CloseRequest { owner: 0 }).await);
+    let none = refusal(
+        gate.close(CloseRequest {
+            owner: 0,
+            owner_is_new: false,
+        })
+        .await,
+    );
     assert!(none.message().contains("above 0"), "{none:?}");
-    let first = gate.close(CloseRequest { owner: 5 }).await.expect("closed");
+    let first = gate
+        .close(CloseRequest {
+            owner: 5,
+            owner_is_new: false,
+        })
+        .await
+        .expect("closed");
     let first = first.into_inner();
     assert_eq!((first.owner, first.is_refused), (5, false));
     // The order comes twice: the gate stays the one it is.
     let again = gate
-        .close(CloseRequest { owner: 5 })
+        .close(CloseRequest {
+            owner: 5,
+            owner_is_new: false,
+        })
         .await
         .expect("the same");
     assert_eq!(again.into_inner().instant, first.instant);
     // A lower number does not take a gate that a higher one closed.
-    let lower = refusal(gate.close(CloseRequest { owner: 4 }).await);
+    let lower = refusal(
+        gate.close(CloseRequest {
+            owner: 4,
+            owner_is_new: false,
+        })
+        .await,
+    );
     assert!(lower.message().contains("under owner 5"), "{lower:?}");
     let standing = gate
         .look(LookRequest {})
@@ -454,7 +504,12 @@ async fn a_refused_gate_is_followed_only_by_an_owner_above_every_number_seen_at_
     let mut running = Running::start(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments);
     let mut gate = GateClient::new(unix(&mut running, &orders).await);
 
-    gate.close(CloseRequest { owner: 5 }).await.expect("closed");
+    gate.close(CloseRequest {
+        owner: 5,
+        owner_is_new: false,
+    })
+    .await
+    .expect("closed");
     let refused = gate
         .refuse(RefuseRequest {
             seen: 9,
@@ -466,10 +521,22 @@ async fn a_refused_gate_is_followed_only_by_an_owner_above_every_number_seen_at_
     assert!(refused.is_refused);
 
     // Owner 6 is older than what was seen: the gate is refused and stays so.
-    let six = refusal(gate.close(CloseRequest { owner: 6 }).await);
+    let six = refusal(
+        gate.close(CloseRequest {
+            owner: 6,
+            owner_is_new: false,
+        })
+        .await,
+    );
     assert!(six.message().contains("owner 9 was seen"), "{six:?}");
     // Owner 9 is the one that the refusal was about: it has the machine elsewhere, not here.
-    let nine = refusal(gate.close(CloseRequest { owner: 9 }).await);
+    let nine = refusal(
+        gate.close(CloseRequest {
+            owner: 9,
+            owner_is_new: false,
+        })
+        .await,
+    );
     assert!(nine.message().contains("owner 9 was seen"), "{nine:?}");
     let still = gate
         .look(LookRequest {})
@@ -478,7 +545,13 @@ async fn a_refused_gate_is_followed_only_by_an_owner_above_every_number_seen_at_
         .into_inner();
     assert!(still.is_refused && still.owner == 5, "{still:?}");
     // An owner above every number seen may take this monitor for its machine.
-    let ten = gate.close(CloseRequest { owner: 10 }).await.expect("taken");
+    let ten = gate
+        .close(CloseRequest {
+            owner: 10,
+            owner_is_new: false,
+        })
+        .await
+        .expect("taken");
     let ten = ten.into_inner();
     assert!(ten.owner == 10 && !ten.is_refused, "{ten:?}");
 }
@@ -507,7 +580,12 @@ async fn a_console_opened_before_the_gate_is_closed_ends_when_it_is() {
     let waits = tokio::time::timeout(std::time::Duration::from_millis(300), console.message());
     assert!(waits.await.is_err(), "it is open and nothing is written");
 
-    gate.close(CloseRequest { owner: 1 }).await.expect("closed");
+    gate.close(CloseRequest {
+        owner: 1,
+        owner_is_new: false,
+    })
+    .await
+    .expect("closed");
 
     // The machine that comes is strict: what it writes to its console must not reach this one.
     let ended = tokio::time::timeout(std::time::Duration::from_secs(5), console.message())
@@ -555,9 +633,65 @@ async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
     }
 }
 
+/// A setting in a unit file says "new" at every start of the monitor. The
+/// word is taken once for a machine: the number is written down first, and a
+/// monitor that comes with the same setting later, for the same machine,
+/// is told by name that the number is not new. Its gate has no life then
+/// unless something is kept of the machine.
+#[tokio::test]
+async fn a_setting_that_says_new_at_every_start_is_believed_once_for_a_machine() {
+    let owners = tempfile::tempdir().expect("a folder");
+    let folder = owners.path().join("owners");
+    let folder = folder.to_str().expect("a path in words");
+    let said = |standing: virtax_vmm::proto::gate::Standing| standing.no_life;
+
+    let (_directory, running, _vmm, mut gate) = with_a_machine_in("1:new", Some(folder)).await;
+    let first = said(
+        gate.look(LookRequest {})
+            .await
+            .expect("a look")
+            .into_inner(),
+    );
+    assert!(first.contains("its life begins when one is"), "{first}");
+    let written: Vec<_> = std::fs::read_dir(folder)
+        .expect("the folder is made")
+        .map(|entry| std::fs::read_to_string(entry.expect("an entry").path()).expect("a number"))
+        .collect();
+    assert_eq!(
+        written,
+        ["1\n"],
+        "the number is written down when it is taken as new"
+    );
+    drop(running);
+
+    // The server was started again: the same setting, the same machine.
+    let (_directory, _running, _vmm, mut gate) = with_a_machine_in("1:new", Some(folder)).await;
+    let again = said(
+        gate.look(LookRequest {})
+            .await
+            .expect("a look")
+            .into_inner(),
+    );
+    assert!(
+        again.contains("is never new") && again.contains("1 is written down"),
+        "{again}"
+    );
+    // A number above the last one is new.
+    let (_directory, _running, _vmm, mut gate) = with_a_machine_in("2:new", Some(folder)).await;
+    let higher = said(
+        gate.look(LookRequest {})
+            .await
+            .expect("a look")
+            .into_inner(),
+    );
+    assert!(higher.contains("its life begins when one is"), "{higher}");
+}
+
 #[test]
 fn a_strict_setting_written_wrong_stops_the_monitor_at_its_start() {
-    for wrong in ["", "0", "one"] {
+    // The last one says that the number is new, and nothing names the folder in which the numbers given
+    // out are written down: a setting says "new" at every start, and is believed only against that record.
+    for wrong in ["", "0", "one", "1:new"] {
         let directory = tempfile::tempdir().unwrap();
         let orders = directory.path().join("vmm.sock");
         let blocks = directory.path().join("blocks.sock");
@@ -565,6 +699,7 @@ fn a_strict_setting_written_wrong_stops_the_monitor_at_its_start() {
             .args(["--orders", orders.to_str().unwrap()])
             .args(["--storage", blocks.to_str().unwrap()])
             .env(virtax_vmm::hold::STRICT_OWNER, wrong)
+            .env_remove(virtax_vmm::hold::given::OWNERS)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
@@ -600,5 +735,11 @@ fn a_strict_setting_written_wrong_stops_the_monitor_at_its_start() {
             words.contains(virtax_vmm::hold::STRICT_OWNER),
             "{wrong:?}: {words}"
         );
+        if wrong == "1:new" {
+            assert!(
+                words.contains(virtax_vmm::hold::given::OWNERS),
+                "{wrong:?}: {words}"
+            );
+        }
     }
 }

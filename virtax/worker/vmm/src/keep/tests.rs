@@ -1133,8 +1133,12 @@ fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_i
         0,
         "a machine without a gate"
     );
+    // Kept memory that is fresh gives a life only to a number that is said to be new.
     let first = Gate::closed(1);
     first.before_a_machine(Some(written(&keep)));
+    assert!(first.begin_life().is_err());
+    assert_eq!(keep.word(Word::GateLife).get(), 0);
+    first.owner_is_new();
     assert_eq!(first.begin_life(), Ok(1));
     assert_eq!(keep.word(Word::GateLife).get(), 1);
     let last = (0..3)

@@ -349,6 +349,9 @@ struct Shared {
     keeping: Mutex<Option<kept::KeepRequest>>,
     /// Where a machine is kept that nobody asked to keep.
     keep_each: std::sync::OnceLock<PathBuf>,
+    /// Where the owner numbers given out are written down, for a vmm whose
+    /// setting says that its owner number is new (`crate::hold::given`).
+    given: std::sync::OnceLock<crate::hold::given::Given>,
 }
 
 impl Shared {
@@ -940,6 +943,7 @@ impl Orders {
                 still: std::sync::atomic::AtomicU64::new(0),
                 keeping: Mutex::new(None),
                 keep_each: std::sync::OnceLock::new(),
+                given: std::sync::OnceLock::new(),
             }),
             console,
             stopping,
@@ -1580,6 +1584,25 @@ impl vmm_server::Vmm for Orders {
             };
             if let Some(sink) = &shared.telemetry {
                 sink.set_machine(Some(held.machine.id.as_str().to_owned()));
+            }
+            if let Some(gate) = lock(&shared.gate).as_ref() {
+                gate.given_a_machine();
+                // A vmm whose setting says that its owner number is new says so at every start. The word is
+                // taken for this machine only when the number is above the last one written down for it,
+                // and it is written down, file and folder synced, before the gate is told.
+                if let Some(given) = shared.given.get() {
+                    match given.take_as_new(held.machine.id.as_str(), gate.owner()) {
+                        Ok(()) => gate.owner_is_new(),
+                        Err(crate::hold::given::NotNew::Used { last, .. }) => {
+                            tracing::error!(owner = gate.owner(), last, "the owner number is said to be new and was given out for this machine before: it is not taken as new");
+                            gate.owner_is_not_new(last);
+                        }
+                        Err(error) => {
+                            tracing::error!(%error, owner = gate.owner(), "whether the owner number is new cannot be told: it is not taken as new");
+                            gate.owner_is_not_new(0);
+                        }
+                    }
+                }
             }
             let reply = busy(&held);
             *holding = Holding::Busy(Box::new(held));

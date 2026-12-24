@@ -40,8 +40,12 @@
 //!                                         the rings lie is taken from one state of the machine and kept in the file
 //!                                         (for that one time the machine stands: with an owner by Gate.Still, with -
 //!                                         by Vmm.Pause and Vmm.Save).
-//!   save-cost close <vmm socket> <owner>  closes the gate of a vmm that has no machine yet: the machine it is given
-//!                                         next is strict. For choosing which machines of a server are strict
+//!   save-cost close <vmm socket> <owner> [new <folder>]
+//!                                         closes the gate of a vmm that has no machine yet: the machine it is given
+//!                                         next is strict. With "new" the owner number is said to be new, after it
+//!                                         is written down for that vmm in the folder; a number that is not above
+//!                                         the one written there is not said to be. For choosing which machines of a
+//!                                         server are strict
 //!   save-cost word <vmm socket> <owner>   a word under this owner number: an order to go on that names no instant.
 //!                                         Under a higher number than the gate's it refuses the gate
 //!   save-cost gate <vmm socket>           the gate itself: owner, whether it is refused and why, the instant
@@ -783,10 +787,35 @@ async fn main() -> anyhow::Result<()> {
             };
             return rings(socket, region, size.parse()?, owner, file).await;
         }
-        ["close", socket, owner] => {
+        // With "new" and a folder this asker is who gives the owner number out, and keeps to the giver's
+        // rule (virtax_vmm::hold::given): the number is written down for this monitor, file and folder
+        // synced, before it is said to be new, and a number that is not above the last one written is not.
+        ["close", socket, owner, rest @ ..] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
             let owner = owner.parse()?;
-            match gate.close(CloseRequest { owner }).await {
+            let owner_is_new = match rest {
+                [] => false,
+                ["new", folder] => {
+                    let monitor = std::path::Path::new(socket)
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or(socket);
+                    let given = virtax_vmm::hold::given::Given::written_in(folder.as_ref());
+                    match given.take_as_new(monitor, owner) {
+                        Ok(()) => true,
+                        Err(not_new) => {
+                            println!("{not_new}");
+                            false
+                        }
+                    }
+                }
+                _ => anyhow::bail!("close <vmm socket> <owner> [new <folder>]"),
+            };
+            let closing = CloseRequest {
+                owner,
+                owner_is_new,
+            };
+            match gate.close(closing).await {
                 Ok(_) => println!("closed"),
                 Err(status) => println!("{}", status.message()),
             }
@@ -907,7 +936,7 @@ async fn main() -> anyhow::Result<()> {
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | instant <vmm socket> <owner> | open <vmm socket> <owner> [instant] | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | instant <vmm socket> <owner> | open <vmm socket> <owner> [instant] | pump <vmm socket> <owner> <microseconds> [file [<region> <bytes of the region>]] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | close <vmm socket> <owner> [new <folder>] | word <vmm socket> <owner> | gate <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;

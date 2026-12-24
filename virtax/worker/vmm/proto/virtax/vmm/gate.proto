@@ -72,6 +72,16 @@ message RefuseRequest {
 message CloseRequest {
   // The number under which this monitor owns the machine.
   uint64 owner = 1;
+  // Said by who gives the owner numbers out: this number was never used for
+  // the machine before. Only then can a gate of whose machine nothing is
+  // written down have a life: kept memory that is fresh says nothing, also
+  // for a machine that the same number had before, and an old word for an
+  // instant of that number's first life would fit again.
+  //
+  // The giver's rule: a number is written down, in a file that is synced
+  // with its folder, BEFORE it is said to be new; and a number that is not
+  // above the last one written down for the machine is never new.
+  bool owner_is_new = 2;
 }
 
 message OpenRequest {

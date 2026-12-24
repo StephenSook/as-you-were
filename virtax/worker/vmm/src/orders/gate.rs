@@ -125,7 +125,16 @@ fn not_strict() -> Status {
 impl Orders {
     /// Closes the gate of the machine this vmm is given next: for a vmm that
     /// is told by its environment and not by its worker (`hold::STRICT_OWNER`).
-    pub fn close_gate(&self, owner: u64) {
+    ///
+    /// `new` is the folder in which the owner numbers given out are written
+    /// down, when the setting says that the number is new: the word is taken
+    /// for each machine only if the number is above the last one written
+    /// there for it ([`hold::given`]).
+    pub fn close_gate(&self, owner: u64, new: Option<hold::given::Given>) {
+        if let Some(given) = new {
+            // Once, before any machine is given: this vmm has one setting.
+            drop(self.shared.given.set(given));
+        }
         *lock(&self.shared.gate) = Some(hold::Gate::closed(owner));
         self.shared.gated.cancel();
     }
@@ -137,7 +146,10 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::CloseRequest>,
     ) -> Result<Response<proto::Standing>, Status> {
-        let owner = request.into_inner().owner;
+        let proto::CloseRequest {
+            owner,
+            owner_is_new,
+        } = request.into_inner();
         self.blocking(move |shared| {
             // A machine that runs already has sent what it sent: a gate closed
             // behind it would say more than is true.
@@ -174,6 +186,12 @@ impl proto::gate_server::Gate for Orders {
                 }
                 _ => hold::Gate::closed(owner),
             };
+            // Said by who gives the numbers out, who wrote the number down before saying so
+            // ([`hold::given`] has the rule). It is not taken back: the same number that closes the gate a
+            // second time without the word does not make it old.
+            if owner_is_new {
+                gate.owner_is_new();
+            }
             *closed = Some(Arc::clone(&gate));
             drop(closed);
             shared.gated.cancel();

@@ -44,6 +44,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
+pub mod given;
+
 /// Where a frame goes once it may leave. Every frame leaves through here with
 /// its identity: the owner number of the sender, the queue and its place.
 /// The only form today writes the frame to the tap, where that identity ends.
@@ -83,6 +85,12 @@ pub const PLACES: u64 = 1 << 48;
 /// A gate of whose machine nothing is written down has no life. It takes no
 /// frame, begins no instant and opens for no word: a monitor that cannot know
 /// which numbers one before it used under the same owner number uses none.
+/// Kept memory that is fresh says nothing either: it is made anew at each
+/// fresh start, also under an owner number that had the machine before. The
+/// one exception is an owner number that whoever gives the numbers out says
+/// is new ([`Gate::owner_is_new`]): no word of an earlier monitor carries it,
+/// so its first life needs nothing written down. The giver's rule is in
+/// [`given`]: written down first, and never new unless above the last.
 /// No number is 0, and neither a count nor the lives wrap: at the last count
 /// of a life the next frame and the next instant are refused.
 const COUNT_BITS: u32 = 40;
@@ -98,9 +106,15 @@ fn life_of(instant: u64) -> u32 {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoLife {
     #[error(
-        "nothing is written down of this machine from which its gate's instants could begin above those of a monitor before it: neither kept memory nor a state says a life. Such a gate takes no frame and opens for no word; a machine of which something is kept, under a new owner number, is what helps"
+        "nothing is written down of this machine from which its gate's instants could begin above those of a monitor before it: neither kept memory nor a state says a life, and its owner number was not said to be new. Such a gate takes no frame and opens for no word; an owner number that was never used for this machine, said to be new by who gives it out, is what helps"
     )]
     NothingWritten,
+    #[error(
+        "the owner number {owner} was said to be new, and {last} is written down as given out for this machine before: a number that is not above the last one written is never new, and nothing else is written down of the machine from which its gate's instants could begin. A higher owner number is what helps"
+    )]
+    NotNew { owner: u64, last: u64 },
+    #[error("no machine is built behind the gate yet: its life begins when one is")]
+    NotYet,
     #[error(
         "the lives of this machine's gate are used up: {0} is written down, and there is none above it. A new owner number is what helps"
     )]
@@ -644,14 +658,23 @@ pub fn not_for_a_strict_machine(what: &str) -> String {
 /// calls `Gate.Close`: `docs/LIMITS.md` names this setting until then.
 pub const STRICT_OWNER: &str = "VIRTAX_STRICT_OWNER";
 
-/// The owner number in the setting [`STRICT_OWNER`]. Anything but a number
-/// above 0 is refused by name: a setting written wrong stops the monitor,
-/// it never leaves it running a machine without a gate.
-pub fn owner_from(value: &std::ffi::OsStr) -> Result<u64, String> {
-    match value.to_str().map(str::parse::<u64>) {
-        Some(Ok(owner)) if owner > 0 => Ok(owner),
+/// The owner number in the setting [`STRICT_OWNER`], and whether the setting
+/// says that the number is new (`<number>:new`): never used for the machine
+/// before. The setting says so again at every start, so its word is taken
+/// only when the number is above the last one written down for the machine
+/// ([`given`]). Anything else is refused by name: a setting written wrong
+/// stops the monitor, it never leaves it running a machine without a gate.
+pub fn owner_from(value: &std::ffi::OsStr) -> Result<(u64, bool), String> {
+    let words = value
+        .to_str()
+        .map(|value| match value.strip_suffix(":new") {
+            Some(number) => (number, true),
+            None => (value, false),
+        });
+    match words.map(|(number, new)| (number.parse::<u64>(), new)) {
+        Some((Ok(owner), new)) if owner > 0 => Ok((owner, new)),
         _ => Err(format!(
-            "{STRICT_OWNER} is {value:?}: it has to be an owner number above 0"
+            "{STRICT_OWNER} is {value:?}: it has to be an owner number above 0, or such a number and \":new\""
         )),
     }
 }
@@ -693,6 +716,14 @@ pub struct Gate {
     lived: std::sync::atomic::AtomicU32,
     /// Why the gate has no life, while it has none.
     lifeless: Mutex<Option<NoLife>>,
+    /// Whether who gave out the owner number said that it was never used
+    /// for this machine before.
+    new_owner: AtomicBool,
+    /// The last number that was written down as given out, when the owner
+    /// number was said to be new and is not above it; 0 otherwise.
+    not_above: AtomicU64,
+    /// How many machines this gate was given.
+    machines: AtomicU64,
     /// The instant for which the machine stands now, 0 while it does not.
     stands: AtomicU64,
     /// The highest owner number that a word to this gate came under, or that
@@ -726,6 +757,9 @@ impl Gate {
             from_state: std::sync::atomic::AtomicU32::new(0),
             lived: std::sync::atomic::AtomicU32::new(0),
             lifeless: Mutex::new(Some(NoLife::NothingWritten)),
+            new_owner: AtomicBool::new(false),
+            not_above: AtomicU64::new(0),
+            machines: AtomicU64::new(0),
             stands: AtomicU64::new(0),
             seen: AtomicU64::new(owner),
             refused: Arc::default(),
@@ -738,6 +772,7 @@ impl Gate {
     #[cfg(test)]
     pub fn alive(owner: u64) -> Arc<Self> {
         let gate = Self::closed(owner);
+        gate.owner_is_new();
         gate.before_a_machine(Some(Written {
             life: 0,
             write: Box::new(|_| {}),
@@ -755,6 +790,56 @@ impl Gate {
         gate.instants
             .store(u64::from(life) << COUNT_BITS | count, Ordering::Release);
         gate
+    }
+
+    /// Who gave out this gate's owner number says that the number is new: it
+    /// was never used for this machine before, and it was written down
+    /// before this is said ([`given`]). Only on that word can a gate of whose
+    /// machine nothing is written down have a life.
+    pub fn owner_is_new(&self) {
+        self.new_owner.store(true, Ordering::Release);
+        self.not_above.store(0, Ordering::Release);
+        let mut lifeless = self.lifeless.lock().unwrap_or_else(PoisonError::into_inner);
+        if lifeless.is_some() {
+            *lifeless = Some(NoLife::NotYet);
+        }
+    }
+
+    /// The owner number was said to be new and is not: `last` is written
+    /// down as given out for the machine before, and is not below it.
+    pub fn owner_is_not_new(&self, last: u64) {
+        self.new_owner.store(false, Ordering::Release);
+        self.not_above.store(last, Ordering::Release);
+        let mut lifeless = self.lifeless.lock().unwrap_or_else(PoisonError::into_inner);
+        if lifeless.is_some() {
+            *lifeless = Some(self.nothing_known());
+        }
+    }
+
+    /// The monitor is given a machine. What the gate knew of the machine
+    /// before is not known of this one: the lives it had, and that its owner
+    /// number was new. For a second machine the giver has to say so again.
+    pub fn given_a_machine(&self) {
+        if self.machines.fetch_add(1, Ordering::AcqRel) > 0 {
+            self.new_owner.store(false, Ordering::Release);
+        }
+        // The life that the gate has is that of the machine before, which is gone.
+        self.instants.store(0, Ordering::Release);
+        self.lived.store(0, Ordering::Release);
+        self.not_above.store(0, Ordering::Release);
+        *self.lifeless.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.nothing_known());
+    }
+
+    /// Why a gate of which no life is known has none.
+    fn nothing_known(&self) -> NoLife {
+        match self.not_above.load(Ordering::Acquire) {
+            0 if self.new_owner.load(Ordering::Acquire) => NoLife::NotYet,
+            0 => NoLife::NothingWritten,
+            last => NoLife::NotNew {
+                owner: self.owner,
+                last,
+            },
+        }
     }
 
     /// The life of this gate: the upper bits of each of its instants. 0
@@ -782,8 +867,7 @@ impl Gate {
         self.instants.store(0, Ordering::Release);
         self.from_state.store(0, Ordering::Release);
         *self.written.lock().unwrap_or_else(PoisonError::into_inner) = written;
-        *self.lifeless.lock().unwrap_or_else(PoisonError::into_inner) =
-            Some(NoLife::NothingWritten);
+        *self.lifeless.lock().unwrap_or_else(PoisonError::into_inner) = Some(self.nothing_known());
         let ended = std::mem::take(&mut *self.lanes.lock().unwrap_or_else(PoisonError::into_inner));
         for lane in ended {
             lane.throw_away();
@@ -803,22 +887,23 @@ impl Gate {
     /// gate without a life takes none. To be called when both are known,
     /// after the machine is built and its state restored.
     ///
-    /// Without either, and at the last life, the gate has no life.
+    /// With nothing known, under an owner number that is not said to be new,
+    /// and at the last life, the gate has no life.
     pub fn begin_life(&self) -> Result<u32, NoLife> {
         let mut written = self.written.lock().unwrap_or_else(PoisonError::into_inner);
-        let from_state = self.from_state.load(Ordering::Acquire);
-        let known = match (written.as_ref(), from_state) {
-            (None, 0) => None,
-            (kept, state) => Some(kept.map_or(0, |kept| kept.life).max(state)),
-        };
-        let began = match known {
-            None => Err(NoLife::NothingWritten),
-            Some(known) => {
-                let highest = known.max(self.lived.load(Ordering::Acquire));
-                match highest.checked_add(1).filter(|life| *life < LIVES) {
-                    None => Err(NoLife::LastLife(highest)),
-                    Some(life) => Ok(life),
-                }
+        // The highest life that is known: what kept memory says, what the state says, and what this gate
+        // had itself. 0 is no life: kept memory that is fresh says 0 also for a machine whose gate had
+        // lives before, under the same owner number. Only a number that is said to be new begins at 1.
+        let kept = written.as_ref().map_or(0, |kept| kept.life);
+        let highest = kept
+            .max(self.from_state.load(Ordering::Acquire))
+            .max(self.lived.load(Ordering::Acquire));
+        let began = if highest == 0 && !self.new_owner.load(Ordering::Acquire) {
+            Err(self.nothing_known())
+        } else {
+            match highest.checked_add(1).filter(|life| *life < LIVES) {
+                None => Err(NoLife::LastLife(highest)),
+                Some(life) => Ok(life),
             }
         };
         let mut lifeless = self.lifeless.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1301,8 +1386,20 @@ mod tests {
     #[test]
     fn the_strict_setting_is_an_owner_number_above_0_or_it_is_refused_by_name() {
         use std::ffi::OsStr;
-        assert_eq!(owner_from(OsStr::new("3")), Ok(3));
-        for wrong in ["", "0", "-1", "one", " 3", "3 "] {
+        assert_eq!(owner_from(OsStr::new("3")), Ok((3, false)));
+        assert_eq!(owner_from(OsStr::new("3:new")), Ok((3, true)));
+        for wrong in [
+            "",
+            "0",
+            "-1",
+            "one",
+            " 3",
+            "3 ",
+            ":new",
+            "0:new",
+            "3:old",
+            "3:new:new",
+        ] {
             let refused = owner_from(OsStr::new(wrong)).expect_err("refused");
             assert!(refused.contains(STRICT_OWNER), "{refused}");
         }
@@ -1844,7 +1941,6 @@ mod tests {
             (Some(500), 300, 501),
             (Some(500), 0, 501),
             (None, 700, 701),
-            (Some(0), 0, 1),
         ] {
             let gate = Gate::closed(1);
             let (seen, written) = kept_word(kept.unwrap_or(0));
@@ -1871,6 +1967,73 @@ mod tests {
                 assert_eq!(seen.load(Ordering::Acquire), life, "{kept:?} {state}");
             }
         }
+    }
+
+    /// Kept memory is made anew at each fresh start, also for a machine that the same owner number had
+    /// before: its word says 0 then, and an old word for an instant of the first life of that number would
+    /// fit a gate that began at 1 again. So a fresh keep gives no life. Only whoever gives out the owner
+    /// number knows that it was never used, and says so.
+    #[test]
+    fn kept_memory_that_is_fresh_gives_no_life_unless_the_owner_number_is_said_to_be_new() {
+        // The monitor of a first start under owner 7, said to be new: its first life, written down.
+        let (word, written) = kept_word(0);
+        let first = Gate::closed(7);
+        first.owner_is_new();
+        first.before_a_machine(Some(written));
+        assert_eq!(first.begin_life(), Ok(1));
+        assert_eq!(word.load(Ordering::Acquire), 1);
+        let lane = first.lane("eth0", 0).expect("a lane");
+        let late = hands(&first, &lane, 1);
+
+        // The server is started again, what was kept is gone, and the machine starts afresh under the SAME
+        // owner number: nothing says that 7 is new, because it is not.
+        let (word, written) = kept_word(0);
+        let again = Gate::closed(7);
+        again.before_a_machine(Some(written));
+        assert_eq!(again.begin_life(), Err(NoLife::NothingWritten));
+        assert_eq!(word.load(Ordering::Acquire), 0, "nothing is written");
+        let lane = again.lane("eth0", 0).expect("a lane");
+        assert_eq!(lane.number(), None, "it takes no frame");
+        assert_eq!(
+            again.open(7, late),
+            Err(Unopened::NoLife(NoLife::NothingWritten)),
+            "and the old word, which would fit a gate that began at 1 again, opens nothing"
+        );
+        // The same when the number was said to be new and is found written down as given out before.
+        again.owner_is_not_new(7);
+        let not_new = NoLife::NotNew { owner: 7, last: 7 };
+        assert_eq!(again.no_life(), Some(not_new.clone()));
+        assert_eq!(again.begin_life(), Err(not_new.clone()));
+        assert_eq!(again.open(7, late), Err(Unopened::NoLife(not_new)));
+
+        // Under a number that is said to be new the same fresh keep gives the first life: the old word
+        // carries the old number and is refused by it.
+        let (_, written) = kept_word(0);
+        let new = Gate::closed(8);
+        new.owner_is_new();
+        new.before_a_machine(Some(written));
+        assert_eq!(new.begin_life(), Ok(1));
+        assert_eq!(
+            new.open(7, late),
+            Err(Unopened::NotTheOwner { has: 8, asked: 7 })
+        );
+        // And without anything kept at all.
+        let bare = Gate::closed(9);
+        bare.owner_is_new();
+        assert_eq!(
+            bare.no_life(),
+            Some(NoLife::NotYet),
+            "until a machine is built"
+        );
+        bare.given_a_machine();
+        bare.before_a_machine(None);
+        assert_eq!(bare.begin_life(), Ok(1));
+        // The word was for that machine. A second machine that the same monitor is given is another one:
+        // neither the word nor the life that the gate had counts for it.
+        bare.given_a_machine();
+        bare.before_a_machine(kept_word(0).1.into());
+        assert_eq!(bare.begin_life(), Err(NoLife::NothingWritten));
+        assert_eq!(bare.life(), 0);
     }
 
     #[test]
@@ -1978,7 +2141,8 @@ mod tests {
         let first = hands(&gate, &lane, 2);
         assert_eq!(gate.life(), 1);
 
-        // The machine is stopped and started afresh in the same monitor. Nothing is kept of the new one.
+        // The machine is stopped and started afresh in the same monitor. Until the new one is there the
+        // gate has no life.
         gate.before_a_machine(None);
         assert!(
             gate.lanes().is_empty(),
@@ -1986,16 +2150,14 @@ mod tests {
         );
         let fresh = gate.lane("eth0", 0).expect("a lane");
         assert_eq!(fresh.number(), None);
-        assert_eq!(gate.begin_life(), Err(NoLife::NothingWritten));
-        assert_eq!(
-            gate.open(1, first),
-            Err(Unopened::NoLife(NoLife::NothingWritten))
-        );
+        assert_eq!(gate.open(1, first), Err(Unopened::NoLife(NoLife::NotYet)));
+        // Nothing is kept of the new one: the life that this gate had itself is what is known.
+        assert_eq!(gate.begin_life(), Ok(2));
 
-        // With kept memory that says less than the gate had: its own life counts too.
+        // Once more, with kept memory that is fresh: its own life counts beside it.
         gate.before_a_machine(Some(kept_word(0).1));
         let fresh = gate.lane("eth0", 0).expect("a lane");
-        assert_eq!(gate.begin_life(), Ok(2));
+        assert_eq!(gate.begin_life(), Ok(3));
         let own = hands(&gate, &fresh, 1);
         assert!(matches!(
             gate.open(1, first),

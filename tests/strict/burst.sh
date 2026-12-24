@@ -19,7 +19,7 @@ machine() { # machine <n> <out> <name> <strict or nothing>: prints "tcp udp" of 
   local n=$1 strict=$4 over=$2/over-$3
   mkdir -p "$over/etc/systemd/system/virtax-worker.service.d"
   if [ -n "$strict" ]; then
-    printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
+    printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1:new\nEnvironment=VIRTAX_STRICT_OWNERS=/var/lib/virtax-strict-owners\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
   fi
   server down "$n" >&2
   server up "$n" --fresh --virtax "$build" --files "$over" >&2

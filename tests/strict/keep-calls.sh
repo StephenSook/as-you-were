@@ -20,7 +20,7 @@ round() { # round <n> <out> <name> <virtax> [strict]
   local n=$1 out=$2 name=$3 virtax=$4 strict=${5:-} over=$2/over-$3 answer at port
   mkdir -p "$over/etc/systemd/system/virtax-worker.service.d"
   if [ -n "$strict" ]; then
-    printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
+    printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=1:new\nEnvironment=VIRTAX_STRICT_OWNERS=/var/lib/virtax-strict-owners\n' > "$over/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
   fi
   server down "$n"
   server up "$n" --fresh --virtax "$virtax" --add strace --files "$over"

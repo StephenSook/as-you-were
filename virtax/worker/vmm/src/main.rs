@@ -94,9 +94,21 @@ async fn run(
     }
     // To be removed with `hold::STRICT_OWNER`, once the worker closes the gate itself.
     if let Some(value) = std::env::var_os(virtax_vmm::hold::STRICT_OWNER) {
-        match virtax_vmm::hold::owner_from(&value) {
-            Ok(owner) => orders.close_gate(owner),
-            Err(refused) => return (Err(anyhow::anyhow!(refused)), Closing::Closed),
+        use virtax_vmm::hold::given::{Given, OWNERS};
+        let given = std::env::var_os(OWNERS).map(|folder| Given::written_in(folder.as_ref()));
+        match (virtax_vmm::hold::owner_from(&value), given) {
+            (Ok((owner, false)), _) => orders.close_gate(owner, None),
+            (Ok((owner, true)), Some(given)) => orders.close_gate(owner, Some(given)),
+            // A setting says "new" again at every start. Its word counts only against what was written
+            // down of the numbers given out before, and without that record it is not taken.
+            (Ok((_, true)), None) => {
+                let refused = format!(
+                    "{} says that the owner number is new, and {OWNERS} names no folder in which the numbers given out are written down",
+                    virtax_vmm::hold::STRICT_OWNER
+                );
+                return (Err(anyhow::anyhow!(refused)), Closing::Closed);
+            }
+            (Err(refused), _) => return (Err(anyhow::anyhow!(refused)), Closing::Closed),
         }
     }
     let layer = GrpcServerLayer::new(
