@@ -434,7 +434,20 @@ check 'raise status names both' '1 1' \
   "$(on 'raise status > said; grep -c "^NOT PROTECTED: .*'"$more"' MiB" said; grep -c "^note: this start does not have the words of the last installation" said' | xargs)"
 out=$(install "$sizes"); rc=$?
 check 'a further installation says so and tries once more' '0 1 try' "$rc $(grep -c 'did not come up' <<< "$out") $(tried)"
+# Before this start is called a good one, somebody installs newer programs.
+on 'cd /etc/systemd/system; mkdir -p network-online.target.wants
+  printf "[Service]\\nType=oneshot\\nExecStart=sh -c \"until [ -e /run/planted ]; do sleep 0.5; done\"\\n" > planted.service; ln -s ../planted.service network-online.target.wants/'
 restart
+on "echo >> /usr/lib/raise/raise-first
+  setsid sh -c 'bash tree/raise/install/install.sh $sizes --programs tree/programs; echo ended with \$?' > installs 2>&1 < /dev/null &
+  for _ in \$(seq 100); do ! grep -q '^The kept areas are in force' installs || break; sleep 1; done; sleep 5; touch /run/planted"
+for _ in $(seq 60); do [ "$(tried)" != ok ] || break; sleep 1; done
+check 'planted: the network is there only after a call of the installer has begun, which does not hold the start up' '1 ok' \
+  "$(on 'grep -c "^The kept areas are in force" installs') $(tried)"
+# shellcheck disable=SC2016 # it runs over there
+on 'rm -r /etc/systemd/system/planted.service /etc/systemd/system/network-online.target.wants/planted.service; systemctl daemon-reload
+  for _ in $(seq 300); do ! grep -q "^ended with" installs || break; sleep 1; done; cat installs'
+check 'and it comes to its end' 1 "$(on 'grep -c "^ended with 0" installs')"
 check 'this one comes up, and a second Linux waits' '0 1' "$(armed)"
 check 'from now on it is the good one' 'ok yes' "$(tried) $(placed "$more")"
 install "$sizes --second $second" > /dev/null
@@ -733,15 +746,59 @@ other=$(on 'sudo sha256sum /dev/pmem0')
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'so is one that is divided, and it is untouched' "1 1 $other" "$rc $(grep -c 'not ours is on it: .*gpt' <<< "$out") $(on 'sudo sha256sum /dev/pmem0')"
 on 'sudo dd if=/dev/zero of=/dev/pmem0 bs=1M count=1024 status=none'
-# Nobody can say what a disk is that cannot be read, or whose memory the firmware does not call this server's own.
-# shellcheck disable=SC2016 # it runs over there
-out=$(on 'rm /var/lib/raise/used; mkdir broken; printf "#!/bin/sh\\ncase \"\$*\" in *skip=1023*) echo planted >&2; exit 1 ;; esac\\nexec /usr/bin/dd \"\$@\"\\n" > broken/dd; chmod 755 broken/dd
-  PATH=$PWD/broken:$PATH bash /usr/lib/raise/keep.sh; echo "read $?"; rm -r broken
-  for part in /sys/firmware/memmap/*; do [ $(($(cat $part/start))) != $((0x100000000)) ] || last=$part; done; echo Reserved > planted
-  unshare -m sh -c "mount --bind planted $last/type; exec bash /usr/lib/raise/keep.sh"; echo "place $?"; rm planted; : > /var/lib/raise/used')
-echo "$out"
-check 'one that cannot be read is refused by name' '1 1' "$(grep -c '^the kept disk /dev/pmem0 was refused because it cannot be read' <<< "$out") $(grep -cx 'read 1' <<< "$out")"
-check 'and one in memory that the firmware does not call the own of this server' '1 1' "$(grep -c 'the firmware does not call it usual memory of this server' <<< "$out") $(grep -cx 'place 1' <<< "$out")"
+# Each time one thing that keep.sh asks is planted, for that one call: a program, or a file of the kernel's.
+said=$(bash "$server" ssh "$n" 'bash -s' << 'THERE'
+used=/var/lib/raise/used here=$(mktemp -d) sum=$(sha256sum /dev/pmem0)
+cd "$here"
+. /var/lib/raise/areas
+call() { # call <name> <word of keep.sh> [<file>=<what is shown in its place>...]
+  local name=$1 word=$2 plant mounts='' out rc
+  shift 2
+  for plant in "$@"; do mounts+="mount --bind ${plant#*=} ${plant%%=*} && "; done
+  out=$(unshare -m bash -c "$mounts exec bash /usr/lib/raise/keep.sh $word" 2>&1); rc=$?
+  echo "$name: $rc $([ -e "$used" ] && echo used || echo free) $([ "$sum" = "$(sha256sum /dev/pmem0)" ] && echo same || echo changed) $(xargs <<< "${out//\'/}")"
+}
+printf '#!/bin/sh\ncase "$*" in *skip=1023*) echo planted >&2; exit 1 ;; esac\nexec %s/dd "$@"\n' "$PWD" > no-end
+printf '#!/bin/sh\ncase "$*" in *export*) exit 0 ;; esac\nexec %s/blkid "$@"\n' "$PWD" > no-name
+cp /usr/bin/dd /usr/sbin/blkid .
+chmod 755 no-end no-name
+call unread '' /usr/bin/dd=no-end
+call unnamed '' /usr/sbin/blkid=no-name
+for ram in /sys/firmware/memmap/*; do [ $(($(cat "$ram/start"))) != $((0x100000000)) ] || break; done
+for other in /sys/firmware/memmap/*; do [ "$(cat "$other/type")" = 'System RAM' ] || break; done
+echo 'Persistent Memory' > battery
+echo "$KEEP_AT" > from
+printf '0x%x\n' $((KEEP_AT + 4095)) > to
+for word in '' new; do
+  call "battery-used$word" "$word" "$ram/type=battery"
+  call "touched-used$word" "$word" "$other/start=from" "$other/end=to"
+done
+rm "$used"
+call battery-empty '' "$ram/type=battery"
+call touched-empty '' "$other/start=from" "$other/end=to"
+sed 's/memmap=[^ ]*//g' /proc/cmdline > none
+: > empty
+sed "s/ : Persistent Memory (legacy)/ : System RAM/" /proc/iomem > taken
+call other-battery used /proc/cmdline=none
+call other-unread used /proc/cmdline=empty /proc/iomem=taken
+call other-ours used /proc/iomem=taken
+call other-taken used /proc/cmdline=none /proc/iomem=taken
+THERE
+)
+echo "$said"
+told() { # told <name> <what it says>
+  sed -n "s/^$1: //p" <<< "$said" | grep -F -- "$2" | cut -d' ' -f1-3
+}
+check 'one that cannot be read is refused by name' '1 used same' "$(told unread 'the kept disk /dev/pmem0 was refused because it cannot be read')"
+check 'and one of which blkid does not say what it found' '1 used same' "$(told unnamed 'refused because blkid found something and does not name it')"
+for how in used usednew; do
+  check "no file system is made in memory that the firmware calls something else ($how)" '1 used same' "$(told "battery-$how" 'the firmware does not call it usual memory of this server')"
+  check "nor where it calls one page of it something else besides ($how)" '1 used same' "$(told "touched-$how" 'the firmware does not call it usual memory of this server')"
+done
+check 'also when nothing says that it was used' '1 free same 1 free same' \
+  "$(told battery-empty 'the firmware does not call it usual memory of this server') $(told touched-empty 'the firmware does not call it usual memory of this server')"
+check 'a start without it says that it was used only when Linux had it as usual memory, and knows its own words' \
+  '0 free same 1 free same 0 free same 0 used same' "$(told other-battery '') $(told other-unread 'is empty') $(told other-ours '') $(told other-taken '')"
 other=$(on 'sudo sha256sum /dev/pmem0')
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line; second() { unshare -m sh -c "mount --bind second.line /proc/cmdline; exec \"\$@\"" - "$@"; echo "$?"; }

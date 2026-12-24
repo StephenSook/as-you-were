@@ -7,16 +7,51 @@
 # in a second Linux nothing at all is made anew.
 # What is refused here does not keep the server from its work: /keep is ordinary memory then (keep.mount), and why is in
 # /run/raise/refused, for raise status.
-# Usage: keep.sh [new]
+# Usage: keep.sh [new | used]
 #   new: throw our own kept disk away, whatever is on it, and make an empty one
+#   used: only write down whether the Linux that runs took the memory of the kept disk for itself
 set -euo pipefail
-case ${1:-} in '' | new) ;; *) echo 'usage: keep.sh [new]'; exit 2 ;; esac
+case ${1:-} in '' | new | used) ;; *) echo 'usage: keep.sh [new | used]'; exit 2 ;; esac
 # shellcheck source=/dev/null
 . /var/lib/raise/areas
 used=/var/lib/raise/used # is there since such a Linux ran
+words=$(cat /proc/cmdline)
+# A failed read says nothing about this start.
+[ -n "$words" ] || { echo '/proc/cmdline is empty'; exit 1; }
 refused=/run/raise/refused device='' told=''
 unprotected=/run/virtax/storage/unprotected # raise-keep.service writes it whenever this did not go well
 anew='bash /usr/lib/raise/keep.sh new && systemctl reboot'
+
+# Whether each byte of the kept disk is usual memory by a list of ranges, and no line of it says anything else of one.
+# Then no drive of anybody can lie there, and no memory with a battery.
+usual() { # usual < <first> <last> <type>, as whole numbers
+  local start=$((KEEP_AT)) end=$((KEEP_AT + KEEP_SIZE - 1)) at from to type
+  at=$start
+  while read -r from to type; do
+    [ "$to" -ge "$start" ] && [ "$from" -le "$end" ] || continue
+    [ "$type" = 'System RAM' ] && [ "$from" -le "$at" ] || return 1
+    [ "$to" -lt "$at" ] || at=$((to + 1))
+  done
+  [ "$at" -gt "$end" ]
+}
+firmware() {
+  local part from to type
+  for part in /sys/firmware/memmap/*; do
+    from=$(cat "$part/start") && to=$(cat "$part/end") && type=$(cat "$part/type") || type=unknown from=$KEEP_AT to=$KEEP_AT
+    echo "$((from)) $((to)) $type"
+  done | sort -n
+}
+running() { sed -nE 's/^([0-9a-f]+)-([0-9a-f]+) : (.*)/0x\1 0x\2 \3/p' /proc/iomem | while read -r from to type; do echo "$((from)) $((to)) $type"; done; }
+# A Linux without our words has this memory as its own, unless the firmware calls it something else.
+taken() {
+  [[ " $words " != *"!$KEEP_AT "* ]] && usual < <(running) || return 1
+  : > "$used"
+  sync -f "$used"
+}
+if [ "${1:-}" = used ]; then
+  taken || true # ignored: a Linux that did not take it leaves it as it is
+  exit 0
+fi
 
 # ignored: it ends with 1 when nothing is mounted there.
 mounted=$(findmnt -n -o FSTYPE --mountpoint /keep) || true
@@ -31,7 +66,7 @@ fi
 
 # A Linux that woke up after a crash has machines on this disk, whatever it looks like.
 second=''
-! grep -q 'raise\.boot=' /proc/cmdline || second=yes
+[[ $words != *raise.boot=* ]] || second=yes
 if [ "$second ${1:-}" = 'yes new' ]; then
   echo 'This Linux woke up after a crash, and the kept disk may hold the only copy of its machines. Restart the server first. Nothing was changed.'
   exit 1
@@ -68,10 +103,10 @@ look() { # sets device, or seen to what is there instead
 modprobe nd_pmem
 for _ in $(seq 100); do ! look || break; sleep 0.1; done
 if [ -z "$device" ]; then
-  if [[ " $(cat /proc/cmdline) " != *"!$KEEP_AT "* ]]; then
-    : > "$used"
-    sync -f "$used"
-    refuse "this start has no kept memory at $KEEP_AT" 'This Linux uses that memory itself, so the next start with kept memory makes a new one: systemctl reboot'
+  if [[ " $words " != *"!$KEEP_AT "* ]]; then
+    next='The next start can have it again'
+    ! taken || next='This Linux uses that memory itself, so the next start with kept memory makes a new one'
+    refuse "this start has no kept memory at $KEEP_AT" "$next: systemctl reboot"
   fi
   refuse "there is none at $KEEP_AT with $((KEEP_SIZE)) bytes, only: ${seen:-none}" 'Call install.sh once more, then restart the server.'
 fi
@@ -92,25 +127,14 @@ readable() {
     done
   done
 }
-# Whether this start has our word for the place, and the firmware calls all of it usual memory of this server. Then no
-# drive of anybody can lie there, and no memory with a battery.
-is_ram() {
-  local at=$((KEEP_AT)) end=$((KEEP_AT + KEEP_SIZE)) before='' part
-  [[ " $(cat /proc/cmdline) " == *" memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT "* ]] || return 1
-  while [ "$at" -lt "$end" ] && [ "$at" != "$before" ]; do
-    before=$at
-    for part in /sys/firmware/memmap/*; do
-      if [ "$(cat "$part/type")" = 'System RAM' ] && (($(cat "$part/start") <= at && $(cat "$part/end") >= at)); then
-        at=$(($(cat "$part/end") + 1))
-      fi
-    done
-  done
-  [ "$at" -ge "$end" ]
-}
-format() {
+format() { # the one way to a new file system, whoever asks for it
   if [ -n "$second" ]; then
     echo "$1. This Linux woke up after a crash, so $device may hold the only copy of its machines and stays as it is. A restart of the server makes a new one."
     exit 1
+  fi
+  # What was on it before says nothing about whose memory it is now: somebody can have put other memory in.
+  if [[ " $words " != *" memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT "* ]] || ! usual < <(firmware); then
+    refuse 'the firmware does not call it usual memory of this server' 'Another place for it takes a removal and a new installation.'
   fi
   mke2fs -q -F -t ext4 -b 4096 -m 0 -L keep -U "$KEEP_ID" "$device"
   rm -f "$used"
@@ -123,6 +147,7 @@ unknown="so what is on it is not known" away="When nobody needs it: wipefs -a $d
 found=0
 signature=$(blkid -p -o export "$device") || found=$?
 [ "$found" = 0 ] || [ "$found" = 2 ] || refuse "blkid ended with $found, $unknown" "$away"
+[ "$found" != 0 ] || [ -n "$signature" ] || refuse "blkid found something and does not name it, $unknown" "$away"
 names=$(wipefs --noheadings --output TYPE,LABEL,UUID "$device") || refuse "wipefs ended with $?, $unknown" "$away"
 # A drive that is divided has a PTTYPE instead of a type.
 names+=$'\n'$(for name in '\(PT\)\?TYPE' LABEL UUID; do sed -n "s/^$name=//p" <<< "$signature"; done | xargs)
@@ -139,12 +164,9 @@ esac
 case "$state ${1:-}" in
   'used '*) format 'a start without kept memory has used it' ;;
   *' new') format 'the old one was thrown away as asked' ;;
-  'empty '*)
-    # Nobody knows anything on it. It is not all zeros either: what the Linux before the last restart had there is still
-    # there. So where this memory comes from has to be known.
-    is_ram || refuse 'nothing is known on it, but the firmware does not call it usual memory of this server' "$away"
-    format 'the kept disk was empty'
-    ;;
+  # Nobody knows anything on it. It is not all zeros either: what the Linux before the last restart had there is still
+  # there.
+  'empty '*) format 'the kept disk was empty' ;;
   'headless '*) damaged 'its start is gone' ;;
   'ours '*)
     # All of it, not only whether it was left in good order: memory that was without power for a moment can have a good

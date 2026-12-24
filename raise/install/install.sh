@@ -146,14 +146,14 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB
 SECOND_WORDS='$SECOND_WORDS'"
-# The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
-[[ " $(cat /proc/cmdline) " == *"!$KEEP_AT "* ]] || [ -e "$state/used" ] || : > "$state/used"
 # The last words that came up. An older installer left this file empty, and then they are those of before.
 if [ -e "$lib/came-up" ] && [ ! -s "$lib/came-up" ]; then write "$lib/came-up" 644 < "$lib/line"; fi
 good=''
 [ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 write "$lib/line" 644 <<< "$line"
 for script in apic arm came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+# The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
+[ -e "$state/used" ] || bash "$lib/keep.sh" used
 [ "$keeps" != machines ] ||
   write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
 # What the running kernel does without us, for remove.sh. A server may have no counter for hangs, hence -e.
@@ -256,6 +256,8 @@ if ! grep -qF -- "$line" /proc/cmdline; then
   else echo "$again: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."; fi
   [ -n "$console" ] || echo "If that start does not come up, press reset once: the start after it is $after."
 elif findmnt -n -t ext4 --mountpoint /keep > /dev/null; then
+  # What is started below waits for this start to be called a good one, and that waits for this lock.
+  exec 7>&-
   echo 'The kept areas are in force and /keep is mounted.'
   if [ ! -e "$lib/raise" ]; then
     echo 'NOT PROTECTED: no second Linux is loaded, because this installer was never called with the programs (--programs)'
