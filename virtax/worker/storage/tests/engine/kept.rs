@@ -293,6 +293,23 @@ fn a_disk_given_up_after_a_crash_writes_nothing_into_its_old_places() {
     second.ends();
 }
 
+/// The storage server that takes the disks over waits for the end of the one
+/// before it, and the machines wait for both. One of its threads used to sleep
+/// on for the rest of a second.
+#[test]
+fn an_engine_told_to_stop_has_no_thread_that_sleeps_on() {
+    let place = Place::small();
+    let engine = place.worker(HERE);
+    let total = 1 << 40;
+    // The drive's writes begin to wait and go on again: the thread that makes
+    // room has been awake just now, and sleeps from here.
+    engine.room_seen(0, 1, total);
+    engine.room_seen(total, 0, total);
+    thread::sleep(Duration::from_millis(50));
+    let within = Duration::from_millis(700);
+    assert!(engine.stop_within(within), "one is still there");
+}
+
 /// Zeroes the last `blocks` written of the log in `layer`.
 fn cut_log(layer: &Path, blocks: usize) {
     let path = layer.join("0");

@@ -3351,6 +3351,7 @@ impl Engine {
     pub fn stop_within(&self, within: Duration) -> bool {
         self.shared.halt();
         self.pins.wake();
+        self.wake_room();
         let pushing = self
             .pushing
             .lock()
