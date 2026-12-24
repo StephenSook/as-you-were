@@ -13,7 +13,9 @@
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself. MEM is
-# all memory of the server in MiB, for one that is to be larger than these need.
+# all memory of the server in MiB, for one that is to be larger than these need. A computer on which several tests run can
+# say in /etc/ayw-largest how large one may be: the MiB, and the slice of systemd for which that does not count, because
+# one test alone has it. A larger one is not started.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -126,12 +128,24 @@ prepare() { # prepare <build>
   say "server $n is ready and keeps $keeps"
 }
 
+allowed() { # allowed <MiB>
+  local most slice file=${AYW_LARGEST:-/etc/ayw-largest}
+  [ -f "$file" ] || return 0
+  read -r most slice < "$file"
+  [ "$1" -le "$most" ] || grep -q "/$slice/" /proc/self/cgroup || {
+    echo "a server of $1 MiB is not started: outside $slice it is at most $most MiB here, and MEM sets it" >&2
+    exit 2
+  }
+}
+
 ready() {
+  local size=${MEM:-$((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048}))}
   n=$1
-  say 'a new server'
+  say "a new server of $size MiB"
+  allowed "$size"
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
   # on either side of the first, above the 2 GiB below 4 GiB and beside both kept areas.
-  server up "$n" --fresh --virtax "$2" --mem "${MEM:-$((3328 + ${REGION:-1} * 1024 + 2 * ${SECOND:-2048}))}" --cpus 4
+  server up "$n" --fresh --virtax "$2" --mem "$size" --cpus 4
   prepare "$2"
 }
 
