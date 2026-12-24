@@ -134,8 +134,9 @@ Network after a crash:
   back fails, this stays so. It also stays so for a public port that had to wait for virtax, when it is given back later
   and leads nowhere: its callers hear nothing until the server starts anew. On an ingress node of a cluster with a damaged
   table of public ports that is every TCP port from 1024 on that no program has.
-- Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
-  connection is not ended when the server's own address changes later, as the kernel does for others.
+- Of the connections that machines opened to the outside only TCP and UDP over IPv4 are put back. The answers to a ping
+  that a machine sent before the crash are lost, those to its next one are not. A put-back connection is not ended when
+  the server's own address changes later, as the kernel does for others.
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
   counted (`broken` in the answer of `raise-net put`). An entry is left out and counted too (`unfit`) unless both its
   directions stand in the row to which the kernel's own hash leads for their addresses and ports, its answers go to an

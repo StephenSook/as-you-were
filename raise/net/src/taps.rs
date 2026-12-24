@@ -140,9 +140,13 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     let mut left_out = LeftOut::new(&list.taps, &waits.unnamed, back);
     *changes = true;
     watch.step("modules", ground::prepare)?;
+    // The names come first, because the server's own system waits for its cards by them, also when a later step here fails
+    // or hangs. No packet can reach a machine or be answered between them and the silence: every card that gets its name
+    // is taken down for it, and goes up only when all is there. Whatever becomes of the names, the silence has to come.
+    let named = watch.step("cards named", || name(&known.cards));
     watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?))?;
+    named?;
     let stays = silent(list, waits)?;
-    watch.step("cards named", || name(&known.cards))?;
     let refused = watch.step("settings", || Ok(ground::set(&known.settings)))?;
     watch.step("host and namespace", || {
         if let Some(alone) = &known.alone {
@@ -394,18 +398,29 @@ fn name(cards: &[Card]) -> Result<(), String> {
         there = here()?;
         Ok(cards.iter().all(|card| there.iter().any(|(_, hardware)| *hardware == card.hardware)))
     })?;
+    let (lines, missing) = naming(cards, &there, second_names)?;
+    batch(&lines)?;
+    if missing.is_empty() { Ok(()) } else { Err(format!("no card has the hardware address of {}", missing.join(", "))) }
+}
+
+/// What to say to `ip` so that each card has its name again, and the names of those that are not there. One that is
+/// missing keeps no other one from its name: the server's own system asks for each by itself.
+fn naming<'a>(
+    cards: &'a [Card],
+    there: &[(String, String)],
+    others: impl Fn(&str) -> Result<Vec<String>, String>,
+) -> Result<(Vec<String>, Vec<&'a str>), String> {
     // Two cards can have changed names with each other, so each one that has a wrong name gets one of ours first.
-    let (mut first, mut then) = (Vec::new(), Vec::new());
+    let (mut first, mut then, mut missing) = (Vec::new(), Vec::new(), Vec::new());
     for (at, card) in cards.iter().enumerate() {
-        let Some((found, _)) = there.iter().find(|(_, hardware)| *hardware == card.hardware) else {
-            return Err(format!("no card has the hardware address of {}", card.name));
-        };
         let Card { name, mtu, addresses, .. } = card;
+        let Some((found, _)) = there.iter().find(|(_, hardware)| *hardware == card.hardware) else {
+            missing.push(name.as_str());
+            continue;
+        };
         first.push(format!("link set dev {found} down"));
         if found != name {
-            first.extend(
-                second_names(found)?.iter().map(|other| format!("link property del dev {found} altname {other}")),
-            );
+            first.extend(others(found)?.iter().map(|other| format!("link property del dev {found} altname {other}")));
             first.push(format!("link set dev {found} name raise{at}"));
             then.push(format!("link set dev raise{at} name {name}"));
         }
@@ -413,7 +428,7 @@ fn name(cards: &[Card]) -> Result<(), String> {
         then.extend(addresses.iter().map(|address| format!("address replace {address} dev {name}")));
     }
     first.append(&mut then);
-    batch(&first)
+    Ok((first, missing))
 }
 
 /// The cards that this Linux has found by now, each with its hardware address.
@@ -586,6 +601,37 @@ mod tests {
         value[PLACE].copy_from_slice(&place.to_ne_bytes());
         value[20] = kind;
         value
+    }
+
+    #[test]
+    fn a_card_that_is_missing_keeps_no_other_one_from_its_name() {
+        let card = |name: &str, hardware: &str| Card {
+            name: name.to_owned(),
+            hardware: hardware.to_owned(),
+            mtu: 1500,
+            addresses: vec![],
+            routes: vec![],
+        };
+        let there = |cards: [(&str, &str); 2]| cards.map(|(name, hardware)| (name.to_owned(), hardware.to_owned()));
+        let cards = [card("enp1", "02:01"), card("enp2", "02:02")];
+        let named = |there: &[(String, String)]| naming(&cards, there, |_| Ok(vec![])).expect("ip tells of each card");
+        // Each has the name of the other one.
+        let (lines, missing) = named(&there([("enp2", "02:01"), ("enp1", "02:02")]));
+        assert!(missing.is_empty());
+        let names: Vec<&String> = lines.iter().filter(|line| line.contains(" name ")).collect();
+        assert_eq!(
+            names,
+            [
+                "link set dev enp2 name raise0",
+                "link set dev enp1 name raise1",
+                "link set dev raise0 name enp1",
+                "link set dev raise1 name enp2",
+            ]
+        );
+        let (lines, missing) = named(&there([("eth1", "02:02"), ("eth0", "02:03")]));
+        assert_eq!(missing, ["enp1"]);
+        assert!(lines.contains(&"link set dev raise1 name enp2".to_owned()), "{lines:?}");
+        assert!(!lines.iter().any(|line| line.contains("eth0")), "a card that the list does not have: {lines:?}");
     }
 
     #[test]

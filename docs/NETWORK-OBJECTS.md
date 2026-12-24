@@ -116,7 +116,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 | Tunnel `virtax-net-tun` (geneve, port 6082, hardware address by lot, `rp_filter=0`) | `worker/network/src/network.rs:30`, `:339-340` | settings |
 | `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:341-346` | settings |
 | Programs `from_other_hosts` (tunnel, incoming), `from_this_host` (`virtax-net0`, outgoing) | `network.rs:320-456` | settings |
-| 34 pinned maps | `network.rs:34-70` | see part 6 |
+| 30 pinned maps | `network.rs:34-70` | see part 6 |
 | nft table `ip virtax-net`: set `nets`, masquerade of the machines' connections by the **name** of the card | `worker/network/src/outside.rs:13-48` | the rule: settings; the set: the machines |
 | Lock (flock) on the pin folder | `network.rs:2113` | none; the program that comes next takes it |
 | Listeners on the gateway, port 53, and on the worker's address, 7402 and 7403 | the worker | settings; back when the worker starts |
