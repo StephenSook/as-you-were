@@ -15,6 +15,7 @@ root = Path(__file__).resolve().parents[1]
 IMAGE = "save:a_start_needs_this_servers_current_vote_and_the_agreed_image"
 SINCE = "save:what_changed_after_the_check_of_the_image_is_not_started"
 ORDER = "lib:fence::tests::no_step_comes_before_the_one_that_it_needs"
+LOSER = "lib:fence::tests::a_loser_leaves_no_reset_rule_beside_the_running_owner"
 TWICE = "lib:fence::tests::one_number_never_has_two_owners"
 HISTORY = "races:own_and_crash_copies_must_fit_the_agreed_history"
 FORGOT = "races:a_memory_that_forgot_what_it_was_told_gives_no_vote"
@@ -89,6 +90,8 @@ FIRST = [
      "receiver:a_state_that_the_disk_is_no_beginning_of_is_refused_before_it_is_chosen", "value: OtherDisk"),
     ("rows of another machine chosen", "fence", " || inner.validate(o.machine, image.rows()).is_err()", "",
      "receiver:a_state_that_the_disk_is_no_beginning_of_is_refused_before_it_is_chosen", "right: Err(OtherDisk)"),
+    ("rule of a loser", "fence", "ahead(&inner, o)?;\n        self", "self", LOSER, "right: Err(Lost(3))"),
+    ("lost after its rule", "fence", "            ahead(&inner, o)?;\n", "", LOSER, "right: Err(Lost(3))"),
     ("one acceptance", "fence",
      "if g.accepted.count_ones() != 2 {\n            return Err(CannotSay);\n        }\n        let mut inner",
      "let mut inner", ORDER, "one acceptance"),

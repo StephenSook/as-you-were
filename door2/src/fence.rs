@@ -79,14 +79,31 @@ impl<'a> Door<'a> {
         Ok(())
     }
 }
+/// Whether `o` can still become the owner: no other server has its number or a higher one, and it has not started yet.
+fn ahead(inner: &Inner, o: Owner) -> Result<(), Refused> {
+    let Some(f) = inner.floors.get(&o.machine) else {
+        return Ok(());
+    };
+    if f.owner.epoch > o.epoch || (f.owner.epoch == o.epoch && f.owner != o) {
+        return Err(Refused::Lost(f.owner.epoch));
+    }
+    if f.owner == o && f.open.is_some() {
+        return Err(CannotSay);
+    }
+    Ok(())
+}
 impl Receiver for Door<'_> {
-    // Hush
+    // Hush. A later owner takes back the reset rules through its own number when it starts, and only then. Under this
+    // lock it has either not passed its fence yet, or this rule is never made.
     fn hush(&mut self, g: &Grant) -> Result<(), Refused> {
+        let o = g.owner();
         if g.prepared.count_ones() != 2 || self.hush.is_some() {
             return Err(CannotSay);
         }
-        self.host.hush(g.owner())?;
-        self.hush = Some(g.owner());
+        let inner = self.pool.lock().map_err(|_| CannotSay)?;
+        ahead(&inner, o)?;
+        self.host.hush(o)?;
+        self.hush = Some(o);
         Ok(())
     }
     // Fence. All earlier effects have left the lock. Closing and recording
@@ -98,14 +115,7 @@ impl Receiver for Door<'_> {
         }
         {
             let mut inner = self.pool.lock().map_err(|_| CannotSay)?;
-            if let Some(f) = inner.floors.get(&o.machine) {
-                if f.owner.epoch > o.epoch || (f.owner.epoch == o.epoch && f.owner != o) {
-                    return Err(Refused::Lost(f.owner.epoch));
-                }
-                if f.owner == o && f.open.is_some() {
-                    return Err(CannotSay);
-                }
-            }
+            ahead(&inner, o)?;
             inner.record(o, None).map_err(|_| CannotSay)?;
         }
         self.host.drain(o)?;
@@ -332,8 +342,7 @@ mod tests {
         for (g, why) in [(&twin, Refused::Lost(2)), (&GRANT, CannotSay)] {
             let (mut host, mut saves) = (FailingOnce(false), memories());
             let mut again = Door::new(&pool, &mut host, cards(&mut saves), 1);
-            again.hush(g).unwrap();
-            assert_eq!(again.fence(g), Err(why));
+            assert_eq!(again.hush(g), Err(why));
         }
         assert!(
             pool.session(&twin).is_err(),
@@ -341,6 +350,62 @@ mod tests {
         );
         pool.session(&GRANT).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The numbers whose resets the caller's node drops.
+    #[derive(Clone, Default)]
+    struct Rules(std::rc::Rc<std::cell::RefCell<Vec<u64>>>);
+    impl Host for Rules {
+        fn hush(&mut self, o: Owner) -> Result<(), Refused> {
+            self.0.borrow_mut().push(o.epoch);
+            Ok(())
+        }
+        fn drain(&mut self, _: Owner) -> Result<(), Refused> {
+            Ok(())
+        }
+        fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
+            Ok(image())
+        }
+        fn named(&mut self, _: Owner) -> Result<(), Refused> {
+            Ok(())
+        }
+        fn attach(&mut self, o: Owner) -> Result<(), Refused> {
+            self.0.borrow_mut().retain(|rule| *rule > o.epoch);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_loser_leaves_no_reset_rule_beside_the_running_owner() {
+        let next = Grant {
+            owner: Owner {
+                epoch: 3,
+                lane: Lane { writer: 2, boot: 8 },
+                ..GRANT.owner
+            },
+            ..GRANT
+        };
+        for hushed_before in [false, true] {
+            let (dir, pool) = pool(&format!("loser-{hushed_before}"));
+            let rules = Rules::default();
+            let (mut early, mut late) = (rules.clone(), rules.clone());
+            let (mut ours, mut theirs) = (memories(), memories());
+            let mut loser = Door::new(&pool, &mut early, cards(&mut ours), 1);
+            let mut winner = Door::new(&pool, &mut late, cards(&mut theirs), 1);
+            if hushed_before {
+                loser.hush(&GRANT).unwrap();
+            }
+            prepare(&mut winner, &next, head());
+            winner.start(&next, head()).unwrap();
+            let end = if hushed_before {
+                loser.fence(&GRANT)
+            } else {
+                loser.hush(&GRANT)
+            };
+            assert_eq!(end, Err(Refused::Lost(3)));
+            assert_eq!(*rules.0.borrow(), [0; 0], "a reset rule stayed");
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
 
     #[test]

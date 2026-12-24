@@ -14,7 +14,9 @@ leaves the machine stopped. A loser keeps serving memory.
    can leave a readable memory. A hard reset loses that vote. An empty
    writer reads both peers before voting. Its own lost memory stays out.
 3. The callers' node must confirm it drops resets before the receiver
-   closes the old owner. If the writer stops here the rule stays.
+   closes the old owner. If the writer stops here the rule stays until a
+   later owner starts. A writer that a later owner has overtaken already
+   is refused before a rule is made.
 4. After fencing, read the highest accepted copy seen in preparation.
    A complete crash copy or the refused owner's stopped copy can replace
    it only if at least as current. Refuse a copy that does not go on from
