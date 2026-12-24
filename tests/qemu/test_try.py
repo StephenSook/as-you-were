@@ -1252,7 +1252,7 @@ class Round(unittest.TestCase):
     def test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs(self):
         """From nothing: each start goes on from what the one before had finished, gets one step further and is stopped there.
         AYW_BUILD is a folder with our build unpacked, and then the other half is gone through, too.
-        About 5 minutes, with it 25."""
+        About 6 minutes, with it 14."""
         build = os.environ.get("AYW_BUILD")
         halves = [([TRY, "plain"], try_py.STEPS)] + ([([TRY, "ours", "--build", build], try_py.OURS)] if build else [])
         self.environment["AYW_CACHE"] = str(self.state / "cache")
