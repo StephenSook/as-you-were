@@ -95,7 +95,7 @@ After the load it reads kernel, image and line back out of the kernel and compar
 
 - `raise-next` puts a door at each tap that it makes: a packet program that drops everything the machine sends (`raise/next/src/door.rs::shut`). virtax's worker takes it away as its last step, when its own program and the settings of the tap are there (`virtax/worker/network/src/network.rs::tap`). When the worker cannot do that, the door stays, and the machine has no network until the worker or the machine is started again.
 - To set such a tap down does not help. Linux then refuses only what a program writes to the tap. A machine's packets come from vhost-net, and that way does not ask whether the tap is up (`tun_xdp_one` in the kernel's `drivers/net/tun.c`). The test of the door shows it: `raise/next/src/door.rs::this_server_hears_a_machine_at_a_tap_without_a_door_also_when_it_is_down`.
-- When the door itself cannot be made, the machine goes on all the same, and the console and `/run/raise/steps.txt` say so. Linux then tells the machine no hardware address of the server, and drops most of what it sends (`raise/next/src/bare.rs::DEAF`), but not all: a packet from 0.0.0.0 to 255.255.255.255 reaches a program of the server that listens for it.
+- When the door itself cannot be made, the tap stays down and its machine does not go on (`raise/next/src/machines.rs::taps`). The console, `/run/raise/steps.txt` and the machine's `waiting` text say why. It is as after a power cut: an ordinary machine starts again from its disks.
 
 If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error.
 

@@ -265,24 +265,24 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         let network = async {
             let most = patience(all.len());
             let network = tokio::task::spawn_blocking(move || or_bare(network, most, &all, bare::taps)).await;
-            let network = network.unwrap_or_else(|error| Err(vec![error.to_string()]));
+            let (network, closed) = network.unwrap_or_else(|error| (Err(vec![error.to_string()]), BTreeMap::new()));
             if network.is_ok() {
                 steps.done(NETWORK);
             }
             let (Ok(said) | Err(said)) = &network;
             said.iter().for_each(|said| steps.done(said));
-            network.is_ok()
+            (network.is_ok(), closed)
         };
         let storage = || {
             let storage = programs::storage();
             steps.done(storage.as_ref().map_or_else(|why| &**why, |_| "the storage server is started"));
             storage
         };
-        let (over, heard) = watch::channel(false);
+        let (over, heard) = watch::channel(None);
         let before = async {
-            let done = before_machines(far, network, storage).await;
-            over.send_replace(true);
-            done
+            let ((back, closed), storage) = before_machines(far, network, storage).await;
+            over.send_replace(Some(Arc::new(closed)));
+            (back, storage)
         };
         let way = Way {
             room: room.clone(),
@@ -370,8 +370,13 @@ type Said = Vec<String>;
 /// Waits for the network. Without it the machines go on all the same, each with taps that lead nowhere: what they have
 /// in their memory and on their disks lives, and what they send is lost until virtax has made its network anew. So does
 /// a machine that a network that is back leaves out, as that makes no tap for one that it is not sure of. The answer is
-/// what to write down.
-fn or_bare<B>(network: Result<Child, String>, most: Duration, taps: &[String], bare: B) -> Result<Said, Said>
+/// what to write down, and why a tap could not be made: its machine does not go on.
+fn or_bare<B>(
+    network: Result<Child, String>,
+    most: Duration,
+    taps: &[String],
+    bare: B,
+) -> (Result<Said, Said>, BTreeMap<String, String>)
 where
     B: FnOnce(&[String]) -> Vec<bare::Made> + Send + 'static,
 {
@@ -381,15 +386,22 @@ where
     let names = taps.to_vec();
     // ignored: nobody hears an answer that came too late
     std::thread::spawn(move || done.send(bare(&names)));
-    let (mut made, mut failed) = (Vec::new(), Vec::new());
+    let (mut made, mut closed) = (Vec::new(), BTreeMap::new());
+    let mut late = None;
     match heard.recv_timeout(AT_ONCE) {
         Ok(taps) => taps.into_iter().for_each(|(tap, done)| match done {
             Ok(()) => made.push(tap),
-            Err(why) => failed.push(why),
+            Err(why) => drop(closed.insert(tap, why)),
         }),
-        Err(_) => failed.push(format!("their taps were not there after {} ms", AT_ONCE.as_millis())),
+        // One that the network made is up all the same, and its machine asks for that.
+        Err(_) => {
+            let why = format!("it was not there after {} ms", AT_ONCE.as_millis());
+            closed.extend(taps.iter().map(|tap| (tap.clone(), why.clone())));
+            late = Some(format!("their taps were not there after {} ms", AT_ONCE.as_millis()));
+        }
     }
-    match network {
+    let failed = late.map_or_else(|| closed.values().cloned().collect(), |late| vec![late]);
+    let said = match network {
         Ok(()) => {
             let log = fs::read_to_string(NET_LOG).unwrap_or_default();
             let left = made.iter().map(|tap| format!("tap {tap} leads nowhere yet: {}", left_out(&log, tap)));
@@ -399,7 +411,8 @@ where
             let without = "the machines go on without their network until virtax makes it anew";
             Err([vec![why, without.to_owned()], failed].concat())
         }
-    }
+    };
+    (said, closed)
 }
 
 /// Why the network's program made no tap of this name, in its own words. It names each one that its list has.
@@ -508,18 +521,19 @@ mod tests {
         let network = stuck(&file);
         let started = fs::read_to_string(&file).expect("a number");
         fs::remove_file(&file).expect("removed");
-        let (over, heard) = watch::channel(false);
+        let (over, heard) = watch::channel(None);
         let taps = ["tap7".to_owned()];
         let bare = |names: &[String]| vec![(names.join(" "), Err(format!("asked for {}", names.join(" "))))];
         let network = tokio::task::spawn_blocking(move || or_bare(Ok(network), AT_ONCE / 20, &taps, bare));
         let before = async {
             let (network, ()) = before_machines(true, network, || ()).await;
-            over.send_replace(true);
-            network.expect("it did not break off")
+            let (network, closed) = network.expect("it did not break off");
+            over.send_replace(Some(Arc::new(closed)));
+            network
         };
         let go_on = |_| {
             let mut heard = heard.clone();
-            async move { heard.wait_for(|over| *over).await.map(drop).map_err(|error| error.to_string()) }
+            async move { heard.wait_for(Option::is_some).await.map(drop).map_err(|error| error.to_string()) }
         };
         let machines = ["one", "two"].map(String::from);
         let machines = machines::each(&machines, go_on, |_, _| ());
@@ -552,20 +566,26 @@ mod tests {
         let taps = ["tap7".to_owned()];
         // One that is back can have left a machine out.
         let made = or_bare(run("exit 0"), AT_ONCE * 5, &taps, |names| vec![(names.join(" "), Ok(()))]);
-        assert_eq!(made, Ok(vec!["tap tap7 leads nowhere yet: it is not in the list of the network".to_owned()]));
-        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
+        let left = "tap tap7 leads nowhere yet: it is not in the list of the network".to_owned();
+        assert_eq!(made, (Ok(vec![left]), BTreeMap::new()));
+        assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), (Ok(vec![]), BTreeMap::new()));
+        // One at which no door could be put: its machine hears why.
+        let shut = |names: &[String]| vec![(names.join(" "), Err("no door".to_owned()))];
+        let (said, closed) = or_bare(run("exit 0"), AT_ONCE * 5, &taps, shut);
+        assert_eq!((said, &*closed["tap7"]), (Ok(vec!["no door".to_owned()]), "no door"));
         let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
         assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");
         let log = "LEFT OUT: tap7 is not in the list, so its machine has no network\n";
         assert_eq!(left_out(log, "tap7"), "tap7 is not in the list, so its machine has no network");
-        let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).expect_err("it failed");
+        let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).0.expect_err("it failed");
         assert!(said.len() == 2 && said[0].starts_with("/bin/raise-net failed, exit status: 3"), "{said:?}");
         let said = or_bare(Err("not started".into()), AT_ONCE, &taps, |_| {
             std::thread::sleep(AT_ONCE * 2);
             vec![]
         });
-        let said = said.expect_err("it was not started");
+        let (said, closed) = (said.0.expect_err("it was not started"), said.1);
         assert_eq!((&*said[0], &*said[2]), ("not started", "their taps were not there after 1000 ms"));
+        assert_eq!(closed["tap7"], "it was not there after 1000 ms");
     }
 
     /// What happened in which order, when the network takes a while.
