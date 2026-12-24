@@ -95,8 +95,9 @@ check 'other letters stay, and the stranger does not' 4dc3bc686c650a "$(tail -n 
 # A round searches the console for a line of its own, and what Linux says stands right behind the prompt for a login.
 printf 'server login: [   84.2] a round\r\nserver login: [   84.3] [UFW BLOCK] SRC=192.0.2.7\r\nask at login: here\r\n' | python3 -I "$here/hear.py" "$work/at-once"
 check 'a prompt for a login ends a line, and nothing else that looks a bit like one' 'server login: |[   84.2] a round|ask at login: here|' "$(tr -d '\r' < "$work/at-once" | tr '\n' '|')"
-# A server that is asked to knock at the callers' door. The first one does it from here, the second one gets no way through.
-printf '60 127.0.0.1 127.0.0.2\n' > "$work/cluster.txt"
+# The servers with the machines, 61 and 62, are asked to knock at the callers' door. First they do it from here, then they get no
+# way through.
+printf '%s 127.0.0.1 127.0.0.2\n' 60 61 62 > "$work/cluster.txt"
 cat > "$work/bin/knocks" <<'KNOCKS'
 #!/usr/bin/env bash
 exec bash -c "$3"
@@ -114,6 +115,6 @@ door() { # door <the program in the place of server.sh>
 door knocks
 check 'a machine will reach its caller' '0 ' "$said"
 door silent
-check 'or this says who has to be let in' '1 server 60 cannot open a connection to 127.0.0.1, where the callers are. Let in there what comes from 127.0.0.1' "$said"
+check 'or this says who has to be let in' '1 server 61 cannot open a connection to 127.0.0.1, where the callers are. Let in there what comes from 127.0.0.1' "$said"
 echo "$failed failed"
 [ "$failed" = 0 ]
