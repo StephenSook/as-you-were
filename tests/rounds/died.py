@@ -4,13 +4,17 @@
   hang     one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
   off      its plug is pulled. After 45 seconds, when virtax has given it up, it gets power again
 
-A server that nobody hears of within three minutes gets a reset, as a person would do it, and that is written down.
+A server that nobody hears of within 90 seconds gets a reset, as a person would do it, and that is written down. Not
+later: the program in each machine ends a connection on which nobody asked for 150 seconds (work.py).
+
+With --stray-nmi the hang meets a Linux that panics on an NMI that it does not know, as server.sh sets it up for its own
+tests. Ubuntu does not do that.
 
 A caller asks each machine on new connections all the time, and asks on its two old ones when all is over. What we promise
 for each way is in docs/LIMITS.md, and WAYS says it once more for the check: a machine goes on, or it starts again from
 its disk. What is written down is what was seen, also when it is something else.
 
-  died.py <way> <folder> [--takeover]     run by three.sh"""
+  died.py <way> <folder> [--takeover] [--stray-nmi]     run by three.sh"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
@@ -32,6 +36,7 @@ from virtax import Rig, session, startup
 from witness import clock, save
 
 HIT, SERVER = Rig(62), 3
+PATIENCE = 90  # s without a sign of life, then somebody presses reset
 SEC = 10**9
 # Does a machine of the dead server go on, with a second Linux of ours there? Without one it never does.
 WAYS = dict(reset=False, hang=True, off=False)
@@ -66,7 +71,7 @@ def reset():
     qmp("system_reset")
 
 
-def ready_to_hang(call):
+def ready_to_hang(call, stray_nmi=False):
     """Makes the module on the server itself. The watchdog that sees such a hang is on where Linux runs on a real
     computer. In a virtual one Linux leaves it off by default, so it is switched on here."""
     call("ssh", f"""set -e; mkdir -p hang; cd hang
@@ -76,9 +81,9 @@ C
 echo 'obj-m := hang.o' > Makefile
 make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
     # These servers end their Linux on an NMI from outside (server.sh), which Ubuntu does not. This Linux and the next one
-    # get what Ubuntu has.
-    call("ssh", "echo kernel.unknown_nmi_panic=0 > /etc/sysctl.d/99-z-as-ubuntu.conf; sysctl -q --system; "
-         "test $(sysctl -n kernel.unknown_nmi_panic) = 0", timeout=20)
+    # get what Ubuntu has, unless it is about that.
+    call("ssh", f"echo kernel.unknown_nmi_panic={stray_nmi:d} > /etc/sysctl.d/99-z-of-this-round.conf; "
+         f"sysctl -q --system; test $(sysctl -n kernel.unknown_nmi_panic) = {stray_nmi:d}", timeout=20)
     if call("ssh", "cd /proc/sys/kernel; echo 1 > nmi_watchdog; cat nmi_watchdog", timeout=10).strip() != "1":
         raise RuntimeError("this server has no watchdog that sees it")
 
@@ -125,11 +130,11 @@ def dying(event):
 
 def came_back(before, wait=wait_for):
     """When the server was there as another Linux, and when somebody had to press reset for that."""
-    there, _ = wait(lambda: boot(HIT) != before, time.monotonic() + 180)
+    there, _ = wait(lambda: boot(HIT) != before, time.monotonic() + PATIENCE)
     if there:
         return there, None
     pressed = clock()
-    print(f"server {SERVER} gave no sign of life for three minutes and gets a reset by hand", flush=True)
+    print(f"server {SERVER} gave no sign of life for {PATIENCE} seconds and gets a reset by hand", flush=True)
     reset()
     return wait(lambda: boot(HIT) != before, time.monotonic() + 180)[0], pressed
 
@@ -165,7 +170,7 @@ def run(args, stack):
         for n in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(n)))
     if args.way == "hang":
-        ready_to_hang(HIT.call)
+        ready_to_hang(HIT.call, args.stray_nmi)
     rigs = made_for(args.takeover)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
@@ -198,7 +203,7 @@ def run(args, stack):
     control_plane(root, "after", seconds=120)
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
     control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
-    found = dict(way=args.way, takeover=args.takeover, second_linux=second, load=os.getloadavg()[0],
+    found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
                  reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1),
                  worker_s=works and round((works - event.asked) / SEC, 1),
@@ -238,6 +243,7 @@ def main():
     p.add_argument("way", choices=sorted(WAYS))
     p.add_argument("folder", type=Path)
     p.add_argument("--takeover", action="store_true")
+    p.add_argument("--stray-nmi", action="store_true")
     p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
     args = p.parse_args()
     os.umask(0o077)

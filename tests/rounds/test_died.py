@@ -8,6 +8,7 @@ import pytest
 import died
 from virtax import TODAY
 from witness import save
+import work
 
 SEC = died.SEC
 
@@ -52,6 +53,11 @@ def test_a_server_that_stays_away_gets_a_reset_by_hand(monkeypatch, answers, res
     assert (there, len(pressed), by_hand is not None) == (answers[-1], resets, bool(resets))
 
 
+def test_the_reset_by_hand_comes_before_a_machine_ends_its_connections():
+    """One round showed machines beside the crash as lost. They had only waited too long for the next question."""
+    assert died.PATIENCE + 45 < work.IDLE
+
+
 def test_after_a_reset_by_hand_our_build_did_not_do_what_it_promises():
     assert died.as_promised(found("hang", False, reset_by_hand_s=180.0))
     assert "after a reset by hand at 180.0 s" in died.words(found("hang", False, reset_by_hand_s=180.0))
@@ -91,6 +97,10 @@ def test_a_hang_is_not_begun_on_a_server_that_would_not_see_it(watched):
     # Neither this Linux nor the one after it may end on an NMI that nobody knows: Ubuntu does not either.
     assert "hang.ko" not in sent[0] and "unknown_nmi_panic=0 > /etc/sysctl.d" in sent[1]
     assert "echo 1 > nmi_watchdog" in sent[2]
+    # Unless the round is about such an NMI.
+    sent.clear()
+    died.ready_to_hang(lambda kind, command, timeout: sent.append(command) or "1", stray_nmi=True)
+    assert "unknown_nmi_panic=1 > /etc/sysctl.d" in sent[1]
 
 
 def machine(i, **new):
