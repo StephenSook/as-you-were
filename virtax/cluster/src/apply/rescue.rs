@@ -47,6 +47,19 @@ fn recovery(machine: &proto::Placed) -> Result<&proto::Recovery, Refusal> {
         .ok_or_else(|| refused(&machine.id, "recovery=strict is required"))
 }
 
+/// Whether another Linux of the same server has claimed a machine of this one.
+/// It has ended then, and a word of it that comes late says nothing any more.
+fn followed(state: &State, node: &str, linux: u64) -> bool {
+    let after =
+        |c: &proto::ReserveRescue| c.to == node && c.previous_boot == linux && c.boot != linux;
+    state.derived().strict_machines != 0
+        && state
+            .table::<Machines>()
+            .in_order()
+            .filter_map(|m| m.recovery.as_ref()?.reservation.as_ref())
+            .any(after)
+}
+
 /// A program that has ended does not take the place of the one after it.
 pub(super) fn runs_on(state: &mut State, said: proto::RunsOn) -> Applied {
     worker_at(state, &said.node)?;
@@ -54,7 +67,9 @@ pub(super) fn runs_on(state: &mut State, said: proto::RunsOn) -> Applied {
         return Err(malformed("the program and the Linux under it"));
     }
     let known = state.table::<Linuxes>().get(&said.node);
-    if known.is_none_or(|known| known.incarnation < said.incarnation) {
+    if known.is_none_or(|known| known.incarnation < said.incarnation)
+        && !followed(state, &said.node, said.linux)
+    {
         let Ok(_) = state.put::<Linuxes>(said);
     }
     super::noted()
@@ -72,13 +87,6 @@ fn destination_boot(state: &State, claim: &proto::ReserveRescue) -> Result<(), R
     Ok(())
 }
 
-/// Whether the last word of its server says nothing about the Linux that
-/// claimed: it is the word from before the claim, or a late one of the Linux
-/// that had the machine, which this one followed on the same server.
-fn silent(r: &proto::Recovery, c: &proto::ReserveRescue, now: u64) -> bool {
-    now == r.said || now == c.previous_boot
-}
-
 /// A claim ends when its server says another Linux than the one that claimed.
 /// One that has said nothing since the claim may go on, as at the claim.
 fn still_claimed(
@@ -87,7 +95,7 @@ fn still_claimed(
     grant: &proto::ReserveRescue,
 ) -> Result<(), Refusal> {
     let now = state.table::<Linuxes>().now(&grant.to).unwrap_or(0);
-    if now != grant.boot && !silent(r, grant, now) {
+    if now != grant.boot && now != r.said {
         return Err(refused(
             &grant.machine,
             "the destination has started another Linux since the claim",
@@ -153,9 +161,10 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
 /// its server says another one.
 fn lives(state: &State, r: &proto::Recovery, node: &str, boot: u64) -> bool {
     let now = state.table::<Linuxes>().now(node).unwrap_or(0);
-    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot && silent(r, c, now);
+    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot;
+    let silent = now == r.said && r.reservation.as_ref().is_some_and(claims);
     worker_at(state, node).is_ok_and(|w| w.health() == proto::Health::Alive)
-        && (now == boot || r.reservation.as_ref().is_some_and(claims))
+        && (now == boot || silent)
 }
 
 /// A stop ends a rescue that did not come to its end. The machine is stopped
@@ -479,12 +488,12 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
 }
 
 /// A person asked for a stop, and the Linux that had the machine has ended: its
-/// server says one that is not the owner, and not one from before a claim.
+/// server says one that is not the owner, and not the one from before a claim.
 /// Then the program there now says that the machine is stopped and that its
 /// disks are let go. No run is left that could say it.
 fn stopped_after(m: &proto::Placed, r: &proto::Recovery, linux: u64, v: &proto::Reported) -> bool {
     m.wanted() == Phase::Stopped
-        && !r.reservation.as_ref().is_some_and(|c| silent(r, c, linux))
+        && linux != r.said
         && match &v.reported {
             Some(Reported::Transition(t)) => t.to() == Phase::Stopped,
             Some(Reported::Dropped(_)) => true,
@@ -579,7 +588,8 @@ fn check_holder(
 }
 
 /// While a hibernation is asked for, a hidden point becomes the state that the
-/// machine starts from (`Taken` in `super::reported`). So only the owner says it.
+/// machine starts from (`Taken` in `super::reported`), and what is said again of
+/// that point replaces it. So only the owner says it.
 fn check_point(
     state: &State,
     v: &proto::TakenHere,
@@ -589,7 +599,9 @@ fn check_point(
         Some((machine, _)) if v.machine.is_empty() => machine,
         _ => &v.machine,
     };
-    let starts = |m: &&proto::Placed| m.wanted() == Phase::Hibernated && m.from.is_none();
+    let starts = |m: &&proto::Placed| {
+        m.wanted() == Phase::Hibernated && m.from.as_ref().is_none_or(|from| *from == v.point)
+    };
     match machine_of(state, of).filter(starts) {
         Some(m) if state.table::<Points>().get(&v.point).is_none() => {
             check_owner(state, m, Some(report))
