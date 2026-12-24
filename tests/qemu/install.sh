@@ -224,6 +224,8 @@ out=$(install "--region 1 --keep 2"); rc=$?
 check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
 check 'and nothing is changed' "$two" "$(state)"
 
+check 'the kernel keeps no memory for a change of kernels' 'CmaFree: 0 kB' "$(on 'grep ^CmaFree /proc/meminfo' | xargs)"
+
 echo '== more machines than the second Linux has memory for'
 in_menu() { on "sudo grep -c 'set raise=.* crashkernel=$1M ' /boot/grub/grub.cfg"; }
 check 'these machines are few enough' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
@@ -433,7 +435,7 @@ first() { # the first start with kept memory, from the Linux that runs
 from=$(bash "$server" console "$n" --size)
 on "sudo sed -i 's#\$# init=/bin/false#' /usr/lib/raise/line"
 first
-check 'planted: a line with which Linux ends in a panic, and Linux has begun with it' 1 "$(begun 'panic=10 init=/bin/false')"
+check 'planted: a line with which Linux ends in a panic, and Linux has begun with it' 1 "$(begun 'kho=off init=/bin/false')"
 as_before 'the server came back by itself, with the line from before'
 out=$(install "$sizes"); rc=$?
 check 'a further installation says so, and the next start is a try again' '0 1 start' "$rc $(grep -c 'did not come up' <<< "$out") $(tried)"

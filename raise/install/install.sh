@@ -89,8 +89,10 @@ else
   SECOND_MIB=$second
 fi
 # A crashkernel= with an address of its own failed in some starts, because the kernel had put itself there. And a start
-# that ends in a panic has to go on to the next one, not stand still.
-line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M panic=10"
+# that ends in a panic has to go on to the next one, not stand still. For an orderly change of kernels this one would set
+# aside twice what is reserved at the start, and the place of the second Linux counts there: then its own programs ran out
+# of memory. That is kho.
+line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M panic=10 kho=off"
 [ "$keeps" != machines ] || line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT $line"
 
 mkdir -p "$state" "$lib/units"
@@ -200,8 +202,8 @@ if ! bash "$lib/came-up.sh" check > /dev/null; then
   [ -n "$console" ] || echo 'If that start does not come up, press reset once: the start after it is as before the installation.'
 elif mountpoint -q /keep; then
   echo 'The kept areas are in force and /keep is mounted.'
-  if ! grep -qwF "crashkernel=${SECOND_MIB}M" /proc/cmdline; then
-    echo "Restart this server now: from then on $SECOND_MIB MiB are set aside for the second Linux, and this server is not protected before that."
+  if ! grep -qF -- "$line" /proc/cmdline; then
+    echo "Restart this server now: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."
     exit 0
   fi
   bash "$here/kept.sh" check
