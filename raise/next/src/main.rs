@@ -51,8 +51,9 @@ const CONNECTIONS: &str = "connections";
 /// How long one step of a machine may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long the network's program may take, and how much longer for each tap. It took 0.6 s for two taps, and 2.5 s for
-/// eleven on a server that did much else.
-const NETWORK_PATIENCE: Duration = Duration::from_secs(5);
+/// eleven on a server that did much else. But it waits up to 10 s itself for a card that its driver finds late, and a
+/// network that comes late still has its connections, while one that was ended has none.
+const NETWORK_PATIENCE: Duration = Duration::from_secs(15);
 const TAP_PATIENCE: Duration = Duration::from_millis(200);
 /// How long this program waits for what only a kernel that is stuck does not do at once.
 const AT_ONCE: Duration = Duration::from_secs(1);
