@@ -1778,6 +1778,19 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         Some((self.routes_now()?, follows))
     }
 
+    /// This worker's view, and whether a machine may be put on the network by
+    /// it. That it followed the cluster holds for good, and a worker can be
+    /// held up later: its view stands still from then on, and a machine that is
+    /// here by it can be another worker's by now. A worker that takes no
+    /// machine back does as virtax does.
+    fn view_for_the_taps(&self) -> (known::View, bool) {
+        // Asked before the state is read: that is then no older than this says.
+        let held = self.raised.is_some() && self.parts.cluster.held().is_some();
+        let view = self.view();
+        let follows = view.followed.is_some() && !held;
+        (view, follows)
+    }
+
     /// Tells the speaker now, without waiting for the loop's next pass.
     fn tell_speaker_now(&self) {
         if let Some(routes) = self.routes_now() {
@@ -3932,8 +3945,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let Some(found) = self.found_running.take() else {
             return;
         };
-        let (view, node) = (self.shared.view(), self.shared.node());
-        let followed = view.followed.is_some();
+        let (view, followed) = self.shared.view_for_the_taps();
+        let node = self.shared.node();
         let says = |id: &MachineId, net: &crate::state::Net| {
             found::says(&view.state, followed, &node, id, net)
         };
@@ -4973,7 +4986,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
 
     fn route(&self) {
         // Asked before the routes are made: they are then no older than it says.
-        let followed = self.shared.view().followed.is_some();
+        let (_, followed) = self.shared.view_for_the_taps();
         let Some((routes, follows)) = self.shared.routes_and_follows() else {
             return;
         };
