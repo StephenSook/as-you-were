@@ -10,6 +10,7 @@
 #                                 its id. ASKER=<path> to the built asker (tests/strict/save-cost), default from
 #                                 CARGO_TARGET_DIR. PRICE_CPUS="<for the machines> <for the caller>", for example
 #                                 "0-4,6-10 5,11": every vmm is pinned to the first, the caller to the second.
+#                                 PRICE_MODES="pump listed;still 2000" for some of the strict machine's modes only.
 #                                 Raw lines into the new folder <out>.
 #   price.sh lab <n> <folder> <out>  the same on server n of tests/qemu/server.sh, made fresh with the monitor (and
 #                                 the module, if a package of it lies there) from <folder>, and stopped after.

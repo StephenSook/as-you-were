@@ -221,6 +221,10 @@ def main(out, remote):
         print(f"     {what}:\n       {row.get('back')} of {row.get('sent')} echoes back in {row.get('took_s')} s; into the machine {row.get('into_ms_middle')} ms (worst 1 in 100: {row.get('into_ms_worst_1_in_100')}), out of it {row.get('out_ms_middle')} ms ({row.get('out_ms_worst_1_in_100')}); a line and its answer {row.get('line_ms_middle')} ms ({row.get('line_ms_worst_1_in_100')}); {row['answers'].get('answers_a_second')} answers a second with 16 questions on the way; KVM fixed {row['kvm'].get('faults_fixed')} faults", flush=True)
         return row
 
+    # PRICE_MODES names the modes of the strict machine to run, with ; between them, when not all are wanted.
+    import os
+
+    only = [name.strip() for name in os.environ.get("PRICE_MODES", "").split(";") if name.strip()]
     rows = [way("plain", plain, "nothing", "the machine that is not strict")]
     for mode, what in (
         ("pump", "strict: an instant when output waits, and the gate opened 1,000 us after it; the list of written pages is not asked"),
@@ -229,7 +233,8 @@ def main(out, remote):
         ("still 2000", "strict: an instant every 2,000 us by a clock, the list asked"),
         ("still 20000", "strict: an instant every 20,000 us by a clock, the list asked"),
     ):
-        rows.append(way("strict", strict, mode, what))
+        if not only or mode in only:
+            rows.append(way("strict", strict, mode, what))
     rows.append(way("plain", plain, "nothing", "the machine that is not strict, once more at the end"))
 
     # One packet that comes in while the strict machine stands.
