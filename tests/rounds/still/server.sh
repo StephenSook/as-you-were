@@ -193,7 +193,7 @@ PY
     python3 -I plant/grown.py after grown.json
     echo "processors $(nproc), the next place:$(grep 'Crash kernel' /proc/iomem | xargs echo)"
     ;;
-  broken) # broken program <step> | broken kernel <function>:<which call of it> | broken after -
+  broken) # broken program <step> | broken kernel <function>:<which call of it> | broken skipped <the same> | broken after -
     # `raise grow` with a crash in the middle, or after all of it
     again
     # Nothing of the dead Linux is looked at in these: their maps are of another start.
@@ -213,10 +213,14 @@ PY
         insmod plant/halt.ko at="${3%:*}" times="${3#*:}"
         ./raise grow --image second.img || code=$?
         ;;
+      skipped)
+        insmod plant/halt.ko at="${3%:*}" times="${3#*:}" skip=1
+        ./raise grow --image second.img || code=$?
+        ;;
       after) ./raise grow --image second.img || code=$? ;;
     esac
     # A place that was never met ends in a crash too, which does not count as the planted one.
-    if [ "$2" = after ]; then echo 'planted by a test: after all of it'; else echo "still: $3 was never met"; fi > /dev/kmsg
+    if [[ $2 = after || $2 = skipped ]]; then echo 'planted by a test: after all of it'; else echo "still: $3 was never met"; fi > /dev/kmsg
     echo "still: raise grow ended with $code" > /dev/kmsg
     # ignored: its reasons, when it does not call itself protected now, are what is wanted.
     ./raise loaded || true

@@ -25,6 +25,8 @@ def wrong(step, ends, found, folder):
         return "it said that it was protected, and it was not"
     if after != ends:
         return "it ended in another way"
+    if step != "end" and said == "yes":
+        return "it said that it was protected before all was done"
     if step == "end" and said != "yes":
         return "it did not say that it was protected, and all was done"
     wakes = [json.loads(line) for line in (folder / f"{step}.wake.jsonl").read_text().splitlines()]

@@ -43,6 +43,8 @@ def test_a_server_that_always_says_that_it_is_not_protected(tmp_path):
     ("list", 0, 0, "not one planted crash"),
     ("list", 1, "", "nobody knows what it said before"),
     ("list", 1, "yes", "it said that it was protected, and it was not"),
+    ("loaded", 1, "yes", "it said that it was protected before all was done"),
+    ("unlisted", 1, "yes", "it said that it was protected before all was done"),
     ("loaded", 2, "restarted", "it ended in another way"),
     ("list", 2, "back", "it ended in another way"),
     ("loaded", 3, [], "0 records of the Linux that woke"),
