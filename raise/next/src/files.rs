@@ -107,6 +107,46 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs root, for a file system of its own"]
+    fn a_full_disk_has_room_for_every_machine_when_the_spare_file_is_deleted() {
+        let base = std::env::temp_dir().join(format!("raise-next-full-{}", std::process::id()));
+        let (image, disk) = (base.join("image"), base.join("keep"));
+        fs::create_dir_all(&disk).expect("a folder");
+        File::create(&image).and_then(|file| file.set_len(64 << 20)).expect("a file");
+        let run = |program: &str, words: &[&std::ffi::OsStr]| {
+            let done = std::process::Command::new(program).args(words).status();
+            assert!(done.is_ok_and(|status| status.success()), "{program}");
+        };
+        // With the words of raise/install/keep.sh.
+        let words = "-q -F -t ext4 -b 4096 -m 0".split(' ').map(std::ffi::OsStr::new);
+        run("mke2fs", &words.chain([image.as_os_str()]).collect::<Vec<_>>());
+        run("mount", &["-o".as_ref(), "loop,sync".as_ref(), image.as_os_str(), disk.as_os_str()]);
+
+        let spare = disk.join("raise/spare");
+        raise_first::spare::keep(&spare).expect("a spare file");
+        let mut full = File::create(disk.join("full")).expect("a file");
+        // The last blocks are taken one by one.
+        for piece in [1 << 20, 4096] {
+            while full.write_all(&vec![1; piece]).is_ok() {}
+        }
+        let files = Files { folder: disk.join("worker"), from: "a".into(), boot: "b".into() };
+        let write = |machine: &&str| files.write(machine, None, Some(Path::new("/run/one.sock")));
+        let machines = ["one", "two", "three"];
+        let first = machines.iter().try_for_each(write);
+        assert!(first.as_ref().is_err_and(|why| why.contains("No space left on device")), "{first:?}");
+
+        assert_eq!(raise_first::spare::give_back(&spare), Ok(true));
+        assert_eq!(machines.iter().try_for_each(write), Ok(()));
+        for machine in machines {
+            let text = fs::read_to_string(disk.join("worker").join(format!("{machine}.json"))).expect("its file");
+            assert_eq!(serde_json::from_str::<serde_json::Value>(&text).expect("whole")["machine"], machine);
+        }
+        drop(full);
+        run("umount", &[disk.as_os_str()]);
+        fs::remove_dir_all(base).expect("removed");
+    }
+
+    #[test]
     fn a_folder_that_takes_nothing_is_named() {
         let files = Files { folder: "/proc/none".into(), from: "a".into(), boot: "b".into() };
         assert!(files.write("one", None, None).is_err_and(|why| why.starts_with("/proc/none/one.json: ")));

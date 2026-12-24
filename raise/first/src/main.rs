@@ -18,8 +18,8 @@ use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
 use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, host, last, limits, monitors, named, needed, order, processor, still, watchdogs,
-    went,
+    consoles, counted, devices, disks, host, last, limits, monitors, named, needed, order, processor, spare, still,
+    watchdogs, went,
 };
 use serde::Serialize;
 
@@ -107,6 +107,14 @@ fn main() {
     let begun = begin(&mut wake, machines);
     let wound = take_watchdogs();
     let kept = keep_disk();
+    if kept.is_ok() {
+        // Before anything is written there: on a full disk the first file would end every machine.
+        match spare::give_back(Path::new(spare::FILE)) {
+            Ok(true) => say(&format!("{} MiB of the kept disk are free for what is written now", spare::BYTES >> 20)),
+            Ok(false) => say(&format!("{} was not there, so what is written now has only what is left", spare::FILE)),
+            Err(error) => say(&error),
+        }
+    }
     let same = if machines { same_processor(&mut wake) } else { Ok(()) };
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
     let leave = if machines && kept.is_ok() && !wake.boot.is_empty() {

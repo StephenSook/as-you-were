@@ -1,0 +1,51 @@
+elsewhere-ours-00354d0e3: 4 rounds in which a machine was given to another server
+
+cut-1 began at 2026-12-24 08:35:03 UTC, tests of commit af5a68e9c
+It broke off: the machine did not answer after a start from its disk. It is in no number below
+
+alive-1 began at 2026-12-24 08:51:43 UTC, tests of commit 93add78e3
+It ended with 2. The judge was changed since, and says now:
+FAIL alive-1: not_from_its_disk two_run
+  two_run: 30 s after its worker had its network again the target still has the machine, seen 98 times of 98, and its processors used 0.41 s in that time
+  not_from_its_disk: stopped and started again on the first server it did not answer within 120 s, and virtax has it stopped. The last that the worker there says of its disk: [  175.239244] virtax-worker[843]: 2026-12-24T08:54:48.261602Z ERROR virtax_worker::work: the storage server refused it while waiting for its disks to be ready: disk layer lyr_c2d788c8a8cf5131fb98 in the pool is not readable: two segments are its Map segment 0 id=mch_630ee18daa1ec09aead0
+  the machine was last seen on the target 98.1 s after the loss of its network
+  the target's worker leaves it running: [   48.417986] virtax-worker[846]: 2026-12-24T08:52:43.422590Z  WARN virtax_worker::work: the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here id=mch_630ee18daa1ec09aead0 on=Some(NodeName("worker-2"))
+  virtax gave it to the first server between 0.0 and 5.2 s. So there were two for at least 92.9 s, until the target was looked at last
+  the first server went on with a start of it from its disk
+  answers that came from the target's machine after it was given away: 0
+  the sums of 469 of the 470 lines were heard outside as well
+  of 33 lines confirmed between the order to move and the loss of its network 3 are on the disk; which of them virtax keeps is its own rule for `--silent`
+  485 lines that the target's machine wrote after the loss of its network were found on that server's own drive, and 0 of them are on the machine's disk
+  load of the computer: 1 before, 0 after
+
+cut-2 began at 2026-12-24 08:57:31 UTC, tests of commit 93add78e3
+It ended with 2. The judge was changed since, and says now:
+FAIL cut-2: no_reason_told not_from_its_disk two_run
+  two_run: 30 s after its worker ran again the target still has the machine, seen 98 times of 98, and its processors used 0.59 s in that time
+  no_reason_told: the target's worker does not write why the machine ended
+  not_from_its_disk: stopped and started again on the first server it did not answer within 120 s, and virtax has it stopped. The last that the worker there says of its disk: [  192.786676] virtax-worker[849]: 2026-12-24T09:00:52.805570Z ERROR virtax_worker::work: the storage server refused it while waiting for its disks to be ready: disk layer lyr_cefadbc3f2164fb8e7a7 in the pool is not readable: two segments are its Log segment 1 id=mch_1c094504b173659c1520
+  the target: 1258 ms machine mch_1c094504b173659c1520 goes on
+  the machine was last seen on the target 115.7 s after the crash
+  the target's worker leaves it running: [   38.299743] virtax-worker[1616]: 2026-12-24T08:58:47.422755Z  WARN virtax_worker::work: the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here id=mch_1c094504b173659c1520 on=Some(NodeName("worker-2"))
+  virtax gave it to the first server between 0.2 and 5.4 s. So there were two for at least 110.3 s, until the target was looked at last
+  the first server went on with a start of it from its disk
+  answers that came from the target's machine after it was given away: 0
+  the sums of 555 of the 556 lines were heard outside as well
+  of 33 lines confirmed between the order to move and the crash 3 are on the disk; which of them virtax keeps is its own rule for `--silent`
+  394 lines that the target's machine wrote after the crash were found on that server's own drive, and 0 of them are on the machine's disk
+  load of the computer: 1 before, 0 after
+
+straight-1 began at 2026-12-24 09:02:56 UTC, tests of commit 93add78e3
+INCOMPLETE straight-1: virtax did not give the machine back to the first server: {"failure":"conflict","machine":"mch_529edbbbcc41035c957b","on":"worker-3","reason":"the worker the machine moved to runs it"}
+
+FACT {"id": "elsewhere-ours-00354d0e3-alive-refused", "value": 0, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-alive"}
+FACT {"id": "elsewhere-ours-00354d0e3-alive-passed", "value": 0, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-alive"}
+FACT {"id": "elsewhere-ours-00354d0e3-alive-stayed", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-alive"}
+FACT {"id": "elsewhere-ours-00354d0e3-alive-no-start", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-alive"}
+FACT {"id": "elsewhere-ours-00354d0e3-alive-two-s", "value": 92.9, "unit": "seconds", "n": 1, "worst": 92.9, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-alive"}
+FACT {"id": "elsewhere-ours-00354d0e3-cut-refused", "value": 0, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-cut"}
+FACT {"id": "elsewhere-ours-00354d0e3-cut-passed", "value": 0, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-cut"}
+FACT {"id": "elsewhere-ours-00354d0e3-cut-stayed", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-cut"}
+FACT {"id": "elsewhere-ours-00354d0e3-cut-no-start", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-cut"}
+FACT {"id": "elsewhere-ours-00354d0e3-cut-two-s", "value": 110.3, "unit": "seconds", "n": 1, "worst": 110.3, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-cut"}
+FACT {"id": "elsewhere-ours-00354d0e3-straight-refused", "value": 1, "unit": "rounds", "n": 1, "worst": null, "commit": "93add78e3", "run": "elsewhere-ours-00354d0e3-straight"}
