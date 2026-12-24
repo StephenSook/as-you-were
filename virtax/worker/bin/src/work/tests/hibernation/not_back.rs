@@ -243,14 +243,19 @@ fn stop_of(machine: &str, by: &str, (incarnation, sequence): (u64, u64)) -> clus
     }
 }
 
-/// Whether the cluster took a stop: its answer is then the machine, and a bare
-/// note where it passed over the report.
+/// Whether the cluster took a stop: its answer is then the machine. Where it
+/// passed over the report that is a bare note, and of a server that remembers
+/// its answers the word that the report is repeated.
 fn is_taken(outcome: &virtax_cluster::apply::Outcome) -> bool {
     match outcome {
         virtax_cluster::apply::Outcome::Done(answer) => {
             assert!(
-                ["virtax.cluster.Noted", "virtax.cluster.Placed"]
-                    .contains(&answer.type_name.as_str()),
+                [
+                    "virtax.cluster.Noted",
+                    "virtax.cluster.Placed",
+                    "virtax.cluster.Repeated"
+                ]
+                .contains(&answer.type_name.as_str()),
                 "{answer:?}"
             );
             answer.type_name == "virtax.cluster.Placed"
@@ -430,10 +435,17 @@ async fn given_up(staged: &Staged, machine: &str) {
         staged,
         machine,
         "it is stopped, with the reason",
-        |placed| placed.phase() == model::Phase::Stopped && placed.waiting.is_some(),
+        |placed| {
+            let said = placed.waiting.as_deref();
+            let stopped = placed.phase() == model::Phase::Stopped;
+            assert!(
+                !stopped || said.is_none_or(|said| said == SHOWN),
+                "{said:?}"
+            );
+            stopped && said.is_some()
+        },
     )
     .await;
-    assert_eq!(placed.waiting.as_deref(), Some(SHOWN));
     assert_eq!((placed.wanted(), placed.on), (model::Phase::Stopped, None));
     soon("nothing is kept of it", || {
         staged.kept(machine) == Kept::nothing()

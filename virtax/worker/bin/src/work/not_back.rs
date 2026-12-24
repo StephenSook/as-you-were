@@ -93,6 +93,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if let Err(why) = self.note(id, why, |noted| noted.stopped = true) {
                 tracing::error!(%id, "a person stopped it, and that is not written down: {why}");
             }
+            if let Some(silent) = self.silent() {
+                return Next::MayRun(format!("{stands}. {silent}"));
+            }
             return match Self::says_still(records, id, entry) {
                 Ok(()) => Next::Stops,
                 Err(why) => Next::MayRun(why),
@@ -110,10 +113,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if may_come {
             return Next::MayRun(stands);
         }
+        if let Some(silent) = self.silent() {
+            return Next::MayRun(format!("{stands}. {silent}"));
+        }
         if at_rest(machine) != (Phase::Running, Phase::Running)
             || machine.arriving.is_some()
             || !shares_no_memory(&lock(&self.shared.held), id)
-            || !self.unanswered.is_empty()
             || !as_agreed
             || !self.may_ask(id)
         {
@@ -136,6 +141,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return Next::MayRun(why);
         }
         tracing::warn!(%id, why, "a machine that did not come back is said to be stopped");
+        // In this order: what frees a machine that stands is not told of one
+        // that is stopped.
+        waiting::says(id, waiting::Source::Raised, stands.clone());
         self.shared.report(id, Phase::Stopped);
         self.raised.asked.insert(id.clone(), Instant::now());
         Next::Stands(stands)
@@ -169,6 +177,40 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             self.raised.asked.insert(id.clone(), Instant::now());
         }
         Next::Stands(lost)
+    }
+
+    /// What is told of a machine without a known vmm while one here does not say
+    /// which machine it has: it may be any of them.
+    fn silent(&self) -> Option<String> {
+        let sockets = self.unanswered.iter();
+        let sockets: Vec<String> = sockets.map(|at| at.display().to_string()).collect();
+        (!sockets.is_empty()).then(|| {
+            format!(
+                "A vmm here does not say which machine it has ({}), and it may be this one. Until it answers or has ended, no stop of this machine goes through and the cluster is not told that it is stopped",
+                sockets.join(", ")
+            )
+        })
+    }
+
+    /// Logs which vmms do not say which machine they have, and which machines
+    /// those may be, each time that changes.
+    pub(super) fn log_silent(&mut self) {
+        if self.unanswered == self.raised.silent {
+            return;
+        }
+        self.raised.silent.clone_from(&self.unanswered);
+        let known = |id: &MachineId| {
+            let slot = self.slots.get(id);
+            slot.is_some_and(|slot| slot.running.is_some())
+        };
+        let held = lock(&self.shared.held);
+        let machines: Vec<&MachineId> = held.0.keys().filter(|id| !known(id)).collect();
+        match self.unanswered.is_empty() {
+            true => tracing::info!("every vmm here says which machine it has"),
+            false => {
+                tracing::warn!(vmms = ?self.unanswered, ?machines, "vmms here do not say which machine they have: it may be any of these, and nothing is done for them until the vmms answer or have ended");
+            }
+        }
     }
 
     /// Whether what was last asked of the cluster for `id` had its time.

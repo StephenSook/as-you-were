@@ -262,6 +262,9 @@ pub(super) struct Raised {
     /// When something was last asked of the cluster for each that did not come
     /// back.
     pub(super) asked: BTreeMap<MachineId, Instant>,
+    /// The vmms that did not say which machine they have when that was last
+    /// logged.
+    pub(super) silent: BTreeSet<PathBuf>,
     /// Those that are this worker's again while its view does not follow the
     /// cluster yet, each with the file and the vmm it was judged by: their
     /// files stay until it does.
@@ -411,6 +414,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             self.found_running.get_or_insert_with(Vec::new);
             self.take_all_in(look_at).await;
         }
+        self.log_silent();
         // Asked before the state is read: that is then no older than this says.
         let follows = self.shared.parts.cluster.follows_now();
         let state = self.shared.parts.cluster.state();
@@ -612,9 +616,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // worker said to be stopped is on none.
             let runs = |slot: &super::Slot| slot.running.is_some();
             let on_none = |machine: &Machine| machine.on.is_none();
+            let said = self.noted(id).said;
+            if !follows && said {
+                // The cluster may have it stopped and the last word on it.
+                continue;
+            }
             if here(id).is_some()
                 || self.slots.get(id).is_some_and(runs)
-                || (state.machines.get(id).is_some_and(on_none) && self.noted(id).said)
+                || (state.machines.get(id).is_some_and(on_none) && said)
             {
                 waiting::says(id, waiting::Source::Raised, why.clone());
             }

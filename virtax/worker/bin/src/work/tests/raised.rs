@@ -681,6 +681,68 @@ async fn a_refusal_that_is_written_anew_before_the_stop_is_said_stands() {
     host.end();
 }
 
+/// While a vmm here does not say which machine it has, it may be this one: the
+/// cluster is not told that this one is stopped, a person's stop waits as well,
+/// and both say which vmm it is that does not answer.
+#[tokio::test]
+async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
+    for stopped in [false, true] {
+        let host = Host::new(&format!("behind-a-silent-one-{stopped}")).await;
+        let other = format!("silent-{stopped}");
+        let working = host.work(BEFORE);
+        host.create(&other, "10.64.0.4").await;
+        working.end().await;
+        let has = |vmm: &FakeVmm, id: &str| {
+            let held = vmm.0.lock().unwrap();
+            let holding = held.holding.as_ref();
+            holding.is_some_and(|(holding, _)| holding.id == id)
+        };
+        host.processes
+            .running
+            .lock()
+            .unwrap()
+            .retain(|socket, (stop, vmm)| {
+                let stays = has(vmm, &other);
+                if !stays {
+                    stop.cancel();
+                    let _ = std::fs::remove_file(socket);
+                }
+                stays
+            });
+        let socket = host.socket().display().to_string();
+        host.write(&host.refused("a page is missing"));
+        let failing = &host.processes.starts.holding_fails;
+        failing.store(usize::MAX, std::sync::atomic::Ordering::SeqCst);
+        let before = host.starts();
+        let working = host.work(NOW);
+        let words = ["a page is missing", "does not say which machine", &socket];
+        host.is_told(&words).await;
+        if stopped {
+            host.wants(Phase::Stopped).await;
+        }
+        working.passes(10, &host).await;
+        host.is_told(&words).await;
+        assert_eq!((host.phase(), host.starts()), (Phase::Running, before));
+        assert!(host.file().exists(), "{stopped}");
+        assert_eq!(host.let_go(), [""; 0], "{stopped}: its disks stay");
+        assert_eq!(
+            crate::work::runs::answer(&working.runs, &host.machine, None, true),
+            crate::work::runs::Answer::CannotTell,
+            "whether it runs here cannot be told"
+        );
+
+        failing.store(0, std::sync::atomic::Ordering::SeqCst);
+        soon("it is given up", || {
+            host.phase() == Phase::Stopped && !host.file().exists()
+        })
+        .await;
+        assert_eq!(host.starts(), before, "{stopped}");
+        assert_eq!(host.processes.count(), 1, "{stopped}: the other one runs");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// What the machine says of itself while it runs again without what it had.
 pub(super) fn again(host: &Host) -> String {
     crate::waiting::reason(&host.machine, Source::Again).unwrap_or_default()
