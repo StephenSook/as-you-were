@@ -140,9 +140,10 @@ static int __init plant_init(void)
 			return number;
 		pr_emerg("planted: processor %d gets deaf to the stop signal\n", deaf);
 		/*
-		 * Not while it prints. Whoever prints after it would wait for it, so the crash might never come, and
-		 * nothing of the crash would be on the console.
+		 * Not while it prints, which a thread of the console can do as well. Whoever prints after it would
+		 * wait for it, so the crash might never come, and nothing of the crash would be on the console.
 		 */
+		msleep(500);
 		console_lock();
 		/*
 		 * From here to the crash nobody else gets this processor: another program could want an

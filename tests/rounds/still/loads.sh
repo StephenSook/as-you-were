@@ -200,16 +200,23 @@ good
 watched=$(sysctl -n kernel.nmi_watchdog)
 sysctl -q kernel.nmi_watchdog=0
 check 'nothing sees that a processor hangs, and a note says so' 1 "$(./raise loaded | grep -c '^note: kernel.nmi_watchdog is off')"
-sysctl -q kernel.nmi_watchdog=1
-check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
-for word in panic_on_oops hardlockup_panic; do
+words=(panic_on_oops)
+# A processor can give its virtual machines no counters, and then there is no such watchdog. Without it the second switch
+# says nothing.
+if sysctl -q kernel.nmi_watchdog=1; then
+  words+=(hardlockup_panic)
+  check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
+else
+  echo 'NOT TRIED: the watchdog on, and hardlockup_panic: this server has no counters for it'
+fi
+for word in "${words[@]}"; do
   sysctl -q "kernel.$word=0"
   refused "$word is off" 1 "kernel.$word is off" ./raise loaded
   refuses 'and nothing is loaded then' "kernel.$word is off"
   sysctl -q "kernel.$word=1"
   good
 done
-sysctl -q "kernel.nmi_watchdog=$watched"
+[ "$(sysctl -n kernel.nmi_watchdog)" = "$watched" ] || sysctl -q "kernel.nmi_watchdog=$watched"
 check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$record" | xargs)"
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
