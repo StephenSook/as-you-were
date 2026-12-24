@@ -484,7 +484,9 @@ impl Lane {
     /// Told by the queue's thread at each look at the ring: `waiting` frames
     /// wait there now, behind those that were taken.
     pub fn seen(&self, waiting: u16) {
-        let end = self.taken_to() + u64::from(waiting);
+        // No place is beyond the last one: frames that would get one are never taken, and a state that
+        // said that they wait could not be gone on from.
+        let end = (self.taken_to() + u64::from(waiting)).min(PLACES - 1);
         self.waiting_to.store(end, Ordering::Release);
         self.looks.fetch_add(1, Ordering::AcqRel);
     }
@@ -2038,6 +2040,20 @@ mod tests {
             "it has its place, and no copy is left behind"
         );
         assert_eq!(leaves(&lane), [0u64; 0]);
+    }
+
+    #[test]
+    fn frames_that_would_get_a_place_beyond_the_last_are_not_said_to_wait() {
+        let gate = Gate::alive(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        lane.not_before(PLACES - 2);
+        // Two frames wait in the ring: the second would get the place after the last one.
+        lane.seen(2);
+        let state = gate.kept("eth0");
+        assert_eq!(state.queues[0].end, PLACES - 1);
+        // The state that says so can be gone on from.
+        let after = Gate::alive(1);
+        after.go_on_from("eth0", 1, state).expect("its own state");
     }
 
     #[test]
