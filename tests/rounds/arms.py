@@ -9,6 +9,8 @@ arms.py readme [--check]     all recorded ones in results/, written between the 
                              are the column with As You Were: those of the build that crashed last, and a line for each build
                              before it. Its row on writes needs a disk, and the rounds of plain.py have none: with virtax alone it
                              is counted from results/witness-checks, by the same two judges (results/facts.json).
+                             The row on psql, redis-cli and curl is from results/stock, when those crashes were made with the
+                             build of the column. Else there is a line on them below
                              With --check it only says whether that is what stands there
 arms.py check [<folder>...]  counts them again from their raw files, without a folder all that make the table
 """
@@ -66,7 +68,7 @@ def halves(rounds):
 
 
 def written(fact):
-    return f"{fact['value']:,} of {fact['n']:,}" + fact["unit"].removeprefix("writes")
+    return f"{fact['value']:,} of {fact['n']:,}" + (fact["unit"].removeprefix("writes") if fact["unit"].startswith("writes") else "")
 
 
 KINDS = {"qemu": "a virtual server", "metal": "a real server"}
@@ -121,6 +123,22 @@ def before(rig, x):
             f"crashes of {KINDS[rig]}; longest silence on the open connection, in seconds: {span(x['silent'], '') or 'no end counted'}{new}.")
 
 
+def sessions(root, release):
+    """After how many crashes the open sessions of psql, redis-cli and curl went on, with virtax alone and with a build of ours."""
+    said = [json.loads(line[5:]) for line in (root / "again.txt").read_text(encoding="utf-8").splitlines() if line.startswith("FACT ")]
+    facts = {x["id"]: x for x in said}
+    alone, ours = (facts.get(f"{root.name}-went-on-{kind}") for kind in ("plain", "ours"))
+    build = re.search(rf"\(vx {re.escape(release)}\+ayw\.([0-9a-f]+)\)$", ours["unit"]) if ours else None
+    if not alone or not build or not alone["unit"].endswith(f"(vx {release})"):
+        sys.exit(f"{root}/again.txt does not have crashes of virtax v{release} alone and of it with a build of ours: python3 tests/rounds/stock_judge.py {root}")
+    return {"alone": alone, "ours": ours, "build": build[1]}
+
+
+def of_sessions(x):
+    return (f"With our build {x['build']}, which is not the one in the table, the open sessions of psql, redis-cli and curl went on after {written(x['ours'])} "
+            f"crashes; with virtax alone, in turns with those, after {written(x['alone'])}. <!-- fact: {x['alone']['id']}, {x['ours']['id']} -->")
+
+
 def releases(rounds):
     """The rounds of each release of virtax by themselves, the newest first."""
     found = {}
@@ -139,23 +157,30 @@ def recorded(kind):
     return counted(sorted(x for name in kind for x in (ROOT / "results").glob(name)))
 
 
-def table(alone, ours, release, of="", judges=None, writes=None):
-    """Markdown that a terminal shows well, too. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged."""
+def table(alone, ours, release, of="", judges=None, writes=None, stock=None):
+    """Markdown that a terminal shows well, too. `writes`: what virtax alone kept of the writes on a disk, in crashes that were judged.
+    `stock`: the sessions of psql, redis-cli and curl, for the column with the same build on virtual servers."""
     names = [name for name, _ in ROWS] + ["Longest silence on the open connection, in seconds", "Seconds until it answers a new connection", "Rounds counted"]
     right = [("with As You Were", column(ours))] if ours or not judges else []
     for rig, (x, *_) in (judges or {}).items():
         right.append((f"with As You Were, build {x['build']}{', on a real server' if rig == 'metal' else ''}", of_judged(x)))
     lines = [["When the server's Linux crashes", f"with virtax v{release} alone{of}", *(title for title, _ in right)],
              *zip(names, column(alone, "not recorded yet"), *(cells for _, cells in right))]
-    facts = [x["id"] for x in (writes, *(x["disk"] for x, *_ in (judges or {}).values())) if x]
+    facts, named = [x["id"] for x in (writes, *(x["disk"] for x, *_ in (judges or {}).values())) if x], {}
     if judges:
         cells = [written(x["disk"]) if x["disk"] else "not read" for x, *_ in judges.values()]
         lines.insert(1 + len(ROWS), ["Writes confirmed before the crash and on the disk after it", written(writes) if writes else "not recorded yet",
                                      *["-"] * (len(right) - len(cells)), *cells])
+        named[1 + len(ROWS)] = facts
+    if stock:
+        lines.insert(len(lines) - 3, ["Crashes after which open sessions of psql, redis-cli and curl went on", written(stock["alone"]),
+                                      *["-"] * (len(right) - len(judges)), *(written(stock["ours"]) if rig == "qemu" else "-" for rig in judges)])
+        named[len(lines) - 4] = [stock["alone"]["id"], stock["ours"]["id"]]
     wide = [max(len(line[i]) for line in lines) for i in range(len(lines[0]))]
     text = ["| " + " | ".join(cell.ljust(w) for cell, w in zip(line, wide)) + " |" for line in lines]
-    if facts:
-        text[1 + len(ROWS)] = f"{text[1 + len(ROWS)][:-1]}<!-- fact: {', '.join(facts)} --> |"
+    for row, facts in named.items():
+        if facts:
+            text[row] = f"{text[row][:-1]}<!-- fact: {', '.join(facts)} --> |"
     return "\n".join([text[0], "|" + "|".join("-" * (w + 2) for w in wide) + "|", *text[1:]])
 
 
@@ -174,7 +199,10 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
     alone_on_disk = "control-plain-confirmed-before-on-disk"
     kept = json.loads((results / "facts.json").read_text(encoding="utf-8")).get(alone_on_disk) if judges else None
     writes = dict(kept, id=alone_on_disk) if kept and (kept["virtax"], kept["rig"]) == (release, "qemu") else None
-    said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges, writes=writes),
+    stock = sessions(results / "stock", release) if judges and (results / "stock").exists() else None
+    in_it = bool(stock) and "qemu" in judges and judges["qemu"][0]["build"] == stock["build"]
+    said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges, writes=writes, stock=stock if in_it else None),
+            *([of_sessions(stock)] if stock and not in_it else []),
             *(before(rig, x) for rig, (_, *older) in (judges or {}).items() for x in older), *(earlier(*x) for x in rounds.items())]
     wanted = "\n\n".join([top + MARKS[0], *said, MARKS[1] + after])
     if check and wanted != text:
@@ -187,7 +215,7 @@ def check(folders, results=ROOT / "results"):
     """Counts these rounds again. The crashes that two judges decide need more than Python alone, and where that is missing it says
     that they were not counted."""
     release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
-    folders = list(map(pathlib.Path, folders)) or sorted(x for kind in ("plain-*", "try-*", "ours-*", "vx") for x in results.glob(kind))
+    folders = list(map(pathlib.Path, folders)) or sorted(x for kind in ("plain-*", "try-*", "ours-*", "github-ours/job-?", "vx") for x in results.glob(kind))
     # One round of such a folder is asked about together with the others: they are counted as one.
     kept = {(x if (x / "again.txt").exists() else x.parent).resolve() for x in folders if (x / "again.txt").exists() or (x / "judged").is_dir()}
     rest = [x for x in folders if not {x.resolve(), x.resolve().parent} & kept]

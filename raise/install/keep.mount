@@ -1,15 +1,20 @@
 [Unit]
-Description=The kept disk
-# Not wanted by local-fs.target: a server whose kept disk is missing still has to start.
-Requires=raise-keep.service
+Description=What a crash of this server must not lose
+# raise-keep mounts the kept disk here itself, and then there is nothing left to do for this unit. When it refuses the
+# disk, or breaks, this mounts ordinary memory in its place: virtax runs as if we were not there, a crash takes what it
+# keeps, and each machine says that it is not protected.
+Wants=raise-keep.service
 After=raise-keep.service
+# In a Linux that woke up after a crash the disk is mounted before systemd starts. Without it no part of virtax starts
+# there: machines may run already, and nothing would say so.
+AssertKernelCommandLine=!raise.boot
 # Nothing stops it when the server shuts down: the monitors of machines use it until systemd ends the last programs, and
 # after these it takes away all mounts. The usual order would unmount it before.
 DefaultDependencies=no
 Before=local-fs.target
 
 [Mount]
-What=/dev/disk/by-uuid/@KEEP_ID@
+What=ordinary-memory
 Where=/keep
-Type=ext4
-Options=dax=always,sync
+Type=tmpfs
+Options=size=@KEEP_SIZE@,mode=0700,nosuid,nodev,noexec

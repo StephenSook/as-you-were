@@ -67,6 +67,11 @@ $1,server,attach,check:0:2000:1" ;;
       if [[ $how == *-plain ]]; then plain=plain, how=${how%-plain}; fi
       echo "${plain}server,worker,attach,pace:${how#*-}
 ${plain}power,server,worker,attach,check:0:CONFIRMED:1" ;;
+    # The kept disk is refused at the next start, and that life has ordinary memory in its place, as
+    # its system says. Then a plain start with the kept disk again, as an older life left it.
+    refused-kept) echo "server,worker,attach,write:0:2000:1,panic
+unprotected,plain-start,server,worker,attach,check:0:2000:1,write:1000:21000:2,panic
+plain-start,server,worker,attach,check:0:1000:1,check:1000:21000:2" ;;
     # Many requests at once on two rings; the crash comes in the middle of them, twice.
     storm) echo "server,worker,attach,storm:$((2000 + RANDOM % 2000))
 server,attach-again,settle,storm:$((1000 + RANDOM % 2000))
@@ -248,7 +253,10 @@ case $ROUND_LIFE in
   *) mount -t ext4 -o commit=3600 /dev/vda /data ;;
 esac
 while read -r module; do insmod "/modules/$module"; done < /modules/order
-mount -t ext4 -o dax=always,sync /dev/pmem0 /keep
+case $ROUND_LIFE in
+  unprotected,*) mount -t tmpfs -o size=256M tmpfs /keep; export ROUND_UNPROTECTED=1 ROUND_LIFE=${ROUND_LIFE#unprotected,} ;;
+  *) mount -t ext4 -o dax=always,sync /dev/pmem0 /keep ;;
+esac
 mkdir -p -m 700 /keep/storage
 export ROUND_ROOT=/data VIRTAX_KEEP_STORAGE=/keep/storage ROUND_MEMORY=/keep/memory
 case $ROUND_LIFE in
@@ -269,20 +277,21 @@ life() {
     -append "console=ttyS0 quiet panic=1 nousershstk disk_round_guest memmap=256M!1G ROUND_LIFE=$2" \
     -drive "file=$1/data.raw,format=raw,if=virtio,cache=writeback" -pidfile "$1/pid"
 }
-# As life, and SECONDS after its first write it is gone as if its plug was pulled: what its Linux
-# had not given to the drive yet is lost, and what was in its memory.
+# As life, and SECONDS after its first write its QEMU is killed, a power cut by the hypervisor:
+# what its Linux had not given to the drive yet is lost, and what was in its memory.
 cut_life() {
   life "$1" "$2" &
-  local ended=$! began=''
+  local ended=$! began='' pid='' cut=''
   for _ in {1..600}; do
     if grep -aq '^PACED' "$1/1"; then began=yes; break; fi
     sleep 0.1
   done
   if [[ -n $began ]]; then sleep "$3"; fi
-  kill -KILL "$(cat "$1/pid")"
+  pid=$(cat "$1/pid") || true # ignored: a server that ended by itself has none, and was not cut
+  if [[ -n $pid ]] && kill -KILL "$pid"; then cut=yes; fi
   wait "$ended" || true # ignored: it was killed a line above
   # What it said last can be half a line.
-  if [[ -n $began ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
+  if [[ -n $began && -n $cut ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
   empty_memory "$1/memory"
 }
 empty_memory() {

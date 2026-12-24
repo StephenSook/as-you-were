@@ -21,10 +21,11 @@ CONTROLS = {
     "CONTROL-timer": "the timer of processor 1",
     "CONTROL-registers": "registers: ",
     "CONTROL-clock": "the machine's date is -",
+    "CONTROL-notes": " stands still",
 }
 TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
-PLANTED = "Kernel panic - not syncing: sysrq triggered crash"
+PLANTED = "Kernel panic - not syncing: "
 LISTS = ("work", "tick", "late", "struck", "ran")
 
 
@@ -38,14 +39,15 @@ def values(line):
     return said
 
 
-def without_the_planted_panic(console):
+def without_the_planted_panic(console, kind):
     """The lines of the console, but for what the dying Linux says of the panic that this test made: its clock goes on
     there, and the next Linux begins at zero."""
+    planted = "planted: " if "-at-" in kind else "NMI: Not continuing" if kind.endswith("-nmi") else "sysrq triggered crash"
     said, dying = [], None
     for line in console.splitlines():
         stamp = re.match(r"\[ *(\d+\.\d+)\]", line)
         at = float(stamp[1]) if stamp else None
-        if dying is None and PLANTED in line and at is not None:
+        if dying is None and PLANTED + planted in line and at is not None:
             dying = at
         elif dying is not None and at is not None and at < dying:
             dying = float("-inf")
@@ -59,6 +61,8 @@ class Round:
         self.folder = pathlib.Path(folder)
         self.wrong, self.missing, self.facts = [], [], {}
         self.about = json.loads((self.folder / "round.json").read_text())
+        # Where a processor of the machine stood still at the crash (cpu/places).
+        self.at = self.about["kind"].partition("-at-")[2]
 
     def text(self, name):
         path = self.folder / name
@@ -99,12 +103,20 @@ class Round:
             self.wrong.append("the machine was not started again")
         elif not re.search(r"^round: +\d+ ms still runs$", console, re.M):
             self.wrong.append("the machine did not run to the end of the round")
+        if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
+            self.missing.append("nothing was planted")
+        if self.at and not re.search(rf"{PLANTED}planted: .* has a machine's at \"{self.at}\",", console):
+            self.missing.append(f"no processor stood at {self.at!r}")
+        # For so long nothing of the machine ran, by the time that both Linuxes count.
+        stopped = re.findall(r"^raise-first: all \d+ processors of the dead Linux stopped, (\d+) ms ago", console, re.M)
+        if went and not stopped:
+            self.missing.append("the second Linux does not say when the dead one stopped")
         if self.missing or not stop:
             return self.verdict()
-        self.after(json.loads(stop[1]), console, far)
+        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
         return self.verdict()
 
-    def after(self, stop, console, far):
+    def after(self, stop, console, far, stood):
         # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
         # inside KVM_RUN.
         exits = re.search(r"^round: exits (.*)$", console, re.M)
@@ -112,6 +124,8 @@ class Round:
             exits = json.loads(exits[1])
             self.facts |= {"exits": [exit[0] for exit in exits], "open": sum(exit[1] for exit in exits),
                            "inside": sum(exit[2] for exit in exits)}
+        if self.at:
+            self.facts["at"] = self.at
         lines = []
         for line in far.splitlines():
             came, _, rest = line.partition(" ")
@@ -123,6 +137,9 @@ class Round:
             self.wrong.append("the connection's numbers are not one after the other")
         if {line["me"] for line in lines} != {stop["me"]}:
             self.wrong.append("another machine answers")
+        again = self.started_again(console)
+        if again is not None:
+            self.wrong.append(f"the machine started again after the comeback: {again or 'and does not say why'}")
         # The line that was being made at the stop has the next number; it may have been made before.
         before = [line for line in lines if line["n"] <= stop["sent"]]
         after = [line for line in lines if line["n"] > stop["sent"] + 1]
@@ -135,12 +152,15 @@ class Round:
         seconds = (last["came"] - first["came"]) / 1e9
         self.facts |= {"held_registers": stop["holds"], "after_s": round(seconds, 1), "lines_after": len(after),
                        "pause_ms": round((first["came"] - before[-1]["came"]) / 1e6) if before else None}
-        if seconds < 5:
+        if seconds < 5 and again is None:
             self.missing.append(f"only {seconds:.1f} s were seen after the crash")
 
         def goes_on(what, at_stop, values, first=0):
             """It must be past where it stood, and never stand still again for as long as it is watched. `first` is how
-            much longer a standstill may take that began with the comeback."""
+            much longer a standstill may take that began with the comeback. A machine that started again has another
+            fault, and its old numbers say nothing."""
+            if again is not None:
+                return
             if values[-1][1] <= at_stop + 1:
                 self.wrong.append(f"{what} stands still: {at_stop} at the stop, {values[-1][1]} at the end")
                 return
@@ -179,30 +199,48 @@ class Round:
             self.wrong.append("the console says nothing that was made after the crash")
         for line in re.findall(r"^guest: [A-Z].*", console, re.M):
             self.wrong.append(line)
-        self.alarm(before, after)
+        waited = self.alarm(before, after)
         for name in ("bad_registers", "bad_rights", "bad_traps", "bad_blocks", "bad_words", "bad_alarms"):
             if last[name] or before[-1][name]:
                 self.wrong.append(f"{name.replace('bad_', '')}: {last[name]} wrong")
-        for line in without_the_planted_panic(console):
+        for line in without_the_planted_panic(console, self.about["kind"]):
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
-        self.clocks(before, after)
+        self.clocks(before, after, stood)
+        if not waited and not self.wrong:
+            self.missing.append("no alarm was waiting when the server crashed")
+
+    def started_again(self, console):
+        """Why the machine that had come back ended and started anew, "" where it does not say so, or None when it did
+        not: that looks like a machine that stands still, since its old numbers never change again."""
+        back = re.split(r"^round: +\d+ ms went on$", console, maxsplit=1, flags=re.M)[-1]
+        said, restart, _ = back.partition("the machine restarts itself")
+        if not restart:
+            return None
+        why = re.findall(r"Kernel panic - .*", said)
+        return why[-1].strip()[:200] if why else ""
 
     def alarm(self, before, after):
-        """An alarm is always due within 40 ms. The one that was due while the machine stood rings as soon as it goes
-        on, and once: the machine itself counts how often each rang (bad_alarms)."""
+        """The machine sets its alarms long before they are due, and says which one rang latest. That one waited while the
+        machine stood. It rings as soon as the machine goes on, and once: the machine itself counts how often each rang
+        (bad_alarms). Its program may have had no processor when it was due shortly before the crash. False when no alarm
+        was waiting."""
         if after[-1]["alarms"] <= before[-1]["alarms"] + 1:
             self.wrong.append("no alarm of the machine rang after the crash")
-        due, rang = after[-1]["due"], after[-1]["rang"]
+        due, rang, stood = after[-1]["due"], after[-1]["rang"], before[-1]["up"]
         self.facts["alarm_late_ms"] = round((rang - due) / 1e6)
-        if not before[-1]["up"] - 1_000_000 <= due <= after[0]["up"]:
-            self.wrong.append("the alarm that was due in the pause is not the one that rang latest")
+        if due > after[0]["up"] or rang < stood:
+            return False
+        if due < stood - 1.5e9:
+            self.wrong.append(f"an alarm that was due had not rung for {(stood - due) / 1e9:.1f} s before the crash")
         elif rang > after[0]["up"] + 50_000_000:
             self.wrong.append(f"the alarm that was due in the pause rang {(rang - after[0]['up']) / 1e6:.1f} ms after "
                               "the first line")
+        return True
 
-    def clocks(self, before, after):
-        """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash."""
+    def clocks(self, before, after, stood):
+        """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash. The machine
+        stood for so many ms of it."""
         for name, called in (("date", "date"), ("up", "uptime"), ("own", "own count of time")):
             way = [min(line["came"] - line[name] for line in lines) for lines in (before[-200:], after[:200])]
             self.facts[f"{name}_off_us"] = round((way[1] - way[0]) / 1000)
@@ -216,20 +254,24 @@ class Round:
         wanted = "kvm-clock" if self.about["kind"].endswith("-kvmclock") else "tsc"
         if clocks != {wanted}:
             self.wrong.append(f"the machine's clock was {' and '.join(sorted(clocks))} and not {wanted}")
-        # A program is charged for what it ran, never for the time in which nothing did. Where the machine's date is KVM's
-        # clock, its scheduler has the same one, and the pause is charged to who ran (docs/LIMITS.md): it is only said.
+        # A program is charged for what it ran, never for the time in which nothing did. That is over before the first line
+        # comes, and on a slow computer long before. Where the machine's date is KVM's clock, its scheduler has the same
+        # one, and the pause is charged to who ran (docs/LIMITS.md): it is only said.
         gap = (after[0]["up"] - before[-1]["up"]) / 1e6
-        self.facts["gap_ms"] = round(gap)
-        ways = {"all programs": lambda line: line["used"] / 1e3,
-                "all programs, as /proc says it": lambda line: line["stat"] * 10}
-        for at in range(self.about["processors"]):
-            ways[f"the program of processor {at}"] = lambda line, at=at: line["ran"][at] / 1e3
-        for name, way in ways.items():
+        ran = max(gap - stood, 0)
+        self.facts |= {"gap_ms": round(gap), "ran_in_it_ms": round(ran)}
+        count = self.about["processors"]
+        ways = {"all programs": (count, lambda line: line["used"] / 1e3),
+                "all programs, as /proc says it": (count, lambda line: line["stat"] * 10)}
+        for at in range(count):
+            ways[f"the program of processor {at}"] = 1, lambda line, at=at: line["ran"][at] / 1e3
+        for name, (on, way) in ways.items():
             charged = way(after[0]) - way(before[-1])
             share = (way(before[-1]) - way(before[0])) * 1e6 / (before[-1]["up"] - before[0]["up"])
             self.facts.setdefault("charged_ms", {})[name] = [round(charged), round(share, 2)]
-            if charged > share * 300 + 100 and wanted == "tsc":
-                self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash")
+            if charged > ran * on + 100 and wanted == "tsc":
+                self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash, of which the "
+                                  f"machine ran {ran:.0f} ms")
 
     def verdict(self):
         if self.missing:
@@ -243,7 +285,7 @@ def main():
         this = Round(folder)
         kind = this.about["kind"]
         verdict, reasons = this.judge()
-        control = CONTROLS.get(kind)
+        control = CONTROLS.get(kind.partition("-at-")[0])
         good = verdict == "RIGHT"
         if control:
             good = verdict == "WRONG" and any(control in reason for reason in reasons)

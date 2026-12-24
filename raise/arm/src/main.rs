@@ -23,7 +23,7 @@ use std::process::ExitCode;
 use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
 use raise_first::keeps::Keeps;
-use raise_first::{host, iommu, processor, watchdogs};
+use raise_first::{host, iommu, processor, spare, watchdogs};
 
 use crate::line::Told;
 use crate::release::Release;
@@ -35,8 +35,6 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
 /// as that part is right.
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
-/// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
-const TOLD: &str = "/run/raise/server.json";
 
 /// Why nothing is loaded in a Linux that woke up after a crash. It runs in the place that there is for a second one.
 const SECOND: &str =
@@ -47,11 +45,15 @@ const MEASURE_AGAIN: bool = cfg!(feature = "control-measure-again");
 const STOP_WATCHDOG: bool = cfg!(feature = "control-stop-watchdog");
 
 fn main() -> ExitCode {
-    // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
-    // SAFETY: nothing else runs in this program yet, and it sets no handler.
-    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    // These two change what is loaded, and come to their end also when nobody reads what they say.
+    let changes = matches!(words.first(), Some(&"arm" | &"disarm"));
+    if !changes {
+        // As every program that a person puts before `head`: Rust would call a reader who has gone a defect.
+        // SAFETY: nothing else runs in this program yet, and it sets no handler.
+        unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
+    }
     if words[..] == ["old"] {
         return old();
     }
@@ -79,7 +81,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if matches!(words.first(), Some(&"arm" | &"disarm")) {
+    if changes {
         // The file is about the load from before.
         judge();
     }
@@ -87,22 +89,28 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(reasons) => {
             for reason in reasons {
-                println!("NOT PROTECTED: {reason}");
+                say(&format!("NOT PROTECTED: {reason}"));
             }
             if words.first() == Some(&"arm") && fs::read_to_string(load::LOADED).is_ok_and(|text| text.trim() == "1") {
-                println!("note: the second Linux from before is still loaded, raise loaded says whether it fits");
+                say("note: the second Linux from before is still loaded, raise loaded says whether it fits");
             }
             ExitCode::FAILURE
         }
     }
 }
 
+/// A line for whoever reads. Nobody has to.
+fn say(line: &str) {
+    // ignored: what was done stays done, and the caller learns from the exit code how it went.
+    let _ = writeln!(std::io::stdout(), "{line}");
+}
+
 fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let one = |reason: String| vec![reason];
-    let release = read("/proc/sys/kernel/osrelease").map_err(one)?.trim().to_owned();
+    let release = load::release().map_err(one)?;
     let mut kernel = PathBuf::from(format!("/boot/vmlinuz-{release}"));
-    let mut image = PathBuf::from(format!("/usr/lib/raise/second-{release}.img"));
+    let mut image = load::image(&release);
     let mut rest = options.iter();
     while let Some(option) = rest.next() {
         let to = match *option {
@@ -122,9 +130,14 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     };
     let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
+    let running = line::on_known_buses(&running, &read("/proc/cpuinfo").map_err(one)?, Path::new("/sys/devices"));
     // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
     let kernel_bytes = fs::read(&kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
     same_build(&kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    // Whatever stays on the bus is a reason below.
+    for line in devices::unused(Path::new(devices::PCI), |switch, to| fs::write(switch, to)).map_err(one)? {
+        say(&line);
+    }
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
@@ -136,7 +149,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let rate = if MEASURE_AGAIN { None } else { processor::rate().ok() };
     let mut line = line::line(&running, &areas, &told, rate).map_err(one)?;
     if STOP_WATCHDOG {
-        println!("CONTROL BUILD: the kernel stops the watchdog when the second Linux restarts the server");
+        say("CONTROL BUILD: the kernel stops the watchdog when the second Linux restarts the server");
         line = line.replace(line::STRIKES, "");
     }
 
@@ -164,16 +177,22 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         reach: devices::reach(Path::new(devices::PCI)).map_err(one)?,
         watchdogs: dogs.lines().map(str::to_owned).collect(),
     };
+    // Without it some machines may still come back, and without a second Linux none, so this does not keep it from loading.
+    if server::is_kept()
+        && let Err(why) = spare::keep(Path::new(spare::FILE))
+    {
+        say(&format!("NOT PROTECTED: {why}"));
+    }
     let record = load::load(plan)?;
-    println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
-    println!("line: {}", record.line);
+    say(&format!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len()));
+    say(&format!("line: {}", record.line));
     if !machines {
-        println!("this server keeps connections, no machines");
+        say("this server keeps connections, no machines");
     }
     if MEASURE_AGAIN {
-        println!("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
+        say("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
     }
-    beside(&record).iter().for_each(|note| println!("note: {note}"));
+    beside(&record).iter().for_each(|note| say(&format!("note: {note}")));
     Ok(())
 }
 
@@ -219,6 +238,11 @@ fn beside(record: &load::Record) -> Vec<String> {
             .push(format!("{} is not there, so nothing says whether these programs were made together", release::LIST));
     }
     notes.extend(record.reach.iter().cloned());
+    for card in load::taken_away(&[&record.gone], Path::new(devices::PCI)) {
+        notes.push(format!(
+            "this card was taken away from this Linux: {card}. If it is still in the server and writes after a crash, no machine goes on: echo 1 > /sys/bus/pci/rescan"
+        ));
+    }
     notes.extend(server::notes());
     notes
 }
@@ -283,9 +307,9 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload_ours()?;
+    load::unload()?;
     if Path::new(server::WATCH).exists() {
-        println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
+        say("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }
     Ok(())
 }
@@ -300,11 +324,7 @@ fn comeback() -> bool {
 /// left in a file. Who reads that has to see how old it is: nobody may have looked since.
 fn judge() -> (Vec<String>, Option<load::Record>) {
     let (reasons, record) = reasons();
-    let told = load::boot().and_then(|boot| {
-        let text = serde_json::json!({ "boot": boot, "at_ms": gap::now(), "lacks": reasons }).to_string();
-        load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
-    });
-    if let Err(error) = told {
+    if let Err(error) = gap::tell(&reasons) {
         eprintln!("{error}");
     }
     (reasons, record)
@@ -337,6 +357,7 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network)));
             reasons.extend(server::too_many());
+            reasons.extend(server::no_room());
             // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
             if keeps == Keeps::Machines && !fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty()) {
                 reasons.extend(server::untold());
@@ -378,6 +399,7 @@ fn loaded() -> Result<(), Vec<String>> {
 /// Ends with 0 only when this server is protected.
 fn show(as_json: bool) -> ExitCode {
     let (reasons, record) = judge();
+    let known = reasons.clone();
     let status = status::status(reasons, record.as_ref().map_or_else(server::notes, beside), comeback());
     let shown = status.and_then(|status| {
         if as_json {
@@ -391,7 +413,13 @@ fn show(as_json: bool) -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(reason) => {
-            println!("NOT PROTECTED: {reason}");
+            // The rest of the answer is missing, and what is known already is not.
+            let why: Vec<String> = known.into_iter().chain([reason]).collect();
+            if as_json {
+                println!("{}", serde_json::json!({ "protected": false, "why": why }));
+            } else {
+                why.iter().for_each(|why| println!("NOT PROTECTED: {why}"));
+            }
             ExitCode::FAILURE
         }
     }

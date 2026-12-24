@@ -16,7 +16,14 @@ snapshot() {
 before=$(snapshot)
 echo "$before"
 "$cluster" up 3
-[ "$(snapshot)" = "$before" ]
+# A control node that starts has no architecture in the list until it says it again, a moment later (virtax/cluster/src/apply.rs).
+# So the two lists have 60 s to agree. A server that started anew, or another proof, never agrees again.
+end=$((SECONDS+60)) shown=
+until now=$(snapshot) && [ "$now" = "$before" ]; do
+  [ -n "$shown" ] || { echo 'not as before the second installation:'; diff <(echo "$before") <(echo "$now") || shown=1; }
+  if (( SECONDS >= end )); then echo 'and it stays so'; exit 1; fi
+  sleep 1
+done
 # shellcheck disable=SC2016 # the count comes from the helper
 "$server" ssh 63 'test "$(grep -c "already up to date" cluster/install.txt)" -eq 6'
 echo 'PASS same four processes, proof and nodes, six roles up to date'

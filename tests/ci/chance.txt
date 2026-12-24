@@ -7,3 +7,7 @@ virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_takes_
 virtax-worker	--bin virtax-worker	work::tests::last::a_move_called_off_after_a_last_with_no_pages_before_it_ends_its_window	user
 virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes	user
 virtax-install	-	endpoint_host_tests::as_root_a_link_whose_card_is_missing_holds_nothing_up_and_comes_up_when_it_appears	root
+# Red by its own clock, on unchanged virtax v0.1.19 as well: it begins to count how far the lost node is behind only once that
+# node is up again, and ends as soon as the leader says that it does not follow. When the leader said so before, it has counted
+# nothing. With 8 s of wait at that place 5 of 5 were red, with 4 s none of 5, without any 1 of 25.
+virtax-cluster	--test answering	a_follower_that_stops_answering_while_the_leader_waits_is_brought_up_to_date_once_back	user

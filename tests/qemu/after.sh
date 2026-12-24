@@ -12,7 +12,9 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# -ge 2 && $1 =~ ^[1-9]$ && $2 =~ ^[1-9][0-9]*$ && ${ON:-1} =~ ^[0-9]+$ ]] || { sed -n '6s/^# *//p' "$0" >&2; exit 2; }
 n=$1 minutes=$2 out=${3:-$(mktemp -d)} bad=0
 mkdir -p "$out"
-on() { bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
+# As long as the server is let run, and a quarter of an hour: longer than all that is asked here takes. Without it one call
+# that never comes back holds the test.
+on() { timeout $((minutes * 60 + 900)) bash "${SERVER:-$here/server.sh}" ssh "$n" "$@" < /dev/null; }
 boot() { on 'cat /proc/sys/kernel/random/boot_id'; }
 inside() { on "vx machine exec $machine -- cat /proc/sys/kernel/random/boot_id"; }
 check() { # check <what> <wanted> <got>
@@ -50,6 +52,8 @@ echo "and now $minutes minutes"
 on "sleep \$(($minutes * 60 - \$(cut -d. -f1 /proc/uptime)))"
 
 check 'the machine still is' "$start" "$(inside || true)" # ignored: no answer is a wrong one
+# This server has a SATA card. Whether one wakes its drives in turn shows on a real card alone, but not whether it may.
+check 'a SATA card looks at all its ports at once' 1 "$(on 'cat /sys/module/libahci/parameters/ignore_sss')"
 check 'no service failed' '' "$(on 'systemctl --failed --plain --no-legend' | cut -d' ' -f1 | xargs)"
 check 'and systemd has ended the start' running "$(on 'systemctl is-system-running' || true)" # ignored: another word is an answer
 rc=0
@@ -58,6 +62,7 @@ on 'journalctl -b -o cat -u raise-watch' > "$out/watch.txt"
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
 check 'raise status says that no other second Linux waits' '1 1' "$rc $(grep -c '^NOT PROTECTED: this Linux is the second one, awake since a crash' "$out/status.txt" || true)" # ignored: 0 is an answer
 check 'the minute timer wrote it down' yes "$([ ! -s "$out/watch.txt" ] || echo yes)"
+check 'it says that this Linux is a smaller one until the next start' 1 "$(grep -cE "^note: until the next start this server's own Linux has [1-9][0-9]* MiB of memory, " "$out/status.txt" || true)" # ignored: 0 is an answer
 if [ "${ON:-1}" = 0 ]; then
   check 'all processors run' "$of" "$(on nproc)"
 else

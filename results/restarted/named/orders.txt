@@ -1,0 +1,10 @@
+14:30:49 3 machines
+14:30:55 restart 1
+the machines fit in the kept region
+14:31:09 crash 1
+14:31:18 restart 2
+the machines fit in the kept region
+14:31:31 crash 2
+14:31:38 restart 3
+the machines fit in the kept region
+14:33:37 crash 3

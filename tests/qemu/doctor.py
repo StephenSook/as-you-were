@@ -132,6 +132,21 @@ def nested(report, places=None):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
 
 
+def kind(said=None):
+    """The processor of this computer, and whether the computer is a virtual one itself."""
+    # SEEN is where processor.sh looks too, when a test gives it another computer to look at.
+    said = pathlib.Path(os.environ.get("SEEN", "") + "/proc/cpuinfo").read_text() if said is None else said
+    name = re.search(r"(?m)^model name\s*: *(.*)$", said)
+    flags = re.search(r"(?m)^flags\s*: *(.*)$", said)
+    return name[1].strip() if name else "a processor without a name", bool(flags) and "hypervisor" in flags[1].split()
+
+
+def computer():
+    """One sentence for whoever reads why something did not end here."""
+    name, virtual = kind()
+    return f"This computer: {name}" + (", and it is a virtual one itself. A machine in a server in it is slow, see docs/LIMITS.md." if virtual else ".")
+
+
 def not_kept():
     """Why our build could not keep a machine on this computer, or nothing if it can. The test server has the processor that
     this one has, so the script that decides it for a server is asked here too."""

@@ -7,18 +7,21 @@ use raise_state::record::Record;
 use raise_state::room::Room;
 use raise_state::state;
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::process::Child;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_machine::proto::Phase as Now;
+use virtax_vmm::Busy;
 use virtax_vmm::holding_answer::Holding;
 use virtax_vmm::keep::{self, After, load, record};
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
-use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
+use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase, Protection, ProtectionRequest};
 use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::{HoldingRequest, RestoreRequest};
@@ -252,6 +255,11 @@ async fn bring(machine: String, way: Way) -> Result<(), String> {
 
 /// How long a monitor may take to say what it holds.
 const ANSWER: Duration = Duration::from_secs(2);
+/// How often all are asked once more at most, when a monitor did not say it, and how long after. `raise` waits 20 s for it all.
+const AGAIN: usize = 2;
+const LATER: Duration = Duration::from_secs(1);
+/// virtax's program that runs one machine.
+const MONITOR: &str = "virtax-vmm";
 
 /// The machines whose monitors in this folder have them running, or held by an order. One that listens and gives no
 /// answer counts too: nothing says that its machine stands still. A monitor whose machine does not run yet is asked
@@ -278,10 +286,7 @@ async fn runs(socket: &Path, long: Duration) -> bool {
         match tokio::time::timeout(ANSWER, monitor.holding(HoldingRequest::default())).await {
             Err(_) => return true,
             Ok(Ok(answer)) => {
-                if let Some(Holding::Busy(busy)) = answer.into_inner().holding
-                    && !busy.prepared
-                    && matches!(busy.phase(), Now::Running | Now::Paused)
-                {
+                if answer.into_inner().holding.is_some_and(|holding| at_work(holding).is_some()) {
                     return true;
                 }
             }
@@ -295,6 +300,161 @@ async fn runs(socket: &Path, long: Duration) -> bool {
             return false;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// The machine that a monitor holds, if it runs or is held by an order.
+fn at_work(holding: Holding) -> Option<Box<Busy>> {
+    match holding {
+        Holding::Busy(busy) if !busy.prepared && matches!(busy.phase(), Now::Running | Now::Paused) => Some(busy),
+        _ => None,
+    }
+}
+
+/// What the monitors of this server say of a crash.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Told {
+    /// The machines that run here and that a crash would end, and why.
+    pub without: BTreeMap<String, String>,
+    /// The processes of the monitors that did not say which machine they have, and why. Some have none: virtax's worker
+    /// starts them before it needs them.
+    pub silent: BTreeMap<u32, String>,
+}
+
+/// Every monitor that runs here is asked, whoever started it and wherever it listens. What it says goes by what it wrote
+/// itself, so it is looked up here whether that is still there.
+pub async fn unprotected(processes: &Path, kept: &Path) -> Result<Told, String> {
+    let mut told = ask(processes, kept).await?;
+    // One that starts or ends does not listen for a moment. What is silent at two looks one after the other stays so.
+    for _ in 0..AGAIN {
+        if told.silent.is_empty() {
+            break;
+        }
+        tokio::time::sleep(LATER).await;
+        let next = ask(processes, kept).await?;
+        let same = next.silent.keys().eq(told.silent.keys());
+        told = next;
+        if same {
+            break;
+        }
+    }
+    Ok(told)
+}
+
+async fn ask(processes: &Path, kept: &Path) -> Result<Told, String> {
+    let (mut told, mut asked) = (Told::default(), JoinSet::new());
+    for (process, socket) in running(processes)? {
+        let socket = match socket {
+            Ok(socket) => socket,
+            Err(why) => {
+                told.silent.insert(process, why);
+                continue;
+            }
+        };
+        let kept = kept.to_owned();
+        asked.spawn(async move {
+            let said = tokio::time::timeout(ANSWER, lacking(process, &socket, &kept)).await;
+            (process, said.unwrap_or_else(|_| Err(format!("it gives no answer in {} s", ANSWER.as_secs()))))
+        });
+    }
+    for (process, said) in asked.join_all().await {
+        match said {
+            Ok(machine) => told.without.extend(machine),
+            Err(why) => drop(told.silent.insert(process, why)),
+        }
+    }
+    Ok(told)
+}
+
+/// Who we are. On a server that is root, and virtax's worker and raise-next start each monitor as root too.
+fn me() -> u32 {
+    // SAFETY: it only says who we are.
+    unsafe { libc::geteuid() }
+}
+
+/// The monitors that run here, each with the socket at which it should listen, or with the reason why that is not known.
+/// Its file has to have the name: `sudo` runs as root for everybody while it asks for the password.
+fn running(processes: &Path) -> Result<BTreeMap<u32, Result<PathBuf, String>>, String> {
+    let failed = |error: std::io::Error| format!("{}: {error}", processes.display());
+    let mut running = BTreeMap::new();
+    for entry in fs::read_dir(processes).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        let Some(process) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
+        // One that has ended has none, and the kernel's own neither.
+        let exe = entry.path().join("exe");
+        let Ok(program) = fs::read_link(&exe) else { continue };
+        let program = program.to_string_lossy();
+        // After an update of virtax the file is another one, and the kernel says so behind the name.
+        let program = Path::new(program.trim_end_matches(" (deleted)"));
+        if program.file_name() != Some(OsStr::new(MONITOR)) {
+            continue;
+        }
+        match orders(&entry.path()) {
+            Ok(None) => {}
+            Ok(Some(socket)) => drop(running.insert(process, Ok(socket))),
+            // It ended while we looked.
+            Err(_) if fs::read_link(&exe).is_err() => {}
+            Err(why) => drop(running.insert(process, Err(why))),
+        }
+    }
+    Ok(running)
+}
+
+/// Where a monitor takes orders. Any user can run the installed one, with any words, and could make this server look worse
+/// with that: one that says that another user than ours runs it is left out.
+fn orders(monitor: &Path) -> Result<Option<PathBuf>, String> {
+    let look = |what| fs::read(monitor.join(what)).map_err(|error| format!("it cannot be looked at: {what}: {error}"));
+    let status = look("status")?;
+    // The name of the process stands there too, and its user can take any bytes for that.
+    let status = String::from_utf8_lossy(&status);
+    let me = me().to_string();
+    // The real one, the effective one, and two more.
+    let users = status.lines().find_map(|line| line.strip_prefix("Uid:")).unwrap_or_default();
+    if users.split_whitespace().any(|user| user != me) {
+        return Ok(None);
+    }
+    let words = look("cmdline")?;
+    let mut words = words.split(|byte| *byte == 0).skip_while(|word| *word != b"--orders").skip(1);
+    let socket = words.next().filter(|socket| !socket.is_empty()).ok_or("it does not say where it takes orders")?;
+    Ok(Some(OsStr::from_bytes(socket).into()))
+}
+
+/// The machine of the monitor that is this process, when a crash would end it, with the reason. Or why nobody can say it.
+async fn lacking(process: u32, socket: &Path, kept: &Path) -> Result<Option<(String, String)>, String> {
+    let nobody = |why: &dyn std::fmt::Display| format!("it cannot be asked at {}: {why}", socket.display());
+    let other = tokio::net::UnixStream::connect(socket).await.and_then(|stream| stream.peer_cred());
+    let other = other.map_err(|error| nobody(&error))?;
+    if other.pid().and_then(|other| u32::try_from(other).ok()) != Some(process) || other.uid() != me() {
+        return Err(nobody(&"another program listens there"));
+    }
+    let channel = || virtax_program::unix_channel(socket);
+    let holding = VmmClient::new(channel()).holding(HoldingRequest::default()).await;
+    let holding = holding.map_err(|status| format!("it does not say what it has: {}", status.message()))?;
+    let Some(busy) = holding.into_inner().holding.and_then(at_work) else { return Ok(None) };
+    let machine = busy.holding.unwrap_or_default().id;
+    if !is_id(&machine) {
+        return Err("what it calls its machine is no name of one".into());
+    }
+    let said = KeepingClient::new(channel()).protection(ProtectionRequest {}).await;
+    let said = said.map(tonic::Response::into_inner).map_err(|status| status.message().into());
+    let there = kept.join(&machine).join(ORDER).exists();
+    Ok(lacks(said, there).map(|why| (machine, why)))
+}
+
+/// Whether virtax gives a machine such a name. It becomes a part of a path.
+fn is_id(name: &str) -> bool {
+    name.len() <= 64
+        && name.strip_prefix("mch_").is_some_and(|rest| {
+            !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        })
+}
+
+/// `there`: what its monitor writes of the machine is where the second Linux looks for it.
+fn lacks(said: Result<Protection, String>, there: bool) -> Option<String> {
+    match said {
+        Err(why) => Some(format!("its monitor does not say: {why}")),
+        Ok(said) if !said.lacks.is_empty() => Some(said.lacks.join("; ")),
+        Ok(_) => (!there).then(|| "nothing of it is kept any more".into()),
     }
 }
 
@@ -341,6 +501,178 @@ mod tests {
         let (_silent, _another) = (socket("raised-web-1.sock"), socket("storage.sock"));
         assert_eq!(living(&folder, moment).await, Ok(vec!["web-1".into()]));
         fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    /// A folder like /proc, and one for sockets.
+    struct Processes(PathBuf);
+
+    impl Processes {
+        fn new(name: &str) -> Self {
+            let folder = std::env::temp_dir().join(format!("raise-next-{name}-{}", std::process::id()));
+            fs::create_dir_all(folder.join("proc")).expect("a folder");
+            Self(folder)
+        }
+
+        fn runs(&self, process: u32, program: &str, user: u32, words: &str) -> PathBuf {
+            let process = self.0.join("proc").join(process.to_string());
+            fs::create_dir(&process).expect("a folder");
+            fs::write(process.join("comm"), format!("{MONITOR}\n")).expect("a name");
+            std::os::unix::fs::symlink(program, process.join("exe")).expect("a link");
+            let me = me();
+            fs::write(process.join("status"), format!("Name:\tx\nUid:\t{user}\t{me}\t{me}\t{me}\n")).expect("users");
+            fs::write(process.join("cmdline"), words.replace(' ', "\0")).expect("its words");
+            process
+        }
+
+        /// A socket with this name, and the words of a monitor that should listen there.
+        fn orders(&self, socket: &str) -> (PathBuf, String) {
+            let socket = self.0.join(socket);
+            let words = format!("virtax-vmm --orders {} --storage b ", socket.display());
+            (socket, words)
+        }
+
+        async fn silent(&self) -> BTreeMap<u32, String> {
+            let told = unprotected(&self.0.join("proc"), &self.0).await.expect("the folder reads");
+            assert_eq!(told.without, BTreeMap::new(), "a monitor is no machine");
+            told.silent
+        }
+    }
+
+    impl Drop for Processes {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.0).expect("removed");
+        }
+    }
+
+    const PROGRAM: &str = "/usr/local/bin/virtax-vmm";
+
+    #[tokio::test]
+    async fn a_monitor_that_does_not_say_what_it_holds_is_named() {
+        use std::os::unix::net::UnixListener;
+        let here = Processes::new("silent");
+        // This one has ended, and its parent has not heard of it yet. The kernel's own threads look like that too.
+        fs::remove_file(here.runs(12, PROGRAM, me(), "").join("exe")).expect("removed");
+        assert_eq!(here.silent().await, BTreeMap::new(), "nothing was started");
+        let ((gone, one), (file, two), (mute, three)) = (here.orders("1"), here.orders("2"), here.orders("3"));
+        // Nobody listens any more, a file has the name, another program listens there, and nothing is there.
+        drop(UnixListener::bind(gone).expect("a socket"));
+        fs::write(file, "").expect("a file");
+        let mute = UnixListener::bind(mute).expect("a socket");
+        for (process, words) in [(21, &one), (22, &two), (23, &three), (24, &here.orders("4").1)] {
+            here.runs(process, PROGRAM, me(), words);
+        }
+        here.runs(25, "/usr/local/bin/virtax-vmm (deleted)", me(), "virtax-vmm --other ");
+        // These run, and cannot be looked at.
+        fs::remove_file(here.runs(26, PROGRAM, me(), &one).join("status")).expect("removed");
+        fs::remove_file(here.runs(27, PROGRAM, me(), &one).join("cmdline")).expect("removed");
+        here.runs(28, PROGRAM, me(), "");
+        here.runs(std::process::id(), PROGRAM, me(), &three);
+        let said = here.silent().await;
+        assert_eq!(said.len(), 9, "{said:?}");
+        for (process, what) in [(26, "status"), (27, "cmdline")] {
+            let why = format!("it cannot be looked at: {what}: No such file or directory (os error 2)");
+            assert_eq!(said[&process], why);
+        }
+        assert_eq!([25, 28].map(|process| &*said[&process]), ["it does not say where it takes orders"; 2]);
+        assert!(said[&21].ends_with("/1: Connection refused (os error 111)"), "{said:?}");
+        assert!(said[&23].ends_with("/3: another program listens there"), "{said:?}");
+        assert_eq!(said[&std::process::id()], "it gives no answer in 2 s");
+        drop(mute);
+    }
+
+    #[test]
+    fn a_monitor_that_ends_while_it_is_looked_at_is_left_out() {
+        let here = Processes::new("ends");
+        for (process, file) in [(41, "status"), (42, "cmdline")] {
+            let monitor = here.runs(process, PROGRAM, me(), "virtax-vmm --orders a ");
+            let reads = monitor.join(file);
+            fs::remove_file(&reads).expect("removed");
+            let name = std::ffi::CString::new(reads.as_os_str().as_bytes()).expect("a name");
+            // SAFETY: the name ends with a zero, and it lives until the call is over.
+            assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+            // This opens once somebody reads it. Then the process ends, and what is read is empty.
+            std::thread::spawn(move || {
+                let _reads = fs::File::options().write(true).open(reads).expect("it is read");
+                fs::remove_file(monitor.join("exe")).expect("removed");
+                fs::write(monitor.join("cmdline"), "").expect("its words");
+            });
+        }
+        assert_eq!(running(&here.0.join("proc")), Ok(BTreeMap::new()));
+    }
+
+    #[tokio::test]
+    async fn a_socket_that_takes_nobody_any_more_holds_nobody_up() {
+        use std::os::{fd::AsRawFd, unix::net::UnixStream};
+        let here = Processes::new("full");
+        let (socket, words) = here.orders("full");
+        let full = std::os::unix::net::UnixListener::bind(&socket).expect("a socket");
+        // SAFETY: the socket is open. It lets one wait now, and that one is here.
+        assert_eq!(unsafe { libc::listen(full.as_raw_fd(), 0) }, 0);
+        let _waits = UnixStream::connect(&socket).expect("it takes one");
+        here.runs(std::process::id(), PROGRAM, me(), &words);
+        let said = tokio::time::timeout(Duration::from_secs(15), here.silent()).await.expect("an end");
+        assert_eq!(said.keys().collect::<Vec<_>>(), [&std::process::id()], "{said:?}");
+    }
+
+    #[tokio::test]
+    async fn what_other_users_run_is_no_monitor() {
+        use std::io::Write;
+        let here = Processes::new("others");
+        let ((mute, one), (nonsense, two)) = (here.orders("mute"), here.orders("nonsense"));
+        let _mute = std::os::unix::net::UnixListener::bind(mute).expect("a socket");
+        let nonsense = std::os::unix::net::UnixListener::bind(nonsense).expect("a socket");
+        std::thread::spawn(move || nonsense.incoming().flatten().for_each(|mut to| _ = to.write_all(b"\x1b[2Jno")));
+        here.runs(31, PROGRAM, me() + 1, &one);
+        here.runs(32, PROGRAM, me() + 1, &two);
+        // As while it asks for the password.
+        here.runs(33, "/usr/bin/sudo", me(), &one);
+        // A user can give a process any bytes for a name.
+        let status = here.runs(34, PROGRAM, me() + 1, &one).join("status");
+        let other = me() + 1;
+        fs::write(
+            status,
+            [&b"Name:\t\xff\n"[..], format!("Uid:\t{other}\t{other}\t{other}\t{other}\n").as_bytes()].concat(),
+        )
+        .expect("a status");
+        assert_eq!(here.silent().await, BTreeMap::new());
+        here.runs(std::process::id(), PROGRAM, me(), &two);
+        let said = here.silent().await;
+        assert!(said[&std::process::id()].starts_with("it does not say what it has: "), "{said:?}");
+    }
+
+    #[test]
+    fn a_name_of_a_machine_is_no_way_out_of_its_folder() {
+        assert!(is_id("mch_455439696e7adde869e0") && is_id("mch_comes_back"));
+        for name in ["", "mch_", "web-1", "mch_/../../etc", "mch_\x1b[2J", &format!("mch_{}", "0".repeat(61))] {
+            assert!(!is_id(name), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_running_machine_of_which_nothing_lacks_is_protected() {
+        let busy = |phase: Now, prepared| {
+            Holding::Busy(Box::new(Busy { phase: phase.into(), prepared, ..Default::default() }))
+        };
+        for (holding, runs) in [
+            (busy(Now::Running, false), true),
+            (busy(Now::Paused, false), true),
+            (busy(Now::Stopped, false), false),
+            (busy(Now::Running, true), false),
+            (Holding::Spare(Default::default()), false),
+        ] {
+            assert_eq!(at_work(holding).is_some(), runs);
+        }
+        let said = |why: &[&str]| {
+            Ok(Protection { lacks: why.iter().map(|why| (*why).to_owned()).collect(), ..Default::default() })
+        };
+        assert_eq!(lacks(said(&[]), true), None);
+        assert_eq!(lacks(said(&["x", "y"]), true).as_deref(), Some("x; y"));
+        assert_eq!(lacks(said(&[]), false).as_deref(), Some("nothing of it is kept any more"));
+        // The makers' own monitor does not know the question.
+        assert_eq!(
+            lacks(Err("unknown service".into()), true).as_deref(),
+            Some("its monitor does not say: unknown service")
+        );
     }
 
     #[test]

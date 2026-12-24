@@ -2,6 +2,7 @@
 #include <linux/cpuhotplug.h>
 #include <linux/crash_dump.h>
 #include <linux/ftrace.h>
+#include <linux/kprobes.h>
 #include <linux/kvm_para.h>
 #include <linux/module.h>
 #include <linux/objtool.h>
@@ -18,6 +19,7 @@
 #include <asm/tsc.h>
 
 #include "still.h"
+#include "virtax.h"
 
 static struct virtax_still_head *head;
 static struct virtax_still *table;
@@ -44,6 +46,50 @@ static __always_inline void virtax_still_unshare(void)
 		native_wrmsr(MSR_KVM_ASYNC_PF_EN, 0, 0);
 	if (offers & BIT(KVM_FEATURE_CLOCKSOURCE2))
 		native_wrmsr(MSR_KVM_SYSTEM_TIME_NEW, 0, 0);
+}
+
+/*
+ * A counter of performance counts on after its kernel has crashed, and tells
+ * by an interrupt that cannot be held off when it runs over. Linux itself uses
+ * one on each processor to see that one hangs. The next kernel knows nothing of
+ * it, and on some servers it is set to end by an interrupt that it does not know.
+ */
+static u32 counters[VIRTAX_COUNTERS];
+static unsigned int counting;
+
+/* After everything is saved: until then they may still belong to a machine. */
+static __always_inline void virtax_still_uncount(void)
+{
+	unsigned int number;
+
+	for (number = 0; number < counting; number++)
+		native_wrmsr(counters[number], 0, 0);
+}
+
+static void virtax_still_counters(void)
+{
+	struct virtax_counters_said said = {
+		.amd = boot_cpu_data.x86_vendor == X86_VENDOR_AMD || boot_cpu_data.x86_vendor == X86_VENDOR_HYGON,
+	};
+	u32 found, number, low, high;
+
+	if (cpuid_eax(0) >= 10) {
+		said.counters = cpuid_eax(10);
+		said.fixed = cpuid_edx(10);
+	}
+	if (cpuid_eax(0x80000000) >= 0x80000001)
+		said.more = cpuid_ecx(0x80000001);
+	if (cpuid_eax(0x80000000) >= 0x80000022) {
+		said.amd_version = cpuid_eax(0x80000022);
+		said.amd_counters = cpuid_ebx(0x80000022);
+	}
+	found = virtax_counters(&said, counters);
+	counting = 0;
+	/* A computer below this one can name some and not have them. There is no way out of a write that fails in a crash. */
+	for (number = 0; number < found; number++)
+		if (!rdmsr_safe(counters[number], &low, &high))
+			counters[counting++] = counters[number];
+	pr_info("virtax_host: a crash switches %u of %u registers for performance counters off\n", counting, found);
 }
 
 /* Linux has asked for this too, but does not tell modules. */
@@ -254,6 +300,7 @@ static void notrace virtax_still_ask(unsigned long ip, unsigned long parent, str
 	head->crashed = cpu;
 	head->asked = rdtsc_ordered();
 	virtax_crash_save(cpu, NULL);
+	virtax_still_uncount();
 	smp_wmb();
 	WRITE_ONCE(table[cpu].answered, (u32)head->number);
 	smp_wmb();
@@ -266,6 +313,7 @@ static void notrace virtax_still_stop(unsigned long ip, unsigned long parent, st
 {
 	virtax_still_unshare();
 	virtax_crash_save(raw_smp_processor_id(), (struct pt_regs *)ftrace_regs_get_argument(regs, 1));
+	virtax_still_uncount();
 }
 
 /*
@@ -276,11 +324,43 @@ static void notrace virtax_still_stop(unsigned long ip, unsigned long parent, st
 static struct ftrace_ops asking = { .func = virtax_still_ask, .flags = FTRACE_OPS_FL_PERMANENT };
 static struct ftrace_ops stopping = { .func = virtax_still_stop, .flags = FTRACE_OPS_FL_PERMANENT };
 
-static int virtax_still_hook(struct ftrace_ops *ops, const char *function)
+/*
+ * Where these functions begin. One of a module has that module's name before a
+ * colon. ftrace takes names too, but then it looks up the name of everything
+ * that it can follow, and for each function of a module the kernel goes through
+ * that module's whole table: beside a large graphics driver one name took more
+ * than a second (ftrace_match_record in kernel/trace/ftrace.c). A probe that is
+ * never set is the kernel's own way from a name to an address.
+ */
+int virtax_find_functions(const char *const *names, unsigned long *at, unsigned int count)
 {
-	char name[40];
-	int length = strscpy(name, function, sizeof(name));
-	int error = ftrace_set_filter(ops, name, length, 1);
+	struct kprobe **list = kcalloc(count, sizeof(*list), GFP_KERNEL);
+	struct kprobe *probes = kcalloc(count, sizeof(*probes), GFP_KERNEL);
+	unsigned int number;
+	int error = -ENOMEM;
+
+	if (!list || !probes)
+		goto free;
+	for (number = 0; number < count; number++) {
+		probes[number].symbol_name = names[number];
+		probes[number].flags = KPROBE_FLAG_DISABLED;
+		list[number] = probes + number;
+	}
+	error = register_kprobes(list, count);
+	if (error)
+		goto free;
+	for (number = 0; number < count; number++)
+		at[number] = (unsigned long)probes[number].addr;
+	unregister_kprobes(list, count);
+free:
+	kfree(probes);
+	kfree(list);
+	return error;
+}
+
+static int virtax_still_hook(struct ftrace_ops *ops, unsigned long function)
+{
+	int error = ftrace_set_filter_ip(ops, function, 0, 1);
 
 	return error ?: register_ftrace_function(ops);
 }
@@ -341,6 +421,8 @@ static void virtax_still_forget(void)
  */
 void virtax_still_start(void)
 {
+	static const char *const names[] = { "kdump_nmi_callback", "kdump_nmi_shootdown_cpus" };
+	unsigned long at[ARRAY_SIZE(names)];
 	const char *what;
 	u64 size;
 	void *room = virtax_keep_room(&size);
@@ -373,18 +455,23 @@ void virtax_still_start(void)
 	head->state = VIRTAX_STILL_WATCHES;
 
 	offers = virtax_still_offers();
+	virtax_still_counters();
 
 	what = "count the processors";
 	hotplug = cpuhp_setup_state(CPUHP_BP_PREPARE_DYN, "virtax:still", virtax_still_started, virtax_still_gone);
 	error = hotplug;
 	if (error < 0)
 		goto forget;
+	what = "find the crash path";
+	error = virtax_find_functions(names, at, ARRAY_SIZE(names));
+	if (error)
+		goto uncount;
 	what = "follow the stop of the others";
-	error = virtax_still_hook(&stopping, "kdump_nmi_callback");
+	error = virtax_still_hook(&stopping, at[0]);
 	if (error)
 		goto uncount;
 	what = "follow the crash path";
-	error = virtax_still_hook(&asking, "kdump_nmi_shootdown_cpus");
+	error = virtax_still_hook(&asking, at[1]);
 	if (error)
 		goto unhook;
 	smp_ops.stop_this_cpu = virtax_stand;

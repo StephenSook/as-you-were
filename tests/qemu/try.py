@@ -443,6 +443,7 @@ class Growing:
         self.screen.say(f"  slow         {what}.\n               It goes on. If you stop it with Ctrl+C, what is here stays, and the next start goes on from there")
 
 
+LONGEST = 25 * 60  # seconds for one step of a round: every wait in its scripts that names a limit ends before that
 CLEANING = 90  # seconds: longer than server.sh waits for a server that does not want to go down
 
 
@@ -475,9 +476,10 @@ def clear(group):
             time.sleep(0.1)
 
 
-def follow(command, log, screen, react, detail, **more):
+def follow(command, log, screen, react, detail, late=lambda: None, **more):
     """Runs it, keeps all it says in the log, hands each line to react. Ctrl+C reaches all of it, and it may clean up.
-    Gives back its exit code and why it was stopped, if it was: "Ctrl+C", or what is wrong with the log."""
+    Gives back its exit code and why it was stopped, if it was: "Ctrl+C", what is wrong with the log, or what late says: that
+    is asked again and again, and when it gives a reason, that ends it."""
     said, keep, stopped, until, silent = queue.Queue(), open(log, "x", buffering=1), None, None, None
     # A group of its own in the same terminal session: there sudo still knows that the password was given.
     run = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -518,6 +520,8 @@ def follow(command, log, screen, react, detail, **more):
                 if until and time.monotonic() > until:
                     send(signal.SIGKILL)
                     until = None
+                if why := not stopped and run.poll() is None and late():
+                    halt(why)
                 # It has ended when its process has, and all that it said was read. Something that it left behind may keep the
                 # pipe open for ever, and it may close the pipe and run on: neither is waited for without an end.
                 if run.poll() is not None and silent and time.monotonic() > silent:
@@ -761,6 +765,12 @@ def half(memory, server, step=False, build=None):
         if result or re.match("CONTROL|CARRIED ON|LOST|INCOMPLETE|INVALID", line):
             result.append(line)
 
+    def late():
+        # What is loaded says itself when too little comes. With --step somebody may be talking.
+        if step or growing or time.monotonic() - screen.began < LONGEST:
+            return None
+        return f"It gave up: '{plan[at][1]}' was not through after {LONGEST // 60} minutes"
+
     def detail():
         steps.go_on()
         if growing:
@@ -772,11 +782,11 @@ def half(memory, server, step=False, build=None):
     if not build:
         server.environment["AYW_MEM"] = str(memory)
     held = steps.give(server.held("bash", ROUND, "run", server.number, out, *(["--ours", build] if build else [])))
-    code, stopped = follow(held.pop("args"), log, screen, react, detail, **held)
+    code, stopped = follow(held.pop("args"), log, screen, react, detail, late, **held)
     if stopped:
         screen.end("off")
         if stopped != "Ctrl+C":
-            print(f"\n{stopped}")
+            print(f"\n{stopped}.\n{doctor.computer()}")
         server.say_where_it_is()
         print("What was loaded and made so far stays, the next start goes on from there.")
         return 2, None
@@ -784,6 +794,7 @@ def half(memory, server, step=False, build=None):
         screen.end("off")
         print(f"\nIt broke off. The last lines of {log}:\n")
         print("".join(f"  {x}\n" for x in log.read_text(errors="replace").splitlines()[-12:]), end="")
+        print(f"\n{doctor.computer()}")
         server.say_where_it_is()
         print()
         return 3 if code == 3 else 2, None  # 1 would say that the round is whole, and that nothing was lost in it
@@ -877,6 +888,11 @@ def main(words):
     if why:
         print(f"Only the first half runs here, with virtax alone. For the one with our build: {why}.\n")
     numbers = {"plain": (1,), "ours": (2,)}.get(wanted, (1, 2) if build and not why else (1,))
+    name, virtual = doctor.kind()
+    if virtual and 2 in numbers:
+        print(f"This computer is a virtual one itself ({name}). A machine of our build starts slowly in such a one, and on some of them "
+              "not within the 5 minutes that it gets. ./try says so then, and takes its servers down. ./try plain runs the half with "
+              "virtax alone.\n")
     servers = prepare(yes, memory, numbers)
     if os.getuid():
         threading.Thread(target=awake, daemon=True).start()

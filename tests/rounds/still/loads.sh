@@ -16,13 +16,6 @@ kernel() { cat /sys/kernel/kexec_crash_loaded; }
 held() { sha256sum < /run/raise/load.json; }
 arm=(./raise arm --image second.img)
 good() { "${arm[@]}" > good || { echo 'the usual load failed:'; cat good; exit 1; }; }
-calm() { # that card may not write any more
-  local card
-  for card in /sys/bus/pci/devices/*; do
-    [ "$(cat "$card/vendor" "$card/device" | xargs)" != '0x1234 0x11e8' ] ||
-      printf '\002' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
-  done
-}
 refused() { # refused <what> <the kernel's own word> <text of the reason> <command...>
   local what=$1 word=$2 reason=$3 out rc
   shift 3
@@ -156,11 +149,29 @@ rm /usr/lib/raise/release
 good
 
 echo '== a load that is no longer ours, although the kernel says that one is there'
-kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
-refused 'somebody loaded another one' 1 'another second Linux' ./raise loaded
-good
+another() { kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline; }
+strange='the kernel holds a second Linux that raise has not loaded, and it stays until a person says: kexec -p -u'
+for of in 'over ours' 'beside no record of ours'; do
+  another
+  [ "$of" = 'over ours' ] || rm "$record"
+  refused "somebody loaded another one $of" 1 "$strange" ./raise loaded
+  refused 'it is not taken out to load ours' 1 "$strange" "${arm[@]}"
+  refused 'and not by disarm' 1 "$strange" ./raise disarm
+  kexec -p -u
+  check 'what the reason names takes it out' 0 "$(kernel)"
+  good
+done
 kexec -p -s -u
 refused 'somebody took it out' 0 'holds no second Linux' ./raise loaded
+good
+# As a raise arm leaves it that was ended between the kernel's yes and the last line of the record.
+begun() { python3 -I -c 'import json; to = "/run/raise/load.json"; r = json.load(open(to)); r["ranges"] = []; json.dump(r, open(to, "w"))'; }
+begun
+refused 'the one that loaded it was ended in the middle' 1 'not loaded as it was written down: raise arm' ./raise loaded
+good
+begun
+./raise disarm > /dev/null
+check 'it is ours all the same, and disarm takes it out' '0 0' "$? $(kernel)"
 good
 bash server.sh module
 refused 'our kernel module was loaded again' 1 'was loaded again' ./raise loaded
@@ -189,16 +200,23 @@ good
 watched=$(sysctl -n kernel.nmi_watchdog)
 sysctl -q kernel.nmi_watchdog=0
 check 'nothing sees that a processor hangs, and a note says so' 1 "$(./raise loaded | grep -c '^note: kernel.nmi_watchdog is off')"
-sysctl -q kernel.nmi_watchdog=1
-check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
-for word in panic_on_oops hardlockup_panic; do
+words=(panic_on_oops)
+# A processor can give its virtual machines no counters, and then there is no such watchdog. Without it the second switch
+# says nothing.
+if sysctl -q kernel.nmi_watchdog=1; then
+  words+=(hardlockup_panic)
+  check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
+else
+  echo 'NOT TRIED: the watchdog on, and hardlockup_panic: this server has no counters for it'
+fi
+for word in "${words[@]}"; do
   sysctl -q "kernel.$word=0"
   refused "$word is off" 1 "kernel.$word is off" ./raise loaded
   refuses 'and nothing is loaded then' "kernel.$word is off"
   sysctl -q "kernel.$word=1"
   good
 done
-sysctl -q "kernel.nmi_watchdog=$watched"
+[ "$(sysctl -n kernel.nmi_watchdog)" = "$watched" ] || sysctl -q "kernel.nmi_watchdog=$watched"
 check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$record" | xargs)"
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
@@ -206,7 +224,7 @@ mv /root/apic.sh /usr/lib/raise/apic.sh
 sed 's/\bsvm\b/vmx/' /proc/cpuinfo > intel
 refused 'a processor whose machines cannot be kept' 1 'only machines on AMD processors are kept' \
   unshare -m sh -c 'mount --bind intel /proc/cpuinfo && exec ./raise loaded'
-umount /keep
+systemctl stop keep.mount
 refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
 systemctl start keep.mount
 ./raise loaded > /dev/null
@@ -216,9 +234,8 @@ echo '== something that came only after the load'
 good
 bash server.sh stranger
 refused 'a card that nothing knows' 1 '1234:11e8' ./raise loaded
-calm
-./raise loaded > /dev/null
-check 'and without it' 0 $?
+"${arm[@]}" > said
+check 'a new load takes it off the bus and says so' '1 0' "$(grep -c '(1234:11e8) has no driver and was on the bus: off now$' said) $(./raise loaded > /dev/null; echo $?)"
 insmod plant/channel.ko
 refused 'somebody who uses old-style DMA' 1 'old-style DMA is in use (channel 1: planted)' ./raise loaded
 refuses 'and nothing is loaded then' 'old-style DMA is in use'
@@ -244,10 +261,11 @@ assert b"next\0" in image
 open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
 PY
 refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
+: > /root/empty.img
+head -c 3000000 second.img > /root/cut.img
+refuses 'an image that is empty' 'empty.img is empty, cut off, or not made by' --image /root/empty.img
+refuses 'an image of which only the beginning is there' 'cut.img is empty, cut off, or not made by' --image /root/cut.img
 refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
-bash server.sh stranger
-refuses 'a card that nothing knows may write' '1234:11e8'
-calm
 ./raise loaded > /dev/null
 check 'after all these it is still the usual one' 0 $?
 ./raise disarm > said

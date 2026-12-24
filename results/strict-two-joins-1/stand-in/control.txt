@@ -1,0 +1,15 @@
+18:42:09 join-control-b (no pause, no resume): ended 0; compiled 0
+two joins at once (false), play 0: the first resume said not asked; its disk answers again: true after 32 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 1: the first resume said not asked; its disk answers again: true after 27 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 2: the first resume said not asked; its disk answers again: true after 25 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 3: the first resume said not asked; its disk answers again: true after 9 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 4: the first resume said not asked; its disk answers again: true after 5 ms; the last refusal of a resume: ""; after a new storage server: false
+   lines in the whole play: attaches again 0, cannot be had 0, a block is joined 5
+18:45:56 next-control-b (no pause, no resume): ended 0; compiled 0
+two joins at once (false), play 0: the first resume said not asked; its disk answers again: true after 46 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 1: the first resume said not asked; its disk answers again: true after 21 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 2: the first resume said not asked; its disk answers again: true after 21 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 3: the first resume said not asked; its disk answers again: true after 59 ms; the last refusal of a resume: ""; after a new storage server: false
+two joins at once (false), play 4: the first resume said not asked; its disk answers again: true after 37 ms; the last refusal of a resume: ""; after a new storage server: false
+   lines in the whole play: attaches again 0, cannot be had 0, a block is joined 5
+CONTROL-ENDED

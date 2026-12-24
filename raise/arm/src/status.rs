@@ -1,6 +1,7 @@
 //! `raise status`: whether a crash of this server's Linux would end what the server keeps, and what is known about it.
 //! Everything is looked up at each call. What was right a minute ago says nothing.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -11,9 +12,13 @@ use raise_first::last::LAST;
 use raise_first::went::{self, Went};
 use serde::{Deserialize, Serialize};
 
+use crate::server::{Region, Silent, Without};
 use crate::{gap, load, server};
 
 const WAKES: &str = "/keep/raise/wakes.jsonl";
+/// The same, and went::FILE, on the server's own drive (raise/install/arm.sh). /keep can be made anew at any start.
+const OLDER_WAKES: &str = "/var/lib/raise/wakes.jsonl";
+const OLDER_WENT: &str = "/var/lib/raise/went.json";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
 /// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
@@ -29,9 +34,18 @@ pub struct Status {
     levels: [Level; 2],
     /// "machines" or "connections"; null when nobody can tell.
     keeps: Option<&'static str>,
-    /// The machines that are kept now. Whether each one of them is protected its monitor knows, and virtax's
-    /// worker shows it (`vx machine get`).
+    /// The machines that are kept now.
     machines: Vec<String>,
+    /// The machines that run and that a crash would end all the same, each with its reason. Null when nobody can tell.
+    unprotected: Option<Without>,
+    /// The monitors that do not say which machine they have, by their processes, each with the reason. A crash may end their
+    /// machines too. Some have none yet.
+    silent: Silent,
+    /// What the kept region has left for the machines, and what they may still take. Null when nobody can tell, and on a
+    /// server without machines.
+    region: Option<Region>,
+    /// What follows when that is not enough.
+    short: Option<String>,
     kernel: String,
     boot: String,
     /// Seconds since 1970.
@@ -40,7 +54,7 @@ pub struct Status {
     comeback: bool,
     /// How long there was no second Linux since this one started, in milliseconds. Null when that is not known.
     without_ms: Option<u64>,
-    /// How often a second Linux woke up since the kept disk was made.
+    /// How often a second Linux woke up since the installation.
     crashes: usize,
     last_crash: Option<Crash>,
     notes: Vec<String>,
@@ -82,15 +96,34 @@ struct Last {
 pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Result<Status, String> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
-    let (crashes, last_crash, asleep, torn) = crashes(&optional(WAKES)?, &optional(went::FILE)?, &optional(LAST)?);
+    let (wakes, went) =
+        remembered([&optional(WAKES)?, &optional(went::FILE)?], [&optional(OLDER_WAKES)?, &optional(OLDER_WENT)?]);
+    let (crashes, last_crash, asleep, torn) = crashes(&wakes, &went, &optional(LAST)?);
     notes.extend(torn);
     if comeback && let Some(apic) = asleep {
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
+    }
+    if comeback {
+        notes.extend(smaller(&read("/proc/meminfo")?));
     }
     if comeback && !Path::new(WATCHDOG).exists() {
         notes
             .push("there is no watchdog here: when a restart of this server hangs, somebody has to press reset".into());
     }
+    let keeps = server::keeps().ok();
+    let unprotected = match keeps {
+        Some(Keeps::Connections) => Ok(Default::default()),
+        _ => server::unprotected(),
+    };
+    notes.extend(
+        unprotected.as_ref().err().map(|why| format!("whether each machine here is protected is not known: {why}")),
+    );
+    let (unprotected, silent) = unprotected.map_or((None, Silent::new()), |(without, silent)| (Some(without), silent));
+    let region = (keeps != Some(Keeps::Connections)).then(server::region).transpose();
+    notes.extend(
+        region.as_ref().err().map(|why| format!("whether all machines fit the kept region is not known: {why}")),
+    );
+    let region = region.ok().flatten();
     let without = gap::whole();
     notes.extend(without.as_ref().err().cloned());
     Ok(Status {
@@ -104,8 +137,12 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
             },
         ],
         why,
-        keeps: server::keeps().ok().map(Keeps::name),
+        keeps: keeps.map(Keeps::name),
         machines: machines(Path::new(MACHINES)).map_err(|error| format!("{MACHINES}: {error}"))?,
+        unprotected,
+        silent,
+        short: region.as_ref().and_then(Region::short),
+        region,
         kernel: read("/proc/sys/kernel/osrelease")?.trim().to_owned(),
         boot: load::boot()?,
         server_started: since.saturating_sub(gap::now() / 1000),
@@ -125,11 +162,30 @@ fn left_out(running: usize, present: usize, apic: u32) -> String {
     )
 }
 
+/// A second Linux begins in the memory that was set aside for it, and Linux gives each drive and card less in one.
+fn smaller(meminfo: &str) -> Option<String> {
+    let kib: u64 =
+        meminfo.lines().find_map(|line| line.strip_prefix("MemTotal:"))?.split_whitespace().next()?.parse().ok()?;
+    Some(format!(
+        "until the next start this server's own Linux has {} MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory",
+        kib >> 10
+    ))
+}
+
 fn optional(path: &str) -> Result<String, String> {
     match fs::read_to_string(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
         read => read.map_err(|error| format!("{path}: {error}")),
     }
+}
+
+/// The lines about each crash and how the newest went on: from /keep, and from the drive what /keep does not have any more.
+fn remembered(now: [&str; 2], older: [&str; 2]) -> (String, String) {
+    let ([wakes, went], [older_wakes, older_went]) = (now, older);
+    let gone = older_wakes.lines().filter(|line| !wakes.lines().any(|other| other == *line));
+    let all = gone.chain(wakes.lines()).map(|line| format!("{line}\n")).collect();
+    // Of another crash than the last line it does not count, whichever it is (`crashes`).
+    (all, if went.trim().is_empty() { older_went } else { went }.to_owned())
 }
 
 /// How often a second Linux woke up, the last crash that is known, the processor that sleeps since then, and a note for
@@ -200,12 +256,56 @@ fn date(utc: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", second / 3600, second % 3600 / 60, second % 60)
 }
 
+/// A protected server can have a machine that is not, and more machines than it has memory for. Of both it can be unknown,
+/// and then it is no plain yes either. `all`: each monitor has said which machine it has.
+fn answer(protected: bool, without: Option<usize>, all: bool, fits: Option<bool>) -> String {
+    if !protected {
+        return "no".into();
+    }
+    let except = match without {
+        None | Some(0) => String::new(),
+        Some(1) => ", except 1 machine".into(),
+        Some(more) => format!(", except {more} machines"),
+    };
+    let but = [
+        match without {
+            Some(1..) if !all => Some("whether each other machine is protected is not known"),
+            Some(_) if all => None,
+            _ => Some("whether each machine is protected is not known"),
+        },
+        match fits {
+            Some(true) => None,
+            Some(false) => Some("the kept region is too small for all machines"),
+            None => Some("whether the kept region has room for all machines is not known"),
+        },
+    ];
+    let but: Vec<&str> = but.into_iter().flatten().collect();
+    if but.is_empty() { format!("yes{except}") } else { format!("yes{except}, but {}", but.join(" and ")) }
+}
+
 pub fn print(status: &Status) {
+    // Without machines there is no region.
+    let fits = match status.keeps {
+        Some("connections") => Some(true),
+        _ => status.region.map(|region| region.short().is_none()),
+    };
     for Level { against, protected, .. } in &status.levels {
-        println!("protected against {against}: {}", if *protected { "yes" } else { "no" });
+        let without = status.unprotected.as_ref().map(BTreeMap::len);
+        println!("protected against {against}: {}", answer(*protected, without, status.silent.is_empty(), fits));
     }
     for why in &status.why {
         println!("NOT PROTECTED: {why}");
+    }
+    for (machine, why) in status.unprotected.iter().flatten() {
+        println!("NOT PROTECTED: the machine {machine}: {why}");
+    }
+    for (process, why) in &status.silent {
+        println!(
+            "NOT KNOWN: whether virtax's monitor with the process {process} has a machine that a crash would end: {why}"
+        );
+    }
+    if let Some(short) = &status.short {
+        println!("TOO SMALL: {short}");
     }
     match status.keeps {
         Some("machines") => println!("this server keeps machines: {} now", status.machines.len()),
@@ -219,7 +319,7 @@ pub fn print(status: &Status) {
     }
     match &status.last_crash {
         Some(Crash { utc, text }) => {
-            println!("comebacks written down in /keep: {}; the last crash {}: {text}", status.crashes, date(*utc))
+            println!("comebacks written down: {}; the last crash {}: {text}", status.crashes, date(*utc))
         }
         None => println!("no crash is written down"),
     }
@@ -267,12 +367,40 @@ mod tests {
     }
 
     #[test]
+    fn a_comeback_is_known_after_the_kept_disk_was_made_anew() {
+        let line = format!("{ON}\n");
+        let told = |now, older, last: &str| {
+            let (wakes, went) = remembered(now, older);
+            let (count, crash, ..) = crashes(&wakes, &went, last);
+            (count, crash.map(|crash| crash.text).unwrap_or_default())
+        };
+        let on = "it went on in a second Linux with 1 of 2 machines; db did not go on: it is torn";
+        // An older crash that nothing outlived is not the last one.
+        let failed = r#"{"boot":"z","utc":50,"why":"z"}"#;
+        assert_eq!(told(["", ""], [&line, WENT], failed), (1, on.into()));
+        assert_eq!(told([&line, WENT], [&line, WENT], failed), (1, on.into()));
+        // The copy is made a moment after the crash, and until then /keep alone has the newest.
+        let newer = r#"{"boot":"c","utc":300,"went_on":true,"asleep":null,"reasons":[]}"#;
+        let went = WENT.replace(r#""boot":"a""#, r#""boot":"c""#);
+        assert_eq!(told([newer, &went], [&line, WENT], failed), (2, on.into()));
+        let unknown = "every check passed, and nothing is written down of how it went on";
+        assert_eq!(told([newer, ""], [&line, WENT], failed), (2, unknown.into()));
+    }
+
+    #[test]
     fn a_processor_that_linux_left_out_is_counted() {
         let said =
             "1 of 2 processors run: the one that this server started with (APIC id 0) stays out until the next start";
         assert_eq!(left_out(1, 1, 0), said);
         // Another one that did not wake is known to Linux.
         assert!(left_out(2, 3, 0).starts_with("2 of 4 processors run: "));
+    }
+
+    #[test]
+    fn a_second_linux_says_how_much_memory_it_has() {
+        let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n");
+        assert!(said.is_some_and(|said| said.contains("own Linux has 2958 MiB of memory, ")));
+        assert_eq!(smaller("MemFree: 1 kB\n"), None);
     }
 
     #[test]
@@ -291,6 +419,34 @@ mod tests {
         assert_eq!((count, crash), (2, None));
         let named: Vec<_> = torn.iter().filter_map(|note| note.split(' ').next()).collect();
         assert_eq!(named, [WAKES, went::FILE, LAST]);
+    }
+
+    #[test]
+    fn a_machine_that_is_not_protected_shows_in_the_first_line() {
+        let said = [(true, 0), (true, 1), (true, 2), (false, 2)]
+            .map(|(server, machines)| answer(server, Some(machines), true, Some(true)));
+        assert_eq!(said, ["yes", "yes, except 1 machine", "yes, except 2 machines", "no"]);
+    }
+
+    #[test]
+    fn what_is_not_known_is_no_plain_yes() {
+        let each = "whether each machine is protected is not known";
+        assert_eq!(answer(true, None, true, Some(true)), format!("yes, but {each}"));
+        assert_eq!(answer(true, Some(0), false, Some(true)), format!("yes, but {each}"));
+        let other = "yes, except 2 machines, but whether each other machine is protected is not known";
+        assert_eq!(answer(true, Some(2), false, Some(true)), other);
+        let room = "whether the kept region has room for all machines is not known";
+        assert_eq!(answer(true, Some(1), true, None), format!("yes, except 1 machine, but {room}"));
+        assert_eq!(answer(true, None, true, None), format!("yes, but {each} and {room}"));
+        assert_eq!(answer(false, None, false, None), "no");
+    }
+
+    #[test]
+    fn a_region_that_is_promised_twice_shows_in_the_first_line() {
+        let said = [(true, 0), (true, 1), (false, 0)]
+            .map(|(server, machines)| answer(server, Some(machines), true, Some(false)));
+        let but = ", but the kept region is too small for all machines";
+        assert_eq!(said, [format!("yes{but}"), format!("yes, except 1 machine{but}"), "no".into()]);
     }
 
     #[test]

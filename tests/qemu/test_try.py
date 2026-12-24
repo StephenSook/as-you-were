@@ -413,6 +413,7 @@ class Elsewhere(unittest.TestCase):
         run = self.run_there("check")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
+        self.assertRegex(run.stdout, r"(?m)^5 rounds with our build of commit 9f075e0ac7ff, .*: 5 carried on, 0 did not carry on$")
         self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
@@ -625,6 +626,40 @@ class Follow(unittest.TestCase):
         run = subprocess.run(["timeout", "20", "python3", "-I", "-c", program, str(HERE), str(full), script], capture_output=True, text=True)
         self.assertIn("The disk is full", run.stdout, f"code {run.returncode} {run.stderr}")
         self.assertTrue((self.folder / "cleaned").exists(), "the script could not clean up")
+
+    def test_what_takes_too_long_is_ended_and_may_clean_up(self):
+        log, screen, began = self.folder / "log", try_py.Screen(io.StringIO()), time.monotonic()
+        script = "trap 'echo cleaned up; exit 5' INT; echo runs; sleep 60 & wait"
+        screen.begin("a part", "0:01")
+        late = lambda: "It gave up" if time.monotonic() - began > 1.5 else None  # noqa: E731
+        code, stopped = try_py.follow(["bash", "-c", script], log, screen, lambda line: None, lambda: "", late)
+        self.assertEqual((code, stopped, log.read_text()), (5, "It gave up", "runs\ncleaned up\n"))
+        self.assertLess(time.monotonic() - began, 10)
+
+    def test_a_step_that_never_ends_is_named_with_the_kind_of_computer(self):
+        """The round is a script here that says it starts a machine, and then nothing any more."""
+        script, state = self.folder / "round.sh", self.folder / "state"
+        script.write_text("trap 'echo cleaned up; exit 2' INT\necho server 1: it is up\nsleep 60 & wait\n")
+        state.mkdir()
+        server, said = try_py.Server(NET), io.StringIO()
+        for thing, name, value in ((try_py, "ROUND", script), (try_py, "STATE", state), (try_py, "LONGEST", 2), (server, "folder", state / "a"),
+                                   (server, "there", lambda: (set(), "")), (server, "held", lambda *words: {"args": [*map(str, words)]})):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+        server.sign = server.folder / "made-by-try"
+        with contextlib.redirect_stdout(said):
+            screen = try_py.Screen(said)
+            self.addCleanup(setattr, try_py, "Screen", try_py.Screen)
+            try_py.Screen = lambda: screen
+            self.assertEqual(try_py.half(1024, server), (2, None))
+        self.assertIn("It gave up: 'starting a virtax machine on it' was not through after", said.getvalue())
+        self.assertIn(f"This computer: {doctor.kind()[0]}", said.getvalue())
+
+    def test_the_kind_of_a_computer(self):
+        text = "processor\t: 0\nmodel name\t: AMD EPYC 7763 64-Core Processor\nflags\t\t: fpu {}svm\n"
+        self.assertEqual(doctor.kind(text.format("hypervisor ")), ("AMD EPYC 7763 64-Core Processor", True))
+        self.assertEqual(doctor.kind(text.format("")), ("AMD EPYC 7763 64-Core Processor", False))
+        self.assertEqual(doctor.kind("nothing"), ("a processor without a name", False))
 
     def test_it_looks_before_it_says_that_the_server_is_down(self):
         server = try_py.Server(NET)
@@ -845,11 +880,11 @@ class Halves(unittest.TestCase):
             self.addCleanup(setattr, thing, name, getattr(thing, name))
             setattr(thing, name, value)
 
-    def start(self, *words, intel=False):
+    def start(self, *words, intel=False, virtual=False):
         """Its exit code, which servers it wanted, and what it said."""
         place, said = self.folder / "proc/cpuinfo", io.StringIO()
         place.parent.mkdir(exist_ok=True)
-        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave\n")
+        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave{' hypervisor' if virtual else ''}\n")
         os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
         self.asked.clear()
         try:
@@ -866,6 +901,14 @@ class Halves(unittest.TestCase):
         self.assertEqual(self.start(*build), (0, (1, 2), ""))
         self.assertEqual(self.start("plain", *build), (0, (1,), ""))
         self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+
+    def test_a_virtual_computer_is_named_before_anything_is_made(self):
+        build = "--build", str(self.folder)
+        for words, numbers in ((build, (1, 2)), (("ours", *build), (2,))):
+            code, made, said = self.start(*words, virtual=True)
+            self.assertEqual((code, made), (0, numbers))
+            self.assertRegex(said, r"^This computer is a virtual one itself \(a planted one\)\. .* not within the 5 minutes")
+        self.assertEqual(self.start("plain", *build, virtual=True), (0, (1,), ""))
 
     def test_none_is_published_yet(self):
         code, numbers, said = self.start()
@@ -908,7 +951,8 @@ class Halves(unittest.TestCase):
             self.assertRegex(line, f"^(?:{steps[key]})")
             word = re.sub(r"^(image: |server 2: |round: |03:00:00 )", "", line)
             text = (HERE / file).read_text(encoding="utf-8")
-            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines")):
+            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines"),
+                                *((f"${set_to[1]}", set_to[2]) for set_to in re.finditer(r"\b(again)='([^']*)'", text))):
                 text = text.replace(name, value)
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 

@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What traps.py makes of the numbers. That it counts at all is shown by a planted loss in a machine (traps.sh)."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import traps
+
+HERE = Path(__file__).resolve().parent
+
+
+def raw(lost=(), processors=2, turns=100, ended=True):
+    """What a machine says. `lost` has (processor, kind, turn, traps lost, of so many)."""
+    lines = ["begin " + json.dumps({"processors": processors, "turns": turns})]
+    for processor, kind, turn, away, of in lost:
+        lines.append("lost " + json.dumps({"processor": processor, "kind": kind, "turn": turn, "lost": away, "of": of}))
+    for processor in range(processors if ended else processors - 1):
+        for kind in traps.KINDS:
+            own = [away for at, which, _, away, _ in lost if (at, which) == (processor, kind)]
+            lines.append("end " + json.dumps({"processor": processor, "kind": kind, "turns": turns, "with_loss": len(own),
+                                              "lost": sum(own), "odd": 0}))
+    return "\n".join(lines) + "\n"
+
+
+def test_turns_are_counted_by_kind():
+    said = traps.read(raw([(0, "busy", 3, 1, 91), (1, "busy", 7, 10, 91), (1, "quiet", 9, 2, 22)]))
+    assert said == {"busy": {"turns": 200, "with_loss": 2, "bursts": 1}, "quiet": {"turns": 200, "with_loss": 1, "bursts": 0}}
+
+
+@pytest.mark.parametrize("away, bursts", [(9, 0), (10, 1)])
+def test_a_burst_is_more_than_a_tenth_of_the_turn(away, bursts):
+    assert traps.read(raw([(0, "busy", 3, away, 91)]))["busy"]["bursts"] == bursts
+
+
+@pytest.mark.parametrize("text, why", [
+    ("", "nothing"),
+    (raw(ended=False), "processor 1"),
+    (raw([(0, "busy", 3, 1, 91)]).replace('"with_loss": 1', '"with_loss": 2'), "2 turns with a loss and names 1"),
+    (raw(turns=100).replace('"kind": "quiet", "turns": 100', '"kind": "quiet", "turns": 99'), "99 of 100"),
+])
+def test_what_is_not_whole_is_refused(text, why):
+    with pytest.raises(ValueError, match=why):
+        traps.read(text)
+
+
+def test_the_chance_of_a_difference():
+    # The largest two of four are dealt to the first side in 1 of 6 ways.
+    assert traps.compared([3, 4], [1, 2])[0] == pytest.approx(1 / 6)
+    assert traps.compared([1, 2], [3, 4])[0] == traps.compared([0, 0], [0, 0])[0] == 1
+
+
+def test_between_what_the_difference_lies():
+    ours, others = [21, 22, 23, 24, 25, 26], [1, 2, 3, 4, 5, 6]
+    _, least, most = traps.compared(ours, others)
+    assert 15 < least < 20 < most < 25
+    # A difference inside is not called one once it is taken away, at 2.5 of 100 on either side, and one outside is.
+    for away, called in ((least + 0.1, False), (most - 0.1, False), (least - 0.1, True), (most + 0.1, True)):
+        left = [one - away for one in ours]
+        assert (min(traps.compared(left, others)[0], traps.compared(others, left)[0]) <= 0.026) == called, away
+
+
+def test_many_runs_are_dealt_by_chance():
+    alike = [1.0, 2.0] * 10
+    by_chance, least, most = traps.compared(alike, alike)
+    assert by_chance == pytest.approx(0.6, abs=0.05) and -0.5 < least < 0 < most < 0.5
+    assert traps.compared([number + 20 for number in range(20)], list(range(20)))[0] < 0.001
+
+
+def losing(turns):
+    return raw([(0, "busy", turn, 1, 91) for turn in range(turns)])
+
+
+def summed(folder, ours, others):
+    names = [[], []]
+    for side, texts in enumerate((ours, others)):
+        for number, text in enumerate(texts):
+            file = folder / f"{side}-{number}.txt"
+            file.write_text(text)
+            names[side].append(file)
+    return subprocess.run([sys.executable, "-I", HERE / "traps.py", "sum", *names[0], "--", *names[1]], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("ours, others, code, says", [
+    ([0] * 5, [0] * 5, 0, "busy turns with a loss: not more often"),
+    ([6, 7, 8, 9, 10], [1, 2, 3, 4, 5], 1, "busy turns with a loss: MORE OFTEN"),
+    # One bad run says nothing: the same build has such ones beside good ones.
+    ([36, 1, 2, 1, 2], [1, 2, 1, 2, 1], 0, "busy turns with a loss: not more often"),
+])
+def test_runs_are_held_against_runs(tmp_path, ours, others, code, says):
+    done = summed(tmp_path, map(losing, ours), map(losing, others))
+    assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("ours, says", [([losing(0)] * 4, "4 runs on a side"), ([losing(0)] * 4 + [raw(ended=False)], "processor 1")])
+def test_what_is_too_little_gives_no_answer(tmp_path, ours, says):
+    done = summed(tmp_path, ours, [losing(0)] * 5)
+    assert done.returncode == 2 and "INCOMPLETE" in done.stdout and says in done.stdout, done.stdout + done.stderr

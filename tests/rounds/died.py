@@ -2,16 +2,22 @@
 
   reset    the computer under it presses reset
   hang     one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
-  off      its plug is pulled. After 45 seconds, when virtax has given it up, it gets power again
+  off      the computer under it switches it off in an instant, and on again after 45 seconds, when virtax has given it up
+
+A server that nobody hears of within 90 seconds gets a reset, as a person would do it, and that is written down. Not
+later: the program in each machine ends a connection on which nobody asked for 150 seconds (work.py).
+
+With --stray-nmi the hang meets a Linux that panics on an NMI that it does not know, as server.sh sets it up for its own
+tests. Ubuntu does not do that.
 
 A caller asks each machine on new connections all the time, and asks on its two old ones when all is over. What we promise
 for each way is in docs/LIMITS.md, and WAYS says it once more for the check: a machine goes on, or it starts again from
 its disk. What is written down is what was seen, also when it is something else.
 
-  died.py <way> <folder> [--takeover]     run by three.sh"""
+  died.py <way> <folder> [--takeover] [--stray-nmi]     run by three.sh"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -23,13 +29,14 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
-from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, ready, stop_all, through, up_for, wait_for
+from cluster import DESK, GIVEN_UP, MACHINES, SERVERS, Machine, control_plane, gateways, ready, stop_all, through, up_for, wait_for
 from faults import boot
 from run import locked_server
 from virtax import Rig, session, startup
 from witness import clock, save
 
 HIT, SERVER = Rig(62), 3
+PATIENCE = 90  # s without a sign of life, then somebody presses reset
 SEC = 10**9
 # Does a machine of the dead server go on, with a second Linux of ours there? Without one it never does.
 WAYS = dict(reset=False, hang=True, off=False)
@@ -64,12 +71,37 @@ def reset():
     qmp("system_reset")
 
 
-def hang():
-    """The module is made on the server itself, and loading it never comes back."""
-    if HIT.call("ssh", "cat /proc/sys/kernel/nmi_watchdog", timeout=10).strip() != "1":
+def ready_to_hang(call, stray_nmi=False):
+    """Makes the module on the server itself. The watchdog that sees such a hang is on where Linux runs on a real
+    computer. In a virtual one Linux leaves it off by default, so it is switched on here."""
+    call("ssh", f"""set -e; mkdir -p hang; cd hang
+cat > hang.c <<'C'
+{HANG}
+C
+echo 'obj-m := hang.o' > Makefile
+make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
+    # These servers end their Linux on an NMI from outside (server.sh), which Ubuntu does not. This Linux and the next one
+    # get what Ubuntu has, unless it is about that.
+    call("ssh", f"echo kernel.unknown_nmi_panic={stray_nmi:d} > /etc/sysctl.d/99-z-of-this-round.conf; "
+         f"sysctl -q --system; test $(sysctl -n kernel.unknown_nmi_panic) = {stray_nmi:d}", timeout=20)
+    if call("ssh", "cd /proc/sys/kernel; echo 1 > nmi_watchdog; cat nmi_watchdog", timeout=10).strip() != "1":
         raise RuntimeError("this server has no watchdog that sees it")
-    subprocess.run([HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
-                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+
+
+def hang():
+    """Loading it never comes back, and neither does the connection that it was asked over: nobody waits for that one."""
+    return subprocess.Popen(
+        ["timeout", "60", HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def alarm(begun, wait=wait_for):
+    """When Linux said on its console that a processor hangs, however it goes on after that."""
+    def said():
+        with (folder_of_the_server() / "console.txt").open("rb") as f:
+            f.seek(begun)
+            return b"detected hard LOCKUP" in f.read()
+    return wait(said, time.monotonic() + PATIENCE)[0]
 
 
 def off():
@@ -92,6 +124,28 @@ class Event:
         """Virtax would have given the server up, and the server has been there again for a while."""
         return (self.asked is not None and self.back is not None
                 and clock() > max(self.asked + GIVEN_UP * SEC, self.back + 15 * SEC))
+
+
+@contextmanager
+def dying(event):
+    """The callers ask until they hear that the server is back. They hear it also when something goes wrong here, or they
+    would ask without end, and so would this program."""
+    event.asked = clock()
+    try:
+        yield
+    finally:
+        event.back = event.back or clock()
+
+
+def came_back(before, wait=wait_for):
+    """When the server was there as another Linux, and when somebody had to press reset for that."""
+    there, _ = wait(lambda: boot(HIT) != before, time.monotonic() + PATIENCE)
+    if there:
+        return there, None
+    pressed = clock()
+    print(f"server {SERVER} gave no sign of life for {PATIENCE} seconds and gets a reset by hand", flush=True)
+    reset()
+    return wait(lambda: boot(HIT) != before, time.monotonic() + 180)[0], pressed
 
 
 def made_for(takeover):
@@ -125,16 +179,12 @@ def run(args, stack):
         for n in (*SERVERS, DESK):
             stack.enter_context(locked_server(Rig(n)))
     if args.way == "hang":
-        HIT.call("ssh", f"""set -e; mkdir -p hang; cd hang
-cat > hang.c <<'C'
-{HANG}
-C
-echo 'obj-m := hang.o' > Makefile
-make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ cat make.txt; exit 1; }}""", timeout=180)
+        ready_to_hang(HIT.call, args.stray_nmi)
     rigs = made_for(args.takeover)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
     stack.callback(stop_all, rigs, pool)
+    gateways()
     with startup(), ThreadPoolExecutor(4) as some:
         list(some.map(lambda rig, owner: rig.create(owner), rigs, owners))
     print("eight machines run", flush=True)
@@ -150,20 +200,26 @@ make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ c
         w.mark("boundary", {"case": args.way})
     asks = [pool.submit(w.check) for w in witnesses]
     event.beside.wait(timeout=120)
-    event.asked = clock()
-    print(f"now server {SERVER}: {args.way}", flush=True)
-    {"reset": reset, "hang": hang, "off": off}[args.way]()
-    there, _ = wait_for(lambda: boot(HIT) != before, time.monotonic() + 180)
-    # ignored: the word it says is looked at, whatever the exit code
-    works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
-                                         timeout=6).strip() == "active", time.monotonic() + 120)
-    second = bool(HIT.second()) if there else None
-    event.back = works or clock()
+    begun, heard = (folder_of_the_server() / "console.txt").stat().st_size, None
+    with dying(event):
+        print(f"now server {SERVER}: {args.way}", flush=True)
+        {"reset": reset, "hang": hang, "off": off}[args.way]()
+        if args.way == "hang":
+            heard = stack.enter_context(ThreadPoolExecutor(1)).submit(alarm, begun)
+        there, pressed = came_back(before)
+        # ignored: the word it says is looked at, whatever the exit code
+        works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
+                                             timeout=6).strip() == "active", time.monotonic() + 120)
+        second = bool(HIT.second()) if there else None
+        event.back = works
     results = [ask.result() for ask in asks]
+    heard = heard and heard.result()
     control_plane(root, "after", seconds=120)
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
     control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
-    found = dict(way=args.way, takeover=args.takeover, second_linux=second, load=os.getloadavg()[0],
+    found = dict(way=args.way, takeover=args.takeover, stray_nmi=args.stray_nmi, asked_ns=event.asked, second_linux=second, load=os.getloadavg()[0],
+                 reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
+                 alarm_s=heard and round((heard - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1),
                  worker_s=works and round((works - event.asked) / SEC, 1),
                  leader=[row["said"]["ctl-1"] and row["said"]["ctl-1"]["leader"] for row in control],
@@ -176,6 +232,8 @@ def as_promised(found):
     """Is it what docs/LIMITS.md says? A machine of the other server never stops, and nothing runs twice."""
     goes_on = found["takeover"] and WAYS[found["way"]]
     mine = [m for m in found["machines"] if m["on"] == "worker-3"]
+    if found["takeover"] and found.get("reset_by_hand_s"):
+        return False
     return (all(m["went_on"] and m["starts"] == 1 for m in found["machines"] if m["on"] != "worker-3")
             and all(m["went_on"] == goes_on and m["phase"] == "running" for m in mine)
             and bool(found["second_linux"]) == goes_on
@@ -185,10 +243,13 @@ def as_promised(found):
 def words(found):
     lines = [f"{found['way']} of server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours: "
              + ("that one came up" if found["second_linux"] else "the server started again as a computer does")
+             + (f" after Linux' alarm at {found['alarm_s']} s" if found.get("alarm_s") else "")
+             + (f" after a reset by hand at {found['reset_by_hand_s']} s" if found.get("reset_by_hand_s") else "")
              + f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s, load {found['load']:.0f}"]
     for m in found["machines"]:
         lines.append(f"machine {m['machine']} on {m['on']}, then on {m['then_on']}: "
-                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})")
+                     + ("went on" if m["went_on"] else f"started again ({m['old_connections']})" if m["starts"] > 1 else
+                        f"did not start again, but its old connections ended ({m['old_connections']})")
                      + f"; no answer for at most {m['silent_s']} s; marker on its disk {m['marker']}")
     lines.append("as docs/LIMITS.md says" if as_promised(found) else "NOT as docs/LIMITS.md says")
     return "\n".join(lines)
@@ -199,6 +260,7 @@ def main():
     p.add_argument("way", choices=sorted(WAYS))
     p.add_argument("folder", type=Path)
     p.add_argument("--takeover", action="store_true")
+    p.add_argument("--stray-nmi", action="store_true")
     p.add_argument("--crash-at", type=float, default=90, help="not before the servers are up for so many seconds")
     args = p.parse_args()
     os.umask(0o077)

@@ -8,10 +8,15 @@ import sys
 import pytest
 
 import cluster_judge
-from conftest import SEEDS, change
+from conftest import apart, change, recount
 from judge import VIRTAX, judge, report
 import record
 import run
+import stock_judge
+import test_below
+import test_cluster_sum
+import test_died_sum
+import test_elsewhere_sum
 from virtax import TODAY
 from witness import save
 
@@ -61,7 +66,7 @@ def test_both_judges_for_a_stranger(played, tmp_path, checker, packed):
     ("no timer", "INCOMPLETE"), ("early", "FAIL"), ("old", "FAIL"), ("exact", "PASS")])
 def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
     """Processor 0 is well each time. Both replays have to look at the other one."""
-    raw = shutil.copytree(played / "1-live", tmp_path / "raw")
+    raw = apart(played / "1-live", tmp_path)
     lines = [json.loads(s) for s in (raw / "guest.jsonl").read_text().splitlines()]
     before, timers = lines[0]["devices"]["timers"], lines[-2]["devices"]["timers"]
     start, fired = timers["1"]
@@ -71,6 +76,7 @@ def test_timer_of_one_processor(played, tmp_path, checker, fault, answer):
         timers["1"] = {"early": [start, start + 9_999_999], "exact": [start, start + 10_000_000],
                        "old": [before["1"][1], fired]}[fault]
     (raw / "guest.jsonl").write_bytes(b"".join(map(record.line, lines)))
+    recount(raw)
     assert record.pack(raw, tmp_path / "run-timer", checker) == answer
 
 
@@ -141,7 +147,7 @@ def test_counts():
     (119_999, True, "INCOMPLETE"), (120_000, True, "FAIL"), (120_000, False, "INCOMPLETE")])
 def test_silence_after_the_comeback(tmp_path, silence, checker, waited, back, answer):
     """Both replays work the failure out from the times. The recorded verdict does not count."""
-    raw = shutil.copytree(silence, tmp_path / "raw")
+    raw = apart(silence, tmp_path)
     asked = json.loads((raw / "caller.jsonl").read_text().splitlines()[-1])["t_ms"]
     events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
     boots = next(e["data"] for e in events if e["step"] == "kernel_changed")
@@ -158,7 +164,7 @@ def test_silence_after_the_comeback(tmp_path, silence, checker, waited, back, an
 
 def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
     """Late in the record is not the same as waited for."""
-    raw = shutil.copytree(silence, tmp_path / "raw")
+    raw = apart(silence, tmp_path)
     events = [json.loads(s) for s in (raw / "events.jsonl").read_text().splitlines()]
     for e in events[[e["step"] for e in events].index("stream"):]:
         e["t_ms"] += 200_000
@@ -195,33 +201,139 @@ def test_one_other_byte_in_a_run_of_three_servers_is_seen(tmp_path, name, at, wh
     assert where in differs(run)
 
 
-def test_every_counted_verdict_is_ours(checker):
+def of_a_run(run):
+    """The folders of the rounds of a run and who judges them. Each row says what that judge says today."""
+    judged = {}
+    for row in record.rows(run / "rounds.jsonl"):
+        folders = stock_judge.places(run, row["case"]) if row["case"] in stock_judge.CASES else ()
+        if "round" in row:
+            who, folders = "judge.py", [run / f"{row['round']}-{row['case']}"]
+            found = report(folders[0])
+            assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1, folders[0]
+        elif folders and folders[0].is_dir():  # Of stock.py: what the clients were told, and the round of the witness.
+            who, found = "stock_judge.py", stock_judge.report(run, row["case"])
+            assert found == {k: row[k] for k in found} and record.rows(folders[0] / "verdict.json") == [found], folders[0]
+        else:
+            raise ValueError(f"{run}: no judge knows the row {row}")
+        judged |= dict.fromkeys(folders, who)
+    return judged
+
+
+def of_all(results, checker):
+    """Each folder with rows or a verdict that is not set aside, and who says the same of it today. One that no judge takes
+    is an error."""
+    def having(name):
+        return [p.parent for p in sorted(results.rglob(name)) if "superseded" not in p.relative_to(results).parts]
+    judged = {folder: who for run in having("rounds.jsonl") for folder, who in of_a_run(run).items()}
+    for p in having("verdict.json"):
+        said = json.loads((p / "verdict.json").read_text())
+        if p.name.startswith("run-"):
+            assert record.check(p, checker) == (said["python"], said["go"]), p
+            judged[p] = "both judges"
+        elif of_three_servers(p):
+            assert not differs(p), p
+            judged[p] = "cluster_judge.py"
+        elif p not in judged:
+            raise ValueError(f"{p}: no judge knows this verdict")
+        elif (p / "caller.jsonl").exists():  # This is what the caller said by itself.
+            assert said["verdict"] != "PASS" or judge(p) == "PASS", p
+    return judged
+
+
+def test_every_counted_verdict_is_ours(checker, tmp_path):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
-    counted = [p.parent for p in sorted(results.rglob("verdict.json"))
-               if "superseded" not in p.relative_to(results).parts]
-    packed = [p for p in counted if p.name.startswith("run-")]
-    counted = [p for p in counted if p not in packed]
-    assert counted and packed
-    for p in packed:
-        said, = record.rows(p / "verdict.json")
-        assert record.check(p, checker) == (said["python"], said["go"])
-    for p in {p.parent for p in counted if (p.parent / "rounds.jsonl").exists()}:
-        for row in record.rows(p / "rounds.jsonl"):
-            found = report(p / f"{row['round']}-{row['case']}")
-            assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1
-    three = [p for p in counted if of_three_servers(p)]
-    assert three and not [name for p in three for name in differs(p)]
-    wrong = [p.relative_to(results).as_posix() for p in counted if p not in three
-             if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
-    assert not wrong
+    assert set(of_all(results, checker).values()) == {"judge.py", "stock_judge.py", "cluster_judge.py", "both judges"}
+    stock = stock_judge.unpacked(results / "stock", tmp_path)
+    assert len(stock) > 5 and all(len(of_a_run(run)) == 4 for run in stock.values())
+
+
+def test_every_archive_is_of_a_series_that_is_judged_again():
+    """What lies in an archive is not seen above. Each of these has a test or a program that unpacks it and asks its
+    judge."""
+    results = ROOT / "results"
+    packed = {p.parent for p in results.rglob("*.tar*") if "superseded" not in p.relative_to(results).parts}
+    known = {*test_cluster_sum.RECORDED, *(test_died_sum.RECORDED / name for name in test_died_sum.SERIES),
+             *(test_elsewhere_sum.RECORDED / name for name in test_elsewhere_sum.SERIES),
+             test_below.RECORDED / "after-a-crash", results / "stock"}
+    assert packed and not packed - known
+
+
+@pytest.fixture
+def few(tmp_path):
+    """Some results: a run of stock.py and one of run.py."""
+    for name in ("stock/1-ours", "net/busy-1/results/round"):
+        shutil.copytree(ROOT / "results" / name, tmp_path / "results" / name)
+    return tmp_path / "results"
+
+
+def rows(folder, mutate):
+    return lambda results: change(results / folder, "rounds.jsonl", mutate)
+
+
+def new(name, text):
+    def write(results):
+        (results / "new").mkdir()
+        (results / "new" / name).write_text(json.dumps(text) + "\n")
+    return write
+
+
+STOCK, WITNESS = "stock/1-ours", "net/busy-1/results/round"
+UNKNOWN = {
+    "a round of stock.py without its clients": lambda results: shutil.rmtree(results / STOCK / "1-panic-clients"),
+    "a row that names no round": rows(WITNESS, lambda rows: rows[0].pop("round")),
+    "a row of another case": rows(STOCK, lambda rows: rows[0].update(case="off")),
+    "a round without its row": rows(STOCK, lambda rows: rows.pop()),
+    "a round of run.py without its row": rows(WITNESS, lambda rows: rows.pop()),
+    "rows without any verdict beside them": new("rounds.jsonl", dict(case="off", verdict="PASS")),
+    "a verdict without a row": new("verdict.json", dict(verdict="FAIL"))}
+OTHERS = {
+    "another verdict in the row": rows(STOCK, lambda rows: rows[0].update(verdict="FAIL")),
+    "another reason in the row": rows(STOCK, lambda rows: rows[0].update(reasons=["no_crash"])),
+    "a shorter wait in the row": rows(STOCK, lambda rows: rows[0]["waited_ms"].update(psql=1)),
+    "a shorter wait in the verdict": lambda results: change(
+        results / STOCK / "1-panic-clients", "verdict.json", lambda rows: rows[0]["waited_ms"].update(psql=1)),
+    "a session that the clients did not see": lambda results: change(
+        results / STOCK / "1-panic-clients", "clients.jsonl", lambda rows: rows.pop())}
+
+
+def test_the_few_are_judged(few, checker):
+    assert set(of_all(few, checker).values()) == {"judge.py", "stock_judge.py"}
+
+
+@pytest.mark.parametrize("what", UNKNOWN)
+def test_a_folder_that_no_judge_takes_is_an_error(few, checker, what):
+    UNKNOWN[what](few)
+    with pytest.raises(ValueError, match="no judge knows"):
+        of_all(few, checker)
+
+
+@pytest.mark.parametrize("what", OTHERS)
+def test_a_round_of_stock_that_says_something_else_is_seen(few, checker, what):
+    OTHERS[what](few)
+    with pytest.raises(AssertionError, match="1-panic-clients"):
+        of_all(few, checker)
+
+
+def test_the_plan_is_the_one_from_before_the_run(tmp_path, played, checker):
+    """It was written before the first round. The second judge holds the round against that, and not against its own word."""
+    run = shutil.copytree(played, tmp_path / "run")
+    plan = json.loads((run / "cases.json").read_text())
+    assert len(plan) == 6 and record.pack(run / "1-live", tmp_path / "run-whole", checker) == "PASS"
+    assert json.loads((tmp_path / "run-whole/cases.json").read_text()) == plan
+    for n, other in enumerate(([dict(plan[0], seed=plan[0]["seed"] + 2), *plan[1:]], plan[1:], [plan[0], *plan])):
+        (run / "cases.json").write_text(json.dumps(other))
+        with pytest.raises(ValueError, match="disagreement .*missing_trial"):
+            record.pack(run / "1-live", tmp_path / f"run-{n}", checker)
+    (run / "cases.json").unlink()
+    with pytest.raises(ValueError, match="cases.json"):
+        record.pack(run / "1-live", tmp_path / "run-alone", checker)
 
 
 def test_two_versions_of_virtax_are_not_one_number(tmp_path, played, checker):
     """All rounds of one fact ran on the same virtax, and the fact says on which."""
     root = tmp_path / "results"
     checks = shutil.copytree(played, root / "witness-checks")
-    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
     plain = record.controls(root, checker)["control-plain"]
     assert plain["virtax"] == TODAY and plain["rig"] == "qemu"
     other = next(name for name in VIRTAX if name != TODAY)
@@ -237,7 +349,8 @@ def earlier(tmp_path, played):
     repo = tmp_path / "repository"
     for name in ("rounds", "qemu"):
         shutil.copytree(ROOT / "tests" / name, repo / "tests" / name, ignore=shutil.ignore_patterns("__pycache__"))
-    for name, now, then in (("judge.py", "SCHEMA = 5 ", "SCHEMA = 4 "), ("recheck.go", "const form = 5", "const form = 4")):
+    for name, now, then in (("judge.py", "OLDEST, SCHEMA = 5, 6\n", "OLDEST, SCHEMA = 4, 4\n"),
+                            ("recheck.go", "const oldest, form = 5, 6\n", "const oldest, form = 4, 4\n")):
         file = repo / "tests/rounds" / name
         text = file.read_text()
         assert text.count(now) == 1

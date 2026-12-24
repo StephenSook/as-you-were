@@ -1,4 +1,5 @@
-# Linked in by generator.sh, only in a Linux that woke up after a crash.
+# Linked in by generator.sh, only in a Linux that woke up after a crash. It does not wait for raise-remember.service, which
+# writes to the server's drive: a drive that hangs is what a restart can hang on, and this has to be ready by then.
 [Unit]
 Description=A watchdog for a restart of the second Linux that hangs
 
@@ -6,3 +7,5 @@ Description=A watchdog for a restart of the second Linux that hangs
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/lib/raise/watchdog.sh
+TimeoutStartSec=60
+TimeoutStopSec=5

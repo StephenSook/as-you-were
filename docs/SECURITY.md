@@ -69,7 +69,7 @@ A second Linux from before stays loaded while all this is looked at (`raise/arm/
 - a processor on which we cannot keep machines (`raise/install/processor.sh`);
 - a server whose own system the second Linux could not bring up, because of the drive or the file system it is on (`raise/next/src/drive.rs::describe`);
 - a kept area that is not on the running kernel's line, or a line that would be too long (`raise/arm/src/line.rs::line`);
-- a card that may write into memory and has no driver, or one that we do not know, and a card that lets other computers write (`raise/first/src/devices.rs::unknown`);
+- a card that may write into memory and has no driver, when it does not leave the bus (`raise arm` takes it off first, `raise/first/src/devices.rs::unused`), or one that we do not know, and a card that lets other computers write (`raise/first/src/devices.rs::unknown`);
 - a watchdog that runs and whose driver we do not know (`raise/first/src/watchdogs.rs::drivers`);
 - no kept disk, or one that others than root can enter, storage server or worker started without it, a dump tool that would take the crash for itself, other code of the kernel that runs before the second Linux, an error that Linux would survive broken, too little room, interrupts that reach a machine past KVM, old-style DMA, or encrypted machines switched on (`raise/arm/src/server.rs::reasons`).
 
@@ -104,7 +104,7 @@ Where the installer got our programs, a service arms at each start of the server
 - To set such a tap down does not help. Linux then refuses only what a program writes to the tap. A machine's packets come from vhost-net, and that way does not ask whether the tap is up (`tun_xdp_one` in the kernel's `drivers/net/tun.c`). The test of the door shows it: `raise/next/src/door.rs::this_server_hears_a_machine_at_a_tap_without_a_door_also_when_it_is_down`.
 - When the door itself cannot be made, the tap stays down and its machine does not go on (`raise/next/src/machines.rs::taps`). The console, `/run/raise/steps.txt` and the machine's `waiting` text say why. It is as after a power cut: an ordinary machine starts again from its disks.
 
-If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error.
+If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error. The silence is there before a card has its name back, because the server's own system brings a card up as soon as it knows it, also when `raise-net` was ended in the middle (`results/net/ended-card-1`). With the names first, callers were refused then (`results/net/ended-card-old`).
 
 ## Open
 

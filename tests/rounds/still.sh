@@ -32,7 +32,10 @@
 #   disks           what lies in /keep for the disks of machines is of another boot: nothing goes on, both are named
 #   words           what goes on with the machines ends badly and has written down why, far too long: the server's own
 #                   system finds the beginning of that as the reason, in one line
-#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
+#   counters        performance counters run on every processor when it dies, as Linux uses them to see that one hangs, and the
+#                   second Linux ends when a counter that it does not know runs over: all processors work for 40 s in it
+#   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up 170 s later. The first
+#                   program ends what goes on after 180 s, and the chipset's watchdog counts twice
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
 #   restart         the server's own system in the second Linux is told to restart, and a driver hangs in it: the watchdog of
@@ -64,6 +67,9 @@
 # CONTROL-deaf. RAISE_NET names the built program that keeps the list of the network, and CONTROL the number of a second
 # server, for virtax's control node (the one after n).
 #
+# CPUS is the number of processors (4, as `less` needs it). UEFI names the folder with OVMF_CODE_4M.fd and
+# OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware.
+#
 # No real machine runs in these rounds: a small program (still/look.c) stands where they would go on.
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
@@ -74,7 +80,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks words watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
+kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks words counters watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors CONTROL-restart)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
 keeps=${KEEPS:-machines}
@@ -155,6 +161,10 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
+  if [ -n "${UEFI:-}" ]; then
+    cp "$UEFI/OVMF_VARS_4M.fd" "$work/"
+    more+=" -drive if=pflash,format=raw,readonly=on,file=$UEFI/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=$work/OVMF_VARS_4M.fd"
+  fi
   if [ "$keeps" = machines ]; then
     sizes+=(--region "$region")
     server down "$n"
@@ -182,7 +192,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
-  local over='' way='' raise=raise khz end
+  local over='' way='' raise=raise khz end order
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -212,8 +222,12 @@ round() { # round <kind> <number>
     oops) way='oops=1' ;;
     program) way='oops=2' ;;
     words) over="look.how say" ;;
-    watchdog) over="look.how 'stay 300'" ;;
-    CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
+    counters)
+      over="look.how 'work 40'"
+      on 'sysctl -q kernel.nmi_watchdog=1; dmesg | grep "NMI watchdog: " | tail -n 1' > "$to/counters.txt"
+      ;;
+    watchdog) over="look.how 'stay 170'" ;;
+    CONTROL-watchdog) over="look.how 'stay 170' raise/watchdogs ''" ;;
     CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&
     system | CONTROL-system | restart | CONTROL-restart | twice) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;
@@ -260,10 +274,15 @@ round() { # round <kind> <number>
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
-  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
-    > /dev/null 2>&1 < /dev/null || true # ignored: the login never ends in order, its server is gone.
+  # Beside the wait for the next Linux: this login never ends in order, and on a slow computer it takes some seconds before
+  # the crash is ordered.
+  timeout 60 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
+    > /dev/null 2>&1 < /dev/null &
+  order=$!
   back "$boot"
   # ignored: it may have ended with the server.
+  kill "$order" 2> /dev/null || true
+  # ignored: and so may this one.
   kill "$flood" 2> /dev/null || true
   case $kind in
     *system) stays "$to" 600 ;;
@@ -273,9 +292,11 @@ round() { # round <kind> <number>
   esac
   # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
   end=$(cat "$to/restart.end" 2> /dev/null || server console "$n" --size)
-  rm -f "$to/restart.end"
-  server console "$n" --from "$from" | head -c $((end - from)) | tr -d '\r' |
+  # In a file first: whoever writes into a pipe that is closed early ends with an error, and with it the whole test.
+  server console "$n" --from "$from" > "$to/console.all"
+  head -c $((end - from)) "$to/console.all" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
+  rm -f "$to/restart.end" "$to/console.all"
   # ignored: an empty file says that nothing was written down, and count.py judges that.
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
   on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
@@ -291,7 +312,9 @@ round() { # round <kind> <number>
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches | CONTROL-clock) again '' ;;
-    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
+    # The tool has loaded its own second Linux since the restart, and raise arm takes nobody else's away. The next crash
+    # comes a moment later.
+    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off; kexec -p -u; sync' ;;
     twice) round again "$number" ;;
   esac
 }
@@ -368,7 +391,7 @@ stays() { # stays <folder> <seconds>: whether the system that started in the sec
 }
 
 fresh() { # fresh <n> <folder>: a new server and a new folder for what it says
-  n=$1 out=$2 cpus=4 region=${REGION:-1} port=$((20000 + RANDOM % 10000))
+  n=$1 out=$2 cpus=${CPUS:-4} region=${REGION:-1} port=$((20000 + RANDOM % 10000))
   mkdir "$out"
   out=$(cd "$out" && pwd)
   work=$(mktemp -d)
@@ -384,7 +407,8 @@ finish() { # what ran, and the hashes of everything that is kept
   local tree
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, for $keeps, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; [ -d /sys/firmware/efi ] && echo "firmware: UEFI" || echo "firmware: BIOS"'
+    echo "tree $tree, for $keeps, $cpus processors, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
   server down "$n"
   [ "$keeps" = machines ] || server down "${CONTROL:-$((n + 1))}"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"

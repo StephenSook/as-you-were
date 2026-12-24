@@ -24,10 +24,11 @@ import cluster_judge
 from faults import boot, catalog, new_seeds, schedule
 from judge import totals
 from run import counted, key_scan, locked_server
-from virtax import Rig, session, startup
+from virtax import DRIVERS, Rig, session, startup
 from witness import Missing, clock, inspect, save
 
 CLUSTER = HERE.parent / "qemu/cluster.sh"
+RIG = os.getenv("AYW_RIG", "qemu")  # metal: rented servers, see tests/metal/cluster.sh
 DESK = 63  # vx and the shared pool. It stays up.
 SERVERS = (60, 61, 62)
 WORKERS = {"worker-2": 61, "worker-3": 62}
@@ -62,7 +63,7 @@ class Crash:
         try:
             self.beside.wait(timeout=60)
             done = subprocess.run([CLUSTER, "crash", *map(str, self.servers)], text=True, stdout=subprocess.PIPE,
-                                  timeout=120)
+                                  timeout=120 if RIG == "qemu" else 1800)
             (self.root / "crash.jsonl").write_text(done.stdout)
             self.rows = [r for r in map(json.loads, done.stdout.splitlines()) if "server" in r]
             done.check_returncode()
@@ -116,6 +117,7 @@ class Machine(Rig):
         self.made_on = next(name for name in WORKERS if name != self.worker) if moved else self.worker
         super().__init__(WORKERS[self.worker])
         self.point = point
+        self.orders = self.orders.with_name("orders-cluster.jsonl")  # One crash there is many rounds.
         self.helper, self.crash, self.stopping, self.beside = Rig(DESK), None, False, False
         self.machine = None  # Until its making is over.
 
@@ -131,7 +133,10 @@ class Machine(Rig):
         return self.helper.call("ssh", command, timeout=timeout)
 
     def key_files(self, folder):
-        """All servers of the cluster have one key for the login, and each has one of its own."""
+        """All servers of the cluster have one key for the login, and each has one of its own. Of a rented server only the
+        key for the login is here."""
+        if self.kind == "metal":
+            return sorted({key for n in (*SERVERS, DESK) for key in Rig(n).key_files(folder)})
         return [folder.parent / "key", *sorted(folder.parent.glob("ayw*/ssh_host_ed25519_key"))]
 
     def ear(self):
@@ -223,9 +228,17 @@ class Machine(Rig):
         super().remove(kind, row, end)
 
 
+def address(control):
+    """Where this control node listens."""
+    if RIG == "qemu":
+        return f"192.168.{os.environ['AYW_NET']}.{119 + control}"
+    lines = (Path(os.environ["AYW_STATE"]) / "cluster.txt").read_text().splitlines()
+    return next(words[2] for words in map(str.split, lines) if words and words[0] == str(59 + control))
+
+
 def told(control):
     """What this control node says about the cluster. Its addresses are left out."""
-    api = f"192.168.{os.environ['AYW_NET']}.{119 + control}"
+    api = address(control)
     lines = Rig(DESK).call("ssh", f"set -e -o pipefail; export VIRTAX_API={api}; for kind in {' '.join(FIELDS)}; do "
                            "timeout 5 vx $kind list --json | jq -c .; done", timeout=40).splitlines()
     pages = dict(zip(FIELDS, map(json.loads, lines), strict=True))
@@ -343,6 +356,20 @@ def up_for(seconds):
         time.sleep(min(seconds - least, 5))
 
 
+def gateways():
+    """Can the machines of each worker get out? They send all that leaves the cluster to the hardware address of their
+    gateway. virtax gives it to `virtax-net0` a moment after it made that, and udev sometimes puts its own one there. Then
+    Linux drops what they send without a word, and their callers wait for them until the round breaks off. Nothing is put
+    right here: that would be another server than the one that virtax made."""
+    for n in WORKERS.values():
+        device = json.loads(Rig(n).call("ssh", "ip -j address show dev virtax-net0", timeout=10))[0]
+        own = next(row["local"] for row in device["addr_info"] if row["family"] == "inet")
+        wanted = "02:00:" + ":".join(f"{int(part):02x}" for part in own.split("."))
+        if device["address"] != wanted:
+            raise ValueError(f"server {n - 59}: virtax-net0 has the hardware address {device['address']}, and its machines send "
+                             f"to {wanted}. None of them can open a connection to its caller, so no round begins")
+
+
 def ready(root, args):
     """Is a second Linux ready on each server? `--normal N` takes the one of server N away before the crash: that is a
     server whose second Linux does not come up."""
@@ -389,8 +416,9 @@ def crash_all(root, args, stack):
         rig.beside = args.only not in (None, int(rig.number) - 59)
     live, then = plan(rigs, args.takeover)
     save(root / "cases.json", live + then, "x")
-    bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in (*SERVERS, DESK)}
-    keys = stack.enter_context(rigs[0].keys(bounds[DESK][0]))
+    # A real server is known by another one that hears it. The desk stays up and has nobody who listens to it.
+    bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in SERVERS + (() if RIG == "metal" else (DESK,))}
+    keys = stack.enter_context(rigs[0].keys(bounds[DESK][0] if DESK in bounds else Path(os.environ["AYW_STATE"]) / f"metal-{DESK}"))
     if args.write_out:
         for n in WORKERS.values():
             Rig(n).call("ssh", "sysctl -qw vm.dirty_expire_centisecs=100 vm.dirty_writeback_centisecs=100")
@@ -400,6 +428,7 @@ def crash_all(root, args, stack):
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
     stack.callback(stop_all, rigs, pool)
     up_for(args.create_at)
+    gateways()
 
     def create(rig, owner):
         rig.takeover = args.takeover
@@ -452,8 +481,8 @@ def crash_all(root, args, stack):
         save(root / "rounds.jsonl", row)
     save(root / "totals.json", totals(row["verdict"] for row in rows), "x")
     save(root / "faults.json", {n - 59: subprocess.run(
-        [CLUSTER.with_name("server.sh"), "faults", str(n)], stdout=subprocess.DEVNULL).returncode
-        for n in (*SERVERS, DESK)}, "x")
+        [DRIVERS[RIG], "faults", str(n)], stdout=subprocess.DEVNULL).returncode
+        for n in (*SERVERS, DESK)}, "x")  # Nobody hears a rented desk: see server.sh there.
     if (secret := key_scan(keys, root)) != "checked":
         raise ValueError(f"the search for keys of these servers in the files of this run: {secret}. Keep them private.")
 

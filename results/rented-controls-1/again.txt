@@ -1,0 +1,12 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/rented-controls-1
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+c-makers FAIL        FAIL        no       162        0            -           -                         guest_restarted wrong_word connection_reset disk_lost_writes
+c-no-capture FAIL        FAIL        no       160        161          -           -                         guest_restarted wrong_word connection_reset machine_started_again
+c-no-disk FAIL        FAIL        no       617        0            -           -                         guest_restarted wrong_word connection_reset disk_lost_writes
+A run of before form 6 whose files were not put here is not seen by this.
+
+FACT {"id": "rented-controls-1-went-on-metal-35828c8b-35828c8b", "value": 0, "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19+ayw.35828c8be2ca)", "n": 2, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/again.py results/rented-controls-1"}
+FACT {"id": "rented-controls-1-confirmed-before-on-disk-metal-35828c8b-35828c8b", "value": 152, "unit": "writes", "n": 769, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/again.py results/rented-controls-1"}
+FACT {"id": "rented-controls-1-went-on-metal-plain-35828c8b", "value": 0, "unit": "crashes of a real server after which the machine went on, as both judges say (vx 0.1.19)", "n": 1, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/again.py results/rented-controls-1"}
+FACT {"id": "rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b", "value": 0, "unit": "writes", "n": 155, "worst": null, "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec", "run": "python3 tests/rounds/again.py results/rented-controls-1"}

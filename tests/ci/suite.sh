@@ -77,7 +77,7 @@ if [ "$part" = left-out ]; then
   cd virtax
   # The worker's build takes Go modules, which its build script may not fetch itself.
   if [ -d worker/images ]; then (cd worker/images && GOTOOLCHAIN=local go mod download) || stop 'go cannot fetch the modules of virtax'; fi
-  ran=0 passed=0 out=$(mktemp)
+  ran=0 passed=0 incomplete=0 out=$(mktemp)
   while IFS=$'\t' read -r package words test _; do
     if [ -z "$package" ] || { [ -n "$wanted" ] && [ "$package" != "$wanted" ]; }; then continue; fi
     ran=$((ran + 1))
@@ -86,12 +86,17 @@ if [ "$part" = left-out ]; then
       grep -q '^test result: ok\. 1 passed' "$out"; then
       passed=$((passed + 1))
       echo "left out, run here: $package $test: passed"
+    elif grep -q '^INCOMPLETE, neither passed nor failed: ' "$out"; then
+      grep '^INCOMPLETE, neither passed nor failed: ' "$out"
+      incomplete=$((incomplete + 1))
+      echo "left out, run here: $package $test: INCOMPLETE"
     else
       tail -n 30 "$out"
       echo "left out, run here: $package $test: FAILED"
     fi
   done <<< "$(left_rows)"
   [ "$ran" -gt 0 ] || stop "no test of $wanted is left out, so nothing ran"
+  [ "$incomplete" = 0 ] || echo "left-out: $incomplete incomplete, to be run again on a quiet computer"
   echo "left-out: $passed of $ran passed, of $(git rev-parse --short=9 HEAD)"
   [ "$passed" = "$ran" ]
   exit

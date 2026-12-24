@@ -90,7 +90,9 @@ class Linked:
             name, version, root = line.split(" ", 2)
             self.add(name, version, "see its text", pathlib.Path(root), programs, f"https://{name}")
         go = pathlib.Path(run(folder, "go", "env", "GOROOT", GOTOOLCHAIN="local").strip())
-        self.add("go", run(folder, "go", "env", "GOVERSION", GOTOOLCHAIN="local").strip()[2:], "BSD-3-Clause", go / "LICENSE", programs, "https://go.dev")
+        # Ubuntu's package of Go, which virtax/setup installs, has the text with those of all packages and not in Go's own folder.
+        text = go / "LICENSE" if (go / "LICENSE").is_file() else debian(go / "bin/go")[3]
+        self.add("go", run(folder, "go", "env", "GOVERSION", GOTOOLCHAIN="local").strip()[2:], "BSD-3-Clause", text, programs, "https://go.dev")
 
 
 def debian(path):

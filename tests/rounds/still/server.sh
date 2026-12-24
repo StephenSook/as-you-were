@@ -40,6 +40,8 @@ case $1 in
     ./raise-state arm
     ;;
   image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
+    # The kernel to load is there. arm.sh does the same, because a start can leave the server without this drive.
+    bash /usr/lib/raise/boot.sh
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
     python3 -I - > look.places << 'PY'
@@ -173,13 +175,14 @@ PY
     echo 'by a test' > /run/raise/given
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
-    place=$(python3 -I - $((SECOND_MIB << 20)) << 'PY'
+    python3 -I - $((SECOND_MIB << 20)) > next.place << 'PY'
 # Every whole block of the dead one's memory that this Linux does not have. The highest ones in a row below 4 GiB are
-# for the next. This Linux' own place lies between them, and at every start somewhere else.
+# for the next. This Linux' own place lies between them, and at every start somewhere else, so in a server as small as this
+# one there may be less than the installer asked for: 512 MiB are enough for the small programs of these rounds.
 import struct, sys
 from pathlib import Path
 MEMORY = Path("/sys/devices/system/memory")
-size, block = int(sys.argv[1]), int((MEMORY / "block_size_bytes").read_text(), 16)
+asked, block = int(sys.argv[1]), int((MEMORY / "block_size_bytes").read_text(), 16)
 free = []
 with open("/proc/vmcore", "rb") as core:
     for _ in range(struct.unpack_from("<H", core.read(64), 56)[0]):
@@ -187,17 +190,21 @@ with open("/proc/vmcore", "rb") as core:
         if kind == 1:
             free += range(-(-at // block) * block, (at + there) // block * block, block)
 free = [at for at in free if at and not (MEMORY / f"memory{at // block}").exists()]
-rows = (range(at, at + size, block) for at in sorted(free, reverse=True) if at + size <= 1 << 32)
+sizes = range(asked // block * block, (512 << 20) - 1, -block)
+rows = (range(at, at + size, block) for size in sizes for at in sorted(free, reverse=True) if at + size <= 1 << 32)
 place = next((row for row in rows if set(row) <= set(free)), None)
 assert place, [hex(at) for at in free]
 (MEMORY / "auto_online_blocks").write_text("online")
 for at in free:
     if at not in place:
         (MEMORY / "probe").write_text(hex(at))
-print(hex(place[0]))
+print(hex(place[0]), len(place) * block)
 PY
-)
-    insmod plant/next.ko at="$place" size="$((SECOND_MIB << 20))" resource="0x$(sed -n 's/ . crashk_res$//p' /proc/kallsyms)"
+    read -r place size < next.place
+    # In this Linux only that is what was asked for.
+    sed "s/^SECOND_MIB=.*/SECOND_MIB=$((size >> 20))/" /var/lib/raise/areas > /run/raise/areas
+    mount --bind /run/raise/areas /var/lib/raise/areas
+    insmod plant/next.ko at="$place" size="$size" resource="0x$(sed -n 's/ . crashk_res$//p' /proc/kallsyms)"
     # And over the rest too: this Linux has never written to most of it.
     python3 -I - << 'PY'
 import mmap
@@ -242,6 +249,8 @@ PY
   dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux
     systemctl unmask kdump-tools.service
     systemctl enable kdump-tools.service
+    # The crash comes a moment later, and what is not on the drive by then has not happened.
+    sync
     ;;
   stranger) # the card that nothing knows gets leave to write into memory
     for card in /sys/bus/pci/devices/*; do

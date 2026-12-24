@@ -1,0 +1,1 @@
+{"reasons":["sessions_went_on"],"verdict":"PASS","waited_ms":{"curl":2981,"psql":2941,"redis-cli":2966}}

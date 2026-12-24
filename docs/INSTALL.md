@@ -8,7 +8,7 @@ What it does was tried on virtual servers (`tests/qemu/install.sh`). `docs/LIMIT
 
 Take a release apart and call these in its folder, as root. The sizes are examples in GiB. <!-- not a result: examples of sizes -->
 
-1. `bash raise/install/preflight.sh --region 32 --keep 8` says for each need whether this server has it. It changes nothing.
+1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
 3. Restart the server when the installer says so.
 4. `raise status` says whether this server is protected, and against what. Each reason against it has its own line.
@@ -39,11 +39,14 @@ Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a s
 
 ## The kept disk
 
-`/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty.
+`/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty. 32 MiB of it are set aside for what is written after a crash, in the file `/keep/raise/spare`. <!-- not a result: the size that raise gives the file -->
 
-- **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. Until then virtax does not start any machine, and the server is not protected.
-- **One of ours that is damaged beyond a simple repair** stays too, because it may hold the only copy of machines. To throw it away: `/usr/lib/raise/keep.sh new`, then `systemctl start multi-user.target`.
+- **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. It is never made anew by itself, also when it lies over an old one of ours.
+- **One of ours that is damaged beyond a simple repair** stays too, because it says which machines are not to be started again without a person. All of it is checked at every start. To throw it away: `/usr/lib/raise/keep.sh new`, then restart the server.
+- **An empty one is made anew only where the memory is this server's own.** The line of the running Linux has to have our word for that place, and the firmware has to call it usual memory.
 - **In the second Linux nothing is ever made anew,** whoever asks.
+
+When the kept disk is refused, virtax starts all the same. `/keep` is ordinary memory then, as large as the kept disk at most. Machines run, each of them says that it is not protected, and one with the label `recovery=strict` is not started. No second Linux is loaded, so a crash is what it was before the installation. `raise status` says why the disk was refused and what to type. After that the next start has it again. It is the same when the disk cannot be mounted, when its memory does not appear, or when all that has not come to an end after 30 seconds. <!-- not a result: the limit in raise-keep.service -->
 
 ## Is there always a place for the second Linux?
 
@@ -60,4 +63,6 @@ After each start it takes some seconds until the second Linux waits. On that ser
 
 ## How to take it back
 
-`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded.
+`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out when it is not needed. It changes nothing either while `/boot` has no drive, because the boot menu lies there.
+
+virtax's own programs stay those of our build, and they run on without protection. To have those of its makers again, restart the server first. Then set `url` and `version` in `cluster.toml` back to their release, take `virtax-install` and `vx` from there, and call `./virtax-install up cluster.toml`. That was done on one rented server without machines running, and the disks of its machines stayed. With machines running it was not tried.

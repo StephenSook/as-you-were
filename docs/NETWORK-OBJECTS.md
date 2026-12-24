@@ -20,7 +20,7 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
 - `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
   ends with 1: that network is newer than the list. From before its first change until it is done there is the file
   `/run/raise/net-begun`. A second `put` that finds it changes nothing and ends with 1, whether the other one still runs or
-  broke off half way: only a new start of the server makes such a network whole. A `put` that was refused before it changed
+  broke off half way: only a new start of the server makes such a network whole (`results/net/ended-tap`). A `put` that was refused before it changed
   anything takes the file away again.
 - Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
   memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
@@ -117,7 +117,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 | Object | Made by | Content from |
 |---|---|---|
 | Tunnel `virtax-net-tun` (geneve, port 6082, hardware address by lot, `rp_filter=0`) | `worker/network/src/network.rs:30`, `:339-340` | settings |
-| `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:341-346` | settings |
+| `virtax-net0` (dummy, no ARP, hardware address `02:00:` + gateway, the gateway /32) | `network.rs:31`, `:374-378` | settings |
 | Programs `from_other_hosts` (tunnel, incoming), `from_this_host` (`virtax-net0`, outgoing) | `network.rs:320-456` | settings |
 | 30 pinned maps | `network.rs:34-70` | see part 6 |
 | nft table `ip virtax-net`: set `nets`, masquerade of the machines' connections by the **name** of the card | `worker/network/src/outside.rs:13-48` | the rule: settings; the set: the machines |
@@ -147,6 +147,10 @@ this second network loses every connection through a public port: the answers of
 | Its address in the nft set `nets` | `outside.rs:36` | the machines |
 | Entry in `VIRTAX_PUBLIC` and `VIRTAX_SEGMENTS` of the ingress node for each public port | `network.rs:1279` | the cluster's state |
 
+A machine's frames to its gateway do not depend on the hardware address of the tap. The tap carries the program `at_the_machine` at `tc` ingress, set last (`network.rs:982` attaches it before the tap is brought up, and it stays through any later change of the device). Linux runs the `tc` ingress program as a frame comes in, before it reaches `ip_rcv_core`, where the kernel drops a frame whose destination hardware address is not the device's own (`PACKET_OTHERHOST`). The program ends every frame of the machine with one of two answers (`worker/ebpf/src/decision.rs`, `Decision::conclude`): it sends it on to another device (`bpf_redirect`, `bpf_redirect_peer`: the gateway device, a peer, the tunnel) or it drops it (`TC_ACT_SHOT`); it never lets a frame fall through to the host's own stack (no `TC_ACT_OK` in the program). A redirected frame leaves the tap before `ip_rcv_core`, a dropped one is freed, so the kernel's check of the tap's address never acts on it. The tap's own hardware address is therefore not on the path: whatever a race with udev leaves on the tap, the machine's frames still go on. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code.
+
+The hardware address of `virtax-net0` is on that path. What a machine sends to its gateway or through it to the outside is handed to this device as if it had come in there (`Decision::Host`, `bpf_redirect` with `BPF_F_INGRESS`), addressed to the gateway. There Linux does compare, and drops it when the device has another address. virtax as published makes the device and sets its address a moment later. udev also gives a new device an address when it has only the kernel's random one, and when its look falls between the two, it writes its own over the right one. Then no machine of that worker opens a connection to the outside, and nothing says so (`results/net/device-address`). Here the address is in the message that makes the device (`netlink.rs`, `make`), so udev finds it set and leaves it alone. After a crash this could not happen before either: `put` makes the device when no udev runs yet, and the worker takes the one that is there.
+
 ## 6. What only the dead Linux had
 
 | What | Where | Without it |
@@ -159,7 +163,7 @@ this second network loses every connection through a public port: the answers of
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
 | **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset |
-| Hardware addresses of the neighbours | the kernel | asked for again |
+| Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer <!-- not a result: a setting of raise-net --> |
 
 Two kinds of values cannot be copied as they are:
 

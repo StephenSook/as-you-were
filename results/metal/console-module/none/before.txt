@@ -1,0 +1,8 @@
+0
+md0 : active raid1 nvme0n1p2[2] nvme1n1p2[0]
+      937162055 blocks super 1.2 [2/2] [UU]
+runs, 298 s left
+no console module
+[53808.897072] sp5100_tco: SP5100/SB800 TCO WatchDog Timer Driver
+[53808.897163] sp5100-tco sp5100-tco: Using 0xfeb00000 for watchdog MMIO address
+[53808.897224] sp5100-tco sp5100-tco: initialized. heartbeat=60 sec (nowayout=0)

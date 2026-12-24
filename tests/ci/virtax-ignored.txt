@@ -292,6 +292,7 @@ virtax-network	virtax/worker/network/src/tests/boundary.rs	nothing_unwrapped_fro
 virtax-network	virtax/worker/network/src/tests/boundary.rs	the_fabrics_own_passes_by_either_link_with_this_endpoint_as_source	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/boundary.rs	the_fabrics_tunnel_carries_both_ways_whatever_the_hosts_check_of_the_way_back	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/boundary.rs	what_the_endpoint_sends_never_leaves_by_the_card_when_its_way_is_gone	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/device.rs	the_workers_device_is_never_seen_without_its_hardware_address	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	a_network_waits_a_moment_for_the_one_it_replaces_to_let_go	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	a_second_network_over_one_pin_directory_is_refused_and_the_edge_stays	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	an_edge_runs_back_out_before_from_other_hosts_and_at_the_edge_on_its_card_with_the_same_maps	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
@@ -619,6 +620,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_byte_typed_is_read_once_wherever_th
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_crash_while_a_machine_is_taken_away_leaves_all_of_it_or_none	not run	needs /dev/kvm and a C compiler
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_full_disk_costs_a_machine_its_protection_and_nothing_else	not run	needs /dev/kvm and root
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_needs_none_of_the_files_it_was_started_from	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_starts_itself_again_where_a_new_one_has_no_room	not run	needs /dev/kvm and root
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_not_kept_is_not_given_to_the_host_module	not run	needs /dev/kvm and a C compiler
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_prepared_is_not_started_too	not run	needs /dev/kvm and a C compiler
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_machine_that_is_stopped_and_started_has_its_files_beside_it_again	kvm	needs /dev/kvm
@@ -688,9 +690,23 @@ virtax-worker	virtax/worker/bin/src/real.rs	what_a_worker_s_view_of_a_busy_clust
 virtax-worker	virtax/worker/bin/src/real_unnamed_tests.rs	unnamed_cost	not run	a measurement, in a release build
 virtax-worker	virtax/worker/bin/src/services/host/tests.rs	as_root_a_host_service_runs_as_its_own_user_and_in_no_other_group	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/hibernation.rs	how_soon_a_started_worker_is_caught_up	not run	a measurement
+virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_line_that_a_thread_without_a_log_came_to_first_is_kept	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_machine_switched_here_asks_the_network_for_no_tap_in_the_switch	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/prepared.rs	as_root_a_tap_removed_from_outside_after_the_expect_is_set_up_again_in_the_switch	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/last/transport.rs	how_fast_a_moves_last_and_rounds_travel_scattered_against_in_one_piece	not run	a measurement: prints how fast a move's memory travels
 virtax-worker	virtax/worker/bin/src/work/tests/rebooted.rs	as_root_a_machine_started_again_after_its_host_restarted_has_its_tap_up_on_a_real_network	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/rebooted.rs	as_root_a_route_deleted_behind_the_worker_is_back_within_a_look	root	needs root: ./check runs it with sudo
 virtax-worker	virtax/worker/bin/src/work/tests/straight.rs	scanning_speed	not run	a measurement, run by hand in release
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_machine_that_is_stopped_leaves_nothing_of_its_tap	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_machine_that_was_moved_away_gets_no_tap_before_it_is_ended	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_net_that_an_older_view_lacks_is_not_given_up	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_is_taken_wherever_in_a_pass_the_view_catches_up	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_is_taken_while_another_machine_has_none	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_of_no_machine_is_said_once_the_view_follows	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_could_not_be_taken_is_asked_for_again	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_tap_that_has_a_program_keeps_it_until_the_view_follows	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_view_that_does_not_follow_opens_no_tap	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_way_that_an_older_view_lacks_stays	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_worker_that_is_held_up_later_opens_no_tap	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_a_worker_that_takes_no_machine_back_takes_the_tap_also_when_held_up	root	needs root: ./check runs it with sudo
+virtax-worker	virtax/worker/bin/src/work/tests/taps.rs	as_root_the_tap_of_a_machine_that_belongs_elsewhere_is_left	root	needs root: ./check runs it with sudo

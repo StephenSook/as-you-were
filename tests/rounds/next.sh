@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # A test server on which a machine made with vx goes on when its Linux crashes. This only makes it ready: virtax is
 # installed by its own installer from a release with our build in it, and the kept areas and the second Linux are in
-# force. What becomes of a machine there is for tests/rounds/run.py to say (see README.md).
+# force. What becomes of a machine there is for tests/rounds/run.py to say. What it needs for a round that counts stands in
+# README.md beside this, under "Before a series".
 #
 #   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
 #                               programs come from the folder TOOLS, or are built here.
 #   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
 #                               waits until that one is loaded, and says how many starts had no room
+#   next.sh play <run> -- <command>
+#                               one round: the command that calls run.py with that name for --run. When it ends with 75 and
+#                               says NOT STARTED or NOT A RESULT, the computer under the server had no memory left. That is
+#                               written into the list of the orders. An order to crash our build counts all the same. The
+#                               round is not played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
+#   next.sh left <n> <folder>   one crash of server n, which is ready: what whoever has a connection to a machine is told
+#                               when it cannot come back, or what is kept of it is damaged. Raw output into the new folder.
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
@@ -48,7 +56,8 @@ for said in map(json.loads, sys.stdin):
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
   local id
-  for _ in $(seq 240); do
+  local end=$((SECONDS + 1200))
+  while [ "$SECONDS" -lt "$end" ]; do
     id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
@@ -57,11 +66,16 @@ restarted() { # restarted <boot id>: wait until another Linux than this one can 
   exit 2
 }
 
+room() { # what this Linux has set aside for the second one. While that is being loaded, the kernel says that this is busy
+  # shellcheck disable=SC2016 # this shell is on the server
+  on 'for _ in $(seq 60); do cat /sys/kernel/kexec_crash_size 2> /dev/null && exit; sleep 1; done; cat /sys/kernel/kexec_crash_size'
+}
+
 # Linux puts itself at a random place at each start, and then no free piece may be left that is large enough. Such a
 # server is not protected and says so. That is no round, but how often it was so is part of the result.
 placed() {
   local boot size none=0
-  size=$(on cat /sys/kernel/kexec_crash_size)
+  size=$(room)
   while [ "$size" = 0 ]; do
     none=$((none + 1))
     [ "$none" -lt 10 ] || { echo 'ten starts, and none had room for the second Linux' >&2; exit 2; }
@@ -69,7 +83,7 @@ placed() {
     on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
     restarted "$boot"
     server wait "$n" >&2
-    size=$(on cat /sys/kernel/kexec_crash_size)
+    size=$(room)
   done
   echo "starts without room for the second Linux: $none"
 }
@@ -81,8 +95,39 @@ loaded() {
   on 'for _ in $(seq 180); do /root/raise/programs/raise loaded > /dev/null && break; sleep 1; done; /root/raise/programs/raise loaded' >&2
 }
 
+# The restart after the installer. Where GRUB cannot write, as on a RAID, it cannot note that it tries a start, and a usual
+# restart is with the words from before, without kept memory. There the installer asks for start.sh, which starts the next
+# Linux without GRUB. GRUB gets our words when that start is a good one, so no other restart may come before.
+first_start() {
+  local boot state code=0
+  state=$(on 'grub-editenv - list' | sed -n 's/^raise_state=//p')
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # A rented one that hangs as it goes down starts by itself. The watchdog runs until the wait below stops it.
+  [ "${AYW_RIG:-qemu}" = qemu ] || on 'python3 -I - restart 900' < "$here/../metal/watchdog.py" >&2
+  if [ "$state" != start ]; then
+    on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+    restarted "$boot"
+    server wait "$n"
+    return
+  fi
+  say "GRUB cannot write on server $n, so the first start is made by start.sh"
+  on /usr/lib/raise/start.sh >&2 || code=$?
+  # 255 is a connection that ended with the Linux at its other end. Any other one is the word of start.sh.
+  if [ "$code" != 0 ] && [ "$code" != 255 ]; then
+    server wait "$n"
+    echo "start.sh ended with $code, and server $n was not started again" >&2
+    exit 2
+  fi
+  restarted "$boot"
+  server wait "$n"
+  # shellcheck disable=SC2016 # the server puts these in
+  on 'for _ in $(seq 180); do [ "$(grub-editenv - list | sed -n "s/^raise_state=//p")" != ok ] || exit 0; sleep 1; done
+    journalctl -b -u raise-came-up.service --no-pager -o cat; /usr/lib/raise/came-up.sh check; exit 1' >&2 ||
+    { echo "the first start of server $n with kept memory is not a good one" >&2; exit 2; }
+}
+
 prepare() { # prepare <build>
-  local boot keeps sizes region=${REGION:-1} itself=''
+  local keeps sizes region=${REGION:-1} itself=''
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
@@ -110,10 +155,7 @@ prepare() { # prepare <build>
   [ "$keeps" = connections ] || sizes+=" --region $region ${MACHINES:+--machines $MACHINES}"
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
-  restarted "$boot"
-  server wait "$n"
+  first_start
   placed
   if [ -n "$itself" ]; then
     say 'the server gets its second Linux ready by itself'
@@ -134,9 +176,62 @@ ready() {
   prepare "$2"
 }
 
+# A machine that does not come back leaves connections behind. Whoever has one waits for ever when nothing answers for it.
+left() { # left <n> <folder>
+  local out=$2 at hears before name machines
+  n=$1
+  mkdir "$out"
+  # shellcheck disable=SC2016 # the server's own word for it
+  at=$(on 'echo "$SSH_CONNECTION"' | cut -d ' ' -f 1) # our address, as the server sees it
+  python3 -I "$here/next/far.py" "$at" 7700 "$out/far.jsonl" &
+  hears=$!
+  # shellcheck disable=SC2064 # this very process
+  trap "kill $hears 2> /dev/null || true" EXIT # ignored: it has ended before, when the round went well
+  say 'three machines'
+  on 'cat > /root/reach.py' < "$here/next/reach.py"
+  machines=$(on "bash -s machines $at 7700" < "$here/next/left.sh")
+  echo "$machines" | tee "$out/machines.txt" >&2
+  for name in stays wide broken; do
+    for _ in $(seq 60); do ! grep -q "\"$name\", \"began\"" "$out/far.jsonl" || break; sleep 0.5; done
+    grep -q "\"$name\", \"began\"" "$out/far.jsonl" || { echo "$name has no connection to the outside" >&2; exit 2; }
+  done
+  before=$(on cat /proc/sys/kernel/random/boot_id)
+  say 'a planted fault: one byte of what is kept of the machine "broken" is written over; then a planted crash'
+  on "bash -s damage $(sed -n 's/^broken //p' <<< "$machines")" < "$here/next/left.sh" | tee "$out/before.txt" >&2
+  server crash "$n" | tee "$out/crash.txt" >&2
+  restarted "$before"
+  # Longer than a machine may take to come back, so that whoever is told nothing by now is told nothing.
+  sleep 45
+  kill "$hears"
+  wait "$hears" || true # ignored: it ends by the signal, and its file says what it heard
+  on 'cat /run/raise/steps.txt' | tee "$out/steps.txt" >&2
+  on 'cat /run/raise/net.txt' > "$out/net.txt"
+  python3 -I "$here/next/left.py" "$out"
+}
+
+play() {
+  local run=$1 orders=${AYW_ORDERS:-results/orders.jsonl} code=0 began said
+  shift 2
+  # again.py takes no list in which another name stands.
+  [[ $run =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { printf '%q is no name of a run\n' "$run" >&2; exit 2; }
+  if [ -f "$orders" ] && grep -qF "\"run\": \"$run\"" "$orders"; then
+    echo "$run was ordered already. Give the new round another name" >&2
+    exit 2
+  fi
+  began=$(date -u +%FT%T+00:00)
+  said=$(mktemp)
+  "$@" 2>&1 | tee "$said" || code=${PIPESTATUS[0]}
+  # ignored: it has said why the round stays in the number
+  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" "results/$run" || true
+  rm -- "$said"
+  exit "$code"
+}
+
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
+  left) [ $# = 3 ] && [ ! -e "$3" ] || usage; left "$2" "$3" ;;
+  play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac

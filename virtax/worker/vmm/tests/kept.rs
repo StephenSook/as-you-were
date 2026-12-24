@@ -13,13 +13,14 @@ mod little;
 mod vmm;
 
 use std::collections::BTreeMap;
+use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use virtax_machine::proto as machine;
 use virtax_vmm::keep::access::{BEGUN, answer_again};
 use virtax_vmm::keep::record::Record;
-use virtax_vmm::keep::{After, NOT_WRITTEN, Refused, load, protection};
+use virtax_vmm::keep::{After, NOT_WRITTEN, Refused, STAYS_FREE, assets, load, protection};
 use virtax_vmm::proto::kept;
 use virtax_vmm::*;
 
@@ -934,6 +935,14 @@ impl SmallDisk {
         }
         Self(at)
     }
+
+    fn free(&self) -> u64 {
+        // SAFETY: an all-zero statvfs is a valid value for the kernel to fill in.
+        let mut seen: libc::statvfs = unsafe { std::mem::zeroed() };
+        // SAFETY: the string lives, and so does what is filled in.
+        assert_eq!(unsafe { libc::statvfs(self.0.as_ptr(), &raw mut seen) }, 0);
+        seen.f_bavail * seen.f_frsize
+    }
 }
 
 impl Drop for SmallDisk {
@@ -944,18 +953,27 @@ impl Drop for SmallDisk {
 }
 
 /// A machine that is kept because every one is runs also when what it is kept
-/// on is full, says that it is not protected and why, and takes no room with
-/// what did not fit: first its assets do not, then its memory.
+/// on is full, says that it is not protected and why, and leaves the room that
+/// a comeback of the others needs: first its assets do not fit, then its
+/// records, then its memory. What a killed vmm left of a copy is not in the
+/// way of a machine that fits: what this one is shown has 70 MiB, nearly all
+/// of them holes, and its records have 5.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs /dev/kvm and root"]
 async fn a_full_disk_costs_a_machine_its_protection_and_nothing_else() {
-    for (room, begins, files) in [
+    const MIB: u64 = 1 << 20;
+    let assets = "its assets are not beside what is kept of it";
+    for (room, left, begins, what, files) in [
+        (STAYS_FREE + 8 * MIB, 0, assets, "the files it is shown", 1),
+        (STAYS_FREE + 80 * MIB, 12, "", "", 2),
         (
-            MEMORY + (8 << 20),
-            "its assets are not beside what is kept of it",
-            1,
+            STAYS_FREE + 2 * MIB,
+            0,
+            "cannot keep the machine in ",
+            "its records",
+            0,
         ),
-        (MEMORY / 2, "cannot keep the machine in ", 0),
+        (0, 0, "cannot keep the machine in ", "its records", 0),
     ] {
         let from = tempfile::tempdir().unwrap();
         let start = Start {
@@ -965,24 +983,161 @@ async fn a_full_disk_costs_a_machine_its_protection_and_nothing_else() {
         };
         let each = start.directory.path().join("each");
         std::fs::create_dir(&each).unwrap();
-        let small = SmallDisk::at(&each, room);
+        let small = SmallDisk::at(&each, MEMORY + room);
+        let shared = each.join(".assets");
+        if left > 0 {
+            std::fs::create_dir(&shared).unwrap();
+            std::fs::write(shared.join(".new"), vec![1; left << 20]).unwrap();
+        }
         let mut little = start.run().await;
         little.counted(100).await;
         let keeping = &mut little.vmm.as_mut().unwrap().keeping;
         let said = keeping.protection(kept::ProtectionRequest {}).await;
         let said = said.unwrap().into_inner();
-        let why = said.lacks.iter().find(|why| why.starts_with(begins));
-        let why = why.unwrap_or_else(|| panic!("{:?}", said.lacks));
-        assert!(why.contains("No space left on device"), "{why}");
+        let no_room = format!("no room in what is kept for {what}");
+        let why = said.lacks.iter().find(|why| why.contains(&no_room));
+        assert_eq!(why.is_none(), what.is_empty(), "{:?}", said.lacks);
+        assert!(
+            why.is_none_or(|why| why.starts_with(begins)),
+            "{:?}",
+            said.lacks
+        );
+        // It was looked at before the first byte of it was written, with all
+        // its holes: how much of it is written is known only once it is read.
+        let looked = why.is_none_or(|why| begins != assets || !why.contains("it takes 0,"));
+        assert!(looked, "{why:?}");
         assert_eq!(said.since, 0);
-        let shared = std::fs::read_dir(each.join(".assets"));
-        assert_eq!(shared.map_or(0, Iterator::count), files);
+        assert_eq!(
+            std::fs::read_dir(&shared).map_or(0, Iterator::count),
+            files,
+            "{:?}",
+            said.lacks
+        );
         let own = std::fs::read_dir(&little.kept).unwrap().count();
         assert_eq!(own == 0, files == 0, "{own} files");
+        assert!(small.free() >= STAYS_FREE.min(MEMORY + room), "{room}");
         assert_eq!(little.said.wrong(), 0);
         drop(little);
         drop(small);
     }
+}
+
+/// What has to stay free is not asked of a machine that starts itself again:
+/// it had its place there. It is asked again of one that was stopped.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm and root"]
+async fn a_machine_starts_itself_again_where_a_new_one_has_no_room() {
+    const MIB: u64 = 1 << 20;
+    let start = Start::of(Program::Restarts);
+    let each = start.directory.path().join("each");
+    std::fs::create_dir(&each).unwrap();
+    let small = SmallDisk::at(&each, MEMORY + STAYS_FREE + 20 * MIB);
+    let mut little = start.run().await;
+    little.counted(100).await;
+    std::fs::write(each.join("others"), vec![1; 30 << 20]).unwrap();
+    assert!(small.free() < STAYS_FREE);
+    // This test does not hold the memory of its first run either.
+    little.said = Said::of(Path::new("/dev/null"));
+    little.vmm().type_in(vec![1]).await;
+    let since = Instant::now();
+    while little.vmm.as_mut().unwrap().busy().await.boots < 2 {
+        assert!(since.elapsed() < PATIENCE, "it does not start again");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    little.said = Said::of(&little.kept.join("memory"));
+    little.counted(little.said.count() + 100).await;
+    load(&little.kept, After::Vmm).expect("it is kept again");
+
+    let mut orders = little.vmm().orders.clone();
+    orders.stop(StopRequest::default()).await.unwrap();
+    let refused = orders.start(StartRequest::default()).await.unwrap_err();
+    let why = "no room in what is kept for its records: ";
+    assert!(refused.message().contains(why), "{refused}");
+    drop(little);
+    drop(small);
+}
+
+fn is_root() -> bool {
+    // SAFETY: it takes nothing and never fails.
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// A copy that a vmm began and that was killed is taken away before the next
+/// one looks for its room.
+#[test]
+fn half_a_copy_is_not_in_the_way_of_the_next() {
+    if !is_root() {
+        return;
+    }
+    let (machines, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let small = SmallDisk::at(machines.path(), STAYS_FREE + (10 << 20));
+    let one = machines.path().join("one");
+    let shared = machines.path().join(".assets");
+    std::fs::create_dir(&one).unwrap();
+    std::fs::create_dir(&shared).unwrap();
+    std::fs::write(shared.join(".new"), vec![1; 8 << 20]).unwrap();
+    let kernel = elsewhere.path().join("kernel");
+    std::fs::write(&kernel, vec![2; 5 << 20]).unwrap();
+    let kept = assets::keep(&one, &kernel, None, "its kernel").unwrap();
+    assert_eq!(std::fs::read(&kept.file).unwrap(), vec![2; 5 << 20]);
+    assert_eq!(std::fs::read_dir(&shared).unwrap().count(), 1);
+    drop(small);
+}
+
+/// Other machines can take the rest while a file is copied: it is looked at
+/// again then, and what was copied goes.
+#[test]
+fn a_copy_goes_when_others_took_the_rest_meanwhile() {
+    const SIZE: u64 = 60 << 20;
+    if !is_root() {
+        return;
+    }
+    let elsewhere = tempfile::tempdir().unwrap();
+    let kernel = elsewhere.path().join("kernel");
+    std::fs::File::create(&kernel)
+        .unwrap()
+        .set_len(SIZE)
+        .unwrap();
+    for _ in 0..20 {
+        let machines = tempfile::tempdir().unwrap();
+        let small = SmallDisk::at(machines.path(), STAYS_FREE + SIZE + (1 << 20));
+        let one = machines.path().join("one");
+        std::fs::create_dir(&one).unwrap();
+        let new = machines.path().join(".assets/.new");
+        let others = machines.path().join("others");
+        // It sees the small disk, as the thread that made it does.
+        let taking = std::thread::spawn(move || {
+            let since = Instant::now();
+            while !new.exists() {
+                assert!(since.elapsed() < PATIENCE, "no copy is begun");
+                std::thread::yield_now();
+            }
+            let others = std::fs::File::create(others).unwrap();
+            let bytes = libc::off_t::try_from(SIZE + (2 << 20)).unwrap();
+            // SAFETY: it takes a file that is open and three numbers.
+            let took = unsafe { libc::fallocate(others.as_raw_fd(), 0, 0, bytes) };
+            assert_eq!(took, 0, "{}", std::io::Error::last_os_error());
+            // It gets its length once all of it is copied.
+            new.metadata().is_ok_and(|new| new.len() < SIZE)
+        });
+        let kept = assets::keep(&one, &kernel, None, "its kernel");
+        let meanwhile = taking.join().unwrap();
+        let shared = machines.path().join(".assets");
+        let left = std::fs::read_dir(shared).unwrap().count();
+        drop(small);
+        if !meanwhile {
+            continue;
+        }
+        let why = format!("{:#}", kept.unwrap_err());
+        assert!(
+            why.contains("no room in what is kept for its kernel: "),
+            "{why}"
+        );
+        assert!(why.contains("it takes 0, "), "{why}");
+        assert_eq!(left, 0);
+        return;
+    }
+    panic!("the copy was done before the others began, each time");
 }
 
 /// The vmm of a machine that is not kept does not touch the device.
