@@ -98,7 +98,7 @@ def words(found):
     for at, m in enumerate(found["machines"], 1):
         text[at] += f"; {m['answered']} of {m['looks']} questions answered"
         if m["gone_s"]:
-            text[at] = text[at].replace("marker on its disk False", "nobody could look for the marker on its disk")
+            text[at] = text[at].replace("marker on its disk False", "the marker on its disk could not be looked for")
             text[at] += f", and none in the last {m['gone_s']:.0f} s"
     return "\n".join(text)
 
@@ -113,6 +113,7 @@ def numbers(name, found, commit):
              "beside-went-on": (sum(m["went_on"] for m in beside), "machines", len(beside), None)}
     for key, values in (("silent-s", [m["silent_s"] for m in mine]), ("beside-silent-s", [m["silent_s"] for m in beside]),
                         ("login-s", [f["login_s"] for f in found]), ("worker-s", [f["worker_s"] for f in found]),
+                        ("alarm-s", [f.get("alarm_s") for f in found]),
                         ("reset-by-hand-s", [f.get("reset_by_hand_s") for f in found])):
         middle, worst, n = spread(values)
         if n:
