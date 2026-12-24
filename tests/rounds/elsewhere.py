@@ -17,7 +17,8 @@ first server for 10 s, so in that time there are two.
 The operator says with `--silent` that the machine does not run on the other server: that is what vx asks for, in its help.
 After a crash that is true of virtax alone. With our second Linux it stops being true a few seconds later. So our vx refuses
 this while the cluster still calls the other server alive, unless the operator adds `--now`. This round is about what follows
-when an operator does that, so it adds it wherever vx knows it. And a round with our build has two others beside it. With `--plain` it is virtax as its makers publish it: the server comes back without the
+when an operator does that. So where vx knows `--now` it asks without it, which has to be refused, and then with it. And a round
+with our build has two others beside it. With `--plain` it is virtax as its makers publish it: the server comes back without the
 machine. With `--alive` the server does not crash at all, it only loses its network, and the operator is wrong from the start.
 
   elsewhere.py run <folder> --from <server> --to <server> [--either] [--cut] [--plain] [--alive] [--desk <server>]
@@ -58,6 +59,8 @@ TABLE = "elsewhere"
 NODES = 7401
 # A packet with a word in it is longer than this many bytes. A bare receipt, also one for several pieces, is shorter.
 RECEIPT = 100
+# How vx ends when it refuses something as things are.
+REFUSED = 4
 # What the worker writes when a machine that moved here runs.
 RUNS = "a moved machine runs here, as it was told"
 # What the worker writes when it ends such a machine, or finds that its monitor has ended it.
@@ -209,11 +212,6 @@ def on(server, command, seconds=60, **more):
     if done.returncode:
         raise RuntimeError(f"{command.split()[0]} on a server: exit {done.returncode}: {(done.stderr or done.stdout).strip()[-300:]}")
     return done.stdout
-
-
-def operator_s_word(desk):
-    """How vx is told that the machine does not run on the other server. Our vx takes that right after a crash only with `--now`."""
-    return ["--silent", *(["--now"] if "--now" in on(desk, "vx machine back --help") else [])]
 
 
 def part(server, *words, seconds=60):
@@ -401,6 +399,17 @@ class Round:
         subprocess.run(["ip", "link", "set", card, state], check=True, timeout=10)
         return now()
 
+    def word(self, knows_now):
+        """The operator's word that the machine does not run on the target: what vx says to it, and, when it knows `--now`, what it
+        said before without that."""
+        words, before = ("machine", "back", self.machine, "--silent"), None
+        code, answer = self.vx(*words, fails=True)
+        if knows_now:
+            before = dict(code=code, answer=answer)
+            if code == REFUSED and "--now" in answer:
+                code, answer = self.vx(*words, "--now", fails=True)
+        return code, answer, before
+
     def boot(self):
         try:
             return on(self.target, "cat /proc/sys/kernel/random/boot_id", 10).strip()
@@ -425,7 +434,7 @@ class Round:
         self.move_unheard(source["worker"], target["worker"])
         time.sleep(5)
         self.meta["ran_on_target"] = bool(self.caller.last) and now()
-        word = operator_s_word(self.desk)
+        knows_now = "--now" in on(self.desk, "vx machine back --help")
         self.listening.append(Listens(self.source, "watch", self.machine, path=self.folder / "from.jsonl"))
         if not self.listening[-1].until(lambda one: True, 30):
             raise Incomplete("the first server could not be watched")
@@ -440,8 +449,8 @@ class Round:
             if self.cut:
                 crash["cable_out_ns"] = self.cable("down")
             asked = now()
-            code, answer = self.vx("machine", "back", self.machine, *word, fails=True)
-            back = dict(word=word, asked=asked, answered=now(), code=code, answer=answer)
+            code, answer, without = self.word(knows_now)
+            back = dict(asked=asked, answered=now(), code=code, answer=answer, without_now=without)
             self.save("back.json", back)
             if self.cut and code == 0:
                 self.until("the machine answers on the first server", lambda: (self.caller.at_ns or 0) > back["answered"], 60)
@@ -599,6 +608,8 @@ def judge(files):
         raise Incomplete("the target's Linux did not stay the one that it was")
     if not alive and (not files["crash"].get("panic") or told["boot"] == meta["target"]["boot"]):
         raise Incomplete("the target's Linux did not crash")
+    if (before := back.get("without_now")) and before["code"] == 0:
+        fault("not_refused", "vx knows --now, and gave the machine away without it right after the last word of its server")
     crashed, moved = int(files["crash"]["asked_ns"]), files["tries"][-1]["began"]
     seen, first, reads = files["to"], files["from"], files["reads"]
     came = [line for line in told["steps"] if f"machine {machine} goes on" in line]
