@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import copy
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -62,3 +64,55 @@ def test_one_that_is_wrong_is_named(tmp_path, change, why):
 
 def test_nothing_is_not_enough(tmp_path):
     assert judged(tmp_path, times=0)[0] == 1
+
+
+# In the place of the server: the script's own words run here, with the server's paths moved into a folder. A restart gives
+# each machine a new start, a crash does not. With WRONG a restart leaves the name of another one's memory in the record.
+SERVER = r"""#!/usr/bin/env bash
+set -euo pipefail
+at=${FAKE:?} what=$1; shift 2
+linux() { mv "$at/boot" "$at/before"; cat /proc/sys/kernel/random/uuid > "$at/boot"; }
+export PATH=$at/bin:$PATH
+case $what in
+  ssh) command="$*"
+    command=${command//\/proc\/sys\/kernel\/random\/boot_id/$at/boot}; command=${command//\/proc\/cmdline/$at/line}
+    command=${command//\/var\/lib\/virtax\/worker\//$at/}; command=${command//\/keep\/worker/$at/keep}
+    command=${command//\/root\/python.disk/$at/disk}; command=${command//\/usr\/lib\/raise\/raise/$at/bin/raise}
+    bash -c "$command" ;;
+  crash) linux; echo "quiet raise.boot=$(cat "$at/before") ro" > "$at/line" ;;
+esac
+"""
+VX = r"""#!/usr/bin/env bash
+at=${FAKE:?}
+case "$1 $2" in
+  'disk copy') echo '{"id": "dsk_1"}' ;;
+  'machine create') id=mch_$(ls "$at/starts" | wc -l); cat /proc/sys/kernel/random/uuid > "$at/starts/$id"; echo "{\"id\": \"$id\"}" ;;
+  'machine exec') cat "$at/starts/$3" ;;
+esac
+"""
+SYSTEMCTL = r"""#!/usr/bin/env bash
+at=${FAKE:?}
+mv "$at/boot" "$at/before"; cat /proc/sys/kernel/random/uuid > "$at/boot"; echo quiet ro > "$at/line"
+for one in "$at"/starts/*; do cat /proc/sys/kernel/random/uuid > "$one"; done
+jq -n --arg wrong "${WRONG:-}" '{mch_0: ["r-1"], mch_1: ["r-2"]} | if $wrong != "" then .mch_1 += ["r-1"] else . end
+  | map_values({regions: map({name: .}), taps: []})' > "$at/held.json"
+"""
+
+
+@pytest.mark.skipif(not shutil.which("jq"), reason="jq reads virtax's answers in the server, and is not here")
+@pytest.mark.parametrize("wrong", [False, True])
+def test_the_script_restarts_and_crashes_and_asks(tmp_path, wrong):
+    at, out = tmp_path / "server", tmp_path / "out"
+    for folder in "bin", "starts", "keep":
+        (at / folder).mkdir(parents=True)
+    for name, text in ("server.sh", SERVER), ("bin/vx", VX), ("bin/systemctl", SYSTEMCTL), ("bin/raise", "#!/bin/sh\n"), \
+            ("bin/journalctl", "#!/bin/sh\n"), ("disk", "dsk_0"), ("boot", "one"), ("line", "quiet"):
+        (at / name).write_text(text)
+        (at / name).chmod(0o755)
+    env = dict(os.environ, SERVER=str(at / "server.sh"), FAKE=str(at), **({"WRONG": "1"} if wrong else {}))
+    run = subprocess.run(["bash", JUDGE.parent.parent / "restarted.sh", "1", out, "2", "2"], env=env, capture_output=True,
+                         text=True, timeout=60)
+    said = run.stdout.splitlines()
+    assert run.returncode == wrong, run.stdout + run.stderr
+    assert said[-1] == ("0 of 2 as it has to be" if wrong else "2 of 2 as it has to be"), run.stdout + run.stderr
+    assert not wrong or all("the record gives r-1 to 2 machines" in line for line in said[:-1])
