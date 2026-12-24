@@ -293,6 +293,8 @@ def seen(tmp_path_factory):
     alone = ["unshare", "-rn"]
     if subprocess.run([*alone, "true"], capture_output=True).returncode:
         alone = ["sudo", "-n", "unshare", "-n"]
+    # Root does not see what an ordinary user has installed for itself.
+    alone += ["env", "PYTHONPATH=" + os.pathsep.join(filter(None, sys.path))]
     script = 'ip link set lo up; "$@" calm survived plain damaged broken no_card && exec setpriv --bounding-set=-net_raw "$@" blind'
     subprocess.run([*alone, "sh", "-ec", script, "sh", sys.executable, "-B", __file__, folder], check=True, timeout=170)
     if "sudo" in alone:

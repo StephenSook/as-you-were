@@ -4,8 +4,17 @@ expected of it, written down and committed before the first of these runs began.
 The build is ours of commit 00354d0e3 with virtax v0.1.19, on three virtual servers on one computer. The test is
 tests/rounds/three.sh elsewhere, with tests/rounds/elsewhere.py in it.
 
+Added after the rounds: the lines "written at", which are the times of the lists on the server that played them, the lines that
+begin with a time, which that server wrote, and why a round broke off or was held back. All else is as it was committed.
+
+The list was written at 08:35:03.426 on 24 December 2026, UTC. Tests of commit af5a68e9c.
+
   cut-1 elsewhere NEW release --cut
   straight-1 elsewhere NEW release
+  08:35:03 cut-1 begins
+  08:39:55 cut-1 ended with 2
+  cut-1 broke off: the machine did not answer after a start from its disk
+  straight-1 was held back: until it was known what had become of the disk in cut-1
 
 What happens in both: a machine runs on server A and is moved to server B. The control nodes do not hear that it arrived.
 Server B's Linux crashes. An operator takes B for lost and has virtax give the machine back to A, with `vx machine back
@@ -39,10 +48,24 @@ stopped and started again, A's storage server refused its disk: "two segments ar
 
 A round with our build says nothing about virtax alone, so there are two others beside it, and the same round once more:
 
+The list was written at 08:49:51.501. Tests of commit 93add78e3.
   plain-crash-1 elsewhere NEW --cut
   plain-alive-1 elsewhere NEW --alive
   alive-1 elsewhere NEW release --alive
   cut-2 elsewhere NEW release --cut
+  straight-1 elsewhere NEW release
+  08:49:52 plain-crash-1 begins
+  08:50:35 plain-crash-1 ended with 2
+  plain-crash-1 broke off: the control nodes had heard of the end of each of the five moves
+  08:50:47 plain-alive-1 begins
+  08:51:32 plain-alive-1 ended with 2
+  plain-alive-1 broke off: the control nodes had heard of the end of each of the five moves
+  08:51:43 alive-1 begins
+  08:56:39 alive-1 ended with 2
+  08:57:31 cut-2 begins
+  09:02:45 cut-2 ended with 2
+  09:02:56 straight-1 begins
+  09:04:36 straight-1 ended with 2
 
 And then straight-1, as ordered above. Each runs on a fresh copy of servers that no earlier round was played on, except those
 of virtax alone: other rounds ran on them, and ended as planned. elsewhere.py has a name now for a disk that does not start.
@@ -64,3 +87,28 @@ Expected: the same as plain-alive-1.
 
 cut-2: cut-1 once more, to see whether it comes again.
 Expected: B's machine ends within 30 seconds after its worker runs, and A's disk does not start again, for the same reason.
+
+The third list. Written after alive-1, while cut-2 ran, and before the first of the runs below began, on 24 December 2026.
+
+plain-crash-1 and plain-alive-1 broke off at their first step and show nothing. The test cuts what B tells the control nodes, so
+that they do not hear of the move's end. It did so at a line of the worker's log, and the log hands a line on up to a quarter
+of a second late: too late in 5 of 5 moves in both runs, in time in the two runs with our build. Now the test drops those words
+before the move is asked for, and lets the receipts for what the control nodes say go through. So two are ordered anew:
+
+The list was written at 09:03:29.553. Tests of commit db6575fe6.
+  plain-crash-2 elsewhere NEW --cut
+  plain-alive-2 elsewhere NEW --alive
+
+What is expected is as written above for plain-crash-1 and plain-alive-1. alive-1 has ended by now, as was expected of it: two
+of the machine until the end of the watch, and a disk that does not start any more. The test itself called it INCOMPLETE,
+because its two watches ended 10 seconds apart. The judge now counts the time in which both servers were watched.
+
+The fourth list. Written while plain-alive-2 ran, and before the run below began, on 24 December 2026.
+
+plain-crash-2 broke off as well. Linux stands still after a panic unless it is told to start again. Our second Linux is not
+there with virtax alone, so server B did not come back at all, and the test waited for it in vain. Now the test tells B before its
+crash to start again 10 seconds after a panic. What it does then is its own.
+
+  plain-crash-3 elsewhere NEW --cut
+
+What is expected is as written above for plain-crash-1.
