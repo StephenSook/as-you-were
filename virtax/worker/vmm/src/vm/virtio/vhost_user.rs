@@ -972,12 +972,13 @@ impl VhostUserBlock {
                 link.frontend.set_vring_call(index, event)?;
             }
             link.frontend.set_vring_kick(index, &active.kick)?;
-            link.frontend.set_vring_enable(index, true)?;
+            // Before it runs: on a link that breaks now it may run or not.
             self.started.push(Started {
                 index,
                 used: GuestAddress(queue.used_ring()),
                 memory: memory.clone(),
             });
+            link.frontend.set_vring_enable(index, true)?;
             active.kick.write(1)?;
         }
         Ok(())
@@ -1066,6 +1067,23 @@ pub(crate) fn nothing_open(activation: &Activation) -> anyhow::Result<()> {
             "{} requests of one queue are not answered",
             (asked - answered).0
         );
+    }
+    Ok(())
+}
+
+/// Has each queue that may have run on a link that is gone, as those at `ran`
+/// may, go on from the last request that the machine was answered there.
+fn go_on_behind_answers(activation: &mut Activation, ran: &[usize]) -> anyhow::Result<()> {
+    let begun = activation.activated != Activated::ByDriver;
+    for (index, active) in activation.queues.iter_mut().enumerate() {
+        if let Some(active) = active
+            && (begun || ran.contains(&index))
+        {
+            let queue = &mut active.queue;
+            let answered = queue.used_idx(&activation.memory, Ordering::Acquire)?.0;
+            queue.set_next_avail(answered);
+            queue.set_next_used(answered);
+        }
     }
     Ok(())
 }
@@ -1303,7 +1321,7 @@ impl Backend for VhostUserBlock {
         self.away
     }
 
-    fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
+    fn activate(&mut self, mut activation: Activation) -> anyhow::Result<()> {
         self.taken_up();
         let Err(first) = self.start(&activation) else {
             return Ok(());
@@ -1312,7 +1330,9 @@ impl Backend for VhostUserBlock {
             return Err(first);
         }
         tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block's link is down; the block is joined to the storage server again");
+        let ran: Vec<_> = self.started.iter().map(|started| started.index).collect();
         self.connect()
+            .and_then(|()| go_on_behind_answers(&mut activation, &ran))
             .and_then(|()| self.start(&activation))
             .with_context(|| {
                 format!(
@@ -2858,6 +2878,64 @@ mod tests {
             memory: memory.clone(),
             features: VERSION_1,
             queues: (0..count).map(|at| Some(queue(at * 0x4000))).collect(),
+        }
+    }
+
+    /// A storage server can answer requests of one queue and end before it has
+    /// the next one. On the next link the queue goes on behind them. The disk
+    /// is a kept one: its vmm hears at once that a link broke.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_queue_that_ran_on_a_link_that_broke_goes_on_behind_its_answers() {
+        let (sessions, machine) = (Sessions::of(true), machine());
+        for activated in [Activated::ByDriver, Activated::AfterPause] {
+            let used = GuestAddress(USED + 2);
+            machine.0.write_obj(0u16, used).unwrap();
+            let link = |answers: Option<u16>| {
+                let (ours, theirs) = UnixStream::pair().unwrap();
+                let (asked, queues) = (Asked::default(), std::cell::Cell::new(0));
+                let serving = std::thread::spawn({
+                    let (asked, memory) = (asked.clone(), machine.0.clone());
+                    move || {
+                        let watch = |request| {
+                            queues.set(queues.get() + u32::from(request == SET_VRING_NUM));
+                            let Some(answers) = answers.filter(|_| queues.get() == 2) else {
+                                return true;
+                            };
+                            memory.write_obj(answers, used).unwrap();
+                            false
+                        };
+                        let region =
+                            || Some(vmm_sys_util::tempfile::TempFile::new().unwrap().into_file());
+                        let offers = offered() | VhostUserProtocolFeatures::MQ;
+                        serve_offering(
+                            offers,
+                            theirs,
+                            asked,
+                            false,
+                            Duration::ZERO,
+                            (region, watch),
+                        );
+                    }
+                });
+                let link = Link::open(ours, VolumeName::from("kept"), 2).unwrap();
+                (link, asked, serving)
+            };
+            let mut block = disk();
+            let (first, _, ended) = link(Some(3));
+            let (second, asked, serving) = link(None);
+            block.link = Some(first);
+            block.keep(0);
+            assert!(block.ask_for_table(16));
+            block.written();
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            *block.ready.lock().unwrap() = Some((second, lease));
+            block.activate(activation(&machine, activated, 2)).unwrap();
+            ended.join().unwrap();
+            let asked = closed(&mut block, &asked, serving);
+            let bases = asked.iter().filter(|(asked, _)| *asked == SET_VRING_BASE);
+            let bases: Vec<_> = bases.map(|(_, base)| base.unwrap()).collect();
+            assert_eq!(bases, [3, 0], "{activated:?}");
         }
     }
 
