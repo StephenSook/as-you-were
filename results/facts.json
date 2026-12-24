@@ -2017,6 +2017,46 @@
     "value": 2478,
     "worst": 0
   },
+  "late-monitor-later-new": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:9",
+    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "unit": "ms, the longest wait for work after the comeback",
+    "value": 371,
+    "worst": null
+  },
+  "late-monitor-silence-new": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:8",
+    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "unit": "ms without an answer",
+    "value": 7731,
+    "worst": null
+  },
+  "late-monitor-went-on-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:10",
+    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
+    "value": 1,
+    "worst": null
+  },
+  "late-monitor-went-on-qemu-22907e04-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/late-monitor",
+    "source_line": "results/late-monitor/again.txt:11",
+    "source_sha256": "7d36683764846a54af108ed33e9b7cd32ea31f69da6b0b9dd3a29d3c7a0d4ce1",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.22907e04d5c9)",
+    "value": 0,
+    "worst": null
+  },
   "layers-found-again": {
     "commit": "949c523a2907739f8810d1ec470bee1e43221f79",
     "n": 2,
