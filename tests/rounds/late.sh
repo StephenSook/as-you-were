@@ -9,6 +9,7 @@
 # public ports, nothing keeps the list any more, and the server crashes. What is planted between the two is LATE:
 #   port      (default) one machine, whose second port is given after the last list
 #   machine   the second of two machines is made after the last list
+#   moved     that port leads to the second of two machines since then, and to the first one in the list
 #   damaged   in the moment of the crash the entry of the second of two machines leads to the tap of the first
 #   unread    the tables of virtax are not found in the dead Linux' memory, so no machine is sure
 # The caller opens a new connection to one port of each kind all the time, and each machine says its boot id. The round
@@ -22,9 +23,10 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 n=$1 out=${2:-$(mktemp -d)} what=${LATE:-port}
 case $what in
   port) of=1 waiting=0 ;;
+  moved) of=2 waiting=0 ;;
   machine | damaged) of=2 waiting=1 ;;
   unread) of=2 waiting=2 ;;
-  *) echo 'LATE is port, machine, damaged or unread'; exit 2 ;;
+  *) echo 'LATE is port, moved, machine, damaged or unread'; exit 2 ;;
 esac
 server=${AYW_SERVER:-$here/../qemu/server.sh}
 [ -f "$server" ] || { echo "$server is not there"; exit 2; }
@@ -84,12 +86,21 @@ second() {
   late=$(port "${machines[1]}")
 }
 [ "$what" = port ] || [ "$what" = machine ] || second
+if [ "$what" = moved ]; then
+  id=$(on "vx port list --json | jq -r '.ports[] | select(.port == $late) | .id'")
+  on "vx port route $id --to ${machines[0]}:eth0:8082" > /dev/null
+  sleep 1 # so that the list has it
+fi
 # shellcheck disable=SC2016 # for the server's own shell
 on 'for i in $(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && exit; sleep 0.25; done; exit 1' > "$out/status.txt"
 on 'systemctl stop raise-net'
 die='echo c > /proc/sysrq-trigger'
 case $what in
   port) late=$(port "${machines[0]}") planted="port $late is not" ;;
+  moved)
+    on "vx port route $id --to ${machines[1]}:eth0:8082" > /dev/null
+    planted="port $late is too, but with the other machine"
+    ;;
   machine) second; planted="port $late is not, and neither is its machine" ;;
   damaged)
     planted="port $late is too, but the entry of its machine leads to the tap of the other one when the server dies"
