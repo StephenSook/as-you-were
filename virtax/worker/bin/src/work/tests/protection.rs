@@ -338,6 +338,37 @@ async fn a_start_that_is_over_is_written_down_in_the_end() {
     host.end();
 }
 
+/// The vmms of the machines found at the start of a worker are asked all at
+/// once whether these are protected: many slow ones take no longer than one.
+#[tokio::test]
+async fn a_worker_that_starts_waits_for_one_slow_vmm_at_most() {
+    const SLOW: Duration = Duration::from_secs(1);
+    let host = Host::new("slow-0").await;
+    let working = host.work(BEFORE);
+    for number in 1..6 {
+        host.create(
+            &format!("slow-{number}"),
+            &format!("10.64.0.{}", 10 + number),
+        )
+        .await;
+    }
+    working.end().await;
+    host.keeping(|keeping| keeping.answers_after = SLOW);
+    let began = Instant::now();
+    let working = host.work(BEFORE);
+    soon("it knows them all", || {
+        working.sockets.read().unwrap().len() == 6
+    })
+    .await;
+    working.passes(1, &host).await;
+    let took = began.elapsed();
+    assert!(took >= SLOW, "it asked them: {took:?}");
+    assert!(took < 4 * SLOW, "one after the other: {took:?}");
+    host.keeping(|keeping| keeping.answers_after = Duration::ZERO);
+    working.end().await;
+    host.end();
+}
+
 /// A strict start that cannot be written down does not begin: a worker after
 /// this one would not go on with it.
 #[tokio::test]

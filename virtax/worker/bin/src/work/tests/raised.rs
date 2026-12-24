@@ -37,7 +37,7 @@ pub(super) struct Working {
     stop: CancellationToken,
     working: tokio::task::JoinHandle<anyhow::Result<()>>,
     passes: Arc<std::sync::atomic::AtomicUsize>,
-    sockets: Sockets,
+    pub(super) sockets: Sockets,
     runs: crate::work::runs::Runs,
     pub(super) shared: Arc<crate::work::Shared<Local, FakeProcesses>>,
 }
