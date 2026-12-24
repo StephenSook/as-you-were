@@ -2,6 +2,7 @@
 use door2::{
     card::{Card, Gone, Lane, Local, Region, Slot},
     receiver::{Door, Host, Image, Name, Pool},
+    recover::{NotStarted, to_start},
     save::{Agreed, Failure, PAGE, Saver, Written, space},
     vote::*,
     wire::{Client, SendFrame},
@@ -474,4 +475,32 @@ fn recover_names_shared_damage_and_preserves_unique_good_pages() {
     assert_eq!(take(&mut r, 1), Err(Refused::Repair(0)));
     r.mem[0].die = None;
     assert_eq!(take(&mut r, 2).unwrap().1, b);
+}
+
+#[test]
+fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
+    let mut r = Rig::new(SIZE);
+    let original = vec![23; SIZE];
+    let saved = r.publish(1, &original, &[]).unwrap();
+    // The source runs, and its vote is current. It is no vote for the neighbour that has its image.
+    let mut sources = r.won;
+    sources.from.digest = saved.digest();
+    let not = |r: &Rig, w: &Won, n: usize, b: &[u8]| to_start(&r.pool, w, LANES[n], b).err();
+    assert_eq!(not(&r, &sources, 1, &original), Some(NotStarted::NoVote));
+    let (won, mut recovered) = take(&mut r, 1).unwrap();
+    assert_eq!(not(&r, &sources, 0, &recovered), Some(NotStarted::NoVote));
+    assert_eq!(
+        to_start(&r.pool, &won, LANES[1], &recovered),
+        Ok(&original[..])
+    );
+    recovered[SIZE / 2] ^= 1;
+    assert_eq!(not(&r, &won, 1, &recovered), Some(NotStarted::ChangedImage));
+    recovered[SIZE / 2] ^= 1;
+    assert_eq!(
+        not(&r, &won, 1, &recovered[1..]),
+        Some(NotStarted::ChangedImage)
+    );
+    // A later owner has won since. What was recovered before is not started any more.
+    take(&mut r, 2).unwrap();
+    assert_eq!(not(&r, &won, 1, &recovered), Some(NotStarted::NoVote));
 }

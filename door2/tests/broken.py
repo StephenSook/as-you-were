@@ -17,6 +17,12 @@ changes = [
      "a_late_open_cannot_lower_the_floor", "late disk open"),
     ("receiver", "inner.seen.contains(&name)", "false",
      "receipt_and_frame_survive_reopen", "left: 3"),
+    ("recover", "won.grant.owner().lane != here || ", "",
+     "save:a_start_needs_this_servers_current_vote_and_the_agreed_image", "right: Some(NoVote)"),
+    ("recover", "|| pool.session(&won.grant).is_err()", "",
+     "save:a_start_needs_this_servers_current_vote_and_the_agreed_image", "right: Some(NoVote)"),
+    ("recover", " || !a.holds(bytes)", "",
+     "save:a_start_needs_this_servers_current_vote_and_the_agreed_image", "right: Some(ChangedImage)"),
 ]
 with tempfile.TemporaryDirectory(dir=root.parent) as folder:
     copy = Path(folder)
@@ -24,14 +30,16 @@ with tempfile.TemporaryDirectory(dir=root.parent) as folder:
         shutil.copyfile(root / name, copy / name)
     shutil.copytree(root / "src", copy / "src")
     (copy / "tests").mkdir()
-    shutil.copyfile(root / "tests/receiver.rs", copy / "tests/receiver.rs")
+    for test in ["receiver", "save"]:
+        shutil.copyfile(root / f"tests/{test}.rs", copy / f"tests/{test}.rs")
     for file, target, replacement, test, why in changes:
         dest = copy / "src" / (file + ".rs")
         original = dest.read_text()
         if original.count(target) != 1:
             raise SystemExit("missing target " + target)
         dest.write_text(original.replace(target, replacement))
-        cmd = ["cargo", "test", "--locked", "--release", "--test", "receiver", "--", "--exact", test]
+        program, test = test.split(":") if ":" in test else ("receiver", test)
+        cmd = ["cargo", "test", "--locked", "--release", "--test", program, "--", "--exact", test]
         result = subprocess.run(cmd, cwd=copy, env=dict(os.environ, TMPDIR=folder,
                                 CARGO_TARGET_DIR=str(copy / "target")), text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)

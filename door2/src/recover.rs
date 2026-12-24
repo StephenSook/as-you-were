@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Recovery of an agreed byte image. A lost region takes a fresh replacement.
 use crate::{
-    card::Card,
+    card::{Card, Lane},
     fence::Receipt,
     receiver::Pool,
     save::{Agreed, PAGE},
-    vote::{Grant, Head, Refused},
+    vote::{Grant, Head, Refused, Won},
 };
 use Refused::{CannotSay, MissingPage, NoManifest, Repair};
 
@@ -97,6 +97,40 @@ pub fn recover(
     }
     for (n, c) in mem.into_iter().enumerate() {
         a.check(c, n, lane, &bytes).map_err(|_| Repair(n))?;
+    }
+    Ok(bytes)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotStarted {
+    NoVote,
+    ChangedImage,
+}
+impl std::fmt::Display for NotStarted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NoVote => "not started: this server does not hold the vote for the machine",
+            Self::ChangedImage => "not started: the image is not the one that the vote chose",
+        })
+    }
+}
+
+/// The only way from a recovered image to a machine that runs `here`. Asked
+/// right before the start: since the vote another owner can have won, and the
+/// bytes have been in the hands of the host. The pool also knows the grant of
+/// the source, so a grant that is current must be this server's own as well.
+pub fn to_start<'a>(
+    pool: &Pool,
+    won: &Won,
+    here: Lane,
+    bytes: &'a [u8],
+) -> Result<&'a [u8], NotStarted> {
+    if won.grant.owner().lane != here || pool.session(&won.grant).is_err() {
+        return Err(NotStarted::NoVote);
+    }
+    let agreed = pool.agreed(won.grant.owner().machine).ok().flatten();
+    if agreed.is_none_or(|a| a.digest() != won.from.digest || !a.holds(bytes)) {
+        return Err(NotStarted::ChangedImage);
     }
     Ok(bytes)
 }

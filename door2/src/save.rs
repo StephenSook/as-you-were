@@ -148,8 +148,11 @@ impl Agreed {
         }
         self.word(c, lane)
     }
+    pub(crate) fn holds(self, bytes: &[u8]) -> bool {
+        bytes.len() == self.len && self.hash(&hashes(bytes)) == self.digest
+    }
     pub fn check(self, c: &mut dyn Card, n: usize, lane: Lane, bytes: &[u8]) -> Result<(), Gone> {
-        if n >= 2 || bytes.len() != self.len || self.hash(&hashes(bytes)) != self.digest {
+        if n >= 2 || !self.holds(bytes) {
             return Err(Gone::Changed);
         }
         self.verify(c, n, lane)
