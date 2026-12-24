@@ -6,6 +6,8 @@
 #   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
 #                               programs come from the folder TOOLS, or are built here.
+#   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
+#                               and says how many starts had none
 #
 # REGION is the size of the kept region for machines in GiB (1), MACHINES how many the server may have at most. SECOND is
 # what is set aside for the second Linux in MiB: without it as much as raise/install/install.sh asks for by itself.
@@ -53,6 +55,23 @@ restarted() { # restarted <boot id>: wait until another Linux than this one can 
   exit 2
 }
 
+# Linux puts itself at a random place at each start, and then no free piece may be left that is large enough. Such a
+# server is not protected and says so. That is no round, but how often it was so is part of the result.
+placed() {
+  local boot size none=0
+  size=$(on cat /sys/kernel/kexec_crash_size)
+  while [ "$size" = 0 ]; do
+    none=$((none + 1))
+    [ "$none" -lt 10 ] || { echo 'ten starts, and none had room for the second Linux' >&2; exit 2; }
+    boot=$(on cat /proc/sys/kernel/random/boot_id)
+    on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+    restarted "$boot"
+    server wait "$n" >&2
+    size=$(on cat /sys/kernel/kexec_crash_size)
+  done
+  echo "starts without room for the second Linux: $none"
+}
+
 ready() {
   local boot region=${REGION:-1}
   n=$1
@@ -86,11 +105,13 @@ ready() {
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
+  placed
   on 'bash /root/raise/server.sh image'
   say 'ready'
 }
 
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
+  placed) [ $# = 2 ] || usage; n=$2; placed ;;
   *) usage ;;
 esac
