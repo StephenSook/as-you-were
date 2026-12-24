@@ -7924,9 +7924,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     self.warm(id, &wanted.disks)
                         .await
                         .context("its disks are not ready to be resumed on")?;
-                    self.protected_before_it_runs(id, wanted).await?;
-                    self.order(id, Steer::Resume).await?;
-                    self.protected_since_it_runs(id, wanted).await?;
+                    self.resume_protected(id, wanted).await?;
                     self.alter(state, id, wanted).await;
                     self.tell(id, wanted);
                     if self.reached(wanted) {
@@ -8260,10 +8258,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     async fn order(&mut self, id: &MachineId, order: Steer) -> anyhow::Result<()> {
-        if matches!(order, Steer::Resume) {
+        if matches!(order, Steer::Resume { .. }) {
             runs::may_start(&self.shared.runs, id, self.toward_here(id))?;
         }
-        let resuming = matches!(order, Steer::Resume);
+        let resuming = matches!(order, Steer::Resume { .. });
         let pausing = matches!(order, Steer::Pause);
         let ordered = self.order_now(order).await;
         if pausing
@@ -8321,11 +8319,19 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 .pause(vmm::PauseRequest {})
                 .await
                 .map_err(refused("pause"))?,
-            Steer::Resume => running
-                .orders
-                .resume(vmm::ResumeRequest {})
-                .await
-                .map_err(refused("resume"))?,
+            Steer::Resume { until } => {
+                let resumed = running.orders.resume(vmm::ResumeRequest {});
+                let resumed = match until {
+                    None => resumed.await,
+                    Some(until) => {
+                        let resumed = tokio::time::timeout_at(until.into(), resumed);
+                        let resumed =
+                            async { resumed.await.context(protection::SAYS_NOT_THAT_IT_RUNS) };
+                        unless_stopped(&self.stopping, resumed).await?
+                    }
+                };
+                resumed.map_err(refused("resume"))?
+            }
             Steer::Stop { power_button } => running
                 .orders
                 .stop(vmm::StopRequest {
@@ -10129,7 +10135,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             .as_ref()
             .is_some_and(|running| running.phase == Phase::Paused);
         let resumed = match before == Phase::Running && paused {
-            true => self.order(id, Steer::Resume).await,
+            true => self.order(id, Steer::Resume { until: None }).await,
             false => Ok(()),
         };
         let said = format!("its state could not be saved: {why}");
@@ -11149,7 +11155,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let resumed = match self.warm(id, &wanted.disks).await {
             Err(error) => Err(error.context("its disks are not ready here again")),
             Ok(()) if wanted.wanted == Phase::Running && self.paused_here(id).await => {
-                self.order(id, Steer::Resume).await
+                self.order(id, Steer::Resume { until: None }).await
             }
             Ok(()) => Ok(()),
         };
@@ -11565,7 +11571,11 @@ enum Leaving {
 
 enum Steer {
     Pause,
-    Resume,
+    /// Lets the machine run; with `until`, its vmm is waited for no longer
+    /// than that, nor once the machine is wanted stopped.
+    Resume {
+        until: Option<Instant>,
+    },
     /// Ends the machine; with `power_button`, the vmm first presses its power
     /// button and waits up to that long for it to power itself off.
     Stop {
