@@ -116,5 +116,10 @@ door knocks
 check 'a machine will reach its caller' '0 ' "$said"
 door silent
 check 'or this says who has to be let in' '1 server 61 cannot open a connection to 127.0.0.1, where the callers are. Let in there what comes from 127.0.0.1' "$said"
+# On a server that never had virtax the machine's image is fetched. Its name stands in two lines of another file.
+# shellcheck disable=SC2016 # read by the other bash
+read -ra images < <(bash -c 'here=$1; eval "$(grep "^guest=" "$here/virtax.sh")"; echo $guest' - "$here")
+check 'the image of the machine has three places' '3 docker.io public.ecr.aws mirror.gcr.io' "${#images[@]} ${images[*]%%/*}"
+check 'and is the same one in each' '1 python:3.12-alpine@sha256:' "$(printf '%s\n' "${images[@]##*/}" | sort -u | wc -l) ${images[0]##*/}"
 echo "$failed failed"
 [ "$failed" = 0 ]

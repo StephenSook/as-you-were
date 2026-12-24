@@ -26,7 +26,8 @@ if [ "$1" = keep ]; then
   exit
 fi
 [ "$1" = release ] || [ -d "$1" ] || die "$1 is not a folder"
-guest=$(sed -n 's/^guest=//p' "$here/../qemu/server.sh")
+# The image of the tests' machine in each place that has it. The two lines there that say so are run, not read.
+guest=$(bash -c "$(grep '^guest=' "$here/../qemu/server.sh")"'; echo "$guest"')
 from=$(bash "$here/../qemu/image.sh" virtax "$1")
 version=$(ls "$from/releases")
 
@@ -75,9 +76,13 @@ worker() { grep -q '^worker-0 .* alive ' <<< "$(vx node list 2> /dev/null)"; }
 for _ in $(seq 120); do ! worker || break; sleep 0.5; done
 worker || die 'its worker does not get alive'
 if [ ! -f /root/python.disk ]; then
-  disk=$(vx disk from-image "$guest" --name python --json | jq -r .id)
-  timeout 200 vx disk wait "$disk" > /dev/null
-  echo "$disk" > /root/python.disk
+  for place in $guest; do
+    disk=$(vx disk from-image "$place" --name python --json | jq -r .id)
+    if timeout 100 vx disk wait "$disk" > /dev/null; then echo "$disk" > /root/python.disk; break; fi
+    echo "the image for the machine did not come from ${place%%/*}" >&2
+    vx disk remove "$disk" > /dev/null || echo "the disk $disk could not be removed" >&2
+  done
+  [ -f /root/python.disk ] || die "the image for the machine came from none of these: $guest"
 fi
 python3 -I "$here/watchdog.py" off
 vx version
