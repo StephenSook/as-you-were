@@ -18,6 +18,7 @@ In work. What this does not do, and what it costs.
 - No crash dump is saved any more: only one second Linux can be loaded, and a dump tool (kdump-tools, kdump) would load its own or restart the server after ours. `raise/install/dumps.sh off` switches these tools off.
 - A server with Secure Boot or a locked kernel is refused.
 - A watchdog of a kind that is not on our list, and any that `ipmi_watchdog` drives, makes a server not protected while it runs. For `hpwdt` and `sp5100_tco` we only read their source, there was no such hardware to try. One that the firmware started and that shows as inactive in `/sys/class/watchdog` is not seen.
+- A watchdog that ran when the server crashed is taken over before anything else, or it would restart the server in the middle of the comeback. `sp5100_tco` and `i6300esb` stop it when they load, `iTCO_wdt` and `hpwdt` leave it on and Linux winds it (read in their source, `drivers/watchdog` of Linux 7.0; that `sp5100_tco` does so without a word was also seen on a real server). A stopped one stays off until the program that had armed it runs again in the second Linux. If the second Linux hangs before that, nothing restarts the server. One that runs in the hardware while no driver is loaded for it, armed by the firmware for example, `raise arm` does not see: it counts on through the crash, and it stops when the second Linux loads its driver to have a watchdog for its own restart.
 - When the second Linux restarts the server and a driver hangs in that, only a watchdog of the hardware ends it: after two minutes, or four where it counts twice. It is tried with `iTCO_wdt` and `i6300esb` of a virtual server. On a server without one, `raise status` says that somebody has to press reset then. The watchdog still runs when the firmware begins, and we have not tried a server whose firmware needs longer than that.
 - `raise status` looks at one server. Whether a machine of it would come back, or has a copy in another server, it does not say.
 - The security processor of AMD (encrypted machines, `sev`) is not started in the second Linux. A server where `kvm_amd` has `sev=Y` is not protected until the module is loaded with `sev=0`.
@@ -130,6 +131,14 @@ Network after a crash:
 - Connections through `vx host` (ports 80, 443 and 53) end in a program of the dead Linux and are lost. The caller has to
   connect again.
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.
+- cloud-init does not run in the second Linux (`cloud-init=disabled` on its kernel line): on a real server it asked the
+  provider for the network at that start too, and took away the default route that `raise-net` had put back. So what a
+  provider or an owner lets cloud-init do at every start is not done after a crash. What it wrote into `/etc/netplan` stays.
+- Whatever else sets up the server's network at a start must also leave alone what is there. systemd-networkd with netplan,
+  as Ubuntu Server has it, is what the test servers run. The initramfs of the server, with a DHCP client in it, has no part
+  in a second Linux. Not looked at: ifupdown, NetworkManager, a `netplan apply` by a person or a program, an agent of the
+  provider, and a service that empties the firewall when it starts, as `nftables.service` does with Ubuntu's own file. On a
+  server with one of these the machines can run on after a crash and not be reached.
 - Until the network is back the server sends no reset and no "unreachable" for ports that can be a machine's. If putting it
   back fails, this stays so.
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back

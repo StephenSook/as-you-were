@@ -359,9 +359,11 @@ fn comeback() -> bool {
 fn judge() -> (Vec<String>, Option<load::Record>) {
     let record = load::record();
     let mut reasons = match &record {
-        // What else is missing does not count while there is none in a Linux that woke after a crash.
-        Err(_) if comeback() => return (grow::missing(), None),
-        Err(reason) => vec![reason.clone()],
+        // What else is missing does not count while there is no place for one.
+        Err(_) if comeback() && server::has_no_place() => return (grow::missing(), None),
+        // To load one is no way out then, and the reason that is one comes from the server.
+        Err(_) if server::has_no_place() => Vec::new(),
+        Err(reason) => grow::failed().into_iter().chain([reason.clone()]).collect(),
         Ok(_) => Vec::new(),
     };
     let record = record.ok();

@@ -179,6 +179,11 @@ pub fn missing() -> Vec<String> {
     }
 }
 
+/// Why it did not end well in this Linux.
+pub fn failed() -> Vec<String> {
+    recorded().map(|grown| grown.reasons).unwrap_or_default()
+}
+
 /// What became of it in this Linux, when it was done.
 fn recorded() -> Option<Grown> {
     fs::read(RECORD).ok().and_then(|text| serde_json::from_slice(&text).ok())

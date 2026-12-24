@@ -1,0 +1,15 @@
+# Linked in by generator.sh when this server has the programs for it.
+[Unit]
+Description=A second Linux waits for a crash of this one
+# Its image has the drivers and programs that are at work here, so all of these come first.
+Wants=network-online.target
+After=network-online.target raise-net.service virtax-worker.service virtax-ingress.service raise-came-up.service
+RequiresMountsFor=/keep
+# After a crash raise grow makes a place for the next one and loads it.
+ConditionKernelCommandLine=!elfcorehdr
+
+# No PrivateTmp and no ProtectSystem: raise-next takes the server's own drives from the mounts that it sees.
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/raise/arm.sh now

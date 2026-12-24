@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Makes this server ready for a crash of its Linux, and keeps it ready.
+# Usage: arm.sh state | now | watch
+#   state   virtax's module learns where KVM keeps the machines' state in this kernel. Before each start of the worker: an
+#           upgrade of virtax puts another module in while the worker is away.
+#   now     makes the image of the second Linux from what is at work here, and loads it when anything changed
+#   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old
+# What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
+set -euo pipefail
+lib=/usr/lib/raise unready=/run/raise/unready tried=/run/raise/tried told=/run/raise/told
+release=$(uname -r)
+image=$lib/second-$release.img
+# The installer was called without the programs: then nothing can be loaded, and it said so.
+[ -x "$lib/raise" ] || exit 0
+install -d -m 0700 /run/raise "$unready"
+# The same input has to give the same image, whoever calls this.
+umask 022
+
+# After a crash there is no place for one more Linux until raise grow has made one, and it loads the first one itself.
+no_place() {
+  grep -q 'raise\.boot=' /proc/cmdline || return 1
+  [ "$(cat /sys/kernel/kexec_crash_size)" = 0 ] || [ -e /run/raise/growing ]
+}
+fail() { # fail <where it is written down> <reason>...: a line for each
+  printf '%s\n' "${@:2}" | tee "$unready/$1"
+  exit 1
+}
+
+state() {
+  local said
+  [ "$(bash "$lib/role.sh")" = machines ] || return 0
+  # With machines on it the module has the places already, and it does not take others under these.
+  if ! grep -q . /sys/module/virtax_host/parameters/crash_kept; then
+    said=$("$lib/raise-state" arm 2>&1) || fail state "after a crash no machine could go on: ${said#raise-state: }"
+  fi
+  rm -f "$unready/state"
+}
+
+now() {
+  local work said drivers driver words=() end=$((SECONDS + 120))
+  ! no_place || { echo 'this is a second Linux, and there is no place for the next one'; return 0; }
+  # Not two at a time: this one waits, and then finds that nothing has changed.
+  exec 9> /run/raise/arm.lock
+  flock 9
+  # ignored: it says why itself, and connections go on without it.
+  bash "$lib/arm.sh" state || true
+  # The list is right only when virtax has made its network, some time after its services have started.
+  until said=$("$lib/raise-net" status /keep/raise/net.json); do
+    [ "$SECONDS" -lt "$end" ] || fail image "${said//NOT PROTECTED: /}"
+    sleep 1
+  done
+  # Left by one that was ended in the middle.
+  find "$lib" -maxdepth 1 -name 'new.*' -exec rm -r -- {} +
+  work=$(mktemp -d "$lib/new.XXXXXX")
+  # shellcheck disable=SC2064 # the folder of this call
+  trap "rm -r -- '$work'" EXIT
+  said=$(bash "$lib/net-image.sh" --program "$lib/raise-net" --out "$work/net" 2>&1) ||
+    fail image "the network's part of the second Linux cannot be made: ${said##*$'\n'}"
+  drivers=$("$lib/raise-next" image "$work/next") || fail image "$drivers"
+  for driver in $drivers; do words+=(--driver "$driver"); done
+  said=$(bash "$lib/build.sh" --first "$lib/raise-first" --out "$work/image" --kernel "$release" "${words[@]}" \
+    --add "$work/net" --add "$work/next" 2>&1) || fail image "the second Linux' image cannot be made: ${said##*$'\n'}"
+  if cmp -s "$work/image" "$image"; then
+    rm -f "$unready/image"
+    ! "$lib/raise" loaded > /dev/null || { echo 'the second Linux that is loaded is as it would be made now'; return 0; }
+  else
+    mv "$work/image" "$image"
+    find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
+  fi
+  said=$("$lib/raise" arm) || fail image "$(sed -n 's/^NOT PROTECTED: //p' <<< "$said")"
+  rm -f "$unready/image"
+  echo "$said"
+}
+
+# Its drivers for the drives and the network are from the time when it was made, and only making it anew compares them.
+due() { # due <how raise loaded ended> <what it said>
+  local minutes=10
+  [ "$1" != 0 ] || minutes=60
+  [ -z "$(find "$tried" -mmin "-$minutes" 2> /dev/null)" ] || { [ "$1" != 0 ] && [ "$2" != "$(cat "$tried")" ]; }
+}
+
+# systemd takes a unit of this name in /etc for ours. Whoever put it there loads the second Linux with it, maybe another
+# one, and so nothing else does.
+theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
+
+watch() {
+  local said rc=0
+  said=$("$lib/raise" loaded) || rc=$?
+  if ! no_place && ! theirs && due "$rc" "$said"; then
+    # ignored: the next line asks again, and has its reasons too.
+    bash "$lib/arm.sh" now || true
+    rc=0
+    said=$("$lib/raise" loaded) || rc=$?
+  fi
+  if [ "$rc" = 0 ]; then
+    rm -f "$told"
+  elif [ -z "$(find "$told" -mmin -60 2> /dev/null)" ] || [ "$said" != "$(cat "$told")" ]; then
+    echo "$said" | tee "$told"
+  fi
+  return "$rc"
+}
+
+case ${1:-} in
+  state | watch) "$1" ;;
+  now)
+    # ignored: these are the reasons that watch compares its own with.
+    trap '"$lib/raise" loaded > "$tried" || true' EXIT
+    (now)
+    ;;
+  *) sed -n '3s/^# //p' "$0" >&2; exit 2 ;;
+esac

@@ -68,7 +68,7 @@ NAMES = "file", "socket", "kvm", "tun", "kept"
 # The copy of what the crash path wrote is of this crash, and the module has written over the place itself since.
 COPY = "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0"
 REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were, and {0} of {0} older ones\n"
-SECOND = "this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"
+SECOND = "this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not"
 NO_DOG = "there is no watchdog here: when a restart of this server hangs, somebody has to press reset"
 HANGS = "hang: planted: this driver's shutdown never returns"
 TAKEN = "raise-first: the copy of the crash path's room is taken away"

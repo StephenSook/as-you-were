@@ -87,6 +87,10 @@ After the last machine it still waits for `raise-net end` (as long as for `put`,
 
 One thing has no limit here: a call into the kernel that does not come back, such as a read from a drive that is there and does not answer. `raise-first` waits for this program, and that has one.
 
+## What of the server's own system does not run in the second Linux
+
+One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
+
 ## How long the first program of the second Linux waits
 
 `raise-first` runs before and around `raise-next`. The table has each thing it waits for. It says on every console what it gave up.

@@ -197,7 +197,7 @@ WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "cou
 
 TOLD = {
     "protected": False,
-    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"],
+    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: raise grow makes a place for one, or says why not"],
     "comeback": True,
     "crashes": 1,
     "last_crash": {"utc": 5, "text": "it went on in a second Linux"},
