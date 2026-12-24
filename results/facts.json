@@ -292,7 +292,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:371",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "source_sha256": "cea528cadbc8612f4e81659a10e6765e166230777e590684d41a9d70c403bd94",
     "unit": "MB/s",
     "value": 1782.0,
     "worst": 2804.0
@@ -302,7 +302,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:370",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "source_sha256": "cea528cadbc8612f4e81659a10e6765e166230777e590684d41a9d70c403bd94",
     "unit": "s",
     "value": 12.77,
     "worst": 12.83
@@ -1712,7 +1712,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:372",
-    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "source_sha256": "cea528cadbc8612f4e81659a10e6765e166230777e590684d41a9d70c403bd94",
     "unit": "s",
     "value": 1.34,
     "worst": 1.35
