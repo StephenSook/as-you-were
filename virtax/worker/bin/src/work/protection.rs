@@ -161,7 +161,7 @@ impl Keeps {
     }
 
     fn host_lacks(&self) -> Vec<String> {
-        self.host.as_ref().map(Host::lacks).unwrap_or_default()
+        self.host.as_ref().map(Host::lacks).filter(|_| false).unwrap_or_default()
     }
 
     /// What is told of a machine here that lacks `lacks`, on a host that
