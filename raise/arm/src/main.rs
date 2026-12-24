@@ -119,13 +119,15 @@ fn files(options: &[&str]) -> Result<(PathBuf, PathBuf), Vec<String>> {
     }
     let mut image = PathBuf::from(format!("/usr/lib/raise/second-{release}.img"));
     let mut rest = options.iter();
+    // `raise loaded` looks for the image again, from whatever folder it is asked.
     while let Some(option) = rest.next() {
         let to = match *option {
             "--kernel" => &mut kernel,
             "--image" => &mut image,
             _ => return Err(one(format!("{option} is no option here\n{USAGE}"))),
         };
-        *to = PathBuf::from(rest.next().ok_or_else(|| one(format!("{option} needs a file")))?);
+        let file = rest.next().ok_or_else(|| one(format!("{option} needs a file")))?;
+        *to = std::path::absolute(file).map_err(|error| one(format!("{option} {file}: {error}")))?;
     }
     Ok((kernel, image))
 }
@@ -479,5 +481,17 @@ fn show(as_json: bool) -> ExitCode {
             println!("NOT PROTECTED: {reason}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_keeps_its_place_when_it_is_looked_at_from_another_folder() {
+        let (_, image) = files(&["--image", "second.img"]).expect("two files");
+        assert_eq!(image, std::env::current_dir().expect("a folder").join("second.img"));
+        assert!(files(&["--image"]).is_err());
     }
 }
