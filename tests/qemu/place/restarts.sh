@@ -49,6 +49,8 @@ done
 mapfile -t alone < <(printf '%s\n' "${alone[@]}" | sort -n)
 echo "from the worker's start to the second Linux: middle ${alone[restarts / 2]} ms, most ${alone[-1]} ms"
 echo "$restarts starts: $none without a place, $less with a smaller one, $unready without a second Linux that waits"
+# One restart makes a server ready for another test. That is no series, so it gives no facts.
+[ "$restarts" -gt 1 ] || exit $((none + less + unready != 0))
 commit=${COMMIT:-$(git rev-parse HEAD)}
 fact() { # fact <id> <value> <worst> <unit>
   printf 'FACT {"id": "%s", "value": %s, "unit": "%s", "n": %s, "worst": %s, "commit": "%s", "run": "%s"}\n' \
