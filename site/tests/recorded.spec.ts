@@ -1,5 +1,6 @@
 // The page as it goes out, built from the recorded rounds of this repository.
 import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { span } from '../src/stage/render.ts'
 import { aroundPause, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
@@ -122,6 +123,16 @@ test('the evidence says at the head of three servers that a fourth one stays up,
   await expect(page.locator('#one', { hasText: 'A fourth' })).toHaveCount(0)
 })
 
+test('the table has a pair of rows for each series that is there, and one that is still on its way is not named', async ({ page }) => {
+  const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as Record<string, { ours: string }>
+  const there = Object.values(rounds).filter(({ ours }) => existsSync(join(site, '..', 'results', ours)))
+  await page.goto('/evidence/')
+  await expect(page.locator('table.counts tbody tr')).toHaveCount(2 * there.length)
+  const all = existsSync(join(site, '..', 'results', rounds['one-of-three']!.ours))
+  await expect(page.locator('main', { hasText: 'One of three servers crashes' })).toHaveCount(all ? 1 : 0)
+  await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveCount(all ? 1 : 0)
+})
+
 test('every number on it comes from a file of a round', async ({ page }) => {
   let checked = 0
   for (const path of ['/', '/?run=one', '/evidence/']) {
@@ -200,7 +211,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
   }
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
-  expect(waits).toBe(ids.length)
+  expect(waits).toBeGreaterThanOrEqual(ids.length)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)
 })

@@ -5,10 +5,11 @@ import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
-// "One server crashes", "Three servers crash together".
-export function crashOf({ servers }: Pick<Run, 'servers'>): string {
-  const word = words[servers] ?? String(servers)
-  return `${word[0]!.toUpperCase()}${word.slice(1)} ${servers === 1 ? 'server crashes' : 'servers crash together'}`
+// "One server crashes", "Three servers crash together", "One of three servers crashes".
+export function crashOf({ servers, among = servers }: { servers: number; among?: number }): string {
+  const [word, all] = [servers, among].map((n) => words[n] ?? String(n)) as [string, string]
+  const many = among > servers ? ` of ${all} servers` : servers === 1 ? ' server' : ' servers'
+  return `${word[0]!.toUpperCase()}${word.slice(1)}${many} ${servers === 1 ? 'crashes' : 'crash together'}`
 }
 
 export const shown = (n: number): string => n.toLocaleString('en-US')

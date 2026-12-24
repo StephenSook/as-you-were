@@ -45,6 +45,7 @@ test('the headline speaks of machines only when there were several, and says "al
   expect(headline({ servers: 2, machine: one })).toBe('Crash both servers. The work goes on.')
   expect(headline({ servers: 3, machine: one })).toBe('Crash all three servers. The work goes on.')
   expect([1, 3].map((servers) => crashOf({ servers }))).toEqual(['One server crashes', 'Three servers crash together'])
+  expect([1, 2].map((servers) => crashOf({ servers, among: 3 }))).toEqual(['One of three servers crashes', 'Two of three servers crash together'])
 })
 
 test('the result is a count over all rounds, and never a time', () => {

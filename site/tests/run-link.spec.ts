@@ -12,6 +12,13 @@ test('an unknown run is named, and the run of the page plays in its place', asyn
   await expect(page.locator('.server[data-state="down"]').first()).toBeVisible()
 })
 
+test('a series of which there is only the count is no run', async ({ page }) => {
+  await page.goto('/?run=one-of-three')
+  await expect(page.locator('[role="alert"]')).toContainText('could not be loaded')
+  await expect(page.locator('.stage')).toHaveAttribute('data-run', 'three')
+  await expect(page.locator('.crash')).toBeEnabled()
+})
+
 test('a run id is shown as text, never as markup', async ({ page }) => {
   await page.goto('/?run=' + encodeURIComponent('<b>bold</b>'))
   const notice = page.locator('[role="alert"]')

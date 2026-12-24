@@ -1,6 +1,6 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
-import type { Run } from '../data/run.ts'
+import { isRun, type Run, type Tally } from '../data/run.ts'
 import { crashOf, fourth, label } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { countsHtml } from './table.ts'
@@ -33,7 +33,7 @@ export function plainHtml(markdown: string): string {
 }
 
 export type Evidence = {
-  runs: Run[]
+  series: (Run | Tally)[]
   repo: string
   // docs/LIMITS.md as it is in the repository.
   limits: string
@@ -64,7 +64,8 @@ ${roundHtml(run.plain, run, repo)}
 }
 
 export function evidenceHtml(e: Evidence): string {
-  const sample = e.runs.some((run) => run.sample)
+  const sample = e.series.some((one) => one.sample)
+  const part = e.series.find((one) => !isRun(one) && one.among !== one.servers)
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
     : `<p>These files differ from the ones that I took from virtax, or are new.</p>
@@ -83,12 +84,12 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <section>
 <h2>What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
-${countsHtml(e.runs, e.repo)}
-<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
-${e.runs.some((run) => run.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>'}
+${countsHtml(e.series, e.repo)}
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>'}
 </section>
 
-${e.runs.map((run) => crash(run, e.repo)).join('\n\n')}
+${e.series.filter(isRun).map((run) => crash(run, e.repo)).join('\n\n')}
 
 <section>
 <h2>Limits</h2>

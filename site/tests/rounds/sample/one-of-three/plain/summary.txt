@@ -1,0 +1,11 @@
+one-of-three/plain/summary.txt
+sample, not a run: made by make-sample.ts
+
+machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 90 ms for an answer
+machine 3 on worker-4, 60.3 s old: FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s
+machine 4 on worker-5, 60.4 s old: FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s
+FAIL: 1 of 3 machines went on; guest_restarted
+
+FACT {"id":"one-of-three-plain-runs","value":1,"n":1,"unit":"runs","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"one-of-three-plain-went-on","value":0,"n":2,"unit":"machines","worst":0,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"one-of-three-plain-confirmed-before-on-disk","value":0,"n":2680,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

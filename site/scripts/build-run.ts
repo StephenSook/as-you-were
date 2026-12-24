@@ -4,11 +4,13 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Control, Counted, Run } from '../src/data/run.ts'
-import { type Raw, Refused, readRound, SILENT_MS } from './rounds.ts'
+import type { Control, Counted, Run, Tally } from '../src/data/run.ts'
+import { type Raw, Refused, readPart, readRound, SILENT_MS } from './rounds.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
 type Kept = (path: string) => string | null
+// One entry of rounds.json. With `table` the series is in the table only.
+type Named = { ours: string; plain: string; table?: boolean }
 
 // The results: a folder on this computer, and the path at which the repository has it.
 class Results {
@@ -101,31 +103,38 @@ const same = (id: string, fact: number[], own: number[]): void => {
 
 // How many went on in all rounds of the series, which the round that is shown is the first of. The facts say it, and it is
 // counted here once more from what lies beside them. `silences` has one row for each machine that went on.
-function overall(results: Results, name: string, raw: Raw): Pick<Run, 'rounds' | 'went_on' | 'of' | 'writes'> & { silences: Silence[] } {
-  if (raw.machine.of > 1) {
-    const series = dirname(name)
-    const id = `${series}-went-on`
-    const fact = results.fact(id)
-    const summary = `${series}/summary.txt`
-    const silences = results.lines(summary).flatMap((line, i) => {
-      const found = /silent for (\d+(?:\.\d+)?) s\b/.exec(line)
-      return found ? [{ ms: Math.round(Number(found[1]) * 1000), holds: found[0], file: summary, line: i + 1 }] : []
-    })
-    const told = results.lines(summary).flatMap((line) => {
-      const found = /^(?:PASS|FAIL): (\d+) of (\d+) machines went on/.exec(line)
-      return found ? [[Number(found[1]), Number(found[2])] as const] : []
-    })
-    same(id, [fact.value, fact.n], [told.reduce((sum, [kept]) => sum + kept, 0), told.reduce((sum, [, of]) => sum + of, 0)])
-    if (fact.commit !== raw.commit) throw new Refused(`${id} is about the commit ${fact.commit}, and the round about ${String(raw.commit)}`)
-    if (silences.length > 0) same(`${series}-silent-s`, [results.fact(`${series}-silent-s`).worst ?? NaN], [Math.max(...silences.map(({ ms }) => ms)) / 1000])
-    // Only a write that was confirmed before the crash can be lost by it.
-    const writes = `${series}-confirmed-before-on-disk`
-    return {
-      rounds: results.counted(`${series}-runs`, 'value', 'rounds'), went_on: results.counted(id, 'value', 'machines'), of: results.counted(id, 'n', 'machines'),
-      writes: { kept: results.counted(writes, 'value', 'writes'), of: results.counted(writes, 'n', 'writes') },
-      silences,
-    }
+type Overall = Pick<Run, 'rounds' | 'went_on' | 'of' | 'writes'> & { silences: Silence[] }
+
+// Several servers in one cluster: the series has a summary with a line for each machine. One whose server did not crash is not counted.
+function overCluster(results: Results, name: string, commit: string | null): Overall {
+  const folder = dirname(name)
+  const series = folder.replaceAll('/', '-')
+  const summary = `${folder}/summary.txt`
+  const silences: Silence[] = []
+  const went: boolean[] = []
+  results.lines(summary).forEach((text, i) => {
+    const verdict = /^machine \d+ on worker-\d+\b(?!.*whose server did not crash)[^:]*: (PASS|FAIL) /.exec(text)?.[1]
+    if (!verdict) return
+    went.push(verdict === 'PASS')
+    const silent = /silent for (\d+(?:\.\d+)?) s\b/.exec(text)
+    if (silent) silences.push({ ms: Math.round(Number(silent[1]) * 1000), holds: silent[0], file: summary, line: i + 1 })
+  })
+  const id = `${series}-went-on`
+  const fact = results.fact(id)
+  same(id, [fact.value, fact.n], [went.filter(Boolean).length, went.length])
+  if (fact.commit !== commit) throw new Refused(`${id} is about the commit ${fact.commit}, and the round about ${String(commit)}`)
+  if (silences.length > 0) same(`${series}-silent-s`, [results.fact(`${series}-silent-s`).worst ?? NaN], [Math.max(...silences.map(({ ms }) => ms)) / 1000])
+  // Only a write that was confirmed before the crash can be lost by it.
+  const writes = `${series}-confirmed-before-on-disk`
+  return {
+    rounds: results.counted(`${series}-runs`, 'value', 'rounds'), went_on: results.counted(id, 'value', 'machines'), of: results.counted(id, 'n', 'machines'),
+    writes: { kept: results.counted(writes, 'value', 'writes'), of: results.counted(writes, 'n', 'writes') },
+    silences,
   }
+}
+
+// One server: each round has its own folder.
+function overSingle(results: Results, name: string, raw: Raw): Overall {
   const all = results.series(name)
   const judged = all.map((other) => readRound(join(results.root, other)).judged)
   const went = judged.map(({ verdict }) => verdict === 'PASS')
@@ -156,9 +165,31 @@ function overall(results: Results, name: string, raw: Raw): Pick<Run, 'rounds' |
   return { rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: null, silences }
 }
 
+const overall = (results: Results, name: string, raw: Raw): Overall =>
+  raw.machine.of > 1 ? overCluster(results, name, raw.commit) : overSingle(results, name, raw)
+
+// The longest wait of a caller in all rounds. Some rows have it in ms, and some in seconds, rounded to a tenth. The page has one unit.
+function longestOf(results: Results, silences: Silence[]): { ms: number; longest: Run['longest'] } {
+  if (silences.length === 0) throw new Refused('no silence stands in the rows of the series')
+  const { ms, holds, file, line } = silences.reduce((most, one) => (one.ms > most.ms ? one : most))
+  const { folder: path, kept } = results.at(file)
+  return { ms, longest: { text: `${(ms / 1000).toFixed(1)} s`, holds, path, line, to: line, kept } }
+}
+
+const refuseOther = (sample: boolean, is: boolean): void => {
+  if (is !== sample) throw new Refused(sample ? 'it is not marked as a sample' : 'it is a sample, and not recorded')
+}
+// A control is virtax as its makers publish it, and nothing of it went on.
+const refuseUnpublished = (version: string): void => {
+  if (!/^vx \d+\.\d+\.\d+$/.test(version)) throw new Refused(`"${version}" is not a published virtax`)
+}
+const refuseKept = ({ went_on }: Pick<Run, 'went_on'>): void => {
+  if (went_on.value !== 0) throw new Refused(`on virtax alone every machine must be lost, but ${went_on.value} went on`)
+}
+
 // What a run and a control have in common.
 function common(raw: Raw, sample: boolean) {
-  if (raw.sample !== sample) throw new Refused(sample ? 'it is not marked as a sample' : 'it is a sample, and not recorded')
+  refuseOther(sample, raw.sample)
   const events = [...raw.events].sort((a, b) => a.t_ms - b.t_ms)
   if (events[0]?.step !== 'panic') throw new Refused('its first event is not a panic')
   const answers = raw.asked.flatMap(({ answer }) => (answer ? [answer] : []))
@@ -194,19 +225,16 @@ function toRun(id: string, name: string, results: Results, sample: boolean, plai
   if (judged.on_disk !== judged.confirmed) throw new Refused(`${String(judged.on_disk)} of ${judged.confirmed} confirmed writes are on the disk`)
 
   const { silences: waits, ...counts } = overall(results, name, raw)
-  if (waits.length === 0) throw new Refused('no silence stands in the rows of the series')
-  const { ms, holds, file, line } = waits.reduce((most, one) => (one.ms > most.ms ? one : most))
-  // Some rows have it in ms, and some in seconds, rounded to a tenth. The page has one unit for both.
+  const { ms, longest } = longestOf(results, waits)
+  // A row in seconds is rounded.
   if (pause_ms > ms + 50) throw new Refused(`the longest silence of all is ${ms} ms, and the one that is shown is ${pause_ms} ms`)
-  const { folder: path, kept } = results.at(file)
-  const longest = { text: `${(ms / 1000).toFixed(1)} s`, holds, path, line, to: line, kept }
   return { id, storage: run.servers > 1 ? results.storage() : null, ...results.at(name), ...run, pause_ms, silences, ...counts, longest, plain }
 }
 
 function toControl(name: string, results: Results, sample: boolean): Control {
   const raw = readRound(join(results.root, name))
   const control = common(raw, sample)
-  if (!/^vx \d+\.\d+\.\d+$/.test(raw.version)) throw new Refused(`"${raw.version}" is not a published virtax`)
+  refuseUnpublished(raw.version)
   const last = control.samples.at(-1)![0]
   // The caller asked once more, and the answer to that never came.
   const waits = raw.asked.length === control.samples.length + 1
@@ -214,8 +242,26 @@ function toControl(name: string, results: Results, sample: boolean): Control {
     throw new Refused(`on virtax alone the machine must be lost, but the judges say ${raw.judged.verdict}, and the last answer came at ${last} ms`)
   }
   const { silences: _, ...counts } = overall(results, name, raw)
-  if (counts.went_on.value !== 0) throw new Refused(`on virtax alone every machine must be lost, but ${counts.went_on.value} went on`)
+  refuseKept(counts)
   return { role: 'control', ...results.at(name), ...control, ...counts, lost: raw.lost, again: raw.again }
+}
+
+// One side of a series that only the table shows.
+type Part = { count: Omit<Tally, 'id' | 'longest' | 'plain'>; again: Control['again'] | null; silences: Silence[] }
+
+function toPart(name: string, results: Results, sample: boolean): Part {
+  const { sample: is, commit, version, real, servers, among, again } = readPart(join(results.root, name))
+  refuseOther(sample, is)
+  const { silences, ...counts } = overCluster(results, name, commit)
+  return { count: { ...results.at(name), version, real, servers, among, sample, ...counts }, again, silences }
+}
+
+function toTally(id: string, ours: Part, { count, again }: Part, results: Results): Tally {
+  refuseUnpublished(count.version)
+  refuseKept(count)
+  if (!again) throw new Refused('on virtax alone the machine must be lost, but the judges say PASS')
+  if (ours.count.servers !== count.servers || ours.count.among !== count.among) throw new Refused(`it is not the same crash as in ${ours.count.folder}`)
+  return { id, ...ours.count, longest: longestOf(results, ours.silences).longest, plain: { role: 'control', ...count, again } }
 }
 
 // The commit that holds a file or a folder as it is now. Null: git does not hold it, or holds something else.
@@ -238,18 +284,25 @@ function main(args: string[]): number {
   const out = flag('--out', join(site, 'public', 'data'))
   const docs = flag('--docs', join(repo, 'docs'))
   const root = flag('--results', sample ? join(site, 'tests', 'rounds', 'sample') : join(repo, 'results'))
-  const named = JSON.parse(readFileSync(flag('--rounds', join(site, 'rounds.json')), 'utf8')) as Record<string, { ours: string; plain: string }>
+  const named = JSON.parse(readFileSync(flag('--rounds', join(site, 'rounds.json')), 'utf8')) as Record<string, Named>
 
   // Folders outside the repository are for tests of this script, and a sample is never published: there the newest commit does.
   const newest = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
   const inside = !/^\.\.|:/.test(relative(repo, root))
   const keptAt = sample || !inside ? () => newest : keptIn(repo)
 
-  const runs: Run[] = []
+  const runs: (Run | Tally)[] = []
+  const awaited: string[] = []
   let name = 'the results'
   try {
     const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
-    for (const [id, { ours, plain }] of Object.entries(named)) {
+    for (const [id, { ours, plain, table }] of Object.entries(named)) {
+      if (table) {
+        // It may still be on its way. Then the pages say nothing of it, and this script says that it is not there.
+        if (![ours, plain].some((folder) => existsSync(join(root, dirname(folder))))) awaited.push(`${id} (${ours}, ${plain})`)
+        else runs.push(toTally(id, toPart(name = ours, results, sample), toPart(name = plain, results, sample), results))
+        continue
+      }
       const control = toControl(name = plain, results, sample)
       runs.push(toRun(id, name = ours, results, sample, control))
     }
@@ -263,7 +316,8 @@ function main(args: string[]): number {
   mkdirSync(out, { recursive: true })
   for (const run of runs) writeFileSync(join(out, `${run.id}.json`), JSON.stringify(run) + '\n')
   for (const old of readdirSync(out)) if (old.endsWith('.json') && !runs.some((run) => `${run.id}.json` === old)) rmSync(join(out, old))
-  console.log(`rounds read: ${Object.entries(named).map(([id, { ours, plain }]) => `${id} (${ours}, ${plain})`).join(', ')}${sample ? ', sample data' : ''}`)
+  console.log(`rounds read: ${runs.map(({ id }) => `${id} (${named[id]!.ours}, ${named[id]!.plain})`).join(', ')}${sample ? ', sample data' : ''}`)
+  if (awaited.length > 0) console.log(`not there yet: ${awaited.join(', ')}`)
   return 0
 }
 

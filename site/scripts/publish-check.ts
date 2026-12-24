@@ -19,20 +19,22 @@ function marked(value: unknown): boolean {
 
 export function faults(dir: string): { faults: string[]; runs: number; pages: number } {
   const found: string[] = []
-  const runs = files(join(dir, 'data'), '.json')
+  const series = files(join(dir, 'data'), '.json')
   const pages = files(dir, '.html')
-  if (runs.length === 0) found.push('no run file in data/')
   if (pages.length === 0) found.push('no page')
-  for (const name of runs) {
+  let runs = 0
+  for (const name of series) {
     const data: unknown = JSON.parse(readFileSync(join(dir, 'data', name), 'utf8'))
     // A run says at its top that it is no sample. And no file holds the mark of a sample anywhere, also not in the round beside a run.
     const isRun = typeof data === 'object' && data !== null && 'samples' in data
+    if (isRun) runs += 1
     if ((isRun && (data as { sample?: unknown }).sample !== false) || marked(data)) found.push(`data/${name} is sample data`)
   }
+  if (runs === 0) found.push('no run file in data/')
   for (const name of pages) {
     if (/data-sample|sample-flag/.test(readFileSync(join(dir, name), 'utf8'))) found.push(`${name} was built from sample data`)
   }
-  return { faults: found, runs: runs.length, pages: pages.length }
+  return { faults: found, runs, pages: pages.length }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

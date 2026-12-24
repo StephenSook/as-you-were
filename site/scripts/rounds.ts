@@ -296,6 +296,25 @@ function alone(at: Folder): Raw {
   }
 }
 
+// A run in which only some of the servers crash. The pages show the count of such a series and no film.
+export type Part = Pick<Raw, 'sample' | 'commit' | 'version' | 'real' | 'servers' | 'again'> & { among: number }
+
+export function readPart(dir: string): Part {
+  const at = new Folder(dir)
+  const crashes = at.rows('crash.jsonl').filter(({ row }) => 'server' in row).length
+  const servers = at.rows('servers.jsonl').map(({ row }) => row.crash === true)
+  const crashed = servers.filter(Boolean).length
+  if (crashes !== crashed) throw new Refused(`crash.jsonl has ${crashes} crashes, and servers.jsonl ${crashed} server${crashed === 1 ? '' : 's'} that had to crash`)
+  const first = Object.entries(at.json('verdict.json').machines as Record<string, Row>).flatMap(([n, row]) => (row.case === 'panic' ? [Number(n)] : [])).sort((a, b) => a - b)[0]
+  if (first === undefined) throw new Refused('no machine was on a server that crashed')
+  const { sample, commit, version, real } = madeBy(at.json(`${first}-panic/meta.json`))
+  const judged = judgedIn(at, 'rounds.jsonl', first)
+  return {
+    sample, commit, version, real, servers: crashed, among: servers.length,
+    again: judged.verdict === 'PASS' ? null : at.quote('rounds.jsonl', /machine_started_again/, judged.line),
+  }
+}
+
 export function readRound(dir: string): Raw {
   const at = new Folder(dir)
   if (at.has('crash.jsonl')) return cluster(at)

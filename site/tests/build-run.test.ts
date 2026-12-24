@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import type { Counted, Run } from '../src/data/run.ts'
+import { type Counted, isRun, type Run, type Tally } from '../src/data/run.ts'
 import { keptIn } from '../scripts/build-run.ts'
 import { alone, type Asked, caller, cluster, count, guest, makeSample, put, single } from './rounds/make-sample.ts'
 
@@ -52,7 +52,7 @@ test('the committed sample is the generated one, and every file of it says that 
 })
 
 test('the folders of the rounds are named in one place', () => {
-  expect(Object.keys(rounds).sort()).toEqual(['one', 'three'])
+  expect(Object.keys(rounds).sort()).toEqual(['one', 'one-of-three', 'three'])
   const named = Object.values(rounds).flatMap(({ ours, plain }) => [ours, plain])
   for (const name of files(join(site, 'src')).map((file) => join('src', file)).concat('vite.config.ts', 'scripts/rounds.ts')) {
     for (const folder of named) expect(readFileSync(join(site, name), 'utf8'), `${name} does not name ${folder}`).not.toContain(folder)
@@ -64,7 +64,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -112,25 +112,55 @@ test('one server that crashes becomes one run, with a round of another form besi
   expect(run.plain.console.lines.at(-1)!.text).toBe('[    0.000000] Command line: BOOT_IMAGE=/sample')
 })
 
+test('of one server of three that crashes the pages get the count and no film', () => {
+  const out = temp('data')
+  expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const tally = load(out, 'one-of-three') as Tally
+  expect(tally).toMatchObject({ id: 'one-of-three', servers: 1, among: 3, real: false, sample: true, folder: 'site/tests/rounds/sample/one-of-three/ours/1' })
+  expect(tally).not.toHaveProperty('samples')
+  // Only the machines of the server that crashed, and not the ones beside it.
+  expect([tally.rounds.value, tally.went_on.value, tally.of.value, tally.writes?.kept.value, tally.writes?.of.value]).toEqual([2, 4, 4, 5360, 5360])
+  expect(tally.longest).toMatchObject({ text: '1.6 s', holds: 'silent for 1.6 s', path: 'site/tests/rounds/sample/one-of-three/ours/summary.txt' })
+  expect(tally.plain).toMatchObject({ role: 'control', version: 'vx 0.1.19', servers: 1, among: 3, folder: 'site/tests/rounds/sample/one-of-three/plain/1', again: { text: 'machine_started_again', file: 'rounds.jsonl', line: 2 } })
+  expect([tally.plain.rounds.value, tally.plain.went_on.value, tally.plain.of.value, tally.plain.writes?.kept.value]).toEqual([1, 0, 2, 0])
+})
+
+test('a series that only the table shows may still be on its way, and the build says so', () => {
+  const [at, out] = [copy(), temp('data')]
+  expect(build('--results', at, '--out', out).stdout).not.toContain('not there yet')
+  expect(readdirSync(out)).toContain('one-of-three.json')
+  rmSync(join(at, 'one-of-three'), { recursive: true })
+  expect(build('--results', at, '--out', out)).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('not there yet: one-of-three (one-of-three/ours/1, one-of-three/plain/1)') })
+  expect(readdirSync(out).sort()).toEqual(['one.json', 'three.json'])
+})
+
 // Each text and each number that the page can show, with the line that it names.
-function places(run: Run): { file: string; line: number; to: number; holds: string }[] {
+type Place = { file: string; line: number; to: number; holds: string }
+function places(one: Run | Tally): Place[] {
   const counted = ({ path, line, to, value }: Counted) => ({ file: path, line, to, holds: String(value) })
-  return [run, run.plain].flatMap((round) => [
-    ...(round.on_server ? [round.on_server] : []), ...round.events, ...round.console.lines.map((one) => ({ ...one, file: round.console.file })), ...('lost' in round ? [round.lost, round.again] : []),
+  const { path, line, to, holds } = one.longest
+  const shown = isRun(one) ? [one, one.plain].flatMap((round) => [
+    ...(round.on_server ? [round.on_server] : []), ...round.events, ...round.console.lines.map((each) => ({ ...each, file: round.console.file })), ...('lost' in round ? [round.lost] : []),
   ].map(({ file, line, text }) => ({ file: `${round.folder}/${file}`, line, to: line, holds: text })).concat(
     round.samples.map(([, count], i) => ({ file: `${round.folder}/${round.answers}`, line: round.sample_lines[i]!, to: round.sample_lines[i]!, holds: `${count}` })),
-    [round.rounds, round.went_on, round.of, ...(round.writes ? [round.writes.kept, round.writes.of] : [])].map(counted)
+  )) : []
+  const { folder, again } = one.plain
+  return [
+    ...shown,
+    ...[one, one.plain].flatMap(({ rounds, went_on, of, writes }) => [rounds, went_on, of, ...(writes ? [writes.kept, writes.of] : [])]).map(counted)
       // With one server it was counted how often virtax alone lost the machine: each time.
-      .map((one) => (one.holds === '0' && one.to > one.line ? { ...one, holds: 'lost' } : one)),
-  )).concat({ file: run.longest.path, line: run.longest.line, to: run.longest.to, holds: run.longest.holds }, run.storage ? [{ file: run.storage.path, line: run.storage.line, to: run.storage.line, holds: run.storage.text }] : [])
+      .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
+    { file: path, line, to, holds }, { file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text },
+    ...(isRun(one) && one.storage ? [{ file: one.storage.path, line: one.storage.line, to: one.storage.line, holds: one.storage.text }] : []),
+  ]
 }
 
 test('every text and every number of a run stands on the line that it names', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
-  for (const id of ['three', 'one']) {
+  for (const [id, least] of [['three', 100], ['one', 100], ['one-of-three', 11]] as const) {
     const all = places(load(out, id))
-    expect(all.length).toBeGreaterThan(100)
+    expect(all.length).toBeGreaterThan(least)
     for (const { file, line, to, holds } of all) {
       expect(readFileSync(join(site, '..', file), 'utf8').split('\n').slice(line - 1, to).join('\n'), `${file} line ${line}`).toContain(holds)
     }
@@ -147,7 +177,7 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   expect(load(out, 'three')).toMatchObject({ sample: false, folder: 'results/cluster-ours/1', plain: { sample: false } })
   const before = bytes(out)
 
-  const [three, one, plain, alone_] = ['cluster-ours/1', 'vx/h-1/judged', 'cluster-plain-old/1', 'plain-0.1.19-1']
+  const [three, one, plain, alone_, part_] = ['cluster-ours/1', 'vx/h-1/judged', 'cluster-plain-old/1', 'plain-0.1.19-1', 'one-of-three']
   const rows = count(1200, 4000, 5200, 10_000)
   // Another talk between the caller and the first machine.
   const talk = (change: (rows: Asked[]) => Asked[], dir = `${three}/1-panic`) => (at: string) => put(join(at, dir), talked(change(rows)))
@@ -186,6 +216,15 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone, and it is not the published one', /published/, (at) => edit(at, `${plain}/1-panic/meta.json`, (t) => t.replace('vx 0.1.19,', 'vx 0.1.19+ayw.1,'))],
     ['virtax alone, and the same machine answers again', /must be lost/, (at) => edit(at, `${alone_}/after.jsonl`, (t) => t.replace('sample-boot-2', 'sample-boot-1'))],
     ['virtax alone, and an answer to another question', /another question/, (at) => edit(at, `${alone_}/caller.jsonl`, (t) => t.replace('"answer":{"q":3', '"answer":{"q":4'))],
+    // One of three servers, of which there is only the count.
+    ['one of three without virtax alone', /not there/, (at) => rmSync(join(at, `${part_}/plain`), { recursive: true })],
+    ['one of three, and the machines beside it are counted too', /6 of 6.*4 of 4/, (at) => { for (const name of ['facts.json', `${part_}/ours/summary.txt`]) edit(at, name, (t) => t.replace(/("one-of-three-ours-went-on".*?"value": ?)4(.*?"n": ?)4/s, '$16$26')) }],
+    ['one of three, and a machine was lost', /4 of 4.*3 of 4/, (at) => edit(at, `${part_}/ours/summary.txt`, (t) => t.replace('PASS crash_survived', 'FAIL guest_restarted'))],
+    ['one of three, and two servers crashed', /2 crashes.*1 server/, (at) => edit(at, `${part_}/ours/1/crash.jsonl`, (t) => t.split('\n')[0]! + '\n' + t)],
+    ['one of three beside two of three', /same crash/, (at) => { edit(at, `${part_}/plain/1/crash.jsonl`, (t) => t.split('\n')[0]!.replace('"server":3', '"server":2') + '\n' + t); edit(at, `${part_}/plain/1/servers.jsonl`, (t) => t.replace('"crash":false', '"crash":true')) }],
+    ['one of three, and virtax alone kept a machine', /1 went on/, (at) => { for (const name of ['facts.json', `${part_}/plain/summary.txt`]) edit(at, name, (t) => t.replace(/("one-of-three-plain-went-on".*?"value": ?)0/s, '$11').replace('FAIL guest_restarted', 'PASS crash_survived')) }],
+    ['one of three, and it is not the published virtax', /published/, (at) => edit(at, `${part_}/plain/1/3-panic/meta.json`, (t) => t.replace('vx 0.1.19,', 'vx 0.1.19+ayw.1,'))],
+    ['one of three, and somebody helped by hand', /by hand/, (at) => edit(at, `${part_}/ours/1/rounds.jsonl`, (t) => t.replace('"by_hand":[]', '"by_hand":["restart"]'))],
     // The count over all rounds.
     ['no facts', /facts\.json/, (at) => rmSync(join(at, 'facts.json'))],
     ['a fact that is not there', /cluster-ours-went-on/, (at) => edit(at, 'facts.json', (t) => t.replace('"cluster-ours-went-on"', '"cluster-ours-went"'))],
@@ -264,7 +303,7 @@ test('the recorded rounds of this repository are taken', () => {
     expect(run.went_on.value).toBe(run.of.value)
     expect(run.plain.went_on.value).toBe(0)
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, run.plain, run.went_on, run.of, run.longest, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept, run.storage]
+      const kept = [run, run.plain, run.went_on, run.of, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept, run.longest, ...(isRun(run) ? [run.storage] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))

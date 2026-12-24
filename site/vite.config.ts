@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import type { Run } from './src/data/run.ts'
+import { isRun, type Run, type Tally } from './src/data/run.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
 import { stageHtml } from './src/stage/render.ts'
@@ -19,13 +19,13 @@ function changedInVirtax(): string[] {
   return execFileSync('git', ['diff', '--name-only', imported, '--', 'virtax/'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
 }
 
-// The runs in the order of rounds.json. The first page shows the first one, and the others have a link with ?run=<id>.
-function builtRuns(): Run[] {
+// The series in the order of rounds.json. The first page shows the first run, and the others have a link with ?run=<id>.
+function builtSeries(): (Run | Tally)[] {
   const read = (path: string): unknown => JSON.parse(readFileSync(join(site, path), 'utf8'))
   const there = (id: string): boolean => existsSync(join(site, 'public', 'data', `${id}.json`))
-  const runs = Object.keys(read('rounds.json') as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run)
-  if (!runs[0]) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
-  return runs
+  const series = Object.keys(read('rounds.json') as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run | Tally)
+  if (!series.some(isRun)) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
+  return series
 }
 
 // Writes the stage into the page at build time, so that the page says the same without scripts.
@@ -34,11 +34,12 @@ function runPages(): Plugin {
     name: 'run-pages',
     transformIndexHtml(html) {
       if (!/<!--(stage|evidence)-->/.test(html)) return html
-      const runs = builtRuns()
-      const page = html.replace('<html lang="en">', runs.some((run) => run.sample) ? '<html lang="en" data-sample>' : '<html lang="en">')
+      const series = builtSeries()
+      const first = series.find(isRun)!
+      const page = html.replace('<html lang="en">', series.some((one) => one.sample) ? '<html lang="en" data-sample>' : '<html lang="en">')
       if (page.includes('<!--evidence-->')) {
         return page.replace('<!--evidence-->', () => evidenceHtml({
-          runs,
+          series,
           repo: repository,
           limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
           changed: changedInVirtax(),
@@ -47,8 +48,8 @@ function runPages(): Plugin {
       }
       const proof = existsSync(join(site, 'evidence', 'index.html'))
       return page
-        .replace('<!--stage-->', () => stageHtml(runs[0]!, { proof }))
-        .replace('<!--road-->', () => roadHtml(runs[0]!, repository, { proof }))
+        .replace('<!--stage-->', () => stageHtml(first, { proof }))
+        .replace('<!--road-->', () => roadHtml(first, repository, { proof }))
     },
   }
 }

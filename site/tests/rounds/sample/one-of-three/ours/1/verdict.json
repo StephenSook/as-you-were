@@ -1,0 +1,24 @@
+{
+  "sample": true,
+  "note": "sample, not a run: made by make-sample.ts",
+  "verdict": "PASS",
+  "kept": 3,
+  "of": 3,
+  "machines": {
+    "3": {
+      "on": "worker-3",
+      "case": "panic",
+      "verdict": "PASS"
+    },
+    "4": {
+      "on": "worker-3",
+      "case": "panic",
+      "verdict": "PASS"
+    },
+    "9": {
+      "on": "worker-2",
+      "case": "live",
+      "verdict": "PASS"
+    }
+  }
+}

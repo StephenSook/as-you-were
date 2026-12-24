@@ -72,9 +72,17 @@ export type Run = Round & {
   plain: Control
 }
 
+// A series of which the pages show no film, only the count. Not all servers of its cluster crashed.
+type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'rounds' | 'went_on' | 'of' | 'writes' | 'sample'> & { among?: number }
+export type Tally = Count & Pick<Run, 'id' | 'longest'> & { plain: Count & Pick<Control, 'role' | 'again'> }
+
+export const isRun = (one: Run | Tally): one is Run => 'samples' in one
+
 export async function loadRun(id: string): Promise<Run> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)
   const answer = await fetch(`${import.meta.env.BASE_URL}data/${id}.json`)
   if (!answer.ok) throw new Error(`run ${id}: ${answer.status}`)
-  return (await answer.json()) as Run
+  const run = (await answer.json()) as Run | Tally
+  if (!isRun(run)) throw new Error(`${id} is a count and no run`)
+  return run
 }

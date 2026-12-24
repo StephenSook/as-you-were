@@ -1,11 +1,11 @@
 // What was counted over all rounds. Each number in it is a link to the line that holds it.
 import { lineOf, linesOf } from '../data/link.ts'
-import type { Control, Counted, Run } from '../data/run.ts'
+import type { Counted, Tally } from '../data/run.ts'
 import { crashOf, shown } from '../stage/render.ts'
 
 const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`
 
-export function countsHtml(runs: Run[], repo: string): string {
+export function countsHtml(series: Tally[], repo: string): string {
   const number = (one: Counted): string => link(linesOf(repo, one), shown(one.value))
   // Two numbers that stand on one line are one link.
   const share = (some: Counted, all: Counted): string =>
@@ -13,19 +13,19 @@ export function countsHtml(runs: Run[], repo: string): string {
 
   // A phone shows a row as a list, with the name of the column in each line of it. The roles keep it a table for a screen reader.
   const heads = ['Rounds', 'Machines that went on', 'Longest wait of a caller', 'Confirmed writes that survived']
-  const row = (what: string, round: Run | Control, wait: string): string => {
+  const row = (id: string, what: string, round: Tally | Tally['plain'], wait: string): string => {
     const cells = [number(round.rounds), share(round.went_on, round.of), wait, round.writes ? share(round.writes.kept, round.writes.of) : 'not counted']
-    return `<tr role="row" data-round="${round.folder}"${'role' in round ? ' class="control"' : ''}>
+    return `<tr role="row" data-tally="${id}" data-round="${round.folder}"${'role' in round ? ' class="control"' : ''}>
 <th role="rowheader" scope="row">${what}</th>
 ${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'none'}" data-head="${heads[i]}">${cell}</td>`).join('\n')}
 </tr>`
   }
 
-  const rows = runs.flatMap((run) => {
-    const { plain } = run
+  const rows = series.flatMap((one) => {
+    const { id, plain } = one
     return [
-      row(`${crashOf(run)}, with my change`, run, link(linesOf(repo, run.longest), run.longest.text)),
-      row(`The same on plain virtax ${plain.version.replace('vx ', 'v')}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again')),
+      row(id, `${crashOf(one)}, with my change`, one, link(linesOf(repo, one.longest), one.longest.text)),
+      row(id, `The same on plain virtax ${plain.version.replace('vx ', 'v')}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again')),
     ]
   })
   return `<table class="counts" role="table">

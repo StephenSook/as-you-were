@@ -131,4 +131,4 @@ export const said = (page: Page): Promise<string> =>
     return [words, ...drawn].join('\n')
   })
 
-export const named = (page: Page) => page.locator('[data-run]').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.run!))
+export const named = (page: Page) => page.locator('[data-run], [data-tally]').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.run ?? (el as HTMLElement).dataset.tally!))

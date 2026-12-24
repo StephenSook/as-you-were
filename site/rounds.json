@@ -1,4 +1,5 @@
 {
   "three": { "ours": "cluster-ours/1", "plain": "cluster-plain-old/1" },
-  "one": { "ours": "vx/h-1", "plain": "plain-0.1.19-1" }
+  "one": { "ours": "vx/h-1", "plain": "plain-0.1.19-1" },
+  "one-of-three": { "ours": "one-of-three/ours/1", "plain": "one-of-three/plain/1", "table": true }
 }

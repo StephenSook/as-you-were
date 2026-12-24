@@ -85,6 +85,23 @@ export function cluster(ours: boolean): Files {
   return files
 }
 
+// Only one of the three servers crashes, with two machines on it. One more machine is on a server that stays up. The pages show
+// the count of such a series and no film, so here is only what the count needs.
+export function part(ours: boolean): Files {
+  const verdict = ours ? 'PASS' : 'FAIL'
+  const crashed = [3, 4].map((n) => said(n, count(1200, 4000, ours ? 5200 : Infinity, 10_000), ours, ours ? 1200 : 7000))
+  return {
+    '3-panic/meta.json': meta(ours ? build : published, { server: 62, start_ns: 5_000_000_000_000 }),
+    'rounds.jsonl': jsonl([{ round: 9, case: 'live', verdict: 'PASS' }, ...crashed]),
+    'verdict.json': json({
+      verdict, kept: ours ? 3 : 1, of: 3,
+      machines: { 3: { on: 'worker-3', case: 'panic', verdict }, 4: { on: 'worker-3', case: 'panic', verdict }, 9: { on: 'worker-2', case: 'live', verdict: 'PASS' } },
+    }),
+    'crash.jsonl': jsonl([{ server: 3, panic: panicAt(78), planted: 'sysrq', back: ours ? 'second_linux' : 'reset' }, { panic_window_ns: 0 }]),
+    'servers.jsonl': jsonl([false, false, true].map((crash) => ({ crash }))),
+  }
+}
+
 // One server crashes, in the form of a round of tests/rounds/run.py. This one also comes back as a whole server.
 export function single(id: number, first = 500, back = 4100): Files {
   const [panic, end] = [3000, 8000]
@@ -134,6 +151,7 @@ const lines = (title: string, rows: string[], facts: object[]) => [title, note, 
 const row = (n: number, how: string) => `machine ${n} on worker-${n + 1}, 60.${n} s old: ${how}`
 const kept = (n: number, seconds: number) => row(n, `PASS crash_survived; confirmed 1340, on its disk 1340; marker True; silent for ${seconds.toFixed(1)} s`)
 const gone = (n: number) => row(n, 'FAIL guest_restarted, machine_started_again; confirmed 1340, on its disk 0; marker True; started again after 14.1 s')
+const beside = (n: number) => `machine ${n} on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 90 ms for an answer`
 
 function told(): Files {
   const sums: Record<string, { rows: string[]; facts: ReturnType<typeof fact>[] }> = {
@@ -144,6 +162,14 @@ function told(): Files {
     'cluster-plain-old/summary.txt': {
       rows: [gone(1), gone(2), 'FAIL: 0 of 2 machines went on; guest_restarted', gone(1), gone(2), 'FAIL: 0 of 2 machines went on; guest_restarted'],
       facts: [fact('cluster-plain-old-runs', 1, 1, 'runs'), fact('cluster-plain-old-went-on', 0, 4, 'machines', 0), fact('cluster-plain-old-confirmed-before-on-disk', 0, 5358, 'writes')],
+    },
+    'one-of-three/ours/summary.txt': {
+      rows: [1, 2].flatMap((run) => [beside(9), kept(3, 1.2), kept(4, run === 1 ? 1.2 : 1.6), 'PASS: 3 of 3 machines went on']),
+      facts: [fact('one-of-three-ours-runs', 2, 2, 'runs'), fact('one-of-three-ours-went-on', 4, 4, 'machines', 2), fact('one-of-three-ours-silent-s', 1.2, 4, 'seconds', 1.6), fact('one-of-three-ours-confirmed-before-on-disk', 5360, 5360, 'writes')],
+    },
+    'one-of-three/plain/summary.txt': {
+      rows: [beside(9), gone(3), gone(4), 'FAIL: 1 of 3 machines went on; guest_restarted'],
+      facts: [fact('one-of-three-plain-runs', 1, 1, 'runs'), fact('one-of-three-plain-went-on', 0, 2, 'machines', 0), fact('one-of-three-plain-confirmed-before-on-disk', 0, 2680, 'writes')],
     },
     'vx/again.txt': {
       rows: ['h-1    PASS        PASS        yes', 'h-2    PASS        PASS        yes'],
@@ -156,7 +182,7 @@ function told(): Files {
     files[path] = lines(path, rows, facts)
     const text = files[path]!.split('\n')
     for (const { id, ...rest } of facts) {
-      all[id] = { ...rest, run: path.split('/')[0], sample: true, source_line: `site/tests/rounds/sample/${path}:${text.findIndex((line) => line.includes(`"${id}"`)) + 1}` }
+      all[id] = { ...rest, run: path.split('/').slice(0, -1).join('-'), sample: true, source_line: `site/tests/rounds/sample/${path}:${text.findIndex((line) => line.includes(`"${id}"`)) + 1}` }
     }
   }
   const { id, ...rest } = fact('counted-plain-0.1.19', 2, 2, 'of the rounds: unchanged virtax v0.1.19 lost the machine', 2)
@@ -177,6 +203,8 @@ export function makeSample(root: string): void {
   put(root, told())
   put(join(root, 'cluster-ours', '1'), cluster(true))
   put(join(root, 'cluster-plain-old', '1'), cluster(false))
+  put(join(root, 'one-of-three', 'ours', '1'), part(true))
+  put(join(root, 'one-of-three', 'plain', '1'), part(false))
   put(join(root, 'vx', 'h-1'), single(1))
   put(join(root, 'vx', 'h-2'), single(2, 700, 4260))
   for (const n of [1, 2]) put(join(root, `plain-0.1.19-${n}`), alone())

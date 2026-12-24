@@ -1,11 +1,13 @@
 // The evidence page: flat, calm, and every number in its tables is a link to the line of the raw file that holds it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Counted } from '../src/data/run.ts'
+import type { Counted, Tally } from '../src/data/run.ts'
 import { expect, shown, test } from './serve.ts'
 
 const repo = join(import.meta.dirname, '..', '..')
 const ids = ['three', 'one'] as const
+// The table has one series more. There only one of three servers crashes, and there is no film of it.
+const counted = [...ids, 'one-of-three']
 const lines = (path: string): string[] => readFileSync(join(repo, path), 'utf8').split('\n')
 
 test('each number in a table is a link to a line of a raw file, and that line holds the number', async ({ page, run }) => {
@@ -35,9 +37,9 @@ test('each number in a table is a link to a line of a raw file, and that line ho
 test('the table of all rounds has one row for my change and one for virtax alone, and hides no loss', async ({ page, run }) => {
   await page.goto('/evidence/')
   const table = page.locator('table.counts')
-  await expect(table.locator('tbody tr')).toHaveCount(2 * ids.length)
-  for (const id of ids) {
-    const mine = run(id)
+  await expect(table.locator('tbody tr')).toHaveCount(2 * counted.length)
+  for (const id of counted) {
+    const mine: Tally = run(id)
     const share = (some: Counted, all: Counted) => `${shown(some.value)} of ${shown(all.value)}`
     for (const round of [mine, mine.plain]) {
       const row = table.locator(`tr[data-round="${round.folder}"]`)
@@ -48,6 +50,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
+      if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three servers crashes, with my change' : 'The same on plain virtax v0.1.19')
     }
     // What the judges said of the lost machine. The caller's own file was written before anybody judged.
     const { again } = mine.plain
@@ -55,8 +58,11 @@ test('the table of all rounds has one row for my change and one for virtax alone
       .toHaveAttribute('href', new RegExp(`/${mine.plain.folder}/${again.file}#L${again.line}$`))
   }
   // One column has one unit.
-  for (const id of ids) expect(run(id).longest.text).toMatch(/^\d+\.\d s$/)
+  for (const id of counted) expect(run(id).longest.text).toMatch(/^\d+\.\d s$/)
   expect(await page.content()).not.toContain('verdict.json')
+  // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
+  await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three servers crashes, only its own machines are counted.')
+  await expect(page.locator('main section[id]')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
   const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']

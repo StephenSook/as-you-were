@@ -25,20 +25,24 @@ Node 22.18 or newer.
 |---|---|---|
 | `three` | the first page | three servers together |
 | `one` | `?run=one` | one server |
+| `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
+An entry with `"table": true` has no film. While both of its folders are missing in `results/`, the page says nothing of it, and `npm run data` prints `not there yet`.
 For another series, change the path here. Its numbers must be in `results/facts.json` first.
 
 ## What the build reads from a round
 
-Only `scripts/rounds.ts` knows how the folders are laid out. It takes three forms:
+Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a film it takes three forms:
 
 | Form | Known by | What is read |
 |---|---|---|
 | Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
 | One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it, and `steps.txt` (how many machines were on the server) |
 | One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
+
+For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
 
 - `caller.jsonl` has one line for each question of the caller, `guest.jsonl` one for each answer. The first question is time 0 of the page.
 - A silence is a question that waits longer than 500 ms. A caller that rests before it asks is not one.
@@ -51,11 +55,11 @@ Only `scripts/rounds.ts` knows how the folders are laid out. It takes three form
 
 | Facts | For |
 |---|---|
-| `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers |
+| `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
 | `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>` | one server |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
 
-It counts the same once more from the folders beside the round, and stops when the two differ.
+It counts the same once more, from the folders beside the round or from the line that `summary.txt` has for each machine, and stops when the two differ. A machine whose server did not crash is not counted.
 
 The longest wait of a caller comes from the rows of the judges themselves: `silent for ... s` in the `summary.txt` of three servers, `silence_ms` in the `rounds.jsonl` of one. The page has seconds with one decimal for both, and links to the row.
 
