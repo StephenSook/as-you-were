@@ -4,7 +4,7 @@ This page is about our own code: what we keep, who can read or change it, what i
 
 Each line names the code that enforces it. **Open** means that nothing does, and says what would close it. This page has had no review from outside.
 
-In short: root on the server can read and change everything here, as without us. Other users, the machines and the network get no new way to change anything that we know of. But some of what we keep stays longer than it has to, and two of our files can be read by every user.
+In short: root on the server can read and change everything here, as without us. Other users, the machines and the network get no new way to change anything that we know of. But some of what we keep stays longer than it has to.
 
 ## Kept memory: who can read it, and for how long
 
@@ -15,9 +15,9 @@ Everything in it is in clear text. A machine with encrypted memory is not taken 
 | The machines' memory, in the kept region | Root. The module's four devices have mode 0600 (`virtax/worker/kernel/c/memory.c`, `virtax/worker/kernel/c/control.c`, `virtax/worker/kernel/c/crash.c`, `virtax/worker/kernel/c/storage.c`). Which other ways Linux gives root, we did not list. | A page is overwritten with zeros when it is handed out again (`virtax/worker/kernel/c/keep.c::virtax_keep_new`), and not before. **Open 1.** |
 | The machines' registers, in the room | Root, as above. | Until the room is overwritten with zeros: at the next usual start (`virtax/worker/kernel/c/keep.c::virtax_keep_clear`), or when the crash path is armed again (`virtax/worker/kernel/c/crash.c::virtax_crash_take_text`). **Open 2.** |
 | The second Linux' copy of the room, `/run/raise/room` | Root: it is made with mode 0600, and only if no such file is there (`raise/first/src/host.rs::save`). | It is removed when no machine goes on. After a comeback it stays until the server restarts. **Open 2.** |
-| Kept state, `/keep/machines`; the files for the worker, `/keep/worker` | Root: folders with mode 0700 (`raise/install/virtax-worker.conf`). | While the machine is there. Removed files are not overwritten. |
+| Kept state, `/keep/machines`; the files for the worker, `/keep/worker` | Root: folders with mode 0700 (`raise/install/virtax-worker.conf`), in `/keep`, which has it too (`raise/install/keep.sh`). `raise arm` refuses a server where `/keep` is open to others (`raise/install/kept.sh`). | While the machine is there. Removed files are not overwritten. |
 | Disks' tables, `/keep/storage` | Root: 0700 for the folder (`virtax/worker/storage/systemd/keep.conf`) and for each disk (`virtax/worker/storage/src/keep.rs::write`), 0600 for a table of open requests (`virtax/worker/storage/src/vhost/inflight.rs::create`). | While the disk is open. |
-| `/keep/raise`: what happened at each crash, and the network's list | **Every user of the server.** Both files get the usual mode (`raise/first/src/main.rs::write_down`, `raise/net/src/known.rs::write`). The list has the addresses of machines and which public port leads where. **Open 3.** | Until lost power. |
+| `/keep/raise`: what happened at each crash, and the network's list, with the addresses of machines and which public port leads where | Root. The second Linux writes with a mask that leaves others nothing (`raise/first/src/sys.rs::close`). The list has mode 0600 (`raise/net/src/known.rs::only_the_owner_can_read_the_list`). | Until lost power. |
 | All memory of the dead Linux, `/proc/vmcore` | Root in the second Linux. This file is Linux' own, as on any server that saves crash dumps. | Until the next restart. |
 
 A server that is switched off loses all of it, because it is ordinary memory. A restart alone does not promise that.
@@ -25,7 +25,8 @@ A server that is switched off loses all of it, because it is ordinary memory. A 
 ## What the kernel tells everybody
 
 - The kernel line of the second Linux has a random number, the address of the room and the boot ID of the dead Linux (`raise/first/src/order.rs::read`). `/proc/cmdline` shows them to every user. The number is no secret. It only tells the answers of one load from those of another, and writing a false answer takes the right to write kept memory.
-- The module's parameter `still` can be read by every user. It shows that number and the address of the room (`virtax/worker/kernel/c/still.c::virtax_still_say`). So can `keep_state`, which shows the place of the kept region when the module refuses to use it. **Open 4.**
+- The kernel line of the usual Linux says where the kept region and the kept disk are (`raise/install/install.sh`), and every user can read it. An address alone opens nothing: reading memory by its address takes root.
+- The module's parameters `still` and `still_watched` can be read by every user. They show the number, the address of the room and how many processors are watched (`virtax/worker/kernel/c/still.c::virtax_still_say`). `keep_state`, with the state of the kept region, is for root alone (`virtax/worker/kernel/tests/memory/kept.rs::only_root_reads_what_the_module_says_of_the_region`). **Open 3.**
 
 ## What a machine can influence
 
@@ -38,7 +39,7 @@ A machine cannot write to notes, entries or the room: it only ever gets pages be
 | the numbers of its disk requests | the table of open requests | A number beyond the queue is passed over (`virtax/worker/storage/src/vhost/inflight.rs::taken`). The table's shape and file are compared with the kept ones (`virtax/worker/storage/src/vhost/inflight.rs::take_for`). |
 | the used index in its own memory | which requests are done again | Nothing. A false one changes the work on that machine's own disk only. |
 | how many connections it opens, and to where | the dead kernel's tables | Chains have a longest length and may not lead in a circle (`raise/net/src/rows.rs::walk`). Only connections of machines of this server are put back (`raise/net/src/nat.rs::put`). |
-| how much memory it touches | the kept region | A machine larger than the free part is not made (`virtax/worker/kernel/zig/control.zig::createRegion`). But no machine has a part of its own reserved: one that touches much can leave too little for another, and that one then ends. **Open 5.** |
+| how much memory it touches | the kept region | A machine larger than the free part is not made (`virtax/worker/kernel/zig/control.zig::createRegion`). But no machine has a part of its own reserved: one that touches much can leave too little for another, and that one then ends. **Open 4.** |
 
 ## What the second Linux believes
 
@@ -47,32 +48,33 @@ These checks find damage and mistakes. They do not stop root, who could write a 
 | It reads | It believes it only if |
 |---|---|
 | the head of the kept region | the mark, the checksum of the head, the place, the version, the kernel build and the layout are right (`virtax/worker/kernel/c/keep.c::virtax_keep_after_crash`) |
-| a note | the kernel's own struct page says the same (`virtax/worker/kernel/c/keep.c::virtax_keep_agrees`) |
+| a note | the kernel's own struct page says the same (`virtax/worker/kernel/c/keep.c::virtax_keep_agrees`). Once the second Linux has compared them, the notes count alone, and only with a right checksum over all of them (`virtax/worker/kernel/c/keep.c::virtax_keep_settle`; `virtax/worker/kernel/tests/crash/harm.rs::note-gone-once-settled`) |
 | an entry | its checksum is right (`virtax/worker/kernel/c/tables.c::virtax_keep_slot_is`) |
 | the answers of the processors | they carry the number of this load, and none is missing (`raise/first/src/still.rs::judge`) |
-| the crash record | it is whole, has that number and stays inside itself. It has no checksum. **Open 6.** |
+| the crash record | it is whole, has that number and stays inside itself. It has no checksum. **Open 5.** |
 | kept state | its SHA-256 is right (`virtax/worker/vmm/src/keep/record.rs::newest`) |
 | the files of a disk | their SHA-256, the server, the store and the boot are right (`virtax/worker/storage/src/keep.rs::checked`, `virtax/worker/storage/src/keep.rs::read`) |
 | the dead kernel's memory | it is the build and the start that were known before, each address is found in its own page tables, and nothing of that memory was given away (`raise/dead/src/lib.rs::new`, `raise/dead/src/lib.rs::physical`, `raise/dead/src/lib.rs::is_untouched`) |
-| the network's list | it can be read as what it should be. It has no checksum. **Open 6.** |
+| the network's list | it is of the start that crashed (`raise/net/src/known.rs::only_the_list_of_the_start_that_crashed_is_taken`) and can be read as what it should be. It has no checksum. **Open 5.** |
 
 ## What `raise arm` refuses
 
 It takes away the second Linux that was loaded before, loads none and prints `NOT PROTECTED` with the reason. The checks of cards, watchdogs and server are all made, and all their reasons are printed. Any other reason ends it at once.
 
 - a kernel that is not the very build that runs (`raise/arm/src/main.rs::same_build`), or an image without the build of virtax's module that runs (`raise/arm/src/load.rs::has_build`);
+- a program, ours or virtax's, that is of another release: one that runs, one on the drive or one in the image (`raise/arm/src/release.rs::running`, `raise/arm/src/release.rs::strangers`, `raise/arm/src/release.rs::image`). Without the list of a release only a word about it is printed;
 - a kept area that is not on the running kernel's line, or a line that would be too long (`raise/arm/src/line.rs::line`);
 - a card that may write into memory and has no driver, or one that we do not know, and a card that lets other computers write (`raise/first/src/devices.rs::unknown`);
 - a watchdog that runs and whose driver we do not know (`raise/first/src/watchdogs.rs::drivers`);
-- no kept disk, a dump tool that would take the crash for itself, other code of the kernel that runs before the second Linux, an error that Linux would survive broken, too little room, interrupts that reach a machine past KVM, or encrypted machines switched on (`raise/arm/src/server.rs::reasons`).
+- no kept disk, or one that others than root can enter, storage server or worker started without it, a dump tool that would take the crash for itself, other code of the kernel that runs before the second Linux, an error that Linux would survive broken, too little room, interrupts that reach a machine past KVM, old-style DMA, or encrypted machines switched on (`raise/arm/src/server.rs::reasons`).
 
-After the load it reads kernel, image and line back out of the kernel and compares them with what it gave (`raise/arm/src/load.rs::held`). `raise loaded` asks all this again later (`raise/arm/src/load.rs::check`). Nothing asks by itself between two calls, and the installer sets up no service that does. **Open 7.**
+After the load it reads kernel, image and line back out of the kernel and compares them with what it gave (`raise/arm/src/load.rs::held`). `raise loaded` asks all this again later (`raise/arm/src/load.rs::check`). Nothing asks by itself between two calls, and the installer sets up no service that arms or asks. **Open 6.** Whether the network's list is kept up to date it does not ask: `raise-net status` does.
 
 ## What it costs in security
 
 - The kernel has to run without lockdown and without Secure Boot (`raise/install/preflight.sh`), because both stop programs from reading kernel memory by its address. A server that needs them cannot use this.
 - An error in the kernel that would end one program now ends this Linux (`raise/install/panic.conf`). So whoever can cause such an error can make every machine of the server pause, and a second one before the server has restarted ends them all.
-- A card without an IOMMU that holds it back can write to all memory until the second Linux takes its bus. `raise arm` prints a note for each such card and goes on (`raise/first/src/devices.rs::reach`).
+- A card without an IOMMU that holds it back can write to all memory until the second Linux takes its bus. That is why it does this before anything else (`raise/first/src/devices.rs::quiet`). `raise arm` prints a note for each such card and goes on (`raise/first/src/devices.rs::reach`).
 - The guards against faults of the processor stay as they were: the second Linux gets the same words on its line (`raise/arm/src/line.rs::PROCESSOR`), and a difference that a machine could see is a reason not to go on (`raise/first/src/processor.rs::differences`).
 - `crash_at` and the other switches of our tests are only in a module that is built with `VIRTAX_TEST_HOOKS`, and the builds of the first program that skip a check are features that are off (`raise/first/Cargo.toml`).
 
@@ -87,7 +89,7 @@ After the load it reads kernel, image and line back out of the kernel and compar
 - Not lead a machine's answers to another place with a row of the caller's making: a row counts only if its machine, its public port and its nodes are known (`raise/net/src/flows.rs::flow`, `raise/net/src/flows.rs::what_would_send_packets_to_a_wrong_place_is_left_out`).
 - Fill virtax's table of connections, so that silent ones are dropped. virtax does that without a crash too: `results/net/callers-full`.
 
-**Firewall.** virtax's own rules are put back. The rules of the server's owner come back with the server's own system, some time after the card is up. What is reachable in between we have not looked at. **Open 8.**
+**Firewall.** virtax's own rules are put back. The rules of the server's owner come back with the server's own system, some time after the card is up. What is reachable in between we have not looked at. **Open 7.**
 
 If putting the network back fails half way, the silence stays. That is safe and not friendly: callers wait instead of getting an error.
 
@@ -97,9 +99,8 @@ If putting the network back fails half way, the silence stays. That is safe and 
 |---|---|---|
 | 1 | Memory of ended machines lies in the kept region, also over a restart, until the page is used again. | Overwrite pages when they are given back, or all free ones at a usual start. It costs time, which we have not measured. |
 | 2 | Registers of machines stay in the room, and in `/run/raise/room` after a comeback. | Remove the copy and overwrite the room once the last machine goes on. |
-| 3 | `/keep` and `/keep/raise` can be read by every user. | Mode 0700 for `/keep`, 0600 for both files, and a check of the modes in `raise/install/kept.sh`. |
-| 4 | Two parameters of the module can show an address to every user. | Mode 0400. |
-| 5 | A machine has no part of the kept region for itself. | Promise no more than there is, or reserve what a machine was made with. |
-| 6 | The crash record and the network's list have no checksum. | One over each, written last. |
-| 7 | Nothing asks again by itself whether the second Linux would start. | A service that runs `raise loaded` and arms again, as the test servers have (`tests/rounds/next/server.sh`). |
-| 8 | The server's own firewall comes after the card is up. | Put its rules back before the card is raised, or let only the machines' ports through until its system runs. |
+| 3 | Two parameters of the module show the address of the room and a number to every user. | Mode 0400. |
+| 4 | A machine has no part of the kept region for itself. | Promise no more than there is, or reserve what a machine was made with. |
+| 5 | The crash record and the network's list have no checksum. | One over each, written last. |
+| 6 | Nothing asks again by itself whether the second Linux would start. | A service that runs `raise loaded` and arms again. The test servers have one that arms (`tests/rounds/next/server.sh`). |
+| 7 | The server's own firewall comes after the card is up. | Put its rules back before the card is raised, or let only the machines' ports through until its system runs. |
