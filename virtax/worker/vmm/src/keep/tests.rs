@@ -818,6 +818,47 @@ fn a_directory_whose_vmm_lives_is_refused_to_another() {
     drop((first, second));
 }
 
+/// Who has no vmm for a machine that is over takes it away as its vmm would,
+/// and leaves one alone that a vmm has.
+#[test]
+fn a_machine_that_no_vmm_has_is_taken_away_whole() {
+    let machines = tempfile::tempdir().unwrap();
+    let directory = machines.path().join("one");
+    assert!(remove(&directory).unwrap());
+    std::fs::create_dir(&directory).unwrap();
+    let kernel = machines.path().join("kernel");
+    std::fs::write(&kernel, "a kernel").unwrap();
+    let keep = running(&directory);
+    let asset = assets::keep(&directory, &kernel, None).unwrap();
+    keep.assets(prepare(), vec![asset.clone()], None);
+    // It is this vmm's, or another one's.
+    for other in [false, true] {
+        if other {
+            held::forget(&directory);
+        }
+        assert!(!remove(&directory).unwrap());
+        let left = load(&directory, After::Vmm).unwrap();
+        assert_eq!(left.assets, std::slice::from_ref(&asset));
+    }
+    drop(keep);
+    assert!(remove(&directory).unwrap());
+    assert!(!directory.exists());
+    let shared = machines.path().join(".assets");
+    assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
+
+    // What nobody here has written is not taken away, and there is no machine.
+    std::fs::create_dir(&directory).unwrap();
+    drop(running(&directory));
+    std::fs::write(directory.join("a letter"), "").unwrap();
+    let why = remove(&directory).unwrap_err().to_string();
+    assert!(why.contains("a letter"), "{why}");
+    assert!(matches!(
+        load(&directory, After::Vmm),
+        Err(Refused::Nothing(_))
+    ));
+    assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+}
+
 /// Who reads a machine and starts a vmm for it does so before that vmm holds
 /// the directory: another vmm may have gone on with the machine by then.
 #[test]

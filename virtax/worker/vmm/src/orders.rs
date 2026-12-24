@@ -96,10 +96,13 @@ impl Keeping {
 
     /// This vmm has nothing left to do with the directory.
     fn let_go(&mut self) {
-        if let Some(owned) = self.owned.take() {
-            crate::keep::assets::let_go(&self.directory, &[]);
-            crate::keep::leave(&self.directory, owned);
+        let Some(owned) = self.owned.take() else {
+            return;
+        };
+        if let Err(error) = crate::keep::clear(&self.directory) {
+            tracing::warn!(directory = %self.directory.display(), %error, "what is kept of a machine that is over cannot be taken away");
         }
+        drop(owned);
     }
 
     /// The run it was in is over, and it had `blocks`.

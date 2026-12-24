@@ -42,7 +42,7 @@ pub mod crash;
 mod held;
 #[cfg(test)]
 pub use held::forget;
-pub use held::{NotHeld, leave, own};
+pub use held::{NotHeld, own};
 pub mod plugged;
 pub mod record;
 pub mod sent;
@@ -1112,6 +1112,53 @@ fn answered(part: Part, body: &[u8]) -> anyhow::Result<Vec<kept::Access>> {
         Part::Hotplug => kept::Hotplug::decode(body)?.answered,
         Part::Processors => kept::Processors::decode(body)?.answered,
     })
+}
+
+/// Takes away what is kept in `directory` of a machine that is over. False
+/// when a vmm that lives has the machine: nothing is touched then. The caller
+/// knows that it is not to come back.
+pub fn remove(directory: &Path) -> std::io::Result<bool> {
+    let owned = loop {
+        match held::free(directory) {
+            Ok(owned) => break owned,
+            Err(NotHeld::ByAnother) => return Ok(false),
+            Err(NotHeld::Nowhere(error) | NotHeld::Failed(error)) => match error.kind() {
+                std::io::ErrorKind::NotFound if directory.try_exists()? => {}
+                std::io::ErrorKind::NotFound => return Ok(true),
+                _ => return Err(error),
+            },
+        }
+    };
+    clear(directory)?;
+    drop(owned);
+    Ok(true)
+}
+
+/// Takes `directory`, which the caller holds, away with all that is kept
+/// there, the directory last: wherever a crash comes meanwhile, there is the
+/// whole machine or none.
+pub(crate) fn clear(directory: &Path) -> std::io::Result<()> {
+    discard(directory)?;
+    assets::take_away(directory, &[])?;
+    std::fs::remove_dir(directory).map_err(|error| {
+        let left = std::fs::read_dir(directory)
+            .ok()
+            .and_then(|mut left| left.next()?.ok());
+        match left {
+            Some(left) => std::io::Error::new(
+                error.kind(),
+                format!(
+                    "{:?} is there too, which is not known: {error}",
+                    left.file_name()
+                ),
+            ),
+            None => error,
+        }
+    })?;
+    match directory.parent() {
+        Some(all) => File::open(all)?.sync_all(),
+        None => Ok(()),
+    }
 }
 
 /// Takes what is kept in `directory` away, the order before all else: without
