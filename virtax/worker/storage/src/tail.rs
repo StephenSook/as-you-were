@@ -34,6 +34,10 @@ const AGREED: usize = 3 * BLOCK;
 /// The log begins here.
 pub const LOG: usize = 4 * BLOCK;
 const CRC_AT: usize = BLOCK - 4;
+/// A request that is taken has its room twice: a crash can come after its
+/// batch is written and before it is answered, and then it is written again.
+/// No save may come between, as it waits for every request that is taken.
+const TWICE: u64 = 2;
 
 /// A place between two batches of a log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -405,7 +409,9 @@ struct State {
     /// Bytes for batches of requests that are taken and not written yet.
     kept_free: u64,
     /// The rings that take nothing more before there is room again.
-    wakes: HashMap<usize, EventFd>,
+    wakes: HashMap<usize, Arc<EventFd>>,
+    /// Nothing waits here any more: the machine is not strict since.
+    ended: bool,
 }
 
 impl State {
@@ -417,6 +423,7 @@ impl State {
             said: false,
             kept_free: 0,
             wakes: HashMap::new(),
+            ended: false,
         }
     }
 
@@ -588,9 +595,9 @@ impl Tail {
         self.state().held() + bytes <= self.about.room
     }
 
-    /// Whether batches of `bytes` ever fit.
+    /// Whether batches of `bytes` for one request ever fit.
     pub fn is_for(&self, bytes: u64) -> bool {
-        bytes <= self.about.room
+        TWICE * bytes <= self.about.room
     }
 
     /// Keeps `bytes` free for a request of ring `ring` that is about to be
@@ -601,23 +608,33 @@ impl Tail {
         self: &Arc<Self>,
         bytes: u64,
         ring: usize,
-        wake: &EventFd,
-    ) -> io::Result<Option<KeptFree>> {
+        wake: &Arc<EventFd>,
+    ) -> Option<KeptFree> {
         let mut state = self.state();
         // One that never fits is taken, and refused as it is written.
-        if self.is_for(bytes) && state.held() + state.kept_free + bytes > self.about.room {
-            state.wakes.insert(ring, wake.try_clone()?);
-            return Ok(None);
+        let full = state.held() + TWICE * (state.kept_free + bytes) > self.about.room;
+        if full && self.is_for(bytes) && !state.ended {
+            state.wakes.insert(ring, Arc::clone(wake));
+            return None;
         }
-        Ok(Some(self.free_for(&mut state, bytes)))
+        Some(self.free_for(&mut state, bytes))
     }
 
-    /// The same for a request that a server before this one had taken.
+    /// The same for a request that a server before this one had taken, and
+    /// may have written: it has the room that [`TWICE`] left.
     pub fn keep_free_again(self: &Arc<Self>, bytes: u64) -> KeptFree {
         self.free_for(&mut self.state(), bytes)
     }
 
-    /// The same for the cleaner, which leaves half of the room to the machine.
+    /// Lets every ring that waits for room go on, and none waits from now on.
+    pub fn let_all_go(&self) {
+        let mut state = self.state();
+        state.ended = true;
+        Self::wake(&mut state);
+    }
+
+    /// The same for the cleaner, which leaves half of the room to the machine
+    /// and all of it while a ring waits.
     pub fn keep_free_for_cleaning(self: &Arc<Self>, bytes: u64) -> Option<KeptFree> {
         let mut state = self.state();
         self.cleans(&state, bytes)
@@ -629,15 +646,12 @@ impl Tail {
     }
 
     fn cleans(&self, state: &State, bytes: u64) -> bool {
-        state.held() + state.kept_free + bytes <= self.about.room / 2
+        state.wakes.is_empty() && state.held() + state.kept_free + bytes <= self.about.room / 2
     }
 
     fn free_for(self: &Arc<Self>, state: &mut State, bytes: u64) -> KeptFree {
         state.kept_free += bytes;
-        KeptFree {
-            tail: self.clone(),
-            bytes,
-        }
+        KeptFree(Some((self.clone(), bytes)))
     }
 
     fn wake(state: &mut State) {
@@ -749,17 +763,31 @@ impl Tail {
     }
 }
 
+/// What a request writes at most: bytes of data, and ranges that it zeroes,
+/// each in a batch of its own.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Writes {
+    pub bytes: u64,
+    pub zeroes: u64,
+}
+
 /// Room for batches that are not written yet, until this is dropped.
-pub struct KeptFree {
-    tail: Arc<Tail>,
-    bytes: u64,
+#[derive(Default)]
+pub struct KeptFree(Option<(Arc<Tail>, u64)>);
+
+impl KeptFree {
+    pub fn bytes(&self) -> u64 {
+        self.0.as_ref().map_or(0, |(_, bytes)| *bytes)
+    }
 }
 
 impl Drop for KeptFree {
     fn drop(&mut self) {
-        let mut state = self.tail.state();
-        state.kept_free -= self.bytes;
-        Tail::wake(&mut state);
+        if let Some((tail, bytes)) = &self.0 {
+            let mut state = tail.state();
+            state.kept_free -= bytes;
+            Tail::wake(&mut state);
+        }
     }
 }
 
@@ -783,4 +811,4 @@ impl Agreed {
 
 #[cfg(test)]
 #[path = "tail_tests.rs"]
-mod tests;
+pub(crate) mod tests;

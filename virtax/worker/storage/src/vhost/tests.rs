@@ -2,6 +2,8 @@
 mod coverage;
 #[path = "ordering.rs"]
 mod ordering;
+#[path = "strict.rs"]
+mod strict;
 
 use std::fs::File;
 use std::io::Read;

@@ -4,11 +4,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
+use vmm_sys_util::eventfd::EventFd;
+
 use super::cluster::{LayerName, VolumeName};
 use super::extents::{Piece, Place};
 use super::layer::{AppendError, Layer, Write};
 use super::store::{Came, StoreError};
 use super::{DiskError, SECTOR};
+use crate::tail::{KeptFree, Tail, Writes};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chunks {
@@ -385,6 +388,30 @@ impl Disk {
 
     pub fn discard(&self, at: u64, len: u64) -> Result<(), DiskError> {
         self.write_zeroes(at, len)
+    }
+
+    /// Keeps the room that `writes` of ring `ring` take next to the newest
+    /// batches of a strict machine, until what this returns is dropped. None
+    /// while there is none, and `wake` is written to once there may be.
+    pub fn keep_room(&self, writes: Writes, ring: usize, wake: &Arc<EventFd>) -> Option<KeptFree> {
+        match self.tail() {
+            Some((live, tail)) => tail.keep_free(live.takes_at_most(writes), ring, wake),
+            None => Some(KeptFree::default()),
+        }
+    }
+
+    /// The same for a request that a session before had taken.
+    pub fn keep_room_again(&self, writes: Writes) -> KeptFree {
+        match self.tail() {
+            Some((live, tail)) => tail.keep_free_again(live.takes_at_most(writes)),
+            None => KeptFree::default(),
+        }
+    }
+
+    fn tail(&self) -> Option<(Arc<Layer>, Arc<Tail>)> {
+        let live = self.chain().live.clone()?;
+        let tail = live.tail()?;
+        Some((live, tail))
     }
 
     pub fn unpushed(&self) -> u64 {

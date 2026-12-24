@@ -33,6 +33,7 @@ use vm_memory::{
 use vmm_sys_util::eventfd::EventFd;
 
 use crate::engine::{Disk, DiskError};
+use crate::tail::{KeptFree, Writes};
 use queue::{Call, Running, Serving, locked};
 pub use request::ID_BYTES;
 use request::{LARGEST, SECTOR};
@@ -57,6 +58,16 @@ pub trait Block: Send + Sync + 'static {
     /// How much the disk has written that is not in the pool yet.
     fn unpushed(&self) -> u64 {
         0
+    }
+    /// Keeps room for what a request of ring `ring` writes, until what this
+    /// returns is dropped. None while there is none: the request stays in the
+    /// ring, and `wake` is written to once there may be.
+    fn keep_room(&self, _: Writes, _ring: usize, _wake: &Arc<EventFd>) -> Option<KeptFree> {
+        Some(KeptFree::default())
+    }
+    /// The same for a request that a session before had taken.
+    fn keep_room_again(&self, _: Writes) -> KeptFree {
+        KeptFree::default()
     }
 }
 
@@ -89,6 +100,14 @@ impl Block for Disk {
 
     fn unpushed(&self) -> u64 {
         Disk::unpushed(self)
+    }
+
+    fn keep_room(&self, writes: Writes, ring: usize, wake: &Arc<EventFd>) -> Option<KeptFree> {
+        Disk::keep_room(self, writes, ring, wake)
+    }
+
+    fn keep_room_again(&self, writes: Writes) -> KeptFree {
+        Disk::keep_room_again(self, writes)
     }
 }
 

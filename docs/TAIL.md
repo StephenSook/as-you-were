@@ -17,7 +17,7 @@ A write is answered to the machine at once, as before. What waits for the save i
 
 | Where | What | Who can read it after a crash |
 |---|---|---|
-| the pool | the log up to the newest agreed save, at most | every server |
+| the pool | the log up to the newest agreed save, at most | the other servers too |
 | kept memory of the owner's server, one file for each disk | the batches that the pool may lack, put there before the write is answered | the second Linux. A neighbour, if its card can read that file: not tried |
 | each memory that votes | the same batches up to the cut of its save | the one who wins the vote |
 | the drive of the owner's server | its own log, also what is not agreed | this server alone |
@@ -38,7 +38,8 @@ A batch leaves these memories only when the pool has flushed it.
 - What it holds carries one check value over the descriptors of all batches in their order. Each descriptor has check values over itself and its data. So a torn file, a missing batch and a batch of another branch are refused by name.
 - `tail::read` reads it, and gets its bytes through a function: from a file, a copy in a save, or the memory of a dead server. The file can be in use meanwhile.
 - A reader with a card needs the addresses of the file's pages, or a copy in the save. The file has no holes, and it keeps its pages until protection ends or a server has to make it anew. Reading it with a card was not tried.
-- When the file is full, writes wait until a save is agreed. The log's cleaner takes at most half of the room.
+- When the file is full, no new write is taken from the machine's rings until a save is agreed, and what is behind it in the same ring waits too. A request that was taken always has its room: a save waits for every request that is taken, so one that waited for a save would stop both.
+- A request has its room twice, because a crash can make it be written a second time. The log's cleaner takes at most half of the room, and nothing while a ring waits.
 
 ## One rule: the pool gets nothing that is not agreed
 
@@ -48,7 +49,7 @@ The push of a strict disk stops at the end of the newest agreed save. Checkpoint
 
 1. The receiver shuts the old owner out. From here on the pool does not change.
 2. The state is chosen, by two of three, under the new owner number.
-3. The cluster's record says that the new server has the disk open. Without that the next step is refused.
+3. The cluster's record names the new server as the one that has the disk open. That is the receiver's duty. `save_is_of` in `engine/put.rs` reads the record before anything else and refuses the next step with `OpenElsewhere`, or with `NotWarm` when the record names no server.
 4. `Engine::put_to_save(volume, file, owner number, room)` puts the disk to the chosen state and opens it, strict from its first write on.
 5. The machine starts.
 

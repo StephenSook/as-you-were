@@ -15,7 +15,7 @@ use super::format::{
 use super::place::{PoolPlace, Stream, flush_all};
 use super::shared::Shared;
 use super::store::{LayerStore, StoreError};
-use crate::tail::{Blank, Tail};
+use crate::tail::{Blank, Tail, Writes};
 
 /// How long the log a follower has not read is kept after it last said how
 /// far it read: a move tells it every round, so a move called off or ended
@@ -732,8 +732,11 @@ impl Layer {
 
     /// The machine is not strict any more: the pool gets the rest.
     pub fn end_tail(&self) {
-        *self.tail_lock() = None;
+        let ended = self.tail_lock().take();
         self.changed.notify_all();
+        if let Some(tail) = ended {
+            tail.let_all_go();
+        }
     }
 
     fn tail_lock(&self) -> MutexGuard<'_, Option<Arc<Tail>>> {
@@ -1256,6 +1259,17 @@ impl Layer {
             })
             .sum();
         data + self.batches(writes).len() as u64 * 2 * BLOCK_U64
+    }
+
+    /// The most that the log takes for `writes`, on their own or together with
+    /// others.
+    pub fn takes_at_most(&self, writes: Writes) -> u64 {
+        let batches = writes.bytes.div_ceil(self.most_in_a_batch()) + writes.zeroes;
+        writes.bytes + batches * 2 * BLOCK_U64
+    }
+
+    fn most_in_a_batch(&self) -> u64 {
+        MAX_PAYLOAD.min(self.store.segment_size() - 2 * BLOCK_U64)
     }
 
     /// Whether the segment the log ends in has room for the guest's write
@@ -1921,8 +1935,7 @@ impl Layer {
 
     /// The batches `writes` are appended in.
     fn batches<'a>(&self, writes: &[Write<'a>]) -> Vec<Vec<Write<'a>>> {
-        let segment = self.store.segment_size();
-        let max_payload = MAX_PAYLOAD.min(segment - 2 * BLOCK_U64);
+        let max_payload = self.most_in_a_batch();
         let mut batcher = Batcher {
             batches: vec![Vec::new()],
             payload: 0,

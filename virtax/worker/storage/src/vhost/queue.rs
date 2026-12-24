@@ -4,7 +4,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
 use virtio_queue::desc::split::Descriptor;
-use virtio_queue::{Queue, QueueT};
+use virtio_queue::{Queue, QueueOwnedT as _, QueueT};
 use vm_memory::{Bytes as _, GuestAddress, GuestMemoryMmap};
 use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
@@ -13,6 +13,7 @@ use super::inflight::Tracked;
 use super::request::{self, Asked, ID_BYTES, Order};
 use super::room::{Gate, Waiting};
 use super::workers::Workers;
+use crate::tail::KeptFree;
 
 pub type Call = Arc<Mutex<Option<EventFd>>>;
 
@@ -25,8 +26,17 @@ pub struct Serving<B> {
     pub mapped: Arc<super::Mapped>,
 }
 
+/// A request out of the ring, with the room for what it writes.
+struct Taken {
+    head: u16,
+    descriptors: Vec<Descriptor>,
+    asked: Asked,
+    room: KeptFree,
+}
+
 struct Shared<B> {
     index: usize,
+    kick: Arc<EventFd>,
     serving: Serving<B>,
     queue: Mutex<Queue>,
     call: Call,
@@ -164,14 +174,14 @@ impl<B: Block> Shared<B> {
         }
     }
 
-    fn carry_out(
-        self: &Arc<Self>,
-        head: u16,
-        descriptors: Vec<Descriptor>,
-        asked: Asked,
-        done: Option<Box<dyn FnOnce() + Send>>,
-    ) {
+    fn carry_out(self: &Arc<Self>, taken: Taken, done: Option<Box<dyn FnOnce() + Send>>) {
         let shared = self.clone();
+        let Taken {
+            head,
+            descriptors,
+            asked,
+            room,
+        } = taken;
         self.serving.workers.run(move || {
             let serving = &shared.serving;
             let answer = request::handle(
@@ -184,6 +194,7 @@ impl<B: Block> Shared<B> {
             );
             #[cfg(feature = "testing")]
             super::ending::reached(super::ending::Point::Written);
+            drop(room);
             shared.answer(head, answer.written);
             if let Some(done) = done {
                 done();
@@ -202,20 +213,35 @@ impl<B: Block> Shared<B> {
 
     fn take_mapped(self: &Arc<Self>) -> Result<bool, Broken> {
         let memory = self.serving.memory.as_ref();
-        let mut taken: Vec<(u16, Vec<Descriptor>)> = Vec::new();
+        let mut taken = Vec::new();
+        let mut waits = false;
         let more = {
             let mut queue = locked(&self.queue);
             reachable(&queue, memory)?;
             queue.disable_notification(memory)?;
             while let Some(chain) = queue.pop_descriptor_chain(memory) {
-                taken.push((chain.head_index(), chain.collect()));
+                let head = chain.head_index();
+                let descriptors: Vec<Descriptor> = chain.collect();
+                let asked = request::asked(memory, &descriptors);
+                let writes = asked.writes(&descriptors);
+                let Some(room) = self.serving.disk.keep_room(writes, self.index, &self.kick) else {
+                    queue.go_to_previous_position();
+                    waits = true;
+                    break;
+                };
+                taken.push(Taken {
+                    head,
+                    descriptors,
+                    asked,
+                    room,
+                });
             }
-            queue.enable_notification(memory)?
+            queue.enable_notification(memory)? && !waits
         };
         if let Some(tracked) = &self.tracked
             && !self.serving.gate.keeps_order()
         {
-            for (head, _) in &taken {
+            for Taken { head, .. } in &taken {
                 tracked.taken(*head, self.counter.fetch_add(1, Ordering::Relaxed));
             }
         }
@@ -236,7 +262,16 @@ impl<B: Block> Shared<B> {
         let mut again = Vec::with_capacity(heads.len());
         for head in heads {
             match chain_at(memory, table, size, *head) {
-                Some(descriptors) => again.push((*head, descriptors)),
+                Some(descriptors) => {
+                    let asked = request::asked(memory, &descriptors);
+                    let writes = asked.writes(&descriptors);
+                    again.push(Taken {
+                        head: *head,
+                        descriptors,
+                        asked,
+                        room: self.serving.disk.keep_room_again(writes),
+                    });
+                }
                 None => {
                     tracing::error!(
                         queue = self.index,
@@ -249,21 +284,18 @@ impl<B: Block> Shared<B> {
         self.dispatch(again, true);
     }
 
-    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>, again: bool) {
-        let memory = self.serving.memory.as_ref();
+    fn dispatch(self: &Arc<Self>, taken: Vec<Taken>, again: bool) {
         *locked(&self.in_flight) += taken.len();
-        for (head, descriptors) in taken {
-            let asked = request::asked(memory, &descriptors);
-            if asked.order() == Order::Goes && !self.serving.gate.keeps_order() {
-                self.carry_out(head, descriptors, asked, None);
+        for taken in taken {
+            if taken.asked.order() == Order::Goes && !self.serving.gate.keeps_order() {
+                self.carry_out(taken, None);
                 continue;
             }
-            let span = asked.span(&descriptors);
+            let head = taken.head;
+            let span = taken.asked.span(&taken.descriptors);
             let waiting = Box::new(Held {
                 shared: self.clone(),
-                head,
-                descriptors,
-                asked,
+                taken,
                 span,
             });
             if let Some(tracked) = &self.tracked
@@ -292,15 +324,13 @@ impl<B: Block> Shared<B> {
 
 struct Held<B> {
     shared: Arc<Shared<B>>,
-    head: u16,
-    descriptors: Vec<Descriptor>,
-    asked: Asked,
+    taken: Taken,
     span: std::ops::Range<u64>,
 }
 
 impl<B: Block> Waiting for Held<B> {
     fn flush(&self) -> bool {
-        matches!(self.asked.order(), Order::Changes { flush: true })
+        matches!(self.taken.asked.order(), Order::Changes { flush: true })
     }
 
     fn span(&self) -> std::ops::Range<u64> {
@@ -308,24 +338,18 @@ impl<B: Block> Waiting for Held<B> {
     }
 
     fn changes(&self) -> bool {
-        self.asked.order() != Order::Goes
+        self.taken.asked.order() != Order::Goes
     }
 
     fn taken(&self, turn: u64) {
         if let Some(tracked) = &self.shared.tracked {
-            tracked.taken(self.head, turn);
+            tracked.taken(self.taken.head, turn);
         }
     }
 
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>) {
-        let Self {
-            shared,
-            head,
-            descriptors,
-            asked,
-            ..
-        } = *self;
-        shared.carry_out(head, descriptors, asked, Some(done));
+        let Self { shared, taken, .. } = *self;
+        shared.carry_out(taken, Some(done));
     }
 
     fn drop_unanswered(self: Box<Self>) {
@@ -358,6 +382,7 @@ impl Running {
         };
         let shared = Arc::new(Shared {
             index,
+            kick: Arc::new(kick),
             serving,
             queue: Mutex::new(queue),
             call,
@@ -372,7 +397,7 @@ impl Running {
             .spawn(move || {
                 shared.take_again(&again);
                 shared.serving.gate.taken_again(index);
-                run(&shared, &kick, &stopping)
+                run(&shared, &stopping)
             })?;
         Ok(Self { stop, thread })
     }
@@ -392,7 +417,8 @@ impl Running {
 /// until it is stopped. A queue found broken is said to be once and takes
 /// nothing more: whatever the guest writes or kicks, it waits to be stopped
 /// and set up again, as a device reset does.
-fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16 {
+fn run<B: Block>(shared: &Arc<Shared<B>>, stop: &EventFd) -> u16 {
+    let kick = shared.kick.as_ref();
     let mut ready = true;
     let mut broken = false;
     loop {

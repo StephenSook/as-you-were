@@ -84,6 +84,8 @@ The crash and the kept memory:
 
 - `storage/src/engine/layer.rs`: `append_batch` puts each batch of a strict machine's disk into a file in kept memory, and the push takes the log only up to the newest agreed save. `freeze`, `grow` and `release` refuse such a disk. Without it the pool could have writes that no save has, and a neighbour could not go back to the save.
 
+- `storage/src/vhost/queue.rs`: `take_mapped` asks the disk for room before it takes a request (`Block::keep_room`), and puts one back that has none (`go_to_previous_position`). Without it a request would wait for a save that waits for the request.
+
 - `storage/src/engine/put.rs` writes into the pool itself: the batches of a save go to their old places in the live layer's log, before virtax opens the disk from there (`warm`). It finds, grants and marks segments with virtax's own `find_writing`, `segment` and `retake`, and reads the log with `Replay`. Without it a machine that a neighbour takes would lack its last writes.
 
 - `storage/src/vhost/mod.rs` `reconsider` and `set_vring_call` call the machine of a kept disk once whenever a ring runs again. Without it a machine whose answer was in the used ring when the crash came, and the call for it not made, sleeps for ever if it asks nothing more.

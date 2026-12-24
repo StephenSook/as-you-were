@@ -36,15 +36,15 @@ fn batch(sequence: u64, blocks: usize) -> Vec<u8> {
 }
 
 /// A log as the layer lays it out, and the file next to it.
-struct Log {
+pub(crate) struct Log {
     dir: tempfile::TempDir,
-    tail: Arc<Tail>,
-    end: u64,
+    pub(crate) tail: Arc<Tail>,
+    pub(crate) end: u64,
     batches: Vec<Batch>,
 }
 
 impl Log {
-    fn new(room: u64) -> Self {
+    pub(crate) fn new(room: u64) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(NAME);
         let blank = Blank::at(&path, room).unwrap();
@@ -61,7 +61,7 @@ impl Log {
         self.dir.path().join(NAME)
     }
 
-    fn write(&mut self, blocks: usize) -> io::Result<()> {
+    pub(crate) fn write(&mut self, blocks: usize) -> io::Result<()> {
         let sequence = self.batches.len() as u64;
         let bytes = batch(sequence, blocks);
         let mut at = self.end;
@@ -232,32 +232,74 @@ fn it_takes_what_fits_and_not_one_block_more() {
 /// ring that found none is woken when there is some.
 #[test]
 fn room_is_kept_for_what_is_taken() {
-    let mut log = Log::new(10 * BLOCK_U64);
-    let wake = EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).unwrap();
-    let keep = |log: &Log, blocks| log.tail.keep_free(blocks * BLOCK_U64, 0, &wake).unwrap();
+    let mut log = Log::new(20 * BLOCK_U64);
+    let wake = Arc::new(EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).unwrap());
+    let keep = |log: &Log, blocks| log.tail.keep_free(blocks * BLOCK_U64, 0, &wake);
     let clean = |log: &Log, blocks| log.tail.keep_free_for_cleaning(blocks * BLOCK_U64);
     let (first, second) = (keep(&log, 4).unwrap(), keep(&log, 6).unwrap());
     assert!(keep(&log, 1).is_none(), "all of it is kept free");
-    assert!(clean(&log, 1).is_none());
     log.write(3).unwrap();
     assert!(wake.read().is_err(), "woken for nothing");
     // The first request is written: its batch is what takes the room now.
     drop(first);
     assert_eq!(wake.read().unwrap(), 1);
-    assert!(keep(&log, 1).is_none());
+    assert!(keep(&log, 3).is_none());
+    assert!(clean(&log, 0).is_none(), "a ring waits");
     log.tail.pushed(log.end).unwrap();
     assert_eq!(wake.read().unwrap(), 1);
     let third = keep(&log, 4).unwrap();
     assert!(keep(&log, 1).is_none());
     drop((second, third));
+    assert_eq!(wake.read().unwrap(), 1);
     // The cleaner has half of it.
-    assert!(clean(&log, 6).is_none());
-    let cleaning = clean(&log, 5).unwrap();
+    assert!(clean(&log, 11).is_none());
+    let cleaning = clean(&log, 10).unwrap();
     assert!(clean(&log, 1).is_none());
-    assert!(keep(&log, 5).is_some());
+    assert!(keep(&log, 1).is_none());
     drop(cleaning);
     // One that never fits does not keep its ring waiting for ever.
     assert!(keep(&log, 11).is_some());
+}
+
+/// What a crash left open is done again next to what it had written before.
+#[test]
+fn a_request_that_is_written_a_second_time_has_room_too() {
+    let mut log = Log::new(20 * BLOCK_U64);
+    let wake = Arc::new(EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).unwrap());
+    log.write(3).unwrap();
+    let mut taken = Vec::new();
+    while let Some(kept) = log.tail.keep_free(4 * BLOCK_U64, 0, &wake) {
+        taken.push(kept);
+    }
+    assert_eq!(taken.len(), 2);
+    for _ in &taken {
+        log.write(3).unwrap();
+    }
+    let tail = Arc::new(Tail::again(&log.path()).unwrap());
+    let again: Vec<_> = taken
+        .iter()
+        .map(|_| tail.keep_free_again(4 * BLOCK_U64))
+        .collect();
+    assert!(tail.keep_free(BLOCK_U64, 0, &wake).is_none());
+    log.tail = tail;
+    for kept in again {
+        assert!(log.tail.has_room(4 * BLOCK_U64));
+        log.write(3).unwrap();
+        drop(kept);
+    }
+}
+
+/// Protection ends while a ring waits: it goes on, and one that asks the same
+/// file later does not wait either.
+#[test]
+fn a_ring_does_not_wait_for_room_in_a_file_that_is_given_up() {
+    let mut log = Log::new(4 * BLOCK_U64);
+    let wake = Arc::new(EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).unwrap());
+    log.write(1).unwrap();
+    assert!(log.tail.keep_free(2 * BLOCK_U64, 0, &wake).is_none());
+    log.tail.let_all_go();
+    assert_eq!(wake.read().unwrap(), 1);
+    assert!(log.tail.keep_free(2 * BLOCK_U64, 0, &wake).is_some());
 }
 
 /// A server that starts after a crash goes on in the next segment, however

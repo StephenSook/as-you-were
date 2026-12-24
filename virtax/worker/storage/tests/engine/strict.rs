@@ -4,8 +4,9 @@
 use super::kept::{HERE, SIZE, Server, opened_by};
 use super::*;
 
-use virtax_storage::engine::{SegmentHeader, SegmentKind, Strict};
-use virtax_storage::tail::{self, Agreed, Cut};
+use virtax_storage::engine::{DiskError, SegmentHeader, SegmentKind, Strict};
+use virtax_storage::tail::{self, Agreed, Cut, Writes};
+use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
 const ROOM: u64 = 16 * MIB;
 
@@ -207,6 +208,117 @@ fn a_machine_that_writes_more_than_there_is_room_for_waits_for_a_save() {
     // One that never fits is refused, not kept waiting.
     let huge = vec![1; (FEW + MIB) as usize];
     assert!(disk.write(0, &huge).is_err());
+    drop(disk);
+    server.ends();
+}
+
+/// What is kept free for a request is never less than its batches take, for the
+/// smallest one and for the largest that a ring gives.
+#[test]
+fn a_request_takes_no_more_than_the_room_that_was_kept_for_it() {
+    let place = Place::small();
+    opened_by(&place, Some(HERE));
+    let mut model = Model::new(SIZE);
+    let server = Server::boots(&place, "a", None);
+    let disk = server.engine.warm(&volume()).expect("a volume warms");
+    begins_with(&server, 80 * MIB);
+    let wake = Arc::new(EventFd::new(0).expect("an eventfd"));
+    for bytes in [512, 4096, 4608, MIB - 512, 4 * MIB, 4 * MIB + 512, 32 * MIB] {
+        let writes = Writes { bytes, zeroes: 0 };
+        let room = disk.keep_room(writes, 0, &wake).expect("room for it");
+        let before = cut(&place).end;
+        model.write(&disk, 0, &pattern(bytes, bytes as usize));
+        let took = cut(&place).end.bytes - before.bytes;
+        assert!(took >= bytes && took <= room.bytes(), "{bytes}: {took}");
+        drop(room);
+        pushed_to(&server, agrees(&place));
+    }
+    let writes = Writes {
+        bytes: 0,
+        zeroes: 16,
+    };
+    let room = disk.keep_room(writes, 0, &wake).expect("room for it");
+    let before = cut(&place).end;
+    for range in 0..16 {
+        model.zero(&disk, range * MIB, 512 << (range % 8));
+    }
+    let took = cut(&place).end.bytes - before.bytes;
+    assert!(took > 0 && took <= room.bytes(), "{took}");
+    drop(room);
+    model.check(&disk);
+    drop(disk);
+    server.ends();
+}
+
+/// Rings that ask for the room first fill all of it, and none of their writes
+/// stands: no save is agreed here before each of them is done.
+#[test]
+fn a_write_that_has_its_room_does_not_wait_for_a_save() {
+    let place = Place::small();
+    opened_by(&place, Some(HERE));
+    let server = Server::boots(&place, "a", None);
+    let disk = server.engine.warm(&volume()).expect("a volume warms");
+    begins_with(&server, 4 * MIB);
+    let wakes: Vec<_> = (0..4)
+        .map(|_| Arc::new(EventFd::new(EFD_NONBLOCK).expect("an eventfd")))
+        .collect();
+    for round in 0..4 {
+        let written = AtomicU64::new(0);
+        let in_time = thread::scope(|scope| {
+            let rings: Vec<_> = wakes
+                .iter()
+                .enumerate()
+                .map(|(ring, wake)| {
+                    let (disk, written) = (&disk, &written);
+                    scope.spawn(move || {
+                        for turn in 0.. {
+                            let bytes = 4096 << ((turn + ring) % 7);
+                            let writes = Writes { bytes, zeroes: 0 };
+                            let Some(room) = disk.keep_room(writes, ring, wake) else {
+                                return Ok(());
+                            };
+                            let at = (ring as u64 * 8 + turn as u64 % 8) * MIB;
+                            disk.write(at, &pattern(at, bytes as usize))?;
+                            written.fetch_add(bytes, Ordering::Relaxed);
+                            drop(room);
+                        }
+                        Ok::<_, DiskError>(())
+                    })
+                })
+                .collect();
+            let began = Instant::now();
+            while !rings.iter().all(|ring| ring.is_finished()) {
+                if began.elapsed() > Duration::from_secs(20) {
+                    server.engine.end_strict(&volume()).expect("it ends");
+                    return false;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+            rings.into_iter().all(|ring| ring.join().unwrap().is_ok())
+        });
+        assert!(in_time, "round {round}: a write stood, or failed");
+        let written = written.load(Ordering::Relaxed);
+        assert!(written > MIB, "round {round}: {written}");
+        pushed_to(&server, agrees(&place));
+        // Each that found no room is told that there is some.
+        for wake in &wakes {
+            assert!(wake.read().is_ok(), "round {round}");
+        }
+    }
+    // Protection ends while a ring waits.
+    let writes = Writes {
+        bytes: MIB,
+        zeroes: 0,
+    };
+    let mut taken = Vec::new();
+    while let Some(room) = disk.keep_room(writes, 0, &wakes[0]) {
+        taken.push(room);
+    }
+    server.engine.end_strict(&volume()).expect("it ends");
+    assert!(wakes[0].read().is_ok(), "it is left waiting");
+    let room = disk.keep_room(writes, 0, &wakes[0]);
+    assert_eq!(room.map(|room| room.bytes()), Some(0));
+    drop(taken);
     drop(disk);
     server.ends();
 }
