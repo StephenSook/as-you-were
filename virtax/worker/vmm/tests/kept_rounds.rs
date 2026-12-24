@@ -442,7 +442,7 @@ impl Round {
             directory,
         };
         assert!(up, "the machine comes up:\n{}", round.said());
-        round.call();
+        round.call().await.unwrap();
         round
     }
 
@@ -455,10 +455,14 @@ impl Round {
         String::from_utf8_lossy(&said.collect::<Vec<_>>().concat()).into_owned()
     }
 
-    /// Calls the machine through vsock, and holds on.
-    fn call(&self) {
+    /// Calls the machine through vsock, waits until that has come there, and
+    /// holds on. Without the wait one run on a busy server ended with "calls is
+    /// 12 and not 13". A caller made slow on purpose gives such words too, and
+    /// with the wait no call was missing any more. What it was in that one run
+    /// was not found: it was only made again in this way.
+    async fn call(&self) -> Result<(), String> {
         if !self.strict.is_empty() {
-            return;
+            return Ok(());
         }
         let mut orders = self.vmm().orders.clone();
         tokio::spawn(async move {
@@ -468,6 +472,11 @@ impl Round {
             };
             let _ = orders.call(tokio_stream::iter([request])).await;
         });
+        let calls = self.ends + 1;
+        match until(PATIENCE, || self.seen.says().number("calls") >= calls).await {
+            true => Ok(()),
+            false => Err(format!("call {calls} does not come to the machine")),
+        }
     }
 
     /// Lets the machine work for `time`, and types meanwhile.
@@ -614,29 +623,20 @@ impl Round {
         });
         self.go_on(left).await?;
         let seen = self.seen.clone();
-        let after = |says: Says| {
-            let (seen, at) = (seen.clone(), says.number("at_us"));
-            async move { until(PATIENCE, || seen.says().number("at_us") > at).await }
-        };
-        if !after(before).await {
+        let before = before.number("at_us");
+        if !until(PATIENCE, || seen.says().number("at_us") > before).await {
             return Err("the machine says no more".to_owned());
         }
         let word = ended.elapsed();
-        // The word may be from before the end, the next one is not. What
-        // the disk had answered until then lets each thread go on once.
-        let first = seen.says();
-        if !after(first).await {
-            return Err("the machine says one word and no more".to_owned());
+        // Words from before the end can come late, more than one of them. One
+        // that tells of a frame given now does not.
+        let given = seen.given();
+        if !until(PATIENCE, || seen.says().number("received") > given).await {
+            return Err("the machine hears no more".to_owned());
         }
+        // What the disk had answered until then lets each thread go on once.
         let done = |says: &Says| says.number("writes") + says.number("reads");
-        let enough = if held.is_zero() {
-            done(&seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24)
-        } else {
-            // Words from before the end can come late, more than one of them.
-            // Half way nothing old is left, and nobody can have answered yet.
-            tokio::time::sleep_until((ended + held / 2).into()).await;
-            done(&seen.says())
-        };
+        let enough = done(&seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24);
         if !until(held + PATIENCE, || done(&seen.says()) > enough).await {
             let (_, body) = newest(&self.keep.join("devices")).unwrap().unwrap();
             let devices = kept::Devices::decode(&body[..]).unwrap().devices;
@@ -656,7 +656,7 @@ impl Round {
             return Err(format!("the machine was given {given} of {taken} bytes"));
         }
         self.typed = given;
-        self.call();
+        self.call().await?;
         Ok(Went { word, answer })
     }
 
@@ -876,7 +876,7 @@ async fn the_checks_find_a_machine_that_goes_on_from_less() {
             match went {
                 Ok(_) if !less => continue,
                 Ok(_) => result(&format!("control {control:?} {said} RIGHT")),
-                Err(why) if control.explains(&why) => {
+                Err(why) if less && control.explains(&why) => {
                     result(&format!("control {control:?} {said} wrong: {why}"));
                 }
                 Err(why) => result(&format!("control {control:?} {said} OTHERWISE: {why}")),
@@ -1185,7 +1185,7 @@ async fn a_machine_that_restarts_itself_before_its_disk_is_there_has_it() {
         storage.talk(&round.cluster).await;
         round.storage = Some(storage);
         (round.typed, round.ends, round.first) = (0, 0, seen.says());
-        round.call();
+        round.call().await.unwrap();
         round.work(Duration::from_millis(500)).await;
         let checked = round.check().await;
         let vmm = round.vmm.as_mut().unwrap();
