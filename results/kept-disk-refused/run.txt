@@ -1,0 +1,71 @@
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.0701bd998a29 (wanted: 0.1.19, or our build of it)
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d, and python3
+ok    way back      GRUB notes on ext2 that a start failed
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 7 GiB
+ok    kernel line   areas of others on it: none
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+the kernel gets: 'crashkernel=1824M'
+start 1: 2080 MiB at 6f000000-7effffff 20d000000-27effffff, raise loaded ends with 0, a second Linux waits after 9778 ms, the worker runs since 6402 ms
+from the worker's start to the second Linux: middle 3376 ms, most 3376 ms
+1 starts: 0 without a place, 0 with a smaller one, 0 without a second Linux that waits
+│ Creating machine mch_1a5c56a4dfa47f711f57
+│ Creating machine mch_8b385fee61abce74a4c1
+ok    both machines are kept, and no other word is there of them
+ok    planted: what is kept of one is gone, and raise status names it
+ok    with it back all is well
+== PLANTED: the start of the kept disk is lost
+ok    the usual machine runs, begun anew from its disk
+ok    on ordinary memory
+ok    raise status says why no crash is survived
+ok    and names the machine
+ok    the machine itself says it too
+ok    the strict one does not run
+ok    and says why
+ok    no second Linux is loaded
+ok    a crash in that state ends in a usual start
+ok    the machine is another start again: nothing of an earlier one came back
+ok    and all of the refused disk is as it was
+== PLANTED: the ordinary memory is full
+dd: error writing '/keep/full': No space left on device
+ordinary-memory   1048576 1048576         0 100% /keep
+to ask for a further machine took 1 s: mch_1a5bada932b79f98b4e2
+the storage server refused it while waiting for its disks to be ready: marking how much of layer lyr_6dc4908cc30c2451a208 is answered: No space left on device (os error 28): No space left on device (os error 28)
+ok    a further machine is refused by name, or says what it lacks
+ok    the one that runs goes on
+ok    and with room again the other one runs too
+== a person throws the refused disk away
+the old one was thrown away as asked: a new file system on /dev/pmem0
+the kept disk was refused at this start and is in order now. The next start has it: systemctl reboot
+│ Stopping machine mch_8b385fee61abce74a4c1
+│ Waiting for: this server's Linux ended and the machine was not brought back. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks
+The machine mch_8b385fee61abce74a4c1 is stopped.
+Starting machine mch_8b385fee61abce74a4c1
+ok    both machines run and are kept
+ok    no service failed
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 3 now
+Linux 7.0.0-56-generic started 2026-12-24T16:30:27Z, in the usual way
+since then it was 7.0 s without a second Linux
+no crash is written down
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+0
+19 right, 0 failed

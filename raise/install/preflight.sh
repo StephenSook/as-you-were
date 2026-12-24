@@ -122,6 +122,20 @@ version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/nul
 wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
 fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
 need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
+# Beside another build of virtax than the one that they were made with our programs load nothing.
+strangers() {
+  local sum name file
+  while read -r sum name; do
+    file=${SEEN:-}/usr/local/bin/$name
+    [[ $name != virtax-* ]] || [ ! -f "$file" ] || [ "$(sha256sum < "$file")" = "$sum  -" ] || echo "$name"
+  done < "$programs/release"
+}
+if [ -f "$programs/release" ]; then
+  other=$(strangers | xargs)
+  if [ -z "$other" ]; then need 'one build' 'virtax and these programs were made together' true
+  elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need 'one build' "$other: of another build than these programs, so nothing is loaded" false
+  else printf 'note  %-13s %s\n' 'one build' "$other: of another build than these programs. Nothing is loaded before the virtax of this release is installed"; fi
+fi
 
 # One that we do not know the installer leaves alone.
 if unknown=$(bash "$here/dumps.sh" others); then later 'crash dumps' bash "$here/dumps.sh" check

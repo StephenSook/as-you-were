@@ -113,6 +113,10 @@ check 'one by Intel is refused, with the reason' '1 failures: 1' \
 check 'without the programs it does not say whether the own drive comes back' 1 "$(grep -c '^note  own system' <<< "$out")"
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes --programs tree/programs")
 check 'with them it does' '1 failures: 0' "$(grep -c '^ok    own system' <<< "$out") $(tail -1 <<< "$out")"
+other=$(on "cp -r tree/programs tree/other; sed -i 's/^[0-9a-f]*  virtax-worker$/$(printf '0%.0s' {1..64})  virtax-worker/' tree/other/release
+  sudo bash tree/raise/install/preflight.sh $sizes --programs tree/other; rm -r tree/other")
+check 'a virtax of another build is named before the restart, and it can come later' '1 1 failures: 0' \
+  "$(grep -c '^ok    one build' <<< "$out") $(grep -c '^note  one build  *virtax-worker: of another build' <<< "$other") $(tail -1 <<< "$other")"
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'mkdir probes; printf "#!/bin/sh\\n[ \"\$1\" != --target=abstraction ] || exit 1\\nexec %s \"\$@\"\\n" "$(command -v grub-probe)" > probes/grub-probe; chmod 755 probes/grub-probe
   bash tree/raise/install/writes.sh; echo "ended with $?"; PATH=$PWD/probes:$PATH bash tree/raise/install/writes.sh; echo "ended with $?"; rm -r probes')
@@ -624,7 +628,64 @@ check 'that this start came up can be written down all the same' '0 ok' \
 left > /dev/null
 on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
 check 'and a second Linux is loaded, whose kernel comes from there' '0 1' "$(armed)"
+# And so it was after 3 of some 60 starts behind a crash: udev does not know the name of that drive any more, while the drive
+# has it. Planted by another name that udev sees, and the right one that it does not see.
+away() {
+  # shellcheck disable=SC2016 # it runs over there
+  on 'drive=$(findmnt -n -o SOURCE /boot); label=$(e2label "$drive"); umount -R /boot
+    deaf() { systemctl stop systemd-udevd.service systemd-udevd-control.socket systemd-udevd-kernel.socket 2> /dev/null; }
+    deaf; e2label "$drive" AWAY; systemctl start systemd-udevd.service; udevadm trigger --action=change "$drive"; udevadm settle
+    deaf; e2label "$drive" "$label"; systemctl start systemd-udevd.service; udevadm settle
+    ls "/dev/disk/by-label/$label" 2> /dev/null | wc -l; ls /boot | wc -l' | xargs
+}
+check 'planted: udev has no name for the drive of /boot' '0 0' "$(away)"
+check 'that this start came up can be written down then too' '0 ok' \
+  "$(on 'bash /usr/lib/raise/came-up.sh done' > /dev/null; echo $?) $(tried)"
+away > /dev/null
+on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
+check 'and a second Linux is loaded from it' '0 1' "$(armed)"
+check 'when /boot has its drive nothing is said or done' '0 0' "$(on 'bash /usr/lib/raise/boot.sh > said; echo $?; wc -l < said' | xargs)"
 on 'systemctl start raise-watch.timer'
+
+echo '== a drive that udev cannot read for a moment'
+# So it is after a crash, while the check of that file system still writes. Planted by the switch with which udev leaves out
+# this read.
+unread() { # unread: how many names the drive of /boot has then, of its label and its UUID, and whether /boot is still there
+  # shellcheck disable=SC2016 # it runs over there
+  on 'drive=$(findmnt -n -o SOURCE /boot); mkdir -p /run/udev/rules.d
+    label=$(e2label "$drive") uuid=$(blkid -s UUID -o value "$drive")
+    echo "KERNEL==\"${drive##*/}\", ENV{UDEV_DISABLE_PERSISTENT_STORAGE_BLKID_FLAG}=\"1\"" > /run/udev/rules.d/59-planted.rules
+    udevadm control --reload; udevadm trigger --action=change "$drive"; udevadm settle; sleep 1
+    rm /run/udev/rules.d/59-planted.rules; udevadm control --reload
+    ls "/dev/disk/by-label/$label" "/dev/disk/by-uuid/$uuid" 2> /dev/null | wc -l; findmnt -n /boot | wc -l' | xargs
+}
+on 'mv /etc/udev/rules.d/61-raise-names.rules /root/'
+check 'planted: without our rules its names are gone, and /boot with them' '0 0' "$(unread)"
+on 'mv /root/61-raise-names.rules /etc/udev/rules.d/; udevadm control --reload; bash /usr/lib/raise/boot.sh' > /dev/null
+check 'with them it keeps both, and /boot stays' '2 1' "$(unread)"
+
+echo '== nobody reads, and an answer that is not whole'
+on 'systemctl stop raise-watch.timer'
+check 'raise arm comes to its end when the one who read has gone' '0 1 0' \
+  "$(on '{ sleep 0.5; raise arm; echo $? > ended; } 2> /dev/null | true
+    cat ended /sys/kernel/kexec_crash_loaded; jq ".lacks | length" /run/raise/server.json' | xargs)"
+on 'raise disarm > /dev/null; mkdir /keep/raise/wakes.jsonl'
+check 'raise status names each reason also when it cannot say the rest' '1 1 1' \
+  "$(on 'raise status > said; echo $?; grep -c "^NOT PROTECTED: no second Linux is loaded" said
+    grep -c "^NOT PROTECTED: /keep/raise/wakes.jsonl: " said' | xargs)"
+check 'and so for programs' '1 false 2' \
+  "$(on 'raise status --json > said; echo $?; jq ".protected, (.why | length)" said' | xargs)"
+on 'rmdir /keep/raise/wakes.jsonl; bash /usr/lib/raise/arm.sh now > /dev/null; systemctl start raise-watch.timer'
+
+echo '== a comeback that only the drive still knows'
+# Planted: no crash was here. The lines are as the first program of the second Linux writes them.
+planted='{"boot":"planted","utc":1700000000,"keeps":"machines","asleep":null,"went_on":true,"reasons":[]}'
+went='{"boot":"planted","ended":null,"machines":["web"],"refused":{},"network":true}'
+on "systemctl stop raise-watch.timer; echo '$planted' > /keep/raise/wakes.jsonl; echo '$went' > /keep/raise/went.json
+  systemctl start raise-watch.service; systemctl start raise-watch.service; rm /keep/raise/wakes.jsonl /keep/raise/went.json"
+check 'raise status knows it when /keep does not any more, and counts it as one' '1 it went on in a second Linux with 1 of 1 machines' \
+  "$(on 'raise status --json' | python3 -I -c 'import json, sys; s = json.load(sys.stdin); print(s["crashes"], (s["last_crash"] or {}).get("text"))')"
+on 'rm /var/lib/raise/wakes.jsonl /var/lib/raise/went.json; systemctl start raise-watch.timer'
 
 echo '== a place that is smaller than asked'
 # Nobody can make it smaller while something is loaded.

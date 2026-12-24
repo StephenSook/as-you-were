@@ -3,7 +3,7 @@
 
 use crate::raid::{self, Raid};
 use serde::{Deserialize, Serialize};
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 use std::fs::{self, File};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::FileExt;
@@ -274,11 +274,17 @@ pub fn attach(from: &Path, to: &Path, kind: &str, flags: libc::c_ulong) -> Resul
     }
 }
 
+/// What a module is loaded with. This one says it for all SATA cards, as raise/arm/src/line.rs does for a module that the
+/// server's own system loads: look at all ports at once. The drives run since before the crash.
+fn words(module: &Path) -> &'static CStr {
+    if module.file_stem().is_some_and(|name| name == "libahci") { c"ignore_sss=1" } else { c"" }
+}
+
 /// Loads a kernel module; one that is there already is fine.
 fn load(path: &Path) -> Result<(), String> {
     let file = File::open(path).map_err(|error| failed(path, error))?;
     // SAFETY: an open file and a text that ends.
-    if unsafe { libc::syscall(libc::SYS_finit_module, file.as_raw_fd(), c"".as_ptr(), 0) } != 0 {
+    if unsafe { libc::syscall(libc::SYS_finit_module, file.as_raw_fd(), words(path).as_ptr(), 0) } != 0 {
         let error = std::io::Error::last_os_error();
         if error.raw_os_error() != Some(libc::EEXIST) {
             return Err(failed(path, error));
@@ -291,6 +297,13 @@ fn load(path: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn all_ports_of_a_sata_card_are_looked_at_together() {
+        // As raise-next image names the files.
+        let word = |name: &str| words(&Path::new(MODULES).join(name));
+        assert_eq!((word("libahci.ko"), word("ahci.ko")), (c"ignore_sss=1", c""));
+    }
 
     /// A server with its system on an NVMe drive with two ways to it, and /var on a drive behind a card of its own.
     struct Server(PathBuf);

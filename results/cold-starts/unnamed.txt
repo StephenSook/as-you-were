@@ -1,0 +1,17 @@
+== with the scripts from before the repair (keep.sh as in commit 66821538d)
+7c0c820ea2cb669c374aa1f8d75c81f21a5fae10da79c492e74dfbbf3371122c  /usr/lib/raise/keep.sh
+/dev/pmem0 ext4
+start 1: /keep is none on none, clock offset 1904596708 cycles, raise-keep took 406 ms, virtax-storage is inactive, boot 77e72df8-03dd-43a9-81b6-291d86a9f65e
+start 2: /keep is none on none, clock offset 1545188676 cycles, raise-keep took 1457 ms, virtax-storage is inactive, boot 923f91f3-88ff-45f8-ba72-19a6784e58c6
+raise-keep: middle 1457 ms, most 1457 ms
+2 starts after the power was off, without a name from udev: 2 without the kept disk
+exit 1
+== with the scripts of commit d6c742e3f487b4327f428826567a63068eccb36e
+fcd49b45df2f71e2da60d5ab93642a743c5e87385338fc08eaba94c98a3aa06c  /usr/lib/raise/keep.sh
+/dev/pmem0 ext4
+start 1: /keep is ext4 on /dev/pmem0, clock offset 2959283725 cycles, raise-keep took 1010 ms, virtax-storage is active, boot c091d7ee-ba76-47ff-bc23-8b3e019b4568
+start 2: /keep is ext4 on /dev/pmem0, clock offset 1858586136 cycles, raise-keep took 1084 ms, virtax-storage is active, boot 2476b893-03e0-42cc-8364-5bd9e131b33f
+start 3: /keep is ext4 on /dev/pmem0, clock offset 2849047250 cycles, raise-keep took 1004 ms, virtax-storage is active, boot b1519a09-3709-4c1b-a3c7-91a11970a3c0
+raise-keep: middle 1010 ms, most 1084 ms
+3 starts after the power was off, without a name from udev: 0 without the kept disk
+exit 0

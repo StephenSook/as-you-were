@@ -40,6 +40,8 @@ case $1 in
     ./raise-state arm
     ;;
   image) # image <first program> [<file to lay over it> <its text>]...: the image with it, and where look has to look
+    # The kernel to load is there. arm.sh does the same, because a start can leave the server without this drive.
+    bash /usr/lib/raise/boot.sh
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
     python3 -I - > look.places << 'PY'
@@ -247,6 +249,8 @@ PY
   dumps) # a dump tool is switched on again behind the back of the one who loaded the second Linux
     systemctl unmask kdump-tools.service
     systemctl enable kdump-tools.service
+    # The crash comes a moment later, and what is not on the drive by then has not happened.
+    sync
     ;;
   stranger) # the card that nothing knows gets leave to write into memory
     for card in /sys/bus/pci/devices/*; do

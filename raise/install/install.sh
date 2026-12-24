@@ -151,7 +151,9 @@ if [ -e "$lib/came-up" ] && [ ! -s "$lib/came-up" ]; then write "$lib/came-up" 6
 good=''
 [ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 write "$lib/line" 644 <<< "$line"
-for script in apic arm came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic arm boot came-up dumps keep kept names processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+mkdir -p /etc/udev/rules.d
+write /etc/udev/rules.d/61-raise-names.rules 644 < "$here/names.rules"
 # The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
 [ -e "$state/used" ] || bash "$lib/keep.sh" used
 [ "$keeps" != machines ] ||

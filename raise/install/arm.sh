@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Makes this server ready for a crash of its Linux, and keeps it ready.
-# Usage: arm.sh state | now | watch
+# Usage: arm.sh state | now | watch | remember
 #   state   virtax's module learns where KVM keeps the machines' state in this kernel. Before each start of the worker: an
 #           upgrade of virtax puts another module in while the worker is away.
 #   now     loads the image of an earlier time when nothing is loaded, makes a new one from what is at work here, and loads
 #           that when anything changed. Only then raise loaded calls this server protected
 #   watch   each minute: tries again when the reasons are new or 10 minutes old, and says them when they are new or an hour old.
 #           It fails as long as there is one, but not in a second Linux: that none waits behind it is as it should be
+#   remember   copies what is known of crashes from /keep to the server's own drive. watch does it too, and the second Linux
+#           at its start, before anybody restarts it
 # What fails here is written down in /run/raise/unready, and raise loaded has it among its reasons until it is right.
 set -euo pipefail
 lib=/usr/lib/raise unready=/run/raise/unready tried=/run/raise/tried told=/run/raise/told
@@ -48,9 +50,9 @@ now() {
   flock 9
   since=$(cut -d. -f1 /proc/uptime)
   doing() { echo "$since $1" > "$making"; echo "$1"; }
-  # The kernel to load is there. A start was seen that left it without its drive: systemd ended its own check of that one.
-  # ignored: a server without such a drive has no such unit, and what is missing is named below.
-  timeout -k 2 60 systemctl start boot.mount 2> /dev/null || true
+  # The kernel to load lies in /boot.
+  # ignored: it says so itself when that has no drive, and what is missing is named below.
+  bash "$lib/boot.sh" || true
   doing 'virtax is asked where this KVM keeps a machine'
   # ignored: it says why itself, and connections go on without it.
   bash "$lib/arm.sh" state || true
@@ -125,11 +127,29 @@ theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
 # Milliseconds since this Linux started. raise asks how old that is.
 watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched; }
 
+# What a comeback leaves in /keep is gone when that is made anew, as at each start behind which the memory was lost. So it
+# is on the server's own drive as well, and raise status reads both.
+remember() {
+  local file from=/keep/raise to=/var/lib/raise
+  put() { sync "$to/$file.new" && mv "$to/$file.new" "$to/$file"; }
+  copy() {
+    file=wakes.jsonl
+    [ -f "$from/$file" ] || return 0
+    { [ ! -f "$to/$file" ] || cat "$to/$file"; cat "$from/$file"; } | awk '!there[$0]++' > "$to/$file.new" || return 1
+    if cmp -s "$to/$file.new" "$to/$file"; then rm "$to/$file.new"; else put || return 1; fi
+    file=went.json
+    if [ -f "$from/$file" ] && ! cmp -s "$from/$file" "$to/$file"; then cp "$from/$file" "$to/$file.new" && put; fi
+  }
+  copy || { echo "note: what is known of crashes could not be copied to $to"; return 1; }
+}
+
 watch() {
   local said rc=0
-  said=$("$lib/raise" loaded) || rc=$?
-  # Not later: what comes now can take minutes, and raise says that itself.
+  # First: with this look somebody looks again, and what comes later can take minutes.
   watched
+  # ignored: it says so itself, and the look goes on.
+  remember || true
+  said=$("$lib/raise" loaded) || rc=$?
   if ! comeback && ! theirs && due "$rc" "$said"; then
     # ignored: the next line asks again, and has its reasons too.
     bash "$lib/arm.sh" now || true
@@ -146,10 +166,10 @@ watch() {
 }
 
 case ${1:-} in
-  state | watch) "$1" ;;
+  state | watch | remember) "$1" ;;
   now)
-    # ignored: these are the reasons that watch compares its own with.
-    trap '"$lib/raise" loaded > "$tried" || true' EXIT
+    # ignored: these are the reasons that watch compares its own with, and this was a look as well.
+    trap 'watched; "$lib/raise" loaded > "$tried" || true' EXIT
     (now)
     ;;
   *) sed -n '3s/^# //p' "$0" >&2; exit 2 ;;
