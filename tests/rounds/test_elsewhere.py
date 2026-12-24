@@ -449,8 +449,9 @@ def test_the_made_up_round_is_not_shared():
 
 def test_a_server_that_goes_on_talking_after_the_end_breaks_nothing(monkeypatch, tmp_path):
     """Seen in a round: what ran on the other server outlived the program that it was asked through."""
-    talk = "exec sleep 30 & while kill -0 $!; do echo '{\"n\": 1}'; sleep .1; done"
-    monkeypatch.setattr(elsewhere, "reach", lambda server, command: ["bash", "-c", f"({talk}) & wait"])
+    talk = tmp_path / "talk"
+    talk.write_text("exec sleep 30 & while kill -0 $!; do echo '{\"n\": 1}'; sleep .1; done")
+    monkeypatch.setattr(elsewhere, "reach", lambda server, command: ["bash", "-c", f"setsid bash {talk} & wait"])
     fell = []
     monkeypatch.setattr(elsewhere.threading, "excepthook", fell.append)
     one = elsewhere.Listens("7", "any", path=tmp_path / "said.jsonl")
@@ -460,3 +461,66 @@ def test_a_server_that_goes_on_talking_after_the_end_breaks_nothing(monkeypatch,
     size, heard = (tmp_path / "said.jsonl").stat().st_size, len(one.heard)
     assert one.until(lambda said: len(one.heard) > heard + 2, 5)
     assert not fell and (tmp_path / "said.jsonl").stat().st_size == size
+
+
+def test_the_way_to_a_server_ends_with_the_program_that_was_asked(monkeypatch, tmp_path):
+    """Seen in a round: the ssh below it lived on, so the first server's watch ended 10 s before the other one's."""
+    monkeypatch.setattr(elsewhere, "reach", lambda server, command: ["bash", "-c", "(while sleep .1; do echo '{}'; done) & wait"])
+    one = elsewhere.Listens("7", "any", path=tmp_path / "said.jsonl")
+    assert one.until(lambda said: True, 5)
+    began = time.monotonic()
+    one.close()
+    assert time.monotonic() - began < 3 and not one.thread.is_alive()
+
+
+def test_both_servers_are_judged_until_the_first_of_the_two_watches_ends():
+    files = good()
+    files["to"] += [dict(files["to"][-1], ns=files["to"][-1]["ns"] + n * S // 2, up=files["to"][-1]["up"] + n / 2) for n in range(1, 21)]
+    faults, _ = elsewhere.judge(files)
+    assert not faults
+    files["to"][-1]["monitors"] = [dict(pid=99, began=99.0, used=1)]
+    assert {name for name, _ in elsewhere.judge(files)[0]} >= {"started_on_target"}
+
+
+def mutes(tmp_path, nft):
+    """What `mute` says, with an `nft` and a `journalctl` that are made up here."""
+    for name, does in dict(nft=nft, journalctl=f'echo "{elsewhere.RUNS} id=another"; sleep 0.3; echo "{elsewhere.RUNS} id={M}"; exec sleep 60').items():
+        (tmp_path / name).write_text(f"#!/bin/bash\n{does}\n")
+        (tmp_path / name).chmod(0o755)
+    done = subprocess.run([sys.executable, elsewhere.__file__, "part", "mute", M], capture_output=True, text=True, timeout=30,
+                          env=dict(PATH=f"{tmp_path}:/usr/bin:/bin"), check=True)
+    return [json.loads(one) for one in done.stdout.splitlines()]
+
+
+@pytest.mark.parametrize("plain", [True, False])
+def test_a_server_of_virtax_alone_is_told_to_start_again(plain, monkeypatch):
+    """Seen in a round: Linux by itself stands still after a panic, so nothing came back that could be looked at."""
+    ordered = []
+    monkeypatch.setattr(elsewhere.subprocess, "run", lambda words, **_: ordered.append(words) or subprocess.CompletedProcess(words, 0, "asked_ns=1\n"))
+    one = elsewhere.Round.__new__(elsewhere.Round)
+    one.target, one.plain = "62", plain
+    assert one.crash() == {"asked_ns": "1"}
+    assert ordered[0][2:] == ["crash", "62", *(["--restart", "10"] if plain else [])]
+
+
+def test_for_how_long_there_were_two_is_said_also_when_the_machine_never_ended():
+    files = good()
+    files["to"] = [dict(one, monitors=[dict(pid=70, began=12.0, used=one["up"])]) for one in files["to"]]
+    files["said"]["journal"] = [one for one in files["said"]["journal"]
+                                if not any(sentence in one for sentence in (*elsewhere.ENDED, elsewhere.MONITOR_ENDED))]
+    faults, notes = elsewhere.judge(files)
+    assert {name for name, _ in faults} == {"two_run", "no_reason_told"}
+    seconds = (files["to"][-1]["ns"] - files["back"]["answered"]) / S
+    assert any(f"there were two for at least {seconds:.1f} s" in note for note in notes)
+
+
+def test_the_calls_are_dropped_before_the_move_is_asked_for(tmp_path):
+    rules = tmp_path / "rules"
+    said = mutes(tmp_path, f'case $1 in -f) cat > {rules};; list) echo "  counter packets 7 bytes 900 drop";; esac')
+    assert said == [dict(listens=True, dropped=True), dict(runs=True, packets=7)]
+    # A bare receipt must get through: without those the control nodes soon tell this server nothing more, not of the move either.
+    assert f"tcp dport {elsewhere.NODES} ip length > {elsewhere.RECEIPT} counter drop" in rules.read_text()
+
+
+def test_calls_that_were_not_dropped_are_said(tmp_path):
+    assert mutes(tmp_path, "cat > /dev/null; exit 1")[0] == dict(listens=True, dropped=False)
