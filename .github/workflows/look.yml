@@ -1,0 +1,53 @@
+name: look
+
+# Only on this branch: ten computers run ./try from nothing, all at once, each with a recording of the server from outside.
+on:
+  push:
+    branches: ['look/ten']
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        number: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tcpdump
+          sed -n '/^model name/ {p;q}' /proc/cpuinfo
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+          echo "LOOK=$RUNNER_TEMP/look" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/look"
+      - run: |
+          sudo tcpdump -i any -nn -tt -l 'net 198.18.0.0/16 and not port 22' > "$LOOK/outside.txt" 2> "$LOOK/outside.err" &
+          python3 -B tests/rounds/look.py "$AYW_STATE/aywt88-1" 198.18.88.11 "$LOOK" > "$LOOK/look.err" 2>&1 &
+          python3 -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW), time.time())' > "$LOOK/clock.txt"
+          code=0
+          ./try --yes > "$LOOK/screen.txt" 2>&1 || code=$?
+          cat "$LOOK/screen.txt"
+          exit "$code"
+      - if: always()
+        run: |
+          cp "$AYW_STATE"/aywt88-1/console.txt "$LOOK/console.txt" || true
+          cp "$AYW_STATE"/aywt88-1/qemu.txt "$LOOK/qemu.txt" || true
+          ls -la "$HOME"/.cache/as-you-were > "$LOOK/cache.txt" 2>&1 || true
+          sudo dmesg > "$LOOK/runner.txt" 2>&1 || true
+          sudo sh -c 'cd /sys/kernel/debug/kvm && grep . * 2> /dev/null' >> "$LOOK/runner.txt" || true
+          nstat -az >> "$LOOK/runner.txt" 2>&1 || true
+          lscpu >> "$LOOK/runner.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ten-${{ matrix.number }}
+          path: |
+            ${{ env.AYW_STATE }}/try-*
+            ${{ env.LOOK }}
+          retention-days: 30

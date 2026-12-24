@@ -74,6 +74,8 @@ run() {
   server up "$n" --fresh --virtax release
   why=
   address=$(server show "$n" | sed -n 's/^address=//p')
+  # Only on this branch: Linux may be asked over the serial line what its processors do.
+  server ssh "$n" 'sysctl -qw kernel.sysrq=1'
 
   next 'virtax starts a machine on it. Its program counts, and answers whoever asks over TCP'
   # Without the limit a machine that never comes up would hold the round for ever.
@@ -124,6 +126,13 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
   why=
   say 'a new connection is answered'
+  # Only on this branch, to see why the old connection is not reset on some computers: what goes over every card in the server.
+  server ssh "$n" "uptime; ip -br addr; ip netns; ip route; nft list ruleset; nstat -az | grep -E 'OutRsts|Drop|EstabResets'" > "$LOOK/server-1.txt" 2>&1 || true
+  for space in host $(server ssh "$n" 'ip netns list' | cut -d' ' -f1); do
+    enter="ip netns exec $space"
+    [ "$space" != host ] || enter=
+    server ssh "$n" "timeout 390 $enter tcpdump -i any -nn -tt -l 'tcp port 8080 or tcp port $port'" > "$LOOK/inside-$space.txt" 2> "$LOOK/inside-$space.err" &
+  done
   # Mostly the old one is reset by now. Where it is not, this waits for as long as its silence has to be (plain.py, SILENCE).
   for _ in $(seq 125); do
     kill -0 "$caller" 2> /dev/null || break
@@ -132,6 +141,7 @@ run() {
   kill "$caller" 2> /dev/null || true
   wait "$caller"
   say 'the old connection has ended'
+  server ssh "$n" "uptime; nstat -az | grep -E 'OutRsts|Drop|EstabResets'" > "$LOOK/server-2.txt" 2>&1 || true
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
 

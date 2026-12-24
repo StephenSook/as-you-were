@@ -301,6 +301,7 @@ start() { # start <disk>
   "$qemu" -name "$name" -machine q35,accel=kvm -cpu "$cpu" -smp "$cpus" -m "$mem" -nodefaults -display none \
     -daemonize -pidfile "$dir/qemu.pid" -D "$dir/qemu.txt" -qmp "unix:$dir/qmp,server=on,wait=off" \
     -chardev "socket,id=console,path=$dir/console,server=on,wait=off,logfile=$dir/console.txt,logappend=on" -serial chardev:console \
+    -chardev "socket,id=look,path=$dir/look,server=on,wait=off" -mon chardev=look,mode=readline \
     -drive "file=$1,if=virtio,discard=unmap" -drive "file=$dir/settings.img,if=virtio,format=raw,readonly=on" \
     -netdev "tap,id=outside,ifname=$name,script=no,downscript=no" -device "virtio-net-pci,netdev=outside,mac=$(mac 0)" \
     -netdev user,id=internet -device "virtio-net-pci,netdev=internet,mac=$(mac 1)" $more_qemu 6>&- 9>&-
