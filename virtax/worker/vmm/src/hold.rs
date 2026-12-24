@@ -396,6 +396,10 @@ pub const CALLS: [&str; 2] = ["/virtax.init.Init/Begin", "/virtax.init.Init/Stop
 /// run that stands still for a save.
 pub const STANDS_STILL: &str = "the machine stands still for a save: only its owner lets it go on, with its owner number (Gate.GoOn)";
 
+/// What an order is told that would set a machine going whose gate is
+/// refused.
+pub const GATE_REFUSED: &str = "the machine's gate is refused: the machine stays as it stood";
+
 /// Why a strict machine does not take a call, a console or a file.
 pub fn not_for_a_strict_machine(what: &str) -> String {
     format!(

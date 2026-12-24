@@ -259,6 +259,9 @@ impl proto::gate_server::Gate for Orders {
                 return Err(not_strict());
             };
             if let Err(unopened) = gate.word_of(owner) {
+                // A word under a higher number refuses the gate: the machine is paused then, as it is
+                // when that word comes with any other order.
+                stand_still(shared, &gate);
                 return Err(Status::failed_precondition(unopened.to_string()));
             }
             {
@@ -266,6 +269,9 @@ impl proto::gate_server::Gate for Orders {
                 let Holding::Busy(held) = &mut *holding else {
                     return Err(super::unoccupied());
                 };
+                // Asked again under the lock of the machine's phase: a refusal that came since the look
+                // at the owner number must not be followed by a machine that runs.
+                super::gate_not_refused(shared)?;
                 // An instant ends by its own number, once. A word for an earlier instant that arrives
                 // late must not end the one for which the machine stands now.
                 match shared.still.load(std::sync::atomic::Ordering::Acquire) {

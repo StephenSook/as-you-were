@@ -524,6 +524,19 @@ fn cannot_start(why: String) -> Status {
     )
 }
 
+/// Refuses every order that would set a machine going whose gate is refused:
+/// its start, its restore, its resume and the end of an instant. A newer
+/// owner has the machine, or somebody saw that this one must not run; the
+/// machine stays as it stood, whoever asks. Asked under the lock that guards
+/// the machine's phase, so that a refusal cannot fall between the question
+/// and the start.
+fn gate_not_refused(shared: &Shared) -> Result<(), Status> {
+    match lock(&shared.gate).as_ref() {
+        Some(gate) if gate.refused() => Err(Status::failed_precondition(crate::hold::GATE_REFUSED)),
+        _ => Ok(()),
+    }
+}
+
 fn cannot_save(why: String) -> Status {
     failure(
         Code::Unavailable,
@@ -1459,6 +1472,7 @@ impl vmm_server::Vmm for Orders {
             if held.phase != Phase::Stopped {
                 return Err(wrong_phase(held.phase));
             }
+            gate_not_refused(shared)?;
             let state = held.fittings.state.take();
             if let Err(error) = shared.boot(held, state.as_ref(), paused) {
                 held.forget_kept();
@@ -1567,6 +1581,7 @@ impl vmm_server::Vmm for Orders {
             if held.phase != Phase::Stopped || held.prepared.is_none() {
                 return Err(wrong_phase(held.phase));
             }
+            gate_not_refused(shared)?;
             let restored = shared.restore(held, &request.state, paused);
             if let Err(status) = restored {
                 shared.publish(&holding);
@@ -1702,14 +1717,7 @@ impl vmm_server::Vmm for Orders {
             if shared.still.load(std::sync::atomic::Ordering::Acquire) != 0 {
                 return Err(Status::failed_precondition(crate::hold::STANDS_STILL));
             }
-            if lock(&shared.gate)
-                .as_ref()
-                .is_some_and(|gate| gate.refused())
-            {
-                return Err(Status::failed_precondition(
-                    "the machine's gate is refused: the machine stays as it stood",
-                ));
-            }
+            gate_not_refused(shared)?;
             if let Err(lost) = vm.resume() {
                 let refused = vm.refused();
                 shared.publish(&holding);

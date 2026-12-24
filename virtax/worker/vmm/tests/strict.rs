@@ -255,6 +255,31 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
 }
 
 #[tokio::test]
+async fn a_machine_whose_gate_is_refused_is_not_set_going_by_any_order() {
+    let (_directory, _running, mut vmm, mut gate) = with_a_machine(Some("3")).await;
+    // A word under a higher owner number: a newer owner has the machine.
+    refusal(gate.still(StillRequest { owner: 4 }).await);
+
+    // The machine was never started here. Its start would set it going.
+    let start = refusal(vmm.start(StartRequest::default()).await);
+    assert_eq!(start.code(), Code::FailedPrecondition, "{start:?}");
+    assert!(
+        start.message().contains("gate is refused"),
+        "the start is refused for the gate, before anything of the machine is made: {start:?}"
+    );
+    let paused = refusal(vmm.start(StartRequest { paused: Some(true) }).await);
+    assert!(paused.message().contains("gate is refused"), "{paused:?}");
+}
+
+#[tokio::test]
+async fn a_machine_that_is_not_strict_starts_as_before() {
+    let (_directory, _running, mut vmm, _gate) = with_a_machine(None).await;
+    // The control: without a gate the start goes as far as the kernel that is not there.
+    let start = refusal(vmm.start(StartRequest::default()).await);
+    assert!(!start.message().contains("gate"), "{start:?}");
+}
+
+#[tokio::test]
 async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
     let (_directory, _running, _vmm, mut gate) = with_a_machine(None).await;
     for answer in [
