@@ -129,6 +129,306 @@
     "value": 87,
     "worst": 87
   },
+  "cluster-plain-old-last-panic-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:87",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "cluster-plain-old-leader-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:88",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "seconds",
+    "value": 8.2,
+    "worst": 9.3
+  },
+  "cluster-plain-old-machine-age-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:89",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "seconds",
+    "value": 141.9,
+    "worst": 144.3
+  },
+  "cluster-plain-old-marker-kept": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:83",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
+  },
+  "cluster-plain-old-met-guest-line": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:85",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "machines",
+    "value": 7,
+    "worst": null
+  },
+  "cluster-plain-old-met-request": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:84",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "machines",
+    "value": 17,
+    "worst": null
+  },
+  "cluster-plain-old-runs": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:81",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "cluster-plain-old-server-up-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 9,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:90",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "seconds",
+    "value": 160.9,
+    "worst": 162.1
+  },
+  "cluster-plain-old-started-again-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:86",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "seconds",
+    "value": 14.3,
+    "worst": 14.8
+  },
+  "cluster-plain-old-went-on": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-old",
+    "source_line": "results/cluster-plain-old/summary.txt:82",
+    "source_sha256": "59f18c683b7eb0b428098d869034c057be8505e09c63d9ada627b4fc97764a81",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "cluster-plain-young-last-panic-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:87",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "cluster-plain-young-leader-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:88",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "seconds",
+    "value": 8.1,
+    "worst": 9.3
+  },
+  "cluster-plain-young-machine-age-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:89",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "seconds",
+    "value": 21.5,
+    "worst": 24.2
+  },
+  "cluster-plain-young-marker-kept": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:83",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "machines",
+    "value": 0,
+    "worst": null
+  },
+  "cluster-plain-young-met-guest-line": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:85",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "machines",
+    "value": 7,
+    "worst": null
+  },
+  "cluster-plain-young-met-request": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:84",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "machines",
+    "value": 17,
+    "worst": null
+  },
+  "cluster-plain-young-runs": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:81",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "cluster-plain-young-server-up-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 9,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:90",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "seconds",
+    "value": 160.9,
+    "worst": 162.0
+  },
+  "cluster-plain-young-started-again-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:86",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "seconds",
+    "value": 14.8,
+    "worst": 16.1
+  },
+  "cluster-plain-young-went-on": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young",
+    "source_line": "results/cluster-plain-young/summary.txt:82",
+    "source_sha256": "4584c212552faac19c3f970d197ec8a0b5c134fa7ea0d21e1a191757884ed0e9",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "cluster-plain-young-written-last-panic-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:87",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "cluster-plain-young-written-leader-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:88",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "seconds",
+    "value": 8.2,
+    "worst": 9.9
+  },
+  "cluster-plain-young-written-machine-age-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:89",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "seconds",
+    "value": 21.4,
+    "worst": 24.0
+  },
+  "cluster-plain-young-written-marker-kept": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:83",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "machines",
+    "value": 24,
+    "worst": null
+  },
+  "cluster-plain-young-written-met-guest-line": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:85",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "machines",
+    "value": 8,
+    "worst": null
+  },
+  "cluster-plain-young-written-met-request": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:84",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "machines",
+    "value": 16,
+    "worst": null
+  },
+  "cluster-plain-young-written-runs": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 3,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:81",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "runs",
+    "value": 3,
+    "worst": null
+  },
+  "cluster-plain-young-written-server-up-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 9,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:90",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "seconds",
+    "value": 160.9,
+    "worst": 162.0
+  },
+  "cluster-plain-young-written-started-again-s": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:86",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "seconds",
+    "value": 14.9,
+    "worst": 16.5
+  },
+  "cluster-plain-young-written-went-on": {
+    "commit": "0c54e1720db3695e8a1c3288b2b248a54c2cf43b",
+    "n": 24,
+    "run": "cluster-plain-young-written",
+    "source_line": "results/cluster-plain-young-written/summary.txt:82",
+    "source_sha256": "1947e44f93de8fc7f45bf757d66078237ebd6800c23af8a8a4f4623dc2fc4d62",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
   "control-plain": {
     "cases": {
       "live": {
