@@ -1237,6 +1237,46 @@
     "value": 537,
     "worst": 537
   },
+  "power-cuts-blocks-confirmed": {
+    "commit": "9527884d4f0429f0981932650b341990cb52d675",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt",
+    "source_line": "results/disk-power/count.txt:5",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "confirmed blocks",
+    "value": 58182,
+    "worst": null
+  },
+  "power-cuts-blocks-lost": {
+    "commit": "9527884d4f0429f0981932650b341990cb52d675",
+    "n": 60,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt",
+    "source_line": "results/disk-power/count.txt:4",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "confirmed blocks lost",
+    "value": 0,
+    "worst": 0
+  },
+  "power-cuts-not-kept-that-lost": {
+    "commit": "9527884d4f0429f0981932650b341990cb52d675",
+    "n": 11,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders.txt",
+    "source_line": "results/disk-power/count.txt:6",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "cuts that lost confirmed blocks",
+    "value": 11,
+    "worst": null
+  },
+  "power-cuts-unchanged-that-lost": {
+    "commit": "34a012b4f189629e1b08e8d0f232e2cc74b2e916",
+    "n": 2,
+    "run": "bash tests/rounds/disk.sh with the orders of results/disk-power/orders-unchanged.txt",
+    "source_line": "results/disk-power/count.txt:7",
+    "source_sha256": "53f65d59386366af46bd5cb4dd9d2880859cf03ae5229557c95407e71fb052f5",
+    "unit": "cuts that lost confirmed blocks",
+    "value": 2,
+    "worst": null
+  },
   "silence-1-resets": {
     "commit": "867e7b2e2006d673c055b358be13839fec52d261",
     "n": 13,

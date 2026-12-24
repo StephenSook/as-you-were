@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the judge of the disk rounds takes for shown, and what it does not."""
 from pathlib import Path
+import re
 import subprocess
+import sys
 
 import pytest
 
@@ -181,7 +183,9 @@ def test_a_run_of_nothing_shows_nothing(tmp_path):
     assert not a_run(tmp_path)
 
 
-RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/verdicts'))
+RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/**/verdicts'))
+# The script stopped there at a round that did not come to its cut: results/disk-power/README.md.
+STOPPED = ('not-kept-1-to-3', 'unchanged-1-to-2')
 
 
 def test_there_are_recorded_runs():
@@ -192,7 +196,33 @@ def test_there_are_recorded_runs():
 def test_a_recorded_run_is_judged_as_it_was(folder):
     lines, holds = disk_judge.run(folder)
     assert lines == (folder / 'verdicts').read_text().splitlines()
-    assert holds
+    assert holds == (folder.name not in STOPPED)
+
+
+def test_the_power_cuts_are_counted_from_what_the_servers_wrote():
+    folder = HERE.parents[1] / 'results' / 'disk-power'
+    done = subprocess.run([sys.executable, '-I', str(folder / 'count.py')], capture_output=True, text=True, check=True)
+    assert done.stdout.splitlines() == (folder / 'count.txt').read_text().splitlines()
+    ordered = [line.split() for name in ('orders.txt', 'orders-unchanged.txt')
+               for line in (folder / name).read_text().splitlines()
+               if re.match(r'(row-\d|not-kept|unchanged) +\d+ +cut-', line)]
+    played = [[row, number, path.name.split('-', 1)[1]] for row, folders in (
+        ('row-1', ['row-1']), ('row-2', ['row-2']), ('not-kept', ['not-kept-1-to-3', 'not-kept-4-to-12']),
+        ('unchanged', ['unchanged-1-to-2', 'unchanged-3']))
+        for number, path in enumerate((path for each in folders for path in sorted(
+            (path for path in (folder / each).iterdir() if path.is_dir()),
+            key=lambda path: int(path.name.split('-')[0]))), 1)]
+    assert [[row, int(number), order] for row, number, order in ordered] == played
+
+
+def test_the_judge_says_of_the_power_cuts_what_it_said_before_it_was_repaired():
+    folder = HERE.parents[1] / 'results' / 'disk-power'
+    then, now = ([f'{path.parent.name} {line}' for path in sorted(folder.glob('*/verdicts-as-played'))
+                  for line in path.with_name(name).read_text().splitlines() if re.match(r'\d+ cut-', line)]
+                 for name in ('verdicts-as-played', 'verdicts'))
+    assert len(then) == len(now) == 72
+    assert [(one[:23], other[-12:]) for one, other in zip(then, now) if one != other] == [
+        ('row-1 29 cut-20-500: bl', 'nothing lost')]
 
 
 @pytest.mark.parametrize('patch', sorted((HERE / 'disk-broken').glob('*.patch')), ids=lambda path: path.stem)
