@@ -128,20 +128,33 @@ theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
 watched() { awk '{ printf "%d\n", $1 * 1000 }' /proc/uptime > /run/raise/watched; }
 
 # What a comeback leaves in /keep is gone when that is made anew, as at each start behind which the memory was lost. So it
-# is on the server's own drive as well, and raise status reads both.
-remember() {
-  local file from=/keep/raise to=/var/lib/raise
-  put() { sync "$to/$file.new" && mv "$to/$file.new" "$to/$file"; }
+# is on the server's own drive as well, and raise status reads both. Nothing there is replaced before all that goes into the
+# new file was read and written. SEEN is the root of another server's files, for the test.
+remember() (
+  from=${SEEN:-}/keep/raise to=${SEEN:-}/var/lib/raise
+  # Only root gets into /keep, so only root reads the copies.
+  umask 077
+  put() { sync "$to/$1.new" && mv "$to/$1.new" "$to/$1" && sync "$to"; }
   copy() {
-    file=wakes.jsonl
-    [ -f "$from/$file" ] || return 0
-    { [ ! -f "$to/$file" ] || cat "$to/$file"; cat "$from/$file"; } | awk '!there[$0]++' > "$to/$file.new" || return 1
-    if cmp -s "$to/$file.new" "$to/$file"; then rm "$to/$file.new"; else put || return 1; fi
-    file=went.json
-    if [ -f "$from/$file" ] && ! cmp -s "$from/$file" "$to/$file"; then cp "$from/$file" "$to/$file.new" && put; fi
+    local names files
+    # The timer and the start of the second Linux may both do this. One that hangs keeps the other from it, not from its end.
+    exec 8> "${SEEN:-}/run/raise/remember.lock" && flock -w 20 8 || return 1
+    if [ -f "$from/wakes.jsonl" ]; then
+      # By its name in the folder: a file that cannot be read is there, and one that is not there is no history.
+      names=$(ls -A "$to") || return 1
+      files=("$from/wakes.jsonl")
+      ! grep -qxF wakes.jsonl <<< "$names" || files=("$to/wakes.jsonl" "${files[@]}")
+      cat "${files[@]}" | awk '!there[$0]++' > "$to/wakes.jsonl.new" || return 1
+      if cmp -s "$to/wakes.jsonl.new" "$to/wakes.jsonl"; then rm "$to/wakes.jsonl.new"; else put wakes.jsonl || return 1; fi
+    fi
+    if [ -f "$from/went.json" ] && ! cmp -s "$from/went.json" "$to/went.json"; then
+      cp "$from/went.json" "$to/went.json.new" && put went.json || return 1
+    fi
+    # Those of an earlier time could be read by everybody.
+    for file in wakes.jsonl went.json; do [ ! -f "$to/$file" ] || chmod 0600 "$to/$file" || return 1; done
   }
   copy || { echo "note: what is known of crashes could not be copied to $to"; return 1; }
-}
+)
 
 watch() {
   local said rc=0

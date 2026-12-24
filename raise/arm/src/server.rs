@@ -1,8 +1,10 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs::{self, File, TryLockError};
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::{Command, ExitStatus};
 use std::thread;
@@ -29,6 +31,11 @@ const NETWORK: &str = "/usr/lib/raise/raise-net";
 const KNOWN: &str = "/keep/raise/net.json";
 /// Brings back this server's own system in the second Linux, and says whether it can.
 const NEXT: &str = "/usr/lib/raise/raise-next";
+/// virtax's program that runs one machine, as the kernel names its process, and where it does.
+const MONITOR: &str = "virtax-vmm";
+const PROCESSES: &str = "/proc";
+/// Stands before the number of a process in the place of a machine's name, which never has a space.
+pub const PROCESS: &str = "process ";
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
@@ -132,9 +139,39 @@ fn ask(what: &str) -> Result<String, String> {
 }
 
 /// The machines that run here and that a crash would end, each with the reason, though this server itself is protected.
+/// One whose monitor cannot be asked goes by the number of its process.
 pub fn unprotected() -> Result<BTreeMap<String, String>, String> {
     let told = ask("unprotected")?;
-    Ok(told.lines().filter_map(|line| line.split_once('\t')).map(|(name, why)| (name.into(), why.into())).collect())
+    let mut unheard = unheard(Path::new(PROCESSES))?;
+    if !unheard.is_empty() {
+        // One that starts or ends has no socket for a moment.
+        thread::sleep(Duration::from_secs(1));
+        let still = self::unheard(Path::new(PROCESSES))?;
+        unheard.retain(|process| still.contains(process));
+    }
+    let told = told.lines().filter_map(|line| line.split_once('\t')).map(|(name, why)| (name.into(), why.into()));
+    let why = "its monitor has no socket any more at which it could be asked whether a crash ends it";
+    Ok(told.chain(unheard.iter().map(|process| (format!("{PROCESS}{process}"), why.into()))).collect())
+}
+
+/// The processes of monitors that take orders at a socket whose file is gone. raise-next asks those that have one.
+fn unheard(processes: &Path) -> Result<Vec<u32>, String> {
+    let mut unheard = Vec::new();
+    for entry in fs::read_dir(processes).map_err(|error| format!("{}: {error}", processes.display()))? {
+        let entry = entry.map_err(|error| format!("{}: {error}", processes.display()))?;
+        let Some(process) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
+        // One that has ended meanwhile does not read.
+        let Ok(name) = fs::read_to_string(entry.path().join("comm")) else { continue };
+        if name.trim_end() != MONITOR {
+            continue;
+        }
+        let Ok(words) = fs::read(entry.path().join("cmdline")) else { continue };
+        let mut words = words.split(|byte| *byte == 0).skip_while(|word| *word != b"--orders").skip(1);
+        if words.next().is_some_and(|socket| !Path::new(OsStr::from_bytes(socket)).exists()) {
+            unheard.push(process);
+        }
+    }
+    Ok(unheard)
 }
 
 /// How many bytes the kept region has left, and how many its machines may still take of it.
@@ -457,6 +494,27 @@ mod tests {
         assert!(kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep ext4 rw,sync,dax=always 0 0\n"));
         assert!(!kept("/dev/vda1 / ext4 rw 0 0\n/dev/pmem0 /keep2 ext4 rw 0 0\n/dev/vda2 /keep ext4 rw 0 0\n"));
         assert!(!kept(""));
+    }
+
+    #[test]
+    fn a_monitor_without_its_socket_is_found() -> io::Result<()> {
+        let folder = std::env::temp_dir().join(format!("raise-unheard-{}", std::process::id()));
+        let process = |number: &str, name: &str, socket: &str| {
+            let process = folder.join(number);
+            fs::create_dir_all(&process)?;
+            fs::write(process.join("comm"), format!("{name}\n"))?;
+            let socket = folder.join(socket);
+            fs::write(process.join("cmdline"), format!("/usr/local/bin/{name}\0--orders\0{}\0", socket.display()))
+        };
+        process("12", MONITOR, "there.sock")?;
+        process("13", MONITOR, "gone.sock")?;
+        process("14", "virtax-worker", "gone.sock")?;
+        process("self", MONITOR, "gone.sock")?;
+        fs::create_dir(folder.join("15"))?;
+        fs::write(folder.join("there.sock"), [])?;
+        assert_eq!(unheard(&folder), Ok(vec![13]));
+        assert!(unheard(&folder.join("16")).is_err());
+        fs::remove_dir_all(&folder)
     }
 
     #[test]
