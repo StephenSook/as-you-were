@@ -33,8 +33,10 @@ changed() { # changed: the added and removed lines of a diff, each with the file
 }
 
 # A test of ours that was repaired must run repaired on both sides, or ours looks better than it is.
-while read -r repair; do
+while read -r repair only _; do
   case $repair in '' | '#'*) continue ;; esac
+  # A repair that a later release of virtax has itself names the import that lacked it.
+  [ -z "${only:-}" ] || [ "$only" = "${import:0:9}" ] || continue
   git merge-base --is-ancestor "$repair" "$ours" 2> /dev/null || continue
   files=$(git diff --name-only "$repair~1" "$repair")
   if grep -qvE '^virtax/(.*/)?(tests/.+|tests\.rs|[^/]*_tests\.rs)$' <<< "$files"; then

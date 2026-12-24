@@ -1238,6 +1238,14 @@ trees_group() {
   want 0 "same repair in both: ${repair:0:7}" 'trees: a repair of a test that ours has' trees repaired
   want 0 - 'trees: and unchanged has it too' has repaired new unchanged/virtax/tests/bench.rs
 
+  # A repair that the next release has itself is put on the release that lacked it, and on that one alone.
+  sed -i "s/^$repair\$/$repair ${import:0:9}/" "$repo/tests/ci/chance-repairs.txt"
+  mkdir "$work/lacked-tmp" "$work/has-tmp"
+  want 0 "same repair in both: ${repair:0:7}" 'trees: a repair named with the release that lacked it' trees lacked
+  sed -i "s/^$repair .*/$repair 012345678/" "$repo/tests/ci/chance-repairs.txt"
+  want 0 - 'trees: and it is not put on another release' \
+    bash -c 'cd "$1" && AYW_TREES_ONLY=1 RUNNER_TEMP="$2" bash tests/ci/chance.sh 0 && grep -qx old "$2/unchanged/virtax/tests/bench.rs"' - "$repo" "$work/has-tmp"
+
   mk without
   git -C "$repo" checkout -qb side
   printf 'new\n' > "$repo/virtax/tests/bench.rs"
@@ -1822,7 +1830,7 @@ case $group in
     chance_group
     ;;
   trees)
-    planned=13
+    planned=15
     trees_group
     ;;
   keys)
