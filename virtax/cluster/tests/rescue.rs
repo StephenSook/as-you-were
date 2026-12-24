@@ -2,7 +2,7 @@
 #![allow(deprecated, reason = "compare and reload whole snapshots")]
 use virtax_cluster::apply::{Outcome, Refusal, apply_to};
 use virtax_cluster::proto::{self as p, change::Change, reported::Reported};
-use virtax_cluster::state::{Machines, Members, State, Volumes};
+use virtax_cluster::state::{Machines, Members, Points, State, Volumes};
 use virtax_cluster::{Whose, whose};
 use virtax_machine::proto::{self as m, Phase};
 
@@ -1797,16 +1797,13 @@ fn a_disk_gets_places_from_the_ask_that_a_worker_makes() {
 fn a_hibernation_is_called_off_by_the_owner_and_by_no_other() {
     let mut s = running(true);
     done(&mut s, wish(Phase::Hibernated));
-    let Some(Ok(())) = s.update::<Machines, _>(&"vm".into(), |m| m.from = Some("point".into()))
-    else {
-        panic!("missing machine")
-    };
+    done(&mut s, point("home", 11, 4, "vm.sleep"));
     let stays = |doing: p::Doing| {
         Reported::Stayed(p::reported::Stayed {
             machine: "vm".into(),
             why: "its gate is closed".into(),
             doing: doing as i32,
-            point: "point".into(),
+            point: "vm.sleep".into(),
             ..Default::default()
         })
     };
@@ -1814,11 +1811,62 @@ fn a_hibernation_is_called_off_by_the_owner_and_by_no_other() {
     refused_for(&mut s, report("peer", 22, 2, hibernation()), NOT_THE_OWNER);
     refused_for(
         &mut s,
-        report("home", 11, 4, stays(p::Doing::Move)),
+        report("home", 11, 5, stays(p::Doing::Move)),
         NOT_THE_OWNER,
     );
-    done(&mut s, report("home", 11, 4, hibernation()));
-    assert_eq!(placed(&s).wanted(), Phase::Running);
+    done(&mut s, report("home", 11, 5, hibernation()));
+    let m = placed(&s);
+    assert_eq!((m.wanted(), &m.from), (Phase::Running, &None));
+    // So a neighbour can take it when its server ends.
+    done(&mut s, found("home", p::Found::Dead));
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+}
+
+/// Its worker has taken the state of the machine for a hibernation.
+fn point(by: &str, boot: u64, sequence: u64, name: &str) -> Change {
+    let taken = p::TakenHere {
+        point: name.into(),
+        // An older worker names the machine in the point alone.
+        machine: name.strip_prefix("vm.").map_or("vm", |_| "").into(),
+        of: Some(p::Taken::default()),
+    };
+    report(by, boot, sequence, Reported::Taken(taken))
+}
+
+#[test]
+fn a_hibernation_point_is_that_of_the_owner_and_of_no_other() {
+    for claimed_only in [true, false] {
+        let mut s = running(true);
+        done(&mut s, wish(Phase::Hibernated));
+        done(&mut s, found("home", p::Found::Dead));
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+        if !claimed_only {
+            done(&mut s, Change::TakeOverMachine(take()));
+            done(&mut s, finish());
+        }
+        for late in ["vm.late", "late"] {
+            refused_for(&mut s, point("home", 11, 9, late), NOT_THE_OWNER);
+        }
+        // One that a person asked for is kept, and the machine does not start from it.
+        let named = m::Point {
+            id: "named".into(),
+            ..Default::default()
+        };
+        let Ok(None) = s.put::<Points>(named) else {
+            panic!("no such point before")
+        };
+        done(&mut s, point("home", 11, 9, "named"));
+        assert_eq!(placed(&s).from, None);
+        if !claimed_only {
+            done(&mut s, point("peer", 22, 2, "vm.own"));
+            done(&mut s, point("home", 11, 10, "vm.later"));
+            assert_eq!(placed(&s).from.as_deref(), Some("vm.own"));
+        }
+    }
+    // Without the wish a point is nothing that the machine starts from.
+    let mut s = rescued();
+    done(&mut s, point("home", 11, 9, "vm.late"));
+    assert_eq!(placed(&s).from, None);
 }
 
 /// The worker of the Linux that claimed can be there before the rescue ends.

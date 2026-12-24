@@ -27,6 +27,7 @@ AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_
 ASK = "rescue:a_disk_gets_places_from_the_ask_that_a_worker_makes"
 CALLED_OFF = "rescue:a_hibernation_is_called_off_by_the_owner_and_by_no_other"
 NAMES = "rescue:a_report_of_a_strict_machine_names_its_server_and_no_other"
+POINT = "rescue:a_hibernation_point_is_that_of_the_owner_and_of_no_other"
 NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
 STILL = "if now != grant.boot && now != r.said {"
@@ -105,6 +106,16 @@ FIRST = [
     ("the ask before the machine runs", " && m.on.is_none() &&", " &&", ASK, "does not have the disk"),
     ("the ask for an ordinary machine", "if m.recovery.is_some() && m.on.is_none()", "if m.on.is_none()", ASK,
      "does not have the disk"),
+    ("the point of a run that ended", "        Some(Reported::Taken(v)) => return check_point(state, v, r),\n", "",
+     POINT,
+     ACCEPTED),
+    ("a machine that only its point names", "Some((machine, _)) if v.machine.is_empty() => machine,", "", POINT,
+     ACCEPTED),
+    ("a point without the wish", "m.wanted() == Phase::Hibernated && m.from.is_none()", "m.from.is_none()", POINT,
+     NOT_THE_OWNER),
+    ("a point beside the one there", "m.wanted() == Phase::Hibernated && m.from.is_none()",
+     "m.wanted() == Phase::Hibernated", POINT, NOT_THE_OWNER),
+    ("a point with a name", "if state.table::<Points>().get(&v.point).is_none() => {", "=> {", POINT, NOT_THE_OWNER),
     ("hibernation called off", "Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation",
      "Some(Reported::Stayed(_))", CALLED_OFF, NOT_THE_OWNER),
     ("move called off",

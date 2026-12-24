@@ -4,7 +4,7 @@ use prost::Message;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Answer, Applied, Change, MachineDisk, Machines, Phase, Refusal, Reported, State,
+    Answer, Applied, Change, MachineDisk, Machines, Phase, Points, Refusal, Reported, State,
     change_machine, disk_layer, machine_at, machine_of, malformed, model, place, proto, switch,
     volume, volumes_with, worker_at,
 };
@@ -572,6 +572,26 @@ fn check_holder(
     Ok(())
 }
 
+/// While a hibernation is asked for, a hidden point becomes the state that the
+/// machine starts from (`Taken` in `super::reported`). So only the owner says it.
+fn check_point(
+    state: &State,
+    v: &proto::TakenHere,
+    report: &proto::Reported,
+) -> Result<(), Refusal> {
+    let of = match v.point.split_once('.') {
+        Some((machine, _)) if v.machine.is_empty() => machine,
+        _ => &v.machine,
+    };
+    let starts = |m: &&proto::Placed| m.wanted() == Phase::Hibernated && m.from.is_none();
+    match machine_of(state, of).filter(starts) {
+        Some(m) if state.table::<Points>().get(&v.point).is_none() => {
+            check_owner(state, m, Some(report))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Refusal> {
     if state.derived().strict_machines == 0 {
         return Ok(());
@@ -598,6 +618,7 @@ pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Ref
             return check_holder(state, v.to.as_ref(), &v.by);
         }
         Some(Reported::Granted(v)) => return check_layer(state, v.to.as_ref(), r, &v.by),
+        Some(Reported::Taken(v)) => return check_point(state, v, r),
         Some(Reported::GivenBack(v)) => return check_layer(state, v.layer.as_ref(), r, &v.node),
         Some(Reported::Whole(v)) => return check_layer(state, Some(v), r, &r.by),
         Some(Reported::Dropped(v)) => {
