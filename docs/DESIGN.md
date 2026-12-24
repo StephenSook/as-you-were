@@ -9,7 +9,7 @@ What has been seen so far:
 - Before them one machine went on without its disk (`results/vx/first`), and after two crashes, without kept files, none could be reached.
 - In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1`
 
-All thirteen crashes are of one kind: a QEMU server with 4 processors on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most two machines of 2 processors and 512 MiB, and with the pool in a file on the same server. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19, and no crash with that is recorded. Nor is one of a real server, with a pool on other servers, or with a machine that sleeps.
+All thirteen crashes are of one kind: a QEMU server with 4 processors on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most two machines of 2 processors and 512 MiB, and with the pool in a file on the same server. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19, and no comeback with that is recorded. Nor is one of a real server, with a pool on other servers, or with a machine that sleeps.
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
@@ -59,7 +59,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **5. It is the same life of the guest.**
 - Code: `virtax/worker/kernel/zig/Keep.zig::makeRegions` finds its memory. `virtax/worker/bin/src/work/raised.rs::take_back` takes it back without a start.
 - Red without it: `virtax/worker/bin/src/work/tests/raised.rs::a_machine_that_came_back_is_taken_back_without_a_start`
-- Also: `results/module/layers.txt`, the bytes of ten machines, and without our parts `results/plain-1`
+- Also: `results/module/layers.txt`, the bytes of ten machines, and without our parts `results/plain-0.1.19-1`
 
 **6. A new connection reaches the same guest.**
 - Code: `raise/net/src/taps.rs::put`
@@ -167,7 +167,7 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 | an access is made once although its monitor was stopped | `results/stops` | 200 of 200, in ten cells of 20 | 1.5%, for one cell 14% <!-- not a result: counted --> |
 | our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- not a result: counted --> |
-| virtax v0.1.18 without our parts loses the machine (control) | `results/plain-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
+| virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 
 The eleven crashes in `results/vx` are no row of eleven: our programs changed between them. And `e-1` to `e-3`, which had the same programs, are not independent: they have one seed, so all three crashed at the same planned moment of the work.
 
