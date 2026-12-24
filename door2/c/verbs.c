@@ -45,18 +45,25 @@ int card_revoke(struct card *c) {
     return rc;
 }
 
-void card_drop(struct card *c) {
-    if (!c) return;
-    if (c->qp) ibv_destroy_qp(c->qp);
+// Keep the mappings and the in-struct staging buffer while either is registered.
+int card_drop(struct card *c) {
+    if (!c) return 0;
+    if (c->qp) {
+        int rc = ibv_destroy_qp(c->qp);
+        if (rc) return rc;
+        c->qp = NULL;
+    }
+    int rc = card_revoke(c);
+    if (rc) return rc;
+    if (c->local && (rc = ibv_dereg_mr(c->local))) return rc;
     if (c->cq) ibv_destroy_cq(c->cq);
     if (c->events) ibv_destroy_comp_channel(c->events);
-    if (c->local) ibv_dereg_mr(c->local);
-    card_revoke(c);
     if (c->pd) ibv_dealloc_pd(c->pd);
     if (c->ctx) ibv_close_device(c->ctx);
     for (int i = 0; i < AREAS; i++)
         if (c->map[i] && c->map[i] != MAP_FAILED) munmap(c->map[i], c->here.size[i]);
     free(c);
+    return 0;
 }
 
 static int select_port(struct card *c, const uint8_t ip[4]) {
@@ -151,8 +158,14 @@ int card_make(struct card **out, const uint8_t ip[4], const int *files,
 system_error:
     rc = errno ? errno : EIO;
 fail:
-    card_drop(c);
-    return rc;
+    {
+        int cleanup = card_drop(c);
+        if (cleanup) {
+            *out = c;
+            return cleanup;
+        }
+        return rc;
+    }
 }
 
 int card_pair(struct card *c, const uint8_t *wire, const size_t *sizes) {

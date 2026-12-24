@@ -21,19 +21,42 @@ unsafe extern "C" {
     fn card_pair(p: *mut c_void, wire: *const u8, sizes: *const usize) -> i32;
     fn card_io(p: *mut c_void, slot: i32, off: usize, data: *mut u8, n: usize, write: i32) -> i32;
     fn card_revoke(p: *mut c_void) -> i32;
-    fn card_drop(p: *mut c_void);
+    fn card_drop(p: *mut c_void) -> i32;
 }
 pub(crate) struct Link {
     p: NonNull<c_void>,
     pub endpoint: [u8; 128],
     failed: bool,
+    state: std::path::PathBuf,
 }
 // The opaque handle owns its PD, queue, mappings and transfer buffer. No shared C state.
 // Calls need exclusive access. The keeper serializes them under its grants lock.
 unsafe impl Send for Link {}
+// No endpoint data in diagnostics. Keep the evidence even if the process exits.
+fn retained(state: &std::path::Path, rc: i32) {
+    use std::{io::Write, os::unix::fs::OpenOptionsExt};
+    eprintln!("card cleanup failed ({rc}), registered memory retained");
+    let record = || -> std::io::Result<()> {
+        let mut log = File::options()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .open(state.join("revoke-failed"))?;
+        writeln!(log, "{rc}")?;
+        log.sync_all()?;
+        File::open(state)?.sync_all()
+    };
+    if record().is_err() {
+        eprintln!("could not record the card cleanup failure");
+    }
+}
+
 impl Drop for Link {
     fn drop(&mut self) {
-        unsafe { card_drop(self.p.as_ptr()) }
+        let rc = unsafe { card_drop(self.p.as_ptr()) };
+        if rc != 0 {
+            retained(&self.state, rc);
+        }
     }
 }
 impl Link {
@@ -57,6 +80,9 @@ impl Link {
             )
         };
         if rc != 0 {
+            if !p.is_null() {
+                retained(&cfg.state, rc);
+            }
             return Err(
                 match [
                     Slot::Memory,
@@ -76,6 +102,7 @@ impl Link {
             p: NonNull::new(p).ok_or(Gone::Reset)?,
             endpoint,
             failed: false,
+            state: cfg.state.clone(),
         })
     }
     pub(crate) fn pair(&mut self, wire: &[u8; 128], sizes: &[usize; 5]) -> Result<(), Gone> {
@@ -87,11 +114,12 @@ impl Link {
         }
     }
     pub(crate) fn revoke(&mut self) -> Result<(), Gone> {
-        if unsafe { card_revoke(self.p.as_ptr()) } == 0 {
-            Ok(())
-        } else {
-            Err(Gone::Uncertain)
+        let rc = unsafe { card_revoke(self.p.as_ptr()) };
+        if rc != 0 {
+            retained(&self.state, rc);
+            return Err(Gone::Transport(rc));
         }
+        Ok(())
     }
     fn io(&mut self, slot: Slot, off: usize, data: &mut [u8], write: bool) -> Result<(), Gone> {
         if self.failed {
