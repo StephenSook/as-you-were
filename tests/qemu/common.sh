@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 # Words that image.sh and server.sh share. Read in by them, not run by itself.
+# Else a command that fails inside $(...) is passed over there, and what comes after it is taken for its result.
+shopt -s inherit_errexit
 
 die() { say "$*"; exit 1; }
 may_kvm() {
@@ -25,7 +27,7 @@ serve() { # serve <folder> <file for its words>: hands the folder out on this co
   folder=$(cd "$1" && pwd)
   : > "$2"
   # Python loads code from the folder it stands in. So it does not stand in this one, and -I takes such places out.
-  (cd / && exec python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$folder") > "$2" 2>&1 9>&- &
+  (cd / && exec python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$folder") > "$2" 2>&1 6>&- 9>&- &
   web=$!
   for _ in $(seq 50); do
     port=$(sed -nE 's/.* port ([0-9]+) .*/\1/p' "$2")

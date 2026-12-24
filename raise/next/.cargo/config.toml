@@ -1,0 +1,10 @@
+# The second Linux has no libraries beside its programs, so everything is linked in. Not musl as in raise/: it speaks to
+# virtax's monitor with virtax's own library, which its makers build for glibc.
+[build]
+target = "x86_64-unknown-linux-gnu"
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[registry]
+global-min-publish-age = "7 days"

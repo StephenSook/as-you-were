@@ -49,6 +49,63 @@ echo 'another one' > "$dir/ours2/virtax-worker"
 change "$(echo "$dir"/cache/virtax-ours-*/releases/*/virtax-server-linux-x86_64.tar.gz)"
 stops 'one byte changed in our own build' 'another hash' image virtax "$dir/ours"
 
+# Our build as it is loaded from a release: here from a folder, with a list that names it. The programs in it are none.
+at=$dir/at/tests/qemu made=$dir/made name=as-you-were-0123456789ab-x86_64.tar.xz
+mkdir -p "$at" "$dir/at/virtax/release" "$made/raise"
+cp "$here"/*.sh "$at/"
+cp "$here/../../virtax/release/install-vx.sh" "$dir/at/virtax/release/"
+echo 'no program either' | tee "$made/virtax-vmm" > "$made/raise/first"
+sum=$(sha256sum < "$made/raise/first" | cut -d' ' -f1)
+printf '{"files": {"virtax-vmm": {"sha256": "%s"}, "raise/first": {"sha256": "%s"}}}' "$sum" "$sum" > "$made/manifest.json"
+tar -C "$made" -cJf "$dir/$name" .
+listed() { # listed <archive>: the list then names this one, with its true hash
+  printf 'virtax none\nfrom file://%s\nfile %s %s %s\n' "$dir" "$(sha256sum < "$dir/$1" | cut -d' ' -f1)" "$(stat -c %s "$dir/$1")" "$1" > "$at/release.txt"
+}
+theirs() { bash "$at/image.sh" "$@"; }
+stops 'no list of a release' 'no release of our build yet' theirs ours
+# Two that are what their hash says, and are not whole all the same: one was cut off, in one a part is missing.
+head -c "$(($(stat -c %s "$dir/$name") - 60))" "$dir/$name" > "$dir/as-you-were-1111-x86_64.tar.xz"
+tar -C "$made" --exclude ./raise -cJf "$dir/as-you-were-2222-x86_64.tar.xz" .
+listed as-you-were-1111-x86_64.tar.xz
+stops 'a build that was cut off' 'could not be unpacked' theirs virtax ours
+stops 'and also the next time' 'could not be unpacked' theirs virtax ours
+listed as-you-were-2222-x86_64.tar.xz
+stops 'a build without one of its parts' 'raise/first is not there' theirs virtax ours
+listed "$name"
+cp "$dir/$name" "$dir/kept"
+change "$dir/$name"
+stops 'one byte changed in the build on its way' 'another hash' theirs ours
+says 'and nothing of it stays' '' find "$dir/cache" -name "$name*"
+rm -- "$dir/$name"
+stops 'a build that is not there' "Couldn't open file" theirs ours
+cp "$dir/kept" "$dir/$name"
+takes 'our build from a release' theirs ours
+got=$(theirs ours)
+says 'with all that is in it' 'no program either' cat "$got/raise/first"
+rm -- "$dir/$name"
+takes 'our build from the cache, put into virtax' theirs virtax ours
+change "$got/raise/first"
+stops 'one byte changed in it afterwards' 'another hash' theirs virtax ours
+
+# A download that goes silent in the middle ends, and says so. Three seconds instead of thirty, or this takes long.
+sed -i 's/--speed-time 30/--speed-time 3/; s/--retry 3/--retry 0/' "$at/image.sh"
+python3 -I - "$dir/port" << 'PY' &
+import os, socket, sys, time
+door = socket.create_server(("127.0.0.1", 0))
+open(sys.argv[1] + ".new", "w").write(str(door.getsockname()[1]))
+os.rename(sys.argv[1] + ".new", sys.argv[1])
+s = door.accept()[0]
+s.recv(4096)
+s.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 100000\r\n\r\nonly this much")
+time.sleep(25)
+PY
+silent=$!
+until [ -f "$dir/port" ]; do sleep 0.1; done
+none=$(printf '0%.0s' {1..64})
+printf 'from http://127.0.0.1:%s\nfile %s 100000 %s\n' "$(cat "$dir/port")" "$none" "${name/0123/3210}" > "$at/release.txt"
+stops 'a download that goes silent' 'stopped coming in' timeout 20 bash "$at/image.sh" ours
+kill "$silent"
+
 copy=$dir/cache/$(basename "$disk")
 cp "$disk" "$copy"
 [ ! -f "$disk.sha256" ] || cp "$disk.sha256" "$copy.sha256"
@@ -113,36 +170,115 @@ again() { (cd "$dir/$1" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS); }
 says 'a round that lost everything ends with 0' 0 ends "$results/plain-1"
 says 'and says what happened' 'CONTROL plain virtax: connection reset, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' | head -1"
-says 'a round without a crash ends with 1' 1 ends "$results/plain-calm"
+says 'a round without a crash that kept everything ends with 0' 0 ends "$results/plain-calm"
+says 'and is no control' 'CALM plain virtax: connection kept, boot id same, value kept' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-calm' | head -1"
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
-# What would let the control pass for a wrong reason: x are the caller's lines, c is the console, m the notes of the round.
-spoil() { # spoil <new name> <what> <change in Python>
-  copy_of plain-1 "$1"
-  python3 -I - "$dir/$1" "$3" << 'PY'
+# What would let a round pass for a wrong reason: x are the caller's lines, c is the console, m the notes of the round. The
+# reason that comes out has to be the one that was put in, and the only one: or a check may be gone, and another one hides that.
+spoil() { # spoil <new name> <what> <beginning of the reason> <change in Python>
+  local of=plain-1 said code=0
+  [[ $1 != calm* ]] || of=plain-calm
+  copy_of "$of" "$1"
+  python3 -I - "$dir/$1" "$4" << 'PY'
 import json, pathlib, sys
 at = pathlib.Path(sys.argv[1])
+def lines(name, change):
+    said = [json.loads(line) for line in (at / name).read_text().splitlines()]
+    change(said)
+    (at / name).write_text("".join(json.dumps(line) + "\n" for line in said))
+def answers(name, **new):
+    lines(name, lambda said: [y["answer"].update(new) for y in said if "answer" in y])
 x = [json.loads(line) for line in (at / "caller.jsonl").read_text().splitlines()]
 c, m = (at / "console-1.txt").read_text("latin-1"), json.loads((at / "meta.json").read_text())
 exec(sys.argv[2])
 (at / "caller.jsonl").write_text("".join(json.dumps(line) + "\n" for line in x))
 (at / "console-1.txt").write_text(c, "latin-1")
+(at / "meta.json").write_text(json.dumps(m))
 PY
   again "$1"
-  says "$2" 2 ends "$dir/$1"
+  said=$(bash "$rounds/plain.sh" check "$dir/$1" 2>&1) || code=$?
+  said=${said%%$'\n'*}
+  if [ "$code" = 2 ] && [[ $said == "INCOMPLETE $1: $3"* && $said != *'; '* ]]; then ok "$2"; else no "$2: $code, $said"; fi
 }
-spoil quiet 'no answers in the last second before the crash' 'x = [y for y in x if not m["crash_ns"] - 1e9 < y["ns"] < m["crash_ns"]]'
-spoil open 'nothing says how the connection ended' 'x = [y for y in x if "end" not in y]'
-spoil slow 'the connection ended, but not with a reset' 'x[-1]["end"] = "TimeoutError: timed out"'
-spoil itself 'a panic that is not the planted one' 'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
-spoil early 'a new connection that the old server still answered' 'n = at / "after.jsonl"; l = [json.loads(y) for y in n.read_text().splitlines()]; l[-2]["ns"] = m["crash_ns"] + 300_000_000; n.write_text("".join(json.dumps(y) + "\n" for y in l[-2:]))'
-spoil twice 'one more panic' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
+spoil quiet 'no answers in the last second before the crash' 'no answer in the last half second' \
+  'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
+spoil open 'nothing says how the connection ended' 'nothing says how the connection ended' 'x = [y for y in x if "end" not in y]'
+spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
+spoil itself 'a panic that is not the planted one' '1 panics on the console, 0 of them by sysrq' \
+  'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
+spoil twice 'one more panic' '2 panics on the console, 1 of them' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
+spoil early 'a new connection that the old server still answered' 'the new connection was answered before' \
+  'lines("after.jsonl", lambda said: [y.update(ns=m["crash_ns"] + 300_000_000) for y in said if "answer" in y])'
+# On the open connection one machine answers, each question once.
+spoil lie 'a wrong answer among right ones' 'a wrong answer on the open connection' 'x[41]["answer"]["proof"] = "0" * 64'
+spoil other 'an answer of another machine among them' 'not one machine' 'x[41]["answer"]["boot"] = m["server_boot_after"]'
+spoil jumped 'a question that was not asked in its turn' 'questions and answers on the open connection' 'x[40]["asked"]["q"] = 7'
+spoil recounted 'a machine that counts one question twice' 'the machine did not count' 'x[41]["answer"]["count"] += 1'
+# The first caller of all, who shows that the machine was new.
+spoil used 'a machine that had a value before' 'start.jsonl does not show a new machine' 'answers("start.jsonl", proof="0" * 64)'
+spoil mute 'no first caller' 'start.jsonl does not show a new machine' 'lines("start.jsonl", lambda said: said.clear())'
+spoil nameless 'a server without a boot id' 'a boot id is none' 'm["server_boot_before"] = ""'
+# The first answer of the new machine: what it says of itself decides whether the value is gone.
+spoil blank 'a new machine without a boot id' 'a boot id is none' 'answers("after.jsonl", boot="")'
+spoil wrong 'a wrong proof is not a lost value' 'what the machine says afterwards' 'answers("after.jsonl", proof="0" * 64)'
+spoil counted 'a machine that counts on is not a new one' 'what the machine says afterwards' 'answers("after.jsonl", count=80)'
+spoil calm-lie 'a wrong answer in a round without a crash' 'a wrong answer on the open connection' 'x[-2]["answer"]["proof"] = "0" * 64'
+# These two are whole, and not as they have to be. Plain virtax lost nothing in them that a crash of ours explains.
+unlike() { # unlike <round> <new name> <what> <change in Python>
+  says "$3" 1 bash -c 'cp -R "$1" "$2" && cd "$2" && python3 -I -c "$3" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS &&
+    { bash "$4" check "$2" > /dev/null; echo $?; }' unlike "$results/$1" "$dir/$2" "$4" "$rounds/plain.sh"
+}
+unlike plain-1 unplanted 'a loss for which nothing was planted' \
+  'import json; m = json.load(open("meta.json")); m["planted"] = 0; json.dump(m, open("meta.json", "w")); open("console-1.txt", "w").write("nothing\n")'
+unlike plain-calm reset 'a connection that is reset late in a round without a crash' \
+  's = open("caller.jsonl").read(); assert "time is over" in s; open("caller.jsonl", "w").write(s.replace("time is over", "ConnectionResetError: reset"))'
+copy_of plain-1 short
+grep caller.jsonl "$results/plain-1/SHA256SUMS" > "$dir/short/SHA256SUMS"
+says 'a round of which only one file is listed ends with 2' 2 ends "$dir/short"
+copy_of plain-1 torn
+head -c 3000 "$results/plain-1/caller.jsonl" > "$dir/torn/caller.jsonl"
+again torn
+says 'a round with half a file ends with 2' 2 ends "$dir/torn"
+says 'one round three times is one round' '3 rounds: 1 lost everything, 0 did not, 2 incomplete, 0 invalid' \
+  bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-1' '$results/plain-1' | tail -1"
+
+# The caller: no answer is no end that is well.
+says 'a caller whom nobody answers ends with an error' 1 bash -c "python3 -I '$rounds/plain.py' ask 127.0.0.1 9 1 '$dir/nobody.jsonl' x --again; echo \$?"
+says 'and there is no first answer to wait for' 1 bash -c "python3 -I '$rounds/plain.py' wait '$dir/nobody.jsonl' x 1; echo \$?"
+
+# A console that cannot be read is not one without faults.
+mkdir -p "$dir/state/ayw252-1" "$dir/shim"
+chmod 700 "$dir/state" "$dir/state/ayw252-1"
+echo 'a quiet console' > "$dir/state/ayw252-1/console.txt"
+printf '#!/bin/sh\nexit 1\n' > "$dir/shim/tail"
+chmod 755 "$dir/shim/tail"
+faults() { AYW_STATE=$dir/state AYW_NET=252 PATH=$1 bash "$here/server.sh" faults 1; }
+takes 'a console without faults' faults "$PATH"
+# Whose server it is. The number in the file is that of another program by now, first of one with the same name from another
+# folder, then of one that was even told our file, but was started at another time than ours.
+mine=$dir/state/ayw252-1
+hand() { AYW_STATE=$dir/state AYW_NET=252 bash "$here/server.sh" "$@"; }
+for words in "-name ayw252-1" "-name ayw252-1 -pidfile $mine/qemu.pid"; do
+  # shellcheck disable=SC2086 # they are words
+  python3 -I -c 'import time; time.sleep(30)' $words &
+  strange=$!
+  echo "$strange" > "$mine/qemu.pid"
+  echo 1 > "$mine/qemu.began"
+  hand down 1 --hard > /dev/null 2>&1 || true
+  if kill "$strange" 2> /dev/null; then ok "a program with ${words%% /*} that is not our server lives on"; else no "a program with $words was stopped"; fi
+done
+rm -- "$mine/qemu.pid" "$mine/qemu.began"
+AYW_SESSION=$mine stops 'the name of a session that is over opens nothing' 'does not have ayw252-1 any more' hand down 1
+stops 'a console that cannot be read' 'could not be read' faults "$dir/shim:$PATH"
+
 copy_of plain-1 sick
 echo '[    5.0] systemd[1]: segfault at 7f9db17fffb0 ip 0 sp 0 error 46 in libc.so.6 (planted)' > "$dir/sick/faults.txt"
 again sick
 says 'a round on a server that died of the computer ends with 3' 3 ends "$dir/sick"
-says 'and all of them are counted' '4 rounds: 1 lost everything, 1 did not, 1 incomplete, 1 invalid' \
+says 'and all of them are counted' '4 rounds: 1 lost everything, 0 did not, 1 calm and kept everything, 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -1"
 
-finish selftest 33
+finish selftest 69

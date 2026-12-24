@@ -1,0 +1,277 @@
+//! Whether the machines of this worker could go on should this host's Linux
+//! end now. Each vmm keeps its machine by itself when its environment names
+//! the folder ([`FOLDER`]), and says why when it cannot. An ordinary machine
+//! runs all the same, and its `waiting` says that it is not protected; one
+//! kept strictly ([`Cluster::kept_strictly`]) is not started without
+//! protection.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use anyhow::bail;
+use virtax_vmm::proto::kept;
+use virtax_vmm::proto::kept::keeping_client::KeepingClient;
+
+use super::{ASKING, Cluster, Hand, Orders, Processes, Worker, phase, refused, vmm};
+use crate::names::MachineId;
+use crate::state::{Machine, Phase, State};
+use crate::waiting;
+
+/// The environment variable that names the folder a vmm keeps its machine
+/// in, below the machine's id.
+pub const FOLDER: &str = "VIRTAX_KEEP_MACHINES";
+/// The detail of a start refused because the machine cannot be kept.
+const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
+
+/// Where the machines are kept, and how long the start of one kept strictly
+/// is looked at.
+#[derive(Debug, Clone)]
+pub struct Keeps {
+    folder: PathBuf,
+    /// How long it may lack something.
+    within: Duration,
+    /// How long it has to lack nothing once it runs: what one of its disks
+    /// lacks shows only as the machine starts that disk.
+    steady: Duration,
+}
+
+impl Keeps {
+    pub fn new(folder: PathBuf, within: Duration, steady: Duration) -> Self {
+        Self {
+            folder,
+            within,
+            steady,
+        }
+    }
+
+    pub fn from_environment() -> anyhow::Result<Option<Self>> {
+        let Some(folder) = std::env::var_os(FOLDER) else {
+            return Ok(None);
+        };
+        anyhow::ensure!(!folder.is_empty(), "{FOLDER} is set and names no folder");
+        Ok(Some(Self::new(
+            folder.into(),
+            Duration::from_secs(10),
+            Duration::from_secs(2),
+        )))
+    }
+}
+
+/// Why a machine kept strictly is not started, or was ended at its start.
+fn not_started(why: &str) -> anyhow::Error {
+    anyhow::anyhow!(
+        "it has the label recovery=strict, so it is not started without protection, and it would not be protected: {why}"
+    )
+}
+
+/// Asks the vmm at `socket` how it keeps its machine.
+async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Status> {
+    let mut keeping = KeepingClient::new(virtax_program::unix_channel(socket));
+    let asked = keeping.protection(kept::ProtectionRequest {});
+    match tokio::time::timeout(ASKING, asked).await {
+        Ok(protection) => protection.map(tonic::Response::into_inner),
+        Err(_) => Err(tonic::Status::deadline_exceeded("no answer in time")),
+    }
+}
+
+/// Asks the vmm at `socket` why its machine could not go on.
+async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
+    match asked(socket).await {
+        Ok(protection) => Ok(protection.lacks),
+        Err(status) => Err(format!("its vmm does not say: {}", status.message())),
+    }
+}
+
+/// Waits until the machine at `socket` has lacked nothing for `steady`, or
+/// `until`: then why it is not so.
+async fn protected(socket: &Path, steady: Duration, until: Instant) -> Result<(), String> {
+    let mut since = None;
+    loop {
+        match lacks(socket).await {
+            Ok(lacks) if lacks.is_empty() => {
+                let since: &Instant = since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= steady {
+                    return Ok(());
+                }
+            }
+            lacks => {
+                since = None;
+                if Instant::now() >= until {
+                    return Err(lacks.map_or_else(|why| why, |lacks| lacks.join("; ")));
+                }
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+impl<C: Cluster, P: Processes> Hand<C, P> {
+    /// Shows why the running machine `id` could not go on should this host's
+    /// Linux end now, for as long as it is so.
+    pub(super) async fn say_protection(&self, id: &MachineId) {
+        let (Some(_), Some(running)) = (&self.shared.keeps, &self.running) else {
+            return;
+        };
+        if running.phase == Phase::Stopped {
+            return;
+        }
+        let why = match lacks(&running.socket).await {
+            Ok(lacks) if lacks.is_empty() => {
+                waiting::over(id, waiting::Source::Unprotected);
+                return;
+            }
+            Ok(lacks) => format!("not protected: {}", lacks.join("; ")),
+            Err(why) => format!("not protected as far as is known: {why}"),
+        };
+        if waiting::reason(id, waiting::Source::Unprotected).as_deref() != Some(why.as_str()) {
+            tracing::warn!(%id, "{why}");
+        }
+        waiting::says(id, waiting::Source::Unprotected, why);
+    }
+
+    /// Why the vmm of the machine here ended it for good: its storage server
+    /// refused one of its disks, which is another server's now. None when the
+    /// machine runs or ended in any other way, also with its vmm.
+    async fn ended(&self) -> Result<Option<String>, tonic::Status> {
+        let Some(running) = &self.running else {
+            return Ok(None);
+        };
+        if self.shared.raised.is_none() || !crate::vmm::listened(&running.socket) {
+            return Ok(None);
+        }
+        match asked(&running.socket).await {
+            Ok(protection) => Ok(Some(protection.ended).filter(|why| !why.is_empty())),
+            Err(status) if status.code() == tonic::Code::Unimplemented => Ok(None),
+            Err(status) => Err(status),
+        }
+    }
+
+    /// Writes down why `id`, which leaves this worker, had ended before.
+    pub(super) async fn say_ended(&self, id: &MachineId) {
+        if let Ok(Some(why)) = self.ended().await {
+            tracing::error!(%id, "its vmm had ended the machine, which must not run here: {why}");
+        }
+    }
+
+    /// An error for a machine that is to run here and that its vmm ended for
+    /// good: what it had in its memory is lost, so it is not started from its
+    /// disks before a person stopped it.
+    pub(super) async fn ended_for_good(&self, wanted: &Machine) -> anyhow::Result<()> {
+        let ended = |running: &super::Running| running.phase == Phase::Stopped;
+        if wanted.wanted == Phase::Stopped || !self.running.as_ref().is_some_and(ended) {
+            return Ok(());
+        }
+        match self.ended().await {
+            Ok(None) => Ok(()),
+            Ok(Some(why)) => bail!(
+                "it came back, and its vmm ended it, since it must not run here: {why}. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
+            ),
+            Err(status) => bail!(
+                "the machine ended, and its vmm does not say why: it is looked at again later ({})",
+                status.message()
+            ),
+        }
+    }
+
+    /// Has the vmm at `socket` refuse the start of `id` when it cannot keep
+    /// it, if the machine is one kept strictly that starts here. Answers how
+    /// its start is looked at.
+    pub(super) async fn keep_strictly(
+        &self,
+        id: &MachineId,
+        wanted: &Machine,
+        socket: &Path,
+    ) -> anyhow::Result<Option<Keeps>> {
+        let none_here = self.shared.keeps.is_none() && self.shared.raised.is_none();
+        if none_here || wanted.arriving.is_some() || !self.parts.cluster.kept_strictly(id) {
+            return Ok(None);
+        }
+        let Some(keeps) = self.shared.keeps.clone() else {
+            return Err(not_started("this server keeps no machine"));
+        };
+        let request = kept::KeepRequest {
+            directory: keeps.folder.join(&id.0).display().to_string(),
+            back: None,
+            or_unprotected: false,
+        };
+        let mut keeping = KeepingClient::new(virtax_program::unix_channel(socket));
+        match tokio::time::timeout(ASKING, keeping.keep(request)).await {
+            Ok(Ok(_)) => Ok(Some(keeps)),
+            Ok(Err(status)) => Err(not_started(status.message())),
+            Err(_) => Err(not_started("its vmm does not answer")),
+        }
+    }
+
+    /// Lets the machine `id`, started held in the vmm at `socket`, run as it
+    /// is wanted once it is protected. One that carries on from what it was,
+    /// `carried_on`, is not looked at once it runs: ended then, it would lose
+    /// that.
+    pub(super) async fn run_protected(
+        &self,
+        keeps: &Keeps,
+        wanted: &Machine,
+        carried_on: bool,
+        socket: &Path,
+        orders: &mut Orders,
+    ) -> anyhow::Result<Option<vmm::Busy>> {
+        let until = Instant::now() + keeps.within;
+        let looked = protected(socket, Duration::ZERO, until).await;
+        looked.map_err(|why| not_started(&why))?;
+        if wanted.wanted == Phase::Paused {
+            return Ok(None);
+        }
+        let busy = orders
+            .resume(vmm::ResumeRequest {})
+            .await
+            .map_err(refused("run the machine"))?
+            .into_inner();
+        if phase(busy.phase)? != Phase::Running {
+            bail!("the vmm does not run the machine");
+        }
+        if !carried_on {
+            let looked = protected(socket, keeps.steady, until).await;
+            looked.map_err(|why| not_started(&why))?;
+        }
+        Ok(Some(busy))
+    }
+}
+
+/// The error of a start refused by a vmm that cannot keep the machine; none
+/// when it was refused for anything else.
+pub(super) fn not_kept(status: &tonic::Status) -> Option<anyhow::Error> {
+    virtax_program::failure_detail::<kept::NotKept>(status, NOT_KEPT)
+        .map(|not_kept| not_started(&not_kept.why))
+}
+
+impl<C: Cluster, P: Processes> Worker<C, P> {
+    /// Tells again what a running machine shows for as long as it runs: the
+    /// cluster forgets what a machine waits for as its phase changes. Keeps
+    /// why each machine is not protected, for when this host's Linux ends.
+    pub(super) fn tell_again(&mut self, state: &State) {
+        const STANDING: [waiting::Source; 2] =
+            [waiting::Source::Again, waiting::Source::Unprotected];
+        let mut unprotected = BTreeMap::new();
+        let mut told = std::mem::take(&mut self.told);
+        told.retain(|id, _| self.slots.contains_key(id));
+        for (id, slot) in &self.slots {
+            let stands = STANDING
+                .iter()
+                .any(|source| waiting::reason(id, *source).is_some());
+            if slot.running.is_none() && slot.busy.is_none() || !stands {
+                told.remove(id);
+                continue;
+            }
+            if let Some(why) = waiting::reason(id, waiting::Source::Unprotected) {
+                unprotected.insert(id.clone(), why);
+            }
+            if let Some(phase) = state.machines.get(id).map(|machine| machine.phase)
+                && told.insert(id.clone(), phase) != Some(phase)
+            {
+                waiting::found(id);
+            }
+        }
+        self.told = told;
+        self.keep_unprotected(unprotected);
+    }
+}

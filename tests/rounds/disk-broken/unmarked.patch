@@ -1,0 +1,11 @@
+--- a/virtax/worker/storage/src/engine/engine.rs
++++ b/virtax/worker/storage/src/engine/engine.rs
+@@ -2546,7 +2546,7 @@
+ 
+     /// See [`crate::keep::Keep::answered`].
+     fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
+-        self.kept().map_or(Ok(None), |keep| keep.answered(layer))
++        self.kept().map_or(Ok(None), |keep| keep.answered(layer).map(|_| None))
+     }
+ 
+     pub(super) fn fresh_layer(&self, name: &LayerName) -> Result<Arc<Layer>, EngineError> {

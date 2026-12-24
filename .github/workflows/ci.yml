@@ -44,6 +44,9 @@ jobs:
       - run: bash tests/ci/text.sh
       - run: bash tests/ci/selftest.sh text
       - run: bash tests/ci/selftest.sh tools
+      # ./try without its round. As root, because these tests make accounts and network cards, and take KVM away.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils acl
+      - run: sudo python3 -B tests/qemu/test_try.py Doctor Elsewhere Workflow Network Follow Shown Forget
 
   history:
     runs-on: ubuntu-24.04
@@ -104,6 +107,8 @@ jobs:
       - run: cd virtax && rustup toolchain install && rustup show active-toolchain
       - run: go version && gcc --version | head -n 1
       - run: echo "VIRTAX_KERNEL_HEADERS=$(bash tests/ci/headers.sh)" >> "$GITHUB_ENV"
+      # The worker is built with virtax's image library, which is in Go and may not download at its build.
+      - run: cd virtax/worker/images && GOTOOLCHAIN=local go mod download
       - run: python3 tests/ci/ignored.py check
       - run: bash tests/ci/rust.sh
       - run: bash tests/ci/selftest.sh rust

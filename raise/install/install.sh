@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Sets two areas of memory and the place of the second Linux aside at every start of this server.
+# It writes nothing before all needs are met, and a further call with the same sizes changes nothing.
+# The kept disk is made after the restart, by keep.sh. That first start is a try: when it does not come up, the next one
+# is as before (menu.sh).
+# Usage: install.sh --region <GiB> --keep <GiB> --second <MiB> [--programs <folder>] [--console]
+# --programs: the folder with what this release was built to, and with `release`, a list of it (<sha256>  <name>). From
+# there comes raise-net, which keeps the list of this server's network. Without the word what is installed stays, and
+# where there is no raise-net, machines come back without their network.
+# --console: somebody can choose in this server's boot menu. Needed where GRUB cannot write, which then cannot go back.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+state=/var/lib/raise lib=/usr/lib/raise generator=/usr/lib/systemd/system-generators/raise
+# What virtax's storage server needs is beside its source.
+storage=$here/../../virtax/worker/storage/systemd/keep.conf
+network=$here/../net/raise-net.service
+# The last one of its folder: a dump tool adds a place for its own second Linux there, and only one can count.
+menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
+# Before the 99 that a person's own file has: raise names a word that somebody has switched off again.
+panics=/etc/sysctl.d/90-raise.conf
+border=$((128 << 20))
+
+region=0 keep=0 second=0 programs='' console=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    # A size that is missing stays empty, and the preflight says what is wanted.
+    --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --programs) programs=${2:?--programs needs a folder}; shift 2 ;;
+    --console) console=--console; shift ;;
+    *) echo "unknown word $1"; exit 1 ;;
+  esac
+done
+for file in "$storage" ${programs:+"$network" "$programs/raise-net" "$programs/release"}; do
+  [ -f "$file" ] || { echo "$file is missing: call install.sh in a whole copy of this repository. Nothing was changed."; exit 1; }
+done
+# A list from another day would say that all is right, or that nothing is. It has the module too, which is no file here.
+if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore-missing release > /dev/null 2>&1); then
+  echo "$programs/release is not the list of what is in that folder (list.sh). Nothing was changed."
+  exit 1
+fi
+bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install $console || { echo 'Nothing was changed.'; exit 1; }
+
+# The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
+# and old devices need it.
+place() { # place <bytes>
+  local best=0 at='' range first last start
+  while IFS=- read -r first last; do
+    start=$(((0x$first + border - 1) / border * border)) range=$((0x$last + 1 - 0x$first))
+    if [ $((0x$first)) -ge $((1 << 32)) ] && [ $((start + $1)) -le $((0x$last + 1)) ] && [ "$range" -gt "$best" ]; then
+      best=$range at=$start
+    fi
+  done < <(sed -n 's/^\([0-9a-f]*-[0-9a-f]*\) : System RAM$/\1/p' /proc/iomem)
+  [ -n "$at" ] && printf '0x%x\n' "$at"
+}
+
+if [ -f "$state/areas" ]; then
+  # shellcheck source=/dev/null
+  . "$state/areas"
+  if [ "$((REGION_SIZE)) $((KEEP_SIZE)) $SECOND_MIB" != "$((region << 30)) $((keep << 30)) $second" ]; then
+    echo "Installed are a region of $((REGION_SIZE >> 30)) GiB, a kept disk of $((KEEP_SIZE >> 30)) GiB and $SECOND_MIB MiB for the second Linux."
+    echo 'Other sizes need a removal first. Nothing was changed.'
+    exit 1
+  fi
+else
+  at=$(place $(((region + keep) << 30))) || { echo "No single piece of memory above 4 GiB has $((region + keep)) GiB. Nothing was changed."; exit 1; }
+  REGION_AT=$at
+  REGION_SIZE=$(printf '0x%x' $((region << 30)))
+  KEEP_AT=$(printf '0x%x' $((at + (region << 30))))
+  KEEP_SIZE=$(printf '0x%x' $((keep << 30)))
+  KEEP_ID=$(cat /proc/sys/kernel/random/uuid)
+  SECOND_MIB=$second
+fi
+# A crashkernel= with an address of its own failed in some starts, because the kernel had put itself there. And a start
+# that ends in a panic has to go on to the next one, not stand still.
+line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT crashkernel=${SECOND_MIB}M panic=10"
+
+mkdir -p "$state" "$lib/units"
+install -d -o root -m 0700 /keep
+if [ ! -d "$state/before" ]; then
+  part=$(mktemp -d "$state/before.XXXXXX")
+  cp -a /etc/default/grub /etc/default/grub.d "$grub" "$part/"
+  cat /proc/cmdline > "$part/cmdline"
+  findmnt -rno TARGET,SOURCE,FSTYPE | sort > "$part/mounts"
+  systemctl list-unit-files --no-legend --no-pager | sort > "$part/units"
+  cut -d' ' -f1 /proc/modules | sort > "$part/modules"
+  sync -f "$part"
+  mv -T "$part" "$state/before"
+fi
+
+changed=0
+write() { # write <file> <mode>: from standard input, and only when it differs
+  local new
+  new=$(mktemp "$state/new.XXXXXX")
+  cat > "$new"
+  if cmp -s "$new" "$1"; then rm "$new"; else
+    chmod "$2" "$new"
+    sync "$new"
+    mv "$new" "$1"
+    changed=1
+  fi
+}
+write "$state/areas" 644 <<< "REGION_AT=$REGION_AT
+REGION_SIZE=$REGION_SIZE
+KEEP_AT=$KEEP_AT
+KEEP_SIZE=$KEEP_SIZE
+KEEP_ID=$KEEP_ID
+SECOND_MIB=$SECOND_MIB"
+write "$lib/line" 644 <<< "$line"
+for script in apic came-up dumps keep kept; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
+write "$panics" 644 < "$here/panic.conf"
+# At every start systemd does this.
+sysctl -q -p "$panics"
+for unit in keep.mount raise-keep.service raise-came-up.service; do
+  write "$lib/units/$unit" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/$unit")
+done
+write "$lib/units/virtax-storage.conf" 644 < "$storage"
+write "$lib/units/virtax-worker.conf" 644 < "$here/virtax-worker.conf"
+mkdir -p "${generator%/*}"
+write "$generator" 755 < "$here/generator.sh"
+others=$changed changed=0
+if [ -n "$programs" ]; then
+  write "$lib/release" 644 < "$programs/release"
+  others=$others$changed changed=0
+  write "$lib/raise-net" 755 < "$programs/raise-net"
+  write "$lib/units/raise-net.service" 644 < "$network"
+fi
+[[ $others$changed != *1* ]] || systemctl daemon-reload
+# One that runs is still the older program. Before the restart there is no place for its list, so it is not started.
+[ "$changed" = 0 ] || ! mountpoint -q /keep || systemctl restart raise-net.service
+[ -e "$lib/raise-net" ] || echo 'There is no raise-net here (--programs), so after a crash machines come back without their network.'
+
+# Of two crashkernel= only one counts. That of a dump tool comes back in a start without ours.
+write "$menu" 644 << 'MENU'
+RAISE_USUAL=$(printf '%s\n' $GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT | sed -n '/^crashkernel=/p' | xargs)
+export RAISE_USUAL
+GRUB_CMDLINE_LINUX_DEFAULT=$(printf '%s' "$GRUB_CMDLINE_LINUX_DEFAULT" | sed 's/crashkernel=[^ ]*//g')
+GRUB_CMDLINE_LINUX="$(printf '%s' "$GRUB_CMDLINE_LINUX" | sed 's/crashkernel=[^ ]*//g') \${raise}"
+MENU
+write /etc/grub.d/01_raise 755 < "$here/menu.sh"
+write /etc/grub.d/42_raise 755 < "$here/menu-without.sh"
+in_grub="  set raise=\"${line/\$/\\\$}\""
+if ! grep -qxF -- "$in_grub" "$grub" || ! grep -qE '^\s*linux\s.* \$\{raise\}( |$)' "$grub"; then
+  # update-grub writes over the menu that is there. A power cut in the middle of that would leave half of one.
+  new=$(realpath "$grub").raise
+  grub-mkconfig -o "$new" > /dev/null 2>&1 || { rm -f "$new"; echo 'grub-mkconfig failed, the boot menu is the old one'; exit 1; }
+  if ! grep -qxF -- "$in_grub" "$new" || ! grep -qE '^\s*linux\s.* \$\{raise\}( |$)' "$new"; then
+    echo "the new boot menu $new does not have our line, so it stays the old one: $line"
+    exit 1
+  fi
+  sync "$new"
+  mv "$new" "$(realpath "$grub")"
+fi
+
+bash "$here/dumps.sh" off
+bash "$here/apic.sh" off
+
+if ! bash "$lib/came-up.sh" check > /dev/null; then
+  tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
+  if [ -e "$lib/came-up" ]; then
+    echo 'This start is without kept memory, from the boot menu. After a restart it is there again.'
+    exit 0
+  fi
+  case $tried in again | failed) echo 'The start with kept memory did not come up, and this one is without it. The next one tries once more.' ;; esac
+  next=$([ -n "$console" ] && echo ok || echo try)
+  [ "$tried" = "$next" ] || grub-editenv - set "raise_state=$next"
+  echo "At the next start $((REGION_SIZE >> 30)) GiB at $REGION_AT and $((KEEP_SIZE >> 30)) GiB at $KEEP_AT are kept, and $SECOND_MIB MiB are set aside for the second Linux."
+  echo 'Restart this server now. The kept disk is made then.'
+  [ -n "$console" ] || echo 'If that start does not come up, press reset once: the start after it is as before the installation.'
+elif mountpoint -q /keep; then
+  echo 'The kept areas are in force and /keep is mounted.'
+  bash "$here/kept.sh" check
+else
+  echo 'The kept areas are in force, but /keep is not mounted: journalctl -u raise-keep.service -u keep.mount'
+  exit 1
+fi
