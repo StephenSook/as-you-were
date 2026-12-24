@@ -1,0 +1,10 @@
+{"boot":"562d2ea5-6b5a-41ab-a026-cacfc647375b","utc":1798147665,"keeps":"machines","after_ms":711,"processors":4,"asleep":0,"cards":["0000:00:01.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:02.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:03.0 reset by xhci_hcd, a part of this kernel, until then it could write anywhere","0000:00:04.0 off the bus, the loader did not see it","0000:00:05.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:06.0 reset by virtio-pci, a part of this kernel, until then it could write anywhere","0000:00:1f.2 off the bus, until then it could write anywhere"],"differences":[],"counter_khz":3792854,"found":null,"went_on":false,"reasons":["card 0000:00:04.0 (8086:10d3) may write into memory and is not on the list of the loader"]}
+protected against a crash of this server's Linux: yes
+protected against the loss of the whole server: no
+this server keeps machines: 1 now
+Linux 7.0.0-56-generic started 2026-12-24T21:27:48Z, in the usual way
+since then it was 7.1 s without a second Linux
+comebacks written down: 6; the last crash 2026-12-24T21:27:45Z: nothing went on: card 0000:00:04.0 (8086:10d3) may write into memory and is not on the list of the loader
+note: no IOMMU is in use: after a crash each card can write to all memory until the second Linux takes the bus from it
+note: kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed
+machine mch_0f53b3dba84c2b83a611: 58140df8-2bd3-4225-862f-c6bd6f6bd6d4 before the crash, 96bc65d8-81b9-4fe3-9bbe-38d11552b608 after it

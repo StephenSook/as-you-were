@@ -163,10 +163,12 @@ check 'a unit that we do not know and that reads the dead memory is named, and n
 check 'one that keeps away from a second Linux is not' 0 "$(grep -c planted-needed <<< "$out")"
 on 'rm /etc/systemd/system/planted-dumps.service; systemctl daemon-reload'
 check 'the refusals wrote nothing' "$before" "$(state)"
-on 'mkdir /var/lib/raise'
+on 'mkdir /var/lib/raise /var/lib/raise.removed; echo theirs > /var/lib/raise.removed/backup'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
 check 'an installation that ended before it wrote anything down can be taken back, and the dump tool keeps its second Linux' '0 1' \
   "$rc $(on 'cat /sys/kernel/kexec_crash_loaded')"
+beside() { on 'cat /var/lib/raise.removed/backup; ls -d /var/lib/raise* | wc -l' | xargs; }
+check 'and a folder of somebody else beside it stays, and is the only one' 'theirs 1' "$(beside)"
 
 echo '== a kernel that comes or goes while the boot menu is made'
 grub=$(on 'sudo cat /boot/grub/grub.cfg' | sha256sum)
@@ -182,13 +184,13 @@ on 'rm /etc/grub.d/43_planted; rm -f /boot/vmlinuz-7.0.0-1-planted'
 out=$(on 'python3 -I -c "import fcntl, time; lock = open(\"/var/lib/dpkg/lock-frontend\", \"w\"); fcntl.lockf(lock, fcntl.LOCK_EX); time.sleep(30)" & sleep 1
   bash tree/raise/install/install.sh '"$sizes"' > /dev/null; echo "$?"; kill -0 $! 2> /dev/null && echo early || echo after')
 check 'while packages change the installer waits' '0 after' "$(xargs <<< "$out")"
-# A file that stays ends the removal while it cleans up.
-on 'chattr +i /var/lib/raise/before/cmdline'
+# A file of ours that stays ends the removal while it cleans up. One of somebody else does not matter to it.
+on 'chattr +i /var/lib/raise/before/cmdline /var/lib/raise.removed/backup'
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'that one is taken back too, up to a file that does not go away' '1 1' "$rc $(grep -c '^Removed\.' <<< "$out")"
+check 'that one is taken back too, up to a file that does not go away, and what is left is named' '1 1 1' \
+  "$rc $(grep -c '^Removed\.' <<< "$out") $(on "test -s $(sed -n 's/^Something of what .* needs it: //p' <<< "$out")/state/before/cmdline && echo 1")"
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
 check 'and a second call has nothing to do' '0 1' "$rc $(grep -c '^Nothing of ours is installed' <<< "$out")"
-on 'chattr -i /var/lib/raise.removed/before/cmdline'
 
 echo '== first call'
 cmdline=$(on 'cat /proc/cmdline')
@@ -198,7 +200,8 @@ echo "$out"
 check 'install' 0 $rc
 check 'without the programs it says that nothing is loaded' 1 "$(grep -c '^The programs are not here' <<< "$out")"
 out=$(on 'sudo bash tree/raise/install/remove.sh 2>&1'); rc=$?
-check 'before the restart it can be taken back, with what the removal before it left' '0 0' "$rc $(on 'ls -d /var/lib/raise* 2> /dev/null | wc -l')"
+check 'before the restart it can be taken back, and neither what the removal before it left nor the folder of somebody else is touched' \
+  '0 theirs 2' "$rc $(beside)"
 # What is loaded is the dump tool's own again.
 check 'and the server is as it was' 'none 1' \
   "$(diff <(cat <<< "$usual") <(whole) || true; echo none) $(on 'cat /sys/kernel/kexec_crash_loaded')" # ignored: the check shows what differs.

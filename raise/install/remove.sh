@@ -40,6 +40,10 @@ if [ -d "$state/before" ] && ! mountpoint -q /boot; then
   mounts=$(cat "$state/before/mounts") || refuse 'Whether /boot had a drive before the installation cannot be read.'
   [[ $'\n'$mounts != *$'\n/boot '* ]] || refuse '/boot is not mounted, and it was before the installation: mount /boot.'
 fi
+# What the installer wrote down goes into this folder at the end, and only that is deleted. It is new, so nothing in it is
+# somebody else's. It goes when it is empty.
+gone=$(mktemp -d "$state.XXXXXX") || refuse "No folder can be made beside $state."
+trap 'rmdir "$gone" 2> /dev/null || true' EXIT # ignored: with something left in it, it stays, and that was said
 # What raise did not load itself in this start is a dump tool's, and it stays. raise takes out nothing else.
 if [ -x "$lib/raise" ] && [ -e /run/raise/load.json ] && [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
   said=$("$lib/raise" disarm 2>&1) || refuse "The second Linux that is loaded stays loaded: ${said#NOT PROTECTED: }."
@@ -77,9 +81,8 @@ rm -rf "$lib"
 made=''
 [ ! -e "$state/keep-made" ] || made=yes
 # A further call needs all of it or nothing, so it goes away in one step.
-rm -rf "$state.removed"
-mv -T "$state" "$state.removed"
+mv -T "$state" "$gone/state"
 echo 'Removed. Restart this server now: until then the memory stays taken, and services that run go on with /keep.'
 # It can go now only when nothing was mounted there yet. One that was there before the installation stays.
 [ -z "$made" ] || rmdir /keep 2> /dev/null || echo 'After it the folder /keep is empty and nobody needs it: rmdir /keep'
-rm -rf "$state.removed"
+rm -rf "$gone/state" || { echo "Something of what the installer had written down could not be deleted, and nobody needs it: $gone"; exit 1; }

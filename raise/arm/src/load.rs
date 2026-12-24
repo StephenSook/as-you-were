@@ -503,12 +503,12 @@ fn gone_cards(then: &[String], pci: &Path) -> Vec<String> {
 }
 
 /// The lines of these lists whose card this Linux does not have any more. The second Linux finds one that is still in the
-/// server, and does not go on when it writes, unless a driver of its own kernel resets it.
+/// server, and does not go on when it writes, unless a driver of its own kernel shows that it stopped.
 pub fn taken_away(lists: &[&[String]], pci: &Path) -> Vec<String> {
     let gone = lists.iter().copied().flatten().filter(|line| {
         let mut words = line.split(' ');
         let there = words.next().is_none_or(|at| pci.join(at).join("config").exists());
-        !there && !words.nth(1).is_some_and(devices::resets)
+        !there && !words.nth(1).is_some_and(devices::stops)
     });
     gone.cloned().collect()
 }
@@ -602,6 +602,10 @@ mod tests {
         fs::create_dir_all(pci.join("0000:02:00.0"))?;
         fs::write(pci.join("0000:02:00.0/config"), [])?;
         assert_eq!(taken_away(&[&told[..1], &gone], &pci), Vec::<String>::new());
+        // Only the other three of these drivers show that such a card has stopped.
+        let drivers = ["ehci-pci", "ohci-pci", "uhci_hcd", "virtio-pci", "xhci_hcd"];
+        let old = drivers.map(|driver| format!("0000:03:00.0 1af4:1041 {driver} free"));
+        assert_eq!(taken_away(&[&old], &pci), [&*old[2], &*old[3]]);
         fs::remove_dir_all(&pci)
     }
 

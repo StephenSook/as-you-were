@@ -12,13 +12,14 @@ use std::path::{Path, PathBuf};
 pub const PCI: &str = "/sys/bus/pci/devices";
 
 /// Drivers that are part of the second Linux' kernel and have their card before the first program runs. Each of them
-/// ends whatever the card was asked for before, so its card keeps the bus: the driver would not take it a second time.
-/// Where Linux 7.0 does it stands above the name. A driver that is not here proves nothing about the old orders. One
-/// that is a module has no card yet at that moment, so its card is only taken off the bus. All of these are built into
-/// Ubuntu's 7.0.0-56-generic.
+/// resets the card, and it keeps the bus: the driver would not take it a second time. Where Linux 7.0 does it stands
+/// above the name. A driver that is not here proves nothing about the old orders. One that is a module has no card yet at
+/// that moment, so its card is only taken off the bus. All of these are built into Ubuntu's 7.0.0-56-generic.
 ///
-/// The second word is whether a card that does not stop is left without the driver. Then a card that has the driver is
-/// still. Linux has waited for all of them when it starts the first program (init/main.c:1584, drivers/base/dd.c:364).
+/// The second word is whether a card that does not stop is left without the driver. Then a card that has the driver has
+/// ended whatever it was asked for before. For the other two that is not sure: a card of theirs goes through when it is on
+/// the list, and docs/LIMITS.md says so. Linux has waited for all five when it starts the first program
+/// (init/main.c:1584, drivers/base/dd.c:364).
 const RESETS: [(&str, bool); 5] = [
     // drivers/usb/host/ehci-hcd.c:698, ehci_setup: halted, or no driver. The reset comes after that.
     ("ehci-pci", true),
@@ -34,9 +35,14 @@ const RESETS: [(&str, bool); 5] = [
     ("xhci_hcd", true),
 ];
 
-/// Whether the second Linux' own kernel ends all that a card with this driver was asked for.
+/// Whether the second Linux' own kernel resets a card with this driver.
 pub fn resets(driver: &str) -> bool {
     RESETS.iter().any(|(name, _)| *name == driver)
+}
+
+/// Whether a card that has this driver in the second Linux has stopped for sure, also one that is on no list.
+pub fn stops(driver: &str) -> bool {
+    RESETS.contains(&(driver, true))
 }
 
 /// The last word of a line of the list.
@@ -202,7 +208,8 @@ pub struct Quiet {
     pub reasons: Vec<String>,
 }
 
-/// In the second Linux: no card of the dead one writes any more after this.
+/// In the second Linux: after this no card of the dead one writes any more, as far as its own kernel can know. That a card
+/// on the list with one of the two drivers that do not make sure of it has stopped is taken for granted.
 pub fn quiet(pci: &Path, list: &str) -> Quiet {
     let mut done = Quiet::default();
     let mut expected: BTreeMap<&str, (&str, &str, &str)> = BTreeMap::new();
@@ -232,7 +239,7 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
         let reach = listed.map_or("the loader did not see it", |(.., reach)| reach);
         let driver = card.driver.as_deref();
         // Then it is still, whoever used it before: one that was taken away from the dead Linux is not on the list.
-        let still = driver.is_some_and(|driver| RESETS.contains(&(driver, true)));
+        let still = driver.is_some_and(stops);
         if listed.is_none() && !still {
             done.reasons.push(format!("card {at} ({id}) may write into memory and is not on the list of the loader"));
         }

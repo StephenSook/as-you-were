@@ -379,44 +379,67 @@ fn running(processes: &Path) -> Result<BTreeMap<u32, Result<PathBuf, String>>, S
     let mut running = BTreeMap::new();
     for entry in fs::read_dir(processes).map_err(failed)? {
         let entry = entry.map_err(failed)?;
-        let Some(process) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
-        // One that has ended has none, and the kernel's own neither.
-        let exe = entry.path().join("exe");
-        let Ok(program) = fs::read_link(&exe) else { continue };
-        let program = program.to_string_lossy();
-        // After an update of virtax the file is another one, and the kernel says so behind the name.
-        let program = Path::new(program.trim_end_matches(" (deleted)"));
-        if program.file_name() != Some(OsStr::new(MONITOR)) {
+        let Some(number) = entry.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
+        let process = entry.path();
+        let program = program_of(&process);
+        if program.as_ref().is_ok_and(|program| !program.as_deref().is_some_and(is_monitor)) {
             continue;
         }
-        match orders(&entry.path()) {
-            Ok(None) => {}
-            Ok(Some(socket)) => drop(running.insert(process, Ok(socket))),
-            // It ended while we looked.
-            Err(_) if fs::read_link(&exe).is_err() => {}
-            Err(why) => drop(running.insert(process, Err(why))),
+        let socket = match by_another(&process) {
+            Ok(true) => continue,
+            Ok(false) => program.and_then(|_| orders(&process)),
+            Err(why) => Err(why),
+        };
+        // Or it ended while we looked.
+        if socket.is_ok() || program_of(&process) != Ok(None) {
+            running.insert(number, socket);
         }
     }
     Ok(running)
 }
 
-/// Where a monitor takes orders. Any user can run the installed one, with any words, and could make this server look worse
-/// with that: one that says that another user than ours runs it is left out.
-fn orders(monitor: &Path) -> Result<Option<PathBuf>, String> {
-    let look = |what| fs::read(monitor.join(what)).map_err(|error| format!("it cannot be looked at: {what}: {error}"));
-    let status = look("status")?;
+fn is_monitor(program: &Path) -> bool {
+    let program = program.to_string_lossy();
+    // After an update of virtax the file is another one, and the kernel says so behind the name.
+    Path::new(program.trim_end_matches(" (deleted)")).file_name() == Some(OsStr::new(MONITOR))
+}
+
+fn cannot(what: &str, error: &std::io::Error) -> String {
+    format!("it cannot be looked at: {what}: {error}")
+}
+
+/// What this process runs. One that has ended runs nothing, and the kernel's own neither.
+fn program_of(process: &Path) -> Result<Option<PathBuf>, String> {
+    let look = || fs::read_link(process.join("exe"));
+    // Of one that ends just now Linux says first that nobody may look, and that it is gone only when it is asked again
+    // (fs/proc/base.c:1846 to 1854, proc_pid_readlink).
+    match look().or_else(|_| look()) {
+        Ok(program) => Ok(Some(program)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound || error.raw_os_error() == Some(libc::ESRCH) => {
+            Ok(None)
+        }
+        Err(error) => Err(cannot("exe", &error)),
+    }
+}
+
+/// Whether it says that another user than ours runs it. virtax's monitors run as root. Any user can run the installed one,
+/// with any words, or a program with a path that is too long to be said, and could make this server look worse with that.
+fn by_another(process: &Path) -> Result<bool, String> {
+    let status = fs::read(process.join("status")).map_err(|error| cannot("status", &error))?;
     // The name of the process stands there too, and its user can take any bytes for that.
     let status = String::from_utf8_lossy(&status);
     let me = me().to_string();
     // The real one, the effective one, and two more.
     let users = status.lines().find_map(|line| line.strip_prefix("Uid:")).unwrap_or_default();
-    if users.split_whitespace().any(|user| user != me) {
-        return Ok(None);
-    }
-    let words = look("cmdline")?;
+    Ok(users.split_whitespace().any(|user| user != me))
+}
+
+/// Where a monitor takes orders.
+fn orders(monitor: &Path) -> Result<PathBuf, String> {
+    let words = fs::read(monitor.join("cmdline")).map_err(|error| cannot("cmdline", &error))?;
     let mut words = words.split(|byte| *byte == 0).skip_while(|word| *word != b"--orders").skip(1);
     let socket = words.next().filter(|socket| !socket.is_empty()).ok_or("it does not say where it takes orders")?;
-    Ok(Some(OsStr::from_bytes(socket).into()))
+    Ok(OsStr::from_bytes(socket).into())
 }
 
 /// The machine of the monitor that is this process, when a crash would end it, with the reason. Or why nobody can say it.
@@ -524,6 +547,22 @@ mod tests {
             process
         }
 
+        /// A monitor that gets another `exe` while this file of it is read, and has no words from then on.
+        fn changes(&self, process: u32, file: &str, change: impl Fn(&Path) -> std::io::Result<()> + Send + 'static) {
+            let monitor = self.runs(process, PROGRAM, me(), "virtax-vmm --orders a ");
+            let reads = monitor.join(file);
+            fs::remove_file(&reads).expect("removed");
+            let name = std::ffi::CString::new(reads.as_os_str().as_bytes()).expect("a name");
+            // SAFETY: the name ends with a zero, and it lives until the call is over.
+            assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+            // This opens once somebody reads it.
+            std::thread::spawn(move || {
+                let _reads = fs::File::options().write(true).open(reads).expect("it is read");
+                change(&monitor.join("exe")).expect("changed");
+                fs::write(monitor.join("cmdline"), "").expect("its words");
+            });
+        }
+
         /// A socket with this name, and the words of a monitor that should listen there.
         fn orders(&self, socket: &str) -> (PathBuf, String) {
             let socket = self.0.join(socket);
@@ -584,20 +623,25 @@ mod tests {
     fn a_monitor_that_ends_while_it_is_looked_at_is_left_out() {
         let here = Processes::new("ends");
         for (process, file) in [(41, "status"), (42, "cmdline")] {
-            let monitor = here.runs(process, PROGRAM, me(), "virtax-vmm --orders a ");
-            let reads = monitor.join(file);
-            fs::remove_file(&reads).expect("removed");
-            let name = std::ffi::CString::new(reads.as_os_str().as_bytes()).expect("a name");
-            // SAFETY: the name ends with a zero, and it lives until the call is over.
-            assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
-            // This opens once somebody reads it. Then the process ends, and what is read is empty.
-            std::thread::spawn(move || {
-                let _reads = fs::File::options().write(true).open(reads).expect("it is read");
-                fs::remove_file(monitor.join("exe")).expect("removed");
-                fs::write(monitor.join("cmdline"), "").expect("its words");
-            });
+            here.changes(process, file, |exe| fs::remove_file(exe));
         }
         assert_eq!(running(&here.0.join("proc")), Ok(BTreeMap::new()));
+    }
+
+    #[test]
+    fn a_process_whose_program_cannot_be_read_is_not_taken_for_one_that_has_ended() {
+        let here = Processes::new("unread");
+        // Where the link should be is a file: that is neither a program nor the end of a process.
+        let unread = |exe: &Path| fs::remove_file(exe).and_then(|()| fs::write(exe, ""));
+        unread(&here.runs(43, PROGRAM, me(), "virtax-vmm --orders a ").join("exe")).expect("planted");
+        here.changes(44, "cmdline", unread);
+        // Any user can bring that about for a program of theirs, with a path that is too long to be said.
+        unread(&here.runs(45, PROGRAM, me() + 1, "virtax-vmm --orders a ").join("exe")).expect("planted");
+        let said = running(&here.0.join("proc")).expect("the folder reads");
+        assert_eq!(said.len(), 2, "{said:?}");
+        let [one, two] = [43, 44].map(|process| said[&process].clone().expect_err("it says nothing"));
+        assert_eq!(one, "it cannot be looked at: exe: Invalid argument (os error 22)");
+        assert_eq!(two, "it does not say where it takes orders");
     }
 
     #[tokio::test]
