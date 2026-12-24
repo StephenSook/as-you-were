@@ -28,6 +28,22 @@ def test_as_the_limits_say(way, takeover):
     assert died.as_promised(said) and died.words(said).endswith("\nas docs/LIMITS.md says")
 
 
+def test_nobody_waits_for_the_connection_that_hangs_with_the_server(monkeypatch, tmp_path):
+    """Two rounds broke off here: the server did hang, and the test gave up on its own order after twenty seconds."""
+    script = tmp_path / "qemu/server.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\nexec sleep 30\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(died, "HERE", tmp_path / "rounds")
+    began = died.clock()
+    order = died.hang()
+    try:
+        assert died.clock() - began < 5 * SEC and order.poll() is None
+    finally:
+        order.terminate()
+        order.wait()
+
+
 @pytest.mark.parametrize("answers,resets", [([5], 0), ([None, 7], 1), ([None, None], 1)])
 def test_a_server_that_stays_away_gets_a_reset_by_hand(monkeypatch, answers, resets):
     pressed, left = [], iter(answers)

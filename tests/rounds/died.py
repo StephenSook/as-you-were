@@ -84,9 +84,10 @@ make -s -C /lib/modules/$(uname -r)/build M=$PWD modules > make.txt 2>&1 || {{ c
 
 
 def hang():
-    """Loading it never comes back."""
-    subprocess.run([HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
-                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    """Loading it never comes back, and neither does the connection that it was asked over: nobody waits for that one."""
+    return subprocess.Popen(
+        ["timeout", "60", HERE.parent / "qemu/server.sh", "ssh", str(HIT.number), "timeout 3 insmod /root/hang/hang.ko"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def off():
