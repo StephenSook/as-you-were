@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -268,7 +269,8 @@ def crash_all(root, args, stack):
         row, error = counted(rig, bounds[int(rig.number)], trial, out, nullcontext)
         if error:
             crash.all.abort()  # Nobody waits for one that does not come any more.
-            print(out.name, "broke off:", type(error).__name__, error, flush=True)
+            where = [step.name for step in traceback.extract_tb(error.__traceback__)]
+            print(out.name, "broke off:", type(error).__name__, error, "in", " > ".join(where), flush=True)
         return row
 
     rows = list(pool.map(one, rigs, live))
