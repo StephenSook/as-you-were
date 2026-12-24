@@ -24,11 +24,29 @@
 //!   save-cost leave <vmm socket> <owner>  a saver that dies: makes the machine stand still for a save, and ends
 //!   save-cost resume <vmm socket>         the order without an owner number that the worker gives a paused machine
 //!   save-cost phase <vmm socket>          the phase that the vmm says its machine is in
-//!   save-cost stands <vmm socket> <region> <bytes of the region> <owner or -> <milliseconds>
+//!   save-cost rings <vmm socket> <region> <bytes of the region> <owner or -> <file>
+//!                                         how the rings of the machine's nets stand in its memory NOW, read without
+//!                                         stopping it: for each ring the index up to which the machine has given
+//!                                         entries (avail), the index up to which they were given back (used), and
+//!                                         the two words by which each side says when it wants to be told. Where
+//!                                         the rings lie is taken from one state of the machine and kept in the file
+//!                                         (for that one time the machine stands: with an owner by Gate.Still, with -
+//!                                         by Vmm.Pause and Vmm.Save).
+//!   save-cost quiet <vmm socket>          pauses the machine and takes its state, which makes its devices quiet
+//!                                         (Vmm.Pause, Vmm.Save), and leaves it so
+//!   save-cost blink <vmm socket> <times> <microseconds between> <how> [<region> <bytes of the region>]
+//!                                         again and again: with the word "paused", only the processors are paused
+//!                                         and resumed (Vmm.Pause, Vmm.Resume); with "saved", the state is taken in
+//!                                         between too (Vmm.Save), so that the devices are made quiet and started
+//!                                         again. With a region, the module's list of written pages is asked each
+//!                                         time as well. For finding out which of the three makes answers slow.
+//!   save-cost stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>
 //!                                         does anything of a machine that stands still change? With an owner the
 //!                                         machine stands still for a save (Gate.Still); with - only its processors
-//!                                         are paused (Vmm.Pause), which is the control. The memory is copied, that
-//!                                         many milliseconds pass, it is copied again and compared byte by byte.
+//!                                         are paused (Vmm.Pause), which is the control; with quiet it is paused and
+//!                                         its state is taken (Vmm.Save), which makes the devices of a machine quiet
+//!                                         that is not strict. The memory is copied, that many milliseconds pass, it
+//!                                         is copied again and compared byte by byte.
 //!
 //! With a file, `run` also listens to the vmm's own log and writes there what the vmm says each step of a state took
 //! (its `steps_us`): the vmm's log goes nowhere else on a single server.
@@ -198,16 +216,141 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
 }
 
 /// Whether a machine that stands still changes, and whether the module's list says each page that did.
-async fn stands(
+/// Where one ring of a net lies in the machine's memory.
+struct Ring {
+    net: String,
+    ring: usize,
+    size: u64,
+    avail: u64,
+    used: u64,
+}
+
+/// Reads the rings' own words from the machine's memory, without stopping the machine.
+async fn rings(
     socket: &str,
     region: &str,
     size: u64,
     owner: Option<u64>,
+    file: &str,
+) -> anyhow::Result<()> {
+    let region = RegionName::try_from(region).context("the region's name")?;
+    let control = Control::open().context("the host module")?;
+    if !std::path::Path::new(file).exists() {
+        let mut orders = VmmClient::new(virtax_program::unix_channel(socket))
+            .max_decoding_message_size(usize::MAX);
+        let mut gate = GateClient::new(virtax_program::unix_channel(socket))
+            .max_decoding_message_size(usize::MAX);
+        let bytes = match owner {
+            Some(owner) => {
+                let stilled = gate.still(StillRequest { owner }).await.context("still")?;
+                gate.go_on(GoOnRequest { owner }).await.context("go on")?;
+                stilled.into_inner().state
+            }
+            None => {
+                orders.pause(PauseRequest {}).await.context("pause")?;
+                let saved = orders.save(SaveRequest {}).await;
+                orders.resume(ResumeRequest {}).await.context("resume")?;
+                saved.context("save")?.into_inner().bytes
+            }
+        };
+        let state = virtax_vmm::saved::decode(&bytes)
+            .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
+        let mut lines = String::new();
+        for device in &state.devices {
+            if device.kind() != virtax_vmm::proto::saved::Kind::Net {
+                continue;
+            }
+            let queues = device.transport.iter().flat_map(|it| it.queues.iter());
+            for (ring, queue) in queues.enumerate().filter(|(_, queue)| queue.enabled) {
+                lines.push_str(&format!(
+                    "{} {ring} {} {} {}\n",
+                    device.name, queue.size, queue.avail, queue.used
+                ));
+            }
+        }
+        std::fs::write(file, lines)?;
+    }
+    let known: Vec<Ring> = std::fs::read_to_string(file)?
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split(' ');
+            Some(Ring {
+                net: words.next()?.to_owned(),
+                ring: words.next()?.parse().ok()?,
+                size: words.next()?.parse().ok()?,
+                avail: words.next()?.parse().ok()?,
+                used: words.next()?.parse().ok()?,
+            })
+        })
+        .collect();
+    // Two bytes at an address of the machine. Its memory below 3 GiB lies in the region at the same place.
+    let word = |at: u64| -> anyhow::Result<u16> {
+        anyhow::ensure!(at + 2 <= size, "the address {at:#x} is not in the region");
+        let mut page = vec![0u8; usize::try_from(PAGE)?];
+        let pages = virtax_host_module::Pages {
+            from: Bytes(at / PAGE * PAGE),
+            size: Bytes(PAGE),
+        };
+        control
+            .read(&region, pages, &mut page)
+            .context("read")?
+            .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
+        let inside = usize::try_from(at % PAGE)?;
+        match page.get(inside..inside + 2) {
+            Some(&[low, high]) => Ok(u16::from_le_bytes([low, high])),
+            // The two bytes lie on two pages: not the case for a ring that starts on a page.
+            _ => anyhow::bail!("the word at {at:#x} lies on two pages"),
+        }
+    };
+    let mut out = Vec::new();
+    for ring in &known {
+        out.push(format!(
+            "{{\"net\":\"{}\",\"ring\":{},\"what\":\"{}\",\"avail\":{},\"used\":{},\"machine_wants_no_interrupt\":{},\"machine_wants_an_interrupt_at_used\":{},\"device_wants_no_kick\":{},\"device_wants_a_kick_at_avail\":{}}}",
+            ring.net,
+            ring.ring,
+            match ring.ring {
+                // A net has pairs of rings and one more for orders to the card.
+                last if last % 2 == 0
+                    && !known
+                        .iter()
+                        .any(|other| other.net == ring.net && other.ring > last) =>
+                {
+                    "control"
+                }
+                even if even % 2 == 0 => "receive",
+                _ => "transmit",
+            },
+            word(ring.avail + 2)?,
+            word(ring.used + 2)?,
+            word(ring.avail)? & 1,
+            word(ring.avail + 4 + 2 * ring.size)?,
+            word(ring.used)? & 1,
+            word(ring.used + 4 + 8 * ring.size)?,
+        ));
+    }
+    println!("[{}]", out.join(","));
+    Ok(())
+}
+
+/// How a machine is made to stand for [`stands`].
+#[derive(Clone, Copy)]
+enum Stands {
+    Still(u64),
+    Paused,
+    Quiet,
+}
+
+async fn stands(
+    socket: &str,
+    region: &str,
+    size: u64,
+    how: Stands,
     wait: std::time::Duration,
 ) -> anyhow::Result<()> {
     let region = RegionName::try_from(region).context("the region's name")?;
     let control = Control::open().context("the host module")?;
-    let mut orders = VmmClient::new(virtax_program::unix_channel(socket));
+    let mut orders =
+        VmmClient::new(virtax_program::unix_channel(socket)).max_decoding_message_size(usize::MAX);
     let mut gate =
         GateClient::new(virtax_program::unix_channel(socket)).max_decoding_message_size(usize::MAX);
     let listed = |control: &Control| -> anyhow::Result<std::collections::BTreeSet<u64>> {
@@ -220,18 +363,22 @@ async fn stands(
             .flat_map(|run| run.from.0 / PAGE..(run.from.0 + run.size.0) / PAGE)
             .collect())
     };
-    match owner {
-        Some(owner) => drop(gate.still(StillRequest { owner }).await.context("still")?),
-        None => drop(orders.pause(PauseRequest {}).await.context("pause")?),
+    match how {
+        Stands::Still(owner) => drop(gate.still(StillRequest { owner }).await.context("still")?),
+        Stands::Paused => drop(orders.pause(PauseRequest {}).await.context("pause")?),
+        Stands::Quiet => {
+            orders.pause(PauseRequest {}).await.context("pause")?;
+            orders.save(SaveRequest {}).await.context("save")?;
+        }
     }
     listed(&control)?;
     let before = memory(&control, &region, size)?;
     tokio::time::sleep(wait).await;
     let after = memory(&control, &region, size)?;
     let told = listed(&control)?;
-    let went_on = match owner {
-        Some(owner) => gate.go_on(GoOnRequest { owner }).await.is_ok(),
-        None => orders.resume(ResumeRequest {}).await.is_ok(),
+    let went_on = match how {
+        Stands::Still(owner) => gate.go_on(GoOnRequest { owner }).await.is_ok(),
+        Stands::Paused | Stands::Quiet => orders.resume(ResumeRequest {}).await.is_ok(),
     };
     let page = usize::try_from(PAGE)?;
     let changed: Vec<u64> = (0..size / PAGE)
@@ -246,10 +393,10 @@ async fn stands(
         .count();
     println!(
         "{{\"how\":\"{}\",\"pages_changed\":{},\"pages_told\":{},\"changed_and_not_told\":{untold},\"stood_to_the_end\":{went_on}}}",
-        if owner.is_some() {
-            "still for a save"
-        } else {
-            "processors paused only"
+        match how {
+            Stands::Still(_) => "still for a save",
+            Stands::Paused => "processors paused only",
+            Stands::Quiet => "paused and its state taken",
         },
         changed.len(),
         told.len(),
@@ -265,6 +412,7 @@ async fn still(
     size: u64,
     saves: u32,
     between: std::time::Duration,
+    listed: bool,
 ) -> anyhow::Result<()> {
     let region = RegionName::try_from(region).context("the region's name")?;
     let control = Control::open().context("the host module")?;
@@ -289,10 +437,14 @@ async fn still(
         };
         let still_us = us(whole);
         let started = Instant::now();
-        let runs = control
-            .written(&region, Bytes(size))
-            .context("written")?
-            .map_err(|missing| anyhow::anyhow!("{missing:?}"))?;
+        // Without the list this is no saver's work: it is for finding out what the asking costs the machine.
+        let runs = match listed {
+            true => control
+                .written(&region, Bytes(size))
+                .context("written")?
+                .map_err(|missing| anyhow::anyhow!("{missing:?}"))?,
+            false => Vec::new(),
+        };
         let written_us = us(started);
         let pages: u64 = runs.iter().map(|run| run.size.0 / PAGE).sum();
         let started = Instant::now();
@@ -448,7 +600,21 @@ async fn main() -> anyhow::Result<()> {
                 }
             }
         }
-        ["still", socket, owner, region, size, saves, between] => {
+        [
+            "still",
+            socket,
+            owner,
+            region,
+            size,
+            saves,
+            between,
+            rest @ ..,
+        ] => {
+            let listed = match rest {
+                [] => true,
+                ["unlisted"] => false,
+                _ => anyhow::bail!("still ... [unlisted]"),
+            };
             return still(
                 socket,
                 owner.parse()?,
@@ -456,6 +622,7 @@ async fn main() -> anyhow::Result<()> {
                 size.parse()?,
                 saves.parse()?,
                 std::time::Duration::from_micros(between.parse()?),
+                listed,
             )
             .await;
         }
@@ -486,6 +653,78 @@ async fn main() -> anyhow::Result<()> {
             }
             return Ok(());
         }
+        ["rings", socket, region, size, owner, file] => {
+            let owner = match *owner {
+                "-" => None,
+                owner => Some(owner.parse()?),
+            };
+            return rings(socket, region, size.parse()?, owner, file).await;
+        }
+        ["quiet", socket] => {
+            let mut orders = VmmClient::new(virtax_program::unix_channel(*socket))
+                .max_decoding_message_size(usize::MAX);
+            let paused = orders.pause(PauseRequest {}).await;
+            let saved = orders.save(SaveRequest {}).await;
+            match (paused, saved) {
+                (Ok(_), Ok(_)) => println!("it is paused and its devices are quiet"),
+                (paused, saved) => println!(
+                    "pause: {}; save: {}",
+                    paused.map_or_else(|status| status.message().to_owned(), |_| "done".into()),
+                    saved.map_or_else(|status| status.message().to_owned(), |_| "done".into())
+                ),
+            }
+            return Ok(());
+        }
+        ["blink", socket, times, between, how, rest @ ..] => {
+            // With a region and its size, the list of written pages is asked each time too, and thrown away.
+            let listed = match rest {
+                [] => None,
+                [region, size] => Some((
+                    Control::open().context("the host module")?,
+                    RegionName::try_from(*region).context("the region's name")?,
+                    Bytes(size.parse()?),
+                )),
+                _ => anyhow::bail!("blink ... [<region> <bytes of the region>]"),
+            };
+            let mut orders = VmmClient::new(virtax_program::unix_channel(*socket))
+                .max_decoding_message_size(usize::MAX);
+            let between = std::time::Duration::from_micros(between.parse()?);
+            let saved = match *how {
+                "saved" => true,
+                "paused" => false,
+                other => anyhow::bail!("blink ... paused or saved, not {other}"),
+            };
+            let (mut whole, mut broken, mut stood) = (0u64, 0u64, Vec::new());
+            for _ in 0..times.parse::<u64>()? {
+                let started = Instant::now();
+                let mut well = orders.pause(PauseRequest {}).await.is_ok();
+                if saved {
+                    well &= orders.save(SaveRequest {}).await.is_ok();
+                }
+                if let Some((control, region, size)) = &listed {
+                    well &= matches!(control.written(region, *size), Ok(Ok(_)));
+                }
+                well &= orders.resume(ResumeRequest {}).await.is_ok();
+                stood.push(us(started));
+                if well {
+                    whole += 1;
+                } else {
+                    broken += 1;
+                }
+                // One line for every 200 times, so that whoever ends this still knows how it went.
+                if (whole + broken) % 200 == 0 {
+                    stood.sort_unstable();
+                    println!(
+                        "{{\"how\":\"{how}\",\"list_asked\":{},\"whole\":{whole},\"broken\":{broken},\"stood_us_middle\":{}}}",
+                        listed.is_some(),
+                        stood.get(stood.len() / 2).copied().unwrap_or(0)
+                    );
+                    stood.clear();
+                }
+                tokio::time::sleep(between).await;
+            }
+            return Ok(());
+        }
         ["phase", socket] => {
             let mut orders = VmmClient::new(virtax_program::unix_channel(*socket));
             let answer = orders.holding(HoldingRequest::default()).await?;
@@ -496,12 +735,13 @@ async fn main() -> anyhow::Result<()> {
             return Ok(());
         }
         ["stands", socket, region, size, owner, wait] => {
-            let owner = match *owner {
-                "-" => None,
-                owner => Some(owner.parse()?),
+            let how = match *owner {
+                "-" => Stands::Paused,
+                "quiet" => Stands::Quiet,
+                owner => Stands::Still(owner.parse()?),
             };
             let wait = std::time::Duration::from_millis(wait.parse()?);
-            return stands(socket, region, size.parse()?, owner, wait).await;
+            return stands(socket, region, size.parse()?, how, wait).await;
         }
         ["shown", socket, region, size, owner] => {
             return shown(socket, region, size.parse()?, owner.parse()?).await;
@@ -512,7 +752,7 @@ async fn main() -> anyhow::Result<()> {
             (*socket, *region, *size)
         }
         _ => anyhow::bail!(
-            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <microseconds> [file] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | stands <vmm socket> <region> <bytes of the region> <owner or -> <milliseconds>"
+            "usage: save-cost regions | busy <vmm socket>... | run <vmm socket> <region> <bytes of the region> [file] | look <vmm socket> | open <vmm socket> <owner> <net> <queue> <place> | pump <vmm socket> <owner> <microseconds> [file] | shown <vmm socket> <region> <bytes of the region> <owner> | still <vmm socket> <owner> <region> <bytes of the region> <saves> <microseconds between> [unlisted] | go-on <vmm socket> <owner> | leave <vmm socket> <owner> | resume <vmm socket> | phase <vmm socket> | quiet <vmm socket> | rings <vmm socket> <region> <bytes of the region> <owner or -> <file> | blink <vmm socket> <times> <microseconds between> <paused or saved> | stands <vmm socket> <region> <bytes of the region> <owner, - or quiet> <milliseconds>"
         ),
     };
     let region = RegionName::try_from(region).context("the region's name")?;

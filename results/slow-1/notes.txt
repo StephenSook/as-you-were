@@ -1,0 +1,12 @@
+Read with the raw lines of this round:
+- The monitor was built from the commit that facts.txt names. The script and the asker were an earlier form of
+  tests/strict/slow.sh, slow.py and tests/strict/save-cost: without the modes that ask or do not ask the list of
+  written pages, and WITHOUT ANY RECORD OF HOW THE STOPPING AND STARTING ITSELF WENT in the two modes "paused" and
+  "saved". That those two modes really stopped and started the machine every 2,000 us is therefore not shown by this
+  round. left-standing.txt holds one "resumed" (a machine that a stand-in left paused when it was ended), which says
+  only that the stand-in was at work at that moment.
+- "into the machine" is the time from sending a datagram until the machine's program has it, by the machine's own
+  clock, which is known to half of the fastest question and answer (steps.txt, first line). With an instant every
+  2,000 us it is 13.5 s in the middle: that is a queue that grows, not a way that long.
+- The server was a virtual computer on a shared lab under load (server.txt): the times are for comparing steps of
+  one round with each other.

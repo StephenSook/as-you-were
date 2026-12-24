@@ -1,0 +1,15 @@
+     the fastest question and answer took 2.76 ms: the machine's clock is known to half of that
+     the machine never stands; its gate is opened 1,000 us after frames wait:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.31 ms (worst 1 in 100: 1.47), out of it 2.16 ms (3.72); a line and its answer 2.9 ms (3.95)
+     an instant of a save every 2,000 us:
+       1500 of 1500 echoes back in 28.46 s; into the machine 13530.66 ms (worst 1 in 100: 18468.0), out of it 6.8 ms (27.16); a line and its answer 46.55 ms (91.42)
+     an instant of a save every 20,000 us:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.32 ms (worst 1 in 100: 8.13), out of it 12.91 ms (18.12); a line and its answer 23.69 ms (24.48)
+     an instant of a save every 100,000 us:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.26 ms (worst 1 in 100: 7.44), out of it 52.64 ms (97.45); a line and its answer 103.79 ms (104.24)
+     only its processors paused and resumed every 2,000 us; the gate opened as in the first line:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.23 ms (worst 1 in 100: 1.59), out of it 2.27 ms (3.81); a line and its answer 2.9 ms (5.91)
+     paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line:
+       1500 of 1500 echoes back in 10.0 s; into the machine 1.22 ms (worst 1 in 100: 2.44), out of it 2.33 ms (3.96); a line and its answer 2.96 ms (5.82)
+     one packet that came in while the machine stood, 20 times: answered without another packet 20 times (middle 2.5 ms after the order to go on had returned), only after another packet 0 times
+     11 s, processors paused only, on the connection that the machine's start made, nothing sent to it: 3 pages changed, 0 of them not in the list of written pages

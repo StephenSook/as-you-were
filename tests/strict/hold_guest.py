@@ -2,6 +2,7 @@
 # "timed out"; any other line with the count of such lines so far. UDP 8081: each datagram is sent back as it came,
 # but "clock?" is answered with the machine's two clocks in nanoseconds: the time of day and the one that only goes on,
 # and "chatter on" makes the program write lines to its output without end (they leave over vsock) until "chatter off".
+# A datagram that begins with "T" comes back with the machine's clock that only goes on, in nanoseconds, after it.
 import os
 import socket
 import threading
@@ -23,6 +24,8 @@ def echo():
         data, who = udp.recvfrom(2048)
         if data == b"clock?":
             data = b"clock %d %d" % (time.time_ns(), time.monotonic_ns())
+        elif data[:1] == b"T":
+            data += b" %d" % time.monotonic_ns()
         elif data == b"chatter on":
             chatter.set()
         elif data == b"chatter off":

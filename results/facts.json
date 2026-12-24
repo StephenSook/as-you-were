@@ -846,6 +846,336 @@
     "value": 8,
     "worst": 8
   },
+  "slow-1-long-0-pages": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:33",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "pages that changed in 11 s with nothing sent to the machine; processors paused only, on the connection that the machine's start made",
+    "value": 3,
+    "worst": 0
+  },
+  "slow-1-one-packet-answered": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 20,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:31",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "times one packet that came in while the machine stood was answered without another packet",
+    "value": 20,
+    "worst": 0
+  },
+  "slow-1-one-packet-ms": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 20,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:32",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms from the return of the order to go on until that answer, middle",
+    "value": 2.5,
+    "worst": 3.7
+  },
+  "slow-1-paused-2000-back": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:25",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "echoes that came back; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-1-paused-2000-into": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:21",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms into the machine, middle; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 1.23,
+    "worst": 1.59
+  },
+  "slow-1-paused-2000-line": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:23",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms for a line and its answer, middle; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 2.9,
+    "worst": 5.91
+  },
+  "slow-1-paused-2000-out": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:22",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms out of the machine, middle; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 2.27,
+    "worst": 3.81
+  },
+  "slow-1-paused-2000-took": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:24",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "s until the echoes of 10 s of sending were back; only its processors paused and resumed every 2,000 us; the gate opened as in the first line",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-1-pump-back": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:5",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "echoes that came back; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-1-pump-into": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:1",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms into the machine, middle; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 1.31,
+    "worst": 1.47
+  },
+  "slow-1-pump-line": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:3",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms for a line and its answer, middle; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 2.9,
+    "worst": 3.95
+  },
+  "slow-1-pump-out": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:2",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms out of the machine, middle; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 2.16,
+    "worst": 3.72
+  },
+  "slow-1-pump-took": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:4",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "s until the echoes of 10 s of sending were back; the machine never stands; its gate is opened 1,000 us after frames wait",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-1-saved-2000-back": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:30",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "echoes that came back; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-1-saved-2000-into": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:26",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms into the machine, middle; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 1.22,
+    "worst": 2.44
+  },
+  "slow-1-saved-2000-line": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:28",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms for a line and its answer, middle; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 2.96,
+    "worst": 5.82
+  },
+  "slow-1-saved-2000-out": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:27",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms out of the machine, middle; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 2.33,
+    "worst": 3.96
+  },
+  "slow-1-saved-2000-took": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:29",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "s until the echoes of 10 s of sending were back; paused, its state taken, resumed every 2,000 us, by virtax's own orders; the gate opened as in the first line",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-1-still-100000-back": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:20",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "echoes that came back; an instant of a save every 100,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-1-still-100000-into": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:16",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms into the machine, middle; an instant of a save every 100,000 us",
+    "value": 1.26,
+    "worst": 7.44
+  },
+  "slow-1-still-100000-line": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:18",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms for a line and its answer, middle; an instant of a save every 100,000 us",
+    "value": 103.79,
+    "worst": 104.24
+  },
+  "slow-1-still-100000-out": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:17",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms out of the machine, middle; an instant of a save every 100,000 us",
+    "value": 52.64,
+    "worst": 97.45
+  },
+  "slow-1-still-100000-took": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:19",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "s until the echoes of 10 s of sending were back; an instant of a save every 100,000 us",
+    "value": 10.0,
+    "worst": 10.0
+  },
+  "slow-1-still-2000-back": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:10",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "echoes that came back; an instant of a save every 2,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-1-still-2000-into": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:6",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms into the machine, middle; an instant of a save every 2,000 us",
+    "value": 13530.66,
+    "worst": 18468.0
+  },
+  "slow-1-still-2000-line": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:8",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms for a line and its answer, middle; an instant of a save every 2,000 us",
+    "value": 46.55,
+    "worst": 91.42
+  },
+  "slow-1-still-2000-out": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:7",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms out of the machine, middle; an instant of a save every 2,000 us",
+    "value": 6.8,
+    "worst": 27.16
+  },
+  "slow-1-still-2000-took": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:9",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "s until the echoes of 10 s of sending were back; an instant of a save every 2,000 us",
+    "value": 28.46,
+    "worst": 28.46
+  },
+  "slow-1-still-20000-back": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:15",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "echoes that came back; an instant of a save every 20,000 us",
+    "value": 1500,
+    "worst": 0
+  },
+  "slow-1-still-20000-into": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:11",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms into the machine, middle; an instant of a save every 20,000 us",
+    "value": 1.32,
+    "worst": 8.13
+  },
+  "slow-1-still-20000-line": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 60,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:13",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms for a line and its answer, middle; an instant of a save every 20,000 us",
+    "value": 23.69,
+    "worst": 24.48
+  },
+  "slow-1-still-20000-out": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:12",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "ms out of the machine, middle; an instant of a save every 20,000 us",
+    "value": 12.91,
+    "worst": 18.12
+  },
+  "slow-1-still-20000-took": {
+    "commit": "3b0b80efe9781b0812a821cf50dacce38db096b3",
+    "n": 1500,
+    "run": "bash tests/strict/slow.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/slow-1/facts.txt:14",
+    "source_sha256": "e87e40d8b3d3ac43f44f4e6ca9ce19ac6ad094039f810d997c636587dceb25fa",
+    "unit": "s until the echoes of 10 s of sending were back; an instant of a save every 20,000 us",
+    "value": 10.0,
+    "worst": 10.0
+  },
   "still-1-idle-differ": {
     "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
     "n": 200,
