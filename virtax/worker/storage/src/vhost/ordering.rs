@@ -419,7 +419,9 @@ fn a_machine_that_starts_anew_does_not_wait_for_what_it_had_open_before() {
     }
 }
 
-/// Ring 0 waited for ring 1, was stopped, and started with another kick.
+/// Ring 0 waited for ring 1, was stopped, and started with another kick. It
+/// was woken by the one before: its requests had no answer until the machine
+/// kicked again, and one that waits for the answer first does not.
 #[test]
 fn a_ring_that_waits_for_another_is_woken_by_the_kick_it_has_now() {
     let disk = Arc::new(Recorded::default());

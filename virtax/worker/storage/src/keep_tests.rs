@@ -97,8 +97,15 @@ struct Server {
 impl Server {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        fs::create_dir(dir.path().join("kept")).unwrap();
+        for part in ["kept", "local"] {
+            fs::create_dir(dir.path().join(part)).unwrap();
+        }
         Self { dir }
+    }
+
+    /// This server's own drive.
+    fn local(&self) -> PathBuf {
+        self.dir.path().join("local")
     }
 
     fn root(&self) -> PathBuf {
@@ -118,7 +125,7 @@ impl Server {
             fs::write(&raised, format!("{crashed}\n")).unwrap();
         }
         let keep = Keep::open(&self.root(), &raised, node, now).unwrap();
-        keep.with_store(store.into());
+        keep.with_store(store.into(), &self.local());
         Arc::new(keep)
     }
 
@@ -462,13 +469,70 @@ fn until_the_worker_agrees_a_disk_s_places_wait_and_then_it_is_asked_itself() {
     let nobodys = asking(&second, Worker::with(answer, Vec::new()));
     nobodys.volume(&name()).unwrap();
     assert_eq!(waits(&second), [true, true]);
-    let ours = asking(&second, Worker::with(volume, Vec::new()));
+    let ours = asking(&second, Worker::with(volume, vec![held(1, "l1")]));
     ours.volume(&name()).unwrap();
     assert_eq!(waits(&second), [false, false]);
     assert_eq!(second.worker_is_back().unwrap(), []);
     // The next crash has it all again.
     let third = server.boots("c", Some("b"));
     assert_eq!(third.saved(&name()).unwrap().unwrap().1, [held(1, "l1")]);
+}
+
+/// A cluster that lost its last changes in the crash has places of the disk as
+/// free, and can grant them to another one.
+#[test]
+fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
+    let theirs = |at| Segment {
+        on: PoolName::from("other pool"),
+        ..held(at, "l1")
+    };
+    for (froze, frozen, live, places, agrees) in [
+        (false, &[][..], "l1", vec![], false),
+        (false, &[], "l1", vec![held(1, "l1")], false),
+        (false, &[], "l1", vec![held(1, "l1"), theirs(2)], false),
+        (false, &[], "l1", vec![held(1, "l1"), held(2, "l0")], false),
+        (false, &[], "l0", vec![held(1, "l1"), held(2, "l1")], false),
+        (false, &[], "l1", vec![held(1, "l1"), held(2, "l1")], true),
+        // It was granted while the crash came.
+        (
+            false,
+            &[],
+            "l1",
+            (1..4).map(|at| held(at, "l1")).collect(),
+            true,
+        ),
+        // The cluster froze it since.
+        (
+            false,
+            &["l1"],
+            "l2",
+            vec![sealed(1, "l1"), held(2, "l1")],
+            true,
+        ),
+        // This server froze it, and the cluster has not heard of it.
+        (true, &[], "l1", vec![held(1, "l1"), held(2, "l1")], true),
+        (true, &[], "l1", vec![held(1, "l1")], false),
+    ] {
+        let server = Server::new();
+        let first = server.boots("a", None);
+        let kept = opens(
+            &first,
+            Worker::with(volume(&[], "l1"), vec![held(1, "l1"), held(2, "l1")]),
+        );
+        if froze {
+            first.freezes(&name(), &"l2".into()).unwrap();
+            kept.segment(disk("l2")).unwrap();
+        }
+        let second = server.boots("b", Some("a"));
+        opens_as_kept(&second);
+        second.worker_is_back().unwrap();
+        let case = format!("{froze} {frozen:?} {live} {places:?}");
+        let asked = asking(&second, Worker::with(volume(frozen, live), places));
+        assert_eq!(asked.volume(&name()).is_ok(), agrees, "{case}");
+        assert_eq!(second.waits_for_word(&"l1".into()), !agrees, "{case}");
+        assert_eq!(second.unsure(&name()), !agrees, "{case}");
+        assert!(second.still_ours(&name()).is_ok(), "{case}");
+    }
 }
 
 /// Opens the disk as it was kept, as a vmm that goes on after a crash does.
@@ -914,6 +978,36 @@ fn a_disk_once_lost_is_kept_as_lost_whatever_the_worker_says_next() {
         why(server.boots("c", Some("b")).saved(&name()).unwrap()).to_string(),
         "server w2 has it open"
     );
+}
+
+/// The folder can be neither written nor cleared when the worker says that the
+/// disk is another server's, or nobody's, and the next crash comes before the
+/// next try: what is there still says that it is served here.
+#[test]
+fn a_disk_lost_is_refused_after_a_crash_that_came_before_it_could_be_kept_as_lost() {
+    for on in [Some("w2"), None] {
+        let server = Server::new();
+        let ours = || Worker::with(volume(&["l0"], "l1"), Vec::new());
+        opens(&server.boots("a", None), ours());
+        let second = server.boots("b", Some("a"));
+        opens_as_kept(&second);
+        second.worker_is_back().unwrap();
+        let stale = fs::read(server.answer()).unwrap();
+        sticks(&server);
+        match on {
+            Some(on) => assert!(asking(&second, elsewhere(on)).volume(&name()).is_err()),
+            None => assert!(second.word(&mut second.records(), &name(), None).is_err()),
+        }
+        comes_loose(&server);
+        fs::write(server.answer(), stale).unwrap();
+        let third = server.boots("c", Some("b"));
+        assert_eq!(why(third.saved(&name()).unwrap()), Refusal::Lost);
+
+        // A worker that opens it here again says something newer.
+        opens(&server.boots("c", None), ours());
+        let next = server.boots("d", Some("c"));
+        assert!(next.saved(&name()).unwrap().is_ok());
+    }
 }
 
 /// The disk is opened again between the decision to tell of its drop once more

@@ -9,10 +9,11 @@ import select
 import subprocess
 import time
 
-from faults import catalog, schedule
+from faults import catalog, new_seeds, schedule
 from judge import judge, totals
 from run import locked_server, observed, run_trial
 from virtax import Rig, SERVER, recovery, session, startup
+from session import ROUND, STARTUP
 from witness import clock, save
 
 IMAGES = {
@@ -137,8 +138,8 @@ def pg_numbers(db, count, name):
 def before(db, stack, path, name):
     redis = Stream(stack, db.command("redis-cli"))
     pg = Stream(stack, db.command("psql"))
-    curl = Stream(stack, ["curl", "-q", "--no-buffer", "--silent", "--max-time", "110",
-                          "--noproxy", "*", "telnet://" + ":".join(db.redis)])
+    curl = Stream(stack, ["curl", "-q", "--no-buffer", "--silent",
+                          "--max-time", str(STARTUP + ROUND), "--noproxy", "*", "telnet://" + ":".join(db.redis)])
     if curl.ask("PING 1", 2) != ["$1", "1"]:
         raise ValueError("curl start")
     if redis.ask("CLIENT SETNAME " + name) != ["OK"]:
@@ -225,7 +226,7 @@ def exercise(rig, bound, db, out, trial):
         witness = judge(raw)
         if scan == "INVALID" or witness == "INVALID":
             verdict = "INVALID"
-        elif scan != "checked" or not observed(raw, trial) or len(readings) != 10:
+        elif scan != "checked" or not observed(raw, trial) or status == "PASS" and len(readings) != 10:
             verdict = "INCOMPLETE"
         else:
             verdict = status
@@ -254,7 +255,7 @@ def main():
                 db = Databases(rig, owner)
             save(root / "images.json", IMAGES, "x")
             ok = True
-            for trial in schedule(*catalog(), 1):
+            for trial in schedule(catalog(), new_seeds(1)):
                 if trial["case"] in ("live", "panic"):
                     ok &= exercise(rig, bound, db, root / trial["case"], trial)
             return 0 if ok else 1
