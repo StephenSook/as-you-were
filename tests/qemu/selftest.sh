@@ -201,6 +201,14 @@ says 'and is no control' 'CALM plain virtax: connection kept, boot id same, valu
 says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
 says 'and says so' 'CONTROL plain virtax: connection silent, boot id different, value gone' \
   bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
+# A caller whose last question had arrived never finds out. One whose question had not is another case, and nothing is said of it.
+for left in 0 10; do
+  copy_of try-github-6 "arrived-$left"
+  sed -i "s/\"end\": \"TimeoutError: timed out\"/&, \"unconfirmed\": $left/" "$dir/arrived-$left/caller.jsonl"
+  again "arrived-$left"
+  says "a silence with $left bytes that were not confirmed" "$((left == 0))" \
+    bash -c "bash '$rounds/plain.sh' check '$dir/arrived-$left' | grep -c 'new connection. Its last question had arrived before the crash' || [ \$? = 1 ]"
+done
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
@@ -349,4 +357,4 @@ done
 printf '. "%s"\nplanted() { ls -d /not/there; }\nif planted; then exit 3; fi\n[ -z "$(planted || true)" ]\necho through\n' "$here/common.sh" > "$dir/calm.sh"
 says 'a failure that a script looks at itself does not count as one' 'through' bash -c "bash -euo pipefail '$dir/calm.sh' 2> '$dir/calm.txt'; grep STOPPED '$dir/calm.txt' || [ \$? = 1 ]"
 
-finish selftest 104
+finish selftest 106

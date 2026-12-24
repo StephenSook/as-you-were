@@ -111,3 +111,5 @@ def test_a_caller_who_is_told_to_stop_says_how_it_stood(tmp_path, answers, end):
         door.close()
     said = [json.loads(line) for line in file.read_text().splitlines()]
     assert said[-1]["end"] == end and ("asked" in said[-2]) == (answers == 3)
+    # The question did arrive, only the answer did not come. So Linux will not send it again.
+    assert said[-1].get("unconfirmed") == (0 if answers == 3 else None)
