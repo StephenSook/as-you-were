@@ -463,6 +463,8 @@ FACT {"id": "stay-large-reads-after-writes", "value": 3924, "unit": "MB/s", "n":
   memory of virtax-worker.1327: 66616 KiB, then 67437 KiB (34 looks)
 FACT {"id": "stay-looks", "value": 36, "unit": "looks, one each minute", "n": 36, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "stay-keep-grew", "value": 0, "unit": "KiB between the smallest and the largest /keep", "n": 36, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-goes-on", "value": 1909, "unit": "ms after the processors stopped", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-waits-for-the-card", "value": 578, "unit": "ms in which all but the network was ready", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 the ping every 5 ms: 7993 answers of 7997
 the card was given 1 queues in 7.7 ms; the longest hole of the ping beside it was 15.1 ms, 1 lost
 the card was given 3 queues in 7.5 ms; the longest hole of the ping beside it was 15.2 ms, 1 lost
