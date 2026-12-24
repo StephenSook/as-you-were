@@ -405,10 +405,16 @@ def _(this):
     this.stop["sent"] = 40
 
 
-@case("standstills of a program, counted before and after", 1,
-      "a program stood still for more than 1.5 s, in pieces of the same length: in 0 of 1 rounds before the crash, in 1 after it", 2)
+@case("a standstill right after the comeback, in the table", 1, "before the crash in 0 of 1 rounds, "
+      "in the first piece after it in 1, in the last in 0; left out 0", 2)
 def _(this):
     this.heard = stalled("work", 1, (102, 64))
+
+
+@case("a standstill at the end, in the table", 1, "before the crash in 0 of 1 rounds, "
+      "in the first piece after it in 0, in the last in 1; left out 0", 2)
+def _(this):
+    this.heard = stalled("work", 1, (430, 64))
 
 
 @case("a neighbour that udev gave another address", 2, "the tap had the address 02:00:00:00:00:92 before the crash")
