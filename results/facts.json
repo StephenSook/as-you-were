@@ -1635,7 +1635,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "28108e112cdc787c166ea73a591971a3826695f124d97b9c13b5383b9fcbfb25",
+    "source_sha256": "6740ec309164d7dd76be36f3e1966598e8c4c7e3ed72ce7cd322973967279ebc",
     "unit": "of the rounds: a machine with one processor went on after a panic in an interrupt",
     "value": 10,
     "worst": 10
@@ -1645,7 +1645,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "28108e112cdc787c166ea73a591971a3826695f124d97b9c13b5383b9fcbfb25",
+    "source_sha256": "6740ec309164d7dd76be36f3e1966598e8c4c7e3ed72ce7cd322973967279ebc",
     "unit": "%",
     "value": 26,
     "worst": 26
@@ -1695,7 +1695,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "28108e112cdc787c166ea73a591971a3826695f124d97b9c13b5383b9fcbfb25",
+    "source_sha256": "6740ec309164d7dd76be36f3e1966598e8c4c7e3ed72ce7cd322973967279ebc",
     "unit": "of the rounds: a machine with one processor went on, crashed at one of 15 places in KVM",
     "value": 30,
     "worst": 30
@@ -1705,7 +1705,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "28108e112cdc787c166ea73a591971a3826695f124d97b9c13b5383b9fcbfb25",
+    "source_sha256": "6740ec309164d7dd76be36f3e1966598e8c4c7e3ed72ce7cd322973967279ebc",
     "unit": "%",
     "value": 9.5,
     "worst": 78
@@ -1715,7 +1715,7 @@
     "n": 30,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "28108e112cdc787c166ea73a591971a3826695f124d97b9c13b5383b9fcbfb25",
+    "source_sha256": "6740ec309164d7dd76be36f3e1966598e8c4c7e3ed72ce7cd322973967279ebc",
     "unit": "of the rounds: a machine with two processors went on, crashed at one of 15 places in KVM",
     "value": 29,
     "worst": 29
@@ -1805,7 +1805,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "d7d16ee9ace3cc3b101c5d54d5dc1e3ba55d10cc1a36968700e51e96d052589b",
+    "source_sha256": "57e7005a4c7fd88b35d36701a419046eeaccaa89720df362b49011651dd2849f",
     "unit": "of the rounds: a machine with two processors went on, crashed while KVM took the timer's interrupt",
     "value": 10,
     "worst": 10
@@ -1815,7 +1815,7 @@
     "n": 10,
     "run": "the commands in results/processors/README.md",
     "source_line": "results/processors/README.md:1",
-    "source_sha256": "d7d16ee9ace3cc3b101c5d54d5dc1e3ba55d10cc1a36968700e51e96d052589b",
+    "source_sha256": "57e7005a4c7fd88b35d36701a419046eeaccaa89720df362b49011651dd2849f",
     "unit": "%",
     "value": 26,
     "worst": 26

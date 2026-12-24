@@ -34,6 +34,11 @@ panicked, and that they were saved as it did: `round: panicked` in `console.txt`
 that it made, in the middle 1.5 s (`gap_ms`, 85 rounds of this build). `pause_ms` is no measure of it, because a line from before
 the crash can arrive after it.
 
+**After the comeback both processors of a machine share one of the server's.** The second Linux starts with `maxcpus=1`, and
+nothing in this rig wakes the others, as `raise-next` does. So a machine with two processors does about half as much from then on
+as before, in the middle of each series 0.45 to 0.56 of it. That its two processors run at the same moment after a crash is not
+tested here.
+
 ## The controls
 
 Each of them takes one thing away that our part saves, and has to be WRONG for just that reason.
