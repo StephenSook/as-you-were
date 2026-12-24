@@ -124,6 +124,20 @@ def monitors_wrong(text, console):
     return wrong
 
 
+def load_wrong(folder, by, console):
+    """What speaks against that this crash started the image which `by` had loaded, "grow" or "arm" after it."""
+    at_load, at_crash = ((folder / name).read_text() for name in ("load.json", "crash.load.json"))
+    mark = f"{by}-{folder.name.rpartition('-')[2]}"
+    found = {
+        "nothing was written down of the load": not at_load.strip() or not at_crash.strip(),
+        "raise grow's own load was gone before the crash": by == "grow" and at_load != at_crash,
+        "raise arm loaded nothing new": by == "arm" and at_load == at_crash,
+        "the kernel did not hold what was loaded": not (folder / "held.txt").read_text().endswith("\nends with 0\n"),
+        "it did not wake from that image": f"look: my image is {mark}\n" not in console,
+    }
+    return [what for what, wrong in found.items() if wrong]
+
+
 HELD = re.compile(r"^held: (.+): pages (\d+), changed (\d+), written over (\d+), given (\d+)$", re.M)
 # This Linux uses the IOMMU's own three itself, with a driver that took them over, and the kept disk has a file system.
 IN_USE = "table of devices", "ring of commands", "log of events", "kept keep"
@@ -268,6 +282,9 @@ def judge(folder):
     if kind in ("again", "CONTROL-grow"):
         before = folder if kind == "CONTROL-grow" else folder.parent / folder.name.replace("again", "twice")
         missing, more = grown_wrong((folder / "further.txt").read_text(), (before / "first.txt").read_text())
+        if kind == "again":
+            missing += load_wrong(folder, meta["loaded_by"], console)
+            seen += f", into the image of raise {meta['loaded_by']}"
         seen += more + "".join(f", {what}" for what in missing)
 
     if kind.endswith("monitors"):

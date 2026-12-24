@@ -10,6 +10,7 @@
  *
  * /look.how can have it stay for some time after that, or have the server's own
  * system start, with two stand-ins for the monitors of machines beside it.
+ * /look.mark is the name of this image, for a round in which there are two.
  *
  * Its lines on the console are read by tests/rounds/still.sh.
  */
@@ -176,6 +177,15 @@ static void own_line(void)
 		printf("look: my line is %s", line);
 }
 
+static void own_image(void)
+{
+	FILE *file = fopen("/look.mark", "r");
+	char name[32];
+
+	if (file && fscanf(file, "%31s", name) == 1)
+		printf("look: my image is %s\n", name);
+}
+
 static int reaches(int server, const struct sockaddr_un *name)
 {
 	int other = -1, client = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -317,6 +327,7 @@ int main(int count, char **words)
 		return 1;
 	}
 	own_line();
+	own_image();
 	if (machines) {
 		room();
 		devices();

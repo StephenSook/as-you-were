@@ -39,10 +39,11 @@
 #   restart         the server's own system in the second Linux is told to restart, and a driver hangs in it: the watchdog of
 #                   the hardware ends that after two minutes, or after twice that: the one of the chipset counts twice
 #   twice           the server's own system starts in the second Linux. `raise grow` takes the dead one's memory there and
-#                   loads the next one: this Linux then has at least 95 % of what the first one had, and all of that can be
-#                   written over without a change in kept memory or in what devices still use (still/grown.py). Then it
-#                   crashes in turn. This crash is counted on its own, as `again`: as whole, and the line that the third
-#                   Linux got has each word once
+#                   loads the next one: each MiB of the first one's memory is there again or is accounted for, and all of
+#                   it can be written over without a change in kept memory or in what devices still use (still/grown.py).
+#                   Then it crashes in turn, in rounds with an odd number into the very image that `raise grow` loaded, and
+#                   in the others into one that `raise arm` put there after it. This crash is counted on its own, as
+#                   `again`: as whole, and the line that the third Linux got has each word once
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -185,7 +186,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
 
 round() { # round <kind> <number>
   local kind=$1 number=$2 to=$out/$1-$2 crash=$(($2 % cpus)) deaf=-1 late=0 first=raise-first boot from running flood
-  local over='' way='' raise=raise khz end
+  local over='' way='' raise=raise khz end loaded_by=arm
   mkdir "$to"
   case $kind in
     deaf | late | CONTROL-deaf) deaf=$(((crash + 1 + number % (cpus - 1)) % cpus)) ;;
@@ -230,14 +231,27 @@ round() { # round <kind> <number>
     # Here the second Linux runs. virtax's module is there already, and it has one processor less when the crash was not
     # on the one that a server starts with.
     crash=$((number % (cpus - 1)))
+    if [ $((number % 2)) = 1 ]; then
+      # It crashes into what `raise grow` loads. Where the dead Linux' memory is cannot be said before that, so of that one
+      # only the marked pages are looked at. In the other rounds the image is made after it, and all of that memory is.
+      loaded_by=grow
+      on "/root/still/image/next region; LOOK=kept bash /root/still/server.sh image $first look.mark grow-$number"
+    fi
     on 'bash /root/still/server.sh further' > "$to/further.txt"
+    on 'cat /run/raise/load.json' > "$to/load.json"
+    over="look.mark arm-$number"
   elif [ "$keeps" = machines ]; then
     on 'bash /root/still/server.sh module' > "$to/first.txt"
   fi
-  [ "$keeps" != machines ] || on '/root/still/image/next region'
-  on "bash /root/still/server.sh image $first $over"
-  on "/root/still/$raise arm --image /root/still/second.img" > "$to/arm.txt"
-  khz=$(sed -n 's/^line: .* tsc_early_khz=\([0-9]*\) .*/\1/p' "$to/arm.txt")
+  if [ "$loaded_by" = grow ]; then
+    khz=$to/further.txt
+  else
+    [ "$keeps" != machines ] || on '/root/still/image/next region'
+    on "bash /root/still/server.sh image $first $over"
+    on "/root/still/$raise arm --image /root/still/second.img" > "$to/arm.txt"
+    khz=$to/arm.txt
+  fi
+  khz=$(sed -n 's/^line: .* tsc_early_khz=\([0-9]*\) .*/\1/p' "$khz")
   # What this Linux has measured, from its own log: only a server that does not get the rate from the computer below.
   on 'dmesg' | sed -n 's/.*Refined TSC clocksource calibration: \([0-9]*\)\.\([0-9]*\) MHz.*/\1\2/p' > "$to/measured.txt"
   [ "$kind" != CONTROL-system ] || on 'bash /root/still/server.sh dumps'
@@ -257,6 +271,11 @@ round() { # round <kind> <number>
     on 'bash /root/still/server.sh table' > "$to/old.txt"
     # For the second Linux only: this one has its driver already.
     on 'echo "blacklist e1000e" > /etc/modprobe.d/still.conf; sync'
+  fi
+  if [ "$kind" = again ]; then
+    on 'cat /run/raise/load.json' > "$to/crash.load.json"
+    # It reads the pieces back that the kernel holds, and compares their hashes.
+    on '/root/still/raise loaded; echo "ends with $?"' > "$to/held.txt"
   fi
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
@@ -282,8 +301,8 @@ round() { # round <kind> <number>
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
-  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"utc":"%s"}\n' \
-    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"loaded_by":"%s","utc":"%s"}\n' \
+    "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
   # Whatever becomes of this Linux then: it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
   python3 -I "$here/still/count.py" "$to" || true

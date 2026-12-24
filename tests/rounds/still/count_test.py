@@ -40,7 +40,9 @@ KHZ = 3_792_854
 WAKE = {"keeps": "machines", "went_on": True, "reasons": [], "processors": 4, "asleep": 0, "counter_khz": KHZ, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
 # The second crash of two: what was kept over the first one is there again too.
 BOTH = {**WAKE, "found": {"regions": 2, "layers": 2, "bytes": 524288}}
-LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older")
+LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older") + "look: my image is grow-1\n"
+# Who loaded the image of that crash, what was written down of it then and just before the crash, and what the kernel held.
+OWN_LOAD = "grow", "{sum of the one}", "{sum of the one}", "loaded: as written down\nends with 0\n"
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
@@ -147,7 +149,7 @@ def reason(wake, boot="b1"):
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST, load=OWN_LOAD):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
@@ -159,8 +161,11 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         for name in "twice-1", f"{kind}-1":
             (Path(folder) / name / "first.txt").write_text(first)
         (to / "further.txt").write_text(further)
+        loaded_by, at_load, at_crash, held = load
+        for name, text in ("load.json", at_load), ("crash.load.json", at_crash), ("held.txt", held):
+            (to / name).write_text(text)
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz, "loaded_by": loaded_by}))
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
@@ -186,6 +191,12 @@ def timed(kind, handed_on, measured, used=None):
     """A round in which only the rate of the time counter is of interest."""
     wake, look = (BOTH, LOOK2) if kind == "again" else (WAKE, LOOK)
     return kind, PANIC + look, {**wake, "counter_khz": used or KHZ}, "", "", "", "", None, "700 700 600\n", (handed_on, measured)
+
+
+def loaded(*load, image="grow-1"):
+    """The second of two crashes, into an image that was loaded in this way."""
+    look = LOOK2.replace("my image is grow-1", f"my image is {image}")
+    return "again", PANIC + look, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, load
 
 
 def grown(further=FURTHER, first=FIRST, kind="again"):
@@ -271,6 +282,13 @@ CASES = [
     ("two crashes, the second of them", "as it has to be", ("again", PANIC + LOOK2, BOTH)),
     ("the second one without what was kept over the first", "WRONG", ("again", PANIC + LOOK, WAKE)),
     ("the second one with what was kept before, but not as it was", "WRONG", ("again", PANIC + LOOK2.replace("1 of 1", "0 of 1"), BOTH)),
+    ("a crash into the image that raise arm put there after raise grow", "as it has to be", loaded("arm", "{one}", "{another}", OWN_LOAD[3], image="arm-1")),
+    ("another image than the one that raise grow loaded", "WRONG", loaded("grow", "{one}", "{another}", OWN_LOAD[3])),
+    ("one that the kernel does not hold as it was loaded", "WRONG", loaded("grow", "{one}", "{one}", "NOT PROTECTED: it changed\nends with 1\n")),
+    ("a Linux that woke from another image", "WRONG", loaded(*OWN_LOAD, image="arm-1")),
+    ("one that does not say from which image it is", "WRONG", ("again", PANIC + LOOK2.replace("look: my image", "look: an image"), BOTH)),
+    ("a raise arm that changed nothing", "WRONG", loaded("arm", "{one}", "{one}", OWN_LOAD[3], image="arm-1")),
+    ("nothing written down of the load", "WRONG", loaded("grow", "", "", OWN_LOAD[3])),
     ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
     ("others can read what is kept", "WRONG", ("whole", PANIC + LOOK, WAKE, "", "", "", "", None, "755 755 644\n")),
     ("another rate of the time counter", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "counter_khz": KHZ + 1})),
