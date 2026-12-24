@@ -63,21 +63,18 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 class Stand(Rig):
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, kind="qemu"):
+                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0, kind="qemu"):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
         with the record of the crash, and with `forgets` the disk lost a confirmed number. The old Linux
-        `lingers` for so many seconds after its last line, or longer until the caller has had an answer in
-        them, and the next one can be asked after `boots` seconds. No server is back at once: the caller
-        has to have read the last answer and sent the request that meets the crash."""
+        `lingers` after its last line, and the next one can be asked after `boots` seconds."""
         super().__init__(7, kind=kind)
         self.folder, self.cpus = folder, cpus
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
         self.lingers, self.boots = lingers, boots
-        self.dying = None
         self.arguments, self.second_boot = ARGUMENTS, None
         self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
         self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
@@ -91,7 +88,7 @@ class Stand(Rig):
         self.shown = [f"folder={folder}", "address=server.example", "host_key=ssh-ed25519 AAAAserver",
                       "listener_address=listener.example", "listener_key=ssh-ed25519 AAAAlistener",
                       f"listener_boot={uuid4()}", f"login_file={folder / 'key'}"]
-        self.machine, self.version, self.on = "m-played", VERSION, "played"
+        self.machine, self.version = "m-played", VERSION
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
         self.start()
 
@@ -123,13 +120,10 @@ class Stand(Rig):
         return self.listener
 
     def call(self, action, *args, timeout=120):
-        if self.dying:  # The driver has read the last line, or it would not ask for the next thing.
-            child, self.dying = self.dying, None
-            self.later(0, self.linger, child)
         if action == "show" and self.kind == "metal":
             return "\n".join(self.shown) + "\n"
         if action == "ssh":
-            up = f"{(clock() - self.began) // 10**7 / 100:.2f} 0.00"  # Linux leaves out what is less than a hundredth.
+            up = f"{(clock() - self.began) / 10**9:.2f} 0.00"
             if "/dev/kmsg" in args[0]:
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
@@ -137,9 +131,7 @@ class Stand(Rig):
             if "api-key" in args[0]:
                 return self.played["api"] + "\n"
             if "/proc/cpuinfo" in args[0]:
-                return f"6.8.0-played\nmodel name : played\n{self.arguments}\n"
-            if "SHA256SUMS" in args[0]:
-                return f"{'0' * 64}  SHA256SUMS\n"
+                return f"6.8.0-played\nmodel name : played\n{'0' * 64}  SHA256SUMS\n{self.arguments}\n"
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
@@ -163,17 +155,19 @@ class Stand(Rig):
         assert action == "crash"
         before, start = self.boot, len(self.text)
         time.sleep(self.slow)
-        asked = self.order()
+        asked = clock()
+        time.sleep(0.3)
         child = self.children[-1]
         if self.lingers:
-            self.dying = child
+            self.later(self.lingers, self.end, child)
         else:
             self.end(child)
         if self.forgets:
             # The last number can still be on its way. The one before it was confirmed.
-            (self.folder / "lost-block").write_text(str(self.numbers() - 2))
+            numbers = max(self.folder.glob("witness.numbers-*"), key=lambda p: p.stat().st_mtime_ns)
+            blocks = numbers.stat().st_size // 4096
+            (self.folder / "lost-block").write_text(str(blocks - 2))
         self.text += LINE + "\n"
-        self.died = clock()
         self.boot, self.began = str(uuid4()), clock()
         self.second_boot = self.boot if self.takeover else None
         release, record = (SECOND, " elfcorehdr=0x34000000") if self.takeover else ("6.8.0-played", "")
@@ -185,41 +179,10 @@ class Stand(Rig):
         return (f"planted=sysrq\nasked_ns={asked}\nconsole_from={start}\n"
                 f"boot_before={before}\npanic={LINE}\n")
 
-    def order(self):
-        """When the order to crash went out. The machine ran on for a moment after it."""
-        asked = clock()
-        self.run_on(0.3)
-        return asked
-
-    def numbers(self):
-        """How many numbers the guest has on its disk for the newest caller."""
-        files = [path.stat() for path in self.folder.glob("witness.numbers-*")]
-        return max(files, key=lambda s: s.st_mtime_ns).st_size // 4096 if files else 0
-
-    def run_on(self, seconds):
-        """The machine runs on for so long, and until the caller has had an answer in that time, however slow
-        the disk of this computer is: the guest answers when a number is on it. Of three new numbers the
-        second can be one that the guest sent without being asked. The third was asked for by a caller that
-        had the answer to one of the two. A caller that asks nothing more is not waited for."""
-        end, had = clock() + seconds * 10**9, self.numbers()
-        for _ in range(1000):
-            if clock() >= end and self.numbers() >= had + 3:
-                return
-            time.sleep(0.01)
-
-    def linger(self, child):
-        self.run_on(self.lingers)
-        self.end(child)
-
     def end(self, child):
         child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
         if self.away is not None:
-            self.later(self.away, self.wake, child)
-
-    def wake(self, child):
-        with (self.folder / "went-on").open("a") as file:
-            file.write(f"{clock()}\n")
-        child.send_signal(signal.SIGCONT)
+            self.later(self.away, child.send_signal, signal.SIGCONT)
 
     @staticmethod
     def later(seconds, *what):
@@ -234,7 +197,7 @@ class Stand(Rig):
                 raise RuntimeError("vx machine get")
             up = self.children[-1].poll() is None
             return json.dumps(dict(id=self.machine, phase="running" if up else "stopped",
-                                   on=self.on, made="played", shape=dict(cpus=self.cpus)))
+                                   on="played", made="played", shape=dict(cpus=self.cpus)))
         if action == ("machine", "stop"):
             if not self.known:
                 raise RuntimeError("vx machine stop")

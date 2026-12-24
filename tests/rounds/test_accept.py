@@ -63,8 +63,8 @@ def console(edit):
 
 def quiet_crash(path):
     """The request that waited longest was sent only when the machine was back."""
-    asked, answers = ([row["t_ms"] for row in record.rows(path / name)] for name in ("caller.jsonl", "guest.jsonl"))
-    n = max(range(3, len(answers)), key=lambda n: answers[n] - asked[n])
+    answers = [a["t_ms"] for a in record.rows(path / "guest.jsonl")]
+    n = max(range(3, len(answers)), key=lambda n: answers[n] - answers[n-1])
     change(path, "caller.jsonl", lambda rows: rows[n].update(t_ms=answers[n] - 1))
 
 
@@ -213,20 +213,6 @@ def test_a_round_without_a_crash_says_so(played, replay):
     assert replay(played / "1-live") == ("PASS", "no_crash_continuous")
 
 
-def test_a_caller_that_asks_something_else(tmp_path, replay):
-    """Each answer is right. But the questions are not those of the plan, so it is not that round."""
-    with pytest.MonkeyPatch.context() as patch:
-        exchange = Witness.exchange
-
-        def one_more(self, op, timeout=None):
-            if op == "challenge":
-                exchange(self, "work", timeout)
-            return exchange(self, op, timeout)
-        patch.setattr(Witness, "exchange", one_more)
-        root = play(tmp_path, 1, "live")
-    assert replay(root / "1-live") == ("INCOMPLETE", "missing_questions")
-
-
 def test_what_is_wrong_stands_side_by_side(played, tmp_path, replay):
     """The guest is another one, and the disk has lost numbers. Both are said, in each order."""
     raw = shutil.copytree(played / "1-panic", tmp_path / "raw")
@@ -269,7 +255,6 @@ def weaker(tmp_path_factory):
     """The second judge without one of its checks."""
     folder, built = tmp_path_factory.mktemp("weaker"), {}
     source = SOURCE.read_text()
-    shutil.copy(SOURCE.with_name("bars.json"), folder)
     cut = {"platform_faults": ("fault.Match(b)", "len(b) < 0"),
            "scan": ('!ok || !bytes.HasPrefix(b, []byte("checked "))', "ok && b == nil")}
 
@@ -453,6 +438,8 @@ def test_both_judges_know_the_release_of_today():
     root = Path(__file__).resolve().parents[2]
     commit = judge.VIRTAX[virtax.TODAY]
     assert f"version v{virtax.TODAY}, commit `{commit}`" in (root / "docs/VIRTAX-IMPORT.md").read_text()
+    other = (root / "tests/rounds/recheck.go").read_text()
+    assert all(f'"{name}": "{made}",' in other for name, made in judge.VIRTAX.items())
 
 
 @pytest.mark.parametrize("line,right", [

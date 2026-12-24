@@ -190,28 +190,6 @@ fn a_queue_address_written_once_the_driver_is_ok_changes_nothing_a_pause_or_a_re
     assert!(restored.running(), "it runs on from the state");
 }
 
-/// A kept machine hears of a new configuration once that is written down: one
-/// told before could come back to the old one after it had read the new.
-#[test]
-#[ignore = "needs /dev/kvm"]
-fn a_kept_device_s_new_configuration_is_told_when_it_is_written_down() {
-    use crate::vm::pci::Function;
-    for kept in [false, true] {
-        let mut device = transport(&Arc::new(AtomicUsize::new(0)));
-        device.write_common(0x10, 0);
-        if kept {
-            Function::keep(&mut device, 0);
-        }
-        let told = |device: &Transport| device.described(&[]).msix.unwrap().vectors[0].pending;
-        assert!(!told(&device));
-        device.config_changed();
-        assert_eq!(device.read_common(0x15), 1);
-        assert_eq!(told(&device), !kept);
-        Function::written(&mut device);
-        assert!(told(&device));
-    }
-}
-
 /// A driver's start, a pause and its resume, and a restore each start the
 /// device as they did, its status as its driver set it; a reset after any of
 /// them lets its driver start it again, and a restored device is one its

@@ -69,8 +69,8 @@ run() {
   from=$(server console "$n" --size)
   seed=$((RANDOM * 32768 + RANDOM))
   say "$machines machines, seed $seed"
-  on "/root/state/against_virtax $machines $seed; echo \"exit code \$?\"" > "$out/compared.txt" 2>&1 || true  # ignored: check takes the result from the file, and says INCOMPLETE where it is not whole
-  on "/root/state/against_virtax 3 $seed --spoil; echo \"exit code \$?\"" > "$out/CONTROL.txt" 2>&1 || true  # ignored: check takes the result from the file, and says INCOMPLETE where it is not whole
+  on "/root/state/against_virtax $machines $seed; echo \"exit code \$?\"" > "$out/compared.txt" 2>&1 || true
+  on "/root/state/against_virtax 3 $seed --spoil; echo \"exit code \$?\"" > "$out/CONTROL.txt" 2>&1 || true
   server console "$n" --from "$from" | tr -d '\r' > "$out/console.txt"
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"

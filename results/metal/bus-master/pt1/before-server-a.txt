@@ -1,2 +1,0 @@
-0fd4e305
-GT line=6 fires=6 late=0.0ms up=6.133 date=1798066610.863 boot=945f1782 ctr=15346927459 fp=0 ram=136/0 disk=69260/0 tcp=0/0/0 conn=0 sleeps=5670 gaps=0 cpu=5602,5669 ping=84953,84953 ask=32793

@@ -1,8 +1,0 @@
-│ Hibernating machine mch_87f6fa5894bbd059e7e2
-│ Waiting for: not protected: the machine's state was handed out: it may run somewhere else
-The machine mch_87f6fa5894bbd059e7e2 is hibernated.
-       Phase: hibernated
-│ Waking machine mch_87f6fa5894bbd059e7e2
-The machine mch_87f6fa5894bbd059e7e2 is running.
-       Phase: running
-hibernated=mch_87f6fa5894bbd059e7e2

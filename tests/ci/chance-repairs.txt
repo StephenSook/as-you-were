@@ -1,5 +1,0 @@
-# Commits of ours that repair a test of virtax and touch nothing else. chance.sh applies each one that the
-# compared commit holds to unchanged virtax too, so that both trees run the same test.
-2322bd3cddc976a0b274112a45b17d409bb7eab0
-15d7f1f38a453df4e7f3d7f3f8c8b291652aa2ae
-be7ec53d6080a7b57dd96ccde7b210c5f129ee4f

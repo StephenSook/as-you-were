@@ -1,8 +1,0 @@
-│ Hibernating machine mch_e74995dddb821a7ad97f
-│ Waiting for: not protected: the machine's state was handed out: it may run somewhere else
-The machine mch_e74995dddb821a7ad97f is hibernated.
-       Phase: hibernated
-│ Waking machine mch_e74995dddb821a7ad97f
-The machine mch_e74995dddb821a7ad97f is running.
-       Phase: running
-hibernated=mch_e74995dddb821a7ad97f

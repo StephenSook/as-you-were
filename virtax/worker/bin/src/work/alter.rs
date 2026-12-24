@@ -7,7 +7,6 @@ use virtax_init_proto::init;
 use virtax_machine::proto as machine;
 use virtax_vmm as vmm;
 
-use super::known::Known;
 use super::{Hand, STILL_AFTER, durable, lock, phase, refused};
 use crate::cluster::Cluster;
 use crate::link::Order;
@@ -184,14 +183,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         let mut in_use = Vec::new();
         let had = running.has.clone();
-        let known = self.known(id).await?;
         for net in had
             .nets
             .iter()
             .filter(|net| !wanted.shape.nets.iter().any(|wanted| wanted.is(net)))
         {
             tracing::info!(%id, net = %net.name, "the net leaves the machine");
-            self.unplug(id, &Device::Net(net), &known)
+            self.unplug(id, &Device::Net(net))
                 .await
                 .with_context(|| format!("net {} cannot be taken away", net.name))?;
         }
@@ -204,7 +202,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             match told.without(&Device::Block(disk)) {
                 true => {
                     tracing::info!(%id, block = %disk.name, "the block leaves the machine");
-                    self.unplug(id, &Device::Block(disk), &known)
+                    self.unplug(id, &Device::Block(disk))
                         .await
                         .with_context(|| format!("disk {} cannot be taken away", disk.name))?;
                 }
@@ -571,13 +569,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         Ok(())
     }
 
-    async fn unplug(
-        &mut self,
-        id: &MachineId,
-        device: &Device<'_>,
-        known: &Known,
-    ) -> anyhow::Result<()> {
-        debug_assert!(known.is_of(id), "it is known of {id}");
+    async fn unplug(&mut self, id: &MachineId, device: &Device<'_>) -> anyhow::Result<()> {
         let request = vmm::UnplugRequest {
             unplug: Some(match device {
                 Device::Block(disk) => vmm::unplug_request::Unplug::Block(disk.name.0.clone()),

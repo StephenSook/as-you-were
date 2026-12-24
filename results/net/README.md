@@ -1,6 +1,6 @@
 # Rounds for the network of a server that crashed
 
-All on 23 and 24 December 2026, on virtual servers with Ubuntu 24.04 and Linux 7.0.0-56-generic. Each crash is planted: a real
+All on 23 December 2026, on virtual servers with Ubuntu 24.04 and Linux 7.0.0-56-generic. Each crash is planted: a real
 panic through `/proc/sysrq-trigger`. After it a second Linux runs with one processor.
 
 A fault of QEMU with shadow stacks can kill such a server by itself. All rounds ran with `nousershstk` on the kernel line,
@@ -13,9 +13,7 @@ Made with `tests/rounds/network.sh`: a server with virtax v0.1.18, installed as 
 one after `raise-net put`. `counted.txt` says how many are gone or new, `different.txt` which. `console.txt` is cut to the
 Linux that crashed and the one after it; before that it held the older starts of the same server. The fingerprint of Ubuntu's
 kernel key, the same on every computer, is replaced by `(hash)` in it, because the search for secrets takes it for one. The names of the programs
-for which Ubuntu loads a profile are left out as well, and so is one line with the name of an author of Linux: they have
-nothing to do with this. The numbers in the tables are those of `counted.txt`, from the `objects.py` of that day. The one of
-now leaves out one or two more objects (2,694 are left in `network-1`, 2,703 in `network-small`) and finds none gone or new.
+for which Ubuntu loads a profile are left out as well: they have nothing to do with this.
 
 | Folder | What was planted | Before | After | Gone | New | Verdict |
 |---|---|---|---|---|---|---|
@@ -42,10 +40,6 @@ A round without a planted fault ran twice before `network-small` with 1 GiB. The
 `lo` was not put back, and the list of objects did not know that one more number depends on the size of the memory. Both were
 mended, and the second one passed. Before those, one round with 2 GiB failed, because in the small image nothing makes
 `/dev/stdin`, and one because the kernel's settings for networks were missing.
-
-`tables` is not a round: `maps.json` is what `bpftool -j -f map show` prints on a running server with virtax v0.1.18 as its
-makers install it, without the names of the programs that hold a table, and `tables.txt` adds up what the kernel says each
-table of virtax takes (`tests/rounds/objects.py maps`).
 
 ## The list is kept while the server runs
 
@@ -91,13 +85,13 @@ dying Linux wrote it, 64 bytes for each entry. `second.txt` is what the second L
 ## The same, read out of the dead kernel's memory
 
 The rig is the one from above, but no module and no code of ours runs in the kernel that dies. `raise-net` finds the table in
-the memory of the dead kernel (`raise/dead/src/lib.rs`) and puts the connections back. In each of these rounds a caller of a
+the memory of the dead kernel (`raise/net/src/dead.rs`) and puts the connections back. In each of these rounds a caller of a
 public port sends all the time.
 
 | Folder | What was planted | Put back | Held connections that went on | Opened just before | UDP answers | Resets and ICMP errors after the crash |
 |---|---|---|---|---|---|---|
 | `read-by-second-1` | nothing | 3,572 | 4 of 4 | 400 of 400 | 200 of 200 | 0 |
-| `read-by-second-many` | a table with 173,243 connections beside those of machines | 172,673 | 4 of 4 | 400 of 400 | 143 of 143 | 0 |
+| `read-by-second-many` | 240,000 packets, each of a connection of its own; the table then had room for 173,212 | 172,673 | 4 of 4 | 400 of 400 | 143 of 143 | 0 |
 | `read-by-second-damaged` | four rows of the table are damaged while the kernel dies (`planted.txt`) | 1,797, and 4 rows counted as broken | 4 of 4 | 400 of 400 | 200 of 200 | 0 |
 | `read-by-second-no-table` | the table is not put back | none | 1 of 4 | 1 of 400 | 0 of 200 | 409 |
 
@@ -126,8 +120,8 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
 | `callers-twice-1` | a second crash, 6 s after the network was back | 1,557 / 1,557, then 6,619 / 6,619 | 2 of 2 | 2 of 2 | 1,429 of 1,429 | 508 of 508 |
 | `callers-twice-2` | the same | 4,243 / 4,243, then 8,596 / 8,596 | 2 of 2 | 2 of 2 | 1,160 of 1,160 | 668 of 668 |
 | `callers-wrong-entries` | four entries that cannot be right (`first.txt`) | 1,119 / 1,119; 3 and 1 left out | 2 of 2 | 2 of 2 | 400 of 400 | 128 of 128 |
-| `callers-full` | callers until the maps were full, which have room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
-| `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000, of which 977 stayed; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
+| `callers-full` | 300,000 packets, each of a caller of its own, for maps with room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
+| `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
 | `callers-no-entered` | the ingress node's map `VIRTAX_ENTERED` is not read | 1,426 / none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 153 |
 | `callers-nothing` | none of these maps is read | none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 200 |
 
@@ -157,189 +151,6 @@ The same with raise's own small image, in which `raise-net put` runs before anyt
 - Reading took 27 to 128 ms and putting back up to 117 ms with up to 8,596 connections; with the full maps 738 ms, and then
   262 ms (worker) and 173 ms (ingress) at the same time. The computer had much other work.
 
-## Connections of a machine that goes on
-
-Made with `tests/rounds/port.sh` on 24 December between 05:56 and 06:04 UTC, on one virtual server with four processors and
-virtax v0.1.19. All programs of the server are those of one build of this repository, commit 00354d0e3 (`release.txt` of
-that build has the sha256 228f0ab6d6952b1c4dce643c0fff25ece2258028ad66f92d59d98148aacd0a80), put in by its installer, and
-nothing was exchanged by hand. `programs.txt` has their hashes. The machine is made with `vx`, and now it does go on. The
-crash is that of a round of `run.py`, whose own machine is beside this one; `results/round` is what that round recorded and
-how it was judged. The scripts are those of commit affc4e390.
-
-On each TCP connection only one side says a number, so it is known who has to be the first there after the crash. "Went on"
-means that the other side has each of these numbers, once and in order.
-
-| Folder | What was planted | Way | Machine speaks first | Caller speaks first | Of these opened in the last 5 ms | UDP | The caller heard nothing for | Verdict |
-|---|---|---|---|---|---|---|---|---|
-| `ways-1` | nothing | in | 26 of 26 | 26 of 26 | 5 of 5 | 36 of 36 | 1.998 s | PASS |
-| | | out | 26 of 26 | 26 of 26 | 3 of 3 | 36 of 36 | | PASS |
-| `ways-2` | nothing | in | 27 of 27 | 27 of 27 | 5 of 5 | 36 of 36 | 1.901 s | PASS |
-| | | out | 26 of 26 | 26 of 26 | 4 of 4 | 36 of 36 | | PASS |
-| `ways-3` | nothing | in | 27 of 27 | 28 of 28 | 6 of 6 | 35 of 35 | 2.907 s | PASS |
-| | | out | 26 of 26 | 26 of 26 | 2 of 2 | 36 of 36 | | PASS |
-| `ways-4` | nothing | in | 27 of 27 | 27 of 27 | 4 of 4 | 33 of 33 | 2.948 s | PASS |
-| | | out | 25 of 25 | 26 of 26 | 3 of 3 | 34 of 34 | | PASS |
-| `ways-5` | nothing | in | 27 of 27 | 27 of 27 | 5 of 5 | 36 of 36 | 1.916 s | PASS |
-| | | out | 26 of 26 | 26 of 26 | 2 of 2 | 35 of 35 | | PASS |
-| `ways-no-entered` | the second Linux does not put back which callers came in through the ingress | in | 0 of 29 | 30 of 30 | 3 of 6 | 0 of 34 | 3.040 s | FAIL, as it has to |
-| | | out | 26 of 26 | 26 of 26 | 2 of 2 | 33 of 33 | | PASS |
-| `ways-no-outside` | it does not put back the kernel's table of the connections to the outside | in | 31 of 31 | 30 of 30 | 5 of 5 | 36 of 36 | 1.876 s | PASS |
-| | | out | 27 of 27 | 4 of 29 | 2 of 2 | not measured | | FAIL, as it has to |
-
-"In" are connections that callers opened through a public port of `vx port allocate`, "out" are those that the machine opened
-to a program outside. All were opened before the crash. Each folder has a few more that were opened after it, and they all
-went on too. `ways-facts.txt` has the sums, counted anew from `told.json` by `tests/rounds/ways.py fact`.
-
-- **The crash was on a processor without other work.** A dying Linux writes its last words to the console first. That took
-  30 to 60 ms here, in which the processor that crashed does nothing else. What waits for it opens no connection any more.
-  So that there are connections from the last 5 ms, the round draws a processor for the crash, and keeps the machines and
-  the packets of the card on the others (`processors.txt`). What the last milliseconds are like when a machine or the card
-  used that processor, these rounds do not show.
-- The two controls show the two tables apart: without the one only the connections of callers fail, without the other only
-  those of the machine.
-- `verdict-out.txt` in `ways-5` says 36 of 36 for UDP, and here it is 35 of 35: one of them was asked only after the crash. The
-  machine took a crash shorter than 2 s for lost answers, and asked anew. `ways.py` now counts only what was asked before,
-  and the machine knows a crash from 1 s on. In `ways-no-outside` all twelve were such, so UDP is not measured there.
-- The case `restart` in `results/round` is `run.py`'s own control: a server that starts anew in the ordinary way has to FAIL.
-- The computer had other work (`load.txt`), and the server had four of its cores to itself.
-
-### A caller who is silent after the first answer
-
-Made with `tests/rounds/asked.sh` on 24 December between 06:52 and 07:25 UTC, on the same server. These rounds are trials and
-not counted ones: `raise-net` was exchanged by hand, and virtax's own start in the second Linux was held up for 10 s
-(`planted.txt`), as late as it comes on a real server. One caller has a question under way when the server crashes, hears the
-answer, says nothing for 5 s, and asks again. The scripts are those of commit 3dbef3cfe, and in `asked-before-3` and
-`asked-repair-*` of the ones before it, with the same `asked.py`.
-
-| Folder | `raise-net` | First answer | The next one, 5 s later | One more | Verdict |
-|---|---|---|---|---|---|
-| `asked-before-1` | of build 00354d0e3 | 1.598 s | 6.971 s | 0.001 s | FAIL |
-| `asked-before-2` | the same | 2.076 s | 6.731 s | 0.004 s | FAIL |
-| `asked-before-3` | the same | 3.598 s | 6.902 s | 0.001 s | FAIL |
-| `asked-quick-1` | the same source, and commit e798d1dbd: the card asks for its router 20 times a second | 2.077 s | 7.453 s | 0.001 s | FAIL |
-| `asked-quick-2` | the same | 1.924 s | 7.024 s | 0.001 s | FAIL |
-| `asked-quick-3` | the same | 1.951 s | 6.646 s | 0.002 s | FAIL |
-| `asked-quick-4` | the same | 1.934 s | 6.522 s | 0.001 s | FAIL |
-| `asked-repair-1` | with commit 78d06d4f8: `vx-ing` has its address from before the crash | 1.922 s | 0.001 s | 0.003 s | PASS |
-| `asked-repair-2` | the same | 1.915 s | 0.001 s | 0.001 s | PASS |
-| `asked-repair-3` | the same | 1.882 s | 0.001 s | 0.001 s | PASS |
-| `asked-1` | the source of 00354d0e3 with both commits | 1.948 s | 0.001 s | 0.001 s | PASS |
-| `asked-2` | the same | 1.979 s | 0.001 s | 0.001 s | PASS |
-| `asked-3` | the same | 1.972 s | 0.001 s | 0.009 s | PASS |
-
-- What closed the way: the second Linux makes the pair of devices to the ingress node, and the kernel makes up a hardware
-  address for the host's end. The ingress node notes it with the first packet. When the server's own system starts, udev
-  gives that end another one, and Linux drops what still comes for the old one. Anything that the machine or the server
-  sends to the ingress node opens the way again. `devices.txt` shows that udev's own rule for that (`99-default.link`)
-  looked at the device in each of these rounds.
-- "One more" is asked after udev was told to look at `vx-ing` once more.
-- **Two versions of this test before that one were green for nothing.** `run.py` played beside the caller, and its own caller
-  never stops asking, so the way was open again before anybody could notice.
-
-### A server whose processors are all busy
-
-`tests/rounds/port.sh` of commit e089bf861 as it was before its last change, with `LOAD=40`: 40 programs that do nothing but
-count, on the same eight threads of the computer on which the server has its four processors. The build is that of `ways-1`.
-`verdict-out.txt` is made anew from `told.json` with the judge of commit 03107e41e, which leaves out questions that were
-asked after the crash. "In" and "out" are connections, and then questions on UDP ways.
-
-| Folder | In | Out | The caller heard nothing for | Verdicts |
-|---|---|---|---|---|
-| `busy-1` | 66 of 66, 36 of 36 | 51 of 51, 33 of 33 | 13.581 s | none opened in the last 5 ms: INCOMPLETE |
-| `busy-2` | 60 of 60, 36 of 36 | 51 of 51, 34 of 34 | 18.236 s | PASS both ways |
-| `busy-3` | 66 of 66, 36 of 36 | 50 of 50, 30 of 30 | 16.682 s | none opened in the last 5 ms: INCOMPLETE |
-
-Everything takes longer, and nothing was lost. `busy-facts.txt` has the sums.
-
-### A switch that opens late
-
-In `neighbours`. `table.txt` is a measurement in three network namespaces without a crash, made with `measure.sh.txt`: a
-router behind a switch that passes nothing for the first N milliseconds after the card is up, and somebody who sends a
-number every 10 ms. "Plain" is Linux as it is, "stale" and "probe" have the router's address from before, "often" asks every
-50 ms, and the two with "wrong" have an address that is no longer right. Two runs each:
-
-| N | Linux as it is | The address from before is kept | It asks every 50 ms |
-|---|---|---|---|
-| 300 ms | first packet after 1,032 and 1,060 ms, 0 lost | 313 to 321 ms, 30 lost | 306 and 308 ms, 0 lost |
-| 1,500 ms | 2,042 and 2,049 ms, 0 lost | 1,510 to 1,522 ms, 150 lost | 1,538 and 1,539 ms, 0 lost |
-| 3,500 ms | 4,121 and 4,124 ms, 310 lost | 3,514 to 4,119 ms, 309 to 350 lost | 3,534 and 3,542 ms, 0 lost |
-
-An address that is no longer right keeps the server silent for 3.1 s ("probe") or 8.2 to 8.3 s ("stale"), without any switch.
-`room.txt` and the last lines of `table.txt` have many senders at once: how many packets wait in 1 MiB. The room that Linux
-counts for a packet is more than its bytes, so 1,092 small ones fit, and by the same count 455 of 1,400 bytes.
-
-The folders are crashes with `tests/rounds/switch.sh`, whose switch passes nothing for 300 ms after the card came up. They
-are trials and not counted ones. `raise-net` is that of build 00354d0e3 in `switch-before`, one with what is commit e798d1dbd now in all
-others, and with 78d06d4f8 too in `switch-4` to `switch-6` and `busy-switch-2` to `busy-switch-4`.
-
-| Folder | Questions lost in the closed switch | First packet after it opened | In | Out | The caller heard nothing for |
-|---|---|---|---|---|---|
-| `switch-before` | 1 | 723 ms: FAIL | 54 of 54, 36 of 36 | 50 of 50, 36 of 36 | 2.980 s |
-| `switch-1` | 6 | 41 ms | 61 of 61, 35 of 35 | 56 of 56, 35 of 35 | 2.268 s |
-| `switch-2` | 6 | 41 ms | 54 of 54, 36 of 36 | 50 of 50, not measured | 2.209 s |
-| `switch-3` | 5 | 39 ms | 54 of 54, 36 of 36 | 51 of 51, 35 of 35 | 2.302 s |
-| `switch-4` | 6 | 44 ms | 66 of 66, 36 of 36 | 55 of 55, 36 of 36 | 2.697 s |
-| `switch-5` | 7 | 41 ms | 54 of 54, 35 of 35 | 52 of 52, 34 of 34 | 4.275 s |
-| `switch-6` | 6 | 44 ms | 55 of 55, 34 of 34 | 52 of 52, 36 of 36 | 2.741 s |
-| `busy-switch-1` (40 programs count) | 3 | 44 ms | 50 of 50, 24 of 24 | 49 of 50, 36 of 36: FAIL | 24.504 s |
-| `busy-switch-2` (the same) | 3 | 0 ms | 57 of 57, 36 of 36 | 54 of 54, 31 of 31 | 19.140 s |
-| `busy-switch-3` (the same) | 6 | 59 ms | 64 of 64, 36 of 36 | 54 of 54, 36 of 36 | 17.587 s |
-| `busy-switch-4` (the same) | none: INCOMPLETE | 73 ms | 66 of 66, 36 of 36 | 57 of 57, 35 of 35 | 21.200 s |
-
-- Eight of these rounds have no connection from the last 5 ms on one of the two ways, or no UDP question under way, and are
-  INCOMPLETE by the rule of `port.sh`. What `run.py` recorded of its own machine beside them is left out here.
-- **A connection that stands still although the machine runs.** In `busy-switch-1` one connection had 6,270 of 11,521 numbers
-  when the round ended, 59 s after the server was back. Nothing was lost: one piece of 85 bytes was missing, and everything
-  behind it had arrived and waited in the machine's Linux (`held.txt`). TCP waits twice as long after each try that fails,
-  and after 24.5 s without the server the caller's Linux came to say this piece again only 67 s after the server was back.
-  8 s after the round had ended the machine's Linux had everything. A person sees one connection of many stand still for up
-  to two minutes, which is Linux' longest pause, while new connections to the same machine work at once. `port.sh` waits
-  for such a piece now, for 130 s at most, and the three rounds after that have every number.
-
-## A public port that the list does not have yet
-
-Made with `tests/rounds/late.sh`: virtax v0.1.19, installed as its makers do it from the release of commit 365fe78ab, with
-the `raise-net` of commit ddc08bb70 in it, and a machine that goes on after the crash. A public port that only the dead
-Linux' memory has is not put back, because one witness is not enough to lead callers to a machine. So its callers wait
-until virtax itself writes it. What is planted is that nothing keeps the list any more when the second port is given. The
-caller opens a new connection to each port every 50 ms. `heard.txt` has when, how long it took and what came: the machine's
-boot id, or silence. The other answers that are possible, a refusal among them, did not come once.
-
-| Folder | First answer after the crash, port in the list | Port not in the list | Longer | Verdict |
-|---|---|---|---|---|
-| `late-wait-1` | 10.80 s | 34.04 s | 23.24 s | PASS |
-| `late-wait-2` | 8.56 s | 21.64 s | 13.08 s | PASS |
-| `late-wait-3` | 6.33 s | 21.16 s | 14.83 s | PASS |
-
-The computer had much other work (`load.txt`). On a server by itself the times were not measured. `late-wait-3/fact.txt` is made from all three rounds.
-
-## When the list and the dead Linux' memory do not agree
-
-Made with `tests/rounds/late.sh`, one crash each, with virtax v0.1.19 on one server. What does not agree is planted: `LATE` is
-its name, and `round.txt` says it in words. The programs are trial builds, not a release: `programs.txt` has the hash of
-each. `raise-net` is that of commit ddc08bb70, except in the two folders with `list-alone`. `net.txt` is what it said, and
-`before.txt` and `after.txt` have the boot id of each machine. These rounds look at planted cases. They do not say how often
-it goes well.
-
-| Folder | `LATE` | First answer after the crash, port in the list | The other port | Verdict |
-|---|---|---|---|---|
-| `doubt-port` | `port` | 4.50 s | 12.58 s | PASS |
-| `doubt-moved` | `moved` | 5.15 s | 11.44 s | PASS |
-| `doubt-machine` | `machine` | 4.22 s | 8.99 s | PASS |
-| `doubt-damaged` | `damaged` | 5.21 s | 14.07 s | PASS |
-| `doubt-unread` | `unread`: no machine is sure | 16.75 s | 16.67 s | PASS |
-| `doubt-moved-list-alone` | `moved`, with the `raise-net` from before the rule that two witnesses have to say the same | 4.87 s | 4.89 s, from the wrong machine | FAIL, as it has to: 114 answers at that port came from the machine to which it did not lead any more, until virtax wrote the port |
-| `doubt-damaged-list-alone` | `damaged`, with the same old `raise-net` | 3.45 s | 3.40 s | FAIL, as it has to, but only because nothing named the damage: that program goes by the list alone, and here the list was right |
-| `doubt-machine-no-tap` | `machine`, with a starter that makes no tap for a machine without a network | not judged | not judged | FAIL, as it has to: the second machine did not go on (`steps.txt`). The script of that hour ended with 2 there, the one of now says FAIL |
-
-So in a planted case the program without the rule led callers to a wrong machine, and with the rule it stayed silent until it was
-sure. One crash each. The computer had much other work (`load.txt`). The machine that did not come back in
-`doubt-machine-no-tap` was still written down on the server's kept disk after `vx` had removed it, so `steps.txt` and
-`net.txt` of the later rounds name one more.
-
-`list-of-another-version` is no round. The image for a crash had a newer `raise-net` than the server, so it could not read the
-list. The machines went on, but callers were refused until virtax came back, 133 s after the crash (`docs/LIMITS.md`).
-
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62
@@ -352,23 +163,6 @@ own image for the ingress node:
 |---|---|---|---|---|---|---|
 | `network-worker` | a worker with one machine | 1,406 | 1,406 | 0 | 0 | PASS |
 | `network-ingress` | the ingress node | 1,236 | 1,236 | 0 | 0 | PASS |
-
-The same, with a change between the last list of the network and the crash (`LATE`, what it was stands in `late.txt`). The
-crash came about a second after it, but no list was written in between: in these rounds `raise-net take` writes one list, and
-nothing follows. `before.txt` is from after the change, so it is what the server really had at its end. Both servers are of
-the cluster, and the second Linux has Ubuntu's own image. One line is taken out of `late.txt` where `vx` prints the
-machine: the fingerprint of a key of the makers of the machine's image, which the search for secrets takes for a secret.
-
-| Folder | What changed after the list | What was planted | Before | After | Gone | New | Verdict |
-|---|---|---|---|---|---|---|---|
-| `late-port` | a public port went to another machine, and one is new | nothing | 1,242 | 1,242 | 0 | 0 | PASS |
-| `late-port-from-the-list` | the same, and one was given back | none of virtax' tables is found in the dead Linux' memory | 1,242 | 1,242 | 3 | 3 | FAIL, as it has to: the port leads to the wrong machine |
-| `late-gone` | the only machine of a worker was stopped | nothing | 1,273 | 1,273 | 0 | 0 | PASS |
-| `late-gone-from-the-list` | the same | as above | 1,273 | 1,406 | 1 | 134 | FAIL, as it has to: the machine has a tap again |
-| `late-new` | a machine was started on a worker without one | nothing | 1,406 | 1,274 | 133 | 1 | FAIL: this is a limit, and `second.txt` says that this machine has no network |
-
-"From the list" is also what the program did before it read these tables in the dead Linux' memory. The answer of `put` says
-in `keys` how many keys came from which side. To read them took 21 to 85 ms, on a computer with much other work.
 
 The connections, with the rig of the rounds above: no machine goes on, its end is a program on the fourth server, and a program
 carries every packet between it and the machine's tap on server 61. The callers come in by the public address of server 60.
@@ -394,38 +188,6 @@ and more. In the one half the machine speaks before the caller after the crash, 
   4420). The other seven were not looked at. The rounds after it leave the pool out and count none, but the three that
   belong to the lost connection of `cluster-not-kept`.
 
-## Virtax starts beside machines that run already
-
-After a comeback virtax's own programs start and open the network anew, while machines run and callers talk to them. These
-rounds (`tests/rounds/anew.sh`) look at that change alone, on the cluster of above with virtax v0.1.18 as its makers install
-it and a machine made with `vx`. There is no crash in them. virtax and the server's program for its cards are stopped, the
-maps and programs of virtax are taken away and `raise-net put` puts them back. Then the program for the cards starts
-(`cards`), and then virtax (`again`), first on the worker, then on the ingress node. `plain` is an ordinary new start of
-virtax, for comparison. On each of four held ways a number goes to the machine and back every 2 ms: TCP and UDP, begun by
-the caller and by the machine. New connections are opened both ways, up to 50 a second.
-
-All four rounds together:
-
-| Part | Numbers on the held ways | Lost | Sent again | New connections | Failed | A second late | Sent again | Longest silence |
-|---|---|---|---|---|---|---|---|---|
-| nothing happens | 17,853 | 0 | 0 | 1,467 | 0 | 0 | 0 | 95 ms |
-| `plain`, worker | 51,263 | 0 | 0 | 3,886 | 0 | 0 | 0 | 120 ms |
-| `plain`, ingress node | 59,331 | 0 | 1 | 4,941 | 0 | 0 | 0 | 122 ms |
-| `cards`, worker | 14,315 | 0 | 0 | 1,126 | 0 | 0 | 0 | 100 ms |
-| `again`, worker | 51,205 | 0 | 0 | 3,675 | 0 | 0 | 0 | 161 ms |
-| `cards`, ingress node | 17,754 | 0 | 0 | 1,393 | 0 | 0 | 0 | 96 ms |
-| `again`, ingress node | 51,576 | 0 | 0 | 4,198 | 0 | 0 | 1 | 146 ms |
-| `planted`: the machine's tap is down for 0.1 s | 16,331 | 311 | 16 | 1,019 | 0 | 24 | 27 | 336 ms |
-
-- `anew-1`, `anew-3` and `anew-4` pass. `anew-2` fails: in the last part one of 901 new connections sent one piece twice.
-  The cause is not known. No new connection of that part failed or took longer than 133 ms. In all four rounds this
-  happened to 1 of 7,873 new connections beside `again` and to none of 8,827 beside `plain`, too few to tell the two apart.
-  So it stays a FAIL.
-- Other programs worked on the same computer: its load at the end of these rounds was 37 to 54 on 16 processors
-  (`load.txt`). Whether the longest silences come from that was not looked into.
-- The held connections are new ones from after `put`. Without a dead Linux nothing can be read of those before, so they end
-  there. What becomes of connections that were put back is for the rounds with a crash.
-
 ## Runs that do not count
 
 | Time | Case | Why |
@@ -446,46 +208,3 @@ All four rounds together:
 | 23:15:23 | network objects of the ingress node | 42 settings were new: the round itself had loaded the module for connections, which that server does not use. Mended, and repeated as `network-ingress`. |
 | 23:18:58 | worker and ingress node at once | The verdict on the first 400 connections came before all of them had been heard: 399 went on and one was called unknown to the machine. The rig now waits longer. |
 | 23:23:27 | worker and ingress node at once, the worker's maps not read | virtax had not started the machine again, so there was no tap to lead away. Repeated as `cluster-no-flows`. |
-| 00:07:34 to 00:17:44, five runs | virtax starts beside machines | The test was still being written. One had no end. One held on to connections that `put` had ended, one had no new way of UDP after it, and two called what was only late lost: pieces that the other side then had twice, and two new connections that took up to 213 ms. |
-| 00:20:37, 00:30:11 and 00:43:15 | the same | All passed, but the pins of virtax were still there when `put` ran, which it refuses now. In the last one virtax had not opened its network anew in one part, and the test did not see that. It does now. |
-| 00:31:32, 00:31:57, 01:05:22 and 01:06:39 | the same | The machine's program of the run before still held its port. |
-| 00:58:06 | the same | After `put` the machine waited for ever on a connection that nothing knew any more, so the caller got no new one. The program in the machine now gives up after 5 s without a number. |
-| 01:02:20 | the same | The machine could not be asked to begin: the run before had left virtax stopped. The test now starts it again at its end, whatever happened. |
-
-The rounds with `port.sh` on 24 December, all with the build of `ways-1` (00354d0e3), each a crash that was ordered. Not one
-number of a connection is missing in them but in the one of 05:43. "None late" means that no connection was opened in the
-last 5 ms before the crash, and then a round is INCOMPLETE. Their raw files are not kept here.
-
-| Time (UTC) | In | Out | Why it does not count |
-|---|---|---|---|
-| 05:30:17 | none late | none late | The test was still being tried. Its threads that open connections waited for each other. |
-| 05:31:35 | PASS | none late | the same |
-| 05:33:15 | none late | none late | the same |
-| 05:34:54 | none late | none late | the same |
-| 05:36:58 | none late | none late | the same |
-| 05:39:53 | none late | none late | the same |
-| 05:43:17 | FAIL | FAIL | A trial with a switch beside it. The caller's only thread that listens had died: `caller-errors.txt` says that a number came on a connection before its name. So nothing was heard any more, and it says nothing about the server. Mended: a connection says its name first, and a side of which a thread dies ends with its error, without a verdict. |
-| 05:46:42 | none late | none late | One thread opens the connections now. The server ran on the cores that all others use. |
-| 05:48:49 | PASS | none late | The same way to open them, on quiet cores. |
-| 05:49:49 | PASS | PASS | A trial, and UDP out was not measured, as in `ways-no-outside`. |
-| 05:50:56 | PASS | FAIL | A trial with a switch beside it. All TCP connections went on. What was called wrong are 12 questions that were asked after the crash, as in `ways-no-outside`. |
-| 05:52:42 | none late | none late | These four were to count. The crash was to be on a processor that the card's packets do not use, but the interrupts of another card had been moved. In the two without a late connection it was processor 1, on which Linux takes the card's packets in when that server has started. |
-| 05:53:48 | PASS | PASS | the same |
-| 05:54:45 | none late | none late | the same |
-| 05:55:46 | PASS | PASS | the same; `ways-1` to `ways-5` and the two controls came next, in a row |
-
-After the counted rounds, trials all of them. The ones that are kept are in the three sections above; these are the others:
-
-| Time (UTC) | Case | What it said | Why it is not kept here |
-|---|---|---|---|
-| 06:24:02 | busy, and a switch | no verdict | Stopped by hand for a more urgent order, after the crash. |
-| 06:30:34 | silent after the answer, over TCP, `raise-net` before the repair | PASS | Green for nothing: `run.py` played beside it. |
-| 06:32:02 | the same, after the repair | PASS | the same |
-| 06:34:00 | the same over UDP, before the repair | PASS | the same |
-| 06:35:24 | the same, after the repair | PASS | the same |
-| 06:37:22 | the same, before the repair | no verdict | A unit of our own that was to watch the device was taken for one that saves crash dumps, so `raise arm` refused the new image. The old image had a `raise-net` that did not know the list, and the network did not come back. |
-| 06:41:10 | the same, before the repair | PASS | Green for nothing. The record of the device showed why. |
-| 06:43:33, 06:45:20, 06:47:07 | alone with the caller, before the repair | FAIL, 6.671, 6.951 and 6.360 s | The programs were not from a commit yet. |
-| 06:44:29, 06:46:13, 06:47:55, 06:56:03 | the same, after the repair | PASS, 0.001 s each | the same |
-| 06:53:21, 06:54:09 | the same, after the repair | no verdict, 0.001 s each | The round asked virtax for the machine's log while its start was held up. |
-| 06:54:59 | `port.sh`, after the repair | in PASS, out none late | One round, to see that nothing else changed. |
