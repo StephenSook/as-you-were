@@ -219,7 +219,10 @@ elif mountpoint -q /keep; then
     echo "Restart this server now: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."
     exit 0
   fi
-  if [ ! -e "$lib/raise" ]; then bash "$here/kept.sh" check; else
+  if [ ! -e "$lib/raise" ]; then
+    echo 'NOT PROTECTED: no second Linux is loaded, because this installer was never called with the programs (--programs)'
+    exit 1
+  else
     # What runs is still the older program, and the image has older ones too.
     # ignored: the last line asks for every reason.
     [ "$changed" = 0 ] || systemctl restart raise-net.service raise-arm.service || true

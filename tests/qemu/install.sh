@@ -285,6 +285,11 @@ echo "$out"
 check 'a call after the restart' 0 $rc
 check 'it says that all is in force' 1 "$(grep -c 'in force' <<< "$out")"
 check 'and changes nothing' "$two" "$(state)"
+on 'mv /usr/lib/raise/raise away'
+out=$(install "$sizes"); rc=$?
+on 'mv away /usr/lib/raise/raise'
+check 'without the programs its last word is that nothing is loaded' '1 1' \
+  "$rc $(tail -n 1 <<< "$out" | grep -c '^NOT PROTECTED: no second Linux is loaded, .*(--programs)$')"
 check 'the kept disk is untouched' here "$(on 'cat /keep/mark')"
 out=$(install "--region 1 --keep 2"); rc=$?
 check 'other sizes are refused' '1 1' "$rc $(grep -c 'Other sizes need a removal first' <<< "$out")"
