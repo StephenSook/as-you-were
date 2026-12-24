@@ -85,6 +85,9 @@ Network after a crash:
   twice and tells what is missing both times.
 - The same wait comes for every machine and public port whose entry in the dead Linux' memory is damaged, and for all of
   them if that memory cannot be read at all. `raise-net put` says so with the machine's address or the port.
+- If `raise-net put` ends before it has given the network cards their names back, for example because its list cannot be
+  read, the machines go on, but virtax and SSH come back up to two minutes later: the server's own system waits that long
+  for a card under a name that is not there any more.
 - If `put` is told which machines go on, one that is not in the list is not among them and loses its connections: another
   machine could have its address by the time that somebody answers in them.
 - If a row of virtax' table of servers cannot be read, a server that was added after the last list is missing in it, and
