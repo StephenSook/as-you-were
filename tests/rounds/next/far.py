@@ -18,7 +18,8 @@ GAP = 0.2
 
 def main():
     address, port, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-    out, done, lock = open(path, "x", buffering=1), threading.Event(), threading.Lock()
+    # A list, because an Event has a lock, and a signal that meets the wait on it holding that lock never comes back.
+    out, ends, lock = open(path, "x", buffering=1), [], threading.Lock()
     peers = []
 
     def write(**what):
@@ -47,7 +48,10 @@ def main():
         return {**seen, "boots": sorted(seen["boots"]), "last": round(seen["last"], 3)}
 
     def tell(peer, seen):
-        while seen["ended"] is None and not done.wait(0.1):
+        while True:
+            time.sleep(0.1)
+            if ends or seen["ended"] is not None:
+                return
             try:
                 peer.sendall(b"and?\n")
             except OSError:
@@ -62,8 +66,9 @@ def main():
                 threading.Thread(target=work, args=(peer, seen), daemon=True).start()
 
     threading.Thread(target=accept, args=(socket.create_server((address, port)),), daemon=True).start()
-    signal.signal(signal.SIGTERM, lambda *_: done.set())
-    done.wait()
+    signal.signal(signal.SIGTERM, lambda *_: ends.append(True))
+    while not ends:
+        time.sleep(0.05)
     for seen in peers:
         if seen["ended"] is None:
             write(**told(seen))

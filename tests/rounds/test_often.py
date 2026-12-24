@@ -78,3 +78,25 @@ def test_a_caller_ends_whenever_it_is_told_to(tmp_path, program, connections):
             for peer in peers:
                 peer.close()
     assert '"asked"' in name.read_text()
+
+
+def test_the_far_end_ends_whenever_it_is_told_to(tmp_path):
+    name = tmp_path / "far.jsonl"
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    far = subprocess.Popen([sys.executable, "-I", "-c", MEETS, OFTEN.with_name("far.py"), "127.0.0.1", str(port), name])
+    try:
+        for _ in range(100):
+            try:
+                peer = socket.create_connection(("127.0.0.1", port), 1)
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.05)
+        with peer:
+            peer.sendall(b"m1 b1 0\n")
+            assert peer.recv(5) == b"and?\n"
+            far.send_signal(signal.SIGTERM)
+            assert far.wait(15) == 0
+    finally:
+        far.kill()
+    assert '"count": 1' in name.read_text()
