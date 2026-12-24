@@ -78,11 +78,12 @@ Network after a crash:
 - What changed after the last list of the network is not there after a crash until virtax itself writes it again: a new
   machine or public port, and one that leads elsewhere now. The same goes for every machine and public port whose entry in
   the dead Linux' memory is damaged, and for all of them if that memory cannot be read at all. `raise-net put` says so with
-  the machine's address or the port. Callers of such a port hear nothing meanwhile. How long that takes is not measured
-  yet. If `put` is told which machines go on, one that is not in the list is not among them and loses its connections:
-  another machine could have its address by the time that somebody answers in them. If a row of virtax' table of servers
-  cannot be read, a server that was added after the last list is missing in it, and machines may open connections to that
-  one until virtax writes the table. In the running server a new one was in the list 220 ms after
+  the machine's address or the port. Callers of such a port hear nothing meanwhile, and are not refused: at most
+  23.24 s longer than those of a port in the list, in three rounds on a test server that had much other work
+  (`tests/rounds/late.sh`). If `put` is told which machines go on, one that is not in the list is not among them and
+  loses its connections: another machine could have its address by the time that somebody answers in them. If a row of
+  virtax' table of servers cannot be read, a server that was added after the last list is missing in it, and machines
+  may open connections to that one until virtax writes the table. In the running server a new one was in the list 220 ms after
   `vx` was done at the latest (`tests/rounds/follow.sh` with 20 ports and 5 nets on a test server; a little later in one of
   the rounds before, `results/net`). While it is not,
   `raise-net status` says `NOT PROTECTED` with its name. It looks twice and tells what is missing both times.
