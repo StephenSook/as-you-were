@@ -21,9 +21,7 @@ use super::raised::{Entry, WAITS_FOR_VIEW, another_ones};
 use super::{
     Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, durable, holding, lock,
 };
-#[cfg(test)]
-use crate::names::VolumeName;
-use crate::names::{MachineId, NodeName};
+use crate::names::{MachineId, NodeName, VolumeName};
 use crate::state::State;
 use crate::vmm::Process;
 use crate::waiting;
@@ -257,6 +255,37 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 Err(format!("{NOT_KNOWN}{}", silent(socket)))
             }
         }
+    }
+
+    /// Whether `volume` is not this worker's any more by what the cluster
+    /// agreed: another one has it, or had it and let it go. What this server
+    /// has of it is old then. A worker that takes no machine back finds no such
+    /// disk.
+    pub(super) fn is_elsewhere(&self, volume: &VolumeName) -> Result<bool, &'static str> {
+        if self.raised.is_none() {
+            return Ok(false);
+        }
+        let view = self.view();
+        if view.followed.is_none() {
+            return Err(WAITS_FOR_VIEW);
+        }
+        let agreed = self.parts.cluster.agreed();
+        let Some(found) = agreed.volumes.get(volume) else {
+            return Ok(false);
+        };
+        if let Some(holder) = found.held.as_ref().or(found.open.as_ref()) {
+            return Ok(*holder != self.node());
+        }
+        // The record has it here only once the cluster took this worker's word
+        // that its machine runs. Whoever had it since and let it go froze the
+        // layer that is live here, and the record has a new one.
+        let heard = &self.parts.link.heard;
+        let here = heard.read(|heard| {
+            let frozen = heard.frozen.get(volume);
+            frozen.or_else(|| heard.lives.get(volume)).cloned()
+        });
+        let live = |state: &State| state.volumes.get(volume).and_then(|it| it.live.clone());
+        Ok(here.is_some_and(|here| ![live(&agreed), live(&view.state)].contains(&Some(here))))
     }
 
     /// Nothing unless a vmm here may have `id`, for which this worker knows

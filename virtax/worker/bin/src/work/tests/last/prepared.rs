@@ -738,7 +738,7 @@ async fn a_disk_of_a_machine_kept_as_arriving_is_given_up_whatever_the_storage_s
         "the storage server says nothing held of it"
     );
     assert!(
-        matches!(coming.shared.letting_go(&volume, false), LettingGo::By(Order::GiveUp(given)) if given == volume),
+        matches!(coming.shared.letting_go(&volume, false), LettingGo::By(Order::GiveUp { volume: given, .. }) if given == volume),
         "kept as arriving here: given up as it was taken"
     );
     coming.shared.arriving(&MachineId::from("m"), false);
@@ -862,7 +862,7 @@ async fn beside_a_storage_server_of_the_build_before_a_disk_is_let_go_by_a_drop(
     )
     .await;
     assert!(
-        matches!(coming.shared.letting_go(&volume, false), LettingGo::By(Order::GiveUp(given)) if given == volume),
+        matches!(coming.shared.letting_go(&volume, false), LettingGo::By(Order::GiveUp { volume: given, .. }) if given == volume),
         "a storage server that holds until resumed is asked to give it up"
     );
     coming.end().await;
@@ -910,7 +910,7 @@ async fn a_disk_of_a_machine_that_never_ran_here_waits_for_the_storage_servers_w
     )
     .await;
     assert!(
-        matches!(coming.shared.letting_go(&volume, false), LettingGo::By(Order::GiveUp(given)) if given == volume),
+        matches!(coming.shared.letting_go(&volume, false), LettingGo::By(Order::GiveUp { volume: given, .. }) if given == volume),
         "given up once it says it holds"
     );
     crate::link::not_said_yet_for_test(heard);

@@ -448,6 +448,9 @@ fn unsure_whole(id: &MachineId, regions: &[HeldRegion]) -> Vec<straight::Run> {
         .collect()
 }
 
+/// Why a disk that another worker had since stays here.
+const NOT_WITHOUT_WRITING: &str = "this server's storage server does not give it up without writing it to the pool, where the other worker's is: it needs a storage server of the same build as this worker";
+
 /// How a volume is let go here.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum LettingGo {
@@ -461,6 +464,8 @@ pub(crate) enum LettingGo {
     /// Never, but by the removal of its machine: a disk the storage server
     /// does not serve.
     Kept,
+    /// Not now, for this reason: it stays here, and nothing of it is written.
+    NotNow(&'static str),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -2289,6 +2294,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         self.parts.link.heard.read(|heard| heard.behind.clone())
     }
 
+    /// The disks that are not this worker's any more and that its storage
+    /// server does not give up: kept here until it says anew what it has.
+    fn elsewhere_refused(&self) -> BTreeSet<VolumeName> {
+        let heard = &self.parts.link.heard;
+        heard.read(|heard| heard.elsewhere_refused.clone())
+    }
+
     /// The order that lets `volume` go here. A volume of a machine that never
     /// ran here (held since its takeover, as the storage server last said,
     /// or held here for a machine still kept as arriving here, as this
@@ -2304,6 +2316,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// it does not serve before Local, which says what it holds): a worker
     /// started again knows nothing of them until then. A disk it does not
     /// serve is kept, unless its machine is `removed`.
+    /// One that by the cluster's record is not this worker's any more is
+    /// given up, whatever takes writes of it here, and never dropped: a Drop
+    /// writes its live layer to the pool, where another worker may have
+    /// written it since.
     fn letting_go(&self, volume: &VolumeName, removed: bool) -> LettingGo {
         let (held, given_up, refused, server_holds, behind) = self.parts.link.heard.read(|heard| {
             (
@@ -2314,6 +2330,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 heard.behind.contains_key(volume),
             )
         });
+        let elsewhere = match self.is_elsewhere(volume) {
+            Ok(elsewhere) => elsewhere,
+            Err(why) => return LettingGo::NotNow(why),
+        };
         if given_up {
             return LettingGo::Already;
         }
@@ -2325,6 +2345,18 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
         if behind && !removed {
             return LettingGo::Kept;
+        }
+        if elsewhere {
+            let heard = &self.parts.link.heard;
+            let refused = heard.read(|heard| heard.elsewhere_refused.contains(volume));
+            if refused || server_holds == Some(false) {
+                return LettingGo::NotNow(NOT_WITHOUT_WRITING);
+            }
+            tracing::info!(%volume, "a disk that is not this worker's any more is given up: nothing of it is written to the pool");
+            return LettingGo::By(Order::GiveUp {
+                volume: volume.clone(),
+                elsewhere,
+            });
         }
         if refused {
             return LettingGo::By(Order::Drop {
@@ -2342,7 +2374,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         match (held, arriving, server_holds) {
             (true, _, _) | (false, true, Some(true)) => {
                 tracing::info!(%volume, held, arriving, "a disk of a machine that did not run here is given up as it was taken");
-                LettingGo::By(Order::GiveUp(volume.clone()))
+                LettingGo::By(Order::GiveUp {
+                    volume: volume.clone(),
+                    elsewhere,
+                })
             }
             (false, true, None) => LettingGo::AwaitsWord,
             (false, true, Some(false)) | (false, false, _) => LettingGo::By(Order::Drop {
@@ -2849,6 +2884,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if records.is_some() {
             raised.keep_had(&mut held);
             over = held.over();
+            parts.link.heard.answers_as_agreed();
         }
         parts.link.heard.keep_left(held.left());
         let rests = kept_rests(&rests_path(&parts.paths.held), STILL_AT_MOST_KEPT);
@@ -4403,6 +4439,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             tracing::warn!(%id, ?on, "the state places the machine on another worker, but it runs here and nothing moved it: it is kept running here");
         }
         let behind = self.shared.behind();
+        let refused = self.shared.elsewhere_refused();
         let held: Vec<MachineId> = lock(&self.shared.held)
             .0
             .iter()
@@ -4413,6 +4450,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         .iter()
                         .any(|volume| behind.contains_key(volume)))
             })
+            .filter(|(_, entry)| !entry.volumes.iter().any(|volume| refused.contains(volume)))
             .map(|(id, _)| id.clone())
             .collect();
         let gone: BTreeSet<MachineId> = present
@@ -5903,6 +5941,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 "its disk {volume} is not served by this worker's storage server: its live layer {live} is not in the server's store, which is new to it"
             );
         }
+        let refused = self.elsewhere_refused();
+        if let Some(volume) = volumes.iter().find(|volume| refused.contains(*volume)) {
+            bail!(
+                "its disk {volume} is here still as it was before another worker had it, and {NOT_WITHOUT_WRITING}"
+            );
+        }
         {
             // A disk followed for a coming machine stops being so as its warm
             // is ordered, never before: the pass that ends stray follows
@@ -5977,6 +6021,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         debug_assert!(known.is_of(id), "it is known of {id}");
         let mut awaiting = Vec::new();
         let mut kept = Vec::new();
+        let mut stays = Vec::new();
         let mut let_go: Vec<LayerName> = Vec::new();
         let mut order = |order: Order| {
             if let Order::LetGo { volume, layers } = &order {
@@ -5990,6 +6035,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 LettingGo::By(given) => order(given),
                 LettingGo::AwaitsWord => awaiting.push(volume.clone()),
                 LettingGo::Kept => kept.push(volume.clone()),
+                LettingGo::NotNow(why) => stays.push((volume.clone(), why)),
                 LettingGo::Already => {}
             }
         }
@@ -6021,6 +6067,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 match self.letting_go(volume, removed) {
                     LettingGo::By(given) => order(given),
                     LettingGo::Kept => kept.push(volume.clone()),
+                    LettingGo::NotNow(why) => stays.push((volume.clone(), why)),
                     LettingGo::AwaitsWord | LettingGo::Already => {}
                 }
             }
@@ -6028,11 +6075,15 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if !kept.is_empty() {
             tracing::info!(%id, disks = ?kept, "disks the storage server does not serve stay held here until their machine is removed");
         }
+        for (volume, why) in stays {
+            tracing::error!(%id, %volume, "a disk is kept here, and nothing of it is written to the pool: {why}");
+            kept.push(volume);
+        }
         self.until_heard(
             DROPPING,
             "its disks to be let go",
             |order| {
-                matches!(order, Order::Drop { volume, .. } | Order::GiveUp(volume) | Order::LetGo { volume, .. } if volumes.contains(volume))
+                matches!(order, Order::Drop { volume, .. } | Order::GiveUp { volume, .. } | Order::LetGo { volume, .. } if volumes.contains(volume))
             },
             |heard| {
                 volumes
