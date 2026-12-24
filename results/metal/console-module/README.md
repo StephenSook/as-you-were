@@ -1,6 +1,6 @@
 # Why a rented server hung at an ordinary restart
 
-In the night to 24 December 2026 one of the two servers did not come back from an ordinary restart. Its hardware watchdog had to end it. No part of As You Were was on that server. What was loaded was a small kernel module of ours for the tests, which sends what the kernel says to another computer (`tests/metal/wire`). Later that day the same server was restarted three times, once in each way, with the watchdog set to 300 s before each. <!-- not a result: the setting -->
+In the night to 24 December 2026 one of the two servers did not come back from an ordinary restart. Its hardware watchdog had to end it. Neither virtax nor As You Were was installed on that server. What was loaded was a small kernel module of ours for the tests, which sends what the kernel says to another computer (`tests/metal/wire`). Later that day the same server was restarted three times, once in each way, with the watchdog set to 300 s before each. <!-- not a result: the setting -->
 
 | The module | Back after | The server's own word for the reset |
 |---|---|---|
