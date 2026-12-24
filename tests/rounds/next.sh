@@ -38,7 +38,7 @@ for said in map(json.loads, sys.stdin):
       cp $made "$2/"
     done
   fi
-  bash "$repo/raise/install/list.sh" "$2" >&2
+  if [ -d "$1/raise/install" ]; then bash "$1/raise/install/list.sh" "$2" >&2; else bash "$repo/raise/install/list.sh" "$2" >&2; fi
 }
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
@@ -60,10 +60,17 @@ ready() {
   trap "rm -r -- '$work'" EXIT
   mkdir "$work/programs"
   tools "$2" "$work/programs"
-  mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
-  cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
-  cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
-  cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
+  if [ -d "$2/raise/install" ]; then
+    # A build brings the scripts that were made with its programs. Those in here may be newer.
+    mkdir "$work/tree"
+    cp -R "$2/raise" "$work/tree/"
+    rm -r -- "$work/tree/raise/bin"
+  else
+    mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
+    cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
+    cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
+    cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
+  fi
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
