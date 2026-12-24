@@ -5643,13 +5643,13 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             .insert(id.clone(), socket.to_owned());
     }
 
-    fn sockets_remove(&self, id: &MachineId) {
-        self.parts
-            .sockets
-            .write()
-            .expect("the sockets are not poisoned")
-            .remove(id);
+    /// `id` is reached here no longer. Answers the socket of its vmm, if it
+    /// was.
+    fn sockets_remove(&self, id: &MachineId) -> Option<PathBuf> {
+        let sockets = self.parts.sockets.write();
+        let was = sockets.expect("the sockets are not poisoned").remove(id);
         waiting::over(id, waiting::Source::Unprotected);
+        was
     }
 
     /// Waits until `done` holds of what the storage server said, without
