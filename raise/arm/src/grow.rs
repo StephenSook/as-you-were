@@ -5,9 +5,9 @@
 //! needs memory, so as much as that takes comes next. Only then the rest: each block is a moment in which the kernel
 //! writes its list for the next second Linux anew, and in that moment nothing would start it.
 
-use std::fs::{self, DirBuilder};
+use std::fs::{self, DirBuilder, File};
 use std::io;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
@@ -33,6 +33,7 @@ pub const WRONG: &str = "/run/raise/unready/grow";
 /// There from the first byte on until all is done. Each block is a moment in which nothing would start the second
 /// Linux, so the server does not call itself protected before that, although most crashes would end well.
 const BUSY: &str = "/run/raise/growing";
+const LOCK: &str = "/run/raise/grow.lock";
 
 /// Set only in a control of tests/rounds: the server crashes at the step that is named there.
 const CRASH_AT: Option<&str> = if cfg!(feature = "control-crash-at") { Some("RAISE_CRASH_AT") } else { None };
@@ -249,6 +250,17 @@ pub fn busy() -> Option<String> {
     Path::new(BUSY).exists().then(|| "this Linux has not got all of the dead one's memory yet".into())
 }
 
+/// Waits until nobody else does this here. Whoever holds the file goes on alone until it is dropped, or until it dies.
+fn alone(file: &Path) -> Result<File, String> {
+    let failed = |error: io::Error| format!("{}: {error}", file.display());
+    if let Some(folder) = file.parent() {
+        DirBuilder::new().recursive(true).mode(0o700).create(folder).map_err(failed)?;
+    }
+    let held = File::options().create(true).append(true).mode(0o600).open(file).map_err(failed)?;
+    held.lock().map_err(failed)?;
+    Ok(held)
+}
+
 /// `raise grow`: does it with this kernel and image, which `load` loads, and says what became of it. The memory is there
 /// only once, so a second call says the same again.
 pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<String>>) -> Result<(), Vec<String>> {
@@ -256,6 +268,8 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
         Ok(found) => Ok(found.len()),
         Err(error) => Err(vec![format!("{}: {error}", file.display())]),
     };
+    // A second call at the same time waits here, and finds then what the first one did.
+    let _alone = alone(Path::new(LOCK)).map_err(|reason| vec![reason])?;
     let grown = if let Some(grown) = recorded() {
         println!("it was done already since this Linux started:");
         grown
@@ -275,7 +289,7 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
         grown.cpus
     );
     let (bytes, pieces) = grown.holes;
-    println!("{pieces} pieces with {bytes} bytes stay away because they are in use or were no memory");
+    println!("{pieces} pieces with {bytes} bytes stay away because they are in use");
     for left in &grown.left {
         println!("{} MiB at {:#x} stay away: {}", left.bytes >> 20, left.at, left.why);
     }
@@ -402,6 +416,24 @@ fn put(path: &str, bytes: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_call_waits_for_the_first() {
+        let file = std::env::temp_dir().join(format!("raise-lock-{}", std::process::id())).join("grow.lock");
+        let first = alone(&file).expect("nobody else is there");
+        let (word, said) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let second = alone(&file).expect("the first one ends");
+                word.send("in").expect("heard");
+                drop(second);
+            });
+            assert!(said.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "both at the same time");
+            drop(first);
+            assert_eq!(said.recv_timeout(std::time::Duration::from_secs(20)), Ok("in"));
+        });
+        fs::remove_dir_all(file.parent().expect("a folder")).expect("removed");
+    }
 
     #[test]
     fn nothing_is_taken_when_a_part_of_it_may_be_broken() {
