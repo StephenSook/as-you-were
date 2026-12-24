@@ -1,0 +1,63 @@
+"""The numbers of the recorded crashes of three servers come from the files of the runs, and from nowhere else."""
+import json
+from pathlib import Path
+import shutil
+
+import pytest
+
+import cluster_sum
+from conftest import change
+from test_cluster_judge import kept, lost  # noqa: F401: two played runs, made once
+
+RESULTS = Path(__file__).resolve().parents[2] / "results"
+RECORDED = sorted({p.parents[1] for p in RESULTS.glob("cluster-*/*/cases.json")})
+
+
+@pytest.mark.parametrize("folder", RECORDED, ids=lambda p: p.name)
+def test_the_recorded_runs_say_what_their_summary_says(folder):
+    assert cluster_sum.main(["--check", str(folder)]) == 0
+
+
+@pytest.fixture
+def series(lost, tmp_path):  # noqa: F811
+    folder = tmp_path / "cluster-played"
+    for name in "12":
+        shutil.copytree(lost, folder / name)
+    return folder
+
+
+def facts(folder):
+    rows = [json.loads(line[5:]) for line in (folder / "summary.txt").read_text().splitlines() if line.startswith("FACT ")]
+    assert all(sorted(row) == ["commit", "id", "n", "run", "unit", "value", "worst"] for row in rows)
+    return {row["id"].removeprefix("cluster-played-"): (row["value"], row["n"], row["worst"]) for row in rows}
+
+
+def test_two_plain_crashes_are_counted(series):
+    assert cluster_sum.main([str(series)]) == 0 == cluster_sum.main(["--check", str(series)])
+    found = facts(series)
+    assert found["runs"][0] == 2 and found["went-on"] == (0, 16, 0)
+    assert found["met-request"][0] + found["met-guest-line"][0] <= 16 and "silent-s" not in found
+    assert found["server-up-s"] == (12.0, 6, 12.0)
+
+
+def test_a_summary_that_was_typed_is_found(series):
+    cluster_sum.main([str(series)])
+    text = (series / "summary.txt").read_text()
+    (series / "summary.txt").write_text(text.replace('"value": 0', '"value": 16'))
+    assert cluster_sum.main(["--check", str(series)]) == 1
+    (series / "summary.txt").write_text(text)
+    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=not rows[0]["disk_survived"]))
+    assert cluster_sum.main(["--check", str(series)]) == 1
+
+
+def test_runs_of_two_programs_are_no_series(series):
+    change(series / "1", "3-panic/meta.json", lambda rows: rows[0]["provenance"].update(commit="1" * 40))
+    with pytest.raises(ValueError, match="2 different programs"):
+        cluster_sum.main([str(series)])
+
+
+def test_machines_that_went_on_have_a_silence(kept, tmp_path):  # noqa: F811
+    folder = tmp_path / "cluster-played"
+    shutil.copytree(kept, folder / "1")
+    assert cluster_sum.main([str(folder)]) == 0
+    assert facts(folder)["went-on"] == (8, 8, 8) and facts(folder)["silent-s"][1] == 8
