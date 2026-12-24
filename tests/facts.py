@@ -76,7 +76,9 @@ def tables(check):
 def main(check):
     lines = read()
     if ROUNDS.is_dir():
-        from rounds import record
+        # By its full name, because the rounds use a part of tests/qemu.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from tests.rounds import record
         for made in sorted(ROOT.glob('bench-*/meta.json')):
             subprocess.run([sys.executable, ROUNDS / 'bench.py', '--check', '--run', made.parent.name],
                            check=True, timeout=30)

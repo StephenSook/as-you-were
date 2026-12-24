@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::FileExt;
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{FileExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
@@ -391,7 +392,88 @@ pub struct ChunkWriter {
     pub droppable: super::shared::Droppable,
 }
 
+enum Spare {
+    Ready(io::Result<File>),
+    Filling(std::thread::JoinHandle<io::Result<File>>),
+}
+
+/// An unnamed inode cannot be mistaken for part of the log after a crash.
+/// Only the writer publishes it, and only if the ordinal is still absent.
+fn fill(dir: &Path, bytes: u64) -> io::Result<File> {
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_TMPFILE)
+        .mode(0o600)
+        .open(dir)?;
+    let zeros = vec![0; bytes.min(1 << 20) as usize];
+    let mut left = bytes;
+    while left > 0 {
+        let now = left.min(zeros.len() as u64) as usize;
+        file.write_all(&zeros[..now])?;
+        left -= now as u64;
+    }
+    file.sync_all()?;
+    Ok(file)
+}
+
+fn publish(file: &File, dir: &Path, ordinal: u32) -> io::Result<()> {
+    let directory = File::open(dir)?;
+    let name = std::ffi::CString::new(ordinal.to_string()).expect("digits");
+    let source =
+        std::ffi::CString::new(format!("/proc/self/fd/{}", file.as_raw_fd())).expect("digits");
+    // SAFETY: both names and both open files outlive linkat. It never replaces a name.
+    if unsafe {
+        libc::linkat(
+            libc::AT_FDCWD,
+            source.as_ptr(),
+            directory.as_raw_fd(),
+            name.as_ptr(),
+            libc::AT_SYMLINK_FOLLOW,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    directory.sync_all()
+}
+
+fn write_through(file: &File, mut at: u64, mut data: &[u8]) -> io::Result<()> {
+    while !data.is_empty() {
+        let part = libc::iovec {
+            iov_base: data.as_ptr().cast_mut().cast(),
+            iov_len: data.len(),
+        };
+        // SAFETY: pwritev2 reads one live slice, and retains neither pointer.
+        let n = unsafe {
+            libc::pwritev2(
+                file.as_raw_fd(),
+                &raw const part,
+                1,
+                at as libc::off_t,
+                libc::RWF_DSYNC,
+            )
+        };
+        if n < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
+        if n == 0 {
+            return Err(io::ErrorKind::WriteZero.into());
+        }
+        at += n as u64;
+        data = &data[n as usize..];
+    }
+    Ok(())
+}
+
 pub struct LayerStore {
+    spare: Mutex<Option<Spare>>,
+    /// Whether what is written of the log is on the drive before its answer.
+    through: AtomicBool,
     name: String,
     dir: PathBuf,
     segment: u64,
@@ -534,6 +616,8 @@ impl LayerStore {
             segment,
             chunk,
             local_from: AtomicU64::new(local_from),
+            spare: Mutex::new(None),
+            through: AtomicBool::new(false),
             files: RwLock::new(HashMap::new()),
             places: RwLock::new(BTreeMap::new()),
             have: RwLock::new(have),
@@ -934,9 +1018,96 @@ impl LayerStore {
         Ok(file)
     }
 
+    /// From here on each write of the log is on the drive before its answer.
+    pub fn write_through(&self) {
+        self.through.store(true, Ordering::Relaxed);
+    }
+
+    pub fn writes_through(&self) -> bool {
+        self.through.load(Ordering::Relaxed)
+    }
+
+    /// Pay for the initial segment during open, before enabling the ring.
+    pub fn prime(&self) {
+        let ready = fill(&self.dir, self.segment);
+        *self.spare.lock().unwrap_or_else(PoisonError::into_inner) = Some(Spare::Ready(ready));
+    }
+
+    fn prepare(&self) {
+        let mut spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
+        if spare.is_none() {
+            let dir = self.dir.clone();
+            let size = self.segment;
+            *spare = std::thread::Builder::new()
+                .name("virtax-fill".into())
+                .spawn(move || fill(&dir, size))
+                .ok()
+                .map(Spare::Filling);
+        }
+    }
+
+    pub fn retire_spare(&self) {
+        self.spare
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+    }
+
+    fn log_file(&self, ordinal: u32) -> Result<Arc<File>, StoreError> {
+        if let Some(file) = self
+            .files
+            .read()
+            .map_err(|_| StoreError::Stopped)?
+            .get(&ordinal)
+        {
+            return Ok(file.clone());
+        }
+        let mut files = self.files.write().map_err(|_| StoreError::Stopped)?;
+        if let Some(file) = files.get(&ordinal) {
+            return Ok(file.clone());
+        }
+        let path = self.dir.join(ordinal.to_string());
+        let file = match OpenOptions::new().read(true).write(true).open(&path) {
+            Ok(file) => {
+                File::open(&self.dir)
+                    .and_then(|dir| dir.sync_all())
+                    .map_err(io("syncing an existing log segment's directory"))?;
+                file
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let filling = self.spare.lock().map_err(|_| StoreError::Stopped)?.take();
+                let filled = match filling {
+                    Some(Spare::Ready(result)) => result,
+                    Some(Spare::Filling(handle)) => {
+                        handle.join().map_err(|_| StoreError::Stopped)?
+                    }
+                    None => fill(&self.dir, self.segment),
+                }
+                .map_err(io(format!("filling {}", path.display())))?;
+                publish(&filled, &self.dir, ordinal)
+                    .map_err(io(format!("publishing {}", path.display())))?;
+                filled
+            }
+            Err(error) => return Err(io(format!("opening {}", path.display()))(error)),
+        };
+        let file = Arc::new(file);
+        files.insert(ordinal, file.clone());
+        drop(files);
+        self.prepare();
+        Ok(file)
+    }
+
     pub fn write_local(&self, address: u64, data: &[u8]) -> Result<(), StoreError> {
-        let ordinal = self.ordinal(address);
-        self.file(ordinal)?
+        if !self.writes_through() {
+            return self.cache_write(address, data);
+        }
+        let file = self.log_file(self.ordinal(address))?;
+        write_through(&file, address % self.segment, data)
+            .map_err(io(format!("writing through layer {}", self.name)))
+    }
+
+    fn cache_write(&self, address: u64, data: &[u8]) -> Result<(), StoreError> {
+        self.file(self.ordinal(address))?
             .write_all_at(data, address % self.segment)
             .map_err(io(format!("writing layer {} locally", self.name)))
     }
@@ -947,6 +1118,18 @@ impl LayerStore {
             .map_err(io(format!("syncing layer {} locally", self.name)))?;
         #[cfg(test)]
         tests::synced_segment(ordinal);
+        Ok(())
+    }
+
+    /// Syncs the segments of the log this worker's disk has from `from` up to
+    /// `end`.
+    pub fn sync_log(&self, from: u64, end: u64) -> Result<(), StoreError> {
+        let first = self.ordinal(from.max(self.local_from()));
+        for ordinal in first..=self.ordinal(end.saturating_sub(1)) {
+            if self.has_ordinal(ordinal) {
+                self.sync(ordinal)?;
+            }
+        }
         Ok(())
     }
 
@@ -1305,7 +1488,7 @@ impl LayerStore {
         let address = fetch.chunk * self.chunk;
         let whole = fetch.whole.get().ok_or(StoreError::Stopped)?;
         for (from, data) in &whole.0 {
-            self.write_local(address + from, data)?;
+            self.cache_write(address + from, data)?;
         }
         Ok(self.ordinal(address))
     }
@@ -1348,6 +1531,42 @@ mod tests {
         Cached,
         SyncedSegment(u32),
         Recorded(u64),
+    }
+
+    #[test]
+    fn a_roll_uses_a_filled_segment_without_exposing_it_to_replay_early() {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "rolling", Opening::Fresh { local_from: 0 });
+        store.write_through();
+        store.write_local(4096, &[5; 4096]).unwrap();
+        assert!(!store.has_ordinal(1));
+        let first = store.existing(0).unwrap();
+        assert!(first.metadata().unwrap().blocks() * 512 >= RECORDED_SEGMENT);
+        store
+            .write_local(RECORDED_SEGMENT + 4096, &[8; 4096])
+            .unwrap();
+        let next = store.existing(1).unwrap();
+        let mut bytes = vec![0; RECORDED_SEGMENT as usize];
+        next.read_exact_at(&mut bytes, 0).unwrap();
+        assert!(bytes[..4096].iter().all(|v| *v == 0));
+        assert_eq!(&bytes[4096..8192], &[8; 4096]);
+        assert!(bytes[8192..].iter().all(|v| *v == 0));
+    }
+
+    #[test]
+    fn a_log_that_is_not_written_through_has_nothing_filled_ahead() {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "plain", Opening::Fresh { local_from: 0 });
+        for ordinal in 0..2 {
+            store
+                .write_local(ordinal * RECORDED_SEGMENT + 4096, &[5; 4096])
+                .unwrap();
+            let file = store.existing(ordinal as u32).unwrap();
+            assert!(file.metadata().unwrap().blocks() * 512 <= 8192);
+        }
+        assert!(store.spare.lock().unwrap().is_none());
     }
 
     thread_local! {

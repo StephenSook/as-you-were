@@ -1,0 +1,70 @@
+ready
+done
+{
+ "translated": {
+  "far-first": [
+   57243,
+   57243
+  ],
+  "inside-first": [
+   36033,
+   36033
+  ],
+  "far-first-other-port": [
+   2000,
+   56174
+  ],
+  "inside-first-other-port": [
+   2001,
+   49558
+  ]
+ },
+ "held": {
+  "far-first": true,
+  "inside-first": true,
+  "far-first-other-port": true,
+  "inside-first-other-port": true
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 400,
+  "in_the_last_5_ms": [
+   [
+    1.92,
+    true
+   ],
+   [
+    0.0,
+    true
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": []
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 200,
+  "answered": 200,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    true
+   ]
+  ],
+  "wrong": []
+ },
+ "stream": {
+  "numbers": [
+   9349,
+   9369
+  ],
+  "longest_silence_s": [
+   11.248,
+   11.254
+  ],
+  "wrong": []
+ }
+}
+resets and ICMP errors from the server: 0

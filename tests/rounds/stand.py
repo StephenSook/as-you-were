@@ -10,10 +10,11 @@ import threading
 import time
 from uuid import uuid4
 
-from judge import VERSION
+from judge import VIRTAX
 from virtax import Rig
 from witness import clock
 
+VERSION = f"vx 0.1.18, built from {VIRTAX['0.1.18']}."
 LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
@@ -62,16 +63,18 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 class Stand(Rig):
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False, takeover=False, forgets=False, idle=150):
+                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
-        with the record of the crash, and with `forgets` the disk lost a confirmed number."""
+        with the record of the crash, and with `forgets` the disk lost a confirmed number. The old Linux
+        `lingers` after its last line, and the next one can be asked after `boots` seconds."""
         super().__init__(7)
         self.folder, self.cpus = folder, cpus
         self.away, self.slow, self.new, self.reset = away, slow, new, reset
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
+        self.lingers, self.boots = lingers, boots
         self.arguments, self.second_boot = ARGUMENTS, None
         self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
         self.listener = ["tail", "-n", "0", "-F", str(folder / "witness.console")]
@@ -122,6 +125,7 @@ class Stand(Rig):
         if action == "console":
             return str(len(self.text)) if args[0] == "--size" else self.text[int(args[1]):]
         if action == "wait":
+            time.sleep(self.boots)
             self.text += self.after_crash + self.extra
             return ""
         assert action == "crash"
@@ -130,7 +134,10 @@ class Stand(Rig):
         asked = clock()
         time.sleep(0.3)
         child = self.children[-1]
-        child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        if self.lingers:
+            self.later(self.lingers, self.end, child)
+        else:
+            self.end(child)
         if self.forgets:
             # The last number can still be on its way. The one before it was confirmed.
             numbers = max(self.folder.glob("witness.numbers-*"), key=lambda p: p.stat().st_mtime_ns)
@@ -142,15 +149,22 @@ class Stand(Rig):
         release, record = (SECOND, " elfcorehdr=0x34000000") if self.takeover else ("6.8.0-played", "")
         self.after_crash = (f"[    0.000000] Linux version {release} (played)\n"
                             f"[    0.000000] Kernel command line: {ARGUMENTS}{record}\n")
-        if self.away is not None:
-            timer = threading.Timer(self.away, child.send_signal, [signal.SIGCONT])
-            timer.daemon = True
-            timer.start()
         self.known = not self.lost
         if self.new:
             self.start()
         return (f"planted=sysrq\nasked_ns={asked}\nconsole_from={start}\n"
                 f"boot_before={before}\npanic={LINE}\n")
+
+    def end(self, child):
+        child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        if self.away is not None:
+            self.later(self.away, child.send_signal, signal.SIGCONT)
+
+    @staticmethod
+    def later(seconds, *what):
+        timer = threading.Timer(seconds, what[0], what[1:])
+        timer.daemon = True
+        timer.start()
 
     def vx(self, *args, timeout=60):
         action = args[:2]

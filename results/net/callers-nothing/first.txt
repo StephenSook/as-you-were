@@ -1,0 +1,6 @@
+ended the monitor of virtax-xac7e4fa
+cable virtax-xac7e4fa
+index of virtax-xac7e4fa: 8
+{"taken":"/root/known.json","taps":2,"us":333444}
+PLANTED: these maps are not read: .
+[[],[]]

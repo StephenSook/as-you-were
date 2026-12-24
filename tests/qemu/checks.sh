@@ -21,11 +21,11 @@ stops() { # stops <what> <word in the reason> <command...>: it has to end with a
     no "$what, but says: $(tail -1 <<< "$said")"
   fi
 }
-says() { # says <what> <expected> <command...>: it has to print exactly this
-  local what=$1 want=$2 said
+says() { # says <what> <expected> <command...>: it has to print exactly this, and to end well
+  local what=$1 want=$2 said code=0
   shift 2
-  said=$("$@" 2>&1) || true
-  if [ "$said" = "$want" ]; then ok "$what"; else no "$what: '$(tail -1 <<< "$said" | cut -c1-120)' and not '$want'"; fi
+  said=$("$@" 2>&1) || code=$?
+  if [ "$code" != 0 ]; then no "$what: it ended with $code"; elif [ "$said" = "$want" ]; then ok "$what"; else no "$what: '$(tail -1 <<< "$said" | cut -c1-120)' and not '$want'"; fi
 }
 finish() { # finish <name> <how many there have to be at least>
   echo "$1: $((count - bad)) of $count"

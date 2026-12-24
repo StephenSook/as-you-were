@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import random
 import re
+import secrets
 
 if __package__:
     from .witness import BOOT, Missing, clock, unique_fields
@@ -15,22 +16,17 @@ HERE = Path(__file__).resolve().parent
 
 
 def catalog():
-    records = {}
-    for line in (HERE / "plan.sha256").read_text().splitlines():
-        want, name = line.split()
-        if name not in {"cases.json", "seeds.json"} or name in records:
-            raise ValueError("input name")
-        raw = (HERE / name).read_bytes()
-        if sha256(raw).hexdigest() != want:
-            raise ValueError("input checksum")
-        records[name] = json.loads(raw, object_pairs_hook=unique_fields)
-    if len(records) != 2:
-        raise ValueError("missing input checksum")
-    cases, seeds = records["cases.json"], records["seeds.json"]
-    if not seeds or len(set(seeds)) != len(seeds) or any(type(s) is not int or s <= 0 for s in seeds):
-        raise ValueError("seeds")
+    want, name = (HERE / "plan.sha256").read_text().split()
+    raw = (HERE / "cases.json").read_bytes()
+    if name != "cases.json" or sha256(raw).hexdigest() != want:
+        raise ValueError("input checksum")
+    cases = json.loads(raw, object_pairs_hook=unique_fields)
     verify_barriers(cases)
-    return cases, seeds
+    return cases
+
+
+def new_seeds(rounds):
+    return [secrets.randbelow(2**31 - 1) + 1 for _ in range(rounds)]
 
 
 def verify_barriers(cases, claimed=()):
@@ -51,23 +47,26 @@ def verify_barriers(cases, claimed=()):
 SUITES = {"A": ("cases", ["live", "panic", "restart"]), "S": ("silent", ["cut", "stopped"])}
 
 
-def schedule(cases, seeds, rounds, takeover=False, suite="A"):
-    """With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
+def schedule(cases, seeds, takeover=False, suite="A", start=1):
+    """One round for each seed. The seed gives the order of the cases and the pause before each event,
+    the number of the round says who speaks first. So a judge can work out any round again.
+    With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
     Suite S has the rounds in which nothing crashes and no answer comes."""
     key, names = SUITES[suite]
     if sorted(item["name"] for item in cases[key]) != names:
         raise ValueError("incomplete or duplicate control coverage")
-    if not 0 < rounds <= len(seeds):
-        raise ValueError("rounds exceed seed list")
-    for i, seed in enumerate(seeds[:rounds]):
+    if (not seeds or len(set(seeds)) != len(seeds)
+            or any(type(n) is not int or n <= 0 for n in [start, *seeds])):
+        raise ValueError("seeds")
+    for number, seed in enumerate(seeds, start):
         rng = random.Random(seed)
         ordered = cases[key].copy()
         rng.shuffle(ordered)
         for item in ordered:
             answer = item.get("takeover", item) if takeover else item
             yield dict(case=item["name"], expected=answer["expected"], reason=answer["reason"],
-                       takeover=takeover, seed=seed, first=("caller", "guest")[i % 2],
-                       round=i + 1, delay_ms=rng.randint(10, 100))
+                       takeover=takeover, seed=seed, first=("guest", "caller")[number % 2],
+                       round=number, delay_ms=rng.randint(10, 100))
 
 
 def boot(rig):
@@ -173,9 +172,8 @@ def random_panic(rig, w, prior, ident):
             planted_line(lives(fresh))
             reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\n"
                      "planted=sysrq\nclock_source=dispatch\nseen_by=search\n")
-        seen = w.elapsed()
+        crashed(rig, w, prior, ident, offset, at, w.elapsed(), reply)
         w.enough.set()
-        crashed(rig, w, prior, ident, offset, at, seen, reply)
         return second_look(rig, w, talk)
 
 
@@ -202,7 +200,8 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
     line = excerpt(rig, w, start)
     if PANIC.fullmatch(line) and fields.get("panic") != line:
         raise ValueError("missing fresh panic")
-    # The caller knows of the crash from here on: seen_ms. What it asked for lies before, asked_ms.
+    # The line was there at seen_ms, the order to crash went out at asked_ms. The line is not the end:
+    # the processor that prints it stops the others only afterwards, and until then the guest runs on.
     # The driver answers as soon as the line is there. After a search it can be there for longer.
     w.mark("panic", dict(**about, console_from=start, asked_ns=asked,
            asked_ms=(asked - w.start) // 1_000_000, seen_ms=seen,

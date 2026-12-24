@@ -188,6 +188,7 @@ def serve(conn, shell, identity, counters, console):
         reverse.settimeout(5)
         reverse.connect((conn.getpeername()[0], port))
         reverse.settimeout(IDLE)
+        nonces = reverse.makefile("rb")  # Reads on until all of it is there, also if it comes in pieces.
         send(**about)
         chain = session
         count = 0
@@ -210,7 +211,7 @@ def serve(conn, shell, identity, counters, console):
                         raise ValueError("wait")
             count += 1
             chain = advance(chain, count, nonce)
-            if op != "pulse" and reverse.recv(32, socket.MSG_WAITALL) != bytes.fromhex(nonce):
+            if op != "pulse" and nonces.read(32) != bytes.fromhex(nonce):
                 raise ValueError("reverse request")
             # Each number is on the disk before it is confirmed.
             store(numbers, record(chain), os.O_APPEND)

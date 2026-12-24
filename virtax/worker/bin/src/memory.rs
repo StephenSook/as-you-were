@@ -74,6 +74,12 @@ pub trait Memory: Send + Sync + 'static {
         Ok(None)
     }
 
+    /// The regions the host module had before this host's Linux ended and
+    /// could not bring back whole, each with the reason.
+    fn refused(&self) -> anyhow::Result<Vec<(RegionName, String)>> {
+        Ok(Vec::new())
+    }
+
     /// The whole memory of a machine, to read pages out of while it runs.
     fn reader(&self, memory: &str) -> anyhow::Result<std::sync::Arc<dyn PagesOut>> {
         let _ = memory;

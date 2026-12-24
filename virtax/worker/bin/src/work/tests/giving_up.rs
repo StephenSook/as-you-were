@@ -216,7 +216,7 @@ async fn letting_go_of_a_coming_machines_regions_leaves_the_runtime_to_other_wor
 }
 
 /// A task of this worker that has no machine of its own.
-fn hand(shared: &Arc<Shared<Local, FakeProcesses>>) -> Hand<Local, FakeProcesses> {
+pub(super) fn hand(shared: &Arc<Shared<Local, FakeProcesses>>) -> Hand<Local, FakeProcesses> {
     Hand {
         shared: Arc::clone(shared),
         running: None,
