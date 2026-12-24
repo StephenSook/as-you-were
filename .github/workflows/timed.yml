@@ -1,0 +1,20 @@
+name: "Throwaway: the suite's own tests"
+on:
+  push:
+    branches: ["timed/worker-bench"]
+permissions:
+  contents: read
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: git checkout -q HEAD^1 && git log -1 --format=%H
+      - run: bash tests/ci/tools.sh shellcheck actionlint
+      - run: bash tests/ci/text.sh
+      - run: cd virtax && rustup toolchain install && rustup show active-toolchain
+      - run: bash tests/ci/selftest.sh suite
