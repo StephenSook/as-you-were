@@ -3065,10 +3065,33 @@ impl Engine {
             };
             let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
             if self.forgot.load(std::sync::atomic::Ordering::SeqCst) == seen {
+                if by == By::Worker {
+                    self.refuse_outdated(&answer.0)?;
+                }
                 return Ok((answer, by, opening));
             }
             drop(opening);
             tracing::info!(%volume, "layers were forgotten here while the volume was asked for: it is asked for again");
+        }
+    }
+
+    /// Refuses a disk with a layer that is open here with what was kept of its
+    /// places, and that the worker never agreed to: it would be served, and
+    /// pushed, with those.
+    fn refuse_outdated(&self, volume: &super::cluster::Volume) -> Result<(), EngineError> {
+        let chain = &volume.chain;
+        let outdated = |name: &&LayerName| {
+            self.shared.waits_for_word(name)
+                && self
+                    .known(name)
+                    .is_some_and(|layer| layer.phase() != Phase::Whole)
+        };
+        match chain.frozen.iter().chain(&chain.live).find(outdated) {
+            Some(layer) => Err(EngineError::Refused {
+                volume: volume.name.clone(),
+                why: crate::keep::Refusal::Outdated(layer.to_string()),
+            }),
+            None => Ok(()),
         }
     }
 
@@ -3129,9 +3152,19 @@ impl Engine {
         Ok(())
     }
 
+    /// Whether `layer` never gets into the pool from here: the worker said
+    /// that its disk, served here since a crash, is another server's.
+    fn never_settles(&self, layer: &Layer) -> bool {
+        self.shared.waits_for_word(&layer.name)
+            && self
+                .kept()
+                .is_some_and(|keep| keep.has_no_disk(&layer.name))
+    }
+
     fn settle_to_give_up(&self, layer: &Arc<Layer>) -> Result<(), EngineError> {
         let started = Instant::now();
-        while !layer.settled(Instant::now() + Duration::from_secs(1)) {
+        while !self.never_settles(layer) && !layer.settled(Instant::now() + Duration::from_secs(1))
+        {
             if self.shared.is_stopped() {
                 return Err(EngineError::Stopped);
             }
@@ -3154,6 +3187,10 @@ impl Engine {
         }
         if let Ok(mut pushing) = self.pushing.lock() {
             pushing.retain(|held| !Arc::ptr_eq(held, layer));
+        }
+        if self.never_settles(layer) {
+            tracing::warn!(layer = %layer.name, "a layer of a disk that is another server's is let go here as it is: what the pool lacks of it stays on this server's drive");
+            return Ok(());
         }
         remove_layer_dir(layer)?;
         tracing::info!(layer = %layer.name, took = ?started.elapsed(), "a layer is in the pool and given up here");

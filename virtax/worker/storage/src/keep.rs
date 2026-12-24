@@ -72,6 +72,10 @@ pub enum Refusal {
         "the worker said that it is not this server's, which could not be kept with its answer"
     )]
     Lost,
+    #[error(
+        "its layer {0} was opened here before the worker said whose the disk is, and the places known of it can be another disk's by now: start the storage server again"
+    )]
+    Outdated(String),
     #[error("what was kept is of boot {kept}, and boot {crashed} crashed")]
     OtherLife { kept: String, crashed: String },
     #[error("{left} bytes are left for what a crash must not lose, and {needed} are needed")]
@@ -447,6 +451,12 @@ struct Records {
 }
 
 impl Records {
+    fn no_disk_has(&self, layer: &LayerName) -> bool {
+        let any = AnyLayer::Disk(layer.clone());
+        let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
+        !self.held.values().any(ours)
+    }
+
     fn still_ours(&self, volume: &VolumeName) -> Result<(), EngineError> {
         match self.held.get(volume) {
             Some(Held {
@@ -1018,13 +1028,16 @@ impl Keep {
         }
     }
 
+    /// Whether no disk that is kept, and can be this server's, has `layer`.
+    pub fn has_no_disk(&self, layer: &LayerName) -> bool {
+        self.records().no_disk_has(layer)
+    }
+
     /// The marks of `layers`, of a disk that is not here any more, count no
     /// longer, but for those of a layer that another disk here has too.
     fn unmark_all<'a>(&self, records: &Records, layers: impl Iterator<Item = &'a LayerName>) {
         for layer in layers {
-            let any = AnyLayer::Disk(layer.clone());
-            let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
-            if !records.held.values().any(ours) {
+            if records.no_disk_has(layer) {
                 self.unmark(layer);
             }
         }
@@ -1073,6 +1086,10 @@ impl Keep {
                 let held = self.held(&mut records, volume)?;
                 if let Some(why) = &held.word {
                     return refused(why.clone());
+                }
+                if !held.unsure && held.record.layers().any(|it| self.waits_for_word(it)) {
+                    let why = "the worker has other places for the disk than were kept, and it is opened again with those";
+                    return Err(EngineError::Unanswered(why.to_owned()));
                 }
                 (held.record.clone(), held.unsure)
             }
@@ -1176,7 +1193,8 @@ impl Keep {
         self.change(volume, |record| record.moving = true)
     }
 
-    /// The worker ordered the disk to go on here, which is its word as well.
+    /// The worker ordered the disk to go on here, which is its word as well,
+    /// but for the places of one served since a crash.
     pub fn resumed(&self, volume: &VolumeName) -> Result<(), EngineError> {
         let mut records = self.records();
         records.still_ours(volume)?;
@@ -1188,9 +1206,11 @@ impl Keep {
         next.goes_on_at(&self.node);
         self.write(volume, &next)
             .map_err(|error| Self::cannot_keep(volume, error))?;
-        self.no_longer_wait(next.layers());
+        if !held.unsure {
+            self.no_longer_wait(next.layers());
+        }
         (held.record, held.stale) = (next, false);
-        (held.word, held.unsure) = (None, false);
+        held.word = None;
         Ok(())
     }
 
@@ -1212,7 +1232,8 @@ impl Keep {
         }
         records.asked.remove(volume);
         if let Some(held) = records.held.remove(volume) {
-            self.no_longer_wait(held.record.layers());
+            // Those of its layers that wait still do: one can be open yet, with
+            // the places it had.
             self.unmark_all(&records, held.record.layers());
         }
         self.tables
@@ -1410,24 +1431,31 @@ impl Keep {
             if held.stale {
                 self.settle(volume, held)?;
             }
-            held.unsure = false;
+            held.unsure &= held.record.moving;
             return Ok(());
         }
         let why = match (answer, on) {
             (Some(answer), Some(on)) if ours => {
-                if held.open
-                    && held.unsure
-                    && let Some(why) = said.and_then(|said| held.record.at_odds(said))
+                // While they wait: from then on the cluster is told of each.
+                let waits = held.record.layers().any(|it| self.waits_for_word(it));
+                let odds = said
+                    .filter(|_| waits)
+                    .and_then(|said| held.record.at_odds(said));
+                if let Some(why) = &odds
+                    && held.open
                 {
-                    return Err(io::Error::other(why));
+                    return Err(io::Error::other(why.clone()));
                 }
                 if held.word.take().is_some() || held.stale {
                     held.record.volume.open = Some(on.clone());
                     self.settle(volume, held)?;
                 }
                 held.unsure = false;
-                self.no_longer_wait(held.record.layers());
-                self.no_longer_wait(answer.chain.frozen.iter().chain(&answer.chain.live));
+                // One that is not open yet is opened with what the worker says.
+                if odds.is_none() {
+                    self.no_longer_wait(held.record.layers());
+                    self.no_longer_wait(answer.chain.frozen.iter().chain(&answer.chain.live));
+                }
                 return Ok(());
             }
             // Its machine can have started here a moment before the crash,
