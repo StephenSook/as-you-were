@@ -287,3 +287,58 @@ async fn a_host_that_keeps_no_machine_starts_no_strict_one() {
     hand.running = None;
     host.end();
 }
+
+/// Another vmm lives and keeps the machine: whatever its label, the machine is
+/// not started a second time, and says why. Once that vmm has ended, a
+/// person's start is an ordinary one.
+#[tokio::test]
+async fn a_machine_that_a_living_vmm_keeps_is_not_started() {
+    const LIVES: &str = "another vmm that lives keeps its machine there";
+    for strict in [false, true] {
+        let name = format!("kept-by-another-{strict}");
+        let host = stopped(&name, strict).await;
+        host.keeping(|keeping| keeping.lives = Some(LIVES.into()));
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        soon("it says why", || refused(&host).contains(LIVES)).await;
+        assert_eq!(
+            refused(&host).contains("recovery=strict"),
+            strict,
+            "{}",
+            refused(&host)
+        );
+        working.passes(20, &host).await;
+        assert_eq!(ran(&host), 1, "{name}: no second one runs");
+        assert_ne!(host.phase(), Phase::Running, "{name}");
+        soon("no vmm is left of a try", || host.processes.count() == 0).await;
+        host.keeping(|keeping| keeping.lives = None);
+        host.wants(Phase::Stopped).await;
+        want(&host.local, phase_of(&name, Phase::Stopped)).await;
+        host.wants(Phase::Running).await;
+        want(&host.local, phase_of(&name, Phase::Running)).await;
+        assert_eq!(ran(&host), 2, "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A machine that came back is this worker's again and has no file any more.
+/// Then the socket of its vmm is taken away and the worker starts again: it
+/// does not find the vmm, which lives on, and starts no second machine.
+#[tokio::test]
+async fn a_machine_that_came_back_and_cannot_be_found_is_not_started_beside_itself() {
+    const LIVES: &str = "another vmm that lives keeps its machine there";
+    let host = Host::new("came-back-lost").await;
+    host.write(&host.record());
+    let working = host.work(NOW);
+    soon("the file is gone", || !host.file().exists()).await;
+    working.end().await;
+    std::fs::remove_file(host.socket()).unwrap();
+    host.keeping(|keeping| keeping.lives = Some(LIVES.into()));
+    let working = host.work(NOW);
+    soon("it says why", || refused(&host).contains(LIVES)).await;
+    working.passes(10, &host).await;
+    assert_eq!(ran(&host), 1, "no second one runs");
+    working.end().await;
+    host.end();
+}

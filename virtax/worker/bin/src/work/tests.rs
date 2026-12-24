@@ -1183,6 +1183,9 @@ struct StartsOf {
 struct FakeKeeping {
     /// Why no machine can be kept that starts now.
     full: Option<String>,
+    /// Another vmm lives and keeps the machine that is to start: then a vmm
+    /// starts it in no way.
+    lives: Option<String>,
     /// What each machine lacks, and what it lacks only once it ran.
     lacks: Vec<String>,
     lacks_once_it_ran: Vec<String>,
@@ -1245,14 +1248,16 @@ impl FakeVmm {
         held.not_kept
             .clone_from(&self.6.keeping.lock().unwrap().full);
         let strictly = held.keep.take().is_some_and(|keep| !keep.or_unprotected);
-        match held.not_kept.clone() {
-            Some(why) if strictly => Err(virtax_program::failure(
+        let lives = self.6.keeping.lock().unwrap().lives.clone();
+        let refused = lives.or_else(|| held.not_kept.clone().filter(|_| strictly));
+        match refused {
+            Some(why) => Err(virtax_program::failure(
                 tonic::Code::FailedPrecondition,
                 "the machine cannot be kept",
                 "virtax.vmm.kept.NotKept",
                 &kept::NotKept { why },
             )),
-            _ => Ok(()),
+            None => Ok(()),
         }
     }
 

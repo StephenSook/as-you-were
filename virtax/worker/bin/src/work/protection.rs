@@ -238,10 +238,16 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
 }
 
 /// The error of a start refused by a vmm that cannot keep the machine; none
-/// when it was refused for anything else.
-pub(super) fn not_kept(status: &tonic::Status) -> Option<anyhow::Error> {
-    virtax_program::failure_detail::<kept::NotKept>(status, NOT_KEPT)
-        .map(|not_kept| not_started(&not_kept.why))
+/// when it was refused for anything else. One that is not kept `strictly` is
+/// refused only when another vmm that lives keeps it: it runs there.
+pub(super) fn not_kept(status: &tonic::Status, strictly: bool) -> Option<anyhow::Error> {
+    let why = virtax_program::failure_detail::<kept::NotKept>(status, NOT_KEPT)?.why;
+    Some(match strictly {
+        true => not_started(&why),
+        false => {
+            anyhow::anyhow!("it is not started a second time, since it may run already: {why}")
+        }
+    })
 }
 
 impl<C: Cluster, P: Processes> Worker<C, P> {

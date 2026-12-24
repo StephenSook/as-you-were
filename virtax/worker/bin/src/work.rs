@@ -9354,7 +9354,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }
             let busy = start_res
                 .map_err(|status| {
-                    protection::not_kept(&status)
+                    protection::not_kept(&status, strictly.is_some())
                         .unwrap_or_else(|| refused("start the machine")(status))
                 })?
                 .into_inner();
