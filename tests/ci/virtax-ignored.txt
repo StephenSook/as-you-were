@@ -543,6 +543,7 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/balloon.rs	memory_is_given_back_twice
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/loop_bench.rs	how_fast_the_vmm_s_block_serves_a_full_ring	not run	a measurement: needs /dev/kvm, run as root by hand
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/loop_bench.rs	how_fast_the_vmm_s_pmem_serves_a_full_ring	not run	a measurement: needs /dev/kvm, run as root by hand
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/mem.rs	a_machine_that_waits_for_another_request_than_the_one_carried_out_is_refused	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/net.rs	a_net_whose_start_fails_leaves_no_thread_that_serves_a_queue	not run	makes a tap and uses /dev/vhost-net and /dev/kvm: needs root
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/pmem.rs	a_device_reset_while_its_ring_is_kept_full_ends_within_its_bound	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/tap.rs	a_tap_that_is_not_there_or_is_down_is_refused	not run	makes taps: needs root
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/transport_tests.rs	a_block_left_needing_a_reset_by_its_link_in_a_state_of_a_build_before_goes_on	kvm	needs /dev/kvm

@@ -23,6 +23,8 @@ use std::thread::JoinHandle;
 use virtio_queue::{Queue, QueueT};
 use vm_memory::{Bytes, GuestMemoryMmap};
 
+use vmm_sys_util::eventfd::EventFd;
+
 use super::Active;
 use super::ring::{self, Stop};
 use crate::hold::{Lane, Way};
@@ -87,7 +89,36 @@ impl Drop for Held {
 /// Starts the thread of one transmit queue.
 pub fn start(
     memory: Arc<GuestMemoryMmap>,
-    mut active: Active,
+    active: Active,
+    lane: Arc<Lane>,
+    way: Arc<dyn Way>,
+    sent: Option<Sent>,
+) -> std::io::Result<Held> {
+    let Active {
+        queue,
+        kick,
+        interrupt,
+    } = active;
+    serving(
+        memory,
+        queue,
+        kick,
+        move || interrupt.trigger(),
+        lane,
+        way,
+        sent,
+    )
+}
+
+/// The same, with `tell` for what tells the machine that frames were taken.
+/// From before the thread is made until it has ended, the lane says that it
+/// is served: whoever takes a state asks that, whatever the driver's status
+/// says of the device.
+pub(super) fn serving(
+    memory: Arc<GuestMemoryMmap>,
+    mut queue: Queue,
+    kick: EventFd,
+    tell: impl Fn() + Send + 'static,
     lane: Arc<Lane>,
     way: Arc<dyn Way>,
     sent: Option<Sent>,
@@ -96,12 +127,17 @@ pub fn start(
     let watching = stop.clone();
     let pausing = Arc::new(AtomicBool::new(false));
     let paused = pausing.clone();
-    begin(&mut active.queue, &memory, &lane, sent.as_ref());
+    begin(&mut queue, &memory, &lane, sent.as_ref());
+    let served = lane.serve();
     let thread = std::thread::Builder::new()
         .name("virtax-net-held".into())
         .spawn(move || {
+            // Let go of as the thread ends, on every way out.
+            let _served = served;
             let sent = sent.as_ref();
-            serve(&memory, active, &watching, &paused, &lane, &*way, sent)
+            serve(
+                &memory, queue, &kick, &tell, &watching, &paused, &lane, &*way, sent,
+            )
         })?;
     Ok(Held {
         stop,
@@ -110,9 +146,12 @@ pub fn start(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn serve(
     memory: &GuestMemoryMmap,
-    mut active: Active,
+    mut queue: Queue,
+    kick: &EventFd,
+    tell: &dyn Fn(),
     stop: &Stop,
     pausing: &AtomicBool,
     lane: &Lane,
@@ -120,9 +159,9 @@ fn serve(
     sent: Option<&Sent>,
 ) -> Queue {
     // Frames may wait already: after a pause, or in a machine that came from a save.
-    let _ = active.kick.write(1);
+    let _ = kick.write(1);
     loop {
-        let mut polled = [active.kick.as_raw_fd(), stop.fd(), lane.wake()].map(|fd| libc::pollfd {
+        let mut polled = [kick.as_raw_fd(), stop.fd(), lane.wake()].map(|fd| libc::pollfd {
             fd,
             events: libc::POLLIN,
             revents: 0,
@@ -133,20 +172,20 @@ fn serve(
         }
         if polled[1].revents != 0 {
             stopping(
-                &mut active.queue,
+                &mut queue,
                 memory,
                 lane,
                 way,
                 pausing.load(Ordering::Acquire),
             );
-            return active.queue;
+            return queue;
         }
-        let _ = active.kick.read();
+        let _ = kick.read();
         lane.woken();
-        if pass(&mut active.queue, memory, stop, lane, way, sent)
-            && active.queue.needs_notification(memory).unwrap_or(true)
+        if pass(&mut queue, memory, stop, lane, way, sent)
+            && queue.needs_notification(memory).unwrap_or(true)
         {
-            active.interrupt.trigger();
+            tell();
         }
     }
 }
@@ -225,6 +264,7 @@ fn read(
     chain: virtio_queue::DescriptorChain<&GuestMemoryMmap>,
     size: u16,
     memory: &GuestMemoryMmap,
+    lane: &Lane,
 ) -> Result<Vec<u8>, &'static str> {
     let parts =
         ring::parts(chain, size).ok_or("a frame links more parts than the queue has places")?;
@@ -242,6 +282,7 @@ fn read(
         if memory.read_slice(&mut frame[at..], part.addr()).is_err() {
             return Err("a frame lies outside the machine's memory");
         }
+        lane.read_a_part();
     }
     if frame.len() < HEADER {
         return Err("a frame is shorter than its header");
@@ -283,7 +324,7 @@ pub(super) fn pass(
             break;
         };
         let head = chain.head_index();
-        let frame = match read(chain, queue.size(), memory) {
+        let frame = match read(chain, queue.size(), memory, lane) {
             Ok(frame) => frame,
             Err(why) => {
                 ring::wrong(queue, why);

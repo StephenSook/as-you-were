@@ -270,6 +270,13 @@ impl proto::gate_server::Gate for Orders {
                     lost.join(", ")
                 ))),
             });
+            // A queue of a strict net that a thread still serves is not quiet, whatever its driver's status
+            // says of the device: that thread can take a frame and mark it used after the state was read,
+            // and its copy would leave on the word for this instant. Such a state is not agreed on.
+            let taken = taken.and_then(|taken| match hold::still_served(&gate) {
+                None => Ok(taken),
+                Some(why) => Err(super::cannot_save(why)),
+            });
             let taken = taken.and_then(|(mut state, steps)| {
                 if let Some(shown) = held.shown(&shared.assets).map_err(super::unshown)? {
                     let (name, _) = shown.seen(&shared.assets).map_err(super::unseen)?;

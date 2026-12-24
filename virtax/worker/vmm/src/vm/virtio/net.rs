@@ -170,6 +170,74 @@ impl Net {
     }
 }
 
+impl Net {
+    /// Starts each pair of queues and the control queue. Each pair is this
+    /// net's from the moment its queues are given to what serves them, so
+    /// that whoever ends the net after a failure here ends that pair too.
+    fn start(&mut self, activation: Activation) -> anyhow::Result<()> {
+        let features = activation.features;
+        let mut offload = 0;
+        for (feature, flag) in [
+            (GUEST_CSUM, tap::OFFLOAD_CSUM),
+            (GUEST_TSO4, tap::OFFLOAD_TSO4),
+            (GUEST_TSO6, tap::OFFLOAD_TSO6),
+            (GUEST_ECN, tap::OFFLOAD_TSO_ECN),
+        ] {
+            if features & feature != 0 {
+                offload |= flag;
+            }
+        }
+        if offload & tap::OFFLOAD_CSUM == 0 {
+            offload = 0;
+        }
+        self.taps.offload(offload)?;
+        let memory = Arc::new(activation.memory);
+        let pairs = usize::from(self.pairs());
+        let mut queues = activation.queues.into_iter();
+        for pair in 0..pairs {
+            let (Some(Some(receive)), Some(Some(transmit))) = (queues.next(), queues.next()) else {
+                continue;
+            };
+            let rings = [receive, transmit];
+            let vhost = self.start_pair(&memory, features, pair, &rings)?;
+            let [_, transmit] = rings;
+            let held = match &self.gate {
+                Some((name, gate)) => Some(held::start(
+                    memory.clone(),
+                    transmit,
+                    gate.lane(name, u16::try_from(pair)?)?,
+                    Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
+                    self.sent.clone(),
+                )?),
+                None => None,
+            };
+            self.pairs.push(Pair {
+                first: pair * 2,
+                vhost,
+                held,
+            });
+        }
+        if let Some(Some(control)) = queues.next() {
+            #[cfg(test)]
+            anyhow::ensure!(
+                !tests::CONTROL_FAILS.load(std::sync::atomic::Ordering::Acquire),
+                "a test has the control queue's start fail"
+            );
+            let stop = Stop::new()?;
+            let watching = stop.clone();
+            let thread = std::thread::Builder::new()
+                .name("virtax-net-control".into())
+                .spawn(move || serve_control(&memory, control, &watching))?;
+            self.control = Some(Control {
+                index: pairs * 2,
+                stop,
+                thread,
+            });
+        }
+        Ok(())
+    }
+}
+
 impl Backend for Net {
     fn id(&self) -> u16 {
         1
@@ -230,63 +298,14 @@ impl Backend for Net {
 
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
         self.reset().end();
-        let features = activation.features;
-        let mut offload = 0;
-        for (feature, flag) in [
-            (GUEST_CSUM, tap::OFFLOAD_CSUM),
-            (GUEST_TSO4, tap::OFFLOAD_TSO4),
-            (GUEST_TSO6, tap::OFFLOAD_TSO6),
-            (GUEST_ECN, tap::OFFLOAD_TSO_ECN),
-        ] {
-            if features & feature != 0 {
-                offload |= flag;
-            }
+        let started = self.start(activation);
+        if started.is_err() {
+            // Nothing that was started outlives a start that failed. The transport does not make such a
+            // device quiet for a state, because its driver's status says that it does not run: a
+            // transmit thread left alive here would take frames with nothing to stop it.
+            self.reset().end();
         }
-        if offload & tap::OFFLOAD_CSUM == 0 {
-            offload = 0;
-        }
-        self.taps.offload(offload)?;
-        let memory = Arc::new(activation.memory);
-        let pairs = usize::from(self.pairs());
-        let mut queues = activation.queues.into_iter();
-        let mut started = Vec::with_capacity(pairs);
-        for pair in 0..pairs {
-            let (Some(Some(receive)), Some(Some(transmit))) = (queues.next(), queues.next()) else {
-                continue;
-            };
-            let rings = [receive, transmit];
-            let vhost = self.start_pair(&memory, features, pair, &rings)?;
-            let [_, transmit] = rings;
-            let held = match &self.gate {
-                Some((name, gate)) => Some(held::start(
-                    memory.clone(),
-                    transmit,
-                    gate.lane(name, u16::try_from(pair)?)?,
-                    Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
-                    self.sent.clone(),
-                )?),
-                None => None,
-            };
-            started.push(Pair {
-                first: pair * 2,
-                vhost,
-                held,
-            });
-        }
-        self.pairs = started;
-        if let Some(Some(control)) = queues.next() {
-            let stop = Stop::new()?;
-            let watching = stop.clone();
-            let thread = std::thread::Builder::new()
-                .name("virtax-net-control".into())
-                .spawn(move || serve_control(&memory, control, &watching))?;
-            self.control = Some(Control {
-                index: pairs * 2,
-                stop,
-                thread,
-            });
-        }
-        Ok(())
+        started
     }
 
     fn quiesce(&mut self) -> anyhow::Result<Positions> {
@@ -482,7 +501,120 @@ fn serve_control(memory: &GuestMemoryMmap, mut active: Active, stop: &Stop) -> Q
 
 #[cfg(test)]
 mod tests {
+    use virtio_queue::desc::RawDescriptor;
+    use virtio_queue::desc::split::Descriptor as Split;
+    use virtio_queue::mock::MockSplitQueue;
+    use vm_memory::GuestAddress;
+    use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
+
     use super::*;
+    use crate::vm::virtio::{Activated, Interrupt, VERSION_1};
+
+    /// For a test: the start of the control queue fails, after every pair
+    /// of queues is started.
+    pub(super) static CONTROL_FAILS: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+
+    /// A net with one pair of queues and a control queue, whose start is a
+    /// real one: a tap, the kernel's vhost for the receive ring, and a thread
+    /// of the monitor for the transmit ring. When the control queue's start
+    /// fails, the driver's status says that the device does not run, and
+    /// nothing makes such a device quiet for a state. So no thread of it may
+    /// be left: it would take frames and mark them used while a state is
+    /// read. The same net started whole is the control: there the queue is
+    /// served, and a frame is taken.
+    #[test]
+    #[ignore = "makes a tap and uses /dev/vhost-net and /dev/kvm: needs root"]
+    fn a_net_whose_start_fails_leaves_no_thread_that_serves_a_queue() {
+        // A network of this thread's own: its tap is no device of the computer that runs the test, and it is
+        // gone with the thread, also when the test fails.
+        // SAFETY: changes only which network this thread sees.
+        let own = unsafe { libc::unshare(libc::CLONE_NEWNET) };
+        assert_eq!(own, 0, "{}", std::io::Error::last_os_error());
+        let tap = "strict0";
+        let ip = |arguments: &str| {
+            let done = std::process::Command::new("ip")
+                .args(arguments.split(' '))
+                .status()
+                .expect("ip runs");
+            assert!(done.success(), "ip {arguments}");
+        };
+        ip(&format!(
+            "tuntap add dev {tap} mode tap multi_queue vnet_hdr"
+        ));
+        ip(&format!("link set {tap} up"));
+        let vm = crate::vm::arch::machine_for_tests();
+        let routes = Arc::new(
+            crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
+        );
+        let msix = Arc::new(crate::vm::interrupts::Msix::new(routes, 4, 0).expect("MSI-X"));
+        let memory =
+            GuestMemoryMmap::<()>::from_ranges(&[(GuestAddress(0), 0x80_0000)]).expect("memory");
+        let rings: Vec<MockSplitQueue<'_, GuestMemoryMmap>> = (0..3u64)
+            .map(|ring| MockSplitQueue::create(&memory, GuestAddress(ring * 0x10_0000), 256))
+            .collect();
+        let kicks: Vec<EventFd> = (0..3)
+            .map(|_| EventFd::new(EFD_NONBLOCK).expect("a kick"))
+            .collect();
+        let activation = || Activation {
+            activated: Activated::ByDriver,
+            memory: memory.clone(),
+            features: VERSION_1,
+            queues: rings
+                .iter()
+                .zip(&kicks)
+                .map(|(ring, kick)| {
+                    Some(Active {
+                        queue: ring.create_queue::<Queue>().expect("a queue"),
+                        kick: kick.try_clone().expect("a kick"),
+                        interrupt: Interrupt {
+                            msix: msix.clone(),
+                            vector: 0,
+                        },
+                    })
+                })
+                .collect(),
+        };
+        let gate = Gate::closed(1);
+        let mut net = Net::new([2, 0, 0, 0, 0, 1], 1500, tap, 1)
+            .expect("the tap")
+            .held("eth0", gate.clone(), None)
+            .expect("a gate");
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        let used = || rings[1].used().idx().load();
+        // One frame for each of the two starts.
+        memory
+            .write_slice(&[0u8; 12 + 60], GuestAddress(0x40_0000))
+            .expect("room");
+        let frame = |place: u16| {
+            let frame = RawDescriptor::from(Split::new(0x40_0000, 12 + 60, 0, 0));
+            rings[1].add_desc_chains(&[frame], place).expect("a frame");
+            kicks[1].write(1).expect("a kick");
+            std::thread::sleep(std::time::Duration::from_millis(300));
+        };
+
+        CONTROL_FAILS.store(true, std::sync::atomic::Ordering::Release);
+        let failed = net.activate(activation());
+        CONTROL_FAILS.store(false, std::sync::atomic::Ordering::Release);
+        let why = format!("{:#}", failed.expect_err("the start fails"));
+        assert!(why.contains("control queue's start fail"), "{why}");
+        assert_eq!(gate.served(), Vec::<(String, u16)>::new());
+        frame(0);
+        assert_eq!(
+            (used(), lane.taken_to()),
+            (0, 0),
+            "nothing takes a frame of a net whose start failed"
+        );
+
+        // The control: started whole, its transmit queue is served, and the frame that waits is taken.
+        net.activate(activation()).expect("the net starts");
+        assert_eq!(gate.served(), [("eth0".to_owned(), 0)]);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!((used(), lane.taken_to()), (1, 1));
+        net.reset().end();
+        assert!(gate.served().is_empty());
+        drop(net);
+    }
 
     #[test]
     fn the_hardware_address_is_made_from_the_address() {

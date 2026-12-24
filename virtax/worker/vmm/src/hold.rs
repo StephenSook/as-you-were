@@ -131,6 +131,12 @@ pub struct Lane {
     /// Held while a copy is on its way out: who refuses the gate waits here,
     /// so that nothing leaves after the refusal is answered.
     leaving: Mutex<()>,
+    /// How many threads serve this queue now: 1 from before its thread is
+    /// made until that thread has ended, 0 otherwise.
+    serving: std::sync::atomic::AtomicU32,
+    /// For tests: called after each part of a frame is read.
+    #[cfg(test)]
+    after_a_part: Mutex<Option<Box<dyn FnMut() + Send>>>,
     refused: Arc<AtomicBool>,
     wake: EventFd,
 }
@@ -227,9 +233,70 @@ impl Kept {
     }
 }
 
+/// Why a state taken now is not the machine of one instant, if a queue of
+/// the gate is still served by a thread; none when every queue is quiet.
+pub fn still_served(gate: &Gate) -> Option<String> {
+    let served = gate.served();
+    if served.is_empty() {
+        return None;
+    }
+    let named: Vec<String> = served
+        .iter()
+        .map(|(net, queue)| format!("{net} queue {queue}"))
+        .collect();
+    Some(format!(
+        "a transmit queue of a strict net is still served by its thread, and a state taken now would not be the machine of one instant: {}",
+        named.join(", ")
+    ))
+}
+
+/// A queue's thread, from before it is made until it has ended.
+pub struct Served(Arc<Lane>);
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        self.0.serving.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 impl Lane {
     pub fn net(&self) -> &str {
         &self.net
+    }
+
+    /// A thread is about to serve this queue: until what this gives is let
+    /// go of, the lane says so.
+    pub fn serve(self: &Arc<Self>) -> Served {
+        self.serving.fetch_add(1, Ordering::AcqRel);
+        Served(Arc::clone(self))
+    }
+
+    /// Whether a thread serves this queue now: it may take a frame, mark it
+    /// used and put its copy here at any moment.
+    pub fn is_served(&self) -> bool {
+        self.serving.load(Ordering::Acquire) != 0
+    }
+
+    /// A part of a frame was read from the machine's memory.
+    pub fn read_a_part(&self) {
+        #[cfg(test)]
+        if let Some(hook) = self
+            .after_a_part
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_mut()
+        {
+            hook();
+        }
+    }
+
+    /// For tests: what is called after each part of a frame is read.
+    #[cfg(test)]
+    pub fn after_a_part(&self, hook: impl FnMut() + Send + 'static) {
+        *self
+            .after_a_part
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(hook));
     }
 
     pub fn queue(&self) -> u16 {
@@ -602,6 +669,18 @@ impl Gate {
             .is_ok()
     }
 
+    /// The queues that a thread serves now, each by its net and its number.
+    /// A state is the machine of one instant only while this is empty: a
+    /// thread that runs can take a frame, mark it used in the machine's
+    /// memory and give it a number after the state was read.
+    pub fn served(&self) -> Vec<(String, u16)> {
+        let lanes = self.lanes();
+        let served = lanes.iter().filter(|lane| lane.is_served());
+        served
+            .map(|lane| (lane.net().to_owned(), lane.queue()))
+            .collect()
+    }
+
     /// The machine stands from now on for a new instant: its number. The
     /// copies that its queues took before carry this number or a lower one.
     pub fn begin_instant(&self) -> u64 {
@@ -830,6 +909,9 @@ impl Gate {
             instants: self.instants.clone(),
             opened: self.opened.clone(),
             leaving: Mutex::default(),
+            serving: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(test)]
+            after_a_part: Mutex::default(),
             refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
