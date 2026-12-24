@@ -2,6 +2,12 @@
 # The part of tests/rounds/still.sh that runs inside the test server, in /root/still.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
+again() { # in the second Linux, what raise-next does there on a real server before `raise grow`, and nobody else in this one
+  for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
+    echo 1 > "$processor" || echo "no $processor"
+  done
+  ./raise-state arm
+}
 [ "$(systemd-detect-virt)" != none ] || { echo 'this crashes the computer it runs on: only inside a virtual one' >&2; exit 2; }
 
 case $1 in
@@ -172,9 +178,7 @@ PY
     dmesg | grep -i 'AMD-Vi' || true
     ;;
   further) # in the second Linux: all processors for this one, and then `raise grow`, looked at from outside
-    for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
-      echo 1 > "$processor" || echo "no $processor"
-    done
+    again
     insmod plant/memory.ko
     # ignored: count.py reads what it says.
     python3 -I plant/door.py refuses || true
@@ -191,9 +195,7 @@ PY
     ;;
   broken) # broken program <step> | broken kernel <function>:<which call of it> | broken after -
     # `raise grow` with a crash in the middle, or after all of it
-    for processor in /sys/devices/system/cpu/cpu[0-9]*/online; do
-      echo 1 > "$processor" || echo "no $processor"
-    done
+    again
     # Nothing of the dead Linux is looked at in these: their maps are of another start.
     LOOK=kept bash server.sh image raise-first look.how 'real /dev/vda1'
     said() { # What the server says of itself, again and again, on the console: that one outlives the crash.
