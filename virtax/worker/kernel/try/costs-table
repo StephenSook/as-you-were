@@ -5,7 +5,10 @@ pages of the kernel. With --facts, one line of JSON each in place of the table,
 as results/ wants them: what COMMIT measured, `worst` the worst turn.
 
 Fails when a guest with pages of the kept region is less than half as fast as
-one with the kernel's: that is no cost but a region mapped the wrong way.
+one with the kernel's: that is no cost but a region mapped the wrong way. Fails
+too when a guest whose written pages were asked for had more than two faults for
+each page told, one as it read the page and one as it wrote it: then pages that
+were not told were taken from it as well.
 
 usage: costs-table [--facts COMMIT] LOG
 """
@@ -46,7 +49,7 @@ def main():
         figures = gathered(lines)
     if not figures:
         sys.exit(f"{log} has no line that try/costs measured")
-    slow = []
+    wrong = []
     guests = 0
     for (where, what, unit), ways in figures.items():
         stock = ways["kernel"]
@@ -60,7 +63,12 @@ def main():
             if way == "kept" and what.startswith("guest-"):
                 guests += 1
                 if ratio > 2 if worst is max else ratio < 0.5:
-                    slow.append(f"{where} {what}: a guest with kept pages has x{ratio} of the kernel's {unit}")
+                    wrong.append(f"{where} {what}: a guest with kept pages has x{ratio} of the kernel's {unit}")
+            if what == "asked-faults" and way not in ("before", "again"):
+                told = figures[where, "asked-told", "pages/answer"][way]
+                if any(count > 2 * told[turn] for turn, count in turns.items()):
+                    most = max(turns.values())
+                    wrong.append(f"{where} {what}: {way} has {most:.0f}, more than two for each page told")
             if commit is None:
                 least, most = min(turns.values()), max(turns.values())
                 print(
@@ -75,8 +83,8 @@ def main():
                 fact(commit, f"{name}-ratio", ratio, "times the kernel's own pages", len(turns), worst(by_turn))
     if not guests:
         sys.exit(f"{log} has no figure of a guest with kept pages")
-    if slow:
-        sys.exit("\n".join(slow))
+    if wrong:
+        sys.exit("\n".join(wrong))
 
 
 if __name__ == "__main__":
