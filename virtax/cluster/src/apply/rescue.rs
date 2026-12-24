@@ -403,10 +403,14 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
                 && by.labels.is_some()
                 && strict(by) != m.recovery.is_some()
             {
-                if m.labels.get("recovery").is_none_or(|v| v != "strict") {
+                // Adopting is the one allowed change: a machine with no record and the label from before the rules.
+                // A machine that is already strict never loses the label, not even stopped.
+                let legacy = m.labels.get("recovery").map(String::as_str) == Some("strict");
+                if strict(by) && m.recovery.is_none() && legacy {
+                    adoptable(m)?;
+                } else {
                     return Err(malformed("recovery mode is fixed at creation"));
                 }
-                adoptable(m)?;
             }
             &x.machine
         }

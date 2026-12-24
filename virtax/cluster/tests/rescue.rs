@@ -1453,3 +1453,22 @@ fn must_refuse(s: &mut State, change: Change) -> Refusal {
         other => panic!("not refused: {other:?}"),
     }
 }
+
+#[test]
+fn a_strict_machine_does_not_lose_its_recovery_label_even_stopped() {
+    let mut s = running(true); // strict, recovery record present
+    done(&mut s, stop());
+    done(&mut s, transition("home", 11, 9, Phase::Stopped));
+    assert!(placed(&s).recovery.is_some());
+    // An update whose labels omit recovery=strict is refused, and the record stays.
+    refused_for(&mut s, label("app"), "recovery mode is fixed at creation");
+    assert!(
+        placed(&s).recovery.is_some(),
+        "the strict record was dropped"
+    );
+    assert_eq!(
+        placed(&s).labels.get("recovery").map(String::as_str),
+        Some("strict"),
+        "the strict label was removed"
+    );
+}
