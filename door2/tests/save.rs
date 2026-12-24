@@ -580,17 +580,14 @@ fn what_changed_after_the_check_of_the_image_is_not_started() {
     );
 }
 
-/// Says when the other claimant stands before its fence, and when it stops the machine of the owner before it.
-struct Other {
-    before: Sender<()>,
-    drains: Sender<()>,
-}
+/// Says when the other claimant has resets dropped, and when it stops the machine of the owner before it.
+struct Other(Sender<&'static str>);
 impl Host for Other {
     fn hush(&mut self, _: Owner) -> Result<(), Refused> {
-        self.before.send(()).map_err(|_| Refused::CannotSay)
+        self.0.send("hush").map_err(|_| Refused::CannotSay)
     }
     fn drain(&mut self, _: Owner) -> Result<(), Refused> {
-        self.drains.send(()).map_err(|_| Refused::CannotSay)
+        self.0.send("drain").map_err(|_| Refused::CannotSay)
     }
     fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
         Err(Refused::CannotSay)
@@ -609,8 +606,8 @@ fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
     r.publish(1, &[23; STATE], &[]).unwrap();
     let (won, recovered) = take(&mut r, 1).unwrap();
     let recovered = image(&recovered);
-    let (before, stands) = channel();
-    let (drains, drained) = channel();
+    let (claims, claimed) = channel();
+    let (says, said) = channel();
     let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
     let pool = &r.pool;
     let (book, votes, mem) = (&r.book, &mut r.votes, &mut r.mem);
@@ -619,7 +616,8 @@ fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
         checked
             .start(pool, &won, LANES[1], |_| {
                 other = Some(scope.spawn(move || {
-                    let mut host = Other { before, drains };
+                    let mut host = Other(says);
+                    claims.send(()).unwrap();
                     claim(
                         book,
                         request(2),
@@ -627,9 +625,9 @@ fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
                         &mut Door::new(pool, &mut host, pair(mem), 9),
                     )
                 }));
-                stands.recv().unwrap();
+                claimed.recv().unwrap();
                 assert_eq!(
-                    drained.recv_timeout(Duration::from_millis(300)),
+                    said.recv_timeout(Duration::from_millis(300)),
                     Err(RecvTimeoutError::Timeout),
                     "the other claimant passed its fence while the machine started"
                 );
@@ -637,7 +635,7 @@ fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
             .unwrap();
         other.unwrap().join().unwrap().unwrap()
     });
-    assert_eq!(drained.try_recv(), Ok(()));
+    assert_eq!(said.try_iter().collect::<Vec<_>>(), ["hush", "drain"]);
     assert_eq!(next.grant.owner().epoch, 4);
     assert!(pool.session(&won.grant).is_err());
 }
