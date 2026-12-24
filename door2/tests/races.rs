@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use door2::card::{Card, Fault, Lane, Local, Played, Region, Slot};
+use door2::card::{Card, Fault, Gone, Lane, Local, Played, Region, Slot};
 use door2::vote::*;
 use std::array;
 
@@ -32,6 +32,8 @@ const LANES: [Lane; 4] = [
         boot: 14,
     },
 ];
+/// The owner numbers of a run: 2 to 7.
+const NUMBERS: usize = 6;
 
 fn request(i: usize, expected_epoch: u64) -> Request {
     Request {
@@ -217,6 +219,7 @@ impl Draw {
 struct Counts {
     wins: [usize; 2],
     crashes: usize,
+    again: usize,
     delayed: usize,
     loss: usize,
     restart: usize,
@@ -226,7 +229,7 @@ struct Counts {
 
 fn run(seed: u64, count: &mut Counts) {
     let mut rng = Draw(seed);
-    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
     let mut c = cards(&book);
     let mut pool = Pool::default();
     let case = seed % 32;
@@ -245,12 +248,22 @@ fn run(seed: u64, count: &mut Counts) {
         Attempt::new(&book, request(1, if same { 1 } else { 2 }), rng.order()).unwrap(),
     ];
     let mut alive = [true, true];
+    let mut again = [true, true];
     let mut pending: Option<usize> = None;
     let mut step = [0, 0];
+    let mut won = [false, false];
     let cut = rng.pick(14);
     let doomed = rng.pick(2);
     let mut lost = None;
-    for _ in 0..64 {
+    for _ in 0..160 {
+        // A claim that failed, or whose program ended, is made again under a later number by the same Linux.
+        for i in 0..2 {
+            if !alive[i] && again[i] && !won[i] && rng.pick(2) == 1 {
+                a[i] = Attempt::new(&book, request(i, 3 + i as u64), rng.order()).unwrap();
+                (alive[i], again[i]) = (true, false);
+                count.again += 1;
+            }
+        }
         if !alive[0] && !alive[1] {
             break;
         }
@@ -315,10 +328,12 @@ fn run(seed: u64, count: &mut Counts) {
             if let Ok(w) = outcome {
                 assert_eq!(pool.active, Some(w.grant.owner()), "start bypassed");
                 count.wins[i] += 1;
+                won[i] = true;
             }
         }
         if same {
-            assert!(pool.starts.len() <= 1, "same number won twice")
+            let second = pool.starts.iter().filter(|o| o.epoch == 2);
+            assert!(second.count() <= 1, "same number won twice")
         }
         if pool.floor > 0 && pool.active.is_none() {
             assert!(pool.hush >= pool.floor)
@@ -326,7 +341,7 @@ fn run(seed: u64, count: &mut Counts) {
     }
     assert_eq!(alive, [false, false]);
     // Reconnect, Land: replay a real delayed write after the fresh ballot.
-    let mut next = request(2, 3);
+    let mut next = request(2, 5);
     next.empty = lost;
     if lost.is_some() {
         count.restart += 1
@@ -342,8 +357,8 @@ fn run(seed: u64, count: &mut Counts) {
     if let Some(n) = lost {
         m[n] = None
     }
-    let w = claim(&book, request(3, 4), &mut m, &mut pool).unwrap();
-    assert_eq!(w.from.owner, 4, "lost accepted state");
+    let w = claim(&book, request(3, 6), &mut m, &mut pool).unwrap();
+    assert_eq!(w.from.owner, 6, "lost accepted state");
     count.clean += 1;
 }
 
@@ -377,6 +392,7 @@ fn races() {
                 && count.restart > 0
                 && count.loss > 0
                 && count.delayed > 0
+                && count.again > 0
         );
         assert_eq!(count.cuts & 0x1fff, 0x1fff);
     }
@@ -384,13 +400,8 @@ fn races() {
 
 #[test]
 fn a_bad_read_is_no_vote() {
-    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
-    for fault in [
-        Fault::TornRead,
-        Fault::WrongGeneration,
-        Fault::LostCompletion,
-        Fault::Reset,
-    ] {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    for fault in [Fault::WrongGeneration, Fault::LostCompletion, Fault::Reset] {
         let mut c = cards(&book);
         let mut p = Pool::default();
         let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
@@ -416,13 +427,19 @@ fn a_bad_read_is_no_vote() {
 
 #[test]
 fn a_later_preparation_prevents_a_late_accept() {
-    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    // Of the same start of Linux, or of a neighbour.
+    for by in [0, 1] {
+        late_accept(by);
+    }
+}
+fn late_accept(by: usize) {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
     let mut c = cards(&book);
     let mut p = Pool::default();
     let mut first = request(0, 1);
     first.copy = Source::Exact(STOP);
     let mut early = Attempt::new(&book, first, [0, 1, 2]).unwrap();
-    let mut late = Attempt::new(&book, request(1, 2), [0, 1, 2]).unwrap();
+    let mut late = Attempt::new(&book, request(by, 2), [0, 1, 2]).unwrap();
     advance_to(&mut early, &mut c, &mut p, Action::WriteAcc);
     advance_to(&mut late, &mut c, &mut p, Action::Hush);
     let one = (0..24)
@@ -440,7 +457,7 @@ fn a_later_preparation_prevents_a_late_accept() {
 fn own_and_crash_copies_must_fit_the_agreed_history() {
     for source in [Source::Exact, Source::Own] {
         for h in [Head { owner: 2, ..STOP }, Head { save: 0, ..ROOT }] {
-            let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+            let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
             let mut c = cards(&book);
             let mut p = Pool::default();
             let mut req = request(0, 1);
@@ -456,7 +473,7 @@ fn own_and_crash_copies_must_fit_the_agreed_history() {
 
 #[test]
 fn one_claim_made_twice_starts_one_machine() {
-    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
     let mut c = cards(&book);
     let mut p = Pool::default();
     claim(&book, request(0, 1), &mut refs(&mut c), &mut p).unwrap();
@@ -476,7 +493,7 @@ const VOTES: Region = Region {
 
 #[test]
 fn an_acceptance_that_did_not_land_is_no_vote() {
-    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
     let mut c = cards(&book);
     let mut p = Pool::default();
     let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
@@ -491,7 +508,7 @@ fn an_acceptance_that_did_not_land_is_no_vote() {
 
 #[test]
 fn a_half_written_field_is_no_vote() {
-    let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
     let mut c = cards(&book);
     let mut p = Pool::default();
     let mut first = request(0, 1);
@@ -513,7 +530,7 @@ fn a_half_written_field_is_no_vote() {
 #[test]
 fn a_memory_that_forgot_what_it_was_told_gives_no_vote() {
     for until in [Action::LookPrep, Action::WriteAcc, Action::LookAcc] {
-        let book = Book::new(1, 1, LANES.to_vec(), ROOT).unwrap();
+        let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
         let mut c = cards(&book);
         let mut p = Pool::default();
         let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
@@ -526,4 +543,82 @@ fn a_memory_that_forgot_what_it_was_told_gives_no_vote() {
         assert_eq!(result, Some(Err(Refused::CannotSay)), "after {until:?}");
         assert!(p.starts.is_empty());
     }
+}
+
+#[test]
+fn an_abandoned_preparation_does_not_spend_the_linux_boot() {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut early = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
+    advance_to(&mut early, &mut c, &mut p, Action::Fence);
+    let won =
+        claim(&book, request(0, 2), &mut refs(&mut c), &mut p).expect("retry after preparation");
+    assert_eq!(won.grant.owner().epoch, 3);
+    assert_eq!(
+        early.step(&mut refs(&mut c), &mut p),
+        Some(Err(Refused::Lost(3)))
+    );
+    assert_eq!(p.active, Some(won.grant.owner()));
+}
+
+#[test]
+fn a_failed_claim_does_not_spend_the_start_of_a_server() {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut m = refs(&mut c);
+    (m[1], m[2]) = (None, None);
+    let alone = claim(&book, request(0, 1), &mut m, &mut p);
+    assert_eq!(alone, Err(Refused::CannotSay));
+    let won = claim(&book, request(0, 2), &mut refs(&mut c), &mut p).expect("the next number");
+    assert_eq!(won.grant.owner().epoch, 3);
+}
+
+/// A memory in which something changes between any two readings.
+struct Restless(Played, usize);
+impl Card for Restless {
+    fn read(&mut self, r: Region, l: Lane, off: usize, n: usize) -> Result<Vec<u8>, Gone> {
+        let mut b = self.0.read(r, l, off, n)?;
+        if n > 96 {
+            self.1 += 1;
+            b[n - 1] ^= self.1 as u8;
+        }
+        Ok(b)
+    }
+    fn write(&mut self, r: Region, l: Lane, off: usize, b: &[u8]) -> Result<(), Gone> {
+        self.0.write(r, l, off, b)
+    }
+    fn close(&mut self, w: u64, b: u64) -> Result<(), Gone> {
+        self.0.close(w, b)
+    }
+}
+
+#[test]
+fn a_reading_that_another_claimant_disturbed_is_done_again_and_not_for_ever() {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut a = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
+    for look in [Action::LookPrep, Action::LookAcc] {
+        advance_to(&mut a, &mut c, &mut p, look);
+        c[0].inject(Fault::TornRead);
+        let mut m = refs(&mut c);
+        m[2] = None;
+        assert_eq!(a.step(&mut m, &mut p), None);
+    }
+    let mut m = refs(&mut c);
+    m[2] = None;
+    let result = (0..24).find_map(|_| a.step(&mut m, &mut p));
+    assert!(
+        result.expect("no end").is_ok(),
+        "one memory lost, one disturbed"
+    );
+
+    let [c0, mut c1, _] = cards(&book);
+    let mut c0 = Restless(c0, 0);
+    let mut m: [Option<&mut dyn Card>; 3] = [Some(&mut c0), Some(&mut c1), None];
+    let result = claim(&book, request(0, 1), &mut m, &mut Pool::default());
+    assert_eq!(result, Err(Refused::CannotSay));
+    assert!(c0.1 <= 10, "read {} times", c0.1);
 }

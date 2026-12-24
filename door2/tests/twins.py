@@ -18,6 +18,7 @@ ORDER = "lib:fence::tests::no_step_comes_before_the_one_that_it_needs"
 TWICE = "lib:fence::tests::one_number_never_has_two_owners"
 HISTORY = "races:own_and_crash_copies_must_fit_the_agreed_history"
 FORGOT = "races:a_memory_that_forgot_what_it_was_told_gives_no_vote"
+DISTURBED = "races:a_reading_that_another_claimant_disturbed_is_done_again_and_not_for_ever"
 WRONG = "receiver:another_image_than_the_chosen_one_is_neither_started_nor_let_out"
 DRIVE = "receiver:the_disk_is_on_the_drive_before_a_number_and_a_start_are_recorded"
 FRAMES = "receiver:receipt_and_frame_survive_reopen"
@@ -48,8 +49,18 @@ FIRST = [
      "races:one_claim_made_twice_starts_one_machine", "two owners"),
     ("header", "vote", "if bytes[..FIELD] != self.field(voter, 0, self.initial.owner, Some(self.initial)) {",
      "if false {", "races:a_bad_read_is_no_vote", "right: Err(CannotSay)"),
-    ("field hash", "vote", "|| self.field(voter, 1 + 2 * i + j, epoch, head) != *part", "",
+    ("field hash", "vote", "if self.field(voter, 1 + 2 * i + j, epoch, head) != *part {", "if false {",
      "races:a_half_written_field_is_no_vote", "right: Err(CannotSay)"),
+    ("one place for a start of Linux", "vote", "writer * self.attempts + nth", "writer * self.attempts",
+     "races:a_failed_claim_does_not_spend_the_start_of_a_server", "the next number"),
+    ("own later number not seen", "vote", "            } else {\n                r.other",
+     "            } else if i / self.attempts != a.place / self.attempts {\n                r.other",
+     "races:a_later_preparation_prevents_a_late_accept",
+     "right: Err(Lost(3))|started behind the previous agreed state"),
+    ("disturbed reading not repeated", "vote", "for _ in 0..READINGS {", "for _ in 0..1 {",
+     DISTURBED, "unexpected end|one memory lost"),
+    ("reading repeated for ever", "vote", "for _ in 0..READINGS {", "for _ in 0..1000 {",
+     DISTURBED, " times"),
     ("own write not seen", "vote", "r.mine[usize::from(acc)] != epoch || ", "",
      "races:an_acceptance_that_did_not_land_is_no_vote", "right: Some(Err(CannotSay))"),
     ("promise forgotten", "vote", " || (acc && r.mine[0] != epoch)", "", FORGOT, "after WriteAcc"),

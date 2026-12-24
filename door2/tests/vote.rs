@@ -24,18 +24,20 @@ fn directory_bound_and_owner_exhaustion() {
     use door2::card::Lane;
     let lanes = |n| (1..=n).map(|writer| Lane { writer, boot: 1 }).collect();
     let h = Head {
-        owner: 1,
+        owner: u64::MAX - 2,
         save: 0,
         sent: 0,
         digest: [1; 32],
     };
-    assert!(Book::new(1, 1, lanes(341), h).is_err());
-    let b = Book::new(1, 1, lanes(340), h).unwrap();
+    for (writers, attempts) in [(341, 1), (171, 2), (0, 1), (1, 0), (1, 3)] {
+        assert!(Book::new(1, 1, lanes(writers), attempts, h).is_err());
+    }
+    let b = Book::new(1, 1, lanes(170), 2, h).unwrap();
     let mut req = Request {
         machine: 1,
         expected_epoch: u64::MAX,
-        slot: 339,
-        destination: 340,
+        slot: 169,
+        destination: 170,
         boot: 1,
         copy: Source::Save,
         empty: None,
@@ -49,11 +51,12 @@ fn directory_bound_and_owner_exhaustion() {
 #[test]
 fn spent_directory_names_the_limit_and_the_next_step() {
     use door2::card::Lane;
-    let lanes = (1..=340).map(|writer| Lane { writer, boot: 1 }).collect();
+    let lanes = (1..=4).map(|writer| Lane { writer, boot: 1 }).collect();
     let b = Book::new(
         1,
         1,
         lanes,
+        85,
         Head {
             owner: 1,
             save: 0,
@@ -63,19 +66,32 @@ fn spent_directory_names_the_limit_and_the_next_step() {
     )
     .unwrap();
     assert_eq!(b.bytes(), 65376);
-    let req = Request {
+    let last = Request {
         machine: 1,
-        expected_epoch: 341,
-        slot: 340,
-        destination: 341,
+        expected_epoch: 85,
+        slot: 3,
+        destination: 4,
         boot: 1,
         copy: Source::Save,
         empty: None,
     };
-    let e = Attempt::new(&b, req, [0, 1, 2]).err().expect("slot reused");
-    let why = e.to_string();
-    assert!(
-        why.contains("340") && why.contains("new generation"),
-        "{why}"
-    );
+    assert!(Attempt::new(&b, last, [0, 1, 2]).is_ok());
+    let past = Request {
+        expected_epoch: 86,
+        ..last
+    };
+    // A Linux that started after the group was made.
+    let started_later = Request {
+        slot: 4,
+        boot: 2,
+        ..last
+    };
+    for req in [past, started_later] {
+        let e = Attempt::new(&b, req, [0, 1, 2]).err().expect("no place");
+        let why = e.to_string();
+        assert!(
+            why.contains("340") && why.contains("new generation"),
+            "{why}"
+        );
+    }
 }

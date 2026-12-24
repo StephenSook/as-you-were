@@ -69,6 +69,7 @@ impl Rig {
             seg.machine,
             1,
             LANES.to_vec(),
+            LANES.len(),
             image(seg).head(seg.machine, 1, 5, 0),
         )
         .unwrap();

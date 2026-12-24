@@ -140,7 +140,14 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
         disk: vec![],
         held: vec![],
     };
-    let book = Book::new(id, 1, lanes.to_vec(), initial.head(id, 1, 0, 0)).unwrap();
+    let book = Book::new(
+        id,
+        1,
+        lanes.to_vec(),
+        lanes.len(),
+        initial.head(id, 1, 0, 0),
+    )
+    .unwrap();
     let size = space(len).unwrap();
     send(b'N', &[book.bytes() as u64, size as u64], &[]);
     let peer = |size| Peer {

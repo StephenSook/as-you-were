@@ -129,7 +129,7 @@ fn guest(old: bool) -> Result<(), Gone> {
         assert_eq!(data.len(), SIZE);
     }
     let initial = image(data.clone()).head(1, 1, 1, 0);
-    let book = Book::new(1, 3, LANES.to_vec(), initial)?;
+    let book = Book::new(1, 3, LANES.to_vec(), LANES.len(), initial)?;
     if old {
         book.initialize(0, &mut local, LANES[0])?;
         book.initialize(1, &mut remote, LANES[0])?;

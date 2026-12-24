@@ -46,7 +46,7 @@ pub struct Request {
     pub expected_epoch: u64,
     pub destination: u64,
     pub boot: u64,
-    /// Index of this writer's fresh, exclusive slot in the agreed directory.
+    /// Index of this writer in the agreed directory.
     pub slot: usize,
     pub copy: Source,
     /// Boot with empty memory at this index. It is never a vote in this group.
@@ -100,7 +100,7 @@ impl std::fmt::Display for Refused {
             Self::Repair(n) => write!(f, "cannot rebuild memory {n}"),
             Self::SlotsExhausted(n) => write!(
                 f,
-                "no fresh writer slot in this directory of {n}. Stop and agree a new generation before retrying"
+                "none of the {n} places of this group is for this start of Linux and this owner number. Stop and agree a new generation before retrying"
             ),
         }
     }
@@ -123,9 +123,18 @@ pub trait Receiver {
 // Reconnect, Land: immutable fields per attempt. No late write can clear a
 // higher promise or replace an accepted head. Zero means a never-used field.
 const FIELD: usize = 96;
+const MOST: usize = (65536 / FIELD - 1) / 2;
+// Another claimant writes two fields of a memory for one owner number, so of five readings one lies beside the writes of two
+// other claimants. A memory that is still not at rest after them gives no vote.
+const READINGS: usize = 5;
+
+/// The memory of one group of voters. It has a place for each owner number that each writer can claim: the numbers
+/// after the initial one, `attempts` of them. A claim that failed or was cut off keeps its place, and the same writer
+/// goes on under the next number.
 pub struct Book {
     region: Region,
     writers: Vec<Lane>,
+    attempts: usize,
     identity: [u8; 32],
     initial: Head,
 }
@@ -153,13 +162,15 @@ impl Book {
         machine: u64,
         generation: u64,
         writers: Vec<Lane>,
+        attempts: usize,
         initial: Head,
     ) -> Result<Self, Gone> {
+        let places = writers.len().checked_mul(attempts);
         if machine == 0
             || generation == 0
             || !initial.valid()
-            || writers.is_empty()
-            || writers.len() > (65536 / FIELD - 1) / 2
+            || !places.is_some_and(|n| (1..=MOST).contains(&n))
+            || initial.owner.checked_add(attempts as u64).is_none()
             || writers
                 .iter()
                 .enumerate()
@@ -174,6 +185,7 @@ impl Book {
             initial.owner,
             initial.save,
             initial.sent,
+            attempts as u64,
         ] {
             hash.update(n.to_le_bytes());
         }
@@ -189,12 +201,20 @@ impl Book {
                 slot: Slot::Votes,
             },
             writers,
+            attempts,
             identity: hash.finalize().into(),
             initial,
         })
     }
     pub fn bytes(&self) -> usize {
-        (1 + 2 * self.writers.len()) * FIELD
+        (1 + 2 * self.places()) * FIELD
+    }
+    fn places(&self) -> usize {
+        self.writers.len() * self.attempts
+    }
+    fn place(&self, writer: usize, epoch: u64) -> Option<usize> {
+        let nth = usize::try_from(epoch.checked_sub(self.initial.owner + 1)?).ok()?;
+        (writer < self.writers.len() && nth < self.attempts).then(|| writer * self.attempts + nth)
     }
     fn field(&self, voter: usize, index: usize, epoch: u64, head: Option<Head>) -> [u8; FIELD] {
         let mut b = [0; FIELD];
@@ -224,7 +244,7 @@ impl Book {
         accept: bool,
     ) -> Result<(), Gone> {
         let o = a.grant.owner;
-        let index = 1 + 2 * a.req.slot + usize::from(accept);
+        let index = 1 + 2 * a.place + usize::from(accept);
         let off = index * FIELD;
         let b = self.field(voter, index, o.epoch, accept.then_some(a.high));
         if card.read(self.region, o.lane, off, FIELD)? != [0; FIELD] {
@@ -232,9 +252,19 @@ impl Book {
         }
         card.write(self.region, o.lane, off, &b)
     }
+    fn scan(&self, voter: usize, card: &mut dyn Card, a: &Attempt) -> Result<Reading, Gone> {
+        let mut seen = Err(Gone::Changed);
+        for _ in 0..READINGS {
+            seen = self.reading(voter, card, a);
+            if !matches!(seen, Err(Gone::Changed)) {
+                break;
+            }
+        }
+        seen
+    }
     // LookPrep, LookAcc: one stable scan including our own lane. A zero
     // header, a different directory or any damaged field spoils this vote.
-    fn scan(&self, voter: usize, card: &mut dyn Card, a: &Attempt) -> Result<Reading, Gone> {
+    fn reading(&self, voter: usize, card: &mut dyn Card, a: &Attempt) -> Result<Reading, Gone> {
         let lane = a.grant.owner.lane;
         let bytes = card.read(self.region, lane, 0, self.bytes())?;
         if bytes.len() != self.bytes() {
@@ -255,21 +285,19 @@ impl Book {
             .iter()
             .enumerate()
         {
+            let epoch = self.initial.owner + 1 + (i % self.attempts) as u64;
             let mut fields = [0; 2];
             for (j, part) in pair.as_chunks::<FIELD>().0.iter().enumerate() {
                 if *part == [0; FIELD] {
                     continue;
                 }
-                let epoch = number(part);
                 let head = (j == 1).then(|| Head {
                     owner: epoch,
                     save: number(&part[8..]),
                     sent: number(&part[16..]),
                     digest: part[24..56].try_into().unwrap(),
                 });
-                if epoch <= self.initial.owner
-                    || self.field(voter, 1 + 2 * i + j, epoch, head) != *part
-                {
+                if self.field(voter, 1 + 2 * i + j, epoch, head) != *part {
                     return Err(Gone::Changed);
                 }
                 fields[j] = epoch;
@@ -282,7 +310,7 @@ impl Book {
                     }
                 }
             }
-            if i == a.req.slot {
+            if i == a.place {
                 r.mine = fields;
                 if fields[1] != 0
                     && bytes[(2 + 2 * i) * FIELD..(3 + 2 * i) * FIELD]
@@ -316,6 +344,7 @@ pub enum Action {
 pub struct Attempt<'a> {
     book: &'a Book,
     req: Request,
+    place: usize,
     grant: Grant,
     high: Head,
     source: Source,
@@ -332,23 +361,23 @@ impl<'a> Attempt<'a> {
             writer: req.destination,
             boot: req.boot,
         };
-        if req.slot >= book.writers.len() {
-            return Err(Refused::SlotsExhausted(book.writers.len()));
-        }
+        let epoch = req
+            .expected_epoch
+            .checked_add(1)
+            .ok_or(Refused::CannotSay)?;
         let mut sorted = order;
         sorted.sort_unstable();
         if sorted != [0, 1, 2]
             || req.machine != book.region.machine
             || req.expected_epoch < book.initial.owner
             || req.empty.is_some_and(|n| n >= 3)
-            || book.writers.get(req.slot) != Some(&lane)
+            || book.writers.get(req.slot).is_some_and(|w| *w != lane)
         {
             return Err(Refused::CannotSay);
         }
-        let epoch = req
-            .expected_epoch
-            .checked_add(1)
-            .ok_or(Refused::CannotSay)?;
+        let place = book
+            .place(req.slot, epoch)
+            .ok_or(Refused::SlotsExhausted(book.places()))?;
         let owner = Owner {
             machine: req.machine,
             epoch,
@@ -357,6 +386,7 @@ impl<'a> Attempt<'a> {
         Ok(Self {
             book,
             req,
+            place,
             grant: Grant {
                 owner,
                 prepared: 0,

@@ -141,7 +141,14 @@ impl Rig {
                 .as_nanos()
         )));
         let pool = Pool::create(&dir.0, 4096, 1).unwrap();
-        let book = Book::new(1, 9, LANES.to_vec(), initial().head(1, 1, 0, 0)).unwrap();
+        let book = Book::new(
+            1,
+            9,
+            LANES.to_vec(),
+            LANES.len(),
+            initial().head(1, 1, 0, 0),
+        )
+        .unwrap();
         let mut votes = std::array::from_fn(|i| {
             let mut v = Local::new(1, 9, LANES, &[], &[], book.bytes()).unwrap();
             book.initialize(i, &mut v, LANES[0]).unwrap();
