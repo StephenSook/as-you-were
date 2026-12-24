@@ -23,8 +23,8 @@ const SMALL_BLOCKS: u64 = 64 << 30;
 /// (DEFAULT_CRASH_KERNEL_LOW_SIZE), for devices that reach no further.
 const LOW: u64 = 256 << 20;
 /// The most that the list of a dead Linux' memory takes: one entry for each processor and each piece of memory that the
-/// kernel can have (crash_load_segments in arch/x86/kernel/crash.c, with 8192 of each).
-const LIST: u64 = 64 + 56 * (2 + 8192 + 8192);
+/// kernel can have, in whole pages (crash_load_segments in arch/x86/kernel/crash.c, with 8192 of each).
+const LIST: u64 = (64 + 56 * (2 + 8192 + 8192u64)).next_multiple_of(PAGE);
 /// To describe a block the kernel needs a 64th of it. One that has less than this is no gain.
 const LEAST: u64 = 16;
 
@@ -566,6 +566,8 @@ mod tests {
         let plan = server.plan();
         assert_eq!(numbers(&plan), [1, 2, 3, 32, 33, 34, 35, 36, 37, 38, 39]);
         assert!(plan.blocks.iter().all(|block| block.holes.is_empty()));
+        // The kernel takes whole pages for it, as a trial showed.
+        assert_eq!(LIST, 225 * PAGE);
         // Larger than the kernel makes it, or somewhere else, or behind the end of all memory: that is something else.
         let block = |server: &Server| numbers(&server.plan()).contains(&34);
         server.dead[3] = span(list + LIST + 1, end - list - LIST - 1);
