@@ -25,6 +25,7 @@ pub const RECORD: &str = "/run/raise/load.json";
 /// Whether the kernel holds any second Linux.
 pub const LOADED: &str = "/sys/kernel/kexec_crash_loaded";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
+const RELEASE: &str = "/proc/sys/kernel/osrelease";
 const STILL: &str = "/sys/module/virtax_host/parameters/still";
 /// How many processors would have to answer.
 const WATCHED: &str = "/sys/module/virtax_host/parameters/still_watched";
@@ -93,6 +94,16 @@ pub struct Record {
 
 pub fn boot() -> Result<String, String> {
     fs::read_to_string(BOOT).map(|text| text.trim().to_owned()).map_err(|error| format!("{BOOT}: {error}"))
+}
+
+/// The version of the Linux that runs.
+pub fn release() -> Result<String, String> {
+    fs::read_to_string(RELEASE).map(|text| text.trim().to_owned()).map_err(|error| format!("{RELEASE}: {error}"))
+}
+
+/// Where raise/install/arm.sh puts the image for this Linux. It makes a new one when a drive or a driver is another one.
+pub fn image(release: &str) -> PathBuf {
+    PathBuf::from(format!("/usr/lib/raise/second-{release}.img"))
 }
 
 /// Which answers of the processors will count, from the module that watches them.
@@ -432,11 +443,14 @@ pub fn check(record: &Record) -> Vec<String> {
         Ok(_) => {}
         Err(error) => reasons.push(error),
     }
-    // arm.sh makes a new image when a drive or a driver is another one, and then loads that.
-    let image = &record.initramfs.path;
-    match read_file(image) {
-        Ok(bytes) if sha256(&bytes) == record.image_sha256 => {}
-        Ok(_) => reasons.push(format!("{} was made anew since the second Linux was loaded from it", image.display())),
+    // Where nothing makes an image for this server, the one that was loaded is the one that is wanted.
+    let wanted = release().map(|release| Some(image(&release)).filter(|made| made.exists()));
+    let wanted = wanted.map(|made| made.unwrap_or_else(|| record.initramfs.path.clone()));
+    match wanted.and_then(|image| Ok((sha256(&read_file(&image)?), image))) {
+        Ok((sha256, _)) if sha256 == record.image_sha256 => {}
+        Ok((_, image)) => {
+            reasons.push(format!("the second Linux was loaded from another image than {}", image.display()))
+        }
         Err(error) => reasons.push(error),
     }
     match devices::writers(Path::new(devices::PCI)) {

@@ -552,7 +552,7 @@ on 'umount /usr/lib/raise/kept.sh; rm slow'
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'cd /usr/lib/raise; image=second-$(uname -r).img; cp -p "$image" right; head -c 4096 /dev/zero >> "$image"; raise arm > /dev/null; mv right "$image"; : > /run/raise/early
   has() { python3 -I -c "import json; print(json.load(open(\"/run/raise/load.json\"))[\"initramfs\"][\"bytes\"])"; }
-  before=$(has); rm /run/raise/early; raise loaded > said; echo $?; grep -c "^NOT PROTECTED: .*/$image was made anew since the second Linux was loaded from it" said
+  before=$(has); rm /run/raise/early; raise loaded > said; echo $?; grep -c "^NOT PROTECTED: the second Linux was loaded from another image than .*/$image$" said
   : > /run/raise/early; bash arm.sh now > /dev/null; echo $((before - $(has))); raise loaded > /dev/null; echo $?; rm said')
 check 'an image that was made and never loaded is named, and then it is loaded' '1 1 4096 0' "$(xargs <<< "$out")"
 # shellcheck disable=SC2016 # it runs over there
