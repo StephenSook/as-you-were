@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=63
+bad=0 n=${1:-9} build=${2:-} least=67
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -158,6 +158,18 @@ takes 'an orderly end' server down "$n"
 if [ "$(server console "$n" | grep -ac 'reboot: Power down')" -ge 1 ]; then ok 'its Linux shut down by itself'; else no 'no orderly end on the console'; fi
 stops 'up with virtax on a disk without it' '--fresh' server up "$n" --virtax release
 
+# The disk that was installed once lies under the server's own disk. One other byte in it, and nothing starts from it.
+laid=$(cat "$dir/state/ayw$net-$n/disk.from")
+middle=$(($(stat -c %s "$laid") / 2))
+byte=$(od -An -tu1 -j "$middle" -N 1 "$laid")
+put() { python3 -I -c 'import sys; f = open(sys.argv[1], "r+b"); f.seek(int(sys.argv[2])); f.write(bytes([int(sys.argv[3])]))' "$laid" "$middle" "$1"; }
+put $((byte ^ 1))
+stops 'one byte changed in the installed disk' 'not as it was made' server up "$n" "${with[@]}"
+put "$byte"
+mv "$laid.sha256" "$dir/kept.sha256"
+stops 'an installed disk of which nothing says how it was made' 'not as it was made' server up "$n" "${with[@]}"
+mv "$dir/kept.sha256" "$laid.sha256"
+
 # Files that are laid over / before the system starts, once per set of files.
 mkdir -p "$dir/files/etc/ayw" "$dir/files/usr/local/bin"
 echo one > "$dir/files/etc/ayw/note"
@@ -207,6 +219,10 @@ stops 'down while somebody starts it' 'right now' server down "$n" --hard
 stops 'forget while somebody starts it' 'right now' server forget "$n"
 says 'it is still there' "$pid" field pid
 wait $!
+server down "$n" --hard
+put $((byte ^ 1))
+takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
+takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi
 

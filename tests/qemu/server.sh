@@ -480,8 +480,9 @@ lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
   run_inside new "$1" "$2"
   login 5 'systemctl poweroff' 2> /dev/null || true # ignored: the connection ends with the server, and the next line looks whether it stopped
   stopped 60 || die 'it does not shut down after the installation'
+  sha256sum < "$dir/new.qcow2" > "$3.sha256"
   # On the disk before it gets its name, or a power cut leaves a finished name without what belongs to it.
-  sync "$dir/new.qcow2"
+  sync "$dir/new.qcow2" "$3.sha256"
   mv "$dir/new.qcow2" "$3"
   say "installed, after $((SECONDS - began)) s"
 }
@@ -506,6 +507,8 @@ installed() { # installed <kind and version> <hash of the base> [packages]
   echo "$dir/$1.$id.qcow2"
 }
 
+as_made() { [ -f "$1" ] && [ -f "$1.sha256" ] && sha256sum --check --quiet --status "$1.sha256" < "$1"; } # as_made <installed disk>
+
 there() {
   local have base made disk
   have=$(bash "$here/image.sh" there)
@@ -514,7 +517,7 @@ there() {
   [ -n "$base" ] || return 0
   made=$(cat "$base.sha256")
   disk=$(installed installed-virtax-0.1.18 "$made")
-  [ ! -f "$disk" ] || echo installed
+  ! as_made "$disk" || echo installed
 }
 
 up() {
@@ -579,6 +582,12 @@ up() {
   fi
   if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
     die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
+  fi
+  # The server's own disk is laid over this one and reads from it all the time.
+  if [ "$below" != "$base" ] && [ -f "$below" ] && ! as_made "$below"; then
+    [ -n "$fresh" ] || die "the disk with virtax is not as it was made, so nothing on this server can be trusted: say --fresh to make it again"
+    say 'the disk with virtax is not as it was made, so it is made again'
+    rm -- "$below"
   fi
   # Written down at the end only: a start that broke off is not one that can be used.
   [ ! -f "$dir/options" ] || rm -- "$dir/options"
