@@ -35,3 +35,5 @@ __pycache__/
 *.qcow2
 *.img
 *.log
+# A round without its logs cannot be judged again.
+!/results/**/*.log
