@@ -299,7 +299,9 @@ fn read(plan: Plan) -> Result<New, String> {
     let image_sha256 = sha256(&image_bytes);
     let mut initramfs_bytes = front.to_vec();
     initramfs_bytes.extend(image_bytes);
-    let made_for = archive::find(&initramfs_bytes, keeps::FILE).unwrap_or_default();
+    let Some(made_for) = archive::find(&initramfs_bytes, keeps::FILE) else {
+        return Err(format!("{} is empty, cut off, or not made by raise/image/build.sh", image.display()));
+    };
     if Keeps::read(&String::from_utf8_lossy(made_for)) != Ok(keeps) {
         return Err(format!("{} is not made for a server that keeps {keeps}", image.display()));
     }

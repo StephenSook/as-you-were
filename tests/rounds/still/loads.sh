@@ -262,6 +262,10 @@ assert b"next\0" in image
 open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
 PY
 refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
+: > /root/empty.img
+head -c 3000000 second.img > /root/cut.img
+refuses 'an image that is empty' 'empty.img is empty, cut off, or not made by' --image /root/empty.img
+refuses 'an image of which only the beginning is there' 'cut.img is empty, cut off, or not made by' --image /root/cut.img
 refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
 bash server.sh stranger
 refuses 'a card that nothing knows may write' '1234:11e8'
