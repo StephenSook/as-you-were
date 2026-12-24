@@ -4,7 +4,10 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import socket
+import subprocess
 import sys
+import time
 import zlib
 
 import pytest
@@ -17,19 +20,23 @@ CRASH = 1000 * S
 OLD, NEW = "linux-before", "linux-after"
 
 
+def line(number, boot, late=0.0):
+    text = f"{number} {boot} {1700000000 + number / 5 + late:.3f}"
+    return f"{text} {zlib.crc32(text.encode()):08x}"
+
+
 def lines(*parts):
     """Lines of the machine's disk: (how many, by which start of it)."""
-    out, number = [], 0
+    out = []
     for count, boot in parts:
-        for _ in range(count):
-            number += 1
-            text = f"{number} {boot} {1700000000 + number / 5:.3f}"
-            out.append(f"{text} {zlib.crc32(text.encode()):08x}")
+        out += [line(len(out) + n, boot) for n in range(1, count + 1)]
     return "\n".join(out) + "\n"
 
 
-def answer(second, count, line, boot="guest-1", run="a"):
-    return dict(ns=int(second * S), asked=int(second * S) - 1000, answer=dict(q=count, count=count, boot=boot, run=run, line=line))
+def answer(second, count, number, boot="guest-1", run="a", late=0.0):
+    mark = line(number, boot, late).split(" ")[-1]
+    return dict(ns=int(second * S), asked=int(second * S) - 1000,
+                answer=dict(q=count, count=count, boot=boot, run=run, line=number, mark=mark))
 
 
 def good():
@@ -42,7 +49,8 @@ def good():
         return dict(ns=int(at * S), boot="other", up=at, worker=5.0, monitors=[dict(pid=9, began=1001.5, used=at / 10)] if at > 1002 else [])
 
     halves = [990 + n / 2 for n in range(230)]
-    caller = [answer(900 + n / 10, n + 1, n // 2 + 10) for n in range(1000)]
+    # From 980 s on the target's machine writes its own lines, with other times in them than those of the first server later.
+    caller = [answer(900 + n / 10, n + 1, n // 2 + 10, late=0.1 if n >= 800 else 0.0) for n in range(1000)]
     caller += [dict(ns=int((1000 + n) * S), error="TimeoutError: timed out") for n in range(3)]
     caller += [answer(1003 + n / 10, 801 + n, 410 + n // 2) for n in range(1020)]
     return dict(
@@ -58,7 +66,8 @@ def good():
                   journal=[f"[  40.2] virtax-worker: a machine that came back here is another worker's since: it is ended here id={M}"]),
         caller=caller,
         end=dict(ns=1105 * S, machine=dict(on="worker-1", phase="running"), nodes={}),
-        **{"lines-running": lines((900, "guest-1")), "lines-started": lines((900, "guest-1"), (12, "guest-2")),
+        reads=dict(running=1106 * S, started=1125 * S),
+        **{"lines-running": lines((930, "guest-1")), "lines-started": lines((940, "guest-1"), (12, "guest-2")),
            "kernel": "[    1.0] EXT4-fs (vda): mounted filesystem\n", "faults": ""})
 
 
@@ -78,9 +87,12 @@ def stays(files, used=lambda at: 5.0):
         one["monitors"] = [dict(pid=70, began=12.0, used=used(one["ns"] / S))]
 
 
-def disk(files, running, started=None):
-    files["lines-running"] = running
-    files["lines-started"] = started or running + lines((912, "x")).splitlines()[-1] + "\n"
+def disk(files, running, started):
+    files["lines-running"], files["lines-started"] = running, started
+
+
+def both(files, at, instead):
+    disk(files, swap(files["lines-running"], at, instead), swap(files["lines-started"], at, instead))
 
 
 def swap(said, at, line):
@@ -107,6 +119,23 @@ def first_server(files, monitors):
         one["monitors"] = monitors(one["ns"] / S)
 
 
+def one_look(files):
+    ran = [one for one in files["to"] if one["worker"] is not None]
+    for one in ran[1:]:
+        one["worker"] = None
+
+
+def fell(files, which):
+    for one in files[which]:
+        if one["ns"] > 1070 * S:
+            one["worker"] += 60
+
+
+def longer(files):
+    """The machine that goes on tells of a line, and is asked for its lines after that."""
+    files["caller"].append(answer(1105.5, 1900, 935))
+
+
 WRONG = {
     "it runs on both servers": (lambda f: stays(f, lambda at: at / 10), {"two_run"}),
     "its monitor stays and does nothing": (stays, {"monitor_left"}),
@@ -120,19 +149,32 @@ WRONG = {
     "virtax has it on the target": (lambda f: f["end"]["machine"].update(on="worker-2"), {"wrong_owner"}),
     "virtax has it stopped": (lambda f: f["end"]["machine"].update(phase="stopped"), {"wrong_owner"}),
     "it does not answer at the end": (quiet, {"silent"}),
+    "it answers in the last seconds only": (
+        lambda f: f.update(caller=[one for one in f["caller"] if not 1080 * S < one["ns"] < 1100 * S]), {"silent"}),
     "two of it answer in turn": (in_turn, {"two_answer"}),
     "it counts backwards": (lambda f: f["caller"][-30]["answer"].update(count=3), {"two_answer"}),
-    "a line of its disk is damaged": (
-        lambda f: disk(f, swap(f["lines-running"], 700, "700 guest-1 1700000140.000 00000000"), f["lines-started"]), {"disk_damaged"}),
-    "a line of its disk is there twice": (
-        lambda f: disk(f, swap(f["lines-running"], 700, f["lines-running"].splitlines()[698]), f["lines-started"]), {"written_by_both"}),
+    "a line of its disk is damaged": (lambda f: both(f, 700, "700 guest-1 1700000140.000 00000000"), {"disk_damaged"}),
+    "a line of its disk is there twice": (lambda f: both(f, 700, line(699, "guest-1")), {"written_by_both"}),
     "an earlier start of it wrote again": (
-        lambda f: disk(f, lines((500, "guest-1"), (100, "guest-2"), (300, "guest-1")),
-                       lines((500, "guest-1"), (100, "guest-2"), (300, "guest-1"), (9, "guest-3"))), {"written_by_both"}),
+        lambda f: disk(f, lines((500, "guest-1"), (100, "guest-2"), (330, "guest-1")),
+                       lines((500, "guest-1"), (100, "guest-2"), (330, "guest-1"), (9, "guest-3"))), {"written_by_both"}),
     "a line from before the move is gone": (
-        lambda f: disk(f, lines((300, "guest-1"), (90, "guest-2")), lines((300, "guest-1"), (90, "guest-2"), (9, "guest-3"))),
+        lambda f: disk(f, lines((300, "guest-1"), (630, "guest-2")), lines((300, "guest-1"), (630, "guest-2"), (9, "guest-3"))),
         {"confirmed_lost"}),
-    "the disk alone has less": (lambda f: f.update({"lines-started": lines((850, "guest-1"), (70, "guest-2"))}), {"disk_damaged"}),
+    "the lines end before one that it confirmed at the end": (
+        lambda f: disk(f, lines((900, "guest-1")), lines((940, "guest-1"), (12, "guest-2"))), {"confirmed_lost"}),
+    "it confirmed a line after the watch that is not there": (longer, {"confirmed_lost"}),
+    "both readings end where it moved": (
+        lambda f: disk(f, lines((410, "guest-1")), lines((410, "guest-1"), (12, "guest-2"))), {"confirmed_lost"}),
+    "a line has another time, with the right sum": (lambda f: both(f, 700, line(700, "guest-1", 0.05)), {"confirmed_lost"}),
+    "a line has another time after the start from the disk": (
+        lambda f: f.update({"lines-started": swap(f["lines-started"], 415, line(415, "guest-1", 0.05))}), {"disk_damaged"}),
+    "the target's lines are on the disk": (lambda f: both(f, 700, line(700, "guest-1", 0.1)), {"confirmed_lost"}),
+    "the disk alone has less": (
+        lambda f: f.update({"lines-started": lines((850, "guest-1"), (90, "guest-2"))}), {"disk_damaged", "confirmed_lost"}),
+    "the target's worker is seen in one look only": (one_look, {"worker_fell"}),
+    "the target's worker is started once more": (lambda f: fell(f, "to"), {"worker_fell"}),
+    "the first server's worker is started once more": (lambda f: fell(f, "from"), {"worker_fell"}),
     "its Linux found the disk damaged": (
         lambda f: f.update(kernel="[  50.0] EXT4-fs error (device vda): bad block\n"), {"disk_damaged"}),
 }
@@ -151,8 +193,9 @@ def test_a_line_of_a_start_from_the_disk_is_no_fault():
     files = good()
     for one in files["caller"]:
         if one["ns"] > 1003 * S:
-            one["answer"].update(boot="guest-2", run="c", count=one["answer"]["count"] - 800)
-    disk(files, lines((420, "guest-1"), (480, "guest-2")), lines((420, "guest-1"), (480, "guest-2"), (9, "guest-3")))
+            told, number = one["answer"], one["answer"]["line"] + 11
+            told.update(boot="guest-2", run="c", count=told["count"] - 800, line=number, mark=line(number, "guest-2").split(" ")[-1])
+    disk(files, lines((420, "guest-1"), (520, "guest-2")), lines((420, "guest-1"), (520, "guest-2"), (9, "guest-3")))
     faults, notes = elsewhere.judge(files)
     assert faults == []
     assert any("a start of it from its disk" in note for note in notes)
@@ -177,6 +220,19 @@ NOTHING_SHOWN = {
     "the target crashed once more": lambda f: f["to"][-1].update(boot="a third"),
     "not watched for long enough": lambda f: f.update(to=[one for one in f["to"] if one["ns"] < 1080 * S]),
     "not watched all the time": gap,
+    "the first server not watched until the target's worker ran": (
+        lambda f: f.update({"from": [one for one in f["from"] if one["ns"] < 1030 * S]})),
+    "the first server not watched to the end": (
+        lambda f: f.update({"from": [one for one in f["from"] if one["ns"] < 1080 * S]})),
+    "the first server watched only after the crash": (
+        lambda f: f.update({"from": [one for one in f["from"] if one["ns"] > 1010 * S]})),
+    "the first server not watched all the time": (
+        lambda f: f.update({"from": [one for one in f["from"] if not 1050 * S < one["ns"] < 1060 * S]})),
+    "the first server had another Linux": lambda f: f["from"][-1].update(boot="a third"),
+    "the machine was given back before the crash": lambda f: f["back"].update(asked=990 * S),
+    "the target's worker ran before the machine was given back": lambda f: f["back"].update(answered=1050 * S),
+    "its lines were read before the end of the watch": lambda f: f["reads"].update(running=1000 * S),
+    "what its Linux said was not read": lambda f: f.update(kernel="\n"),
 }
 
 
@@ -232,6 +288,40 @@ def test_what_check_says_of_a_folder(tmp_path, capsys):
     died = dict(good(), faults="KVM internal error\n")
     code, out = says("died", died)
     assert code == 3 and out.startswith("INVALID")
+
+
+def test_the_machine_tells_the_sum_of_a_line_that_is_on_its_disk(tmp_path):
+    """The guest's own program, twice over one disk whose last line was cut off: what it answers is what the judge looks for."""
+    (tmp_path / "boot").write_text("guest-1\n")
+    (tmp_path / "lines").write_text(lines((3, "guest-0")) + "4 guest-0 17")
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    said = (Path(elsewhere.__file__).parent / "elsewhere_guest.py").read_text()
+    for theirs, ours in (("/proc/sys/kernel/random/boot_id", (tmp_path / "boot").as_posix()), ("/lines", (tmp_path / "lines").as_posix()),
+                         ('("0.0.0.0", 8080)', f'("127.0.0.1", {port})')):
+        assert theirs in said
+        said = said.replace(theirs, ours)
+    guest = subprocess.Popen([sys.executable, "-I", "-c", said])
+    try:
+        until = time.monotonic() + 30
+        told = {}
+        while told.get("line", 0) < 6 and time.monotonic() < until:
+            try:
+                with socket.create_connection(("127.0.0.1", port), 1) as s, s.makefile("rw") as f:
+                    f.write('{"q": 1}\n')
+                    f.flush()
+                    told = json.loads(f.readline())
+            except OSError:
+                pass
+            time.sleep(0.05)
+        there, faults = elsewhere.parsed("lines", (tmp_path / "lines").read_text().rpartition("\n")[0])
+    finally:
+        guest.kill()
+        guest.wait()
+    assert told["line"] >= 6 and told["boot"] == "guest-1" and not faults
+    assert elsewhere.is_there(told, there)
+    assert not elsewhere.is_there(dict(told, mark="00000000"), there)
+    assert not elsewhere.is_there(told, there[:told["line"] - 1])
 
 
 def test_the_made_up_round_is_not_shared():

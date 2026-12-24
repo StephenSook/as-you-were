@@ -50,8 +50,10 @@ TRIES = 5
 # In seconds. So long after its worker runs again the crashed server may still have the machine, and so long it is
 # watched. virtax' worker looks at its machines every 5 s.
 ENDS_WITHIN, WATCHED = 30, 60
+# In nanoseconds. A server between whose looks more time passed than this was not watched all the time.
+UNWATCHED = 5e9
 FILES = ("meta.json", "tries.jsonl", "crash.json", "back.json", "to.jsonl", "from.jsonl", "said.json", "caller.jsonl",
-         "end.json", "lines-running.txt", "lines-started.txt", "kernel.txt", "faults.txt")
+         "end.json", "reads.json", "lines-running.txt", "lines-started.txt", "kernel.txt", "faults.txt")
 
 
 class Incomplete(Exception):
@@ -291,8 +293,10 @@ class Round:
         return got.get("on") == worker and got["phase"] == "running" and not got.get("moving")
 
     def lines(self, name):
-        """The machine's own lines, as it reads them itself."""
+        """The machine's own lines, as it reads them itself. When that began: what it had confirmed by then must be there."""
+        asked = now()
         (self.folder / name).write_text(on(self.desk, f"vx machine exec {self.machine} --no-terminal -- cat /lines", 60))
+        return asked
 
     def make(self, worker):
         source = on(self.desk, "cat python.disk").strip()
@@ -391,7 +395,7 @@ class Round:
         self.save("said.json", part(self.target, "said", self.machine))
         self.save("end.json", dict(ns=now(), machine=self.get(), nodes=self.vx("node", "list")))
 
-        self.lines("lines-running.txt")
+        reads = dict(running=self.lines("lines-running.txt"))
         kernel = on(self.desk, f"vx machine exec {self.machine} --no-terminal -- dmesg", 60)
         self.save("kernel.txt", kernel)
         # Once more from the disk alone, without what the machine's Linux still has in its memory.
@@ -401,7 +405,8 @@ class Round:
         self.vx("machine", "start", self.machine)
         self.until("the machine answers after a start from its disk", lambda: self.caller.last["boot"] != old, 120)
         time.sleep(2)
-        self.lines("lines-started.txt")
+        reads["started"] = self.lines("lines-started.txt")
+        self.save("reads.json", reads)
 
     def end(self):
         """Whatever happened: nothing of the round is left in the servers, and what is left is written down."""
@@ -465,7 +470,7 @@ def run(folder, args):
 # ---- What the output shows.
 
 def parsed(name, said):
-    """The machine's lines as (number, boot ID). A fault if one of them is not whole, or not the next one."""
+    """The machine's lines, each as its words. A fault if one of them is not whole, or not the next one."""
     found, faults = [], []
     for at, line in enumerate(said.splitlines(), 1):
         words = line.split(" ")
@@ -475,11 +480,17 @@ def parsed(name, said):
         if int(words[0]) != at:
             faults.append(("written_by_both", f"{name}, line {at} has the number {words[0]}"))
             break
-        found.append((at, words[1]))
-    changes = [b for (_, a), (_, b) in zip(found, found[1:]) if a != b]
+        found.append(words)
+    changes = [b[1] for a, b in zip(found, found[1:]) if a[1] != b[1]]
     if len(set(changes)) != len(changes) or found and found[0][1] in changes:
         faults.append(("written_by_both", f"{name}: after another start of the machine an earlier one wrote again"))
     return found, faults
+
+
+def is_there(answer, lines):
+    """Whether the line that the machine confirmed with this answer is among `lines`, and is that very one."""
+    number = answer["line"]
+    return not number or number <= len(lines) and (lines[number - 1][1], lines[number - 1][3]) == (answer["boot"], answer["mark"])
 
 
 def judge(files):
@@ -498,8 +509,8 @@ def judge(files):
         raise Incomplete("virtax did not give the machine back to the first server")
     if not files["crash"].get("panic") or told["boot"] == meta["target"]["boot"]:
         raise Incomplete("the target's Linux did not crash")
-    crashed = int(files["crash"]["asked_ns"])
-    seen, first = files["to"], files["from"]
+    crashed, moved = int(files["crash"]["asked_ns"]), files["tries"][-1]["began"]
+    seen, first, reads = files["to"], files["from"], files["reads"]
     came = [line for line in told["steps"] if f"machine {machine} goes on" in line]
     if not came:
         raise Incomplete(f"the machine did not come back on the target, so there were never two of it: {told['steps'][-1:]}")
@@ -507,10 +518,27 @@ def judge(files):
     if not works or any(one["boot"] != told["boot"] for one in seen):
         raise Incomplete("it was not one Linux on the target whose worker ran")
     began, last = works[0]["ns"], seen[-1]["ns"]
-    pauses = [b["ns"] - a["ns"] for a, b in zip(seen, seen[1:])]
-    if last - began < (WATCHED - 10) * 1e9 or max(pauses) > 5e9:
+
+    def pause(looks):
+        return max((b["ns"] - a["ns"] for a, b in zip(looks, looks[1:])), default=0)
+
+    if last - began < (WATCHED - 10) * 1e9 or pause(seen) > UNWATCHED:
         raise Incomplete("the target was not watched long enough, or not all the time")
+    if not first or first[0]["ns"] > crashed or first[-1]["ns"] < last - UNWATCHED or pause(first) > UNWATCHED:
+        raise Incomplete("the first server was not watched from before the crash until the end, all the time")
+    if any(one["boot"] != meta["source"]["boot"] for one in first):
+        raise Incomplete("it was not one Linux on the first server")
+    if not moved < crashed <= back["asked"] <= back["answered"] < began or reads["running"] < last or reads["started"] < reads["running"]:
+        raise Incomplete("it did not happen in the order that this round is made for")
+    if not files["kernel"].strip():
+        raise Incomplete("what the machine's Linux said was not read")
     notes.append(f"the target: {came[-1].strip()}")
+
+    # Both workers run all the time, the target's from its return on: one that falls and is started again hides what it does.
+    for server, looks in ((target, [one for one in seen if one["ns"] >= began]), (source, first)):
+        since = {one["worker"] for one in looks}
+        if len(since) != 1 or None in since:
+            fault("worker_fell", f"{server} was not seen running all the time as the one that it was: since {sorted(map(str, since))}")
 
     # The target: the machine ends, for the reason that it is another server's now, and stays ended.
     late = [one for one in seen if one["ns"] > began + ENDS_WITHIN * 1e9]
@@ -526,6 +554,8 @@ def judge(files):
     if not any(sentence in line for line in told["journal"] for sentence in ENDED):
         fault("no_reason_told", "the target's worker does not write why the machine ended")
     had = [one["ns"] for one in seen if one["monitors"]]
+    # From then on only the machine on the first server can have answered.
+    gone = next((one["ns"] for one in seen if not had or one["ns"] > had[-1]), last) + 1e9
     notes.append(f"the machine was last seen on the target {(had[-1] - crashed) / 1e9:.1f} s after the crash" if had else
                  "the machine had ended on the target before it could be looked at")
 
@@ -539,35 +569,45 @@ def judge(files):
 
     # Who answered from outside.
     answers = [one for one in files["caller"] if "answer" in one]
+    times = [last - 20e9, *(one["ns"] for one in answers if last - 20e9 < one["ns"] < last), last]
     at_last = [one["answer"] for one in answers if last - 20e9 < one["ns"] < last]
     who = {(one["boot"], one["run"]) for one in at_last}
     counts = [one["count"] for one in at_last]
-    if len(at_last) < 20:
-        fault("silent", f"{len(at_last)} answers in the last 20 s before the end of the watch")
+    longest = max(b - a for a, b in zip(times, times[1:])) / 1e9
+    if len(at_last) < 20 or longest > 5:
+        fault("silent", f"{len(at_last)} answers in the last 20 s before the end of the watch, the longest pause {longest:.1f} s")
     elif len(who) != 1 or any(b <= a for a, b in zip(counts, counts[1:])):
         fault("two_answer", f"in the last 20 s {len(who)} different starts of it answered, or one counted backwards")
-    moved = files["tries"][-1]["began"]
     old = [one["answer"] for one in answers if one["ns"] < moved][-1]
     notes.append("the first server went on with " + ("the machine as it was when it moved" if who == {(old["boot"], old["run"])}
                                                       else "a start of it from its disk"))
     strangers = [one for one in answers if one["ns"] > back["answered"] and (one["answer"]["boot"], one["answer"]["run"]) not in who]
     notes.append(f"answers that came from the target's machine after it was given away: {len(strangers)}")
 
-    # Its disk: each line whole and in its place, nothing lost that was confirmed before the move, and the same from the disk alone.
+    # Its disk: each line whole and in its place, and the same from the disk alone. Nothing is lost that was confirmed before the
+    # move, or by the machine that goes on: its answers name the newest line and that line's sum.
     running, wrong = parsed("lines-running.txt", files["lines-running"])
     started, more = parsed("lines-started.txt", files["lines-started"])
     faults += wrong + more
-    if not wrong and (old["line"] > len(running) or running[old["line"] - 1][1] != old["boot"]):
-        fault("confirmed_lost", f"line {old['line']}, which the machine had confirmed before it moved, is not on its disk")
+    for name, there, bad in (("running", running, wrong), ("started", started, more)):
+        due = [one["answer"] for one in answers if one["ns"] < moved or gone < one["ns"] < reads[name]]
+        lost = [one for one in due if not is_there(one, there)]
+        if lost and not bad:
+            fault("confirmed_lost", f"lines-{name}.txt has {len(there)} lines, and line {lost[0]['line']} is not there as the machine "
+                                    f"had confirmed it, nor are {len(lost) - 1} later answers' lines")
     if not wrong and not more and (started[:len(running)] != running or len(started) <= len(running)):
         fault("disk_damaged", f"after a start from the disk alone {len(started)} lines are there, and not the {len(running)} and new ones")
     errors = re.findall(r".*(?:EXT4-fs error|I/O error|corrupt).*", files["kernel"])
     if errors:
         fault("disk_damaged", f"the machine's Linux says: {errors[0].strip()[:160]}")
-    there = max((one["answer"]["line"] for one in answers if moved < one["ns"] < crashed), default=0)
-    if there > old["line"]:
-        notes.append(f"the target's machine had confirmed line {there}; which of them virtax kept is its own rule for `--silent`: "
-                     f"{sum(boot == old['boot'] for _, boot in running)} lines of that start are on the disk")
+    sums = {(one["answer"]["line"], one["answer"]["mark"]) for one in answers}
+    heard = sum((int(words[0]), words[3]) in sums for words in started)
+    notes.append(f"the sums of {heard} of the {len(started)} lines were heard outside as well")
+    between = {one["answer"]["line"]: one["answer"] for one in answers if moved < one["ns"] < crashed}
+    kept = sum(is_there(one, running) for number, one in between.items() if number > old["line"])
+    if new := sum(number > old["line"] for number in between):
+        notes.append(f"of {new} lines confirmed between the order to move and the crash {kept} are on the disk; which of them "
+                     "virtax keeps is its own rule for `--silent`")
     return faults, notes
 
 
