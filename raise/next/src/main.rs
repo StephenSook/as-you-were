@@ -22,6 +22,7 @@ use raise_first::order::Order;
 use raise_first::{consoles, host};
 use raise_state::record::Record;
 use raise_state::room::Room;
+use raise_state::state;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::os::fd::AsRawFd;
@@ -254,7 +255,7 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
     let room = Arc::new(Room::open(room)?);
     let record = Record::read(&room, order.number);
-    let written = |number| record.as_ref().is_ok_and(|record| record.machines().any(|(_, it)| it.machine == number));
+    let written = |number| record.as_ref().is_ok_and(|record| state::only(record, number).is_ok());
     let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
     // Its name leads to nothing any more once this program has gone over to the server's own drive.

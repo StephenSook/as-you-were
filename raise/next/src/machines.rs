@@ -15,7 +15,7 @@ use tokio::process::Child;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_vmm::RestoreRequest;
-use virtax_vmm::keep::{After, load, record};
+use virtax_vmm::keep::{self, After, load, record};
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
 use virtax_vmm::proto::saved;
@@ -59,8 +59,8 @@ pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
     if !runs || !order.unprotected.is_empty() || !written(order.crash) {
         return Vec::new();
     }
-    let fittings = order.prepare.and_then(|prepare| prepare.fittings).unwrap_or_default();
-    fittings.taps.into_iter().map(|tap| tap.tap).collect()
+    // One whose devices cannot be read does not go on either, and says so itself.
+    keep::taps(order, directory).unwrap_or_default()
 }
 
 /// Has each machine go on by `go_on`, all at the same time. `said` hears of each one as soon as it is over, and the
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn only_a_machine_that_can_go_on_has_its_taps_named() {
-        use virtax_vmm::proto::kept::Unprotected;
+        use virtax_vmm::proto::kept::{Devices, Unprotected};
         use virtax_vmm::{Fittings, PrepareRequest, Tap};
         let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
@@ -291,6 +291,17 @@ mod tests {
         let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
         let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
         let mut kept = record::Record::create(&folder.join(ORDER), 4096).expect("a record");
+        let mut devices = record::Record::create(&folder.join("devices"), 4096).expect("a record");
+        let mut has = |nets: &[&str]| {
+            let net = |name: &&str| saved::Device {
+                name: (*name).into(),
+                kind: saved::Kind::Net.into(),
+                ..Default::default()
+            };
+            let devices_now = Devices { devices: nets.iter().map(net).collect(), ..Default::default() };
+            assert!(devices.put(&devices_now.encode_to_vec()));
+        };
+        has(&["eth0", "eth1"]);
         let mut named = |phase: Phase, unprotected: &[&str], written: u64| {
             let unprotected =
                 unprotected.iter().map(|why| Unprotected { why: (*why).into(), by_panic: true }).collect();
@@ -305,6 +316,9 @@ mod tests {
         assert!(named(Phase::HandedOut, &[], 0x57).is_empty());
         assert!(named(Phase::Running, &["it has a shadow stack"], 0x57).is_empty());
         assert!(named(Phase::Running, &[], 0x58).is_empty(), "the crash wrote another one down");
+        // As when the Linux ended between the order for a net and its device.
+        has(&["eth0"]);
+        assert_eq!(named(Phase::Running, &[], 0x57), ["tap7"]);
         fs::remove_dir_all(&folder).expect("removed");
     }
 
