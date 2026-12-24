@@ -73,7 +73,7 @@ back = [(m.group(1), int(m.group(2))) for m in re.finditer(r"machine \d: disk ba
 assert len(back) == 10, back
 away = sum(ms > 10_000 for _, ms in back); by_itself = sum(word == "true" for word, _ in back)
 print("stand-in", back)
-STAND = "results/strict-two-joins-1/stand-in/forced_test.rs at the end of virtax/worker/vmm/tests/kept_rounds.rs, by tests/rounds/monitor.sh 1 5 1 with ONLY=a_machine_resumed_while_the_join"
+STAND = "results/strict-two-joins-1/stand-in/forced_test.rs.txt at the end of virtax/worker/vmm/tests/kept_rounds.rs, by tests/rounds/monitor.sh 1 5 1 with ONLY=a_machine_resumed_while_the_join"
 fact("two-joins-kept-away", away, "of the forced plays with a stand-in for a kept machine: the disk was away for about a minute", len(back), away, sys.argv[2], STAND)
 fact("two-joins-kept-back", by_itself, "of the forced plays with a stand-in for a kept machine: the disk answered again by itself", len(back), by_itself, sys.argv[2], STAND)
 

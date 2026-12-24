@@ -18,9 +18,9 @@ d9f97b4f50dceee42ccd4e184a4fce0194224b0e1b530dafaf2c5913ea5668db  ./capture-tria
 dee418b2569f77009bc2e365af08686b9dc4d885fe392595bbbb6bc6939c0cde  ./capture-trial/trial-5/lines.txt
 1ce5e584c2dcafcab92426f5813476f24ee11f19291eabb7262c8119f3c8ec04  ./capture-trial/trial-5/programs.txt
 8636a8556b53ce0a7109ba9c702af5746119f3cd48084355e87ce3ec4c7cb91e  ./capture-trial/trial-5/trial.txt
-30dc1d26023ea2215e84125db52e1df7dc2fbff1bf6a873fe3dba77a086e358d  ./facts.txt
-40469c397f123a155d864fff82ab0a7dd585f6cdc84c26ca84ce76a1f54411b6  ./make-facts.py
-c5c723aa6af360e7a105b132b4773ced957c9901892bd1bac97f7d0c6e726bf2  ./notes.txt
+49ae6ae4f52027d0c3740090739b19595f3900ac4ff762fe2de6b39303265848  ./facts.txt
+7c785a125db9bdc7560fb854ef6b63494c48c06cf98faa30c09da642979495e2  ./make-facts.py
+455cb6ea8fb7412dc6ab0afa9e39e10160d6f6a2bcb665086a0c40abccf30182  ./notes.txt
 f65705417c04fab6cbc54901049d5d46a4e9c90bba7a174e322479f42902f9ac  ./ours-joins-1/disk.txt
 94b351c9829f88c00088435f24a192946c9b624b878ebd39b1c28cd7f3da3909  ./ours-joins-1/plays.txt
 afd40aba3ad872ea0c0dd37929196fc34ebf248e7d234b04f4966c225efa307e  ./ours-joins-1/version.txt
@@ -182,7 +182,7 @@ c78c40727f5b96f6cc45bb3255b818967d03351bf97e9b9539ad93ccb7abe8f5  ./ours-vx-2/pl
 afd40aba3ad872ea0c0dd37929196fc34ebf248e7d234b04f4966c225efa307e  ./ours-vx-2/version.txt
 c823593a2a9f07e57dcdb6a0c4db49bd4f01205c66d4c31d9be6dd7819e9822f  ./stand-in/control.txt
 0afc6ae9a94338e21ccd465e05e3a5bee3f9ded33ecb7cf4fa106f7bfca2286b  ./stand-in/forced.txt
-6e9215a3b06ed39579b438ee8f8d728b4b7212b939d17d3de58c4f56db4acbb9  ./stand-in/forced_test.rs
+6e9215a3b06ed39579b438ee8f8d728b4b7212b939d17d3de58c4f56db4acbb9  ./stand-in/forced_test.rs.txt
 71bccf5fd211d4cf49a631e6a8529924a92353fb8fa7bba6bb76a5610cea008f  ./virtax-alone-own-asker-1/by-hand.txt
 71eb5a9f9cb5af801256f25cceb722c4de61f919cbaaea7156fe32d49b1308c8  ./virtax-alone-own-asker-1/kept/monitor-after.log
 e33b6f57cfad79c9c806d6125dbbc82f0e9798f9a87fc6767b48d2c905e47895  ./virtax-alone-own-asker-1/kept/monitor.log

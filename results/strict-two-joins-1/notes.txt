@@ -18,7 +18,7 @@ The folders
 - virtax-alone-vx: the earlier form with the vx commands, on virtax v0.1.19 as its makers publish it (version.txt),
   with nothing of ours on the server.
 - stand-in: a round of the monitor's own tests that forces the same order with a stand-in for the machine, which is
-  kept. forced_test.rs is the test; it went at the end of virtax/worker/vmm/tests/kept_rounds.rs and is in no commit.
+  kept. forced_test.rs.txt is the test; it went at the end of virtax/worker/vmm/tests/kept_rounds.rs and is in no commit.
   forced.txt and control.txt are what the runs said. The plays named "next" ran on 2c98ba544 with that test added,
   and only they are in the facts. The plays named "join" ran on a join of two lanes that is in no branch: there the
   disk was away for about a minute in 4 of 10 and back by itself in 10 of 10. "About a minute" is 40 s that the test
