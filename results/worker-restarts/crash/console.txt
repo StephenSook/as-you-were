@@ -1,0 +1,96 @@
+[   27.785667] sysrq: Trigger a crash
+[   27.785789] Kernel panic - not syncing: sysrq triggered crash
+[   27.787082] CPU: 0 UID: 0 PID: 3390 Comm: bash Kdump: loaded Tainted: G           OE       7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   27.788630] Tainted: [O]=OOT_MODULE, [E]=UNSIGNED_MODULE
+[   27.789245] Hardware name: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
+[   27.790311] Call Trace:
+[   27.790627]  <TASK>
+[   27.790990]  dump_stack_lvl+0x27/0xa0
+[   27.791451]  dump_stack+0x10/0x20
+[   27.791857]  vpanic+0x38c/0x450
+[   27.792246]  panic+0x5f/0x60
+[   27.792818]  sysrq_handle_crash+0x1a/0x20
+[   27.793410]  __handle_sysrq+0xe5/0x260
+[   27.793983]  write_sysrq_trigger+0x62/0x90
+[   27.794601]  proc_reg_write+0x69/0xa0
+[   27.795050]  vfs_write+0x10d/0x480
+[   27.795476]  ? __do_sys_newfstat+0x4c/0x80
+[   27.795971]  ksys_write+0x71/0xf0
+[   27.796402]  __x64_sys_write+0x19/0x30
+[   27.796871]  x64_sys_call+0x259/0x26e0
+[   27.797328]  do_syscall_64+0xd9/0x5a0
+[   27.797866]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   27.798581]  ? do_syscall_64+0x116/0x5a0
+[   27.799052]  ? ksys_read+0x71/0xf0
+[   27.799470]  ? __x64_sys_rt_sigprocmask+0x97/0xe0
+[   27.800044]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   27.800828]  ? do_syscall_64+0x116/0x5a0
+[   27.801309]  ? exc_page_fault+0x92/0x1c0
+[   27.801921]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   27.802644] RIP: 0033:0x73635831c484
+[   27.803172] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d c5 eb 0e 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   27.805492] RSP: 002b:00007ffc1d7cb088 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   27.806489] RAX: ffffffffffffffda RBX: 0000000000000002 RCX: 000073635831c484
+[   27.807397] RDX: 0000000000000002 RSI: 0000608a3bcb7550 RDI: 0000000000000001
+[   27.808464] RBP: 00007ffc1d7cb0b0 R08: 0000736358403b20 R09: 0000000000000410
+[   27.809483] R10: 0000000000000001 R11: 0000000000000202 R12: 0000000000000002
+[   27.810487] R13: 0000608a3bcb7550 R14: 00007363584045c0 R15: 0000736358401ee0
+[   27.811495]  </TASK>
+[    0.000000] Linux version 7.0.0-56-generic (buildd@lcy02-amd64-058) (x86_64-linux-gnu-gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Thu Dec 10 13:49:54 UTC 2 (Ubuntu 7.0.0-56.56~24.04.1-generic 7.0.14)
+[    0.006938] Kernel command line: elfcorehdr=0x1e0000000 memmap=2048M$0x100000000 memmap=1024M!0x180000000 console=tty1 console=ttyS0 nousershstk maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1 watchdog.stop_on_reboot=0 tsc_early_khz=3792854 setcpuid=tsc_known_freq raise.still=b1facb33ab59e1f2@0x101200000 raise.boot=ce77fcbd-eeb4-4c0f-b272-e5c6fce7aed0
+raise-first: all 4 processors of the dead Linux stopped, 1198 ms ago; processor 0 had crashed
+raise-first: 32 MiB of the kept disk are free for what is written now
+raise-first: virtax's module found 4 regions and 4 layers of the dead Linux again, with 490864640 bytes
+raise-next:   1397 ms the worker is told of 3 machines
+raise-next:   1398 ms this program's place among those that are ended when memory runs out: -999
+raise-next:   1603 ms the server's own drives are there
+raise-next:   1640 ms the storage server is started
+raise-next:   1659 ms machine mch_8241cc0b592462c1175c does NOT go on: serial cannot be read: it is not a record of this vmm's
+raise-next:   2729 ms the network is there
+raise-next:   2744 ms machine mch_4b3dd78c4a90e12e0479 goes on
+raise-next:   2746 ms machine mch_aa46bea94948185f81c3 goes on
+raise-next:   2755 ms the connections over virtax-xf2cebd5 are ended
+raise-next:   2756 ms 4 processors run
+raise-first: it went on in a second Linux with 2 of 3 machines; mch_8241cc0b592462c1175c did not go on: serial cannot be read: it is not a record of this vmm's
+raise-first: the server's own system starts beside the machines
+[    2.589383] systemd-journald[346]: Received client request to flush runtime journal.
+[    2.622517] systemd-journald[346]: File /var/log/journal/c2ea121b792847bbabae74d251c2d20f/system.journal corrupted or uncleanly shut down, renaming and replacing.
+[    2.801451] EXT4-fs (vda16): mounted filesystem 57ca1e72-7b1f-4185-ac6f-14411cb96695 r/w with ordered data mode. Quota mode: none.
+[    2.813727] lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+[    2.823384] ACPI: \_SB_.GSIA: Enabled at IRQ 16
+[    2.826270] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+[    2.826889] i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+[    2.828733] i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+[    2.831356] ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
+[    2.831819] ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
+[    2.832070] ahci 0000:00:1f.2: flags: 64bit ncq only 
+[    2.835555] scsi host0: ahci
+[    2.845944] input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+[    2.852236] scsi host1: ahci
+[    2.853116] scsi host2: ahci
+[    2.875686] scsi host3: ahci
+[    2.877151] scsi host4: ahci
+[    2.877562] scsi host5: ahci
+[    2.877907] ata1: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84100 irq 40 lpm-pol 1
+[    2.878291] ata2: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84180 irq 40 lpm-pol 1
+[    2.878601] ata3: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84200 irq 40 lpm-pol 1
+[    2.878918] ata4: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84280 irq 40 lpm-pol 1
+[    2.879234] ata5: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84300 irq 40 lpm-pol 1
+[    2.879546] ata6: SATA max UDMA/133 abar m4096@0xfeb84000 port 0xfeb84380 irq 40 lpm-pol 1
+[    3.194144] ata6: SATA link down (SStatus 0 SControl 300)
+[    3.195180] ata1: SATA link down (SStatus 0 SControl 300)
+[    3.195514] ata3: SATA link down (SStatus 0 SControl 300)
+[    3.195983] ata2: SATA link down (SStatus 0 SControl 300)
+[    3.196497] ata5: SATA link down (SStatus 0 SControl 300)
+[    3.196966] ata4: SATA link down (SStatus 0 SControl 300)
+[    3.666127] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    3.667876] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    3.668110] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    3.717064] iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+[    3.717422] iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+[    3.751557] audit: type=1400 audit(1798115159.693:118): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=708 comm="apparmor_parser"
+[    3.930965] NET: Registered PF_QIPCRTR protocol family
+
+Ubuntu 24.04.5 LTS ayw97-1 ttyS0
+
+ayw97-1 login: [   37.245611] systemd-journald[346]: Time jumped backwards, rotating.
