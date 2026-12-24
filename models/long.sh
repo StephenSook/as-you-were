@@ -62,7 +62,7 @@ long() {
   # A run that goes on from a save must use the same hash function and seed
   # as the run that made it, so both are fixed here.
   (cd "$here" && exec timeout "$LIMIT" nice -n 19 java -XX:+UseParallelGC "-Xmx$HEAP" -cp "$TLA_JAR" tlc2.TLC \
-    -noGenerateSpecTE -workers "$WORKERS" -fp 0 -seed 0 -checkpoint "$CHECKPOINT" "${from[@]}" \
+    -workers "$WORKERS" -fp 0 -seed 0 -checkpoint "$CHECKPOINT" "${from[@]}" \
     -metadir "$STATES/$b/meta" -config "$STATES/$b/run.cfg" "$(module "$b").tla" >> "$STATES/$b/out.txt" 2>&1) &
   pid=$!
   # one look a minute, for as long as the search may take

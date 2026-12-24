@@ -73,11 +73,12 @@ jobs:
             echo "RESULT=$RUNNER_TEMP/result.txt"
           } >> "$GITHUB_ENV"
       # The model checker by its hash, from its makers. The scripts check the hash once more.
+      # Release 1.7.4, whose file has not changed since August 2024. The file of release 1.8.0
+      # is replaced with every new build, so its hash cannot be pinned.
       - run: |
           . tests/ci/fetch.sh
           fetch_any "$(sed -n 's/^JAR_SHA256=//p' models/lib.sh)" "$TLA_JAR" \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
-            https://nightly.tlapl.us/dist/tla2tools.jar
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
       - run: echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
       - run: java -version
       - run: bash "models/$SCRIPT.sh" "$WORD"
@@ -113,8 +114,7 @@ jobs:
       - run: |
           . tests/ci/fetch.sh
           fetch_any "$(sed -n 's/^JAR_SHA256=//p' models/lib.sh)" "$TLA_JAR" \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar \
-            https://nightly.tlapl.us/dist/tla2tools.jar
+            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
       - run: echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
       - run: java -version && nproc && free -g && df -h "$RUNNER_TEMP"
       - if: inputs.resume != ''

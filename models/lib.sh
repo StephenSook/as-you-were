@@ -2,7 +2,10 @@
 # Shared by check.sh and twins.sh: the bounds of every search, and how a run of
 # the model checker is read. Sourced, not run.
 #
-# TLA_JAR   the TLC jar (tla2tools.jar). Its hash is pinned below.
+# TLA_JAR   the TLC jar: tla2tools.jar of release v1.7.4 of the TLA+ tools
+#           (TLC 2.19), github.com/tlaplus/tlaplus/releases/tag/v1.7.4. Its hash
+#           is pinned below. That file has not changed since August 2024; the
+#           file of release 1.8.0 is replaced with every build of its makers.
 # STATES    where TLC keeps its states and its output (default: a new temp folder)
 # WORKERS   threads of one search (default 4)
 # HEAP      Java heap of one search (default 8g)
@@ -17,7 +20,7 @@
 
 set -uo pipefail
 
-JAR_SHA256=b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7
+JAR_SHA256=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WORKERS=${WORKERS:-4}
@@ -144,7 +147,7 @@ run() {
   t0=$(date +%s)
   rc=0
   (cd "$here" && timeout "$LIMIT" nice -n 19 java -XX:+UseParallelGC "-Xmx$HEAP" -cp "$TLA_JAR" tlc2.TLC \
-    -noGenerateSpecTE -workers "$WORKERS" -metadir "$STATES/$name/meta" \
+    -workers "$WORKERS" -metadir "$STATES/$name/meta" \
     -config "$STATES/$name/run.cfg" "$module.tla" > "$STATES/$name/out.txt" 2>&1) || rc=$?
   secs=$(( $(date +%s) - t0 ))
   rm -rf "$STATES/$name/meta"

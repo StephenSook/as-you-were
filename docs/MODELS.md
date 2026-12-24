@@ -15,6 +15,8 @@ TLA_JAR=/path/to/tla2tools.jar bash models/twins.sh
 TLA_JAR=/path/to/tla2tools.jar bash models/loose.sh
 ```
 
+The jar is `tla2tools.jar` of release v1.7.4 of the TLA+ tools (TLC 2.19): `https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar`. It needs Java 11 or newer. The scripts refuse a jar with another SHA-256 than the one in `models/lib.sh`. This release is the pinned one because its file has not changed since August 2024; the file of the newer release 1.8.0 is replaced with every build of its makers.
+
 A word after the name of a script runs only the searches with that word in their name, for example `bash models/check.sh doors-back`. A word that names no search fails.
 
 - `check.sh` searches the right version to the end and shows the states that must be reachable. It asks for the words `No error has been found`, an empty queue, and the bounds and the number of states that `models/pins.txt` holds for that search. A finished search finds the same number of states on every run and on every machine, so a search inside other bounds, or over a changed model, does not pass with the old words: it says `UNPINNED`. (For that the models use no view: what a refused or dead writer no longer needs is set back inside the model.) A search that is cut off after `LIMIT` seconds (default 900) is `INCOMPLETE`. Both fail the script.
@@ -25,7 +27,7 @@ A word after the name of a script runs only the searches with that word in their
 - `long.sh` runs the two searches that do not end in a quarter of an hour. The model checker saves where it is every 15 minutes, and a later run goes on from that save. For each search it writes `COMPLETE`, `ERROR`, `INCOMPLETE` (the time was up, with the number of states so far) or `GAVE UP` (the disk was full). <!-- not a result: a setting of the script -->
 - `parts.sh` holds the parts in which a build machine runs `check.sh` and `twins.sh`, and checks that every search is in exactly one part.
 - The workflow `models` runs these parts on the build machines when something under `models/` changes, and by hand. It is no required check. Started by hand with `long` set, it runs one of the two long searches for up to 5 hours 15 minutes and keeps the save; a second start with `resume` set to the number of that run goes on from there. <!-- not a result: a setting of the workflow -->
-- The last results are in `models/results/`. Each line says how long its search took and with how many threads.
+- The last results are in `models/results/`. Each line says how long its search took and with how many threads. They were made with the jar of release 1.8.0 as it was on 23 December 2026 (its hash is in their first lines). The searches with the pinned jar must find the same numbers of states, because `pins.txt` did not change: a search with another number does not pass.
 
 ## The two doors (`Doors.tla`)
 
