@@ -390,6 +390,33 @@ makes ten machines that share layers, crashes the server, and compares a SHA-256
 whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
 judges here do not read them.
 
+## Three servers at once
+
+`three.sh` makes three servers with virtax and a fourth one with the shared pool, starts eight machines
+on two of the three and lets all three crash with one order (`cluster.py`). Each machine has a caller of
+its own. It has a round before the crash (`live`) and one through it (`panic`), with the same files and
+the same judges as any other round. What the rounds have in common lies beside their folders, and
+`cluster_judge.py` decides about it. How to run it is in docs/CLUSTER-TEST.md.
+
+| File | Meaning |
+|---|---|
+| `cases.json` `rounds.jsonl` `totals.json` | The plan of the sixteen rounds, a line for each as above, and how many had which verdict. |
+| `N-live/` `N-panic/` | The files of machine N's two rounds. The `verdict.json` in `N-panic/` is the caller's own word from before the judges looked: `INCOMPLETE` with `recovery_checks_pending` is as it has to be there. What the judges say of each round is in `rounds.jsonl`. |
+| `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, after how many hundredths of a second it writes changed files out, and the line that it was started with (`line`). |
+| `machines.jsonl` | One line for each machine: its worker, the worker that it was made on and moved away from before the crash (`made_on`), whether it began from a point of another machine (`from_point`), and when virtax said that it was there (`ready_ns`). |
+| `looked-up.jsonl` | What a user sees who asks virtax for a machine: the whole answers of `vx machine get <id> --json` and `vx machine get <id>`, for each machine 10 s after the last server came back, and once more after 60 s when not all of them went on. |
+| `crash.jsonl` | One line for each server: when the order went out, when its panic was seen, how it came back, and the line of the panic. All times are of the computer's clock (CLOCK_MONOTONIC_RAW). |
+| `control.jsonl` | What each of the three control nodes said of members, machines, disks, networks and ports, before the crash and at least 40 s after it, and how many machine processes each worker had. |
+| `times.json` | When the parts were there again, each as it was seen from outside: a leader, the login of each server, its worker or its ingress. `health` has one row for each change in what virtax said of its members. |
+| `N-live.jsonl` | Only with `--only`: how a machine beside the crash answered on new connections meanwhile, one line for each look. |
+| `programs.txt` | Only with our release: the SHA-256 of virtax's programs on each server, compared with the release's manifest.json. |
+| `way.json` | Only of `three.sh ways`: how the one server died, and what became of its machines. |
+| `faults.json` | 0 for each server that did not die by itself, 3 for one that did. |
+
+Under results/ each run is packed (`1.tar.xz`), and a folder with several of them has a `summary.txt`,
+written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
+and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.
+
 ## The network alone
 
 These have their own form and no judge of the list above. Only `port.sh`, `opened.sh` and `late.sh` have a machine
@@ -399,9 +426,9 @@ that goes on after a crash.
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
-| `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`), a machine did (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. |
+| `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`) or was led to another machine (`moved`), a machine came after it (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). With `gone` both agree, and one of two machines cannot go on. | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. With a `raise-net` that believes the list alone `moved` fails: the callers of that port reach the other machine. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
-| `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
+| `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. Only a `raise-net` from before `b77af1822` can be used: a later one puts back nothing that a dead Linux does not confirm, and the script then ends with 2. |
 
 Whether connections go on through a crash is shown by the rounds with a caller above, which count what a real machine
 answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are

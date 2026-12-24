@@ -7,7 +7,7 @@
 set -euo pipefail
 [ $# = 1 ] || { sed -n '2,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 work=$(mktemp -d)
-trap 'kill "${listener:-}" 2> /dev/null || true; rm -r -- "$work"' EXIT
+trap 'kill "${listener:-}" 2> /dev/null || true; rm -r -- "$work"' EXIT  # ignored: the listener may have ended already
 kernel=${KERNEL:-/boot/vmlinuz-$(uname -r)}
 [ -r "$kernel" ] || { echo "$kernel cannot be read: name a copy with KERNEL" >&2; exit 2; }
 tree=$work/tree
@@ -62,7 +62,7 @@ listener=$!
 for word in panic unbind; do
   timeout 40 qemu-system-x86_64 -enable-kvm -cpu host -m 1024 -smp 2 -display none -no-reboot -serial stdio \
     -nic user,model=e1000 -kernel "$kernel" -initrd "$work/image" \
-    -append "console=ttyS0 panic=-1 loglevel=4 crashkernel=256M word=$word port=$port" < /dev/null > "$work/$word" 2>&1 || true
+    -append "console=ttyS0 panic=-1 loglevel=4 crashkernel=256M word=$word port=$port" < /dev/null > "$work/$word" 2>&1 || true  # ignored: each Linux here ends by a panic or at the time limit; the checks below read what it said
 done
 check 'the second Linux is loaded' 'SAYS loaded' "$work/panic"
 check 'another computer hears a planted line' 'as-you-were a planted line' "$work/heard"

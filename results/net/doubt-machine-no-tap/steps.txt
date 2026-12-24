@@ -1,0 +1,8 @@
+  1338 ms the worker is told of 2 machines
+  1452 ms the server's own drives are there
+  1484 ms the storage server is started
+  2279 ms the network is there
+  2289 ms machine mch_4bf955db4f2ab701c84c goes on
+  2325 ms machine mch_4e9b1547a4a23391f8ca does NOT go on: it cannot be prepared: the machine cannot be built on this worker: cannot open the tap virtax-xe2b1831 for the net eth0: tap virtax-xe2b1831 is not there: the worker makes and sets up each tap, and a vmm makes none
+  2334 ms /bin/raise-net failed, exit status: 1: raise-net: virtax-xe2b1831 is not in the list; done: {"end":"/keep/raise/net.json","ended":{}}
+  2336 ms 3 processors run

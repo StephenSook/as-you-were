@@ -1,0 +1,6 @@
+{"case": "removed", "what": "a line on the connection while all is well", "saw": "an answer", "after_ms": 1, "s_since_start": 0.2, "virtax_says_then": "running"}
+{"case": "removed", "what": "a line on the old connection, 0.5 s after", "pid_found": true, "saw": "a reset", "after_ms": 0, "s_since_start": 1.8, "virtax_says_then": ""}
+{"case": "removed", "what": "a new connection", "saw": "a reset", "after_ms": 0, "s_since_start": 1.9, "virtax_says_then": ""}
+{"case": "removed", "what": "a second line on the old connection", "saw": "an error: Broken pipe", "after_ms": 0, "s_since_start": 2.1, "virtax_says_then": ""}
+{"case": "removed", "what": "a new connection, 20 s later", "saw": "a reset", "after_ms": 0, "s_since_start": 22.3, "virtax_says_then": ""}
+{"case": "removed", "what": "and a line on the old connection", "saw": "an error: Broken pipe", "after_ms": 0, "s_since_start": 22.5, "virtax_says_then": ""}

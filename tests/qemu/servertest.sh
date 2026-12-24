@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=70
+bad=0 n=${1:-9} build=${2:-} least=71
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -126,6 +126,8 @@ says 'the exit code of a command in it goes through, at once and without a word'
 
 # One that runs is never changed in silence.
 pid=$(field pid)
+# shellcheck disable=SC2016 # awk's own fields
+says 'it may open as many files as the user may' yes awk '/^Max open files/ {print $4 == $5 ? "yes" : "no: " $4}' "/proc/$pid/limits"
 server session "$n" sleep 5 &
 sleep 0.5
 stops 'down in the session of somebody else' 'in use (process [0-9]*, since' server down "$n"
