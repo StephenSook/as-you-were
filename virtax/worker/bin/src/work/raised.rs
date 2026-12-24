@@ -508,6 +508,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                             }
                         }
                         Err(why) => {
+                            // A file that was written since may refuse it.
+                            if Self::says_still(&records, id, entry).is_err() {
+                                untold.insert(id.clone());
+                            }
                             alone.insert(id.clone(), why);
                         }
                     },
@@ -602,6 +606,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         for id in self.raised.untold.symmetric_difference(&untold) {
             let unsettled = lock(&self.shared.unsettled).contains(id);
             runs::opening(&self.shared.runs, id, unsettled || untold.contains(id));
+        }
+        // One that was taken back in a view that did not follow yet can be
+        // reached: no longer, when its file refuses it since.
+        for id in &untold {
+            if let Some(socket) = self.shared.sockets_remove(id) {
+                self.raised.unreached.insert(id.clone(), socket);
+            }
         }
         self.raised.alone = alone;
         self.raised.untold = untold;

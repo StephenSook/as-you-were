@@ -48,6 +48,16 @@ impl Working {
         self.working.await.unwrap().unwrap();
     }
 
+    fn is_reached(&self, host: &Host) -> bool {
+        self.sockets.read().unwrap().contains_key(&host.machine)
+    }
+
+    /// What it answers to whoever asks whether the machine runs here.
+    fn says_that_it_runs(&self, host: &Host) -> bool {
+        use crate::work::runs::{Answer, answer};
+        answer(&self.runs, &host.machine, None, true) != Answer::CannotTell
+    }
+
     /// Waits until the worker has made `passes` more, each a look at every
     /// machine: `wake` makes the next one come at once.
     pub(super) async fn passes(&self, passes: usize, host: &Host) {
@@ -1288,6 +1298,8 @@ async fn a_file_that_is_written_anew_meanwhile_stays() {
         let told = host.told();
         assert!(told.contains("processor 3 did not stop"), "{case}: {told}");
         assert!(host.file().exists(), "{case}");
+        assert!(!working.is_reached(&host), "{case}");
+        assert!(!working.says_that_it_runs(&host), "{case}");
         let vmms = usize::from(case != "stopped");
         assert_eq!((host.starts(), host.processes.count()), (1, vmms), "{case}");
         assert_eq!(host.phase(), Phase::Running, "{case}");
@@ -1360,6 +1372,13 @@ async fn a_file_that_is_written_anew_as_it_is_taken_away_stays() {
             host.stop().await;
             working.passes(5, &host).await;
             host.wants(Phase::Running).await;
+        } else {
+            soon("it is told", || host.told().contains("written anew")).await;
+            for _ in 0..20 {
+                assert!(!working.says_that_it_runs(&host), "before the next look");
+                assert!(!working.is_reached(&host), "before the next look");
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
         }
         host.is_told(&["processor 3 did not stop"]).await;
         working.passes(10, &host).await;
