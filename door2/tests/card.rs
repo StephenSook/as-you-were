@@ -113,3 +113,24 @@ fn verbs_contract() {
     assert_eq!(real.read(RAM, B, 0, 4), Err(Gone::Reset));
     signal("retired\n");
 }
+
+#[test]
+fn page_changes_only_on_second_read() {
+    struct Changing(usize);
+    impl Card for Changing {
+        fn read(&mut self, r: Region, l: Lane, off: usize, n: usize) -> Result<Vec<u8>, Gone> {
+            assert_eq!((r, l, off, n), (VOTE, A, 7, 4));
+            self.0 += 1;
+            Ok(if self.0 == 1 { b"same" } else { b"torn" }.to_vec())
+        }
+        fn write(&mut self, _: Region, _: Lane, _: usize, _: &[u8]) -> Result<(), Gone> {
+            unreachable!()
+        }
+        fn close(&mut self, _: u64, _: u64) -> Result<(), Gone> {
+            unreachable!()
+        }
+    }
+    let mut c = Changing(0);
+    assert_eq!(c.check_page(VOTE, A, 7, b"same"), Err(Gone::Changed));
+    assert_eq!(c.0, 2);
+}

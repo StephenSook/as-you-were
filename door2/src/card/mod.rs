@@ -56,8 +56,10 @@ pub trait Card {
         offset: usize,
         expected: &[u8],
     ) -> Result<(), Gone> {
-        if self.read(region, lane, offset, expected.len())? != expected {
-            return Err(Gone::Changed);
+        for _ in 0..2 {
+            if self.read(region, lane, offset, expected.len())? != expected {
+                return Err(Gone::Changed);
+            }
         }
         Ok(())
     }
