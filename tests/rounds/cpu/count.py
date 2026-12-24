@@ -24,7 +24,6 @@ CONTROLS = {
 }
 TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocksource: .*(unstable|skew)|"
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
-PLANTED = "Kernel panic - not syncing: sysrq triggered crash"
 LISTS = ("work", "tick", "late", "struck", "ran")
 
 
@@ -38,14 +37,15 @@ def values(line):
     return said
 
 
-def without_the_planted_panic(console):
+def without_the_planted_panic(console, kind):
     """The lines of the console, but for what the dying Linux says of the panic that this test made: its clock goes on
     there, and the next Linux begins at zero."""
+    planted = "NMI: Not continuing" if kind.endswith("-nmi") else "sysrq triggered crash"
     said, dying = [], None
     for line in console.splitlines():
         stamp = re.match(r"\[ *(\d+\.\d+)\]", line)
         at = float(stamp[1]) if stamp else None
-        if dying is None and PLANTED in line and at is not None:
+        if dying is None and f"Kernel panic - not syncing: {planted}" in line and at is not None:
             dying = at
         elif dying is not None and at is not None and at < dying:
             dying = float("-inf")
@@ -193,7 +193,7 @@ class Round:
         for name in ("bad_registers", "bad_rights", "bad_traps", "bad_blocks", "bad_words", "bad_alarms"):
             if last[name] or before[-1][name]:
                 self.wrong.append(f"{name.replace('bad_', '')}: {last[name]} wrong")
-        for line in without_the_planted_panic(console):
+        for line in without_the_planted_panic(console, self.about["kind"]):
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
         self.clocks(before, after, stood)

@@ -15,6 +15,8 @@ PANIC = (
     "[   27.9] Call Trace:\n"
     "[    0.0] No irq handler for 0.35\n"
 )
+INTERRUPTED = PANIC.replace("sysrq: Trigger a crash", "Uhhuh. NMI received for unknown reason 30 on CPU 0.").replace(
+    "sysrq triggered crash", "NMI: Not continuing")
 LISTS = ("work", "tick", "late", "struck", "ran")
 
 
@@ -248,6 +250,21 @@ def _(this):
 @case("a second Linux that does not say when the dead one stopped", 2, "does not say when")
 def _(this):
     this.stopped = ""
+
+
+@case("a server that an interrupt from outside made panic", 0, "RIGHT")
+def _(this):
+    this.about["kind"], this.panic = "1-busy-nmi", INTERRUPTED
+
+
+@case("a server that panicked by such an interrupt where none was planted", 1, "NMI: Not continuing")
+def _(this):
+    this.panic = INTERRUPTED
+
+
+@case("a server that panicked by another cause before the planted interrupt", 1, "sysrq triggered crash")
+def _(this):
+    this.about["kind"] = "1-busy-nmi"
 
 
 @case("a sick test server", 2, "died of the computer")
