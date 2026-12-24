@@ -2,7 +2,7 @@
 """Breaks one rule per build. A named test must fail for the reason that is written here.
 
 A rule in SECOND stands behind another one. With it alone broken all tests stay green, and the text says why.
-Run it in the folder door2, with the names of rules to try only those."""
+Run it in the folder door2, with the names of rules to try only those, or with part=2/8 for the second of eight."""
 import os
 from pathlib import Path
 import re
@@ -200,6 +200,14 @@ def plant(source, name, target, replacement):
 
 def go_through(only, first, second, programs, source, tests):
     """`source` names the file of a rule, and `tests` runs one program with the tests that are named."""
+    part = next((word for word in only if re.fullmatch(r"part=\d+/\d+", word)), None)
+    if part:
+        if len(only) > 1:
+            raise SystemExit("a part, or names, and not both")
+        at, of = map(int, part[5:].split("/"))
+        if not 1 <= at <= of <= len(first + second):
+            raise SystemExit(f"no such part: {part}")
+        only = [case[0] for case in (first + second)[at - 1::of]]
     unknown = set(only) - {case[0] for case in first + second}
     if unknown:
         raise SystemExit(f"no such rule: {unknown}")
@@ -207,6 +215,12 @@ def go_through(only, first, second, programs, source, tests):
         code, said = tests(program)
         if code:
             raise SystemExit(f"red before anything is broken\n{said}")
+    given = [case for case in first + second if not only or case[0] in only]
+    # A rule that moved stops the run before its start, and not in the middle with the rest unsaid.
+    places = {name: source(file).read_text().count(target) for name, file, target, *_ in given}
+    moved = {name: count for name, count in places.items() if count != 1}
+    if moved or len(places) != len(given):
+        raise SystemExit(f"{len(given)} faults given, 0 run: places instead of one, or a name used twice: {moved}")
     caught = explained = 0
     wrong = []
     for name, file, target, replacement, test, why in first:
@@ -236,7 +250,11 @@ def go_through(only, first, second, programs, source, tests):
             continue
         explained += 1
         print(f"second {name}: behind {behind}: {reason}", flush=True)
-    print(f"{caught} of {len(first)} caught, {explained} of {len(second)} explained", flush=True)
+    ran = caught + explained + len(wrong)
+    print(f"{len(given)} faults given, {ran} run, {caught} red, {explained} explained, {len(wrong)} not as said",
+          flush=True)
+    if ran != len(given):
+        raise SystemExit("not all were run")
     if wrong:
         raise SystemExit(f"not as said: {wrong}")
 
