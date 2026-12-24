@@ -115,6 +115,19 @@ def test_a_cut_is_judged_by_what_was_confirmed_before_it():
         'NOT SHOWN: life 1 confirmed nothing'
 
 
+def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_the_others():
+    plan = [PLAN[0], 'unprotected,plain-start,server,worker,attach,check:0:2000:1,panic']
+    last = 'DID plain-start\nDID server\nDID worker\n'
+    served = 'DID attach\nCHECK blocks=2000 lost={}\nDID check:0:2000:1\n'
+    crash = 'planting a panic of this Linux now\nKernel panic - not syncing: sysrq triggered crash\n'
+    plan.append('plain-start,server,worker,attach,check:0:2000:1')
+    second = last + served.format(0) + crash
+    assert verdict(LIVES[0], second, last + served.format(0) + 'LIFE ended\n', plan=plan) == 'nothing lost'
+    assert verdict(LIVES[0], second, last + served.format(3) + 'LIFE ended\n', plan=plan) == 'LOST'
+    two_ends = 'REFUSED FailedPrecondition: ends after 3 and after 9 in the pool, and nothing tells which end is the true one'
+    assert verdict(LIVES[0], second, last + two_ends + '\nLIFE ended\n', plan=plan).startswith('REFUSED, and must not be')
+
+
 def test_a_virtual_server_that_died_by_itself_shows_nothing():
     assert verdict(LIVES[0], 'init[1]: segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]) == 'INVALID'
 
@@ -147,6 +160,8 @@ def test_a_run_and_a_control(tmp_path, broken, last, holds):
 
 @pytest.mark.parametrize('broken, why, holds', [
     ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
+    ('unprotected-cached', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
+    ('unprotected-cached', 'server w2 has it open', False),
     # Another refusal does not come from what was broken.
     ('answer-once', 'server w2 has it open', False),
     ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
