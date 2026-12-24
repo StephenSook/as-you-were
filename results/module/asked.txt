@@ -6,6 +6,8 @@ before and again: virtax's module as it was imported, twice. kernel and kept: ou
 The module as imported protects every page between the first and the last one told, and KVM then takes all of it from the guest:
 4,043 pages, and 87 faults more for the writes. Ours protects the 87 pages: each faults once as it is read and once as it is written.
 The measurement fails when ours has more than these two for a page told.
+This guest is made so that the joined range costs it much: its written pages lie far apart among many that it only reads. Where
+written pages lie close together the module as imported costs fewer faults, and ours saves less than here.
 The same was measured in the kernel that starts after a crash.
 Each load of the module counts 25 rounds and says the middle one. Five turns, each beginning with another way.
 On Ubuntu's kernel 7.0.0-56-generic in a virtual server on a virtual computer, where a fault of a guest is dear; the lab server had other work.
