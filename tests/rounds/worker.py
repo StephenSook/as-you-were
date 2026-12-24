@@ -19,6 +19,13 @@ LAST = pathlib.Path("/var/lib/virtax/raised/last.json")
 BOOT = pathlib.Path("/proc/sys/kernel/random/boot_id")
 WHY = "a test killed its monitor"
 WHY_ALL = "a test ended this Linux in name only"
+# Before a machine's program: each start of the machine's Linux adds one line to its disk.
+COUNT = """import os
+with open("/starts", "a") as starts:
+    starts.write(open("/proc/sys/kernel/random/boot_id").read())
+    starts.flush()
+    os.fsync(starts.fileno())
+"""
 
 
 def run(*words, seconds=60):
@@ -61,9 +68,18 @@ def of(machine, running):
     return [dict(pid=pid, **one) for pid, one in running.items() if cards & set(one["cards"])]
 
 
+def service(unit):
+    """Which run of a service this is, and whether it runs."""
+    code, out, err = run("systemctl", "show", "--property=InvocationID,ActiveState", unit)
+    if code:
+        raise SystemExit(f"systemctl show {unit}: exit {code}: {err}")
+    return dict(line.split("=", 1) for line in out.splitlines())
+
+
 def inside(machine):
-    """Asks the machine itself, through virtax: which start of its Linux it is, and whether its disk takes a write."""
-    line = "cat /proc/sys/kernel/random/boot_id && date +%s%N > /written && sync && cat /written && nproc"
+    """Asks the machine itself, through virtax: which start of its Linux it is, whether its disk takes a write, and how
+    often it was started from this disk."""
+    line = "cat /proc/sys/kernel/random/boot_id && date +%s%N > /written && sync && cat /written && nproc && wc -l < /starts"
     try:
         code, out, err = run("vx", "machine", "exec", machine, "--no-terminal", "--", "sh", "-c", line, seconds=30)
     except subprocess.TimeoutExpired:
@@ -97,7 +113,7 @@ def waiting(machine):
 
 def make():
     net = json.loads(vx("network", "create", "--name", "worker", "--json"))["id"]
-    source, program = open("/root/python.disk").read().strip(), open("/run/plain_guest.py").read()
+    source, program = open("/root/python.disk").read().strip(), COUNT + open("/run/plain_guest.py").read()
     made = []
     for name in NAMES:
         disk = json.loads(vx("disk", "copy", source, "--name", name, "--json"))["id"]
@@ -116,6 +132,7 @@ def end(machines):
     if any(len(one) != 1 for one in ending.values()):
         raise SystemExit(f"a machine without exactly one monitor: {ending}")
     pids = {one["pid"] for [one] in ending.values()}
+    before = service("virtax-worker")
     run("systemctl", "kill", "--kill-whom=main", "--signal=KILL", "virtax-worker")
     run("systemctl", "stop", "virtax-worker")
     for pid in pids:
@@ -132,6 +149,7 @@ def end(machines):
     code, _, err = run("systemctl", "start", "virtax-worker", seconds=90)
     stays, lost, strict, plain = machines
     return {"from": old, "boot": new, **gone, "worker": code, "err": err,
+            "services": {"virtax-worker": [before, service("virtax-worker")]},
             **until("taken_back", lambda: not (FILES / f"{stays}.json").exists(), 90),
             **until("lost_says_so", lambda: WHY in waiting(lost), 60),
             **until("strict_says_so", lambda: WHY_ALL in waiting(strict), 60),
@@ -141,14 +159,22 @@ def end(machines):
 
 
 def again(_):
-    said = [run("systemctl", "restart", unit, seconds=90)[0] for unit in ["virtax-control", "virtax-worker"]]
+    said, services = {}, {}
+    for unit in ["virtax-control", "virtax-worker"]:
+        before = service(unit)
+        said[unit] = run("systemctl", "restart", unit, seconds=90)[0]
+        services[unit] = [before]
     time.sleep(20)  # four looks of the worker
-    return {"restarted": said}
+    for unit, seen in services.items():
+        seen.append(service(unit))
+    return {"restarted": said, "services": services}
 
 
 def use(machines):
     stays, lost, strict, _ = machines
-    said = {"point": json.loads(vx("machine", "capture", stays, "--name", "afterwards", "--json", seconds=120))}
+    point = json.loads(vx("machine", "capture", stays, "--name", "afterwards", "--json", seconds=120))["id"]
+    vx("point", "wait", point, seconds=180)
+    said = {"point": json.loads(vx("point", "get", point, "--json"))}
     for machine in (lost, strict):
         vx("machine", "stop", machine, "--force")
     said |= until("lost_is_free", lambda: get(lost)["phase"] == "stopped" and not (FILES / f"{lost}.json").exists(), 60)
@@ -160,15 +186,31 @@ def use(machines):
 
 
 def check(folder):
-    folder = pathlib.Path(folder)
+    """0 all is as it has to be, 1 it is not, 2 the round is not complete, 3 the computer under the server failed it."""
+    try:
+        return judge(pathlib.Path(folder))
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+        print(f"INCOMPLETE {pathlib.Path(folder).name}: what it left does not hold all that is asked: "
+              f"{type(error).__name__}: {error}")
+        return 2
+
+
+def judge(folder):
     if (folder / "faults.txt").read_text().strip():
         print(f"INVALID {folder.name}: the server died of the computer under it")
         return 3
     if (folder / "broke_off.txt").exists():
         print(f"INCOMPLETE {folder.name}: {(folder / 'broke_off.txt').read_text().strip()}")
         return 2
-    names = ["meta", "before", "end", "after", "after-again", "use", "at-the-end"]
-    meta, before, ended, after, afterwards, used, last = (json.loads((folder / f"{name}.json").read_text()) for name in names)
+    names = ["meta", "before", "end", "after", "again", "after-again", "use", "at-the-end"]
+    meta, before, ended, after, restarted, afterwards, used, last = (
+        json.loads((folder / f"{name}.json").read_text()) for name in names)
+    steps = {name: (int(began), int(over)) for name, began, over in (
+        line.split() for line in (folder / "steps.txt").read_text().splitlines())}
+    if set(steps) != {"end", "again", "use"}:
+        raise ValueError(f"steps.txt has only {sorted(steps)}")
+    if "virtax-worker" not in (folder / "worker.txt").read_text():
+        raise ValueError("the worker's log is not in worker.txt")
     looks = {"after": after, "after-again": afterwards, "at-the-end": last}
     wrong = []
 
@@ -180,6 +222,15 @@ def check(folder):
     def guest(seen, name):
         return (seen["machines"][name].get("inside", {}).get("out") or [None])[0]
 
+    def starts(seen, name):
+        """How often the machine's Linux was started from its disk, by the lines on that disk."""
+        out = seen["machines"][name].get("inside", {}).get("out") or []
+        return int(out[3]) if len(out) == 4 else None
+
+    def new_run(services, unit):
+        old, new = services[unit]
+        return new["ActiveState"] == "active" and "" != old["InvocationID"] != new["InvocationID"] != ""
+
     def pids(seen, name):
         return [(one["pid"], one["began"]) for one in seen["machines"][name]["monitors"]]
 
@@ -190,7 +241,16 @@ def check(folder):
     want(all(guest(before, name) for name in NAMES), "before: all four machines answer")
     want(all("not protected" in says(before, name) for name in NAMES),
          f"before: each says that it is not protected: {says(before, 'stays')!r}")
+    want([starts(before, name) for name in NAMES] == [1] * 4, "before: each was started once")
     want(before["boot"] != after["boot"] == ended["boot"], "the worker started under another boot id than it ran in before")
+    want(ended["worker"] == 0 and new_run(ended["services"], "virtax-worker"), "it was started, and it is another run of the service")
+    for unit in ["virtax-control", "virtax-worker"]:
+        want(restarted["restarted"][unit] == 0 and new_run(restarted["services"], unit),
+             f"later {unit} was started once more, and it is another run of the service")
+    for name, seen in looks.items():
+        on = {one: seen["machines"][one]["get"].get("on") for one in NAMES}
+        want(None not in on.values() and on == {one: before["machines"][one]["get"].get("on") for one in NAMES},
+             f"{name}: each is on the worker that it was on: {sorted(set(map(str, on.values())))}")
 
     print(f"  stays, whose monitor went on (its file was taken away after {ended['taken_back']} s)")
     want(ended["taken_back"] is not None, "the worker took it back")
@@ -199,21 +259,32 @@ def check(folder):
         want(same and seen["machines"]["stays"]["get"]["phase"] == "running", f"{name}: it runs, in the same monitor {pids(seen, 'stays')}")
         want(guest(seen, "stays") == guest(before, "stays") and seen["machines"]["stays"]["inside"]["code"] == 0,
              f"{name}: exec works, the machine's own Linux is the same, its disk takes a write")
+        want(starts(seen, "stays") == 1, f"{name}: nothing else was started from its disk: {starts(seen, 'stays')} start")
     lines = [json.loads(line) for line in (folder / "caller.jsonl").read_text().splitlines()]
     answers = [line["answer"] for line in lines if "answer" in line]
     counts = [answer["count"] for answer in answers]
     # The round itself ends the caller, in the middle of a question at most.
     want(len(answers) > 500 and not any("end" in line for line in lines) and counts == list(range(counts[0], counts[0] + len(counts))),
          f"one TCP connection was open all the time: {len(answers)} answers, none missing")
+    others = {answer["boot"] for answer in answers} - {guest(before, "stays")}
+    want(answers and not others, f"every answer came from the Linux that ran in it before: {len(others)} others")
+    times = [line["ns"] for line in lines if "answer" in line]
+    for step, (began, over) in steps.items():
+        within = [time for time in times if began < time < over]
+        want(within and times[0] < began < over < times[-1], f"{len(within)} of the answers came during the step {step!r}")
+    pauses = [later - earlier for earlier, later in zip(times, times[1:])]
+    print(f"      (the longest time between two answers was {max(pauses, default=0) / 1e6:.0f} ms)")
     right = sum(hashlib.sha256(f"{meta['value']} {answer['q']}".encode()).hexdigest() == answer["proof"] for answer in answers)
     want(right == len(answers) > 0, f"the value that is only in its memory was right in {right} of {len(answers)} answers")
-    want(bool(used["point"].get("id")), f"a point of it was made: {used['point'].get('id')}")
+    want(bool(used["point"].get("id")) and used["point"].get("ready") is True and not used["point"].get("failed"),
+         f"a point of it was made and is ready: {used['point'].get('id')}")
 
     print("  lost, whose monitor was killed, with a file")
     for name in ["after", "after-again"]:
         want(not pids(looks[name], "lost") and WHY in says(looks[name], "lost"), f"{name}: it is not started: {says(looks[name], 'lost')!r}")
     want(used["lost_is_free"] is not None and guest(last, "lost") not in (None, guest(before, "lost")),
          "a person stopped and started it: it runs from its disks")
+    want(starts(last, "lost") == 2, f"that was its second start: {starts(last, 'lost')}")
 
     print("  strict, whose monitor was killed, without a file")
     for name in ["after", "after-again"]:
@@ -226,7 +297,8 @@ def check(folder):
     for name, seen in looks.items():
         want(guest(seen, "plain") not in (None, guest(before, "plain")) and WHY_ALL in says(seen, "plain"),
              f"{name}: it was started again from its disks and says so: {says(seen, 'plain')!r}")
-    want(guest(after, "plain") == guest(last, "plain"), "it was started again once")
+    want([starts(seen, "plain") for seen in looks.values()] == [2] * 3 and guest(after, "plain") == guest(last, "plain"),
+         "it was started again once")
     print(f"{folder.name}: {len(wrong)} of the points above are not as they have to be")
     return 1 if wrong else 0
 

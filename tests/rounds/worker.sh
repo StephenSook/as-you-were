@@ -25,10 +25,12 @@ end() { # end <n> <folder> <from byte>: whatever happened, the server does not g
     kill "$caller" 2> /dev/null || true
     wait "$caller" || true # so that its file is whole before it is counted
   fi
-  server ssh "$1" 'journalctl -b -u virtax-worker -o short-monotonic --no-hostname' > "$2/worker.txt" 2> /dev/null || true
+  # Not -b alone: it would ask for the boot id that was laid over the server's own.
+  server ssh "$1" 'journalctl -b "$(journalctl -n 1 -o json | jq -r ._BOOT_ID)" -u virtax-worker -o short-monotonic --no-hostname' \
+    > "$2/worker.txt" 2> /dev/null || echo "the worker's log could not be read" >> "$2/broke_off.txt"
   server down "$1" --hard || true
-  server faults "$1" --from "$3" > "$2/faults.txt" || true
-  [ "$code" = 0 ] || echo "the round broke off with $code" > "$2/broke_off.txt"
+  server faults "$1" --from "$3" > "$2/faults.txt" || echo "the server's faults could not be read" >> "$2/broke_off.txt"
+  [ "$code" = 0 ] || echo "the round broke off with $code" >> "$2/broke_off.txt"
   sums=$(cd "$2" && find . -type f -print0 | sort -z | xargs -0 sha256sum --)
   printf '%s\n' "$sums" > "$2/SHA256SUMS"
   code=0
@@ -60,6 +62,13 @@ UNIT
   # Everything that is done in the server is in worker.py. It is not left there.
   inside() { server ssh "$n" "python3 -I - $*" < "$here/worker.py"; }
   look() { inside look "$machines" > "$out/$1.json"; }
+  now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
+  step() { # step <name>: its output, and when it began and was over by the clock of the caller
+    local began
+    began=$(now)
+    inside "$1" "$machines" > "$out/$1.json"
+    echo "$1 $began $(now)" >> "$out/steps.txt"
+  }
   server ssh "$n" 'cat > /run/plain_guest.py' < "$here/plain_guest.py"
   machines=$(inside make)
   read -r at port <<< "$(server ssh "$n" "vx port allocate ports tcp --to '${machines%%,*}:eth0:8080' --json | jq -r '\"\(.address) \(.port)\"'")"
@@ -69,11 +78,11 @@ UNIT
   python3 -I "$here/plain.py" ask "$address" "$port" 900 "$out/caller.jsonl" "$value" &
   caller=$!
   look before
-  inside end "$machines" > "$out/end.json"     # the worker, three monitors, and the boot id for whoever reads it from now on
+  step end   # the worker, three monitors, and the boot id for whoever reads it from now on
   look after
-  inside again "$machines" > "$out/again.json" # the worker and the control start once more
+  step again # the worker and the control start once more
   look after-again
-  inside use "$machines" > "$out/use.json"     # a point of the one that went on; what a person does with two of the others
+  step use   # a point of the one that went on; what a person does with two of the others
   look at-the-end
   kill "$caller" 2> /dev/null || true
   wait "$caller" || true
