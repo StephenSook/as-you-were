@@ -18,7 +18,7 @@ mod status;
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -200,6 +200,11 @@ fn arm(kernel: &Path, image: &Path, system: System) -> Result<(), Vec<String>> {
     let dogs = dogs.join("\n");
     let mut files =
         vec![("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes()), ("raise/watchdogs", dogs.as_bytes())];
+    let left = match fs::read(grow::LEFT) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        text => Some(text.map_err(|error| one(format!("{}: {error}", grow::LEFT)))?),
+    };
+    files.extend(left.as_deref().map(|left| (grow::LEFT.trim_start_matches("/run/"), left)));
     files.extend(own.files.iter().map(|(name, text)| (*name, text.as_bytes())));
     let front = archive::pack(&files);
     let switches = line::switches(&running);

@@ -155,7 +155,7 @@ LOST = 128 + 2 * 128 + 256 + 128
 # What Linux sets aside for itself, and counts to neither its memory nor the place, is not the same in both of them. In MiB.
 OWN_NEEDS = 64
 LISTS = re.compile(r"^lists: memory (\d+) kB, place (\d+) kB$", re.M)
-LEFT = re.compile(r"^(\d+) MiB at 0x[0-9a-f]+ stay away: .", re.M)
+LEFT = re.compile(r"^(\d+) MiB at 0x[0-9a-f]+ stay away(?: since an earlier crash)?: .", re.M)
 
 
 def grown_wrong(text, first):

@@ -163,10 +163,14 @@ fn main() {
     sys::restart()
 }
 
-fn hand_on(list: &str) -> std::io::Result<()> {
-    let file = Path::new(devices::CARDS);
-    fs::create_dir_all(file.parent().unwrap_or(file))?;
-    fs::write(file, list)
+/// The loader's lists for `raise grow`: which cards there were, and what earlier ones left of the memory. A server's
+/// first Linux has left nothing.
+fn hand_on() -> std::io::Result<()> {
+    fs::create_dir_all("/run/raise")?;
+    [CARDS, "/raise/left.json"]
+        .into_iter()
+        .filter(|name| Path::new(name).exists())
+        .try_for_each(|name| fs::copy(name, format!("/run{name}")).map(drop))
 }
 
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
@@ -200,8 +204,8 @@ fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     wake.cards = quiet.said;
     wake.reasons.extend(quiet.reasons);
     // Without it `raise grow` takes nothing, and says so.
-    if let Some(error) = list.as_ref().ok().and_then(|list| hand_on(list).err()) {
-        say(&format!("{}: {error}", devices::CARDS));
+    if let Err(error) = hand_on() {
+        say(&format!("the loader's lists cannot be handed on: {error}"));
     }
     wake.reasons.extend(list.err());
 

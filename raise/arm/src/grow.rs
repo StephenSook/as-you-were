@@ -23,6 +23,9 @@ use crate::{AREAS, load};
 
 /// What became of it, for whoever asks later.
 const RECORD: &str = "/run/raise/grow.json";
+/// What was left since the server started. Each load takes it along into the image of the next Linux, whose first program
+/// puts it there again.
+pub const LEFT: &str = "/run/raise/left.json";
 const MEMORY: &str = "/proc/meminfo";
 const CPUINFO: &str = "/proc/cpuinfo";
 const PROCESSORS: &str = "/sys/devices/system/cpu";
@@ -50,11 +53,14 @@ pub struct Step {
     pub micros: u64,
 }
 
+/// Memory of the server that nobody gets until it is restarted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Left {
     pub at: u64,
     pub bytes: u64,
     pub why: String,
+    /// The boot id of the Linux that left it. None after that one knows that it was there.
+    pub by: String,
 }
 
 /// This Linux after it.
@@ -72,7 +78,7 @@ pub struct Grown {
     pub low: Option<(u64, u64)>,
     /// Pages that nobody gets although their block was taken, in bytes, and how many pieces they are.
     pub holes: (u64, usize),
-    /// What was left as a whole.
+    /// What was left as a whole, by this Linux and by those before it.
     pub left: Vec<Left>,
     pub steps: Vec<Step>,
     /// Why something is missing: memory that did not come, or that no second Linux is loaded.
@@ -250,6 +256,20 @@ pub fn busy() -> Option<String> {
     Path::new(BUSY).exists().then(|| "this Linux has not got all of the dead one's memory yet".into())
 }
 
+/// Writes down what this Linux leaves, beside what those before it had left.
+fn leave(file: &Path, by: &str, new: Vec<grow::Left>) -> Result<Vec<Left>, String> {
+    let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", file.display());
+    let mut all: Vec<Left> = match fs::read(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
+        text => serde_json::from_slice(&text.map_err(|error| failed(&error))?).map_err(|error| failed(&error))?,
+    };
+    // This one may have begun before.
+    all.retain(|left| left.by != by);
+    all.extend(new.into_iter().map(|left| Left { at: left.at, bytes: left.bytes, why: left.why, by: by.into() }));
+    load::write(file, &serde_json::to_vec(&all).map_err(|error| failed(&error))?).map_err(|error| failed(&error))?;
+    Ok(all)
+}
+
 /// Waits until nobody else does this here. Whoever holds the file goes on alone until it is dropped, or until it dies.
 fn alone(file: &Path) -> Result<File, String> {
     let failed = |error: io::Error| format!("{}: {error}", file.display());
@@ -290,8 +310,10 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
     );
     let (bytes, pieces) = grown.holes;
     println!("{pieces} pieces with {bytes} bytes stay away because they are in use");
+    let boot = load::boot().map_err(|reason| vec![reason])?;
     for left in &grown.left {
-        println!("{} MiB at {:#x} stay away: {}", left.bytes >> 20, left.at, left.why);
+        let since = if left.by == boot { "" } else { " since an earlier crash" };
+        println!("{} MiB at {:#x} stay away{since}: {}", left.bytes >> 20, left.at, left.why);
     }
     for step in &grown.steps {
         println!("{} ms: {}", step.micros / 1000, step.what);
@@ -313,7 +335,9 @@ fn grow(
     }
     let from_kb = kilobytes("MemTotal").map_err(one)?;
     let door = Door::open(Path::new(grow::DOOR)).map_err(one)?;
-    let (plan, dead) = look()?;
+    let (mut plan, dead) = look()?;
+    // Before the load, which takes it along.
+    let left = leave(Path::new(LEFT), &load::boot().map_err(one)?, std::mem::take(&mut plan.left)).map_err(one)?;
     way.done("looked");
     let mut reasons = Vec::new();
     let _online = Online::set(Path::new(grow::BLOCKS)).map_err(one)?;
@@ -368,7 +392,7 @@ fn grow(
         place: plan.place.ok().filter(|_| protected).map(|place| (place.at, place.bytes)),
         low: plan.low.filter(|_| protected).map(|low| (low.at, low.bytes)),
         holes: (holes.clone().map(|hole| hole.bytes).sum(), holes.count()),
-        left: plan.left.into_iter().map(|left| Left { at: left.at, bytes: left.bytes, why: left.why }).collect(),
+        left,
         steps: way.steps,
         reasons,
     };
@@ -433,6 +457,27 @@ mod tests {
             assert_eq!(said.recv_timeout(std::time::Duration::from_secs(20)), Ok("in"));
         });
         fs::remove_dir_all(file.parent().expect("a folder")).expect("removed");
+    }
+
+    #[test]
+    fn what_an_earlier_linux_left_keeps_its_name() {
+        let folder = std::env::temp_dir().join(format!("raise-left-{}", std::process::id()));
+        let file = folder.join("left.json");
+        let one = |at: u64, why: &str| grow::Left { at, bytes: 9, why: why.into() };
+        let names = |left: Vec<Left>| left.into_iter().map(|left| (left.at, left.by)).collect::<Vec<_>>();
+        assert_eq!(
+            names(leave(&file, "b", vec![one(1, "x"), one(2, "y")]).expect("a list")),
+            [(1, "b".into()), (2, "b".into())]
+        );
+        // The next one leaves something else, and is asked twice.
+        for at in [3, 4] {
+            let all = leave(&file, "c", vec![one(at, "z")]).expect("a list");
+            assert_eq!(names(all), [(1, "b".into()), (2, "b".into()), (at, "c".into())]);
+        }
+        assert_eq!(names(leave(&file, "d", Vec::new()).expect("a list")).len(), 3);
+        fs::write(&file, "half").expect("written");
+        assert!(leave(&file, "d", Vec::new()).expect_err("no list").contains("left.json: "));
+        fs::remove_dir_all(folder).expect("removed");
     }
 
     #[test]

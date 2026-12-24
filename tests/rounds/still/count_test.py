@@ -451,6 +451,7 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("683 MiB less, and no list shows where they are", "WRONG", grown(*sizes(6000000, 5300000, 127))),
     ("the same with a place that shows it", "as it has to be", grown(*sizes(6000000, 5300000, 127, 1600))),
     ("blocks that stay away without a reason", "WRONG", grown(*sizes(6000000, 5600000, 384, named=127))),
+    ("blocks of which a part was left by an earlier Linux", "as it has to be", grown(*(text.replace("127 MiB at 0x0", "127 MiB at 0x0 stay away since an earlier crash: this Linux woke in a part of it\n257 MiB at 0x8") for text in sizes(6000000, 5600000, 384, named=127)))),
     ("more than what may stay away on any server", "WRONG", grown(*sizes(33554432, 32374784, 1152))),
     ("no list of the memory", "WRONG", grown(first=FIRST.replace("lists: ", "list: "))),
     ("a server that got nothing", "WRONG", grown(NOTHING, first=FIRST.replace("6000000", "900000"))),
