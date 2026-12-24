@@ -18,6 +18,7 @@ In work. One line per virtax function that is called or changed on the path of a
 - The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1252`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
 - The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
 - The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
+- The rounds read a server's own name from `[own] name` in `/etc/virtax/worker.toml`, as `virtax/installer/src/render.rs:484` writes it, and compare it with `on` of `vx machine get`. If it moves, each new round is INCOMPLETE `missing_provenance`.
 - The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
 
 In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a folder. Without one, writes, the order of requests and the request tables are as in virtax.
@@ -51,6 +52,7 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `worker/bin/src/waiting.rs`, `Source::Again`: the text a machine shows while it runs again without what it had. Without it a comeback and a start look the same.
 - `client/src/route.rs`, `endpoint`: a connection to a control node has pings while a call is open. Without them `vx` itself waits for ever when the server it asked stops; with one server that is always the case.
 - `cli/src/inside.rs`, `broken`, and `cli/src/machine.rs`: what `vx` says when an exec or a console that was open breaks off. Without it a person reads only that the connection broke, and may start again what still runs.
+- `cli/src/machine.rs`, `Back`, changes a command of virtax: `vx machine back --silent` asks the cluster for the worker that the machine moved to, and ends with exit code 4 while the cluster calls it alive. The new option `--now` goes on all the same. Without an answer within 5 seconds, or from a worker that is not known, it does what virtax's own does. Without this an operator gives a machine away in the seconds in which the second Linux brings it back, and there are two of it. <!-- not a result: a limit in the code -->
 - Cluster installation uses `installer/src/up.rs:502` for preflight and `:565` to install controls. Each control needs its own address beside a worker or ingress (`:1542-1581`).
 - `control/bin/src/network.rs:73-90` proposes a network and reads it from local state. Reading its ID through each control checks the same committed change on all three. Control health is empty in `cli/src/cluster.rs:135-145`.
 - `control/bin/src/cluster.rs:328-336` returns membership and the observed leader. Check the running units too. A stopped member can still read as alive (`control/bin/src/health.rs:18-36`).

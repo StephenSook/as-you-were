@@ -23,10 +23,10 @@
      "FAIL": [],
      "INCOMPLETE": ["no_request_met_the_crash", "answer_read_late", "missing_crash_times"]},
     {"point": 3,
-     "shown": "The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte counted once.",
-     "checks": ["numbers", "replies", "proofs", "word", "stream", "carried", "one_connection"],
+     "shown": "The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte of each question and each answer counted once. The two are not one that is told twice. Where the caller may read packets, what was on the wire says the same: one opening, no reset, no closing, and every byte.",
+     "checks": ["numbers", "replies", "proofs", "word", "stream", "carried", "one_connection", "every_packet"],
      "FAIL": ["out_of_order", "chain_or_challenge", "reverse_sequence", "clock_not_advancing", "times_disagree", "guest_fields", "wrong_word", "guest_silent", "connection_silent", "connection_reset", "connection_closed", "other_connection", "counters_went_back", "bytes_unaccounted", "guest_error", "oversized_reply", "extra_reply", "reconnected", "reconnect", "shell_challenge", "malformed_reply", "original_connection_lost"],
-     "INCOMPLETE": ["missing_tcp", "missing_one_connection", "missing_numbers", "missing_replies", "missing_proofs", "missing_verifier", "missing_word", "missing_stream", "no_reply_after_crash"]},
+     "INCOMPLETE": ["missing_tcp", "missing_one_connection", "missing_every_packet", "missing_numbers", "missing_replies", "missing_proofs", "missing_verifier", "missing_word", "missing_stream", "no_reply_after_crash"]},
     {"point": 4,
      "shown": "The guest spoke by itself on the old connection, with a line made when another Linux was there.",
      "checks": ["spoke"],
@@ -38,17 +38,17 @@
      "FAIL": ["guest_restarted", "identity_changed", "machine_started_again", "machine_changed"],
      "INCOMPLETE": ["missing_same_guest", "missing_starts", "missing_machine"]},
     {"point": 6,
-     "shown": "A new connection finds the same guest, and the checks of 5, 7, 8 and 9 find it well there too.",
+     "shown": "A new connection finds the same guest in the end, and the checks of 5, 7, 8 and 9 find it well there too. If one was answered right after the crash, beside the old ones, it was by the same guest.",
      "checks": ["new_connection"],
-     "FAIL": ["guest_restarted", "identity_changed"],
+     "FAIL": ["guest_restarted", "identity_changed", "wrong_word"],
      "INCOMPLETE": ["missing_inspection", "missing_new_connection"]},
     {"point": 7,
-     "shown": "Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with.",
+     "shown": "Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. On the new connection both are later than at the last question on the old one.",
      "checks": ["processors"],
      "FAIL": ["processor_stalled", "timer_stalled", "processors_changed", "guest_kernel"],
      "INCOMPLETE": ["missing_processors", "missing_timers", "missing_kernel", "missing_devices"]},
     {"point": 8,
-     "shown": "Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back.",
+     "shown": "Every write that was confirmed before is on the disk: the guest looked each time before it wrote the next one, and a new connection looked once more in the end. A new one was taken, confirmed and read back.",
      "checks": ["disk"],
      "FAIL": ["disk_lost_writes", "disk_readback", "confirmed_twice"],
      "INCOMPLETE": ["missing_disk"]},
@@ -65,9 +65,9 @@
   ],
   "files": {
     "shown": "The files themselves are whole, of this form, from one server and one planned round, and in order.",
-    "checks": ["files", "events", "server", "questions", "order", "closing"],
+    "checks": ["files", "events", "server", "provenance", "questions", "order", "closing"],
     "FAIL": ["step_twice", "server_replaced", "server_restarted"],
-    "INCOMPLETE": ["missing_meta", "missing_server", "missing_listener", "missing_trial", "missing_boundary", "missing_questions", "unexpected_step", "other_virtax", "event_not_observed"]
+    "INCOMPLETE": ["missing_meta", "missing_server", "missing_listener", "missing_trial", "missing_boundary", "missing_stream", "missing_questions", "unexpected_step", "other_virtax", "missing_provenance", "other_server", "changed_tree", "other_programs", "event_not_observed"]
   },
   "planted": [
     {"case": "live", "done": "Nothing happens to the server. A judge that finds a crash here is wrong.",
@@ -91,8 +91,9 @@
     "next_wait_ms": "The second longest wait after the order to crash.",
     "next_wait_at_ms": "When it began, counted from the order to crash.",
     "next_wait_by": "Which of the two it was.",
+    "new_connection_ms": "How long after the order to crash a new connection had its first answer from the guest, or from a new start of it. The next try begins up to 0.4 s after the last one, so it can be that much too long.",
     "resent": "How many segments the caller's Linux sent once more.",
     "confirmed": "How many numbers the guest had confirmed.",
-    "on_disk": "How many of those are on the disk. That one is missing is judged by point 8. This says how many."
+    "on_disk": "How many of those every later look at the disk found. That one is missing is judged by point 8. This says how many."
   }
 }
