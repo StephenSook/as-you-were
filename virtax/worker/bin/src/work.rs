@@ -3815,13 +3815,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if let Some(found) = &mut self.found_running {
                     found.push((id.clone(), has.nets.clone()));
                 }
+                // Reached and answered for only once it is known to be this
+                // worker's.
+                let refused = self.shared.not_started(&id).is_some();
+                if refused {
+                    self.raised.untold.insert(id.clone());
+                    runs::opening(&self.shared.runs, &id, true);
+                }
                 runs::found(&self.shared.runs, &id, phase == Phase::Running);
                 run_freely(&mut orders, &id, &self.shared.maybe_slowed).await;
                 self.shared.attach_vmm_telemetry(&socket, orders.clone());
-                match self.shared.not_started(&id) {
-                    // Reached here only once it is known to be this worker's.
-                    Some(_) => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
-                    None => self.shared.sockets_insert(&id, &socket),
+                match refused {
+                    true => drop(self.raised.unreached.insert(id.clone(), socket.clone())),
+                    false => self.shared.sockets_insert(&id, &socket),
                 }
                 // The cluster is told nothing of it before its vmm was asked.
                 self.shared.show_protection_of(&id, &socket).await;

@@ -1070,6 +1070,11 @@ async fn a_machine_that_is_not_the_one_of_its_file_is_left_alone() {
             working.sockets.read().unwrap().is_empty(),
             "{word}: it is not reached through this worker"
         );
+        assert_eq!(
+            crate::work::runs::answer(&working.runs, &host.machine, None, true),
+            crate::work::runs::Answer::CannotTell,
+            "{word}: nor answered for"
+        );
         assert!(host.file().exists());
         assert_eq!((host.starts(), host.processes.count()), (1, 1), "{word}");
         working.end().await;

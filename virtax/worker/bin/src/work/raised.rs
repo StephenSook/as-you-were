@@ -244,9 +244,10 @@ pub(super) struct Raised {
     pub(super) awaited: BTreeMap<PathBuf, Option<MachineId>>,
     /// The machines nothing is done for, each with the reason it is told.
     pub(super) alone: BTreeMap<MachineId, String>,
-    /// Those of them that may run here all the same: whoever asks this worker
-    /// whether they do is told that it cannot tell.
-    untold: BTreeSet<MachineId>,
+    /// Those that may run here all the same, and those that run here and are
+    /// not known to be this worker's: whoever asks this worker whether it runs
+    /// them is told that it cannot tell.
+    pub(super) untold: BTreeSet<MachineId>,
     /// Those a person stopped: a start asked for before the stop was seen to
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
@@ -428,6 +429,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 if stopping {
                     if !follows {
                         alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
+                        if self.is_the_one(&records, entry, id).is_err() {
+                            untold.insert(id.clone());
+                        }
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
                         if on != node && self.raised.elsewhere.get(id) != Some(&on) {
                             tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
@@ -486,6 +490,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                                 "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and nothing is done for it but a stop"
                             ),
                         );
+                        untold.insert(id.clone());
                     }
                 }
                 continue;
