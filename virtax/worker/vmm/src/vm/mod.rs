@@ -1088,8 +1088,9 @@ impl Built {
 
     /// Has what changes of the machine written down from now on, before its
     /// processors run. This is asked twice: `early`, before a state is set,
-    /// for what a device goes on from in a machine that comes back, and for
-    /// the memory device, which answers from the moment its state is set.
+    /// for what a device goes on from in a machine that comes back, for the
+    /// disks, whose queues run from the moment their state is set, and for
+    /// the memory device, which answers from then on.
     fn keep(&self, early: bool) -> anyhow::Result<()> {
         let Some(keep) = &self.keep else {
             return Ok(());
@@ -1102,6 +1103,10 @@ impl Built {
             self.connector.keep(keep.word(Word::VsockPort), back);
         }
         if early {
+            // One that comes back has been told with what is kept of it.
+            if !back {
+                lock(&self.root).will_keep(keep.file_system()?);
+            }
             return Ok(());
         }
         lock(&self.clock).keep(keep.word(Word::ClockIndex));

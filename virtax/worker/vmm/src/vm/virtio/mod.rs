@@ -1264,6 +1264,11 @@ impl Function for Transport {
         self.backend.rejoiner()
     }
 
+    fn will_keep(&mut self, beside: u64) {
+        self.backend.keep(beside);
+        self.backend.written();
+    }
+
     fn keep(&mut self, beside: u64) {
         self.backend.keep(beside);
         self.kept = true;

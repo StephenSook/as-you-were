@@ -45,6 +45,10 @@ pub trait Function: Send {
     /// starts from now on waits for [`Function::start_due`], so that it is
     /// written down before anything serves it.
     fn keep(&mut self, _beside: u64) {}
+    /// The function will be kept, on the file system `beside`, from before the
+    /// machine runs on; until then nothing of it is written down. What it goes
+    /// on from is chosen for that already now, as a state starts its queues.
+    fn will_keep(&mut self, _beside: u64) {}
     /// What is kept of a disk beside [`Function::describe`].
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -271,6 +275,12 @@ impl Root {
             owed: 0,
             kept: None,
         }
+    }
+
+    /// Before a state is set in a machine that is to be kept `beside`.
+    pub fn will_keep(&mut self, beside: u64) {
+        self.functions()
+            .for_each(|function| function.will_keep(beside));
     }
 
     /// Writes what the functions are to `answers`, and each change of them

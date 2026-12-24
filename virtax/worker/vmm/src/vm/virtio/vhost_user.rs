@@ -911,7 +911,9 @@ impl VhostUserBlock {
         self.stop()?;
         let kept = self.beside.is_some();
         let begun = activation.activated != Activated::ByDriver && !self.spent;
-        if kept && self.region.is_none() && begun {
+        // One that has none although it was asked for is not protected, and
+        // goes on as the disk of any other machine.
+        if kept && self.region.is_none() && begun && !self.asked {
             nothing_open(activation)
                 .with_context(|| format!("no table says what {} has in flight", self.volume))?;
         }
@@ -1216,13 +1218,6 @@ impl Backend for VhostUserBlock {
 
     fn keep(&mut self, beside: u64) {
         self.beside = Some(beside);
-        // A machine that goes on from a state is kept only once its queues
-        // run: where their table is was looked at before that.
-        if let Some(region) = &mut self.region
-            && region.place.is_err()
-        {
-            region.place = place(&region.description, &region.file, self.beside);
-        }
         // Queues that run already would have nothing to do with a new one.
         if self.link.is_some() && self.started.is_empty() {
             self.ask_for_table(QUEUE_SIZE);
@@ -1801,11 +1796,14 @@ mod tests {
     const SET_FEATURES: u32 = 2;
     const SET_MEM_TABLE: u32 = 5;
     const SET_VRING_NUM: u32 = 8;
+    const SET_VRING_BASE: u32 = 10;
+    const GET_QUEUE_NUM: u32 = 17;
     const GET_INFLIGHT_FD: u32 = 31;
     const SET_INFLIGHT_FD: u32 = 32;
 
     /// What a stub storage server was asked in one session, in order: each
-    /// request, and for SET_INFLIGHT_FD the inode of the region it was given.
+    /// request, for SET_INFLIGHT_FD the inode of the region it was given, and
+    /// for SET_VRING_BASE the place.
     type Asked = Arc<Mutex<Vec<(u32, Option<u64>)>>>;
 
     /// A storage server's backend that keeps its requests in flight in a
@@ -1875,10 +1873,12 @@ mod tests {
             if !watch(request) {
                 return;
             }
-            asked.lock().unwrap().push((request, inode));
+            let base = (request == SET_VRING_BASE).then(|| u64::from(word(&body, 4)));
+            asked.lock().unwrap().push((request, inode.or(base)));
             match request {
                 GET_FEATURES => reply(&mut stream, request, &offered.to_le_bytes()),
                 GET_PROTOCOL_FEATURES => reply(&mut stream, request, &protocol.to_le_bytes()),
+                GET_QUEUE_NUM => reply(&mut stream, request, &2u64.to_le_bytes()),
                 GET_CONFIG => {
                     let mut config = body[..12].to_vec();
                     let mut space = [0u8; CONFIG_SIZE];
@@ -2254,6 +2254,8 @@ mod tests {
         keep: Arc<crate::keep::Keep>,
         /// Whether they give tables.
         gives: bool,
+        /// Whether they refuse those they are given.
+        refuses: bool,
         runtime: tokio::runtime::Runtime,
         /// What was written down as a queue was set up.
         said: mpsc::Receiver<kept::Devices>,
@@ -2275,6 +2277,7 @@ mod tests {
                 directory,
                 keep: Arc::new(keep.unwrap()),
                 gives,
+                refuses: false,
                 runtime: tokio::runtime::Builder::new_multi_thread()
                     .worker_threads(1)
                     .enable_all()
@@ -2297,13 +2300,15 @@ mod tests {
             let (ours, theirs) = UnixStream::pair().unwrap();
             let (keep, saying) = (self.keep.clone(), self.saying.clone());
             let (ready, next) = (block.ready.clone(), std::cell::Cell::new(next));
-            let (storage, gives) = (self.storage(), self.gives);
+            let (storage, gives, refuses) = (self.storage(), self.gives, self.refuses);
             let table = self.directory.path().join("table");
             self.serving.push(std::thread::spawn(move || {
                 let tables = std::cell::Cell::new(0);
                 let watch = |request| {
-                    if request == SET_VRING_NUM {
-                        saying.send(keep.devices().unwrap()).unwrap();
+                    if request == SET_VRING_NUM
+                        && let Ok(devices) = keep.devices()
+                    {
+                        saying.send(devices).unwrap();
                     }
                     tables.set(tables.get() + u32::from(request == GET_INFLIGHT_FD));
                     let goes_on = request != GET_INFLIGHT_FD || ends != Some(tables.get());
@@ -2315,14 +2320,30 @@ mod tests {
                 };
                 let gives = (|| gives.then(|| anew(&table)), watch);
                 let asked = Asked::default();
-                serve_offering(offered(), theirs, asked, false, Duration::ZERO, gives);
+                serve_offering(offered(), theirs, asked, refuses, Duration::ZERO, gives);
             }));
             Link::open(ours, VolumeName::from("kept"), 1).unwrap()
         }
 
         /// The bus of a kept machine with `block` alone on it.
         fn root(&self, block: VhostUserBlock) -> Arc<Mutex<crate::vm::pci::Root>> {
+            let mut root = Self::bus(block);
+            self.keeps(&mut root);
+            Arc::new(Mutex::new(root))
+        }
+
+        fn keeps(&self, root: &mut crate::vm::pci::Root) {
             use crate::keep::{Part, access::Word};
+            let untold = root.keep(
+                self.keep.answers(Part::Devices).unwrap(),
+                self.keep.word(Word::PciAddress),
+                self.keep.file_system().unwrap(),
+            );
+            assert_eq!(untold, [""; 0]);
+        }
+
+        /// The bus of a machine that is not kept yet.
+        fn bus(block: VhostUserBlock) -> crate::vm::pci::Root {
             use crate::vm::pci::Function as _;
             let vm = crate::vm::arch::machine_for_tests();
             let routes = Arc::new(
@@ -2356,13 +2377,7 @@ mod tests {
             );
             let mut root = crate::vm::pci::Root::new();
             assert!(root.place(1, Box::new(device)));
-            let untold = root.keep(
-                self.keep.answers(Part::Devices).unwrap(),
-                self.keep.word(Word::PciAddress),
-                self.keep.file_system().unwrap(),
-            );
-            assert_eq!(untold, [""; 0]);
-            Arc::new(Mutex::new(root))
+            root
         }
 
         /// What was written down as the disk's queue was set up: that was all
@@ -2718,65 +2733,47 @@ mod tests {
     }
 
     /// A machine that goes on from a point, that was moved here or that was
-    /// hibernated has its disk's queues running before it is kept.
+    /// hibernated has its disk's queues running before anything of it is
+    /// written down. A storage server that refuses the table then is not taken
+    /// for one that has it, and one that has none makes the machine one that
+    /// is not protected.
     #[test]
     #[ignore = "needs /dev/kvm"]
-    fn a_disk_that_runs_before_its_machine_is_kept_has_its_table_written_down() {
-        let vm = crate::vm::arch::machine_for_tests();
-        let routes = Arc::new(
-            crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
-        );
-        let msix = Arc::new(crate::vm::interrupts::Msix::new(routes, 2, 0).expect("MSI-X"));
-        let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
-        backing.set_len(0x10000).unwrap();
-        let memory = GuestMemoryMmap::from_ranges_with_files([(
-            GuestAddress(0),
-            0x10000,
-            Some(vm_memory::FileOffset::new(backing, 0)),
-        )])
-        .unwrap();
-        for gives in [true, false] {
-            let directory = tempfile::tempdir().unwrap();
-            let at = directory.path().join("table");
-            let beside = directory.path().metadata().unwrap().dev();
-            let (ours, theirs) = UnixStream::pair().unwrap();
-            let asked = Asked::default();
-            let serving = std::thread::spawn({
-                let (asked, at) = (asked.clone(), at.clone());
-                let region = move || gives.then(|| anew(&at));
-                move || serve_inflight_from(theirs, asked, false, Duration::ZERO, region, |_| {})
-            });
+    fn a_disk_from_a_state_is_kept_from_before_its_queues_run() {
+        let mut sessions = Sessions::of(true);
+        let mut block = disk();
+        block.link = Some(sessions.link(&block, None, None));
+        let root = sessions.root(block);
+        let mut window = crate::vm::pci::Window {
+            root: root.clone(),
+            base: 0,
+        };
+        driver_starts(&mut window);
+        sessions.started();
+        let saved = crate::vm::bus::lock(&root).save().unwrap();
+        drop((window, root));
+        sessions.end();
+        for (gives, refuses) in [(true, false), (false, false), (true, true)] {
+            let mut sessions = Sessions::of(gives);
+            sessions.refuses = refuses;
             let mut block = disk();
-            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
-            let mut queue = Queue::new(256).unwrap();
-            queue.set_size(16);
-            queue.set_desc_table_address(Some(0x1000), Some(0));
-            queue.set_avail_ring_address(Some(0x2000), Some(0));
-            queue.set_used_ring_address(Some(0x3000), Some(0));
-            queue.set_ready(true);
-            let activation = Activation {
-                activated: Activated::FromState,
-                memory: memory.clone(),
-                features: VERSION_1,
-                queues: vec![Some(Active {
-                    queue,
-                    kick: EventFd::new(0).unwrap(),
-                    interrupt: Interrupt {
-                        msix: msix.clone(),
-                        vector: 0,
-                    },
-                })],
-            };
-            block.start(&activation).expect("a start from a state");
-            block.keep(beside);
-            let kept = block.disk().unwrap();
-            assert_eq!(kept.lack.is_empty(), gives, "{kept:?}");
-            let inode = kept.table.map(|table| table.inode);
-            assert_eq!(inode, at.metadata().ok().map(|is| is.ino()));
-            let asked = closed(&mut block, &asked, serving);
-            let asks = asked.iter().filter(|(asked, _)| *asked == GET_INFLIGHT_FD);
-            // The running queues would have nothing to do with a second one.
-            assert_eq!(asks.count(), 1, "{asked:?}");
+            let next = sessions.link(&block, None, None);
+            let lease = Lease::for_tests(sessions.storage(), "kept".into());
+            let ready = block.ready.clone();
+            *ready.lock().unwrap() = Some((next, lease));
+            block.link = Some(sessions.link(&block, None, None));
+            let mut root = Sessions::bus(block);
+            root.will_keep(sessions.keep.file_system().unwrap());
+            let set = root.restore_owing(&saved, &[]);
+            assert_eq!(set.is_err(), refuses, "{set:?}");
+            if !refuses {
+                sessions.keeps(&mut root);
+                let disk = sessions.keep.devices().unwrap().disks[0].clone();
+                assert_eq!(disk.table.is_some(), gives, "{disk:?}");
+                assert_eq!(disk.lack.is_empty(), gives, "{disk:?}");
+            }
+            drop((root, ready.lock().unwrap().take()));
+            sessions.end();
         }
     }
 
@@ -2814,11 +2811,8 @@ mod tests {
         );
     }
 
-    /// A kept disk's queue is started with the table it had, once the storage
-    /// server has said that it takes it, and with nothing else.
-    #[test]
-    #[ignore = "needs /dev/kvm"]
-    fn a_kept_disk_s_queue_starts_with_its_table_or_not_at_all() {
+    /// The memory of a machine, and what interrupts it for its disk.
+    fn machine() -> (GuestMemoryMmap, Arc<crate::vm::interrupts::Msix>) {
         let vm = crate::vm::arch::machine_for_tests();
         let routes = Arc::new(
             crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
@@ -2832,27 +2826,49 @@ mod tests {
             Some(vm_memory::FileOffset::new(backing, 0)),
         )])
         .unwrap();
-        let activation = |activated| {
+        (memory, msix)
+    }
+
+    /// The disk's first `count` queues, each with its rings in 16 KiB.
+    fn activation(
+        (memory, msix): &(GuestMemoryMmap, Arc<crate::vm::interrupts::Msix>),
+        activated: Activated,
+        count: u32,
+    ) -> Activation {
+        let queue = |at: u32| {
             let mut queue = Queue::new(256).unwrap();
             queue.set_size(16);
-            queue.set_desc_table_address(Some(0x1000), Some(0));
-            queue.set_avail_ring_address(Some(0x2000), Some(0));
-            queue.set_used_ring_address(Some(USED as u32), Some(0));
+            queue.set_desc_table_address(Some(at + 0x1000), Some(0));
+            queue.set_avail_ring_address(Some(at + 0x2000), Some(0));
+            queue.set_used_ring_address(Some(at + USED as u32), Some(0));
             queue.set_ready(true);
-            Activation {
-                activated,
-                memory: memory.clone(),
-                features: VERSION_1,
-                queues: vec![Some(Active {
-                    queue,
-                    kick: EventFd::new(0).unwrap(),
-                    interrupt: Interrupt {
-                        msix: msix.clone(),
-                        vector: 0,
-                    },
-                })],
+            let interrupt = Interrupt {
+                msix: msix.clone(),
+                vector: 0,
+            };
+            let kick = EventFd::new(0).unwrap();
+            Active {
+                queue,
+                kick,
+                interrupt,
             }
         };
+        Activation {
+            activated,
+            memory: memory.clone(),
+            features: VERSION_1,
+            queues: (0..count).map(|at| Some(queue(at * 0x4000))).collect(),
+        }
+    }
+
+    /// A kept disk's queue is started with the table it had, once the storage
+    /// server has said that it takes it, and with nothing else.
+    #[test]
+    #[ignore = "needs /dev/kvm"]
+    fn a_kept_disk_s_queue_starts_with_its_table_or_not_at_all() {
+        let machine = machine();
+        let memory = &machine.0;
+        let activation = |activated| activation(&machine, activated, 1);
         let directory = tempfile::tempdir().unwrap();
         let (description, file, beside) = table(directory.path());
         let inode = file.metadata().unwrap().ino();
@@ -2900,6 +2916,28 @@ mod tests {
         assert!(block.start(&activation(Activated::AfterPause)).is_err());
         let asked = closed(&mut block, &asked, serving);
         assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
+        // A storage server that has no table was asked by this vmm, which has
+        // said that the machine is not protected: its disk goes on with the
+        // next one as it does in a machine that is not kept.
+        let mut block = back(&tableless);
+        for from in [Activated::ByDriver, Activated::AfterPause] {
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let asked = Asked::default();
+            let serving = std::thread::spawn({
+                let asked = asked.clone();
+                move || {
+                    serve_inflight_from(theirs, asked, false, Duration::ZERO, || None, |_| {});
+                }
+            });
+            block.started.clear();
+            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+            block.ask_for_table(16);
+            assert_ne!(block.disk().unwrap().lack, "");
+            block.written();
+            block.start(&activation(from)).unwrap();
+            let asked = closed(&mut block, &asked, serving);
+            assert!(at(&asked, SET_VRING_NUM).is_some(), "{asked:?}");
+        }
         // A driver that starts the disk itself had nothing in flight. The new
         // table is asked for alone, and used once it is written down.
         let mut block = back(&tableless);
