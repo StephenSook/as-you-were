@@ -399,6 +399,8 @@ fn as_root_a_machine_that_is_stopped_leaves_nothing_of_its_tap() {
         let working = host.work(NOW);
         tap.is_left(&working, &host, "it is not there").await;
         host.local.hold(Some("its rules are older"));
+        // A pass that began before that would stop the machine at once.
+        working.passes(2, &host).await;
         host.wants(Phase::Stopped).await;
         tap.made();
         host.wake();
