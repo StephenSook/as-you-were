@@ -17,6 +17,7 @@ from conftest import change, play
 import faults
 import judge
 import run
+import virtax
 import witness
 from stand import LINE
 from virtax import halt
@@ -302,8 +303,44 @@ def test_silence_needs_its_time_and_the_server(played, tmp_path, replay, waited,
     assert replay(raw) == answer
 
 
-def test_a_round_is_longer_than_the_recovery_time():
+@pytest.mark.parametrize("wrong", [RuntimeError("ssh failed (255)"), subprocess.TimeoutExpired("ssh", 10)],
+                         ids=["refused", "slow"])
+def test_one_lost_answer_of_the_server_is_no_end(tmp_path, wrong):
+    """After the crash everything that the server is asked goes wrong once. The machine went on, and that counts."""
+    lost = []
+
+    def busy(rig):
+        call, crashed = rig.call, []
+
+        def once(action, *args, timeout=120):
+            what = action if action != "ssh" else "vx" if args[0] == "vx" else args[0][:40]
+            if crashed and action != "wait" and what not in lost:
+                lost.append(what)
+                raise wrong
+            if action == "crash":
+                crashed.append(True)
+            return "" if args[:1] == ("vx",) else call(action, *args, timeout=timeout)
+
+        vx = rig.vx
+        rig.call = once
+        rig.vx = lambda *args, **kind: (once("ssh", "vx"), vx(*args, **kind))[1]
+
+    root = play(tmp_path, 1, "panic", away=1, takeover=True, lingers=0.1, boots=2, prepare=busy)
+    row, = rows(root / "rounds.jsonl")
+    assert (row["verdict"], row["observed"], row["hits"]) == ("PASS", "crash_survived", 1)
+    assert "console" in lost and "vx" in lost and len(lost) >= 4
+
+
+@pytest.mark.parametrize("kind", ["qemu", "metal"])
+def test_a_round_is_longer_than_all_its_waits(kind):
+    """A driver gives the server its own time to come back. The caller must not give up before that, and a round has
+    to have room for it, for the crash, the last wait for a reply and what is asked once more."""
     import session
     assert witness.RECOVERY == session.RECOVERY == 120
-    # The crash, the last wait for a reply and the server's own return have to fit in.
-    assert session.ROUND >= 2 * session.RECOVERY + session.SHUTDOWN
+    driver = virtax.DRIVERS[kind].read_text()
+    found = re.findall(r"SECONDS \+ (180|120)\)", driver) if kind == "qemu" else re.findall(
+        r"WATCHDOG:-(\d+)\} \+ (\d+)\)", driver)[-1]
+    longest = sum(map(int, found))
+    assert longest == dict(qemu=300, metal=900)[kind] < virtax.WAIT[kind]
+    assert run.ROUND[kind] >= virtax.WAIT[kind] + 2 * session.RECOVERY + virtax.ASK
+    assert virtax.ASK == 60 == virtax.Rig.patience

@@ -150,6 +150,9 @@ These things need a word more:
   address, another host key, another boot ID, and the same boot ID all the time. The server itself is
   known by its address and its host key. Of both only a hash is written down. A line can get lost on the
   way, and then the round is INCOMPLETE, never more. All other points are the same for both kinds.
+- **A lost answer of the server is no answer.** A server that has just crashed is busy. What it is asked after
+  the crash it is asked again for up to 60 s when nothing comes back, and an answer is taken as it is. Its driver
+  has 330 s to see it back with virtax, a real one as long as its watchdog has and 330 s more.
 - **What a plain server loses is counted.** `confirmed` is how many numbers were answered to the caller
   in this round, and `on_disk` how many of them a new connection found on the guest's disk after the
   event. An orderly restart has to keep them all, or the round does not count (`hits` 0).

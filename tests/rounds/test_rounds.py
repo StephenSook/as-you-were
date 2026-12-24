@@ -11,6 +11,7 @@ import pytest
 from conftest import change, form_5, recount
 from test_lies import signed
 from judge import judge
+from virtax import Rig
 from faults import catalog, new_seeds, schedule, verify_barriers
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
@@ -318,12 +319,12 @@ def test_a_lost_file_hides_no_contradiction(good, replay, lost, name, wrong, rea
 def test_missing_panic_setting():
     from faults import boot
 
-    class Unchecked:
+    class Unchecked(Rig):
         def call(self, action, command, timeout):
             return "00000001-0000-0000-0000-000000000000\n"
 
     with pytest.raises(ValueError, match="notifiers"):
-        boot(Unchecked())
+        boot(Unchecked(1))
 
 
 @pytest.mark.parametrize("field", ["qemu_pid", "virtax", "start_ns", "server", "post_notifiers"])

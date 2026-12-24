@@ -17,14 +17,14 @@ if __package__:
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
-    from .virtax import NoImage, Rig, recovery, session, startup
+    from .virtax import ROUND, NoImage, Rig, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
     from bars import planted
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
-    from virtax import NoImage, Rig, recovery, session, startup
+    from virtax import ROUND, NoImage, Rig, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
 
@@ -144,8 +144,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
     is shown and does not count."""
     case = trial["case"]
     prior = boot(rig)
-    build = provenance(rig)
-    before = rig.state()
+    build = rig.again(provenance, rig)
+    before = rig.again(rig.state)
     ident = secrets.token_hex(16)
     if target(rig) != bound:
         raise ValueError("server changed")
@@ -172,8 +172,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
             raise ValueError("unsupported case")
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
-        now = target(rig)
-        after = rig.state(after=True)
+        now = rig.again(target, rig)
+        after = rig.again(rig.state, after=True)
         steps = {e["step"]: e["data"] for e in w.steps}
         if "panic" in steps:
             excerpt(rig, w, steps["dispatch"]["offset"])  # Did it crash once more since?
@@ -182,7 +182,7 @@ def run_trial(rig, bound, trial, out, by_hand=()):
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
              server=int(rig.number), start_ns=w.start,
              rig=rig.kind, **same_server(bound[1], now[1]),
-             stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
+             stage="second_linux" if rig.again(rig.second) else "full_server", by_hand=list(by_hand),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
@@ -289,7 +289,7 @@ def with_keys(rig, bound, trials, root, answers, keys):
         offset, stream, error = -1, None, None
         try:
             offset = int(rig.call("console", "--size", timeout=5))
-            with recovery():
+            with recovery(ROUND[rig.kind]):
                 _, stream = run_trial(rig, bound, trial, out)
         except (Exception, KeyboardInterrupt) as e:
             error = e

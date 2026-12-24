@@ -71,9 +71,9 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
 
 def started(rig):
     """The boot ID of the server, and how long its Linux runs already, in ms."""
-    lines = rig.call("ssh", "cat /proc/sys/kernel/random/boot_id "
-                     "/sys/module/kernel/parameters/crash_kexec_post_notifiers /proc/uptime",
-                     timeout=10).splitlines()
+    lines = rig.again(rig.call, "ssh", "cat /proc/sys/kernel/random/boot_id "
+                      "/sys/module/kernel/parameters/crash_kexec_post_notifiers /proc/uptime",
+                      timeout=10).splitlines()
     if len(lines) != 3 or lines[1] not in ("N", "0"):
         raise ValueError("missing or enabled crash post notifiers")
     if not BOOT.fullmatch(lines[0]):
@@ -191,7 +191,7 @@ def random_panic(rig, w, prior, ident):
         except RuntimeError:
             # A direct jump has no panic for the driver, and of a line that is just being printed it can
             # have read a part only.
-            fresh = rig.call("console", "--from", str(offset), timeout=10)
+            fresh = rig.again(rig.call, "console", "--from", str(offset), timeout=10)
             if not re.search(PREFIX + r"sysrq: Trigger a crash", fresh, re.M):
                 raise
             line = planted_line(lives(fresh))
@@ -203,7 +203,7 @@ def random_panic(rig, w, prior, ident):
 
 
 def excerpt(rig, w, offset):
-    console = rig.call("console", "--from", str(offset), timeout=10)
+    console = rig.again(rig.call, "console", "--from", str(offset), timeout=10)
     lines = crash_lines(console)
     log = w.path / f"console-{rig.number}.log"
     fresh = log.with_suffix(".new")
@@ -234,9 +234,9 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
            seen_by=fields.get("seen_by", "driver"), hits=1,
            clock_source=fields.get("clock_source", "server driver"),
            line=line, console=f"console-{rig.number}.log", planted="sysrq"))
-    rig.call("wait", timeout=120)
+    rig.call("wait", timeout=rig.wait)
     excerpt(rig, w, offset)
-    second = rig.second()
+    second = rig.again(rig.second)
     if second:
         w.mark("second_linux", dict(**about, **second))
     after, up = started(rig)

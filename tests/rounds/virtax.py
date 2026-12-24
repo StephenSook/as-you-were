@@ -23,15 +23,23 @@ DRIVERS = {"qemu": SERVER, "metal": HERE.parent / "metal/server.sh"}
 if __package__:
     from .judge import KERNEL, SCHEMA, platform_faults, release, totals
     from .witness import BOOT, Witness, inspect, save, tell
-    from ..qemu.session import recovery, session, startup
+    from ..qemu.session import ROUND as VIRTUAL, recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
-    from session import recovery, session, startup
+    from session import ROUND as VIRTUAL, recovery, session, startup
     from judge import KERNEL, SCHEMA, platform_faults, release, totals
     from witness import BOOT, Witness, inspect, save, tell
 
 # To reach the guest's serial port at a busy server. The guest repeats its line for longer.
 ATTACH = 20  # seconds
+# For so long a server is asked again when it gives no answer. One that has just crashed is busy, and a lost answer
+# says nothing about its machine. An answer is taken as it is.
+ASK = 60  # seconds
+# How long a crashed server may take to come back. Its driver gives up by itself before this: 180 s for the login and
+# 120 s for virtax, and with a real one, which can need its watchdog and its firmware, 300 s more than the watchdog has.
+WAIT = {"qemu": 330, "metal": int(os.getenv("WATCHDOG", "600")) + 330}
+# A whole round, with the crash, one reply that takes the whole recovery time, and what is asked again.
+ROUND = {"qemu": VIRTUAL, "metal": WAIT["metal"] + VIRTUAL - WAIT["qemu"]}
 
 
 def our_build():
@@ -87,6 +95,7 @@ class NoImage(RuntimeError):
 
 
 class Rig:
+    patience = ASK
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
@@ -94,7 +103,7 @@ class Rig:
         """`kind`: a virtual server on this computer, or a real one that this computer listens to."""
         if type(number) is not int or number < 1:
             raise ValueError("server number")
-        self.number, self.kind = str(number), kind
+        self.number, self.kind, self.wait = str(number), kind, WAIT[kind]
         self.script = str(script or DRIVERS[kind])
         self.build = our_build()
         self.salt = secrets.token_hex(16)  # Never written down: see run.target.
@@ -116,6 +125,17 @@ class Rig:
             raise RuntimeError(f"{action} failed ({result.returncode})")
         return result.stdout.decode(errors="replace" if action == "console" else "strict")
 
+    def again(self, ask, *args, **kind):
+        """Ask until there is an answer, for ASK seconds."""
+        end = time.monotonic() + self.patience
+        while True:
+            try:
+                return ask(*args, **kind)
+            except (RuntimeError, OSError, subprocess.SubprocessError):
+                if self.deadline or time.monotonic() >= end:
+                    raise
+            time.sleep(0.5)
+
     def key_files(self, folder):
         """The private keys of this server that this computer holds."""
         if self.kind == "qemu":
@@ -135,8 +155,8 @@ class Rig:
     def scan(self, path, offset):
         path.mkdir(parents=True, exist_ok=True)
         try:
-            console = self.call("console", "--from", str(offset), timeout=10)
-            end = int(self.call("console", "--size", timeout=5))
+            console = self.again(self.call, "console", "--from", str(offset), timeout=10)
+            end = int(self.again(self.call, "console", "--size", timeout=5))
             if offset < 0 or end < offset or (end > offset and not console):
                 raise ValueError("console changed during scan")
             hits = platform_faults(console)

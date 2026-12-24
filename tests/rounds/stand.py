@@ -73,6 +73,8 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 
 class Stand(Rig):
+    patience = 2
+
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
                  lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, kind="qemu"):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
