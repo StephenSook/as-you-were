@@ -1560,6 +1560,37 @@ fn a_tap_with_a_door_is_taken_while_another_machine_has_no_tap() {
     });
 }
 
+/// A pinned link outlives the device it was at.
+#[test]
+#[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
+fn a_tap_that_is_gone_is_told_also_while_its_pin_is_left() {
+    isolated("retake-gone", |settings| {
+        let (gone, address) = (tap("vx-gone"), Ipv4Addr::new(10, 1, 2, 3));
+        let pin = settings.pins.join(TAPS).join("vx-gone");
+        let mut network = Network::open(settings.clone()).expect("the network opens");
+        network
+            .tap(&gone, crate::Scope::Cluster, address)
+            .expect("the tap");
+        drop(network);
+        let status = std::process::Command::new("ip")
+            .args(["link", "del", "vx-gone"])
+            .status()
+            .expect("ip runs");
+        assert!(status.success(), "the tap is taken away");
+        let mut network = Network::open(settings).expect("the network opens again");
+        assert!(pin.exists(), "its pin is left");
+        let left = network.take_the_taps(&[crate::FoundTap {
+            tap: gone,
+            scope: crate::Scope::Cluster,
+            address,
+        }]);
+        let [(_, why)] = &left[..] else {
+            panic!("{left:?}")
+        };
+        assert!(why.starts_with("it is gone"), "{why}");
+    });
+}
+
 #[test]
 #[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
 fn a_tap_whose_link_refuses_the_new_program_keeps_its_old_one_and_answers_on() {

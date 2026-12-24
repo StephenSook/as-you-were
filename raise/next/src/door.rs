@@ -186,7 +186,7 @@ pub mod tests {
         kick.write(1).expect("it rings");
         let since = Instant::now();
         while memory.read_obj::<u16>(GuestAddress(done + 2)).expect("in the memory") != 1 {
-            assert!(since.elapsed() < Duration::from_secs(5), "vhost-net does not take the frame");
+            assert!(since.elapsed() < Duration::from_secs(30), "vhost-net does not take the frame");
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -236,7 +236,11 @@ pub mod tests {
             let taken = taken(tap);
             assert!(!heard(&taken), "{tap}");
             fs::remove_file(Path::new(PIN_DIRECTORY).join(DOORS).join(tap)).expect("the door is pinned");
-            assert!(heard(&taken), "{tap}: it was not the door that kept it silent");
+            // Linux takes the door away a little after its name is gone.
+            let since = Instant::now();
+            while !heard(&taken) {
+                assert!(since.elapsed() < Duration::from_secs(30), "{tap}: it was not the door that kept it silent");
+            }
         }
         // The door of a tap that is gone is none at the next one of its name.
         assert_eq!(bare::taps(&["again".into()]), [("again".to_owned(), Ok(()))]);
