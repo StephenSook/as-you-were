@@ -189,6 +189,19 @@ pub(super) fn stopping(
     }
 }
 
+/// The machine set the queue's ring up again, or took it down, and the
+/// queue's thread has ended. What waited in the ring is gone with it. And
+/// the word of a machine that is kept is set to a ring that stands at its
+/// beginning: the old word could be one ahead of the new ring by chance (a
+/// ring that had sent exactly one frame), and a monitor that came after this
+/// one would then take the new ring's first frame for one that may have left.
+pub(super) fn ring_gone(lane: &Lane, sent: Option<&Sent>) {
+    lane.ring_gone();
+    if let Some(sent) = sent {
+        sent.set(lane.queue(), lane.next(), 0);
+    }
+}
+
 /// Where the queue goes on as its thread starts, for a machine that is kept
 /// (`crate::keep::sent`). After a pause it stands where it stopped. After a
 /// monitor that ended in the middle of a frame, the ring in the machine's

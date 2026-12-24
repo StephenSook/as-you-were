@@ -6,7 +6,7 @@ use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
 
-use super::{HEADER, Held, begin, copy, pass, starting, stopping};
+use super::{HEADER, Held, begin, copy, pass, ring_gone, starting, stopping};
 use crate::hold::{Gate, Lane, Way};
 use crate::keep::sent::{All, Sent};
 use crate::vm::virtio::ring::Stop;
@@ -937,4 +937,61 @@ fn an_opening_does_not_reach_the_frames_of_a_ring_that_the_machine_set_up_anew()
     gate.open(1, new, "eth0", 0, 2).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert_eq!(way.places(), [0, 1]);
+}
+
+#[test]
+fn a_new_ring_s_first_frame_is_not_taken_for_one_that_may_have_left() {
+    let stop = Stop::new().expect("a stop");
+    let (_directory, sent) = words();
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    {
+        // The old ring sent exactly one frame: its word says place 1, used index 1.
+        let memory = memory();
+        let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+        mock.add_desc_chains(&[frame(&memory, 0, &[1; 60])], 0)
+            .expect("a frame");
+        let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+        let way = Seen::default();
+        begin(&mut queue, &memory, &lane, Some(&sent));
+        pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
+        let now = instant(&gate, &mut queue, &memory, &lane);
+        gate.open(1, now, "eth0", 0, 1).expect("opened");
+        pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
+        assert_eq!(way.places(), [0]);
+        let stood = sent.stood(0).expect("a word");
+        assert_eq!((stood.place, stood.used), (1, 1));
+    }
+    // The machine sets the card up again. Its new ring stands at 0, one behind the old word.
+    ring_gone(&lane, Some(&sent));
+    let stood = sent.stood(0).expect("a word");
+    assert_eq!(
+        (stood.place, stood.used),
+        (1, 0),
+        "the word says at once that the ring stands at its beginning"
+    );
+
+    // The monitor ends here, before the new ring's thread has started. The monitor that comes after it
+    // finds a frame in the new ring.
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, &[2; 60])], 0)
+        .expect("the new ring's first frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let after = Gate::closed(1);
+    let lane = after.lane("eth0", 0).expect("a lane");
+    let way = Seen::default();
+    begin(&mut queue, &memory, &lane, Some(&sent));
+
+    assert_eq!(used(&mock), 0, "the frame is not marked used");
+    assert_eq!(
+        (lane.next(), lane.skipped()),
+        (1, 0),
+        "and not counted as sent"
+    );
+    pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
+    let now = instant(&after, &mut queue, &memory, &lane);
+    after.open(1, now, "eth0", 0, 2).expect("opened");
+    pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
+    assert_eq!(way.places(), [1], "it leaves, under the next place");
 }

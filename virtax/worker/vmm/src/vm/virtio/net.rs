@@ -402,7 +402,8 @@ impl Backend for Net {
                 if let Some((name, gate)) = &self.gate
                     && let Ok(lane) = gate.lane(name, u16::try_from(pair.first / 2).unwrap_or(0))
                 {
-                    ending.then(move || lane.ring_gone());
+                    let sent = self.sent.clone();
+                    ending.then(move || held::ring_gone(&lane, sent.as_ref()));
                 }
             }
         }
