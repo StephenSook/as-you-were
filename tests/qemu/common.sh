@@ -4,6 +4,9 @@
 shopt -s inherit_errexit
 
 die() { say "$*"; exit 1; }
+of_virtax() { # of_virtax version|sums: what virtax.txt says of the release that all of this goes by
+  sed -n "s/^$1 \([0-9a-f.]*\)\$/\1/p" "${here:?}/virtax.txt" | grep . || die "$here/virtax.txt has no $1"
+}
 may_kvm() {
   [ -e /dev/kvm ] || die 'there is no /dev/kvm: this computer has no KVM, or is a virtual one that was given none'
   [ -w /dev/kvm ] || die "/dev/kvm is not ours to open: sudo usermod -aG kvm $(id -un), then log in again"
