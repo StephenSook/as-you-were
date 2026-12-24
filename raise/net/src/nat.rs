@@ -70,7 +70,6 @@ pub struct Counted {
 
 const TCP: u8 = 6;
 const UDP: u8 = 17;
-const ICMP: u8 = 1;
 /// From linux/netfilter/nf_conntrack_common.h.
 const SEEN_REPLY: u32 = 1 << 1;
 const ASSURED: u32 = 1 << 2;
@@ -123,27 +122,9 @@ impl Connection {
         });
         out.nest(2, |out| {
             out.put(1, &[self.protocol]);
-            if self.protocol == ICMP {
-                // Not ports but the number of the caller, and the kind of the question or of its answer.
-                let [kind, code] = self.to.port;
-                let answer = to != self.to;
-                out.put(4, &self.from.port);
-                out.put(5, &[if answer { answer_to(kind) } else { kind }]);
-                out.put(6, &[code]);
-            } else {
-                out.put(2, &from.port);
-                out.put(3, &to.port);
-            }
+            out.put(2, &from.port);
+            out.put(3, &to.port);
         });
-    }
-}
-
-/// The ICMP message that answers one: echo, time stamp, information, address mask.
-fn answer_to(kind: u8) -> u8 {
-    match kind {
-        8 => 0,
-        13 | 15 | 17 => kind + 1,
-        other => other,
     }
 }
 
@@ -581,9 +562,9 @@ fn sort<'a>(
         let machine = one.from.address.into();
         if !machines(machine) {
             counted.not_a_machines += 1;
-        } else if ![TCP, UDP, ICMP].contains(&one.protocol) || one.to != one.answers_from {
-            // The second is a connection that was led to another place than the machine asked for. virtax does no such
-            // thing in the kernel's own table.
+        } else if ![TCP, UDP].contains(&one.protocol) || one.to != one.answers_from {
+            // A ping gets a new entry with the next one that the machine sends. The second is a connection that was led
+            // to another place than the machine asked for. virtax does no such thing in the kernel's own table.
             counted.other_kinds += 1;
         } else if one.status & DYING != 0 || one.left == 0 {
             counted.over += 1;
@@ -863,6 +844,18 @@ mod tests {
         }
         // Without a span of its own virtax takes any port.
         assert_eq!(sorted(&all[3..4], &Way { ports: None, ..way() }).1, [all[3]]);
+    }
+
+    #[test]
+    fn a_ping_and_what_is_led_elsewhere_stay_behind_and_are_not_damage() {
+        let elsewhere = End { address: [192, 0, 2, 13], ..one().to };
+        for one in [Connection { protocol: 1, ..one() }, Connection { answers_from: elsewhere, ..one() }] {
+            let mut left_out = LeftOut::default();
+            let all = [one];
+            let (counted, wanted) = sort(&all, |_| true, &way(), &mut left_out);
+            assert_eq!((counted, wanted.len()), (Counted { other_kinds: 1, ..Counted::default() }, 0));
+            assert!(left_out.lines(&[], Vec::new()).is_empty());
+        }
     }
 
     #[test]
