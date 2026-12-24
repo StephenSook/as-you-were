@@ -6,6 +6,7 @@ Everything that is said to be missing really is missing in them. The whole round
 import contextlib
 import fcntl
 import importlib
+import io
 import json
 import os
 import pathlib
@@ -55,20 +56,22 @@ class Doctor(unittest.TestCase):
 
     def test_asks_before_it_repairs(self):
         environment = self.path_without("jq")
-        pid, terminal = pty.fork()
-        if pid == 0:
-            os.execve(TRY, [TRY], environment)
-        said = b""
-        while b"[Y/n]" not in said:
-            said += os.read(terminal, 4096)
-        os.write(terminal, b"n\n")
-        try:
-            while more := os.read(terminal, 4096):
-                said += more
-        except OSError:
-            pass  # Linux says so when the other side of a terminal is gone
-        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 2)
-        self.assertNotIn(b"running that line", said)
+        for typed in (b"n\n", b"\x04"):  # the second is Ctrl+D
+            pid, terminal = pty.fork()
+            if pid == 0:
+                os.execve(TRY, [TRY], environment)
+            said = b""
+            while b"[Y/n]" not in said:
+                said += os.read(terminal, 4096)
+            os.write(terminal, typed)
+            try:
+                while more := os.read(terminal, 4096):
+                    said += more
+            except OSError:
+                pass  # Linux says so when the other side of a terminal is gone
+            self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 2)
+            self.assertNotIn(b"running that line", said)
+            self.assertNotIn(b"Error", said)
 
     def test_a_device_that_opens_but_is_no_kvm(self):
         report = doctor.Report()
@@ -227,11 +230,13 @@ class Doctor(unittest.TestCase):
     def test_the_memory_that_making_the_disk_needs(self):
         """The virtual computer that makes the disk has its own size, whatever size the server gets."""
         class Here:
+            number = "1"
+
             def __init__(self, *there):
                 self.there = lambda: (there, "")
 
         def needed(memory, *there):
-            report = try_py.look(memory, Here(*there))
+            report = try_py.look(memory, [Here(*there)])
             return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
         self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
         self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
@@ -752,12 +757,92 @@ print("ended with", code, stopped)
 
     def test_a_recording_has_all_that_was_said(self):
         cast = self.folder / "try.cast"
-        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 0.3; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
+        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 1; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
                              capture_output=True, text=True)
         self.assertEqual((run.returncode, run.stdout), (3, "one\ntwo\n"), run.stderr)
         head, first, second = map(json.loads, cast.read_text().splitlines())
         self.assertEqual((head["version"], first[1:], second[1:]), (2, ["o", "one\r\n"], ["o", "two\r\n"]))
-        self.assertGreater(second[0] - first[0], 0.2)
+        self.assertGreater(second[0] - first[0], 0.5)
+
+
+class Halves(unittest.TestCase):
+    """Which halves ./try makes, and what it says when it cannot make the one with our build."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        (self.folder / "manifest.json").touch()
+        self.asked = []
+        # What would be made is only written down here: whether it can be made is for ./try itself to show.
+        for thing, name, value in ((try_py, "prepare", lambda yes, memory, numbers: self.asked.append(numbers) or []),
+                                   (try_py, "rounds", lambda *_: 0), (try_py.os, "getuid", lambda: 0), (try_py, "BUILD", self.folder / "none")):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, value)
+
+    def start(self, *words, intel=False):
+        """Its exit code, which servers it wanted, and what it said."""
+        place, said = self.folder / "proc/cpuinfo", io.StringIO()
+        place.parent.mkdir(exist_ok=True)
+        place.write_text(f"processor\t: 0\nmodel name\t: a planted one\nflags\t\t: fpu {'vmx' if intel else 'svm'} constant_tsc nonstop_tsc xsave\n")
+        os.environ["SEEN"] = str(self.folder)  # processor.sh looks in there
+        self.asked.clear()
+        try:
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = try_py.main(list(words))
+        except SystemExit as end:
+            code = end.code
+        finally:
+            del os.environ["SEEN"]
+        return code, *self.asked, said.getvalue()
+
+    def test_both_when_there_is_a_build(self):
+        build = "--build", str(self.folder)
+        self.assertEqual(self.start(*build), (0, (1, 2), ""))
+        self.assertEqual(self.start("plain", *build), (0, (1,), ""))
+        self.assertEqual(self.start("ours", *build), (0, (2,), ""))
+
+    def test_none_is_published_yet(self):
+        code, numbers, said = self.start()
+        self.assertEqual((code, numbers), (0, (1,)))
+        self.assertIn("is not published yet", said)
+        code, said = self.start("ours")
+        self.assertEqual(code, 2)
+        self.assertIn("our build is not published yet", said)
+
+    def test_a_processor_on_which_our_build_keeps_no_machine(self):
+        build = "--build", str(self.folder)
+        code, numbers, said = self.start(*build, intel=True)
+        self.assertEqual((code, numbers, said.count("only machines on AMD processors are kept")), (0, (1,), 2), said)
+        self.assertEqual(self.start("plain", *build, intel=True), (0, (1,), ""))
+        code, said = self.start("ours", *build, intel=True)
+        self.assertEqual(code, 2)
+        self.assertRegex(said, r"^\./try ours does not run here: only machines on AMD processors are kept.*a planted one\. \./try plain does")
+
+    def test_the_processor_of_this_computer(self):
+        """./try says of it what the installer would say on a server that has it."""
+        run = subprocess.run(["bash", str(HERE.parent.parent / "raise/install/processor.sh"), "check"], capture_output=True, text=True)
+        self.assertIn(run.returncode, (0, 1), run.stderr)
+        self.assertEqual(bool(doctor.not_kept()), run.returncode == 1, run.stdout)
+
+    def test_a_folder_without_a_build(self):
+        self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)
+
+    def test_the_lines_that_begin_a_step_are_those_that_are_said(self):
+        """Each step of the second half begins with a line of the script that does it. A line that nothing says any more would
+        leave the step before it on the screen until the end."""
+        said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
+                "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
+                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../../raise/net/image.sh", "/root/net: 1 bytes, modules"),
+                "machine": ("../rounds/next.sh", "03:00:00 ready"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
+                "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
+                "end": ("../rounds/plain.sh", "round: the old connection")}
+        steps = {step[0]: step[2] for step in try_py.OURS if step[0] not in ("look", "ubuntu", "packages", "disk", "virtax")}
+        self.assertEqual(steps.keys(), said.keys())
+        for key, (file, line) in said.items():
+            self.assertRegex(line, f"^(?:{steps[key]})")
+            word = re.sub(r"^(image: |server 2: |round: |03:00:00 |/root/net: 1 )", "", line)
+            text = (HERE / file).read_text(encoding="utf-8").replace("$name", "as-you-were-0-x86_64.tar.xz")
+            self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 
 
 class Cards(unittest.TestCase):
@@ -924,6 +1009,26 @@ class Forget(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual(list(self.state.glob("aywt*-1")), [])
 
+    def test_what_was_installed_is_named_with_the_way_back(self):
+        """Only what ./try can have done itself, whatever the note says, and only what is still there."""
+        self.assertNotIn("To take that back", self.forget().stdout)
+        add = "import importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); r = t.doctor.Report(); r.packages = sys.argv[2:]; t.repaired(r)"
+        for packages in (["jq"], ["git"]):  # two starts, and the second one knows of the first
+            subprocess.run([sys.executable, "-I", "-B", "-c", add, HERE, *packages], env={**os.environ, "AYW_STATE": str(self.state)}, check=True)
+        # A third one cannot write it down: not a byte may be written to a file. What the others wrote is still there.
+        full = f"import resource; resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0)); {add}"
+        run = subprocess.run([sys.executable, "-I", "-B", "-c", full, HERE, "curl"], env={**os.environ, "AYW_STATE": str(self.state)},
+                             capture_output=True, text=True)
+        self.assertIn("File too large", run.stderr)
+        run = self.forget()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("apt-get remove --auto-remove git jq\n", run.stdout)
+        self.assertNotIn("gpasswd", run.stdout)
+        (self.state / "repaired.json").write_text(json.dumps([["jq", "linux-base", "x; true"], "somebody-else"]))
+        run = self.forget()
+        self.assertIn("apt-get remove --auto-remove jq\n", run.stdout)
+        self.assertNotIn("somebody-else", run.stdout)
+
     def test_one_made_by_hand_stays_also_when_it_is_named(self):
         (self.folders[0] / "made-by-try").unlink()
         run = self.forget(AYW_NET="251")
@@ -953,7 +1058,7 @@ class Forget(unittest.TestCase):
         program = ("import datetime, importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); s = t.Server(253); s.take()\n"
                    "class Now(datetime.datetime):\n  now = classmethod(lambda c, z: c(2026, 1, 2))\n"
                    "t.datetime = type('d', (), dict(datetime=Now, timezone=datetime.timezone))\n"
-                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.control(512, s))")
+                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.half(512, s)[0])")
         run = subprocess.run([sys.executable, "-I", "-B", "-c", program, HERE], env={**os.environ, "AYW_STATE": str(self.state)},
                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
