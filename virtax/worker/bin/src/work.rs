@@ -1196,6 +1196,9 @@ struct Shared<C, P> {
     /// Those of which it was learned since the worker last looked at them
     /// that they are not to be started again by themselves, each with why.
     over: Mutex<BTreeMap<MachineId, String>>,
+    /// Whether held.json says of a machine that it is at its start and this
+    /// worker could not write yet that it is not any more.
+    start_unsaid: AtomicBool,
     /// Where each vmm keeps its machine, on such a host.
     keeps: Option<protection::Keeps>,
     /// Told after each pass.
@@ -2900,6 +2903,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 raised: records,
                 ended: Mutex::default(),
                 over: Mutex::new(over),
+                start_unsaid: AtomicBool::new(false),
                 keeps: None,
                 passed: tokio::sync::Notify::new(),
                 left_over_file: Arc::new(durable::Kept::new(
@@ -9386,8 +9390,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let mut begin_started_at = None;
         let started = async {
             let strictly = self.keep_strictly(id, wanted, socket.socket()).await?;
-            self.shared
-                .strict_start(id, strictly.is_some() && !carried_on);
+            match strictly.is_some() && !carried_on {
+                true => self.shared.strict_start_begins(id)?,
+                false => self.shared.strict_start_ends(id),
+            }
             let took = orders.take(request.clone()).await;
             let took = match (took, point.filter(|_| carried_on)) {
                 (Err(status), Some(point)) => {
@@ -9479,7 +9485,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 socket.end().await?;
                 if self.shared.over_for_good(id).is_none() {
                     // It never ran, and nothing is left that could.
-                    self.shared.strict_start(id, false);
+                    self.shared.strict_start_ends(id);
                 }
                 Err(error)
             }

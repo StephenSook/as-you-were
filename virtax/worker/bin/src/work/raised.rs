@@ -471,7 +471,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 match one {
                     // Ended for what it lacks it would lose what it came back
                     // with.
-                    Ok(()) => self.shared.strict_start(id, false),
+                    Ok(()) => self.shared.strict_start_ends(id),
                     Err(_) => self.ask_whether_over(id).await,
                 }
                 match one {
