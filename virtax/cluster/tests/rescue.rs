@@ -647,3 +647,55 @@ fn rescue_rules_raise_during_a_rescue() {
         assert!(s.encode() == replay.encode());
     }
 }
+
+#[test]
+fn restarted_destination_can_be_replaced_at_either_boundary() {
+    for carried in [false, true] {
+        let mut s = running(true);
+        done(&mut s, Change::ReserveRescue(claim("peer")));
+        if carried {
+            done(&mut s, Change::TakeOverMachine(take()));
+        }
+        announce(&mut s, "peer", 23);
+        let mut s = State::decode(&s.encode()).unwrap();
+        refused(&mut s, finish());
+        if !carried {
+            refused(&mut s, Change::TakeOverMachine(take()));
+        }
+        let mut next = claim("peer");
+        next.expected_epoch = 2;
+        next.operation = "restart".into();
+        next.boot = 23;
+        if carried {
+            next.from = "peer".into();
+            next.previous_boot = 22;
+        }
+        done(&mut s, Change::ReserveRescue(next));
+        let check = |s: &mut State| {
+            *s = State::decode(&s.encode()).unwrap();
+            refused(s, Change::TakeOverMachine(take()));
+            refused(s, finish());
+        };
+        check(&mut s);
+        let mut t = take();
+        t.operation = "restart".into();
+        t.epoch = 3;
+        t.fenced = 3;
+        t.boot = 23;
+        done(&mut s, Change::TakeOverMachine(t));
+        check(&mut s);
+        done(
+            &mut s,
+            Change::FinishRescue(p::FinishRescue {
+                machine: "vm".into(),
+                operation: "restart".into(),
+                epoch: 3,
+                boot: 23,
+                opened: 3,
+            }),
+        );
+        check(&mut s);
+        let r = placed(&s).recovery.as_ref().unwrap();
+        assert_eq!((r.epoch, r.boot, r.restore_required), (3, 23, false));
+    }
+}
