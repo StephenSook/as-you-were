@@ -150,7 +150,7 @@ In work. What this does not do, and what it costs.
 - A machine that moves to another server no longer says there that it was once started again from its disks.
 - A crash counts only if a request of the caller was sent after the order to crash and before the crash was seen. Else it met a silent connection and the round is INCOMPLETE.
 - packets.pcap is there only if the caller may read packets (CAP_NET_RAW). Without it a round counts all the same, by what TCP counted on each connection. The file holds only the heads, with other addresses: it shows that a connection went on, and what was said on it is in the other files.
-- No round with psql, redis-cli and curl is counted yet, and the older ones are under results/superseded. What has to be shown in one stands in tests/rounds/stock.json.
+- The rounds with psql, redis-cli and curl are counted now (results/stock): the open sessions went on after a crash of our build and were lost with virtax v0.1.19 alone. The README table has what they showed and tests/facts.py holds it against the raw files. The older ones are under results/superseded. What has to be shown in one stands in tests/rounds/stock.json.
 
 Network after a crash:
 

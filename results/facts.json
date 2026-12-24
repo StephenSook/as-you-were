@@ -4610,6 +4610,56 @@
     "value": 22.3,
     "worst": 22.3
   },
+  "stock-wait-curl": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/stock_judge.py results/stock",
+    "source_line": "results/stock/again.txt:22",
+    "source_sha256": "630ed5a5e4c91629f2682e58044ca0630eb6405cb6585204151b0fa5f0d18367",
+    "unit": "ms that curl waited at most for an answer in these crashes",
+    "value": 3411,
+    "worst": null
+  },
+  "stock-wait-psql": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/stock_judge.py results/stock",
+    "source_line": "results/stock/again.txt:20",
+    "source_sha256": "630ed5a5e4c91629f2682e58044ca0630eb6405cb6585204151b0fa5f0d18367",
+    "unit": "ms that psql waited at most for an answer in these crashes",
+    "value": 2941,
+    "worst": null
+  },
+  "stock-wait-redis_cli": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/stock_judge.py results/stock",
+    "source_line": "results/stock/again.txt:21",
+    "source_sha256": "630ed5a5e4c91629f2682e58044ca0630eb6405cb6585204151b0fa5f0d18367",
+    "unit": "ms that redis-cli waited at most for an answer in these crashes",
+    "value": 3341,
+    "worst": null
+  },
+  "stock-went-on-ours": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/stock_judge.py results/stock",
+    "source_line": "results/stock/again.txt:18",
+    "source_sha256": "630ed5a5e4c91629f2682e58044ca0630eb6405cb6585204151b0fa5f0d18367",
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+ayw.35828c8be2ca)",
+    "value": 3,
+    "worst": null
+  },
+  "stock-went-on-plain": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 3,
+    "run": "python3 tests/rounds/stock_judge.py results/stock",
+    "source_line": "results/stock/again.txt:19",
+    "source_sha256": "630ed5a5e4c91629f2682e58044ca0630eb6405cb6585204151b0fa5f0d18367",
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)",
+    "value": 0,
+    "worst": null
+  },
   "stopped-card-takes-data-for": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
