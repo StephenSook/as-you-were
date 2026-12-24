@@ -280,8 +280,9 @@ round() { # round <kind> <number>
     > /dev/null 2>&1 < /dev/null &
   order=$!
   back "$boot"
-  # ignored: each may have ended with the server.
+  # ignored: it may have ended with the server.
   kill "$order" 2> /dev/null || true
+  # ignored: and so may this one.
   kill "$flood" 2> /dev/null || true
   case $kind in
     *system) stays "$to" 600 ;;

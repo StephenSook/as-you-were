@@ -628,6 +628,23 @@ check 'that this start came up can be written down all the same' '0 ok' \
 left > /dev/null
 on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
 check 'and a second Linux is loaded, whose kernel comes from there' '0 1' "$(armed)"
+# And so it was after 3 of some 60 starts behind a crash: udev does not know the name of that drive any more, while the drive
+# has it. Planted by another name that udev sees, and the right one that it does not see.
+away() {
+  # shellcheck disable=SC2016 # it runs over there
+  on 'drive=$(findmnt -n -o SOURCE /boot); label=$(e2label "$drive"); umount -R /boot
+    deaf() { systemctl stop systemd-udevd.service systemd-udevd-control.socket systemd-udevd-kernel.socket 2> /dev/null; }
+    deaf; e2label "$drive" AWAY; systemctl start systemd-udevd.service; udevadm trigger --action=change "$drive"; udevadm settle
+    deaf; e2label "$drive" "$label"; systemctl start systemd-udevd.service; udevadm settle
+    ls "/dev/disk/by-label/$label" 2> /dev/null | wc -l; ls /boot | wc -l' | xargs
+}
+check 'planted: udev has no name for the drive of /boot' '0 0' "$(away)"
+check 'that this start came up can be written down then too' '0 ok' \
+  "$(on 'bash /usr/lib/raise/came-up.sh done' > /dev/null; echo $?) $(tried)"
+away > /dev/null
+on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
+check 'and a second Linux is loaded from it' '0 1' "$(armed)"
+check 'when /boot has its drive nothing is said or done' '0 0' "$(on 'bash /usr/lib/raise/boot.sh > said; echo $?; wc -l < said' | xargs)"
 on 'systemctl start raise-watch.timer'
 
 echo '== nobody reads, and an answer that is not whole'

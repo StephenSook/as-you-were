@@ -12,9 +12,9 @@ case ${1:-} in
   look | done)
     # The installer has the same lock while it changes the words. One start must not speak for the words of the next.
     install -d -m 0700 /run/raise
-    # What GRUB reads is there. A start was seen that left it without its drive (arm.sh).
-    # ignored: a server without such a drive has no such unit.
-    timeout -k 2 60 systemctl start boot.mount 2> /dev/null || true
+    # What GRUB reads lies in /boot.
+    # ignored: it says so itself when that has no drive, and then the next start is with the old words.
+    bash "$lib/boot.sh" || true
     exec 7> /run/raise/install.lock
     flock -w 300 7 || { echo 'the installer has been at work for five minutes, so nothing is said about this start'; exit 1; }
     ;;
