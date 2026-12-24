@@ -1382,6 +1382,8 @@ struct Slot {
     /// as busy, and what was wanted of it meanwhile would wait for the tick.
     done: Arc<AtomicBool>,
     quiet: Option<u64>,
+    /// The socket of the vmm that the task in `busy` was given.
+    given: Option<PathBuf>,
     trying: Option<Box<Asked>>,
     failing: Option<Failing>,
     stopping: CancellationToken,
@@ -3923,6 +3925,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     tracing::error!(%id, "the work for the machine ended without handing its vmm back: {error}");
                     slot.running = found_again(&self.shared, id).await;
                     slot.quiet = None;
+                    // A vmm that the work had may still have the machine.
+                    if self.shared.raised.is_some() && slot.running.is_none() {
+                        let sockets = &self.shared.parts.sockets;
+                        let sockets = sockets.read().expect("the sockets are not poisoned");
+                        let had = slot.given.take().into_iter();
+                        let had = had.chain(sockets.get(id).cloned());
+                        self.unanswered
+                            .extend(had.filter(|socket| crate::vmm::listened(socket)));
+                    }
                 }
             }
             slot.seen = slot.running.as_ref().map(|running| Seen {
@@ -4129,6 +4140,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         slot.stopping = CancellationToken::new();
         let done = Arc::new(AtomicBool::new(false));
         slot.done = Arc::clone(&done);
+        let running = slot.running.as_ref();
+        slot.given = running.map(|running| running.socket.clone());
         let mut hand = Hand {
             shared: Arc::clone(&self.shared),
             running: slot.running.take(),
@@ -4415,7 +4428,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.slots
             .retain(|id, slot| slot.busy.is_some() || slot.running.is_some() || here.contains(id));
         self.drop_idle_volumes(&state);
-        self.drop_removed_not_served(&state);
+        self.drop_removed_not_served();
         self.freeze_what_the_state_froze(&state);
         self.make_disks(&state);
         self.route();
@@ -4605,6 +4618,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     fn drop_idle_volumes(&self, state: &State) {
+        // A vmm that has not said which machine it has may have any of them.
+        if self.shared.raised.is_some() && !self.unanswered.is_empty() {
+            return;
+        }
         let in_use = self.in_use(state);
         let used: BTreeSet<&VolumeName> = in_use.iter().collect();
         let idle = self
@@ -4628,13 +4645,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// record of this worker's view, and a view only moves on, so a volume
     /// gone from it is removed, once the worker follows the cluster; one being
     /// made is not gone.
-    fn drop_removed_not_served(&self, state: &State) {
+    fn drop_removed_not_served(&self) {
         // A worker that does not follow the cluster yet, one started again,
         // may have a view that lacks a volume agreed before its start: gone
         // from it is no sign of a removal until it follows.
         if !self.shared.parts.cluster.follows_now() {
             return;
         }
+        // Read only now: the state of this pass may be from before that.
+        let state = self.shared.parts.cluster.state();
         let heard = &self.shared.parts.link.heard;
         let gone: Vec<VolumeName> = heard.read(|heard| {
             heard

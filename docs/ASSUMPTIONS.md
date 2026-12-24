@@ -74,6 +74,7 @@ Test servers and virtax itself:
 - The server's own drives are mounted by what goes on with the machines and by nothing else: `/next` of the image mounts them at `/real`, before it starts the storage server, whose own store lies there, and `/mount` does only that when no machine goes on. The first program looks whether a system is there. When it is not, it says so on the console and starts the server again. Shown false by: `tests/rounds/still.sh`, kinds `system` and `monitors`, where the own system starts from there, and `whole`, where it is left out.
 - `/proc/sys/kernel/bootloader_type` divided by 16 is 13 in a Linux that another Linux started, and never after a start by the firmware: the kernel's own loader writes it (arch/x86/kernel/kexec-bzimage64.c). With another number a machine whose old copy may still run could be freed by a stop. Shown false by: `cat` of that file in the second Linux.
 - `/proc/net/unix` lists a socket that a program listens on also when its file is gone, for as long as the program runs in the worker's network namespace. Shown false by: `a_socket_is_found_that_lost_its_file` in `virtax/worker/bin/src/work/raised.rs`.
+- The monitor at the `socket` of a machine's file has that machine or none. The worker ends it by its process, without its answer, once the cluster has the machine on another server or not at all. `raise-next` names the socket after the machine (`socket` in `raise/next/src/programs.rs`). Shown false by: nothing here; a file that names another machine's monitor would end that one.
 
 Network after a crash:
 

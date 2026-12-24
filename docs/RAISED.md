@@ -43,6 +43,8 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
+| a monitor at `socket` that does not say which machine it has | asks it again at each look. Until then nothing is done for the machine and nothing of it is let go, and its `waiting` text names the monitor |
+| the same, and the cluster has the machine on another server by now, or not at all | ends that monitor by its process, without an answer. The file goes once the process is gone |
 | the file was written anew while the worker looked at the machine | leaves the file and looks again |
 | no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
