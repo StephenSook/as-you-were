@@ -4690,6 +4690,96 @@
     "value": 0,
     "worst": null
   },
+  "ways-to-die-ours-35828c8be-hang-alarm-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 1,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:25",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "seconds",
+    "value": 29.6,
+    "worst": 29.6
+  },
+  "ways-to-die-ours-35828c8be-hang-as-promised": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 1,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:17",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-ours-35828c8be-hang-beside-silent-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 4,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:22",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-ours-35828c8be-hang-beside-went-on": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 4,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:20",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-35828c8be-hang-login-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 1,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:23",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "seconds",
+    "value": 34.9,
+    "worst": 34.9
+  },
+  "ways-to-die-ours-35828c8be-hang-marker-kept": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 4,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:19",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-35828c8be-hang-silent-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 4,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:21",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "seconds",
+    "value": 31.9,
+    "worst": 31.9
+  },
+  "ways-to-die-ours-35828c8be-hang-went-on": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 4,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:18",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "machines",
+    "value": 4,
+    "worst": 4
+  },
+  "ways-to-die-ours-35828c8be-hang-worker-s": {
+    "commit": "35828c8be2ca0dca2aee1b3dc7f6003c5fa35fec",
+    "n": 1,
+    "run": "ways-to-die-ours-35828c8be-hang",
+    "source_line": "results/ways-to-die/ours-35828c8be/summary.txt:24",
+    "source_sha256": "a7e5b7e64ee7ba8e725d821474c4a8947289a41023ba8d742cca9221f8d79db2",
+    "unit": "seconds",
+    "value": 35.2,
+    "worst": 35.2
+  },
   "ways-to-die-ours-hang-alarm-s": {
     "commit": "db6575fe6",
     "n": 2,
