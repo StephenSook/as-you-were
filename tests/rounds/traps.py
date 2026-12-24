@@ -4,8 +4,12 @@
   traps.py count <turns> [<planted>]   in the machine, as root. Each processor writes a watched word again and again, and
                                        after each turn compares how often it wrote with how often it trapped. <turns> of
                                        each kind for each processor. In turn number <planted> one write is left out.
-  traps.py sum <ours> <other>...       whether the first raw file has losses more often than the others together. Ends
-                                       with 1 if it has, and with 2 when a file is not whole.
+  traps.py sum <ours>... -- <other>... whether the runs before the dashes lose more often than those behind them, by one
+                                       raw file for each run. Ends with 1 if they do, and with 2 when a file is not whole
+                                       or there are fewer than five on a side.
+
+Losses come in clusters, and the same build can lose five times as much in one run as in the next. So a run counts as one
+number here, and its turns say nothing by themselves.
 
 A busy turn has 91 writes and no rest, a quiet one 22 and then a rest of 10 ms, as in cpu/guest.c.
 """
@@ -17,11 +21,12 @@ import signal
 import struct
 import sys
 import time
-from math import comb
+from itertools import combinations
 
 KINDS = {"busy": (91, 0), "quiet": (22, 0.01)}
-# So rarely may a difference come by chance alone before it is called one.
+# So rarely may a difference come by chance alone before it is called one. Four runs on each side cannot show that.
 CHANCE = 0.01
+LEAST = 5
 
 
 def watch(address):
@@ -111,34 +116,38 @@ def read(text):
     return found
 
 
-def chance(some, turns, others, their_turns):
-    """How often the first would have at least `some`, if these losses had fallen on all turns alike (Fisher's test)."""
-    both = some + others
-    ways = sum(comb(turns, at) * comb(their_turns, both - at) for at in range(some, min(turns, both) + 1))
-    return ways / comb(turns + their_turns, both)
+def chance(ours, others):
+    """In what part of all ways to deal these numbers out to the two sides the first would have as much or more."""
+    every = ours + others
+    ways = [sum(dealt) >= sum(ours) - 1e-9 for dealt in combinations(every, len(ours))]
+    return sum(ways) / len(ways)
 
 
-def total(files):
-    found = []
-    for file in files:
-        try:
-            with open(file) as text:
-                found.append(read(text.read()))
-        except (OSError, ValueError, KeyError) as error:
-            print(f"INCOMPLETE {file}: {error}")
+def total(ours, others):
+    sides = []
+    for files in (ours, others):
+        if len(files) < LEAST:
+            print(f"INCOMPLETE {len(files)} runs on a side, and {LEAST} are the least")
             return 2
-        print(f"{file}: {json.dumps(found[-1])}")
-    ours, *others = found
+        sides.append([])
+        for file in files:
+            try:
+                with open(file) as text:
+                    sides[-1].append(read(text.read()))
+            except (OSError, ValueError, KeyError) as error:
+                print(f"INCOMPLETE {file}: {error}")
+                return 2
     more = 0
     for kind in KINDS:
-        turns = sum(other[kind]["turns"] for other in others)
         for what, name in (("with_loss", "with a loss"), ("bursts", "that lost more than a tenth")):
-            theirs = sum(other[kind][what] for other in others)
-            by_chance = chance(ours[kind][what], ours[kind]["turns"], theirs, turns)
+            # Of 1,000 turns, as the runs need not be of one length.
+            own, other = ([1000 * run[kind][what] / run[kind]["turns"] for run in side] for side in sides)
+            by_chance = chance(own, other)
             often = by_chance <= CHANCE
             more |= often
-            print(f"{kind} turns {name}: {'MORE OFTEN' if often else 'not more often'}, {ours[kind][what]} of "
-                  f"{ours[kind]['turns']} against {theirs} of {turns}, by chance in {100 * by_chance:.1f} of 100")
+            print(f"{kind} turns {name}: {'MORE OFTEN' if often else 'not more often'}, of 1,000 "
+                  f"{', '.join(f'{one:.1f}' for one in own)} against {', '.join(f'{one:.1f}' for one in other)}, "
+                  f"by chance in {100 * by_chance:.1f} of 100")
     return int(more)
 
 
@@ -148,7 +157,7 @@ if __name__ == "__main__":
             sys.exit(count(int(turns)))
         case ["count", turns, planted]:
             sys.exit(count(int(turns), int(planted)))
-        case ["sum", ours, *others] if others:
-            sys.exit(total([ours, *others]))
+        case ["sum", *files] if files.count("--") == 1:
+            sys.exit(total(files[:files.index("--")], files[files.index("--") + 1:]))
         case _:
             sys.exit(__doc__)

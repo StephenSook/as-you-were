@@ -47,27 +47,38 @@ def test_what_is_not_whole_is_refused(text, why):
 
 
 def test_the_chance_of_a_difference():
-    # Four of four against none of four: 1 of the 70 ways to draw them.
-    assert traps.chance(4, 4, 0, 4) == pytest.approx(1 / 70)
-    assert traps.chance(0, 4, 4, 4) == pytest.approx(1)
+    # The largest two of four are dealt to the first side in 1 of 6 ways.
+    assert traps.chance([3, 4], [1, 2]) == pytest.approx(1 / 6)
+    assert traps.chance([1, 2], [3, 4]) == 1
+    assert traps.chance([0, 0], [0, 0]) == 1
 
 
-@pytest.mark.parametrize("ours, code, says", [
-    ([], 0, "not more often"),
-    ([(0, "busy", turn, 1, 91) for turn in range(9)], 1, "busy turns with a loss: MORE OFTEN"),
-    ([(0, "quiet", turn, 9, 22) for turn in range(9)], 1, "quiet turns that lost more than a tenth: MORE OFTEN"),
+def losing(turns):
+    return raw([(0, "busy", turn, 1, 91) for turn in range(turns)])
+
+
+def summed(folder, ours, others):
+    names = [[], []]
+    for side, texts in enumerate((ours, others)):
+        for number, text in enumerate(texts):
+            file = folder / f"{side}-{number}.txt"
+            file.write_text(text)
+            names[side].append(file)
+    return subprocess.run([sys.executable, "-I", HERE / "traps.py", "sum", *names[0], "--", *names[1]], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("ours, others, code, says", [
+    ([0] * 5, [0] * 5, 0, "busy turns with a loss: not more often"),
+    ([6, 7, 8, 9, 10], [1, 2, 3, 4, 5], 1, "busy turns with a loss: MORE OFTEN"),
+    # One bad run says nothing: the same build has such ones beside good ones.
+    ([36, 1, 2, 1, 2], [1, 2, 1, 2, 1], 0, "busy turns with a loss: not more often"),
 ])
-def test_the_first_is_held_against_the_others(tmp_path, ours, code, says):
-    files = [tmp_path / name for name in ("ours.txt", "plain-1.txt", "plain-2.txt")]
-    for file, text in zip(files, (raw(ours), raw(), raw())):
-        file.write_text(text)
-    done = subprocess.run([sys.executable, "-I", HERE / "traps.py", "sum", *files], capture_output=True, text=True)
+def test_runs_are_held_against_runs(tmp_path, ours, others, code, says):
+    done = summed(tmp_path, map(losing, ours), map(losing, others))
     assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
 
 
-def test_a_file_that_is_not_whole_gives_no_answer(tmp_path):
-    (tmp_path / "a.txt").write_text(raw())
-    (tmp_path / "b.txt").write_text(raw(ended=False))
-    done = subprocess.run([sys.executable, "-I", HERE / "traps.py", "sum", tmp_path / "a.txt", tmp_path / "b.txt"],
-                          capture_output=True, text=True)
-    assert done.returncode == 2 and "INCOMPLETE" in done.stdout, done.stdout + done.stderr
+@pytest.mark.parametrize("ours, says", [([losing(0)] * 4, "4 runs on a side"), ([losing(0)] * 4 + [raw(ended=False)], "processor 1")])
+def test_what_is_too_little_gives_no_answer(tmp_path, ours, says):
+    done = summed(tmp_path, ours, [losing(0)] * 5)
+    assert done.returncode == 2 and "INCOMPLETE" in done.stdout and says in done.stdout, done.stdout + done.stderr

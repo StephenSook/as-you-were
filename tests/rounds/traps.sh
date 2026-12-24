@@ -6,7 +6,8 @@
 #   traps.sh <disk> <folder> [<turns>]   the raw output into the new folder. 650 turns of each kind on each processor are
 #                                        1,300 of each kind together (650).
 #
-# Whether it is more often than elsewhere: `traps.py sum <folder>/traps.txt <other folder>/traps.txt...`.
+# Whether it is more often than elsewhere takes at least five runs of each: `traps.py sum <ours>... -- <others>...`, each time
+# with the traps.txt of the folder. Play them in turn, or what the computer does at the time is taken for a difference.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
