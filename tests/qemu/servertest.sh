@@ -13,11 +13,11 @@ cd "$dir"
 export AYW_STATE=state
 server() { bash "$here/server.sh" "$@"; }
 leave() { # with a fault, what the server said last is kept
-  if [ "$bad" = 0 ]; then
-    server forget "$n" 2> /dev/null || true
+  # Stopped from outside, one of its commands may still run and have the server. The folder is the way to it, so it stays then.
+  if [ "$bad" = 0 ] && server forget "$n"; then
     rm -r -- "$dir"
   else
-    server down "$n" --hard
+    server down "$n" --hard || echo "server $n still runs: AYW_STATE=$dir/state bash $here/server.sh forget $n"
     echo "to look at: $dir"
   fi
 }

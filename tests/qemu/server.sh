@@ -364,7 +364,8 @@ pair() { # pair <file> <name>: a key with its public half. Both are whole when t
 stop() { # stop [--hard]
   if running; then
     if [ "${1:-}" = --hard ] || ! qmp system_powerdown || ! stopped 40; then
-      qmp quit || { running && kill "$alive"; } || true
+      # Its door for that is gone when somebody deleted the folder below it.
+      { [ -S "$dir/qmp" ] && qmp quit; } || { running && kill "$alive"; } || true
       stopped 10 || die 'it does not stop'
     fi
   fi
