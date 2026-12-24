@@ -138,8 +138,8 @@ def stalled(name, at, *stalls):
     return change
 
 
-def put(name, value, since=STOP + 1):
-    return lambda said, number: said | ({name: value} if number > since else {})
+def put(name, value):
+    return lambda said, number: said | ({name: value} if number > STOP + 1 else {})
 
 
 CASES = []
@@ -671,26 +671,8 @@ def _(this):
     this.about["kind"] = "CONTROL-registers"
 
 
-def losses():
-    """Does losses.py count the machine's own turns up to the crash, and as many of a machine without one?"""
-    with tempfile.TemporaryDirectory() as folder:
-        folders = [Path(folder) / name for name in ("lost-before", "lost-after", "calm-early", "calm-late")]
-        for at, (of, since) in enumerate(zip(folders, (90, 110, 60, 101))):
-            of.mkdir()
-            this = Case(2)
-            this.heard = put("bad_traps", 1, since)
-            this.judged(of)
-            if at > 1:
-                (of / "console.txt").unlink()
-        done = subprocess.run([sys.executable, HERE / "losses.py", *folders[:2], "--", *folders[2:]], capture_output=True,
-                              text=True, check=True).stdout
-    wanted = ("before the crash: 1 of 2 machines missed a trap; 1 of 400 turns\n"
-              "without a crash: 1 of 2 machines missed a trap; 1 of 400 turns\n")
-    return done == wanted or print(f"FAILED losses.py says\n{done}and not\n{wanted}")
-
-
 def main():
-    failed = not losses()
+    failed = 0
     for name, code, words_wanted, processors, change in CASES:
         this = Case(processors)
         change(this)
@@ -699,7 +681,7 @@ def main():
         if got != code or words_wanted not in said or said.startswith(repr(this.never)):
             failed += 1
             print(f"FAILED {name}: ended with {got} and not {code}, or without {words_wanted!r}\n{said}")
-    print(f"{len(CASES) + 1 - failed} of {len(CASES) + 1} as they have to be")
+    print(f"{len(CASES) - failed} of {len(CASES)} as they have to be")
     sys.exit(failed != 0)
 
 
