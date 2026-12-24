@@ -5,15 +5,16 @@ import shutil
 
 import pytest
 
+import cluster_judge
 import cluster_sum
 from conftest import change
-from test_cluster_judge import kept, lost  # noqa: F401: two played runs, made once
+from test_cluster_judge import kept, lost, one_of_three  # noqa: F401: three played runs, made once
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-RECORDED = sorted(p.parent for p in RESULTS.glob("cluster-*/summary.txt"))
+RECORDED = sorted(p.parent for name in ("cluster-*", "one-of-three/*") for p in RESULTS.glob(f"{name}/summary.txt"))
 
 
-@pytest.mark.parametrize("folder", RECORDED, ids=lambda p: p.name)
+@pytest.mark.parametrize("folder", RECORDED, ids=cluster_sum.name_of)
 def test_the_recorded_runs_say_what_their_summary_says(folder):
     assert cluster_sum.main(["--check", str(folder)]) == 0
 
@@ -87,14 +88,39 @@ def test_machines_that_went_on_have_a_silence(kept, tmp_path):  # noqa: F811
     assert confirmed > on_disk == before > 0
 
 
+def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, tmp_path):  # noqa: F811
+    """Four went on through the crash of their own server. The other four were only asked, and are in no sum with them."""
+    folder = tmp_path / "results/one-of-three/played"
+    shutil.copytree(one_of_three, folder / "1")
+    (folder / "1/times.json").write_text(json.dumps(dict(asked_ns=0, leader_ns=10**9, health=[], servers=[
+        dict(server=3, login_ns=5 * 10**9, unit_ns=7 * 10**9)])) + "\n")
+    assert cluster_sum.main([str(folder)]) == 0
+    rows = [json.loads(line[5:]) for line in (folder / "summary.txt").read_text().splitlines() if line.startswith("FACT ")]
+    assert all(row["id"].startswith("one-of-three-played-") and row["run"] == "one-of-three-played" for row in rows)
+    found = {row["id"].removeprefix("one-of-three-played-"): (row["value"], row["n"], row["worst"]) for row in rows}
+    looks = [json.loads(line) for path in (folder / "1").glob("*-live.jsonl") for line in path.read_text().splitlines()]
+    assert found["went-on"] == (4, 4, 4) and found["beside-went-on"] == (4, 4, None)
+    assert found["beside-answered"] == (len(looks), len(looks), None) and len(looks) > 8
+    assert found["beside-slowest-ms"][1:] == (4, max(row["took_ms"] for row in looks))
+    assert found["silent-s"][1] == found["beside-pause-s"][1] == 4
+    assert found["worker-s"] == (7.0, 1, 7.0) and found["called-dead"] == (0, 1, None)
+
+
+def test_the_longest_time_without_an_answer():
+    looks = [dict(at_ns=n * 10**9, took_ms=took, boot=boot) for n, took, boot in
+             ((0, 100, "a"), (1, 300, "a"), (2, 5000, None), (7, 50, "a"), (8, 50, "a"))]
+    assert cluster_judge.longest_pause(looks) == 5750 and cluster_judge.longest_pause(looks[:1]) is None
+
+
 def test_a_write_counts_as_kept_only_when_it_was_confirmed_and_is_on_the_disk(kept):  # noqa: F811
     found = cluster_sum.judge(kept)
     machines = list(found["machines"].values())
     for machine, on_disk in zip(machines, (0, 7, 11, None, 10, 10, 10, 10), strict=True):
-        machine.update(confirmed=10, confirmed_before=8, on_disk=on_disk)
+        machine.update(confirmed=10, confirmed_before=8, confirmed_before_order=6, on_disk=on_disk)
     said = [json.loads(line[5:]) for line in cluster_sum.numbers("x", [found], "1" * 40)]
     assert {row["id"]: (row["value"], row["n"]) for row in said if "confirmed" in row["id"]} == {
-        "x-confirmed-on-disk": (57, 70), "x-confirmed-before-on-disk": (47, 56)}
+        "x-confirmed-on-disk": (57, 70), "x-confirmed-before-on-disk": (47, 56),
+        "x-confirmed-before-order-on-disk": (36, 42)}
 
 
 def test_a_packed_series_says_the_same(series, tmp_path, capsys):

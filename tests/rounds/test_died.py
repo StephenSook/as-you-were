@@ -1,10 +1,12 @@
 """What died.py says of a server that died of something else than a panic. The machines are written down here by hand."""
+from contextlib import nullcontext
 import json
 from types import SimpleNamespace
 
 import pytest
 
 import died
+from virtax import TODAY
 from witness import save
 
 SEC = died.SEC
@@ -24,6 +26,18 @@ def found(way, takeover=True, **more):
 def test_as_the_limits_say(way, takeover):
     said = found(way, takeover)
     assert died.as_promised(said) and died.words(said).endswith("\nas docs/LIMITS.md says")
+
+
+def test_our_build_counts_only_with_our_release(monkeypatch):
+    ours = "0123456789abcdef0123456789abcdef01234567"
+    monkeypatch.setattr("virtax.our_build", lambda: ours)
+    for takeover in (False, True):
+        rigs = died.made_for(takeover)
+        assert len(rigs) == 8
+        for rig in rigs:
+            rig.version = f"vx {TODAY}+ayw.{ours[:12]}, built from {ours}."
+            with nullcontext() if takeover else pytest.raises(ValueError, match="unexpected virtax build"):
+                rig.right_release()
 
 
 def machine(i, **new):
