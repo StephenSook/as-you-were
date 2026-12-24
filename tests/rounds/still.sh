@@ -454,13 +454,12 @@ steps() {
       kernel) planted="in ${where%:*}, call ${where#*:}" ;;
       *) planted='after all of it' ;;
     esac
-    planted=$(grep -v 'end Kernel panic' "$out/$step.console.txt" | grep -cF "planted by a test: $planted" || true)
+    planted=$(grep -av 'end Kernel panic' "$out/$step.console.txt" | grep -cF "planted by a test: $planted" || true)
     line="$step: planted $planted, said before: $(sed -n 's/.*still: protected: //p' "$out/$step.console.txt" | tail -n 1), then: $after, has to be: $ends"
     echo "$line" | tee -a "$out/steps.txt"
   done 3< "$here/still/steps.txt"
-  [ "$(wc -l < "$out/steps.txt")" = "$(grep -c '^[a-z]' "$here/still/steps.txt")" ] || [ $# -gt 2 ] || code=1
   finish
-  python3 -I "$here/still/steps.py" "$out/steps.txt" || code=1
+  python3 -I "$here/still/steps.py" "$out" "${@:3}" || code=1
   return "$code"
 }
 
