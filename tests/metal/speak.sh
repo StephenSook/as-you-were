@@ -13,7 +13,7 @@ word() { sed -n "s/.* $1 \([^ ]*\).*/\1/p" <<< "$way"; }
 card=$(word dev) from=$(word src) next=$(word via)
 if [ -z "$card" ] || [ -z "$from" ]; then echo "there is no way to the listener: $way" >&2; exit 1; fi
 for _ in $(seq 50); do
-  ping -c 1 -W 1 "${next:-$to}" > /dev/null || true
+  ping -c 1 -W 1 "${next:-$to}" > /dev/null || true  # ignored: the ping only makes Linux ask for the address of its neighbour, read on the next line
   mac=$(ip -4 neigh show "${next:-$to}" dev "$card" | sed -n 's/.*lladdr \([^ ]*\).*/\1/p')
   [ -z "$mac" ] || break
   sleep 0.1

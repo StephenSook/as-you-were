@@ -30,6 +30,9 @@ const ONLINE: &str = "/sys/devices/system/cpu/online";
 /// "armed", or why the machines' pages do not lie in kept memory.
 const KEPT: &str = "/sys/module/virtax_host/parameters/keep_state";
 
+/// The reason when no record is there.
+pub const NONE: &str = "no second Linux is loaded: raise arm";
+
 /// What of the image puts the network back.
 const NETWORK: &str = "bin/raise-net";
 /// What of the image goes on after the checks.
@@ -109,7 +112,12 @@ pub fn order() -> Result<Order, String> {
 
 /// How many processors run.
 pub fn running() -> Result<usize, String> {
-    fs::read_to_string(ONLINE).map(|list| count(&list)).map_err(|error| format!("{ONLINE}: {error}"))
+    processors(ONLINE)
+}
+
+/// How many processors one of the kernel's lists has.
+pub fn processors(list: &str) -> Result<usize, String> {
+    fs::read_to_string(list).map(|text| count(&text)).map_err(|error| format!("{list}: {error}"))
 }
 
 /// How many processors a list as `0-3,6` has.
@@ -355,7 +363,7 @@ pub fn write(path: &Path, text: &[u8]) -> io::Result<()> {
 
 pub fn record() -> Result<Record, String> {
     let text = fs::read_to_string(RECORD).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => "no second Linux is loaded: raise arm".into(),
+        io::ErrorKind::NotFound => NONE.into(),
         _ => format!("{RECORD}: {error}"),
     })?;
     serde_json::from_str(&text).map_err(|error| format!("{RECORD}: {error}"))

@@ -1,0 +1,141 @@
+"""Crash servers of the cluster at once and see how each one comes back, on the same clock as server.sh.
+
+  cluster_crash.py 1 2 3    all three, or only the named ones"""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import time
+
+SERVER = Path(__file__).with_name("server.sh")
+ALL = (1, 2, 3)
+
+
+def clock():
+    return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+
+
+def server(n, action, *args):
+    return subprocess.run([SERVER, action, str(n), *args], check=True, text=True,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=40).stdout
+
+
+def fields(text):
+    return dict(line.split("=", 1) for line in text.splitlines())
+
+
+def monitor(n, stack):
+    state = fields(server(n, "show"))
+    folder = Path(os.environ["AYW_STATE"]).absolute() / f"ayw{os.environ['AYW_NET']}-{n}"
+    proc = Path("/proc") / str(int(state["pid"]))
+    cmd = (proc / "cmdline").read_bytes().decode().split("\0")
+    if (Path(state["folder"]) != folder or (proc / "exe").resolve().name != "qemu-system-x86_64"
+            or cmd[cmd.index("-name")+1] != folder.name
+            or not any(a.startswith(f"file={folder}/disk.qcow2,") for a in cmd)):
+        raise ValueError(f"wrong guest {n}")
+    if server(n, "ssh", "cat /sys/module/kernel/parameters/crash_kexec_post_notifiers").strip() not in ("0", "N"):
+        raise ValueError("crash post notifiers")
+    sock = stack.enter_context(socket.socket(socket.AF_UNIX))
+    sock.settimeout(30)
+    sock.connect(str(folder / "qmp"))
+    stream, buffer = stack.enter_context(sock.makefile("rb", buffering=0)), bytearray()
+    if "QMP" not in json.loads(stream.readline()):
+        raise ValueError("QMP greeting")
+    sock.sendall(b'{"execute":"qmp_capabilities"}\n')
+    if "return" not in json.loads(stream.readline()):
+        raise ValueError("QMP negotiation")
+    return sock, buffer, Path(state["console"])
+
+
+# A crash leaves its record to the Linux that it starts, and names it on that one's command line.
+SECOND_LINUX = re.compile(rb"^(?:\[[ \d.]+\] )?Kernel command line: .*\belfcorehdr=", re.M)
+RESET, SECOND = "reset", "second_linux"
+
+
+def events(sock, buffer):
+    """What the test server's own computer said since the last call, and never waits for more."""
+    sock.setblocking(False)  # A flag for one call does not do it: with a time limit on the socket Python waits for that.
+    try:
+        while part := sock.recv(1 << 16):
+            buffer += part
+        raise ValueError("the server ended")
+    except BlockingIOError:
+        pass
+    *lines, rest = buffer.split(b"\n")
+    buffer[:] = rest
+    return [json.loads(line) for line in lines]
+
+
+def comeback(sock, buffer, console, start, seconds=40):
+    """How the server comes back, and when that was seen: it starts again as a computer does, or the crash starts a second
+    Linux. That one needs no reset, so the console has to show it."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        with console.open("rb") as f:
+            f.seek(start)
+            if SECOND_LINUX.search(f.read()):
+                return dict(back=SECOND, back_ns=clock(), reason=None)
+        for event in events(sock, buffer):
+            if event.get("event") == "RESET":
+                if not event["data"]["guest"]:
+                    raise ValueError("it was reset from outside")
+                return dict(back=RESET, back_ns=clock(), reason=event["data"]["reason"])
+        time.sleep(.02)
+    raise ValueError("it did not come back")
+
+
+def observe(n, watched):
+    sock, buffer, console = watched
+    events(sock, buffer)
+    report = fields(server(n, "crash", "--restart", "1"))
+    seen = clock()
+    if report["planted"] != "sysrq" or "Kernel panic - not syncing: sysrq" not in report["panic"]:
+        raise ValueError(f"wrong panic {n}")
+    return dict(server=n-59, panic_seen_ns=seen, **comeback(sock, buffer, console, int(report["console_from"])), **report)
+
+
+SEC = 1_000_000_000  # nanoseconds
+
+
+def bound(rows, servers=ALL):
+    """The crashes of these servers are one event. The answer is how long it took from the earliest request
+    until the panic was seen on the last console."""
+    if [r["server"] for r in rows] != list(servers):
+        raise ValueError("missing server")
+    asked, seen, back = ([int(r[k]) for r in rows] for k in ("asked_ns", "panic_seen_ns", "back_ns"))
+    width = max(seen) - min(asked)
+    if width > SEC or any(a > b for a, b in zip(asked, seen)):
+        raise ValueError(f"invalid panic window {width} ns")
+    # There has to be a moment at which all of them were away.
+    if min(back) <= max(seen):
+        raise ValueError("one was back before the last one was gone")
+    # A server that stood still for longer than the others was away at another time than they were.
+    for kind in (RESET, SECOND):
+        times = [int(r["back_ns"]) for r in rows if r["back"] == kind]
+        if times and max(times) - min(times) > SEC:
+            raise ValueError(f"those with {kind} came back {max(times) - min(times)} ns apart")
+    return width
+
+
+def main(servers):
+    if not servers or servers != sorted(set(servers) & set(ALL)):
+        raise SystemExit(__doc__)
+    with ExitStack() as stack:
+        if not (Path(os.environ["AYW_STATE"]) / ("cluster-" + os.environ["AYW_NET"]) / "owner").is_file():
+            raise ValueError("not this cluster")
+        watched = [monitor(n + 59, stack) for n in servers]
+        with ThreadPoolExecutor(len(servers)) as workers:
+            rows = list(workers.map(observe, (n + 59 for n in servers), watched))
+    for row in rows:
+        print(json.dumps(row), flush=True)
+    width = bound(rows, servers)
+    print(json.dumps({"panic_window_ns": width}))
+
+
+if __name__ == "__main__":
+    main([int(n) for n in sys.argv[1:]])

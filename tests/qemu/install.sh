@@ -263,6 +263,11 @@ check 'only the second Linux waits for any card, and not for long' '1 0 0' "$(on
   unshare -m sh -c "mount --bind second.line /proc/cmdline; /usr/lib/systemd/system-generators/raise /run/gen-second"; /usr/lib/systemd/system-generators/raise /run/gen-now
   for made in gen-second gen-now; do grep -hc -- "--any .*--timeout=15" $made/systemd-networkd-wait-online.service.d/raise.conf 2> /dev/null || echo 0; done
   ls gen-now/systemd-networkd-wait-online.service.d 2> /dev/null | wc -l; rm -r gen-second gen-now second.line' | xargs)"
+# shellcheck disable=SC2016 # it runs over there
+check 'in a second Linux the minute timer says that none waits behind it, and its service does not fail' '0 1' \
+  "$(on 'sed "s/$/ raise.boot=x/" /proc/cmdline > second.line
+  unshare -m sh -c "mount --bind second.line /proc/cmdline; mount -t tmpfs none /run/raise; bash /usr/lib/raise/arm.sh watch" > said; echo $?
+  grep -c "^NOT PROTECTED: " said; rm second.line said' | xargs)"
 check "virtax's storage server has its folder there" 'VIRTAX_KEEP_STORAGE=/keep/storage VIRTAX_STORAGE_TAKES_OVER=1 .' "$(words storage)"
 check 'and so has its worker, which hands them on to each monitor' \
   'VIRTAX_KEEP_MACHINES=/keep/machines VIRTAX_PROTECTED=/run/raise/server.json VIRTAX_RAISED_ENDED=/var/lib/virtax/raised/last.json VIRTAX_RAISED_MACHINES=/keep/worker .' "$(words worker)"
@@ -304,7 +309,11 @@ check 'and nothing is changed' "$two" "$(state)"
 check 'the kernel keeps no memory for a change of kernels' 'CmaFree: 0 kB' "$(on 'grep ^CmaFree /proc/meminfo' | xargs)"
 
 echo '== more machines than the second Linux has memory for'
-in_menu() { on "sudo grep -c 'set raise=.* crashkernel=$1M ' /boot/grub/grub.cfg"; }
+in_menu() { # in_menu <MiB>: whether the boot menu asks for so much, in one piece or in two
+  local words
+  words=$(areas SECOND_WORDS | tr -d "'")
+  [ $(($(grep -oE '[0-9]+M' <<< "$words" | tr -d M | paste -sd+))) = "$1" ] && on "sudo grep -c 'set raise=.* $words ' /boot/grub/grub.cfg"
+}
 check 'these machines are few enough' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
 on 'mkdir /keep/machines/many-{1..20} /keep/machines/.none; touch /keep/machines/.none/order'
 check 'folders of machines that ended do not count' '. 0' "$(on 'bash /usr/lib/raise/size.sh check'). $?"
@@ -350,6 +359,21 @@ check 'KVM that is loaded anew has forgotten what the module was told' '1 1' \
 check 'it is told again, and the file for the worker says so' '0 0 0 0' "$(watched) $(lacks)"
 on 'raise disarm > said'
 check 'one that a person takes out is back, and the person is told so' '1 0 0 0' "$(on 'grep -c "systemctl stop raise-watch.timer" said') $(watched)"
+making() { # making <first command>: one is made while the list of the network is not there. What raise says, and its end
+  # shellcheck disable=SC2016 # it runs over there
+  on 'systemctl stop raise-watch.timer raise-net; mv /keep/raise/net.json list; raise disarm > /dev/null; '"$1"'
+    systemd-run --quiet --unit by-hand bash /usr/lib/raise/arm.sh now
+    for _ in $(seq 100); do ! grep -q "network yet" /run/raise/making || break; sleep 0.1; done
+    raise loaded | grep -v "raise-net\|net.json" | sed "s/ [0-9]* s / some /"; cat /sys/kernel/kexec_crash_loaded
+    mv list /keep/raise/net.json; systemctl start raise-net
+    for _ in $(seq 300); do systemctl -q is-active by-hand || break; sleep 0.2; done
+    systemctl start raise-watch.timer; raise loaded > /dev/null; echo $?'
+}
+how='for some now: virtax has not made all of its network yet'
+check 'after a start the image from before is loaded at once, and called protected only when it still fits' \
+  "NOT PROTECTED: the second Linux that is loaded is of an earlier time, and whether it still fits this server is being looked at $how 1 0" "$(making : | xargs)"
+check 'without one it says that the second Linux is being made ready' \
+  "NOT PROTECTED: no second Linux is loaded yet. One is being made ready $how 0 0" "$(making 'rm /usr/lib/raise/second-*.img' | xargs)"
 # shellcheck disable=SC2016 # it runs over there
 on 'echo $(($(cat /sys/module/kvm/parameters/halt_poll_ns) + 1)) > /sys/module/kvm/parameters/halt_poll_ns'
 check 'another setting of KVM' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: .*kvm.halt_poll_ns"')"
@@ -469,8 +493,18 @@ check 'it has the line from before' "$usual_line" "$(line_now)"
 out=$(on 'bash /usr/lib/raise/came-up.sh check'); rc=$?
 check 'the check says what to do' '1 1' "$rc $(grep -c '^NOT PROTECTED: .* restart the server' <<< "$out")"
 check 'no part of virtax runs that could start a machine twice' 'inactive inactive' "$(on 'systemctl is-active virtax-storage virtax-worker' | xargs)"
+covers() { # whether usual memory of the Linux that runs begins no later than there and ends no earlier
+  on 'cat /proc/iomem' | sed -n 's/^\([0-9a-f]*\)-\([0-9a-f]*\) : System RAM$/0x\1 0x\2/p' | while read -r first last; do
+    [ $((first)) -gt $(($1)) ] || [ $((last + 1)) -lt $(($1 + (1 << 30))) ] || echo yes
+  done
+}
+check 'this start itself has lost what was there: the memory of the machines and of the kept disk is usual memory now' \
+  'yes yes 1' "$(covers "$region") $(covers "$keep") $(on 'find /var/lib/raise/used | wc -l')"
 restart
-check 'the start after it has the kept memory again' '1 yes' \
+check 'the start after it says that the kept disk was used and is made anew: nothing on it is trusted, no machine is lost by that' \
+  "/keep ext4 $id 1 gone 0" \
+  "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; journalctl -b -o cat -u raise-keep | grep -c "^a start without kept memory has used it: a new file system"; [ -e /keep/mark ] || echo gone; find /var/lib/raise/used 2> /dev/null | wc -l' | xargs)"
+check 'it has the kept memory again, and virtax runs' '1 yes' \
   "$(on 'cat /proc/cmdline' | grep -cF "memmap=1024M\$$region memmap=1024M!$keep crashkernel=${second}M") $(alive)"
 
 echo '== devices that are not ours'
@@ -494,6 +528,7 @@ check 'the refusal names the size that is there' 1 "$(grep -c 'pmem0 at .* 10737
 on "sudo sed -i 's/^KEEP_SIZE=.*/KEEP_SIZE=0x40000000/; s/^KEEP_AT=.*/KEEP_AT=0x7000000000/' /var/lib/raise/areas"
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'a device in another place is refused' '1 1' "$rc $(grep -c 'no kept disk at 0x7000000000' <<< "$out")"
+on 'rm /var/lib/raise/used'
 check 'the empty device was not touched' "$empty" "$(on 'sudo sha256sum /dev/pmem0')"
 on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
 
@@ -553,8 +588,7 @@ check 'removal' '0 1' "$rc $(grep -c 'Restart this server now' <<< "$out")"
 restart
 check 'the server is alive' yes "$(alive)"
 on 'timeout 120 systemctl is-system-running --wait' > /dev/null
-# ignored: the check shows what differs.
-check 'settings, mounts, units and drivers are those from before' none "$(diff <(cat <<< "$usual") <(whole) || true; echo none)"
+check 'settings, mounts, units and drivers are those from before' none "$(diff <(cat <<< "$usual") <(whole) && echo none)"
 check 'the dump tool has its own second Linux again' '1 1' \
   "$(on 'cat /sys/kernel/kexec_crash_loaded; grep -c crashkernel= /proc/cmdline' | xargs)"
 out=$(remove); rc=$?

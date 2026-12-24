@@ -5,6 +5,7 @@ use crate::cause::Cause;
 use crate::{programs, whole};
 use prost::Message;
 use raise_state::record::Record;
+use raise_state::room::Room;
 use raise_state::state;
 use std::collections::BTreeMap;
 use std::fs;
@@ -46,12 +47,15 @@ pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
-/// The taps of a machine's network, or none when its monitor had written down that it cannot go on. The network does not
-/// wait for the rest of a machine to be read, and what that shows is not known here.
-pub fn taps_of(directory: &Path) -> Vec<String> {
+/// The taps of a machine's network, or none when its monitor had written down that it cannot go on, or when the crash
+/// wrote nothing down about it. `written` says that by the number that the record has for a machine: the folder of one
+/// that an earlier crash ended can still be there. The network does not wait for the rest of a machine to be read, and
+/// what that shows is not known here.
+pub fn taps_of(directory: &Path, written: impl Fn(u64) -> bool) -> Vec<String> {
     let order = record::newest(&directory.join(ORDER)).ok().flatten();
     let order = order.and_then(|(_, order)| Order::decode(&order[..]).ok()).unwrap_or_default();
-    if !matches!(order.phase(), Phase::Running | Phase::Paused) || !order.unprotected.is_empty() {
+    let runs = matches!(order.phase(), Phase::Running | Phase::Paused);
+    if !runs || !order.unprotected.is_empty() || !written(order.crash) {
         return Vec::new();
     }
     let fittings = order.prepare.and_then(|prepare| prepare.fittings).unwrap_or_default();
@@ -156,7 +160,7 @@ fn listens(socket: &Path) -> bool {
 #[derive(Clone)]
 pub struct Way {
     /// The room of the crash path, and the number of the record in it that counts.
-    pub room: Arc<Vec<u8>>,
+    pub room: Arc<Room>,
     pub number: u64,
     pub cause: Arc<Cause>,
     /// How long one step of a machine may take. The network has patience of its own.
@@ -172,6 +176,11 @@ pub struct Way {
 /// All that needs no network is done while that comes up. The monitor opens its taps as soon as they are there: a frame
 /// that comes before the machine runs then waits in the tap, and is not lost.
 pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
+    let log = programs::socket(&machine).with_extension("log");
+    bring(machine, way).await.map_err(|why| programs::with_last_words(why, &log))
+}
+
+async fn bring(machine: String, way: Way) -> Result<(), String> {
     let refused = |what: &'static str| move |status: tonic::Status| format!("{what}: {}", status.message());
     let begun = async {
         let directory = Path::new(programs::MACHINES).join(&machine);
@@ -262,24 +271,25 @@ mod tests {
         use virtax_vmm::{Fittings, PrepareRequest, Tap};
         let folder = std::env::temp_dir().join(format!("raise-next-taps-of-{}", std::process::id()));
         fs::create_dir_all(&folder).expect("a folder");
-        assert!(taps_of(&folder).is_empty(), "nothing is there");
+        assert!(taps_of(&folder, |_| true).is_empty(), "nothing is there");
         let taps = [("eth0", "tap7"), ("eth1", "tap9")];
         let taps = taps.map(|(net, tap)| Tap { net: net.into(), tap: tap.into(), ..Default::default() }).into();
         let prepare = PrepareRequest { fittings: Some(Fittings { taps, ..Default::default() }), ..Default::default() };
         let mut kept = record::Record::create(&folder.join(ORDER), 4096).expect("a record");
-        let mut named = |phase: Phase, unprotected: &[&str]| {
+        let mut named = |phase: Phase, unprotected: &[&str], written: u64| {
             let unprotected =
                 unprotected.iter().map(|why| Unprotected { why: (*why).into(), by_panic: true }).collect();
-            let order =
-                Order { prepare: Some(prepare.clone()), phase: phase.into(), unprotected, ..Default::default() };
+            let prepare = Some(prepare.clone());
+            let order = Order { prepare, phase: phase.into(), unprotected, crash: 0x57, ..Default::default() };
             assert!(kept.put(&order.encode_to_vec()));
-            taps_of(&folder)
+            taps_of(&folder, |number| number == written)
         };
-        assert_eq!(named(Phase::Running, &[]), ["tap7", "tap9"]);
-        assert_eq!(named(Phase::Paused, &[]), ["tap7", "tap9"]);
-        assert!(named(Phase::Starting, &[]).is_empty());
-        assert!(named(Phase::HandedOut, &[]).is_empty());
-        assert!(named(Phase::Running, &["it has a shadow stack"]).is_empty());
+        assert_eq!(named(Phase::Running, &[], 0x57), ["tap7", "tap9"]);
+        assert_eq!(named(Phase::Paused, &[], 0x57), ["tap7", "tap9"]);
+        assert!(named(Phase::Starting, &[], 0x57).is_empty());
+        assert!(named(Phase::HandedOut, &[], 0x57).is_empty());
+        assert!(named(Phase::Running, &["it has a shadow stack"], 0x57).is_empty());
+        assert!(named(Phase::Running, &[], 0x58).is_empty(), "the crash wrote another one down");
         fs::remove_dir_all(&folder).expect("removed");
     }
 

@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import ast
 import contextlib
 import fcntl
 import importlib
@@ -434,8 +435,9 @@ class Workflow(unittest.TestCase):
         """The shell lines of that step, as the runner gets them."""
         lines = (HERE.parent.parent / ".github/workflows/try.yml").read_text().splitlines()
         begin = lines.index(f"      - name: {name}") + 1
-        self.assertEqual(lines[begin], "        run: |")
+        self.assertNotIn("      - ", [line[:8] for line in lines[begin:lines.index("        run: |", begin)]])
         body = []
+        begin = lines.index("        run: |", begin)
         for line in lines[begin + 1:]:
             if line and not line.startswith(" " * 10):
                 break
@@ -479,7 +481,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
         for words in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "x"]):
             subprocess.run([*git, *words], check=True)
         said = ""
-        for name in ("This computer", "./try --yes", "./try check"):
+        for name in ("This computer", "./try --yes", "./try check", "No key in what is given out"):
             more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
             run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
                                  env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), **more})
@@ -490,7 +492,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
 
     def test_only_a_whole_new_round_of_this_checkout_is_green(self):
         whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
-        self.assertEqual(self.job(whole)[:2], ("./try check", 0), self.job(whole)[2])
+        self.assertEqual(self.job(whole)[:2], ("No key in what is given out", 0), self.job(whole)[2])
         for what, script, why in (
                 ("nothing", "", "0 rounds of try are there"),
                 ("half a round", f'{whole}; head -c 3000 "$2/caller.jsonl" > "$1/caller.jsonl"', "INCOMPLETE"),
@@ -518,6 +520,21 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
                 _, code, said = self.job(script, published, flags)
                 self.assertEqual(code, end, said)
                 self.assertIn(word, said)
+
+    def test_every_class_but_the_real_round_runs_for_each_change(self):
+        """A round takes minutes and has a workflow of its own."""
+        line = re.search(r"tests/qemu/test_try\.py ([A-Z][A-Za-z ]+)", (HERE.parent.parent / ".github/workflows/ci.yml").read_text())
+        here = re.findall(r"(?m)^class (\w+)\(unittest", pathlib.Path(__file__).read_text(encoding="utf-8"))
+        self.assertEqual(sorted(line[1].split()), sorted(set(here) - {"Round"}))
+
+    def test_no_key_of_a_server_is_given_out(self):
+        whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"; ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/key"; mkdir "$AYW_STATE/aywt88-1"; ' \
+                'ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/aywt88-1/ssh_host_ed25519_key"; '
+        step, code, said = self.job(whole)
+        self.assertEqual((step, code, said.count("keys: ")), ("No key in what is given out", 0, 2), said)
+        for key in ("key", "aywt88-1/ssh_host_ed25519_key"):
+            step, code, said = self.job(whole + f'cat "$AYW_STATE/{key}" > "$1.log"')
+            self.assertEqual((step, code), ("No key in what is given out", 1), said)
 
     def test_no_other_end_than_0_is_green(self):
         for code in (1, 2, 3, 130):
@@ -646,6 +663,19 @@ class Follow(unittest.TestCase):
                     if left.isdigit():
                         os.kill(int(left), signal.SIGKILL)
 
+    def test_what_a_script_leaves_behind_ends_with_it_and_a_server_does_not(self):
+        """The first two are in the background, and one of them does not want to end. The third has a session of its own."""
+        script = ("sleep 60 > /dev/null 2>&1 & echo $!; (trap '' TERM INT; exec sleep 60) > /dev/null 2>&1 & echo $!; "
+                  "setsid sleep 60 > /dev/null 2>&1 & echo $!; sleep 0.3; exit 7")
+        log, screen = self.folder / "log", try_py.Screen(io.StringIO())
+        screen.begin("a part", "0:01")
+        code, stopped = try_py.follow(["bash", "-c", script], log, screen, lambda line: None, lambda: "")
+        left = [pathlib.Path(f"/proc/{process}/cmdline") for process in log.read_text().split()]
+        there = [x.exists() and x.read_text() == "sleep\x0060\x00" for x in left]
+        for process, runs in zip(left, there):
+            if runs:
+                os.kill(int(process.parent.name), signal.SIGKILL)
+        self.assertEqual((code, stopped, there), (7, None, [False, False, True]))
 
     def test_ctrl_c_while_the_screen_is_drawn(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -663,6 +693,17 @@ class Follow(unittest.TestCase):
                 screen.begin("a part", "0:01")
                 code, stopped = try_py.follow(command, log, screen, lambda line: None, detail)
             self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
+
+
+    def test_no_name_is_used_twice(self):
+        """What stands below `if __name__` runs only when ./try is called. A name that it sets is gone for the functions, and the
+        tests here, which load the file, would not see that."""
+        parts = ast.parse(pathlib.Path(try_py.__file__).read_text(encoding="utf-8")).body
+        made = {part.name for part in parts if isinstance(part, (ast.FunctionDef, ast.ClassDef))}
+        rest = ast.Module([part for part in parts if not isinstance(part, (ast.FunctionDef, ast.ClassDef))], [])
+        written = {name.id for name in ast.walk(rest) if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)}
+        self.assertGreater(min(len(made), len(written)), 10)
+        self.assertEqual(made & written, set())
 
 
 class Growing(unittest.TestCase):
@@ -712,7 +753,7 @@ class Growing(unittest.TestCase):
     def test_the_lines_that_begin_a_step_are_those_of_image_sh(self):
         text = (HERE / "image.sh").read_text(encoding="utf-8")
         said = [f"image: {x}" for x in re.findall(r"""say ["'](.*)["']""", text)]
-        said = [x.replace('$(wc -l <<< "$list")', "47") for x in said]
+        said = [x.replace('$(wc -l <<< "$list")', "47").replace("$what", "packages") for x in said]
         for step in try_py.STEPS:
             if step[2] and step[2].startswith("image: "):
                 self.assertEqual(sum(bool(re.match(step[2], x)) for x in said), 1, f"{step[0]}: {step[2]}")
@@ -857,16 +898,18 @@ class Halves(unittest.TestCase):
         leave the step before it on the screen until the end."""
         said = {"build": ("image.sh", "image: downloading as-you-were-0-x86_64.tar.xz"), "install": ("server.sh", "server 2: installing"),
                 "start": ("server.sh", "server 2: starting"), "keep": ("server.sh", "server 2: it is up"),
-                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../../raise/net/image.sh", "/root/net: 1 bytes, modules"),
-                "machine": ("../rounds/next.sh", "03:00:00 ready"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
+                "again": ("../../raise/install/install.sh", "Restart this server now"), "second": ("../rounds/next.sh", "03:00:00 the server gets its second Linux ready by itself"),
+                "machine": ("../rounds/next.sh", "03:00:00 server 2 is ready and keeps machines"), "talk": ("../rounds/plain.sh", "round: the caller is connected"),
                 "crash": ("../rounds/plain.sh", "round: planted crash"), "old": ("../rounds/plain.sh", "round: a new connection"),
                 "end": ("../rounds/plain.sh", "round: the old connection")}
         steps = {step[0]: step[2] for step in try_py.OURS if step[0] not in ("look", "ubuntu", "packages", "disk", "virtax")}
         self.assertEqual(steps.keys(), said.keys())
         for key, (file, line) in said.items():
             self.assertRegex(line, f"^(?:{steps[key]})")
-            word = re.sub(r"^(image: |server 2: |round: |03:00:00 |/root/net: 1 )", "", line)
-            text = (HERE / file).read_text(encoding="utf-8").replace("$name", "as-you-were-0-x86_64.tar.xz")
+            word = re.sub(r"^(image: |server 2: |round: |03:00:00 )", "", line)
+            text = (HERE / file).read_text(encoding="utf-8")
+            for name, value in (("$name", "as-you-were-0-x86_64.tar.xz"), ("server $n is", "server 2 is"), ("$keeps", "machines")):
+                text = text.replace(name, value)
             self.assertRegex(text, rf"(?m)^[^#\n]*\b(?:say|echo) .*{re.escape(word)}", key)
 
 
@@ -1207,6 +1250,39 @@ class Round(unittest.TestCase):
         self.assertFalse(os.path.exists(f"/sys/class/net/{NAME}"), "its cable is left")
         last = subprocess.run([TRY, "forget"], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(last.returncode, 0, last.stdout + last.stderr)
+
+    def test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs(self):
+        """From nothing: each start goes on from what the one before had finished, gets one step further and is stopped there.
+        AYW_BUILD is a folder with our build unpacked, and then the other half is gone through, too.
+        About 5 minutes, with it 25."""
+        build = os.environ.get("AYW_BUILD")
+        halves = [([TRY, "plain"], try_py.STEPS)] + ([([TRY, "ours", "--build", build], try_py.OURS)] if build else [])
+        self.environment["AYW_CACHE"] = str(self.state / "cache")
+        stopped = []
+        for words, steps in halves:
+            for key, says, *_ in steps[1:]:
+                if key == "build" or (key in try_py.LOADED and ("ours" in words)):
+                    continue  # given as a folder, and loaded by the other half
+                log = self.state / f"{words[1]}-{key}.txt"
+                with open(log, "w") as out:
+                    run = subprocess.Popen(words, env=self.environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+                self.addCleanup(self.nothing_runs_on, run)
+                until = time.monotonic() + 600
+                while f"  now          {says}" not in log.read_text():
+                    self.assertIsNone(run.poll(), f"it ended before the step: {says}\n{log.read_text()}")
+                    self.assertLess(time.monotonic(), until, log.read_text())
+                    time.sleep(0.02)
+                time.sleep(0.3)
+                run.send_signal(signal.SIGINT)
+                code = run.wait(120)
+                said = log.read_text()
+                left = subprocess.run(["pgrep", "-af", str(self.state)], capture_output=True, text=True).stdout
+                cables = [x.name for x in pathlib.Path("/sys/class/net").glob(f"*t{NET}*")]
+                self.assertEqual((code, left, cables), (2, "", []), f"stopped at: {says}\n{said}")
+                self.assertRegex(said, r"stopping, and taking down what was put up", says)
+                stopped.append(key)
+                print(f"stopped while it was {says}: nothing runs on", flush=True)
+        self.assertEqual(len(stopped), 21 if build else 11)
 
     def test_ctrl_c_takes_the_server_down_and_a_second_try_does_not(self):
         run, log, running = self.started()

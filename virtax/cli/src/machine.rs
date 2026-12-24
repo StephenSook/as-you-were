@@ -659,11 +659,13 @@ pub struct List {
     pub disk: Option<String>,
 }
 
+/// The machines, and what each waits for once one of them waits.
 pub fn machine_table(machines: &[Placed]) -> View {
+    let waits = machines.iter().any(|machine| machine.waiting.is_some());
     let rows = machines
         .iter()
         .map(|machine| {
-            vec![
+            let mut row = vec![
                 machine.id.to_string().into(),
                 present(machine.name.clone()),
                 machine.shape.kind.as_str().into(),
@@ -671,11 +673,19 @@ pub fn machine_table(machines: &[Placed]) -> View {
                 machine.shape.cpus.to_string().into(),
                 shown::bytes(machine.shape.memory.get()).into(),
                 machine.on.as_ref().map(ToString::to_string).into(),
-            ]
+            ];
+            if waits {
+                row.push(machine.waiting.clone().into());
+            }
+            row
         })
         .collect();
+    let mut headings = vec!["ID", "NAME", "KIND", "PHASE", "CPUS", "MEMORY", "WORKER"];
+    if waits {
+        headings.push("WAITING FOR");
+    }
     View::Table(Table {
-        headings: vec!["ID", "NAME", "KIND", "PHASE", "CPUS", "MEMORY", "WORKER"],
+        headings,
         rows,
         empty: "No machines.",
     })

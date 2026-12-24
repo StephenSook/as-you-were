@@ -2,9 +2,9 @@
 
 When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whether a whole machine goes on after a crash of its server is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whole machines go on after a crash of three virtual servers at once, see below. For one server alone this is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
 
-Not shown yet: a machine of virtax that goes on after a crash of its server, a virtual or a real one. `./try` shows only what is lost today, so the right column below is still empty. Results appear on this page only when a file in `results/` shows them.
+Not shown yet: a machine of virtax that goes on after a crash of a real server. `./try` shows only what is lost today, so the right column of the next table is still empty. Results appear on this page only when a file in `results/` shows them.
 
 ## What a crash does
 
@@ -27,6 +27,30 @@ Silent: after the server's new Linux had answered a new connection, the old one 
 
 Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
 
+## Three servers crash at once
+
+Three virtual servers run one virtax cluster, with eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
+
+| After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
+| --- | ---: | ---: |
+| Machines that went on where they were | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
+| Writes confirmed in the last seconds before the crash that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+
+What virtax alone loses in the last row is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
+All these writes were confirmed in the last 2.7 s before the crash (rounded). <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+What virtax alone had written earlier was there: the marker that each machine wrote when it started was on 24 of 24 disks. <!-- fact: cluster-plain-old-marker-kept -->
+The machines were 141.9 s old by then. In another kind of run they were 21.5 s old, and it was on 0 of 24: `docs/CLUSTER-TEST.md` says why (middle values). <!-- fact: cluster-plain-old-machine-age-s, cluster-plain-young-machine-age-s, cluster-plain-young-marker-kept -->
+
+A machine counts as gone on only if it was not started again, still has two secrets that were only in its memory, and answers on both connections that were open before the crash. Two programs in two languages judge that from the raw files of each run.
+
+What this does not show:
+
+- The three servers are virtual ones on one computer. No real server is in these runs.
+- The crash is a panic of the servers' Linux. After a loss of power nothing is left in memory, and a machine starts again from its disk.
+- A fourth server holds the shared storage and stays up.
+
+`docs/CLUSTER-TEST.md` has every number, the other six runs of virtax alone, and the command. The files are in `results/cluster-ours` and `results/cluster-plain-old`.
+
 ## Try it
 
 On an x86-64 Linux computer with KVM:
@@ -36,21 +60,24 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 ```
 
 1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it.
-3. It starts a machine there, and a caller outside talks to it over one connection.
-4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
+3. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+4. It does the same on a second server, with our build of virtax and a second Linux in reserve.
+5. It prints the table above, counted from the two rounds that have just run on your computer.
 
-It asks for 5 GB of free memory and 8 GB of disk. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
+`./try ours` runs the half with our build alone, and `./try plain` the one without it.
+
+It asks for 9.4 GB of free memory and 11 GB of disk, and `./try plain` for 5 GB and 8 GB. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
 On a boxd machine its steps took 393 seconds together, from nothing. <!-- fact: try-from-nothing-3 -->
 Most of that is making the server, which is done once; after that a round takes about a minute. `time.txt` in `results/try-boxd-3` says of which commit that is, `screen.txt` shows each step.
 
-`./try forget` takes the server away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
+`./try forget` takes the servers away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
 
 ### Without a computer of your own
 
 1. Fork this repository on GitHub, and allow its workflows under **Actions**.
 2. Choose **try** on the left, then **Run workflow**.
-3. The page of the run ends with one line that says what came out: "./try ended with 0, the control ran", or why there is no result.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
 
 Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
 All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.

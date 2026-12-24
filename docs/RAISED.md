@@ -75,7 +75,7 @@ Right after a crash the worker's view of the cluster may be older than what the 
 | it waits for | at most | what happens then |
 |---|---|---|
 | each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on <!-- not a result: a limit in the program --> |
-| `raise-net put`, the server's network. It waits up to 10 s for a card that its driver finds late | 20 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew and set up those taps. The same when it fails or refuses <!-- not a result: a limit in the program --> |
+| `raise-net put`, the server's network. It waits up to 10 s for a card that its driver finds late | 20 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, each with a door at which everything that the machine sends is lost. Their connections are lost, and new ones work once virtax's worker has made its network anew and set up those taps. The same when it fails or refuses <!-- not a result: a limit in the program --> |
 | the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for <!-- not a result: a limit in the program --> |
 | these taps, and after a network that came back those of a machine that it left out: `raise-net put` makes no tap for one that it is not sure of | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason <!-- not a result: a limit in the program --> |
 | the storage server | not at all: it is started, and nothing waits for its answer. When its pool is behind the network it starts after that | a machine goes on without it, and its requests to a disk wait |
@@ -96,9 +96,9 @@ One program: cloud-init. The first program has put the network back before the s
 
 | file | who writes it, and when | what is in it |
 |---|---|---|
-| `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash | what it found, `went_on` for whether every check passed, and `reasons` when not |
+| `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash <!-- not a result: what the program does --> | what it found, `went_on` for whether every check passed, and `reasons` when not |
 | `/keep/raise/went.json` | the same program, when `raise-next` has ended or was given up. The newest crash alone | `boot`, the Linux that ended; `machines`, those that go on; `refused`, the others with why; `network`, whether it came back, `null` when there was none to bring back; `ended`, why the server starts again after all, `null` when it does not |
-| `/keep/raise/crashes.jsonl` | `raise-next`, before a machine goes on. A line for each crash, the last 100 | `utc` and `boot` of the Linux that ended; `machine`, the one that its crashed processor was at work for, `null` when none is known |
+| `/keep/raise/crashes.jsonl` | `raise-next`, before a machine goes on. A line for each crash, the last 100 <!-- not a result: what the program does --> | `utc` and `boot` of the Linux that ended; `machine`, the one that its crashed processor was at work for, `null` when none is known |
 | `/keep/raise/words.json` | the same program, before the dead Linux' memory is given away. The newest crash alone, for root only | `boot`; `reason`, the line that says what it died of, `null` when there is none; `lines`, the end of its log |
 | `/run/raise/grow.json` | `raise grow`, when it is done | what this Linux has now, what stayed away and why, and the time of each step; `reasons` why no second Linux waits, empty when one does |
 | `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |

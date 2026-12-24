@@ -1,15 +1,18 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
 
 use serde::Deserialize;
 
 use raise_first::keeps::{self, Keeps};
 use raise_state::device;
 
+use crate::gap;
 use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
@@ -54,6 +57,10 @@ const KEEP: &str = "/keep";
 /// The installer's words for the kernel, and what is there since a start with them came up.
 const LINE: &str = "/usr/lib/raise/line";
 const CAME_UP: &str = "/usr/lib/raise/came-up";
+/// Of raise/install/arm.sh.
+const LOCK: &str = "/run/raise/arm.lock";
+const MAKING: &str = "/run/raise/making";
+const EARLY: &str = "/run/raise/early";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
 /// Nobody but a person decides that, because a damaged one may have the only copy of machines.
 const ANEW: &str =
@@ -151,7 +158,7 @@ pub fn reasons(keeps: Keeps, network_too: bool, when: System) -> Vec<String> {
         }
         Err(error) => reasons.push(format!("{LATE}: {error}")),
     }
-    match (fs::read_to_string(PLACE), fs::read_to_string(AREAS)) {
+    match (place(), fs::read_to_string(AREAS)) {
         (Ok(place), Ok(areas)) => reasons.extend(too_small(&place, &areas)),
         (Err(error), _) => reasons.push(format!("{PLACE}: {error}")),
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
@@ -171,6 +178,19 @@ pub fn reasons(keeps: Keeps, network_too: bool, when: System) -> Vec<String> {
         Err(error) => reasons.push(format!("{CHANNELS}: {error}")),
     }
     reasons
+}
+
+/// Since when raise/install/arm.sh makes a second Linux ready, and what it is at. It holds the lock as long as it does.
+pub fn making() -> Option<String> {
+    let held = File::open(LOCK).is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)));
+    let text = fs::read_to_string(MAKING).ok().filter(|_| held)?;
+    let (since, what) = text.trim().split_once(' ')?;
+    Some(format!("for {} s now: {what}", (gap::now() / 1000).saturating_sub(since.parse().ok()?)))
+}
+
+/// Whether what is loaded was made in an earlier start and has not been held against a new one yet.
+pub fn is_early() -> bool {
+    Path::new(EARLY).exists()
 }
 
 /// What a person should know although it is no reason against the server as it runs now.
@@ -223,8 +243,8 @@ fn up(machines: &Path, down: &Path) -> io::Result<usize> {
 
 /// Before the server's own system starts nobody has set these yet. It sets them again, from the installer's file.
 pub fn switch_on() -> Vec<String> {
-    // ignored: a server without a watchdog says so later. One that came only after the next second Linux is loaded would
-    // be unknown to that.
+    // One that came only after the next second Linux is loaded would be unknown to that.
+    // ignored: a server without a watchdog says so later.
     let _ = Command::new("bash").arg(WATCHDOG).output();
     let set = |name: &&str| {
         let path = format!("{SWITCHES}/{name}");
@@ -267,7 +287,18 @@ pub fn too_many() -> Vec<String> {
 
 /// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
 pub fn has_no_place() -> bool {
-    fs::read_to_string(PLACE).is_ok_and(|place| place.trim() == "0")
+    place().is_ok_and(|place| place.trim() == "0")
+}
+
+/// While a second Linux is being loaded the kernel does not say it, and that takes a second or two.
+fn place() -> io::Result<String> {
+    for _ in 0..100 {
+        match fs::read_to_string(PLACE) {
+            Err(error) if error.kind() == io::ErrorKind::ResourceBusy => thread::sleep(Duration::from_millis(100)),
+            read => return read,
+        }
+    }
+    fs::read_to_string(PLACE)
 }
 
 fn too_small(place: &str, areas: &str) -> Option<String> {

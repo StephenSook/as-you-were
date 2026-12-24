@@ -137,6 +137,7 @@ on() { server ssh "$n" "$@"; }
 back() { # back <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
+    # ignored: most of these ask while the server is away.
     id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
@@ -145,8 +146,16 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
   exit 2
 }
 
+restart() { # restart [--force]: and wait until the server is back. With --force it stops nothing in order before
+  local before
+  before=$(on cat /proc/sys/kernel/random/boot_id)
+  # ignored: the login ends with its server, and back sees whether it went.
+  on "systemctl reboot ${1:-}" || true
+  back "$before"
+}
+
 setup() { # a new server with our areas in force, the test's files in /root/still and virtax's own services switched off
-  local more boot sizes=(--keep 1 ${SECOND:+--second "$SECOND"}) own=()
+  local more sizes=(--keep 1 ${SECOND:+--second "$SECOND"}) own=()
   truncate -s 1G "$work/drive.img"
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
   more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
@@ -178,9 +187,7 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   else
     on 'bash /root/still/server.sh network'
   fi
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
-  back "$boot"
+  restart
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
 }
 
@@ -204,6 +211,7 @@ round() { # round <kind> <number>
     switches)
       on '/root/still/raise processor' > "$work/usual.txt"
       again 'mitigations=off clearcpuid=avx2 no-kvmclock'
+      # ignored: there have to be differences, and count.py reads them.
       on '/root/still/raise processor' | diff "$work/usual.txt" - > "$to/switched.txt" || true
       ;;
     # What the loader writes down, with one setting turned round: the second Linux then really has another KVM.
@@ -280,10 +288,10 @@ round() { # round <kind> <number>
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
-  # The login never ends in order: its server is gone.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
-    > /dev/null 2>&1 < /dev/null || true
+    > /dev/null 2>&1 < /dev/null || true # ignored: the login never ends in order, its server is gone.
   back "$boot"
+  # ignored: it may have ended with the server.
   kill "$flood" 2> /dev/null || true
   case $kind in
     *system) stays "$to" 600 ;;
@@ -296,61 +304,53 @@ round() { # round <kind> <number>
   rm -f "$to/restart.end"
   server console "$n" --from "$from" | head -c $((end - from)) | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
+  # ignored: an empty file says that nothing was written down, and count.py judges that.
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
   on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
+  # ignored: only some kinds have it.
   on 'cat /var/lib/virtax/raised/last.json' > "$to/last.json" 2> /dev/null || true
   # What the dead Linux could still write to its disk about programs that died before the crash.
+  # ignored: in most kinds none died.
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
   printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"loaded_by":"%s","utc":"%s"}\n' \
     "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
-  # Whatever becomes of this Linux then: it is given what is not its own.
+  # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
+  # ignored: the round says here how it went, and at the end all are counted.
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches | CONTROL-clock) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
     twice) round again "$number" ;;
-    CONTROL-grow) restart ;;
+    CONTROL-grow) restart --force ;;
   esac
 }
 
-restart() { # back to a server that started as usual, whatever this one can still do
-  local boot
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot --force' || true
-  back "$boot"
-}
-
 again() { # again <words>: restart the server with these words on its kernel line, or without them
-  local boot
   if [ -n "$1" ]; then
     on "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX $1\"' > /etc/default/grub.d/zzz-still.cfg"
   else
     on 'rm /etc/default/grub.d/zzz-still.cfg'
   fi
   on 'update-grub' > /dev/null 2>&1
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
-  back "$boot"
+  restart
   [ -z "$1" ] || on "grep -qw '$1' /proc/cmdline"
 }
 
 old() { # old <place on the console>: what `raise` finds in the dead Linux' memory. Then back to a server that started as usual.
-  local area boot
+  local area
   area=$(server console "$n" --from "$1" | tr -d '\r' | sed -n 's/.*planted: an area at \(0x[0-9a-f]*\) .*, seed \([0-9]*\)$/\1 \2/p')
+  # ignored: count.py reads what it says.
   on "bash /root/still/server.sh old $area" || true
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'rm /etc/modprobe.d/still.conf; systemctl reboot' || true
-  back "$boot"
+  on 'rm /etc/modprobe.d/still.conf'
+  restart
 }
 
 monitors() { # how the two programs beside the server's own system are, also when it ends
-  local boot
+  # ignored: count.py reads what it says.
   on 'bash /root/still/server.sh monitors' || true
-  boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
-  back "$boot"
+  restart
 }
 
 restarts() { # restarts <folder> [out]: how long the second Linux needs for a restart in which a driver hangs. With `out`
@@ -361,8 +361,9 @@ restarts() { # restarts <folder> [out]: how long the second Linux needs for a re
   # What raise status says there, without a watchdog and with one: nobody has loaded its driver yet.
   on 'cd /root/still; ./raise status --json; systemctl unmask raise-watchdog.service; systemctl start raise-watchdog.service; ./raise status --json
     cat /proc/cmdline /sys/class/watchdog/watchdog0/identity; systemctl show --property RebootWatchdogUSec
-    insmod /root/still/plant/hang.ko' || true
+    insmod /root/still/plant/hang.ko' || true # ignored: count.py reads what each of them says.
   start=$SECONDS
+  # ignored: the login ends with its server, and what follows sees whether it went.
   on 'systemctl reboot' > /dev/null 2>&1 || true
   while [ $((SECONDS - start)) -lt "$end" ]; do
     sleep 2
@@ -384,7 +385,7 @@ stays() { # stays <folder> <seconds>: whether the system that started in the sec
   local boot now end=$((SECONDS + $2))
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'cat /proc/cmdline; ls -l /proc/vmcore; systemctl is-system-running; systemctl is-enabled kdump-tools.service; findmnt -n /keep; systemctl --failed --no-legend --plain' \
-    > "$1/system.txt" 2>&1 || true
+    > "$1/system.txt" 2>&1 || true # ignored: count.py reads what each of them says.
   while [ "$SECONDS" -lt "$end" ]; do
     sleep 5
     now=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null) || continue
@@ -393,8 +394,7 @@ stays() { # stays <folder> <seconds>: whether the system that started in the sec
   echo "up for $(on cut -d. -f1 /proc/uptime) s, $([ "$now" = "$boot" ] && echo 'the same Linux' || echo 'another Linux')" >> "$1/system.txt"
   # Back to a server that started in the usual way.
   if [ "$now" = "$boot" ]; then
-    on 'systemctl reboot' || true
-    back "$boot"
+    restart
   fi
 }
 
@@ -438,6 +438,7 @@ second() { # second: the server crashes once and is then in a second Linux, with
   on "bash /root/still/server.sh image raise-first look.how 'real /dev/vda1'"
   on '/root/still/raise arm --image /root/still/second.img' > "$work/arm.txt" || { cat "$work/arm.txt" >&2; exit 2; }
   boot=$(on cat /proc/sys/kernel/random/boot_id)
+  # ignored: the login never ends in order, its server is gone.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" 'bash /root/still/server.sh crash 1 -1 0' > /dev/null 2>&1 < /dev/null || true
   back "$boot"
   on 'test -e /proc/vmcore' || { echo 'the first crash did not end in a second Linux' >&2; exit 2; }
@@ -454,18 +455,18 @@ steps() {
     # Each step begins with a first crash. One that came back from the step before knows only the memory that the Linux
     # before it had got until then.
     if on 'test -e /proc/vmcore'; then
-      boot=$(on cat /proc/sys/kernel/random/boot_id)
-      on 'systemctl reboot' || true
-      back "$boot"
+      restart --force
     fi
     second
     boot=$(on cat /proc/sys/kernel/random/boot_id)
     from=$(server console "$n" --size)
+    # ignored: its server is gone in the end, and steps.py reads what it said before.
     timeout 60 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh broken $how $where" > "$out/$step.txt" 2>&1 < /dev/null || true
     back "$boot"
     server console "$n" --from "$from" | tr -d '\r' > "$out/$step.console.txt"
     after=restarted
     ! on 'test -e /proc/vmcore' || after=back
+    # ignored: a server that started as usual has none, and steps.py judges that.
     on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$out/$step.wake.jsonl" || true
     # At its own place: a crash somewhere else says nothing about this step.
     case $how in
@@ -473,6 +474,7 @@ steps() {
       kernel) planted="in ${where%:*}, call ${where#*:}" ;;
       *) planted='after all of it' ;;
     esac
+    # ignored: grep fails when it counts none, and steps.py judges that.
     planted=$(grep -av 'end Kernel panic' "$out/$step.console.txt" | grep -cF "planted by a test: $planted" || true)
     line="$step: planted $planted, said before: $(sed -n 's/.*still: protected: //p' "$out/$step.console.txt" | tail -n 1), then: $after, has to be: $ends"
     echo "$line" | tee -a "$out/steps.txt"

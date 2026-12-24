@@ -6,6 +6,7 @@ set -euo pipefail
 for driver in hpwdt iTCO_wdt sp5100_tco i6300esb; do
   [ ! -e /dev/watchdog0 ] || break
   # The driver of the bridge says that this one is there. `raise grow` asks before anybody has loaded that.
+  # ignored: a server without that bridge has no such watchdog.
   if [ "$driver" = iTCO_wdt ]; then modprobe lpc_ich 2> /dev/null || true; fi
   # ignored: some of them do not load without their hardware. Whether there is a watchdog now is asked below.
   modprobe "$driver" 2> /dev/null || true

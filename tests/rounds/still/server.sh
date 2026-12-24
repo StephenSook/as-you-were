@@ -91,6 +91,7 @@ while True:
     grep -H . /sys/class/watchdog/watchdog*/{identity,state,timeout}
     ;;
   kept) # [<boot id>|this]: a folder for the disks of machines in /keep that is of that boot, or none any more
+    # ignored: there may be none.
     find /keep/storage -delete 2> /dev/null || true
     [ $# -lt 2 ] || { mkdir -m 700 /keep/storage; echo "${2/#this/$(cat /proc/sys/kernel/random/boot_id)}" > /keep/storage/life; sync; }
     ;;
@@ -167,6 +168,7 @@ PY
     echo "raise old then: $(./raise old | tail -n 1)"
     dmesg | grep 'give: '
     echo "leave for the disks of boot $(cat /run/virtax/storage/raised)"
+    # ignored: a server without an IOMMU says nothing of one.
     dmesg | grep -i 'AMD-Vi' || true
     ;;
   further) # in the second Linux: all processors for this one, and then `raise grow`, looked at from outside
@@ -174,6 +176,7 @@ PY
       echo 1 > "$processor" || echo "no $processor"
     done
     insmod plant/memory.ko
+    # ignored: count.py reads what it says.
     python3 -I plant/door.py refuses || true
     ./raise old | tee /dev/stderr | python3 -I plant/grown.py before grown.json
     python3 -I plant/lists.py begin
@@ -213,21 +216,24 @@ PY
     # A place that was never met ends in a crash too, which does not count as the planted one.
     if [ "$2" = after ]; then echo 'planted by a test: after all of it'; else echo "still: $3 was never met"; fi > /dev/kmsg
     echo "still: raise grow ended with $code" > /dev/kmsg
-    # Its reasons, when it does not call itself protected now.
+    # ignored: its reasons, when it does not call itself protected now, are what is wanted.
     ./raise loaded || true
     sleep 3
     echo c > /proc/sysrq-trigger
     ;;
   monitors) # how the two stand-ins for monitors are, while the server's own system does what it does every day
     show() {
-      local name beats file socket kvm tun kept signals number
+      local name beats file socket kvm tun kept signals number group
       sleep 1
       for name in placed loose; do
         read -r beats file socket kvm tun kept signals number < "/run/still/$name" || { echo "$1 $name is gone"; continue; }
+        # ignored: without a group it is gone, and count.py wants one.
+        group=$(sed -n 's/^0:://p' "/proc/$((10#$number))/cgroup" || true)
         echo "$1 $name beats $((10#$beats)) file $((10#$file)) socket $((10#$socket)) kvm $((10#$kvm)) tun $((10#$tun))" \
-          "kept $((10#$kept)) signals $((10#$signals)) group $(sed -n 's/^0:://p' "/proc/$((10#$number))/cgroup" || true)"
+          "kept $((10#$kept)) signals $((10#$signals)) group $group"
       done
     }
+    # ignored: it is only waited for. A server where some unit failed is as good here.
     systemctl is-system-running --wait || true
     show start
     show later

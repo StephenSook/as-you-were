@@ -1,0 +1,1 @@
+server 192.168.93.12, machines mch_8218c3e6279d46850a73 mch_63987ff7bf3ec77591aa, port 30359 is in the list, and PLANTED: port 31503 is too, but with the other machine

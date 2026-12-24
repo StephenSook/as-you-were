@@ -362,7 +362,7 @@ says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by test
 # A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
 # them, right behind the one by which they get their common words.
 cp -R "$here/.." "$dir/planted"
-for script in qemu/image qemu/server qemu/release qemu/servertest rounds/plain; do
+for script in qemu/image qemu/server qemu/release qemu/servertest qemu/clean-seat rounds/plain; do
   file=$dir/planted/$script.sh
   sed -i '/^\. ".*\/\(common\|checks\)\.sh"$/a planted() { ls -d /not/there; }\nplanted' "$file"
   line=$(grep -n '^planted()' "$file" | cut -d: -f1)
@@ -417,4 +417,4 @@ fetches() { # fetches <what apt says>: the last line and the code of a test scri
 says 'a place that does not answer is no failure, and no success' $'planted: 0 of 1, 1 not reached\nended with 2' fetches '503  Service Unavailable'
 says 'one that does not have it is a failure' $'planted: 0 of 1\nended with 1' fetches '404  Not Found'
 
-finish selftest 118
+finish selftest 119

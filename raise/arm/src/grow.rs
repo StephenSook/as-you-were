@@ -90,8 +90,9 @@ impl Way {
 fn crash(at: &str) {
     if CRASH_AT.and_then(std::env::var_os).is_some_and(|step| step == at) {
         println!("CONTROL BUILD: a crash is planted after the step \"{at}\"");
-        // ignored: when it fails this Linux lives, and the test sees that
+        // ignored: when it fails nothing says that this crash was planted, and the test sees that
         let _ = fs::write("/dev/kmsg", format!("planted by a test: after the step {at}\n"));
+        // ignored: when it fails this Linux lives, and the test sees that
         let _ = fs::write("/proc/sysrq-trigger", "c");
     }
 }

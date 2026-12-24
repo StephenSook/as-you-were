@@ -15,7 +15,9 @@ pub const CONFIG: &str = "/etc/virtax/storage.toml";
 /// Where the storage server keeps what outlives its Linux.
 const KEPT: &str = "/keep/storage";
 pub const MACHINES: &str = "/keep/machines";
-const STORAGE_LOG: &str = "/run/raise/storage.txt";
+pub const STORAGE_LOG: &str = "/run/raise/storage.txt";
+/// How much of a program's last line goes into a reason.
+const LAST_WORDS: usize = 300;
 /// Whom the kernel ends when memory runs out: the highest number first, and most programs have 0. What a machine has in
 /// its memory is gone with its monitor, so that goes last. At -1000 the whole server would go instead.
 const LAST: &CStr = c"-999";
@@ -117,9 +119,57 @@ pub fn monitor(socket: &Path) -> Result<Child, String> {
     .start()
 }
 
+/// `why` with the last line that a program left in its log, which is gone when the server starts again. What a program
+/// says when it panics ends with a note on how to see more, and that is not the reason.
+pub fn with_last_words(why: String, log: &Path) -> String {
+    let said = fs::read(log).unwrap_or_default();
+    let said = plain(&String::from_utf8_lossy(&said));
+    let last = said.lines().map(str::trim).rfind(|line| !line.is_empty() && !line.starts_with("note: "));
+    match last {
+        Some(last) if !why.contains(last) => {
+            let last: String = last.chars().take(LAST_WORDS).collect();
+            format!("{why}; the last line of its log: {last}")
+        }
+        _ => why,
+    }
+}
+
+/// Without the colours that virtax's programs write.
+fn plain(text: &str) -> String {
+    let mut pieces = text.split("\x1b[");
+    let first = pieces.next().unwrap_or_default().to_owned();
+    pieces.fold(first, |text, piece| {
+        text + piece.trim_start_matches(|at: char| !at.is_ascii_alphabetic()).get(1..).unwrap_or_default()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reason_has_the_last_line_of_the_programs_log() {
+        let log = std::env::temp_dir().join(format!("raise-next-log-{}", std::process::id()));
+        let with = |text: &str| {
+            fs::write(&log, text).expect("a file");
+            with_last_words("its monitor ended: exit status: 1".into(), &log)
+        };
+        let ended = "its monitor ended: exit status: 1";
+        assert_eq!(
+            with("one\nError: no /dev/kvm\n\n"),
+            format!("{ended}; the last line of its log: Error: no /dev/kvm")
+        );
+        let coloured = "\x1b[2m2026\x1b[0m \x1b[33m WARN\x1b[0m the disk is \x1b[3mfar\x1b[0m away\x1b[0m\n";
+        assert_eq!(with(coloured), format!("{ended}; the last line of its log: 2026  WARN the disk is far away"));
+        let panicked = "thread 'main' panicked at a.rs:1:2:\nthe page is gone\nnote: run with `RUST_BACKTRACE=1`\n";
+        assert_eq!(with(panicked), format!("{ended}; the last line of its log: the page is gone"));
+        assert_eq!(with(&"x".repeat(4000)).len(), format!("{ended}; the last line of its log: ").len() + LAST_WORDS);
+        // Nothing to add, or nothing new.
+        assert_eq!(with(""), ended);
+        assert_eq!(with("exit status: 1"), ended);
+        fs::remove_file(&log).expect("removed");
+        assert_eq!(with_last_words(ended.into(), &log), ended);
+    }
 
     #[test]
     fn a_pool_is_near_only_when_all_of_it_is_a_file_here() {

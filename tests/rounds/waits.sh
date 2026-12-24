@@ -19,6 +19,7 @@ on() { server ssh "$n" "$@"; }
 n=$1 out=$2 rounds=$3 machines=${4:-3} callers=()
 mkdir "$out"
 echo "$rounds" > "$out/rounds"
+# ignored: they may have ended already.
 trap '[ ${#callers[@]} = 0 ] || kill "${callers[@]}" 2> /dev/null || true' EXIT
 address=$(server show "$n" | sed -n 's/^address=//p')
 
@@ -64,11 +65,13 @@ crash() { # crash <kind> <folder>
   python3 -I "$here/next/waits.py" clocks > "$2/clocks.json"
   server crash "$n" > "$2/crash.txt"
   sleep 25
+  # ignored: they end by this signal, and waits.py reads what they asked.
   kill -TERM "${callers[@]}"; wait "${callers[@]}" || true
   callers=()
   number=0
   while read -r _ _ stood; do
     number=$((number + 1))
+    # ignored: an empty file is no answer, and waits.py counts it as that.
     timeout 10 python3 -I "$here/next/waits.py" ask "$address" "$stood" > "$2/stood-$number.json" || true
   done < "$out/machines"
   # In the control that program is away, so this does not end with 0.

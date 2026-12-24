@@ -484,7 +484,10 @@ mod tests {
     fn two_pieces_have_to_be_as_large_together_as_the_place_in_whole_blocks() {
         let gib = 1024 * MIB;
         let whole = |pieces: &[Span], size: u64| {
-            pieces.iter().flat_map(|piece| (piece.at..piece.end()).step_by(usize::try_from(size).expect("small"))).collect()
+            pieces
+                .iter()
+                .flat_map(|piece| (piece.at..piece.end()).step_by(usize::try_from(size).expect("small")))
+                .collect()
         };
         // 2016 MiB are 16 blocks, so each piece takes half of it.
         let mut pieces = vec![span(gib, gib), span(4 * gib, gib)];

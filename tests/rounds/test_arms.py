@@ -71,8 +71,9 @@ def test_a_round_that_shows_nothing_makes_no_table(tmp_path):
     assert run.returncode == 1 and "changed since the round" in run.stderr and not run.stdout
 
 
-def test_our_arm_is_empty_until_there_is_a_round_of_it():
-    said = arms(ROOT, "show", ROOT / "results/plain-1").stdout.splitlines()
+def test_our_arm_is_empty_until_there_is_a_round_of_it(tmp_path):
+    root = copy(tmp_path)
+    said = arms(root, "show", root / "results/plain-1").stdout.splitlines()
     assert len(said) == 8 and all(line.endswith("| not in this release yet |") for line in said[2:])
 
 
@@ -83,6 +84,21 @@ def test_both_arms_stand_side_by_side():
     said = arms(ROOT, "show", ROOT / "results/plain-0.1.19-1", OURS).stdout.splitlines()
     cells = [[cell.strip() for cell in line.split("|")[2:4]] for line in said[2:]]
     assert cells == [["reset", "kept"], ["starts anew", "goes on"], ["gone", "kept"], ["for good", "7.2"], ["13.5", "6.7"], ["1", "1"]], said
+
+
+def test_our_arm_alone_stands_beside_the_recorded_rounds():
+    said = arms(ROOT, "show", OURS).stdout
+    rounds = len([x for x in (ROOT / "results").glob("plain-0.1.19-[0-9]*")])
+    assert "| with virtax v0.1.19 alone, recorded |" in said and rounds > 1
+    assert re.search(rf"(?m)^\| Rounds counted +\| {rounds} +\| 1 +\|$", said), said
+    assert "Recorded: not a round of this computer." in said and "Recorded:" not in arms(ROOT, "show", ROOT / "results/plain-0.1.19-1", OURS).stdout
+
+
+def test_what_was_not_run_is_not_said_to_be_missing_in_the_release(tmp_path):
+    root = copy(tmp_path)
+    (root / "tests/qemu/release.txt").touch()
+    said = arms(root, "show", root / "results/plain-1").stdout
+    assert said.count("| not run here ") == 6 and "release yet" not in said
 
 
 def test_a_round_of_ours_without_any_answer_is_in_the_table_too(tmp_path):

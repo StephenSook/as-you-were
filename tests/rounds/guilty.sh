@@ -55,29 +55,34 @@ for name in asks other-1 other-2; do
   [[ $machine =~ ^[a-zA-Z0-9_-]+$ && $port =~ ^[0-9]+$ ]] || { echo "no machine $name: $machine $port" >&2; exit 2; }
   python3 -I "$here/next/hear.py" "$address" "$port" "$out/heard-$name.jsonl" & hears+=($!)
 done
+# ignored: they may have ended already.
 trap 'kill "${hears[@]}" 2> /dev/null || true' EXIT
 sleep 5
 say 'from here on the server dies when it is asked'
 date +%s > "$out/begun"
 on 'systemctl daemon-reload; systemctl enable --quiet --now guilty.service; sync'
 
+# ignored: no answer comes while the server crashes, and before the first crash there is no such file.
 crashes() { on 'wc -l < /keep/raise/crashes.jsonl' 2> /dev/null || true; }
 end=$((SECONDS + 900))
 while count=$(crashes); [ "${count:-0}" -lt 3 ]; do
   [ "$SECONDS" -lt "$end" ] || { say "only ${count:-no} crashes in 15 minutes"; break; }
   sleep 1
 done
+# ignored: after a crash the module is not there, and the service that loads it is off now.
 [ "$kind" != interrupt ] || on 'systemctl disable --quiet --now guilty.service; rmmod guilty || true'
 say "${count:-0} crashes. The server runs on for 100 s"
 sleep 100
 date +%s > "$out/ended"
 for name in asks other-1 other-2; do
   read -r machine _ < "$out/$name"
+  # ignored: judge.py reads what it said.
   on "vx machine get $machine --json" > "$out/$name.json" 2> "$out/$name.err" || true
 done
 on 'cat /keep/raise/crashes.jsonl' > "$out/crashes.jsonl"
 on '/usr/lib/raise/raise status; echo "ended with $?"' > "$out/status.txt" 2>&1
 on 'cat /run/raise/steps.txt' > "$out/steps.txt"
+# ignored: they end by this signal, and judge.py reads what they heard.
 kill -TERM "${hears[@]}"; wait "${hears[@]}" || true
 server console "$n" --from "$size" | tr -d '\r' > "$out/console.txt"
 python3 -I "$here/next/guilty/judge.py" "$kind" "$out"
