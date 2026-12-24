@@ -12,8 +12,6 @@ check() { # check <what> <wanted> <got>: two empty answers are no agreement
     failed=$((failed + 1)); printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; fi
 }
 kernel() { cat /sys/kernel/kexec_crash_loaded; }
-# What the kernel holds, as `raise arm` wrote it down when it loaded that: a refusal may not touch it.
-held() { sha256sum < /run/raise/load.json; }
 arm=(./raise arm --image second.img)
 good() { "${arm[@]}" > good || { echo 'the usual load failed:'; cat good; exit 1; }; }
 calm() { # that card may not write any more
@@ -29,14 +27,6 @@ refused() { # refused <what> <the kernel's own word> <text of the reason> <comma
   out=$("$@"); rc=$?
   check "$what" "1 1 $word" "$rc $(grep -c "^NOT PROTECTED: .*$reason" <<< "$out") $(kernel)"
   [ "$rc" = 1 ] && grep -q "$reason" <<< "$out" || printf '  said:   %s\n' "$out"
-}
-
-refuses() { # refuses <what> <text of the reason> <words of raise arm...>: nothing is loaded, and what was there stays
-  local what=$1 reason=$2 before
-  shift 2
-  before=$(held)
-  refused "$what" 1 "$reason" "${arm[@]}" "$@"
-  check '  and the one from before stays' "$before" "$(held)"
 }
 
 bash server.sh module
@@ -78,27 +68,6 @@ check 'and when it comes back' 0 $?
 lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
 check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
 
-echo '== a module that does not know where KVM keeps a machine'
-where="virtax's module was not told where this KVM keeps a machine's state"
-lacks() { # what the file for others says: whether it is of this start, how many reasons it has, and how many are that one
-  python3 -I -c 'import json, sys
-told = json.load(open("/run/raise/server.json"))
-print(told["boot"] == open("/proc/sys/kernel/random/boot_id").read().strip(), len(told["lacks"]), sum(sys.argv[1] in lack for lack in told["lacks"]))' "$where"
-}
-./raise loaded > /dev/null
-check 'the file for others says that nothing is missing' 'True 0 0' "$(lacks)"
-modprobe -r kvm_amd
-modprobe kvm_amd
-refused 'KVM was loaded anew' 1 "$where" ./raise loaded
-check 'the file for others has it too' 'True 1 1' "$(lacks)"
-./raise-state arm
-./raise loaded > /dev/null
-check 'told anew, all is as before' '0 True 0 0' "$? $(lacks)"
-rmmod virtax_host
-refused 'without the module' 1 'no machine could go on: /dev/virtax-crash: No such file' ./raise loaded
-bash server.sh module
-good
-
 echo '== an image that can put the network back, and one that cannot'
 check 'without the program a note says so' 1 "$(./raise loaded | grep -c '^note: the image has no bin/raise-net')"
 mkdir -p with/bin
@@ -137,7 +106,7 @@ for name in worker vmm; do
   cp -p "/usr/local/bin/virtax-$name" "made/virtax-$name"
   echo >> "/usr/local/bin/virtax-$name"
   refused "another virtax-$name on the drive" 1 "virtax-$name on the drive is of another build" ./raise loaded
-  refuses 'and nothing is loaded then' "virtax-$name on the drive is of another build"
+  refused 'and nothing is loaded then' 0 "virtax-$name on the drive is of another build" "${arm[@]}"
   cp -p "made/virtax-$name" "/usr/local/bin/virtax-$name"
   good
 done
@@ -146,12 +115,12 @@ check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the wor
 check 'and so is an older monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, is of another build' <<< "$out")"
 younger
 sed -i "s/^.*  raise-first$/$(printf '%064d' 0)  raise-first/" /usr/lib/raise/release
-refuses 'another first program in the image' 'raise-first in the image is of another build'
+refused 'another first program in the image' 0 'raise-first in the image is of another build' "${arm[@]}"
 cp made/release /usr/lib/raise/release
 sed -i "s/^.*  virtax_host$/$(printf '%064d' 0)  virtax_host/" /usr/lib/raise/release
-refuses 'another kernel module' 'the kernel module is of another build'
+refused 'another kernel module' 0 'the kernel module is of another build' "${arm[@]}"
 sed -i '/virtax-vmm$/d' /usr/lib/raise/release
-refuses 'a list that leaves one out' 'does not have virtax-vmm'
+refused 'a list that leaves one out' 0 'does not have virtax-vmm' "${arm[@]}"
 rm /usr/lib/raise/release
 good
 
@@ -178,12 +147,12 @@ check 'and is as before' 0 $?
 echo '== a server that is no longer as the installer left it'
 systemctl unmask --quiet kdump-tools.service
 refused 'a dump tool is on again' 1 'kdump-tools.service' ./raise loaded
-refuses 'and nothing is loaded beside it' 'kdump-tools.service'
+refused 'and nothing is loaded beside it' 0 'kdump-tools.service' "${arm[@]}"
 bash /usr/lib/raise/dumps.sh off
 good
 echo Y > /sys/module/kernel/parameters/crash_kexec_post_notifiers
 refused 'other parts of the kernel run first after a crash' 1 'crash_kexec_post_notifiers' ./raise loaded
-refuses 'and nothing is loaded then' 'crash_kexec_post_notifiers'
+refused 'and nothing is loaded then' 0 'crash_kexec_post_notifiers' "${arm[@]}"
 echo N > /sys/module/kernel/parameters/crash_kexec_post_notifiers
 good
 watched=$(sysctl -n kernel.nmi_watchdog)
@@ -194,7 +163,7 @@ check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; ec
 for word in panic_on_oops hardlockup_panic; do
   sysctl -q "kernel.$word=0"
   refused "$word is off" 1 "kernel.$word is off" ./raise loaded
-  refuses 'and nothing is loaded then' "kernel.$word is off"
+  refused 'and nothing is loaded then' 0 "kernel.$word is off" "${arm[@]}"
   sysctl -q "kernel.$word=1"
   good
 done
@@ -203,9 +172,6 @@ check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$rec
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh
-sed 's/\bsvm\b/vmx/' /proc/cpuinfo > intel
-refused 'a processor whose machines cannot be kept' 1 'only machines on AMD processors are kept' \
-  unshare -m sh -c 'mount --bind intel /proc/cpuinfo && exec ./raise loaded'
 umount /keep
 refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
 systemctl start keep.mount
@@ -221,7 +187,7 @@ calm
 check 'and without it' 0 $?
 insmod plant/channel.ko
 refused 'somebody who uses old-style DMA' 1 'old-style DMA is in use (channel 1: planted)' ./raise loaded
-refuses 'and nothing is loaded then' 'old-style DMA is in use'
+refused 'and nothing is loaded then' 0 'old-style DMA is in use' "${arm[@]}"
 rmmod channel
 good
 modprobe i6300esb
@@ -232,27 +198,22 @@ check 'a new load knows it' '0 i6300esb' "$? $(field '"\n".join(r["watchdogs"])'
 
 echo '== what is not loaded at all'
 sed "s/$release/${release/-*/-1-generic}/g" "/boot/vmlinuz-$release" > /root/other-kernel
-refuses 'the kernel file of another build' 'and this server runs' --kernel /root/other-kernel
+refused 'the kernel file of another build' 0 'and this server runs' "${arm[@]}" --kernel /root/other-kernel
 note=$(od -An -v -tx1 /sys/module/virtax_host/notes/.note.gnu.build-id | tr -d ' \n')
 python3 -I - "$note" << 'PY'
 import sys
 note, image = bytes.fromhex(sys.argv[1]), open("second.img", "rb").read()
 assert image.count(note) == 1
 open("/root/other.img", "wb").write(image.replace(note, note[:-1] + bytes([note[-1] ^ 1])))
-# The same with another name for the program that goes on after the checks.
-assert b"next\0" in image
-open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
 PY
-refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
-refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
+refused 'an image with another build of our kernel module' 0 'does not have the build of virtax_host' "${arm[@]}" --image /root/other.img
 bash server.sh stranger
-refuses 'a card that nothing knows may write' '1234:11e8'
+refused 'a card that nothing knows may write' 0 '1234:11e8' "${arm[@]}"
+refused 'and the load from before is gone' 0 'no second Linux was loaded' ./raise loaded
 calm
-./raise loaded > /dev/null
-check 'after all these it is still the usual one' 0 $?
-./raise disarm > said
-check 'disarm takes it out' '0 0 0' "$? $(kernel) $(wc -l < said)"
-refused 'and then there is none' 0 'no second Linux is loaded: raise arm' ./raise loaded
+good
+./raise disarm
+check 'disarm takes it out' '0 0' "$? $(kernel)"
 rmmod virtax_host
 refused 'without our kernel module' 0 'the module has no kept region' "${arm[@]}"
 insmod virtax_host.ko
@@ -282,15 +243,7 @@ sysctl -q kernel.panic_on_oops=1
 # The last case: only a restart gives the kernel the place back.
 ./raise disarm
 echo $((256 << 20)) > /sys/kernel/kexec_crash_size
-refused 'with a smaller place than was asked for' 0 "256 MiB, and $SECOND_MIB MiB were asked for" "${arm[@]}"
-
-echo '== what raise status says'
-status() { # status <what> <its end> <what to look for in its answer> <the value>
-  local out rc
-  out=$(./raise status --json); rc=$?
-  check "$1" "$2 $4" "$rc $(python3 -I -c 'import json, sys; r = json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$out" "$3")"
-}
-status 'the reason is in it' 1 'r["protected"], [why for why in r["why"] if "were asked for" not in why]' "(False, ['no second Linux is loaded: raise arm'])"
+refused 'with a smaller place than was asked for' 0 '256 MiB, and 976 MiB were asked for' "${arm[@]}"
 
 echo "loads: $passed ok, $failed failed"
 [ "$failed" = 0 ]

@@ -1,1 +1,0 @@
-server 192.168.93.12, machines mch_40178c444c3021805393 mch_9690c0c3b10a4f5e964e, port 31855 is in the list, and PLANTED: port 31095 is too, but with the other machine

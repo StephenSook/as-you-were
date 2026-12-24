@@ -168,7 +168,7 @@ def answered(size):
         body = b'{"a":"' + b"x" * (size - 8) + b'"}'
         assert len(body) == size
         far.sendall(body + b"\n")
-        return witness.packet(near, witness.now() + 20)
+        return witness.packet(near, time.monotonic() + 20)
 
 
 def test_the_longest_reply():

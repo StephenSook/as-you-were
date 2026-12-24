@@ -192,13 +192,6 @@ pub trait Cluster: Send + Sync + 'static {
         false
     }
 
-    /// Whether the cluster has agreed that the machine waits for `why`: its
-    /// agreed `waiting` says so. What this worker says of it and what is still
-    /// on its way does not count.
-    fn tells(&self, _machine: &MachineId, _why: &str) -> bool {
-        true
-    }
-
     /// Whether this worker follows the cluster now, as [`Cluster::follows`]
     /// waits for: its view has applied a report of this program, so every
     /// report of an earlier run of it that the cluster agreed is in the view,
@@ -492,10 +485,6 @@ pub struct Local {
     /// What happens as the view is next asked whether it follows.
     #[cfg(test)]
     as_asked: Mutex<Option<AsAsked>>,
-    /// What the cluster has agreed while this worker's reports are only on
-    /// their way to it.
-    #[cfg(test)]
-    agreed: Mutex<Option<State>>,
     /// The machines with the label `recovery=strict`.
     #[cfg(test)]
     strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
@@ -534,8 +523,6 @@ impl Local {
             #[cfg(test)]
             as_asked: Mutex::default(),
             #[cfg(test)]
-            agreed: Mutex::default(),
-            #[cfg(test)]
             strict: Arc::default(),
         })
     }
@@ -563,26 +550,6 @@ impl Local {
         self.behind
             .store(behind, std::sync::atomic::Ordering::SeqCst);
         self.changed.send_modify(|generation| *generation += 1);
-    }
-
-    /// Has the cluster agree to nothing more from now on, so that what this
-    /// worker reports is only on its way there, or to all of it.
-    #[cfg(test)]
-    pub fn agrees_late(&self, late: bool) {
-        let state = self.state.lock().expect("the state is not poisoned");
-        *self.agreed.lock().expect("the state is not poisoned") = late.then(|| state.clone());
-        drop(state);
-        self.changed.send_modify(|generation| *generation += 1);
-    }
-
-    /// What this worker reported since the cluster agrees to nothing never
-    /// comes there.
-    #[cfg(test)]
-    pub fn loses_reports(&self) {
-        let agreed = self.agreed.lock().expect("the state is not poisoned");
-        if let Some(agreed) = agreed.clone() {
-            *self.state.lock().expect("the state is not poisoned") = agreed;
-        }
     }
 
     /// Does `change` at the moment the view is next asked whether it follows
@@ -666,8 +633,6 @@ impl Local {
             behind: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             as_asked: Mutex::default(),
-            #[cfg(test)]
-            agreed: Mutex::default(),
             strict: self.strict.clone(),
         }
     }
@@ -785,19 +750,6 @@ impl Cluster for Local {
             .lock()
             .expect("the labels are not poisoned")
             .contains(machine)
-    }
-
-    #[cfg(test)]
-    fn agreed(&self) -> Arc<State> {
-        let agreed = self.agreed.lock().expect("the state is not poisoned");
-        agreed.clone().map_or_else(|| self.state(), Arc::new)
-    }
-
-    #[cfg(test)]
-    fn tells(&self, machine: &MachineId, why: &str) -> bool {
-        let agreed = self.agreed.lock().expect("the state is not poisoned");
-        let told = crate::waiting::told(machine).pop().flatten();
-        agreed.is_none() && told.is_some_and(|told| told.contains(why))
     }
 
     #[cfg(test)]

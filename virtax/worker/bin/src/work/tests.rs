@@ -532,7 +532,7 @@ struct Module {
     /// How the module answers what its regions are.
     listing: Listing,
     /// The regions it says it could not bring back, each with the reason.
-    refused: Vec<(Option<RegionName>, String)>,
+    refused: Vec<(RegionName, String)>,
     /// Layers `held` fails for, as an ask that fails does, whether or not the
     /// module has them.
     held_fails: BTreeSet<MemoryLayerName>,
@@ -893,7 +893,7 @@ impl Memory for FakeMemory {
         ))
     }
 
-    fn refused(&self) -> anyhow::Result<Vec<(Option<RegionName>, String)>> {
+    fn refused(&self) -> anyhow::Result<Vec<(RegionName, String)>> {
         Ok(self.0.lock().unwrap().refused.clone())
     }
 
@@ -1162,8 +1162,6 @@ struct StartsOf {
     refusing: std::sync::atomic::AtomicBool,
     refusing_resume: std::sync::atomic::AtomicBool,
     asked: std::sync::atomic::AtomicUsize,
-    /// How many vmms were started.
-    spawned: std::sync::atomic::AtomicUsize,
     /// The vmms are of a build that cannot be built ahead for a machine.
     old: std::sync::atomic::AtomicBool,
     /// A vmm built ahead refuses the state it is given as one of a machine
@@ -1173,8 +1171,6 @@ struct StartsOf {
     /// How many of the next calls asking a vmm that holds a machine what it
     /// holds fail as a broken channel would, while the vmm lives on.
     holding_fails: std::sync::atomic::AtomicUsize,
-    /// Until when a vmm that holds a machine takes this long to say so.
-    holding_takes: Mutex<Option<(std::time::Instant, Duration)>>,
     /// How many times any vmm was asked what it holds.
     holdings: std::sync::atomic::AtomicUsize,
     keeping: Mutex<FakeKeeping>,
@@ -1202,10 +1198,8 @@ struct FakeKeeping {
     silent_resume: bool,
     /// What the worker asked for, in order.
     asked: Vec<kept::KeepRequest>,
-    /// How many times a vmm was asked whether its machine is protected, and
-    /// how long each takes to answer.
+    /// How many times a vmm was asked whether its machine is protected.
     questions: usize,
-    answers_after: Duration,
     /// How many guests ran, each once in its vmm.
     ran: usize,
 }
@@ -1307,16 +1301,9 @@ impl Keeping for FakeVmm {
         &self,
         _: Request<kept::ProtectionRequest>,
     ) -> Result<Response<kept::Protection>, Status> {
-        let answers_after = {
-            let mut keeping = self.6.keeping.lock().unwrap();
-            keeping.questions += 1;
-            keeping.answers_after
-        };
-        if !answers_after.is_zero() {
-            tokio::time::sleep(answers_after).await;
-        }
         let held = self.0.lock().unwrap();
-        let keeping = self.6.keeping.lock().unwrap();
+        let mut keeping = self.6.keeping.lock().unwrap();
+        keeping.questions += 1;
         if keeping.old {
             return Err(Status::unimplemented("no such call"));
         }
@@ -1367,13 +1354,6 @@ impl Vmm for FakeVmm {
         _: Request<vmm::HoldingRequest>,
     ) -> Result<Response<vmm::HoldingAnswer>, Status> {
         self.6.gate.pass(overtaken::Step::Holding).await;
-        let late = *self.6.holding_takes.lock().unwrap();
-        if let Some((until, takes)) = late
-            && std::time::Instant::now() < until
-            && self.0.lock().unwrap().holding.is_some()
-        {
-            tokio::time::sleep(takes).await;
-        }
         let silenced = self
             .0
             .lock()
@@ -1954,17 +1934,6 @@ impl Vmm for FakeVmm {
     }
 }
 
-/// How ending a vmm goes.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum Ends {
-    #[default]
-    Well,
-    /// Its socket's file goes, and its process does not.
-    Outlived,
-    /// The task that does it panics.
-    Panics,
-}
-
 #[derive(Clone, Default)]
 struct FakeProcesses {
     running: Arc<Mutex<BTreeMap<PathBuf, (CancellationToken, FakeVmm)>>>,
@@ -1980,7 +1949,6 @@ struct FakeProcesses {
     prepared_unsaid: Arc<std::sync::atomic::AtomicBool>,
     serving: Option<tokio::runtime::Handle>,
     ended_within: Arc<Mutex<Vec<Duration>>>,
-    ends: Arc<Mutex<Ends>>,
     taps: Arc<Mutex<BTreeSet<String>>>,
     /// How many taps it was asked to make.
     taps_made: Arc<std::sync::atomic::AtomicUsize>,
@@ -2100,9 +2068,6 @@ impl Processes for FakeProcesses {
 
     fn spawn(&self, socket: &Path) -> anyhow::Result<()> {
         let stop = CancellationToken::new();
-        self.starts
-            .spawned
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let vmm = FakeVmm(
             Arc::default(),
             self.begun.clone(),
@@ -2140,12 +2105,6 @@ impl Processes for FakeProcesses {
 
     async fn end(&self, socket: &Path, within: Duration) -> anyhow::Result<()> {
         self.ended_within.lock().unwrap().push(within);
-        let ends = *self.ends.lock().unwrap();
-        assert!(ends != Ends::Panics, "ending a vmm panics");
-        if ends == Ends::Outlived {
-            let _ = std::fs::remove_file(socket);
-            return Ok(());
-        }
         let ended = self.running.lock().unwrap().remove(socket);
         if let Some((stop, _)) = ended {
             stop.cancel();
@@ -2218,9 +2177,6 @@ struct Here {
     /// Never says its sizes, which it tells last of what it holds, as a
     /// storage server that is not up yet.
     never_sized: bool,
-    /// Says what it holds, on a new link or asked again, only once told to, as
-    /// a storage server that has only just come up.
-    holds_later: Option<Arc<tokio::sync::Notify>>,
     /// The places each read on up to a point was given, as the worker that
     /// writes the disk named them.
     followed_with: Vec<Vec<(String, u64)>>,
@@ -2746,14 +2702,7 @@ impl FakeStorage {
                 here.forget_orders += 1;
                 vec![]
             }
-            O::Local(wire::OrderLocal {}) => {
-                let later = self.here.lock().unwrap().holds_later.is_some();
-                if later {
-                    Vec::new()
-                } else {
-                    vec![self.local()]
-                }
-            }
+            O::Local(wire::OrderLocal {}) => vec![self.local()],
             O::Grow(grow) => {
                 self.here
                     .lock()
@@ -2800,20 +2749,10 @@ impl StorageLink for FakeStorage {
         let (saying, said) = mpsc::channel(64);
         self.here.lock().unwrap().talking = Some(saying.clone());
         let storage = self.clone();
-        let later = storage.here.lock().unwrap().holds_later.clone();
-        match later {
-            Some(later) => {
-                let (storage, saying) = (storage.clone(), saying.clone());
-                tokio::spawn(async move {
-                    later.notified().await;
-                    let _ = saying.send(storage.local()).await;
-                });
-            }
-            None => saying
-                .send(storage.local())
-                .await
-                .map_err(|_| Status::internal("the fake storage server cannot talk"))?,
-        }
+        saying
+            .send(storage.local())
+            .await
+            .map_err(|_| Status::internal("the fake storage server cannot talk"))?;
         let old_build = storage.here.lock().unwrap().old_build;
         let (store, behind) = {
             let here = storage.here.lock().unwrap();

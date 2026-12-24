@@ -8,11 +8,9 @@
 #                                    SERVER_SH=<path> to use another server.sh than the one beside this script.
 #                                    ASKER=<path> to the built asker (tests/strict/save-cost), default from
 #                                    CARGO_TARGET_DIR.
-#                                    CASES="removed" for some of the cases alone, by the names in silence.py.
 #
 # Cases, in this order: the monitor frozen and let go on; the monitor killed; the machine stopped by virtax with
-# --force; the machine removed, with its port still there; and LAST the machine's server switched off
-# (server.sh down --hard): after it the cluster is not whole.
+# --force; and LAST the machine's server switched off (server.sh down --hard): after it the cluster is not whole.
 # For each: silence, a reset or an answer on a connection made before and on a new one, at once and 20 s later, and
 # each reset that came from the public port with the hardware address of the computer that sent it (tcpdump here).
 set -euo pipefail
@@ -36,9 +34,8 @@ run() {
   for n in 60 61 62; do
     echo "$n $(server show "$n" | sed -n 's/^address=//p') $(server ssh "$n" 'cat /sys/class/net/$(ip -o route get 1.1.1.1 | sed -n "s/.* dev \([^ ]*\).*/\1/p")/address')"
   done > "$out/servers.txt"
-  for case in ${CASES:-stopped killed ended removed off}; do
+  for case in stopped killed ended off; do
     # Each machine has a copy of the disk for itself: the machine before can still be on its way out.
-    # ignored: without a copy the disk itself is used, and rounds.txt says so
     own=$(server ssh 63 "vx disk copy $disk --name silence-$case --json 2> /dev/null | jq -r '.id // empty'" || true)
     if [ -n "$own" ]; then echo "$case: its own copy of the disk"; else echo "$case: the disk itself, no copy could be made"; fi >> "$out/rounds.txt"
     read -r machine address port worker <<< "$(server ssh 63 "set -e
@@ -53,31 +50,23 @@ run() {
     tcpdump -e -n -l -i "$bridge" "tcp src port $port and (tcp[tcpflags] & tcp-rst != 0)" > "$out/resets-$case.txt" 2> /dev/null &
     watcher=$!
     SILENCE_OFF="bash '$server_sh' down $n --hard" python3 -I "$here/silence.py" "$address" "$port" "$machine" "$out/seen.jsonl" "$case" \
-      -- bash "$server_sh" ssh "$n" -- bash "$server_sh" ssh 63 | tee -a "$out/steps.txt" || true # ignored: what it saw until then is in the file, and is counted
+      -- bash "$server_sh" ssh "$n" -- bash "$server_sh" ssh 63 | tee -a "$out/steps.txt" || true
     sleep 1
-    # ignored: it may have ended already
     kill "$watcher" 2> /dev/null || true
-    # ignored: it was ended here, so its exit code is no answer
     wait "$watcher" 2> /dev/null || true
     # tcpdump leaves one empty line when it is ended: only lines that hold a packet count.
-    # ignored: grep ends with 1 when it counts none
     echo "$case: $(grep -c . "$out/resets-$case.txt" || true) resets came from the public port" | tee -a "$out/rounds.txt"
-    # With the case "removed" the machine is gone by now, and its disk is all that is left.
-    # ignored: what is left is seen in machines-after, and changes no answer
-    [ "$case" != removed ] || server ssh 63 "vx disk remove $own > /dev/null 2>&1" || true
     server ssh 63 "vx machine stop $machine --force > /dev/null 2>&1
-      for i in \$(seq 1 $([ "$case" = removed ] || echo 30)); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
-      vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true # ignored: a list that is not there says so itself
-    # ignored: a server that is off has no such file
+      for i in \$(seq 1 30); do vx machine remove $machine ${own:+--disks all} > /dev/null 2>&1 && break; sleep 3; done
+      vx machine list 2>&1 | tail -4" > "$out/machines-after-$case.txt" || true
     [ "$case" = off ] || server ssh "$n" 'rm -f /root/save-cost' || true
   done
-  # ignored: what is left changes no answer
   server ssh 63 "vx network remove $net > /dev/null 2>&1" || true
   { date -u +%FT%TZ; echo "load of the computer under the servers: $(cut -d' ' -f1-3 /proc/loadavg)"; } > "$out/server.txt"
   python3 -I "$here/silence.py" facts "$out" "${COMMIT:-$(git -C "$here" rev-parse HEAD)}" "bash tests/strict/silence-cluster.sh run <out>"
   sums=$(cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum)
   printf '%s\n' "$sums" > "$out/SHA256SUMS"
-  [ "$case" != off ] || echo "the server that was switched off stays off: server $n"
+  echo "the server that was switched off stays off: server $n"
 }
 
 case ${1:-}:$# in
