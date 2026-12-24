@@ -13,7 +13,7 @@ lib=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 stop() { echo "$1"; exit 1; }
 parts=(cluster-lib-1 cluster-lib-2 cluster-rest-1 cluster-rest-2 cluster-rest-3 cluster-rest-4 cluster-order
   storage-1 storage-2 storage-engine-1 storage-engine-2 storage-rest vm net node
-  worker-1 worker-2 worker-3 worker-alone-1 worker-alone-2 worker-root rest-1 rest-2 rest-3)
+  worker-1 worker-2 worker-3 worker-4 worker-alone-1 worker-alone-2 worker-root rest-1 rest-2 rest-3)
 
 case ${1:-} in
   parts)
@@ -96,7 +96,7 @@ fi
 # Which part runs what of a changed crate: lines "<package> <what>". The folder decides, so that a new
 # crate is not lost. A crate too slow for one job is cut: lib1/lib2 are halves of the library's tests,
 # engine1/engine2 halves of the tests of storage's largest test program, quarter1 to quarter4 every
-# fourth one of the cluster's programs, bins1 to bins3 thirds of the worker's tests, root its tests for
+# fourth one of the cluster's programs, bins1 to bins4 quarters of the worker's tests, root its tests for
 # root alone, others is storage's programs without the largest.
 large=engine
 # One program of the cluster takes six minutes on a runner by itself, so it has the part cluster-order.
@@ -135,7 +135,7 @@ takes() { # takes <package> <crate folder>
         if [ "$name" = virtax-storage ]; then echo "$name others"; else echo "$name all"; fi
       fi
       ;;
-    worker-[123])
+    worker-[1234])
       if [ "$home" = worker ]; then echo "$name bins${part##*-}"; fi
       ;;
     worker-alone-[12]) if [ "$home" = worker ]; then echo "$name alone${part##*-}"; fi ;;
@@ -473,15 +473,15 @@ for line in "${selected[@]}"; do
       fi
       ;;
     bins*)
-      # The thirds are of the programs. A library of the worker, and the examples in its documentation,
-      # run whole in the first third.
+      # The quarters are of the programs. A library of the worker, and the examples in its documentation,
+      # run whole in the first quarter.
       if [ "$what" = bins1 ] && has_library "$name"; then
         ran cargo test --locked --no-fail-fast --package "$name" --lib -- "${skip[@]}"
         ran cargo test --locked --no-fail-fast --package "$name" --doc
       fi
       found=$(programs_of "$name")
       while read -r -a words; do
-        MAY_BE_EMPTY=1 CUT=3 run_half "$name" "${what#bins}" "${words[@]}"
+        MAY_BE_EMPTY=1 CUT=4 run_half "$name" "${what#bins}" "${words[@]}"
       done <<< "$found"
       ;;
     order)

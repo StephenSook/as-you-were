@@ -1108,8 +1108,13 @@ suite_group() {
   sed -i 's/"newplace"]/"newplace", "worker\/bin"]/' "$repo/virtax/Cargo.toml"
   (cd "$repo/virtax" && cargo generate-lockfile --offline -q)
   (cd "$repo" && "$python" tests/ci/ignored.py > tests/ci/virtax-ignored.txt)
-  want 1 'planted' 'suite: a failing test of the worker is in one third' bash "$suite" part worker-2 "$repo"
-  want 0 '1 tests in this part' 'suite: and another third runs its own' bash "$suite" part worker-1 "$repo"
+  want 1 'planted' 'suite: a failing test of the worker is in one quarter' bash "$suite" part worker-2 "$repo"
+  want 0 '1 tests in this part' 'suite: and another quarter runs its own' bash "$suite" part worker-1 "$repo"
+  # Sorted by name, the fourth test is the fourth part's.
+  printf '#[test]\nfn z_fourth() { panic!("planted in the fourth"); }\n' >> "$repo/virtax/worker/bin/src/main.rs"
+  want 1 'planted in the fourth' "suite: the fourth quarter of the worker's tests is run" bash "$suite" part worker-4 "$repo"
+  want 0 '1 tests in this part' 'suite: and the first quarter does not run it' bash "$suite" part worker-1 "$repo"
+  head -n -2 "$repo/virtax/worker/bin/src/main.rs" > "$work/main.rs" && cp "$work/main.rs" "$repo/virtax/worker/bin/src/main.rs"
   want 0 '0 listed ignored tests not run' 'suite: the worker tests for root have a part of their own' \
     "${root[@]}" bash "$suite" part worker-root "$repo"
   sed -i 's/fn as_root_c() {}/fn as_root_c() { panic!("planted"); }/' "$repo/virtax/worker/bin/src/main.rs"
@@ -1202,7 +1207,7 @@ suite_group() {
   printf 'virtax-worker\t--bin virtax-worker\theavy\n' >> "$repo/tests/ci/alone.txt"
   want 1 'run alone: virtax-worker heavy: FAILED' 'suite: the worker tests that run alone have a part of their own' \
     bash "$suite" part worker-alone-1 "$repo"
-  want 0 '1 tests in this part' 'suite: and the thirds do not run them' bash "$suite" part worker-1 "$repo"
+  want 0 '1 tests in this part' 'suite: and the quarters do not run them' bash "$suite" part worker-1 "$repo"
   printf 'virtax-worker\t--bin virtax-worker\tsecond\n' >> "$repo/tests/ci/alone.txt"
   want 0 'run alone: virtax-worker second: ok' 'suite: the second part of them runs the second test' \
     bash "$suite" part worker-alone-2 "$repo"
@@ -1464,7 +1469,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=56
+    planned=58
     suite_group
     ;;
   workflow)

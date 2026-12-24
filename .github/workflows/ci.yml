@@ -133,7 +133,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [cluster-lib-1, cluster-lib-2, cluster-rest-1, cluster-rest-2, cluster-rest-3, cluster-rest-4, cluster-order, storage-1, storage-2, storage-engine-1, storage-engine-2, storage-rest, vm, net, node, worker-1, worker-2, worker-3, worker-alone-1, worker-alone-2, worker-root, rest-1, rest-2, rest-3]
+        part: [cluster-lib-1, cluster-lib-2, cluster-rest-1, cluster-rest-2, cluster-rest-3, cluster-rest-4, cluster-order, storage-1, storage-2, storage-engine-1, storage-engine-2, storage-rest, vm, net, node, worker-1, worker-2, worker-3, worker-4, worker-alone-1, worker-alone-2, worker-root, rest-1, rest-2, rest-3]
     env:
       AYW_PREPARE: 1
       AYW_ROOT_TESTS: 1
