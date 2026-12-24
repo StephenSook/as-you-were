@@ -36,6 +36,8 @@ check() { # check <ours|virtax> <workspace> <package arguments...>
   (
     cd "$where"
     toolchain
+    # Our workspaces build into one folder, so that a library that several of them use is built once.
+    if [ "$whose" = ours ]; then export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/target}; fi
     echo "== $where: $(rustc --version), $(cargo clippy --version)"
     if [[ $where == *ebpf* ]]; then
       cargo fmt --all --check || stop "not formatted: $where"

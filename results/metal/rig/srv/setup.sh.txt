@@ -1,0 +1,6 @@
+# once on each server: packages, newer Ubuntu kernel (the one the module was tested with), nothing that updates by itself
+set -u; export DEBIAN_FRONTEND=noninteractive; systemctl stop unattended-upgrades apt-daily.timer apt-daily-upgrade.timer 2>/dev/null; systemctl mask apt-daily.service apt-daily-upgrade.service unattended-upgrades 2>/dev/null
+for i in $(seq 1 30); do fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || break; sleep 2; done
+apt-get update -q > /root/apt1.log 2>&1; echo "update rc=$?"
+apt-get install -y -q --no-install-recommends linux-image-generic-hwe-24.04 linux-headers-generic-hwe-24.04 build-essential libibverbs-dev ibverbs-providers ibverbs-utils rdma-core busybox-static cpio dwarves python3 zstd bridge-utils > /root/apt2.log 2>&1; echo "install rc=$?"
+tail -2 /root/apt2.log; ls /boot/vmlinuz*; cat /proc/cmdline; dpkg -l | grep -c kdump

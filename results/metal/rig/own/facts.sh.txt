@@ -1,0 +1,11 @@
+ #!/bin/busybox sh
+# one list of what this kernel uses. The same script runs in the ordinary system and in the small second kernel
+echo "SYSTEM kernel=$(uname -r) processors=$(grep -c ^processor /proc/cpuinfo) memory=$(grep MemTotal /proc/meminfo | tr -s ' ') clock=$(cat /sys/devices/system/clocksource/clocksource0/current_clocksource) microcode=$(grep -m1 microcode /proc/cpuinfo | cut -d: -f2)"
+echo "START-LINE $(cat /proc/cmdline)"
+for f in /sys/module/kvm/parameters/* /sys/module/kvm_amd/parameters/* /sys/module/ccp/parameters/*; do echo "SWITCH ${f#/sys/module/} = $(cat $f 2>/dev/null)"; done
+for f in /sys/devices/system/cpu/vulnerabilities/*; do echo "WEAKNESS ${f##*/}: $(cat $f)"; done
+echo "FLAGS $(grep -m1 ^flags /proc/cpuinfo | cut -d: -f2)"
+for d in /sys/block/nvme*n1; do [ -e $d ] || continue; echo "DRIVE ${d##*/}: queues $(ls $d/mq | wc -l), requests in each $(cat $d/queue/nr_requests), scheduler $(cat $d/queue/scheduler), interrupts of $(basename $(readlink -f $d/device/device 2>/dev/null || echo ?)) $(ls $d/device/device/msi_irqs 2>/dev/null | wc -l)"; done
+for n in /sys/class/net/*; do [ -e $n/device ] && [ "$(cat $n/operstate)" = up ] && echo "CARD $(basename $(readlink -f $n/device)): rx queues $(ls -d $n/queues/rx-* | wc -l), tx queues $(ls -d $n/queues/tx-* | wc -l), interrupts $(ls $n/device/msi_irqs 2>/dev/null | wc -l), speed $(cat $n/speed)"; done
+dmesg | grep -iE 'AMD-Vi|iommu: |kdump' | grep -v 'iommu group' | cut -c1-200 | sed 's/^\[[^]]*\] /KERNEL /'
+cat /proc/iomem > "$2.iomem"; "$1" "$2.tables"

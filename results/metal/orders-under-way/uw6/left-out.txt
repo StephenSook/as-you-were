@@ -1,0 +1,11 @@
+server-a/facts.iomem 3357
+server-a/facts.tables 189
+server-a/k2/facts.iomem 2964
+server-a/k2/facts.tables 456628
+server-a/k2/facts2.iomem 2994
+server-a/k2/facts2.tables 138227
+server-a/k2/iommu0.tables 5279445
+server-a/k2/last 16
+server-a/k2/pair.bin 4096
+server-a/k2/pair.bin.console 33444
+server-a/k2/state.bin 671744
