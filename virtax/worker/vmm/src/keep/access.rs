@@ -124,11 +124,19 @@ impl Numbers {
         number
     }
 
-    /// What was carried out again is done.
+    /// What was carried out again is done. Its number stays in its place:
+    /// the exit it came from may be handed over once more.
     fn done(&self, processor: usize) {
-        let [begun, finished, again] = self.of(processor);
+        let [begun, finished, _] = self.of(processor);
         finished.store(begun.load(Ordering::Relaxed), Ordering::Release);
-        again.store(0, Ordering::Release);
+    }
+
+    /// The machine is in a run of its own now, and an exit of the one before
+    /// is refused: none of its accesses is carried out again any more.
+    pub fn go_on(&self) {
+        for processor in 0..self.processors {
+            self.of(processor)[2].store(0, Ordering::Release);
+        }
     }
 }
 
@@ -348,6 +356,9 @@ pub fn answer_again(
     if again != 0 {
         // The vmm that ended was itself carrying the access out again, with
         // no other instruction run since.
+        if again & PAST != 0 && finished == again & !PAST {
+            return Again::Done;
+        }
         return match recorded {
             Some(access) if access.number != again & !PAST => {
                 Again::Refuse("another access was made while one was carried out again")
@@ -768,6 +779,41 @@ mod tests {
             ..exit
         };
         assert_eq!(answer_again([5, 5, 5], Some(&a), &gone), Again::Done);
+    }
+
+    /// A vmm that carried an access out again may end before the machine runs.
+    /// The next one is given the same exit: the access is not made once more.
+    #[test]
+    fn what_was_carried_out_again_is_not_made_a_third_time() {
+        let directory = tempfile::tempdir().expect("a directory");
+        for changes in [true, false] {
+            let path = directory.path().join(format!("access-{changes}"));
+            let numbers = Numbers::create(&path, 1).expect("made");
+            let recorded = RefCell::new(None);
+            let part = |_: &mut [u8]| {
+                if changes {
+                    *recorded.borrow_mut() = NOW.with_borrow(Clone::clone);
+                }
+            };
+            // KVM gave it to no vmm before.
+            let exit = Exit {
+                count: 2,
+                data: b"AB".to_vec(),
+                open: false,
+                ..written(false)
+            };
+            let ask = || {
+                let numbers = numbers.read(0).expect("one processor");
+                answer_again(numbers, recorded.borrow().as_ref(), &exit)
+            };
+            assert_eq!(ask(), Again::Make(0));
+            let mut data = exit.data.clone();
+            numbered_again(&numbers, &exit, true, &mut data, 0, part);
+            finish_again(&numbers, 0);
+            assert_eq!(ask(), Again::Done);
+            numbers.go_on();
+            assert_eq!(numbers.read(0), Some([1, 1, 0]));
+        }
     }
 
     #[test]

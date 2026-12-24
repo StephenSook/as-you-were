@@ -394,6 +394,42 @@ fn memory_that_ends_with_the_kernel_is_no_protection() {
     assert!(order.unprotected.iter().all(|lack| lack.by_panic));
 }
 
+/// The exits a machine came back with are refused once its processors are
+/// handed over, and until then what was carried out for them is known.
+#[test]
+fn what_was_carried_out_again_is_known_until_the_processors_are_handed_over() {
+    let directory = tempfile::tempdir().unwrap();
+    drop(running(directory.path()));
+    let mut back = left(directory.path());
+    back.exits[1] = Exit {
+        processor: 1,
+        reason: 2,
+        port: true,
+        write: true,
+        place: 0x3f8,
+        size: 1,
+        count: 2,
+        data: b"AB".to_vec(),
+        ..Default::default()
+    };
+    let what = |keep: &Keep| keep.again().unwrap().remove(1);
+    let keep = Keep::take_up(directory.path(), back.clone()).unwrap();
+    let (exit, again) = what(&keep);
+    assert_eq!(again, Again::Make(0));
+    access::numbered_again(keep.numbers(), &exit, true, &mut b"AB".to_vec(), 0, |_| {});
+    access::finish_again(keep.numbers(), 1);
+    drop(keep);
+
+    let keep = Keep::take_up(directory.path(), back.clone()).unwrap();
+    assert_eq!(what(&keep).1, Again::Done);
+    keep.order(|order| order.set_phase(kept::Phase::Running));
+    assert!(keep.write_down(Path::new("/dev/null"), 2, |_, _, _| Ok(())));
+    assert_eq!(keep.numbers().read(1), Some([1, 1, 0]));
+    drop(keep);
+    let late = Keep::take_up(directory.path(), back);
+    assert!(matches!(late, Err(Refused::RanOn)));
+}
+
 /// Whether a crash would find the machine's processors is asked of what is
 /// written while it runs, and follows each time the host module is asked.
 #[test]

@@ -965,6 +965,7 @@ impl Keep {
             order.processors = all;
             (order.crash, order.written) = (crash, written);
         });
+        self.numbers.go_on();
         match taken {
             true => tracing::info!(processors = count, "a crash writes the processors down"),
             false => drop(lock(&self.crash).take()),

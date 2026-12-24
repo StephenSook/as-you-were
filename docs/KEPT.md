@@ -91,7 +91,7 @@ A worker that knows nothing of this keeps its machines too: a monitor started wi
 
 A caller of `Keep` decides that by `or_unprotected`. With it, the machine is one of those. Without it, `Vmm.Start` and `Vmm.Prepare` refuse. They also refuse, with it or without, when another monitor that lives keeps its machine in the directory, because that machine may be this one and may run. The refusal is known by its detail and not by its text: `virtax.vmm.kept.NotKept{why}`, read with `virtax_program::failure_detail::<kept::NotKept>(&status, "virtax.vmm.kept.NotKept")`. Every other failed start has `virtax.machine.CannotStart` as before.
 
-A machine comes back once from what is kept: the new monitor writes on in the same files. If its server crashes again before the machine ran, the processors' notes are the ones of that second end, and the same calls are made again.
+A machine comes back once from what is kept: the new monitor writes on in the same files. The exits it was given count until its processors are handed over for the next crash, which is before any of them runs; after that they are refused (`RanOn`). If the monitor ends in between, the same exits may be given to another one: `access` names what was carried out for them already, and that is not done a second time.
 
 `Refused` says why a machine cannot go on: `Nothing`, `Starting`, `HandedOut` (it may run somewhere else), `Ended` (it had switched itself off or asked for a restart), `NotProtected` with every reason, `Unreadable`, `Held` (another monitor that lives keeps its machine there), `RanOn` (the exits are of a run that is over), `NotItsExits` (a processor is missing or there twice, or an access has not the bytes or the size it says). The last two come only when a monitor takes the machine up.
 
@@ -148,7 +148,7 @@ File `access`: the numbers of each processor's accesses to devices.
 | 8 | 4 | version, 1 |
 | 12 | 4 | processors |
 | 64 | 4 each | words: the PCI address, the clock's index, vsock's next port, how the machine ended (0: it runs) |
-| 4096 + 64 n | 24 | processor n: u64 begun, u64 finished, u64 the one carried out again (0: none; highest bit set: a write the processor is past) |
+| 4096 + 64 n | 24 | processor n: u64 begun, u64 finished, u64 the one carried out again (0: none; highest bit set: a write the processor is past), until the processors are handed over |
 
 An access that changed a device stands with its answer (message `Access`) in the record of that device's new state, so that both are there or neither.
 
