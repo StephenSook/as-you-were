@@ -16,7 +16,7 @@ These rounds were made with throwaway programs (`rig/`), not with As You Were it
 | `missed-note` | Is a machine started again when its last state was not saved whole? | 3 |
 | `hangs` | Does it also work when the kernel hangs and does not panic? | 5 |
 | `avic` | What is needed when a machine's processors run their own interrupt controllers? | 11 |
-| `shut-way` | Why does a caller sometimes wait 13 s and not 3? (with As You Were itself) | 5 |
+| `shut-way` | Why does a caller sometimes wait 13 s and not 3, and does the repair end it? (with As You Were itself) | 10 |
 
 **What was taken out.** `tests/metal/clean.py` made these copies: addresses, hardware addresses, ids of disks and names of the servers are gone, with a word in their place. It takes the version number of the card's firmware package for an address, too. Files with tables of the memory and files that are no text are left out; `left-out.txt` in each round names them with their size. The programs in `rig/` are there to be read, with `.txt` behind their names; as they are they do not run.
 

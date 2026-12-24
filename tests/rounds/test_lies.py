@@ -176,7 +176,7 @@ def test_an_event_that_did_not_happen(service, tmp_path, case):
     w = Witness.open(service(), tmp_path / "round")
     w.mark("boundary", {"case": case})
     assert w.check() == {"verdict": "INCOMPLETE", "reason": "event_not_observed"} | {
-        k: v for k, v in w.steps[-1]["data"].items() if k not in ("verdict", "reason")}
+        k: v for k, v in w.steps[-1]["data"].items() if k not in ("verdict", "reason", "about")}
 
 
 @pytest.mark.parametrize("found,verdict,reason", [
@@ -210,7 +210,8 @@ def signed(path):
     answers = record.rows(path / "guest.jsonl")
     lines = []
     for n, (m, a) in enumerate(zip(asked, answers), 1):
-        a.update(chain=chains[n-1], reverse=chains[n-1], proof=m["expected_proof"])
+        had = b"".join(map(work.record, chains[:n-1]))
+        a.update(found=[len(had), work.sha(had)], chain=chains[n-1], reverse=chains[n-1], proof=m["expected_proof"])
         if "devices" in a:
             wrote = b"".join(map(work.record, chains[:n]))
             a["devices"].update(readback=work.sha(work.record(chains[n-1])),
@@ -352,16 +353,26 @@ def test_what_is_read_comes_from_the_disk(tmp_path, monkeypatch):
     assert flags and all(f & os.O_DIRECT for f in flags)
 
 
+def test_the_marker_is_read_from_the_disk_each_time(stand):
+    """It was read once at the start and told from memory, on a new connection too."""
+    rig = stand()
+    before = rig.inspection()
+    (rig.folder / "witness.disk").write_bytes(bytes(32))
+    after = rig.inspection()
+    assert after["boot"] == before["boot"] and after["disk"] == work.sha(bytes(32)) != before["disk"]
+    (rig.folder / "witness.disk").unlink()
+    with pytest.raises((OSError, ValueError)):
+        rig.inspection()
+    assert not (rig.folder / "witness.disk").exists()
+
+
 # Two broken guests on loopback, as a test that the caller sees more than an answer.
 
 def test_a_processor_that_was_taken_away(stand, tmp_path):
     rig = stand()
     w = rig.witness(tmp_path / "round", "caller")
     w.mark("boundary", {"case": "live"})
-    guest = rig.children[0].pid
-    left = sorted(os.sched_getaffinity(guest))[0]
-    for thread in os.listdir(f"/proc/{guest}/task"):
-        os.sched_setaffinity(int(thread), {left})
+    (rig.folder / "processor-1-gone").touch()
     result = w.check()
     assert (result["verdict"], result["reason"]) == ("FAIL", "processor_stalled")
 

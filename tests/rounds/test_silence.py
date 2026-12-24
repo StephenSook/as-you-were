@@ -73,7 +73,7 @@ def test_the_numbers_go_on_until_the_machine_is_back(lingering, replay):
     asked, answers, steps = times(lingering)
     panic, back = steps["panic"]["data"], steps["kernel_changed"]["t_ms"]
     # When the server let the machine go on, by the clock of the round.
-    on = int((lingering.parents[1] / "went-on").read_text().split()[int(lingering.name[0]) - 1])
+    on, = map(int, (lingering.parents[1] / f"server-{lingering.name}" / "went-on").read_text().split())
     on = panic["asked_ms"] + (on - panic["asked_ns"]) // 10**6
     assert any(panic["seen_ms"] < a["t_ms"] < on for a in answers)  # The old Linux still ran after its last line.
     n = longest(asked, answers)
@@ -183,8 +183,9 @@ def test_a_long_wait_before_the_last_line(lingering, tmp_path, replay):
     def line(t):
         change(raw, "events.jsonl", lambda lines: [
             e["data"].update(seen_ms=t) for e in lines if e["step"] == "panic"])
+    # The new caller knocks after that line, so the time of its answer goes with it.
     change(raw, "events.jsonl", lambda lines: [
-        e.update(t_ms=answers[n+2]["t_ms"] + 700) for e in lines if e["step"] == "panic"])
+        e.update(t_ms=answers[n+2]["t_ms"] + 700) for e in lines if e["step"] in ("panic", "new_connection")])
     def later(lines):
         for row in lines:
             if row["count"] > n + 2 if "step" not in row else row["t_ms"] > answers[n+1]["t_ms"]:
