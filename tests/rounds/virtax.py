@@ -186,11 +186,12 @@ class Rig:
     def disk(self, owner):
         """A copy of the disk that was prepared on the server, or a new one from the image. A server
         without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
-        made of exactly this image, which its name says by hash."""
+        made of exactly this image. The hash in its name says so, from whatever place it was fetched."""
         base = self.desk('if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
         if base:
             row = json.loads(self.vx("disk", "get", base, "--json"))
-            if row["says"]["image"] != self.image or row["ready"] is not True:
+            same = str(row["says"]["image"]).endswith("@" + self.image.split("@")[1])
+            if not same or row["ready"] is not True:
                 raise NoImage("the disk that ~/python.disk names is not a ready one of " + self.image)
             disk = self.make(owner, "disk", "copy", base)["id"]
         else:
