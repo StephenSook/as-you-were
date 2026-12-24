@@ -211,13 +211,7 @@ fn apart(kept: Vec<String>, stayed_down: impl Fn(&str) -> Option<String>) -> (Ve
 /// need its network, and its own system does the rest. `crash` is what the crash path left, on a server that has one.
 fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(), String> {
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
-    let cause = crash.map(|(order, room)| {
-        let read = Room::open(room).and_then(|room| Cause::read(&room, order.number, &order.boot));
-        read.unwrap_or_else(|why| {
-            steps.done(&why);
-            Cause::unknown(&order.boot)
-        })
-    });
+    let cause = crash.map(|(order, room)| cause(Room::open(room).as_deref(), order, steps));
     let list = Path::new(NET_FILE).exists();
     steps.done(nothing_kept(list));
     // Its own machines' connections stay away. Those that go through to machines of other servers come back.
@@ -234,6 +228,14 @@ fn without_machines(steps: &Steps, crash: Option<(&Order, &Path)>) -> Result<(),
     after_one_more(ready::anew(), steps);
     later(rest, steps);
     Ok(())
+}
+
+fn cause(room: Result<&[u8], &String>, order: &Order, steps: &Steps) -> Cause {
+    let (cause, why) = Cause::find(room, order.number, &order.boot);
+    if let Some(why) = why {
+        steps.done(&why);
+    }
+    cause
 }
 
 /// This crash is over. `raise loaded` says too when nothing would write the machines down in the next one.
@@ -328,7 +330,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     let network = network(&all);
     let rest = go_over(steps)?;
     let far = programs::pool_is_far(fs::read_to_string(programs::CONFIG).as_deref().unwrap_or_default());
-    let cause = Arc::new(Cause::read(&room, order.number, &order.boot)?);
+    let cause = Arc::new(cause(Ok(&room), order, steps));
     after_one_more(ready::again(&room), steps);
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();

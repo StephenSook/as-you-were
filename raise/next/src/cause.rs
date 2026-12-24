@@ -44,7 +44,16 @@ struct Found {
 }
 
 impl Cause {
-    pub fn read(room: &[u8], number: u64, boot: &str) -> Result<Self, String> {
+    /// With the reason when the kernel left nothing that can be read. That crash is one more all the same, and each
+    /// machine that waits for it has a reason of its own to say.
+    pub fn find(room: Result<&[u8], &String>, number: u64, boot: &str) -> (Self, Option<String>) {
+        match room.map_err(Clone::clone).and_then(|room| Self::read(room, number, boot)) {
+            Ok(cause) => (cause, None),
+            Err(why) => (Self::unknown(boot), Some(why)),
+        }
+    }
+
+    fn read(room: &[u8], number: u64, boot: &str) -> Result<Self, String> {
         let record = Record::read(room, number)?;
         Ok(Self {
             file: FILE.into(),
@@ -55,9 +64,8 @@ impl Cause {
         })
     }
 
-    /// The kernel writes its record for machines. Where there was none it has written nothing, and that crash counts too:
-    /// this Linux began seconds after the other one died.
-    pub fn unknown(boot: &str) -> Self {
+    /// Its time is the one of now: this Linux began seconds after the other one died.
+    fn unknown(boot: &str) -> Self {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         Self {
             file: FILE.into(),
@@ -196,8 +204,11 @@ mod tests {
     #[test]
     fn a_crash_of_which_the_kernel_wrote_nothing_down_is_written_down_too() {
         let server = Server::new("nothing");
-        for boot in ["one", "two"] {
-            let cause = Cause { file: server.0.clone(), ..Cause::unknown(boot) };
+        // No room at all, and one in which there is no record.
+        for (boot, room) in [("one", Err(&"no room".to_owned())), ("two", Ok(&[0; 4096][..]))] {
+            let (cause, why) = Cause::find(room, 7, boot);
+            assert!(why.is_some_and(|why| !why.is_empty()));
+            let cause = Cause { file: server.0.clone(), ..cause };
             assert_eq!(cause.over(), (None, vec!["of this crash no machine is known to be the cause".into()]));
         }
         let lines = server.lines();
