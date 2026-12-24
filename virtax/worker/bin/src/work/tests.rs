@@ -2292,6 +2292,7 @@ struct Here {
     fetches: Vec<String>,
     freezes: usize,
     dropping_slowly: bool,
+    giving_up_slowly: bool,
     keeping_fails: bool,
     keeping_nothing: bool,
     saving_fails: bool,
@@ -2358,6 +2359,7 @@ impl FakeStorage {
                 .take_over_late
                 .as_ref()
                 .is_some_and(|(late, from)| late == volume && Instant::now() < *from),
+            O::GiveUp(_) if here.giving_up_slowly => true,
             O::GiveUp(wire::OrderGiveUp { volume, .. }) => {
                 here.take_over_late
                     .as_ref()

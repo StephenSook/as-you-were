@@ -6457,7 +6457,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         known: &Known,
     ) -> anyhow::Result<Vec<VolumeName>> {
         debug_assert!(known.is_of(id), "it is known of {id}");
-        let never_ran_here = !volumes.is_empty()
+        // In a worker that takes machines back these say nothing of that: the
+        // disk of a machine that ran here until the Linux before ended is held,
+        // and given up, as one that another worker has since.
+        let never_ran_here = self.raised.is_none()
+            && !volumes.is_empty()
             && self.parts.link.heard.read(|heard| {
                 volumes.iter().all(|volume| {
                     heard.held.contains(volume)
@@ -6528,9 +6532,9 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         // A machine that never ran here, a move to which was undone, is no
         // longer this worker's to let go of once the cluster has it on
         // another worker: its disks are that worker's, and are not waited for
-        // here. Never ran here: still kept arriving here, or every disk
-        // waited for heard held since its takeover or given up, before this
-        // drop's own orders. A machine that ran here, and may have written its
+        // here. Never ran here: still kept arriving here, or, in a worker that
+        // takes no machine back, every disk waited for heard held since its
+        // takeover or given up, before this drop's own orders. A machine that ran here, and may have written its
         // disks here, waits for each to be let go whatever the view says, and
         // so does a removal.
         let never_ran = lock(&self.arriving).contains(id) || never_ran_here;

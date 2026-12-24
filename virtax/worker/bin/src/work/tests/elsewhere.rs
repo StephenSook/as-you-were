@@ -2,7 +2,7 @@
 //! what this server has of it is old. To drop it would write that to the pool,
 //! over what the other one wrote.
 
-use super::raised::{Host, NOW, soon};
+use super::raised::{Host, NOW, Working, soon};
 use super::*;
 use crate::link;
 
@@ -242,4 +242,131 @@ async fn a_storage_server_is_told_whose_a_disk_is_by_what_is_agreed() {
         working.end().await;
     }
     host.end();
+}
+
+/// A worker that has the disk of a machine which another worker has by now. The
+/// storage server says whether that disk is held until its machine is resumed,
+/// and says nothing yet of one it is to give up.
+struct Waits {
+    host: Host,
+    working: Working,
+    id: MachineId,
+    volume: VolumeName,
+}
+
+impl Waits {
+    async fn start(name: &str, takes_back: bool, held: bool) -> Self {
+        let host = Host::new(name).await;
+        let id = MachineId::from("gone");
+        let volume = VolumeName::from("gone.root");
+        let (of, its) = (id.clone(), volume.clone());
+        let (like, its_volume) = (host.machine.clone(), host.its_volume());
+        host.local
+            .change(move |state| {
+                let mut found = state.volumes[&its_volume].clone();
+                (found.held, found.open) = (Some(OTHER.into()), Some(OTHER.into()));
+                found.live = Some("gone.live".into());
+                state.volumes.insert(its.clone(), found);
+                let mut machine = state.machines[&like].clone();
+                machine.on = Some(OTHER.into());
+                machine.disks[0].volume = its;
+                state.machines.insert(of, machine);
+            })
+            .unwrap();
+        {
+            let mut here = host.here.lock().unwrap();
+            here.giving_up_slowly = true;
+            here.warmed.push(volume.0.clone());
+            if held {
+                here.held.insert(volume.0.clone());
+            }
+        }
+        let records = takes_back.then(|| host.records(NOW, false));
+        let working = host.work_with(records, &host.local);
+        let waits = Self {
+            host,
+            working,
+            id,
+            volume,
+        };
+        let heard = &waits.working.shared.parts.link.heard;
+        let knows = || heard.read(|heard| heard.server_holds.is_some());
+        soon("the storage server says what it has", knows).await;
+        assert_eq!(heard.read(|heard| heard.held.contains(&waits.volume)), held);
+        waits
+    }
+
+    /// Whether the wait ends within `within`, with the disk let go.
+    async fn ends(&self, within: Duration) -> bool {
+        let volumes = std::slice::from_ref(&self.volume);
+        let dropping = self.working.shared.drop_volumes(&self.id, volumes, false);
+        match tokio::time::timeout(within, dropping).await {
+            Ok(kept) => {
+                assert_eq!(kept.expect("it is let go"), Vec::new());
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    fn is_given_up(&self) -> bool {
+        let heard = &self.working.shared.parts.link.heard;
+        heard.read(|heard| heard.dropped.contains(&self.volume))
+    }
+}
+
+/// In a worker that takes machines back, the disk of a machine that ran here
+/// until the Linux before ended is waited for until the storage server has said
+/// that it is given up, at each try. That it is being given up, or held, is no
+/// sign there that its machine never ran here.
+#[tokio::test]
+async fn a_disk_that_another_worker_has_since_is_waited_for_at_each_try() {
+    let (mut both, mut early) = (Vec::new(), Vec::new());
+    for held in [false, true] {
+        let waits = Waits::start(&format!("waited-for-{held}"), true, held).await;
+        for a_try in 1..=3 {
+            if waits.ends(Duration::from_millis(300)).await {
+                early.push((held, a_try));
+            }
+        }
+        both.push(waits);
+    }
+    assert!(
+        early.is_empty(),
+        "(held, try) that end before the storage server has said it: {early:?}"
+    );
+    for waits in both {
+        waits.host.here.lock().unwrap().giving_up_slowly = false;
+        assert!(waits.ends(Duration::from_secs(10)).await);
+        assert!(waits.is_given_up());
+        let (dropped, elsewhere) = waits.host.pushed_and_not();
+        assert!(!dropped.contains(&waits.volume.0), "{dropped:?}");
+        // The worker's own pass may have ordered it at the same time.
+        let as_anothers = elsewhere.iter().all(|of| *of == waits.volume.0);
+        assert!(!elsewhere.is_empty() && as_anothers, "{elsewhere:?}");
+        waits.working.end().await;
+        waits.host.end();
+    }
+}
+
+/// The disk of a machine that never ran here, as after a move that is undone,
+/// is not waited for once the machine is on another worker: where machines come
+/// back by the mark that it was still arriving, elsewhere also by its disk that
+/// is held.
+#[tokio::test]
+async fn a_disk_of_a_move_undone_is_not_waited_for() {
+    for takes_back in [true, false] {
+        let name = format!("undone-{takes_back}");
+        let waits = Waits::start(&name, takes_back, !takes_back).await;
+        if takes_back {
+            lock(&waits.working.shared.arriving).insert(waits.id.clone());
+        }
+        assert!(
+            waits.ends(Duration::from_secs(5)).await,
+            "takes machines back: {takes_back}"
+        );
+        assert!(!waits.is_given_up());
+        waits.working.end().await;
+        waits.host.end();
+    }
 }
