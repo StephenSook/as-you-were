@@ -205,10 +205,10 @@ crash is over: then the round is INCOMPLETE and the crash still counts.
 
 6. **The computer under the server has memory and rest.** Start each round with `next.sh play <run> -- <command>`. If the
    command ends with 75 and says `NOT STARTED` or `NOT A RESULT`, that computer had no memory left. Then the round is
-   neither for nor against. It goes into the list of the orders with its reason, and what that computer's kernel says
-   goes into the folder of the run (`kernel.txt`). `again.py` names it, and it is in no number. After an order to crash
-   that needs a line of the kernel which says that it ended the server of this very round, or `run.py`. If it ended
-   something else in that minute, the crash counts. The round is not repeated in silence: order a new one with another
+   neither for nor against. It goes into the list of the orders with its reason. `again.py` names it, and it is in no
+   number. After an order to crash that needs a line of that computer's kernel which says that it ended the server of
+   this very round, or `run.py`. That line goes into the folder of the run (`kernel.txt`), without the name of the
+   computer. If the kernel ended something else in that minute, the crash counts. The round is not repeated in silence: order a new one with another
    name. Let no build and no other large program run there for the time of the series.
 
 Say before the first round how many there will be, and show all of them.

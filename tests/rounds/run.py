@@ -29,6 +29,7 @@ else:
 
 
 SEARCH = Path(__file__).resolve().parents[1] / "ci/keys.sh"
+NAME = re.compile("[a-z][a-z0-9-]{0,39}")  # Of a run. record.py asks for the same when it reads one from a file.
 
 
 def target(rig):
@@ -381,7 +382,7 @@ def main():
                    help="the server holds a second Linux of ours, so a crash has to be survived")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
     args = p.parse_args()
-    if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= 99:
+    if not NAME.fullmatch(args.run) or not 1 <= args.rounds <= 99:
         p.error("run ID or rounds")
     seeds = args.seed or new_seeds(args.rounds)
     if len(seeds) != args.rounds or len(set(seeds)) != len(seeds) or min(args.start, *seeds) < 1:

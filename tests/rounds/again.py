@@ -16,9 +16,9 @@ that did not go on, and from form 6 on a crash that is not in the list is an err
 
 again.py --ended <list of orders> <run> <what was said> <when it began> <folder of the run>
 is for next.sh, when a round has no result because the computer under the server had no memory left. It puts that into the
-list, and the lines in which the kernel of that computer says it into the folder as kernel.txt. Such a crash is named and is
-in no number, but only if the kernel ended the server of this very round or its caller. Another program that it ended in
-that minute is no excuse.
+list. Such a crash is named and is in no number, but only if the kernel of that computer says that it ended the server of
+this very round or its caller. Those lines go into the folder as kernel.txt, without the name of the computer. Another
+program that it ended in that minute is no excuse, and nothing is written about it.
 """
 from collections import namedtuple
 from datetime import datetime, timezone
@@ -42,7 +42,7 @@ else:
 UNTIL = 6000
 KINDS = {"qemu": "a virtual server", "metal": "a real server"}
 # The kernel's own line about a program that it ended for lack of memory, as journalctl -o short-iso shows it.
-KILLED = re.compile(r"^(\d{4}-\S+) (?:\S+ )?kernel: oom-kill:.*,pid=(\d+),.*$", re.M)
+KILLED = re.compile(r"^(\d{4}-\S+) (?:\S+ )?(kernel: oom-kill:.*,pid=(\d+),.*)$", re.M)
 
 # What a run did with one order to crash: the line of its plan, its line in rounds.jsonl if it got that far, and the
 # name of the round's own on the server's console.
@@ -67,6 +67,8 @@ def runs(root):
     before = f"{root.name}-"
     there = {folder.parent.name.removeprefix(before) + "*": folder
              for folder in (root.parent / "superseded").glob(f"{before}*/judged")}
+    for name in here | there:
+        record.named(name.removesuffix("*"))
     return sorted((here | there).items())
 
 
@@ -91,6 +93,8 @@ def listed(root):
     """Each order to crash that run.py gave, by the name of the round's own, and the runs that ended without a result."""
     path = root / "orders.jsonl"
     lines = record.rows(path) if path.exists() else []
+    for line in lines:
+        record.named(line["run"])
     given, without = ([line for line in lines if ("no_result" in line) == ended] for ended in (False, True))
     orders, lost = {line["event_id"]: line for line in given}, {line["run"]: line for line in without}
     if len(orders) != len(given) or len(lost) != len(without):
@@ -99,23 +103,26 @@ def listed(root):
 
 
 def killed(said, order, began, ended):
-    """Whether the kernel says that it ended the server of this round or its caller, and in that time."""
+    """What the kernel says of the server of this round and of its caller: that it ended one of them, and in that time. The
+    second word of a line is the name of the computer, and that is left out."""
     began, ended = datetime.fromisoformat(began), datetime.fromisoformat(ended)
-    return any(int(pid) in (order.get("qemu_pid"), order.get("caller_pid"))
-               and began <= datetime.fromisoformat(at) <= ended for at, pid in KILLED.findall(said))
+    return "".join(f"{at} {what}\n" for at, what, pid in KILLED.findall(said)
+                   if int(pid) in (order.get("qemu_pid"), order.get("caller_pid"))
+                   and began <= datetime.fromisoformat(at) <= ended)
 
 
 def ended(path, run, said, began, folder):
     """A round without a result goes into the list. An order to crash gets out of the number only by what the kernel wrote."""
+    record.named(run)
     now, reason = datetime.now(timezone.utc).isoformat(), re.search(r"^(NOT STARTED|NOT A RESULT): .*$", said, re.M)
-    if folder.is_dir():
-        (folder / "kernel.txt").write_text("".join(line[0] + "\n" for line in KILLED.finditer(said)))
     orders = [line for line in (record.rows(path) if path.exists() else []) if line["run"] == run]
-    if not reason or reason[1] == "NOT A RESULT" and orders and not (
-            len(orders) == 1 and killed(said, orders[0], began, now)):
+    lines = killed(said, orders[0], began, now) if len(orders) == 1 else ""
+    if not reason or reason[1] == "NOT A RESULT" and orders and not lines:
         sys.exit(f"{run} stays in the number: the kernel does not say that it ended the server or the caller of this round")
+    if lines:
+        (folder / "kernel.txt").write_text(lines)
     with path.open("a") as f:
-        f.write(json.dumps(dict(run=run, no_result=reason[1], said=reason[0], began=began, ended=now)) + "\n")
+        f.write(json.dumps(dict(run=run, no_result=reason[1], why="lack of memory", began=began, ended=now)) + "\n")
 
 
 def without_result(run, crash, order, lost):
@@ -180,8 +187,7 @@ def again(root, checker):
                                                commit=commit, run=command)))
 
     def tell(name, *cells):
-        widths = 6, 11, 11, 8, 10, 12, 11, 25
-        lines.append(" ".join(f"{'-' if c is None else c:<{w}}" for c, w in zip((name, *cells), (*widths, 0))))
+        lines.append(record.row((6, 11, 11, 8, 10, 12, 11, 25, 0), (name, *cells)))
 
     for run, crash in kept:
         name, plain = crash.name, crash.name.rstrip("*")

@@ -143,6 +143,7 @@ ready() {
 play() {
   local run=$1 orders=${AYW_ORDERS:-results/orders.jsonl} code=0 began said
   shift 2
+  [[ $run =~ ^[a-z][a-z0-9-]{0,39}$ ]] || { echo 'the name of a run has only a-z, 0-9 and -, and begins with a letter' >&2; exit 2; }
   if [ -f "$orders" ] && grep -qF "\"run\": \"$run\"" "$orders"; then
     echo "$run was ordered already. Give the new round another name" >&2
     exit 2
