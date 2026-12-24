@@ -656,6 +656,13 @@ async fn a_move_of_a_machine_that_did_not_come_back_ends_with_its_reason_first()
         .await;
     let placed = staged.placed(machine).unwrap();
     assert_eq!(placed.moving.as_deref(), Some("worker-1"));
+    // The worker has its own copy of what was agreed, a moment later.
+    soon("its worker has the move too", || {
+        let agreed = staged.real.agreed();
+        let its = agreed.machines.get(&MachineId::from(machine));
+        its.is_some_and(|it| it.moving.is_some())
+    })
+    .await;
 
     tells(&staged, machine);
     staged.start_worker();
