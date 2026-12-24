@@ -27,12 +27,29 @@ function notice(stage: HTMLElement, text: string, link?: { href: string; text: s
   stage.prepend(box)
 }
 
+// WebKit runs this script also when a style sheet is still on its way. Every length of the scene comes from the styles.
+async function styled(): Promise<boolean> {
+  const sheets = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
+  const loaded = (what: EventTarget): Promise<unknown> => new Promise((done) => what.addEventListener('load', done, { once: true }))
+  const here = Promise.all(sheets.filter((link) => !link.sheet).map(loaded))
+  // One that failed never loads. The page as a whole is done with it all the same.
+  await Promise.race([here, document.readyState === 'complete' ? undefined : loaded(window)])
+  // One value from the tokens and one from the stage: a sheet that failed is there too, but empty.
+  const root = getComputedStyle(document.documentElement)
+  return ['--time-lag', '--u'].every((name) => root.getPropertyValue(name) !== '')
+}
+
 async function open(): Promise<void> {
   let stage = document.querySelector<HTMLElement>('.stage')!
   const built = stage.dataset.run!
   // A link can name another run with ?run=<id>. Without it the page plays the run it was built with.
   const asked = new URLSearchParams(location.search).get('run') ?? built
-  let run = await loadRun(asked).catch(() => undefined)
+  const [first, looks] = await Promise.all([loadRun(asked).catch(() => undefined), styled()])
+  if (!looks) {
+    notice(stage, 'The style sheet of this page could not be loaded, so the button cannot play the run.', { href: './', text: 'Load the page again' })
+    return
+  }
+  let run = first
   if (!run && asked !== built) {
     run = await loadRun(built).catch(() => undefined)
     if (run) notice(stage, `The run "${asked}" could not be loaded. This is the run "${built}".`)

@@ -1,7 +1,7 @@
 // The entrance of the page. The page itself says when it plays: <html data-loader="playing">, then "done".
 // A script sets both, so a page without scripts never has them.
 import type { Page } from '@playwright/test'
-import { expect, test } from './serve.ts'
+import { expect, shown, test } from './serve.ts'
 
 type Seen = { playing?: number; done?: number; key?: number }
 
@@ -79,6 +79,21 @@ test('a key at 300 ms ends it within 600 ms', async ({ page }) => {
   const { key, done } = await seen(page)
   expect(key! - start).toBeGreaterThanOrEqual(300)
   expect(done! - key!).toBeLessThan(600)
+})
+
+// WebKit runs the script of the page also when the style sheet is still on its way. Every length of the scene comes from the styles.
+test('a style sheet that comes late does not break the scene', async ({ page, run }) => {
+  await page.route('**/*.css', async (route) => {
+    await new Promise((done) => setTimeout(done, 1200))
+    await route.continue()
+  })
+  await page.goto('/')
+  await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+  await expect(page.locator('.crash')).toBeEnabled()
+  await page.locator('.crash').click()
+  await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.count')).toHaveText(shown(run('sample').samples.at(-1)![1]))
+  expect(await page.locator('.world, .room').evaluateAll((all) => all.map((el) => el.getAttribute('style')).join())).not.toContain('NaN')
 })
 
 test('with a font that never arrives the button works at 4,000 ms', async ({ page }) => {
