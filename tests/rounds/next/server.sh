@@ -6,6 +6,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 programs=$here/programs
+# Where `raise` looks for it by itself: also right after a crash, when this Linux makes the next one ready.
+second=/usr/lib/raise/second-$(uname -r).img
 
 unit() { # unit <file under /etc/systemd/system>: from standard input
   install -D -m 644 /dev/stdin "/etc/systemd/system/$1"
@@ -19,17 +21,18 @@ settings() {
 [Service]
 ExecStartPre=-/bin/sh -c '[ -e /proc/vmcore ] || exec $programs/raise-state arm'
 UNIT
+  install -D -m 755 "$programs/raise" /usr/lib/raise/raise
   # It is loaded anew at each start: what it needs to know of this Linux is another one then.
   unit raise-arm.service << UNIT
 [Unit]
 Description=The second Linux is ready
 After=virtax-worker.service
 ConditionKernelCommandLine=!elfcorehdr
-ConditionPathExists=$here/second.img
+ConditionPathExists=$second
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=$programs/raise arm --image $here/second.img
+ExecStart=/usr/lib/raise/raise arm
 [Install]
 WantedBy=multi-user.target
 UNIT
@@ -44,11 +47,11 @@ image() {
   bash "$here/tree/raise/net/image.sh" --program /usr/lib/raise/raise-net --out "$work/net"
   "$programs/raise-next" image "$work/next" > "$work/drivers"
   while read -r driver; do drivers+=(--driver "$driver"); done < "$work/drivers"
-  bash "$here/tree/raise/image/build.sh" --first "$programs/raise-first" --out "$here/second.img" "${drivers[@]}" \
+  bash "$here/tree/raise/image/build.sh" --first "$programs/raise-first" --out "$second" "${drivers[@]}" \
     --add "$work/net" --add "$work/next"
   rm -r -- "$work"
   systemctl restart raise-arm.service
-  "$programs/raise" loaded
+  /usr/lib/raise/raise loaded
 }
 
 case ${1:-} in
