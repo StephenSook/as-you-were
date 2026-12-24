@@ -1,6 +1,6 @@
 //! A disk whose storage server is not there yet when its machine comes back
 //! or starts again is joined once it is there, whether or not the machine's
-//! driver had started it by then.
+//! driver had started it by then, and as soon as it is there.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -123,4 +123,23 @@ fn a_disk_that_no_driver_started_is_joined_once_its_storage_server_is_there() {
     mending.join().unwrap();
     let root = lock(&maker.root);
     assert!(!root.away_at(slot) && !root.lost_at(slot));
+}
+
+/// The machine's requests wait meanwhile, and a storage server is mostly away
+/// for moments: it is asked for often at first, and one that stays away less.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_storage_server_that_is_away_is_asked_for_often_at_first() {
+    let server = Arc::new(Server::default());
+    let (maker, _) = away(&server);
+    let mending = joining(&maker);
+    let asked = || server.asked.load(Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(200));
+    let first = asked();
+    std::thread::sleep(Duration::from_millis(1000));
+    let later = asked() - first;
+    server.there.store(true, Ordering::SeqCst);
+    mending.join().unwrap();
+    assert!(first >= 10, "{first} times in 200 ms");
+    assert!(later <= 20, "{later} times in the second after");
 }

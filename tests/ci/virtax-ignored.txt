@@ -491,6 +491,7 @@ virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	a_rate_close_to_the_hos
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	every_msr_a_machine_carries_here_is_one_this_host_s_kvm_takes	kvm	reads this host's processor: needs KVM
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	on_kvm_a_processor_the_state_does_not_hold_is_given_processor_0_s_set_and_rate	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/away_tests.rs	a_disk_that_no_driver_started_is_joined_once_its_storage_server_is_there	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/away_tests.rs	a_storage_server_that_is_away_is_asked_for_often_at_first	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/hotplug.rs	a_device_not_given_up_in_time_is_kept_where_the_hotplug_never_takes_away	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/hotplug.rs	a_disk_plugged_again_by_the_same_name_is_neither_put_where_the_old_one_was_let_go_late_nor_ejected_with_it	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/hotplug.rs	an_eject_takes_only_a_device_in_its_slot_and_ends_it_with_the_root_free	kvm	needs /dev/kvm

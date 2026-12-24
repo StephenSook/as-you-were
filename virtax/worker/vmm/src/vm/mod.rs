@@ -147,8 +147,13 @@ pub enum Unplugging {
     Failed(#[from] std::io::Error),
 }
 
-/// The first wait between two tries to join again a device whose link broke,
-/// doubled after each try that fails up to [`MEND_MOST`].
+/// The waits between two tries to join again a device whose link broke: for
+/// [`MEND_SOON`] these, as what serves it is mostly back in moments and the
+/// machine's requests wait for it.
+const MEND_SOON_FIRST: std::time::Duration = std::time::Duration::from_millis(5);
+const MEND_SOON_MOST: std::time::Duration = std::time::Duration::from_millis(10);
+const MEND_SOON: std::time::Duration = std::time::Duration::from_millis(200);
+/// Then this, doubled after each try that fails up to [`MEND_MOST`].
 const MEND_FIRST: std::time::Duration = std::time::Duration::from_millis(50);
 const MEND_MOST: std::time::Duration = std::time::Duration::from_secs(2);
 /// The same for a device that came back before what serves it: that is being
@@ -272,7 +277,7 @@ fn mend(
     rejoin: Option<&virtio::Rejoin>,
 ) {
     let began = std::time::Instant::now();
-    let mut wait = MEND_FIRST;
+    let (mut soon, mut wait) = (MEND_SOON_FIRST, MEND_FIRST);
     let mut said = String::new();
     for tries in 1u64.. {
         if tries > 1 {
@@ -338,8 +343,13 @@ fn mend(
             }
             return;
         }
-        std::thread::sleep(wait);
-        wait = (wait * 2).min(most);
+        if began.elapsed() < MEND_SOON {
+            std::thread::sleep(soon);
+            soon = MEND_SOON_MOST;
+        } else {
+            std::thread::sleep(wait);
+            wait = (wait * 2).min(most);
+        }
     }
 }
 
