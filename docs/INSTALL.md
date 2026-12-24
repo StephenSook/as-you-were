@@ -64,3 +64,5 @@ After each start it takes some seconds until the second Linux waits. On that ser
 ## How to take it back
 
 `bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded. When that was done over ours, the removal changes nothing and says so: `kexec -p -u` takes the other one out if nobody needs it.
+
+virtax's own programs stay those of our build, and they run on without protection. To have those of its makers again, restart the server first. Then set `url` and `version` in `cluster.toml` back to their release, take `virtax-install` and `vx` from there, and call `./virtax-install up cluster.toml`. That was done on one rented server without machines running, and the disks of its machines stayed. With machines running it was not tried.
