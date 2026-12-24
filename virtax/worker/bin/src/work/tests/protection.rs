@@ -1041,6 +1041,50 @@ async fn a_start_gone_on_with_ends_in_its_time_or_with_a_stop() {
     }
 }
 
+/// The disk of the server is full for longer than a start is tried otherwise:
+/// the start is tried on, runs once there is room, and leaves no log behind of
+/// the vmms that it did not run in.
+#[tokio::test]
+async fn a_start_that_cannot_be_written_down_is_tried_until_it_can() {
+    let mut host = stopped("start-unwritten", true).await;
+    let room = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let has_room = Arc::clone(&room);
+    host.steps = Some(Refusing::when(move |name, text| {
+        let has_room = has_room.load(std::sync::atomic::Ordering::SeqCst);
+        !has_room && name == "held.json" && text.contains(AT_START)
+    }));
+    let tries = || {
+        let spawned = &host.processes.starts.spawned;
+        spawned.load(std::sync::atomic::Ordering::SeqCst)
+    };
+    let before = tries();
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    soon("it is tried on", || {
+        host.wake();
+        tries() > before + TRIES as usize + 1
+    })
+    .await;
+    assert_eq!(ran(&host), 1);
+    let logs = std::fs::read_dir(host.directory.path().join("vmm")).unwrap();
+    let logs = logs.filter(|entry| {
+        let path = entry.as_ref().unwrap().path();
+        path.extension().is_some_and(|extension| extension == "log")
+    });
+    // The one the machine ran in first, and the present try.
+    let logs = logs.count();
+    assert!(logs <= 2, "{logs} logs");
+    room.store(true, std::sync::atomic::Ordering::SeqCst);
+    soon("it runs", || {
+        host.wake();
+        host.phase() == Phase::Running
+    })
+    .await;
+    assert_eq!((host.starts(), ran(&host)), (2, 2));
+    working.end().await;
+    host.end();
+}
+
 /// The time is one for both halves of such a start: what the answer to the
 /// resume took is not given again to the look at the running machine.
 #[tokio::test]
