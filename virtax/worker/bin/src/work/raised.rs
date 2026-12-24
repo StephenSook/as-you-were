@@ -232,7 +232,7 @@ pub(super) struct Raised {
     /// its vmm: they are not reached here, and nothing is told of them.
     pub(super) unreached: BTreeMap<MachineId, PathBuf>,
     /// Those that came back here and that the cluster has on another worker
-    /// since: they are ended.
+    /// since, or wants stopped here: they are ended.
     pub(super) elsewhere: BTreeMap<MachineId, NodeName>,
 }
 
@@ -403,7 +403,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     if !follows {
                         alone.insert(id.clone(), format!("it runs, and {WAITS_FOR_VIEW}"));
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
-                        if self.raised.elsewhere.get(id) != Some(&on) {
+                        if on != node && self.raised.elsewhere.get(id) != Some(&on) {
                             tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
                         }
                         elsewhere.insert(id.clone(), on);
