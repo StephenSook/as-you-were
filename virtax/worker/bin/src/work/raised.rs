@@ -608,7 +608,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .0
             .keys()
             .chain(self.slots.keys())
-            .filter(|id| here(id).is_none() && (!follows || (silent && !known(id))))
+            .filter(|id| here(id).is_none() && (!follows || (false && silent && !known(id))))
             .cloned()
             .collect();
         self.raised.alone = alone;
