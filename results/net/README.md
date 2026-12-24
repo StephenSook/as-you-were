@@ -340,6 +340,24 @@ sure. One crash each. The computer had much other work (`load.txt`). The machine
 `list-of-another-version` is no round. The image for a crash had a newer `raise-net` than the server, so it could not read the
 list. The machines went on, but callers were refused until virtax came back, 133 s after the crash (`docs/LIMITS.md`).
 
+### When one of two machines cannot go on
+
+`gone-1` to `gone-3`, 24 December between 09:34 and 09:41 UTC, with `LATE=gone`: the list and the dead Linux' memory agree, but
+files are missing without which the second machine cannot go on. `raise-net` has to end that machine's connections then, so
+that a caller does not wait for a machine that is not there any more, and only those. These rounds open new connections to
+both ports and look at the first machine from inside. What a caller hears on an old connection to the lost one is not looked
+at here.
+
+| Folder | First answer of the machine that went on | Connections of the lost one that were ended | Verdict |
+|---|---|---|---|
+| `gone-1` | 6.54 s | 296 | PASS |
+| `gone-2` | 3.98 s | 222 | PASS |
+| `gone-3` | 3.91 s | 222 | PASS |
+
+The machine that went on is the same start as before in all of them, and it never answered at the port of the lost one.
+`raise-net` is the trial build that makes the silence first, the other programs are those of commit 00354d0e3
+(`programs.txt`). The computer had much other work (`load.txt`).
+
 ## When `raise-net put` is ended in the middle
 
 Made with `tests/rounds/late.sh` and `LATE=unfinished` on 24 December between 07:57 and 08:18 UTC, on one virtual server with

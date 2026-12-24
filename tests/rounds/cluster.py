@@ -24,10 +24,11 @@ import cluster_judge
 from faults import boot, catalog, new_seeds, schedule
 from judge import totals
 from run import counted, key_scan, locked_server
-from virtax import Rig, session, startup
+from virtax import DRIVERS, Rig, session, startup
 from witness import Missing, clock, inspect, save
 
 CLUSTER = HERE.parent / "qemu/cluster.sh"
+RIG = os.getenv("AYW_RIG", "qemu")  # metal: rented servers, see tests/metal/cluster.sh
 DESK = 63  # vx and the shared pool. It stays up.
 SERVERS = (60, 61, 62)
 WORKERS = {"worker-2": 61, "worker-3": 62}
@@ -62,7 +63,7 @@ class Crash:
         try:
             self.beside.wait(timeout=60)
             done = subprocess.run([CLUSTER, "crash", *map(str, self.servers)], text=True, stdout=subprocess.PIPE,
-                                  timeout=120)
+                                  timeout=120 if RIG == "qemu" else 1800)
             (self.root / "crash.jsonl").write_text(done.stdout)
             self.rows = [r for r in map(json.loads, done.stdout.splitlines()) if "server" in r]
             done.check_returncode()
@@ -132,7 +133,10 @@ class Machine(Rig):
         return self.helper.call("ssh", command, timeout=timeout)
 
     def key_files(self, folder):
-        """All servers of the cluster have one key for the login, and each has one of its own."""
+        """All servers of the cluster have one key for the login, and each has one of its own. Of a rented server only the
+        key for the login is here."""
+        if self.kind == "metal":
+            return sorted({key for n in (*SERVERS, DESK) for key in Rig(n).key_files(folder)})
         return [folder.parent / "key", *sorted(folder.parent.glob("ayw*/ssh_host_ed25519_key"))]
 
     def ear(self):
@@ -224,9 +228,17 @@ class Machine(Rig):
         super().remove(kind, row, end)
 
 
+def address(control):
+    """Where this control node listens."""
+    if RIG == "qemu":
+        return f"192.168.{os.environ['AYW_NET']}.{119 + control}"
+    lines = (Path(os.environ["AYW_STATE"]) / "cluster.txt").read_text().splitlines()
+    return next(words[2] for words in map(str.split, lines) if words and words[0] == str(59 + control))
+
+
 def told(control):
     """What this control node says about the cluster. Its addresses are left out."""
-    api = f"192.168.{os.environ['AYW_NET']}.{119 + control}"
+    api = address(control)
     lines = Rig(DESK).call("ssh", f"set -e -o pipefail; export VIRTAX_API={api}; for kind in {' '.join(FIELDS)}; do "
                            "timeout 5 vx $kind list --json | jq -c .; done", timeout=40).splitlines()
     pages = dict(zip(FIELDS, map(json.loads, lines), strict=True))
@@ -390,8 +402,9 @@ def crash_all(root, args, stack):
         rig.beside = args.only not in (None, int(rig.number) - 59)
     live, then = plan(rigs, args.takeover)
     save(root / "cases.json", live + then, "x")
-    bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in (*SERVERS, DESK)}
-    keys = stack.enter_context(rigs[0].keys(bounds[DESK][0]))
+    # A real server is known by another one that hears it. The desk stays up and has nobody who listens to it.
+    bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in SERVERS + (() if RIG == "metal" else (DESK,))}
+    keys = stack.enter_context(rigs[0].keys(bounds[DESK][0] if DESK in bounds else Path(os.environ["AYW_STATE"]) / f"metal-{DESK}"))
     if args.write_out:
         for n in WORKERS.values():
             Rig(n).call("ssh", "sysctl -qw vm.dirty_expire_centisecs=100 vm.dirty_writeback_centisecs=100")
@@ -453,8 +466,8 @@ def crash_all(root, args, stack):
         save(root / "rounds.jsonl", row)
     save(root / "totals.json", totals(row["verdict"] for row in rows), "x")
     save(root / "faults.json", {n - 59: subprocess.run(
-        [CLUSTER.with_name("server.sh"), "faults", str(n)], stdout=subprocess.DEVNULL).returncode
-        for n in (*SERVERS, DESK)}, "x")
+        [DRIVERS[RIG], "faults", str(n)], stdout=subprocess.DEVNULL).returncode
+        for n in (*SERVERS, DESK)}, "x")  # Nobody hears a rented desk: see server.sh there.
     if (secret := key_scan(keys, root)) != "checked":
         raise ValueError(f"the search for keys of these servers in the files of this run: {secret}. Keep them private.")
 

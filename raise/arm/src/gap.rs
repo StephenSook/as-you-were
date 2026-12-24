@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use crate::load;
 
 const FILE: &str = "/run/raise/without.json";
+/// What was found last about this server, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED
+/// reads it.
+const TOLD: &str = "/run/raise/server.json";
 
 /// Milliseconds on the clock that begins with this Linux and goes on while it sleeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +61,12 @@ fn change(to: impl Fn(Gap, u64) -> Gap) -> Result<(), String> {
     let gap = to(read().unwrap_or(START), now());
     let text = serde_json::to_vec(&gap).map_err(|error| error.to_string())?;
     load::write(Path::new(FILE), &text).map_err(|error| format!("{FILE}: {error}"))
+}
+
+/// Leaves what this server lacks to be protected, with the time when that was so.
+pub fn tell(lacks: &[String]) -> Result<(), String> {
+    let text = serde_json::json!({ "boot": load::boot()?, "at_ms": now(), "lacks": lacks }).to_string();
+    load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
 }
 
 /// A second Linux is loaded from now on.
