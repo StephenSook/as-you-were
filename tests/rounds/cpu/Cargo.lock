@@ -2555,6 +2555,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "serde",
+ "socket2",
  "thiserror",
  "tokio",
  "tokio-stream",
