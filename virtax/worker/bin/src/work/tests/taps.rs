@@ -4,6 +4,7 @@
 //! behind a door lets nothing through.
 
 use super::last::{on_a_real_network, opened, run};
+use super::older::catches_up;
 use super::raised::{BEFORE, Host, NOW, Working, soon};
 use super::*;
 
@@ -158,31 +159,36 @@ fn as_root_a_view_that_does_not_follow_opens_no_tap() {
     assert_eq!(logged.matches(&waits).count(), 1, "said once: {logged}");
 }
 
-/// The view catches up and says the same as before. Its routes are in already,
-/// so no pass puts them in again before a look at the host does, up to 30 s
-/// later, and the machine gets its tap all the same. It is alone here: what is
-/// done for another one once the view follows would change the routes.
+/// The view catches up and says the same as before, at one or another place in
+/// a pass. The network has each pass put the routes in until it has swept, and
+/// it sweeps once the view follows. When that is between the two questions of
+/// `route`, the routes are in and no tap may go by them yet, and the same ones
+/// are not put in again before a look at the host. The machine gets its tap
+/// without one: the host was looked at just now here. The machine is alone,
+/// because what is done for another one once the view follows would change the
+/// routes.
 #[test]
 #[ignore = "needs root: ./check runs it with sudo"]
-fn as_root_a_tap_is_taken_once_the_view_follows_and_says_the_same() {
-    let _ = on_a_real_network(async |network, pins| {
-        run("ip", &["address", "add", "10.50.0.1/32", "dev", "lo"]);
-        let mut host = Host::new("m").await;
-        let tap = came_back(&mut host, network, pins);
-        tap.made();
-        host.local.behind(true);
-        let working = host.work(NOW);
-        tap.is_left(&working, &host, "the view does not follow")
-            .await;
-        assert!(
-            crate::work::lock(&working.shared.routed).is_some(),
-            "its routes are in"
-        );
-        host.local.behind(false);
-        soon("the tap is taken", || tap.is_taken()).await;
-        working.end().await;
-        host.end();
-    });
+fn as_root_a_tap_is_taken_wherever_in_a_pass_the_view_catches_up() {
+    for nth in 1..=8 {
+        let _ = on_a_real_network(async |network, pins| {
+            run("ip", &["address", "add", "10.50.0.1/32", "dev", "lo"]);
+            let mut host = Host::new("m").await;
+            let tap = came_back(&mut host, network, pins);
+            tap.made();
+            host.local.behind(true);
+            let working = host.work(NOW);
+            tap.is_left(&working, &host, "the view does not follow")
+                .await;
+            *crate::work::lock(&working.shared.outside_looked) = Some(std::time::Instant::now());
+            catches_up(&host.local, nth, (*host.local.state()).clone());
+            host.wake();
+            let what = format!("the tap is taken, and the view was asked {nth} times");
+            soon(&what, || tap.is_taken()).await;
+            working.end().await;
+            host.end();
+        });
+    }
 }
 
 /// What the test does stands in the log of the worker, to tell before from

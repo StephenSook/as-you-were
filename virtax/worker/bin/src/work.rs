@@ -4996,8 +4996,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .as_ref()
                 .is_some_and(|again| again.load(Ordering::SeqCst)),
         ) {
-            // These routes are in. A pass put them in before the view followed,
-            // if no tap may go by them yet: none will put them in again.
+            // These routes are in, and until the next look at the host none
+            // are put in again. No tap may go by them yet when the view caught
+            // up in the middle of the pass that put them in.
             let mut routes_in = lock(&self.shared.routes_in);
             if routes_in.is_none() {
                 *routes_in = found::routed(&Ok(()), &routes, followed);
