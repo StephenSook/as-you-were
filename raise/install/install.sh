@@ -3,8 +3,10 @@
 # It writes nothing before all needs are met, and a further call with the same sizes changes nothing.
 # The kept disk is made after the restart, by keep.sh. That first start is a try: when it does not come up, the next one
 # is as before (menu.sh, and start.sh where GRUB cannot write).
-# Usage: install.sh [--region <GiB>] --keep <GiB> --second <MiB> [--programs <folder>] [--console]
+# Usage: install.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--console]
 # --region: the kept memory of machines. A server with only an ingress node has none (role.sh): it keeps connections.
+# --machines: how many machines this server may have at most. Without the word it is what the region holds (size.sh).
+# --second: what is set aside for the second Linux. Without the word it is as much as it needs for so many machines.
 # It ends with 3 on a server that has nothing to keep, as one with only a control node, and changes nothing there.
 # --programs: the folder with what this release was built to, and with `release`, a list of it (<sha256>  <name>). From
 # there comes raise-net, which keeps the list of this server's network. Without the word what is installed stays, and
@@ -22,12 +24,13 @@ menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 panics=/etc/sysctl.d/90-raise.conf
 border=$((128 << 20))
 
-region=0 keep=0 second=0 programs='' console=''
+region=0 keep=0 machines='' second=least programs='' console=''
 while [ $# -gt 0 ]; do
   case $1 in
     # A size that is missing stays empty, and the preflight says what is wanted.
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --keep) keep=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
+    --machines) machines=${2:-none}; shift $(($# > 1 ? 2 : 1)) ;;
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --programs) programs=${2:?--programs needs a folder}; shift 2 ;;
     --console) console=--console; shift ;;
@@ -43,7 +46,9 @@ if [ -n "$programs" ] && ! (cd "$programs" && sha256sum --check --quiet --ignore
   exit 1
 fi
 keeps=$(bash "$here/role.sh") || { rc=$?; echo 'Nothing was changed.'; exit "$rc"; }
-bash "$here/preflight.sh" --region "$region" --keep "$keep" --second "$second" --install $console || { echo 'Nothing was changed.'; exit 1; }
+sizes=(--region "$region" --keep "$keep" ${machines:+--machines "$machines"})
+[ "$second" = least ] || sizes+=(--second "$second")
+bash "$here/preflight.sh" "${sizes[@]}" --install $console || { echo 'Nothing was changed.'; exit 1; }
 
 # The start of the largest piece of memory above 4 GiB. What is below is short, and the second Linux
 # and old devices need it.
@@ -58,11 +63,18 @@ place() { # place <bytes>
   [ -n "$at" ] && printf '0x%x\n' "$at"
 }
 
+asked=$second
+if [ "$asked" = least ]; then
+  second=$(bash "$here/size.sh" "$region" "$keep" ${machines:+"$machines"})
+  second=${second%% *}
+fi
 if [ -f "$state/areas" ]; then
   # shellcheck source=/dev/null
   . "$state/areas"
-  if [ "$((REGION_SIZE)) $((KEEP_SIZE)) $SECOND_MIB" != "$((region << 30)) $((keep << 30)) $second" ]; then
-    echo "Installed are a region of $((REGION_SIZE >> 30)) GiB, a kept disk of $((KEEP_SIZE >> 30)) GiB and $SECOND_MIB MiB for the second Linux."
+  # What it has is never made less without being told so.
+  if [ "$asked" != least ] || [ "$SECOND_MIB" -lt "$second" ]; then SECOND_MIB=$second; fi
+  if [ "$((REGION_SIZE)) $((KEEP_SIZE))" != "$((region << 30)) $((keep << 30))" ]; then
+    echo "Installed are a region of $((REGION_SIZE >> 30)) GiB and a kept disk of $((KEEP_SIZE >> 30)) GiB."
     echo 'Other sizes need a removal first. Nothing was changed.'
     exit 1
   fi
@@ -113,7 +125,7 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB"
 write "$lib/line" 644 <<< "$line"
-for script in apic came-up dumps keep kept role start; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic came-up dumps keep kept role size start; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 [ "$keeps" != machines ] ||
   write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
 write "$panics" 644 < "$here/panic.conf"
@@ -188,6 +200,10 @@ if ! bash "$lib/came-up.sh" check > /dev/null; then
   [ -n "$console" ] || echo 'If that start does not come up, press reset once: the start after it is as before the installation.'
 elif mountpoint -q /keep; then
   echo 'The kept areas are in force and /keep is mounted.'
+  if ! grep -qwF "crashkernel=${SECOND_MIB}M" /proc/cmdline; then
+    echo "Restart this server now: from then on $SECOND_MIB MiB are set aside for the second Linux, and this server is not protected before that."
+    exit 0
+  fi
   bash "$here/kept.sh" check
 else
   echo 'The kept areas are in force, but /keep is not mounted: journalctl -u raise-keep.service -u keep.mount'

@@ -243,7 +243,7 @@ sysctl -q kernel.panic_on_oops=1
 # The last case: only a restart gives the kernel the place back.
 ./raise disarm
 echo $((256 << 20)) > /sys/kernel/kexec_crash_size
-refused 'with a smaller place than was asked for' 0 '256 MiB, and 976 MiB were asked for' "${arm[@]}"
+refused 'with a smaller place than was asked for' 0 "256 MiB, and $SECOND_MIB MiB were asked for" "${arm[@]}"
 
 echo "loads: $passed ok, $failed failed"
 [ "$failed" = 0 ]
