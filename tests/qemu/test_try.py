@@ -333,7 +333,9 @@ class State(unittest.TestCase):
     def test_a_checkout_of_somebody_else(self):
         for path in (self.checkout, *self.checkout.rglob("*")):
             shutil.chown(path, 65534, 65534)
-        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True, env={**os.environ, "HOME": str(self.folder)})
+        # Without the settings of this computer: those of GitHub's runners let git into every folder.
+        refused = subprocess.run(["git", "-C", self.checkout, "rev-parse", "HEAD"], capture_output=True, text=True,
+                                 env={**os.environ, "HOME": str(self.folder), "GIT_CONFIG_NOSYSTEM": "1"})
         self.assertIn("dubious ownership", refused.stderr)
         self.assertEqual((self.said(self.checkout), self.said(self.checkout, "--commit")), (self.tree, self.commit))
 
@@ -379,7 +381,7 @@ class Elsewhere(unittest.TestCase):
     def test_recorded_rounds_are_counted_again(self):
         run = self.run_there("check")
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-        self.assertRegex(run.stdout, r"(?m)^[6-9]\d* rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
+        self.assertRegex(run.stdout, r"(?m)^([6-9]|\d\d+) rounds with virtax v0\.1\.18: \d+ lost everything, 0 did not")
         self.assertRegex(run.stdout, r"(?m)^0 rounds show nothing: 0 incomplete, 0 invalid$")
         spoiled = self.folder / "spoiled"
         shutil.copytree(HERE.parent.parent / "results/plain-1", spoiled)
@@ -926,6 +928,8 @@ class Round(unittest.TestCase):
             subprocess.run(["ip", "link", "delete", NAME], check=True)
         self.assertEqual(run.returncode, 2, run.stdout)
         self.assertIn("belongs to somebody else", run.stdout)
+        self.assertIn("the round broke off: the server was not made, or virtax did not start on it", run.stdout)
+        self.assertNotIn("it never ran", run.stdout)
 
     def processes(self):
         run = subprocess.run(["pgrep", "-f", f"^qemu-system.* -name {NAME} "], capture_output=True, text=True)

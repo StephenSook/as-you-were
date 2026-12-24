@@ -118,6 +118,27 @@ rm -- "$copy"
 printf 'something else' > "$dir/cache/ubuntu-24.04-ce8aacfc51dc.img"
 stops 'another file in the place of the Ubuntu image' 'another hash' timeout 20 bash "$here/image.sh" base
 
+# A disk that is not finished: a person has to read why. A program with QEMU's name stands in for a slow or broken computer.
+small=$dir/small.qcow2
+qemu-img create -q -f qcow2 "$small" 1M
+sum=$(sha256sum < "$small" | cut -d' ' -f1)
+cp "$small" "$dir/cache/ubuntu-24.04-${sum:0:12}.img"
+sed -i "s/^ubuntu_sha=.*/ubuntu_sha=$sum/; s/most=1200/most=2/" "$at/image.sh"
+mkdir "$dir/qemu"
+cat > "$dir/qemu/qemu-system-x86_64" << 'PLANTED'
+#!/bin/bash
+for word in "$@"; do case $word in file:*) console=${word#file:} ;; esac; done
+printf '[    1.0] Linux says something\r\nE: %s (planted)\r\n' "$SAYS" > "$console"
+[ "$SAYS" != broken ] || echo AYW-IMAGE-FAILED >> "$console"
+[ "$SAYS" != slow ] || sleep 20
+PLANTED
+chmod 755 "$dir/qemu/qemu-system-x86_64"
+for says in 'slow:too slow for it' 'broken:a step on the way to the disk failed after 0 min' 'gone:ended after 0 min 0 s with 0, before'; do
+  export SAYS=${says%%:*}
+  PATH=$dir/qemu:$PATH stops "a disk that is not finished, $SAYS" "${says#*:}" bash "$at/image.sh" base
+  PATH=$dir/qemu:$PATH stops 'and what was said last' "^E: $SAYS (planted)" bash "$at/image.sh" base
+done
+
 # Whose folder it is.
 chmod 755 "$dir/cache"
 stops 'a cache that others can look into' 'chmod 700' image virtax release
@@ -174,6 +195,9 @@ says 'and says what happened' 'CONTROL plain virtax v0.1.18: connection reset, b
 says 'a round without a crash that kept everything ends with 0' 0 ends "$results/plain-calm"
 says 'and is no control' 'CALM plain virtax v0.1.18: connection kept, boot id same, value kept' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-calm' | head -1"
+says 'a round after which nobody says a word to the old caller ends with 0' 0 ends "$results/try-github-6"
+says 'and says so' 'CONTROL plain virtax v0.1.18: connection silent, boot id different, value gone' \
+  bash -c "bash '$rounds/plain.sh' check '$results/try-github-6' | head -1"
 copy_of plain-1 changed
 change "$dir/changed/caller.jsonl"
 says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
@@ -182,6 +206,7 @@ says 'a round with one byte changed ends with 2' 2 ends "$dir/changed"
 spoil() { # spoil <new name> <what> <beginning of the reason> <change in Python>
   local of=plain-1 said code=0
   [[ $1 != calm* ]] || of=plain-calm
+  [[ $1 != silent* ]] || of=try-github-6
   copy_of "$of" "$1"
   python3 -I - "$dir/$1" "$4" << 'PY'
 import json, pathlib, sys
@@ -208,6 +233,12 @@ spoil quiet 'no answers in the last second before the crash' 'no answer shortly 
   'x = [y for y in x if y["ns"] < m["crash_ns"] - 1e9 or "end" in y]'
 spoil open 'nothing says how the connection ended' 'caller.jsonl: line' 'x = [y for y in x if "end" not in y]'
 spoil slow 'the connection ended, but not with a reset' 'the connection ended with TimeoutError' 'x[-1]["end"] = "TimeoutError: timed out"'
+spoil silent-short 'a silence that was cut short' 'the connection ended with TimeoutError' 'x[-1]["ns"] -= 300 * 10 ** 9'
+spoil silent-idle 'a silence without a question' 'the connection ended with TimeoutError' 'del x[-2]'
+spoil silent-late 'a silence after a question that was asked late' 'the connection ended with TimeoutError' 'x[-2]["ns"] = x[-1]["ns"] - 10 ** 9'
+spoil silent-alive 'a silence after an answer that did come after the crash' 'the connection ended with TimeoutError: timed out, which is no reset, and it had still answered' \
+  'x[-3]["ns"], x[-2]["ns"] = m["crash_ns"] + 4 * 10 ** 9, m["crash_ns"] + 4 * 10 ** 9 + 1'
+spoil silent-alone 'a silence beside a new Linux that never answered' 'after.jsonl: line' 'lines("after.jsonl", lambda said: said.__delitem__(-2))'
 spoil itself 'a panic that is not the planted one' '1 panics on the console, 0 of them by sysrq' \
   'c = c.replace("syncing: sysrq triggered crash", "syncing: Fatal exception")'
 spoil twice 'one more panic' '2 panics on the console, 1 of them' 'c += "\n[    9.9] Kernel panic - not syncing: Fatal exception\n"'
@@ -316,4 +347,4 @@ numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common
 if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
 says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
 
-finish selftest 89
+finish selftest 102

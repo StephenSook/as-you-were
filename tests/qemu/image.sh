@@ -71,6 +71,20 @@ fetch() { # fetch <address> <sha256> <file>: the file is there afterwards, and i
   fi
 }
 
+unfinished() { # unfinished <console> <exit code of its virtual computer> <seconds>: why there is no disk, for somebody who reads only this
+  local took="$(($3 / 60)) min $(($3 % 60)) s" said
+  if [ "$2" = 124 ]; then
+    echo "the disk was not finished after $took, and it takes a few minutes elsewhere: this computer or its internet is too slow for it. Take another computer, or start again when it has less to do. Its last words ($1):"
+  elif grep -qa AYW-IMAGE-FAILED "$1"; then
+    echo "a step on the way to the disk failed after $took. Its last words are below: if they are about the network, start again, what was loaded stays ($1):"
+  else
+    echo "the virtual computer that makes the disk ended after $took with $2, before it was done. Start again, what was loaded stays. Its last words ($1):"
+  fi
+  # Without what Linux itself says there.
+  said=$(tr -d '\r' < "$1" | grep -avE 'AYW-IMAGE-FAILED|^\[ *[0-9]+\.[0-9]+\]|^[[:space:]]*$' | tail -3 | cut -c1-200)
+  printf '%s\n' "${said:-nothing}"
+}
+
 # What the disk becomes. It runs once, inside the server that is being made.
 recipe() {
   cat << 'RECIPE'
@@ -158,7 +172,7 @@ there() { # by their exact names: what an older version of this file left behind
 }
 
 base() {
-  local out work port log
+  local out work port log code=0 began most=1200
   out=$(finished)
   if [ ! -f "$out" ]; then
     need qemu-system-x86_64 qemu-system-x86; need qemu-img qemu-utils; need python3 python3; need curl curl
@@ -175,13 +189,14 @@ base() {
     # 10.0.2.2 is this computer's own loopback as the new server sees it, so nothing is open to a network.
     say "making the disk, a few minutes (log: $work/console.txt)"
     # In the foreground: else it has a process group of its own, and Ctrl+C does not reach it.
-    timeout --foreground 1200 qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
+    began=$SECONDS
+    timeout --foreground "$most" qemu-system-x86_64 -name ayw-image -machine q35,accel=kvm -cpu host -smp 4 -m 4096 -nodefaults -display none \
       -serial "file:$work/console.txt" -smbios "type=1,serial=ds=nocloud;s=http://10.0.2.2:$port/" \
-      -drive "file=$work/disk.qcow2,if=virtio,discard=unmap" -nic user,model=virtio-net-pci || true
+      -drive "file=$work/disk.qcow2,if=virtio,discard=unmap" -nic user,model=virtio-net-pci || code=$?
     kill "$web"
     web=''
     log=$(tr -d '\r' < "$work/console.txt" | grep -aoE 'AYW-IMAGE-OK [0-9a-f]{64}' || true)
-    [ -n "$log" ] || die "the disk was not finished, see $work/console.txt"
+    [ -n "$log" ] || die "$(unfinished "$work/console.txt" "$code" $((SECONDS - began)))"
     [ "${log#* }" = "$packages_sha" ] || die "the packages on the disk are ${log#* }, this file wants $packages_sha"
     qemu-img convert -O qcow2 "$work/disk.qcow2" "$out.part"
     sha256sum < "$out.part" | cut -d' ' -f1 > "$out.sha256"
