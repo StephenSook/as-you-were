@@ -107,6 +107,7 @@ def other_pulse(path):
     chain, chains = data["open"]["session"], []
     [m for m in asked if m["op"] == "pulse"][-1]["nonce"] = "7" * 64
     for m, a in zip(asked, said):
+        a["found"] = [len(chains) * BLOCK, sha(b"".join(map(block, chains)))]
         chain = advance(chain, m["count"], m["nonce"])
         chains.append(chain)
         proof = sha((data["stream"]["verifier"] + chain).encode())
@@ -234,6 +235,8 @@ CASES = {
                     "FAIL", "guest_restarted"),
     "a second guest with the same boot ID": (6, "new_connection", step(
         "inspection", lambda d: d.update(ram_hash=one_more(d["ram_hash"]))), "FAIL", "identity_changed"),
+    "another disk under the same guest": (6, "new_connection", step(
+        "inspection", lambda d: d.update(disk=one_more(d["disk"]))), "FAIL", "identity_changed"),
     "no second look": (6, "new_connection", drop("inspection"), "INCOMPLETE", "missing_inspection"),
     "a processor that stands still": (7, "processors", lambda p: devices(lambda d: d["cpus"].update(
         {"1": record.rows(p / "guest.jsonl")[0]["devices"]["cpus"]["1"]}))(p), "FAIL", "processor_stalled"),
@@ -250,6 +253,14 @@ CASES = {
     "no timer of one processor": (7, "processors", devices(lambda d: d["timers"].pop("1")),
                                   "INCOMPLETE", "missing_timers"),
     "a confirmed number is gone": (8, "disk", lambda p: answer(shorter)(p), "FAIL", "disk_lost_writes"),
+    "numbers that were gone at the first look": (8, "disk", answer(lambda a: a.update(found=[0, sha(b"")]), "arm"),
+                                                 "FAIL", "disk_lost_writes"),
+    "something else at the first look": (8, "disk", answer(lambda a: a.update(found=[a["found"][0], "0" * 64]), "arm"),
+                                         "FAIL", "disk_lost_writes"),
+    "an answer without a look at the disk before it": (8, "disk", answer(lambda a: a.pop("found"), "arm"),
+                                                       "INCOMPLETE", "missing_disk"),
+    "an answer with a look that says nothing": (8, "disk", answer(lambda a: a.update(found=[0]), "arm"),
+                                                "INCOMPLETE", "missing_disk"),
     "a new write reads as the old one": (8, "disk", lambda p: devices(lambda d: d.update(
         readback=record.rows(p / "guest.jsonl")[0]["devices"]["readback"]))(p), "FAIL", "disk_readback"),
     "no look at the disk": (8, "disk", devices(lambda d: d.pop("kept")), "INCOMPLETE", "missing_disk"),
@@ -401,6 +412,28 @@ def test_the_memory_does_not_vouch_for_the_disk(tmp_path, replay, monkeypatch):
     lost = int((server / "lost-block").read_text())
     chains = judge.Round(root / "1-panic").chains
     assert ledger[lost*BLOCK:][:BLOCK] == block(chains[lost])
+
+
+def test_a_lost_number_that_was_written_again(tmp_path, replay):
+    """The disk lost a confirmed number, and the guest put it back before anybody asked. All later looks find it. It can
+    be on its way with one write when the server stops, so that the look before it is from before the crash."""
+    root = play(tmp_path, 2, "panic", away=1, takeover=True, forgets=2)
+    for name in ("1-panic", "2-panic"):
+        assert replay(root / name) == ("FAIL", "disk_lost_writes")
+        assert not judge.report(root / name)["on_disk"]
+
+
+def test_a_number_counts_only_if_every_look_found_it(recovered, tmp_path, replay):
+    raw = shutil.copytree(recovered / "1-panic", tmp_path / "raw")
+    before = replay(raw, all=True)
+    asked = [m["op"] for m in record.rows(raw / "caller.jsonl")].index("challenge") + 1
+    assert before["on_disk"] == before["confirmed"] == asked + 1
+    # Nothing is there after the crash. In the end all of it is.
+    devices(lambda d: d.update(kept=[0, sha(b"")]))(raw)
+    said = replay(raw, all=True)
+    assert (said["verdict"], said["on_disk"]) == ("FAIL", 1) and "disk_lost_writes" in said["reasons"]
+    devices(lambda d: d.update(kept=[BLOCK, "0" * 64]))(raw)
+    assert replay(raw, all=True)["on_disk"] is None
 
 
 @pytest.fixture

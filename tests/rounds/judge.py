@@ -2,6 +2,7 @@
 
 Each check below looks at one thing and names what it finds. README.md says which file and field each
 one reads. recheck.go holds the same checks under the same names, written a second time."""
+from hashlib import sha256
 import json
 import re
 from pathlib import Path
@@ -141,6 +142,8 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
+        # What the guest's file has to be, as its length and hash, with none of them in it, with the first one, and so on.
+        self.files = files_with(self.chains)
         self.waited = self.silence = self.met_by = self.met = None
         self.next = (None, None, None)
         try:
@@ -170,6 +173,15 @@ class Round:
         if name not in self.steps:
             raise Missing(reason)
         return self.steps[name]
+
+
+def files_with(chains):
+    whole = sha256()
+    made = [[0, whole.hexdigest()]]
+    for n, chain in enumerate(chains, 1):
+        whole.update(record(chain))
+        made.append([n * BLOCK, whole.hexdigest()])
+    return made
 
 
 def next_wait(pairs, ordered, met):
@@ -286,7 +298,7 @@ def replies(r):
     def check(item):
         n, (m, a) = item
         fields = {k: v for k, v in a.items()
-                  if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
+                  if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices", "found")}
         if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
             w.validate(fields, {"clock", "count", "op", "chain"})
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
@@ -472,28 +484,41 @@ def starts(r):
          record_of_virtax, lambda: twice(r, "missing_starts"))
 
 
-def on_disk(r):
+def last_look(r):
     """How many of the caller's numbers a new connection found on the guest's disk after the event.
     None: there was no second look, or what is there is not the beginning of them."""
     try:
-        size, digest = r.looked[0]["devices"]["kept"]
-        n, rest = divmod(size, BLOCK)
         chains, last = r.chains, r.asked[-1]
         if last["op"] == "arm" and len(r.answers) < len(r.asked):
             # The guest got this one and spoke by itself after it, and no word of that came through.
             chains = chains + [advance(chains[-1], len(chains) + 1, sha(bytes.fromhex(last["nonce"])))]
-        if not rest and n <= len(chains) and digest == sha(b"".join(map(record, chains[:n]))):
-            return n
+        return files_with(chains).index(r.looked[0]["devices"]["kept"])
     except (IndexError, KeyError, TypeError, ValueError):
-        pass
-    return None
+        return None
+
+
+def on_disk(r):
+    """How many of them the disk kept. From form 6 on the guest looks before each number too, and one counts only if every
+    look after it found it: a number that was gone and is there in the end was written again.
+    None: as above, or one of those looks says nothing or found something else."""
+    n, gone = last_look(r), set()
+    if n is None or form_of(r.meta) <= 5:
+        return n
+    try:
+        for before, a in enumerate(r.answers):
+            looks = [(a["found"], before)] + ([(a["devices"]["kept"], before + 1)] if "devices" in a else [])
+            for found, had in looks:
+                gone.update(range(r.files.index(found, 0, had + 1) + 1, had + 1))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return n - len(gone.intersection(range(1, n + 1)))
 
 
 def disk(r):
     def new(row):
         w.disk(row["devices"], row["challenge"])
         # A number may have been on its way: it is there or not. What is there has to be whole.
-        n = on_disk(r)
+        n = last_look(r)
         if n is None or n < len(r.answers):
             raise Violation("disk_lost_writes")
 
@@ -511,7 +536,9 @@ def disk(r):
                     raise Violation("disk_lost_writes")
         if back is None:
             raise Missing("missing_disk")
+    looked = r.answers if form_of(r.meta) > 5 else []
     each(lambda: every(r.probes, lambda p: w.disk(p[1], r.chains[p[0]-1], r.chains[:p[0]])),
+         lambda: every(enumerate(looked), lambda item: w.there(item[1].get("found"), r.files[item[0]])),
          lambda: every(r.looked, new), of_a_database, lambda: twice(r, "missing_disk"))
 
 

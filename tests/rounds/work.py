@@ -211,6 +211,9 @@ def serve(conn, shell, identity, counters, console):
             chain = advance(chain, count, nonce)
             if op != "pulse" and nonces.read(32) != bytes.fromhex(nonce):
                 raise ValueError("reverse request")
+            # What does the disk have of the numbers before this one? It is asked before anything more is written,
+            # or a lost one could be there again when somebody looks.
+            found = stored(numbers)
             # Each number is on the disk before it is confirmed.
             store(numbers, record(chain), os.O_APPEND)
             hashes, _ = ask(chain)
@@ -219,7 +222,7 @@ def serve(conn, shell, identity, counters, console):
                 progress["devices"] = devices(chain, counters, console, numbers)
             reverse.sendall(json.dumps(dict(count=count, chain=chain)).encode() + b"\n")
             send(**identity, **hashes, clock=time.monotonic_ns(),
-                 count=count, chain=chain, op=op, **progress)
+                 count=count, chain=chain, op=op, found=[len(found), sha(found)], **progress)
             if op == "arm":
                 pulse = sha(bytes.fromhex(nonce))
             if op == "finish":

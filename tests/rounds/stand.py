@@ -60,7 +60,12 @@ os.sched_getaffinity = lambda pid: all_of_them(pid) - ({1} if pathlib.Path("proc
 # A disk that lost one block. Linux still has it in its memory and shows it to an ordinary read.
 opened = os.open
 def lossy(path, flags, *a, **k):
-    lost = pathlib.Path("lost-block")
+    lost, again = pathlib.Path("lost-block"), pathlib.Path("written-again")
+    if flags & os.O_APPEND and again.exists():  # So many numbers later the program puts the lost one back.
+        again.write_text(str(left := int(again.read_text()) - 1))
+        if not left:
+            lost.unlink()
+            again.unlink()
     if flags & os.O_DIRECT and str(path).startswith("witness.numbers-") and lost.exists():
         data, at = bytearray(read_bytes(path)), int(lost.read_text()) * 4096
         data[at:at+4096] = bytes(4096)
@@ -84,7 +89,8 @@ class Stand(Rig):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
-        with the record of the crash, and with `forgets` the disk lost a confirmed number. The old Linux
+        with the record of the crash, and with `forgets` the disk lost a confirmed number: for good, or until
+        the guest has written so many more. The old Linux
         `lingers` for so many seconds after its last line, or longer until the caller has had an answer in
         them, and the next one can be asked after `boots` seconds. No server is back at once: the caller
         has to have read the last answer and sent the request that meets the crash."""
@@ -209,6 +215,8 @@ class Stand(Rig):
         else:
             self.end(child)
         if self.forgets:
+            if self.forgets is not True:
+                (self.folder / "written-again").write_text(str(self.forgets))
             # The last number can still be on its way. The one before it was confirmed.
             (self.folder / "lost-block").write_text(str(self.numbers() - 2))
         self.text += LINE + "\n"

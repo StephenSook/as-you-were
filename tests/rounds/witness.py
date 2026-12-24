@@ -1,6 +1,7 @@
 """Both original TCP streams. A later inspection can explain failure but cannot repair it."""
 from contextlib import contextmanager
 import fcntl
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -180,6 +181,14 @@ def processors(devices, previous=None, cpus=None):
         raise Violation("timer_stalled")
 
 
+def there(found, written):
+    """What the guest found on its disk, against what its file has to be with the numbers up to there in it."""
+    if not isinstance(found, list) or [type(k) for k in found] != [int, str]:
+        raise Missing("missing_disk")
+    if found != written:
+        raise Violation("disk_lost_writes")
+
+
 def disk(devices, chain, written=None):
     """`written` are the numbers that have to be there, as the caller worked them out."""
     kept, new = devices.get("kept"), devices.get("readback")
@@ -348,6 +357,7 @@ class Witness:
         self.reverse = self.peer = self.wire = self.linux = self.kept = None
         self.console, self.word = console, word and sha(word.encode())
         self.written = []  # What was confirmed to us, worked out from what we asked.
+        self.file = sha256()  # The guest's file with these numbers.
         self.probes = []
         self.start = clock()
         self.records = []
@@ -539,10 +549,11 @@ class Witness:
             raise Violation("reverse_sequence")
         probe = count == 1 or op == "challenge"
         devices = answer.pop("devices", None) if probe else None
+        found = answer.pop("found", None)
         validate(answer, {"clock", "count", "op", "chain", "word"})
         proof_ok = answer["proof"] == caller["expected_proof"]
         word_ok = knows(answer.pop("word"), self.word, chain)
-        observed = dict(**answer, t_ms=self.elapsed(), proof_ok=proof_ok, word_ok=word_ok,
+        observed = dict(**answer, found=found, t_ms=self.elapsed(), proof_ok=proof_ok, word_ok=word_ok,
                         reverse=reverse["chain"])
         if probe:
             observed["devices"] = devices
@@ -565,7 +576,10 @@ class Witness:
         if word_ok is False:
             raise Violation("wrong_word")
         self.chain, self.count, self.last_clock = chain, count, answer["clock"]
+        before = [len(self.written) * BLOCK, self.file.hexdigest()]
         self.written.append(chain)
+        self.file.update(record(chain))
+        there(found, before)
         if probe:
             progress(devices, chain, self.probes[0] if self.probes else None,
                      written=self.written, cpus=self.cpus, starts=self.starts)

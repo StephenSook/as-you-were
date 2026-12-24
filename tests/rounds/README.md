@@ -71,7 +71,7 @@ one and looks whether both judges follow.
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
 | 6 | A new connection finds the same guest, and the checks of 5, 7, 8 and 9 find it well there too. | `new_connection` | `guest_restarted` `identity_changed` | `missing_inspection` `missing_new_connection` |
 | 7 | Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. On the new connection both are later than at the last question on the old one. | `processors` | `processor_stalled` `timer_stalled` `processors_changed` `guest_kernel` | `missing_processors` `missing_timers` `missing_kernel` `missing_devices` |
-| 8 | Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
+| 8 | Every write that was confirmed before is on the disk: the guest looked each time before it wrote the next one, and a new connection looked once more in the end. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
 | 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
 |  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `provenance` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_stream` `missing_questions` `unexpected_step` `other_virtax` `missing_provenance` `other_server` `changed_tree` `other_programs` `event_not_observed` |
@@ -103,7 +103,7 @@ one and looks whether both judges follow.
 | `new_connection_ms` | How long after the order to crash a new connection had its first answer from the guest, or from a new start of it. The next try begins up to 0.4 s after the last one, so it can be that much too long. |
 | `resent` | How many segments the caller's Linux sent once more. |
 | `confirmed` | How many numbers the guest had confirmed. |
-| `on_disk` | How many of those are on the disk. That one is missing is judged by point 8. This says how many. |
+| `on_disk` | How many of those every later look at the disk found. That one is missing is judged by point 8. This says how many. |
 
 <!-- end of what bars.py made -->
 
@@ -129,6 +129,11 @@ These things need a word more:
   asked and what was answered to it, not from what the guest says. A number that was on its way and
   not confirmed may be there or not, and after an `arm` also the word of the guest that follows it.
   What is there has to be whole and in order, with nothing after the last one.
+- **The first look counts.** A number that the disk lost could be written once more by the guest itself, and a look after
+  that would find nothing wrong. So the guest reads the whole file before it writes the next number, each time, and says
+  what it found (`found`). After a crash that look is older than anything written since, except for the one write that
+  was on its way when the server stopped, and that one fills a block of its own. It stays in the files: a later look that
+  finds more takes nothing back, and `on_disk` counts only numbers that every look after them found.
 - **The crash has to meet a request.** The last line of a crashed server is not its end: the processor
   that prints it stops the others afterwards, and the guest answers until then. So the caller asks on
   until another Linux is there, and never waits more than 500 ms with its next number: no server
@@ -318,6 +323,7 @@ One line for each answer that came. Every number is on the guest's disk before i
 | `count` `op` | The number and the kind of request that is answered. |
 | `chain` | The chain up to this number, worked out by the guest. |
 | `reverse` | The same, as it came on the second connection. |
+| `found` | Length and hash of the file with the numbers before this one, read past the memory just before this one was written. Rounds of form 5 do not have it. |
 | `proof` | Hash of the verifier and the chain. |
 | `clock` | The guest's own clock in ns (CLOCK_MONOTONIC). |
 | `boot` `pid` `start_ticks` `build` `disk` `shell_hash` `ram_hash` | As in `open`, told again each time. |
@@ -453,7 +459,7 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 | `observed` | The foremost of `reasons`. |
 | `reasons` | Everything that was wrong, or what was missing, or the name of the PASS. |
 | `confirmed` | How many numbers were answered to the caller. |
-| `on_disk` | How many of them a new connection found on the guest's disk. Null: it did not come to that, or what lies there is not the beginning of them. |
+| `on_disk` | How many of them the guest's disk kept: a new connection found them there, and in form 6 every look before it that came after them did too. Null: it did not come to that, or what lies there is not the beginning of them. |
 | `hits` | 1: the event reached the guest, and the round counts. |
 | `stream` | How the two old connections ended. |
 | `waited_ms` | How long the request waited that met the crash, worked out by both judges from the times when it was sent and answered. Without an answer it waited until the connections were given up. Null: no crash, or nothing shows that one met it. |

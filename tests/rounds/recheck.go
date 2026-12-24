@@ -257,6 +257,7 @@ type round struct {
 	kind                   any
 	crash                  bool
 	chains                 []string
+	files                  []found
 	probes                 []probe
 	looked                 []row // the second connection, if there was one
 }
@@ -299,6 +300,7 @@ func newRound(dir string) *round {
 			r.chains = append(r.chains, chain)
 		}
 	})
+	r.files = filesWith(r.chains)
 	if in := r.steps["inspection"]; in != nil {
 		r.looked = []row{in}
 	}
@@ -308,6 +310,33 @@ func newRound(dir string) *round {
 		}
 	}
 	return r
+}
+
+// found is a file of the guest's disk: its length and its hash.
+type found struct {
+	size int64
+	sum  string
+}
+
+// filesWith says what the guest's file has to be with none of these numbers in it, with the first one, and so on.
+func filesWith(chains []string) []found {
+	h := sha256.New()
+	made := []found{{0, hex.EncodeToString(h.Sum(nil))}}
+	for i, c := range chains {
+		h.Write(record(c))
+		made = append(made, found{int64(i+1) * block, hex.EncodeToString(h.Sum(nil))})
+	}
+	return made
+}
+
+// foundIn reads what a look at the disk says.
+func foundIn(x any) found {
+	said, ok := x.([]any)
+	need(ok && len(said) == 2, "missing_disk")
+	size, whole := said[0].(json.Number)
+	sum, named := said[1].(string)
+	need(whole && named, "missing_disk")
+	return found{number(size), sum}
 }
 
 func (r *round) step(name, reason string) row {
@@ -488,7 +517,7 @@ func (r *round) reply(i int, heard *int64, nonces map[any]bool) {
 		whole = whole && ok
 		fields++
 	}
-	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices"} {
+	for _, k := range []string{"t_ms", "proof_ok", "word_ok", "reverse", "devices", "found"} {
 		if _, ok := a[k]; ok {
 			fields++
 		}
@@ -622,31 +651,63 @@ func starts(r *round) {
 		need(after["phase"] != nil, "")
 		if after["phase"] == "unknown" {
 			// Without virtax there is no record to ask. Form 5 took that from a second Linux, where virtax may be missing.
-			need(r.meta["stage"] == "second_linux" && r.form() == 5, "missing_machine")
+			need(r.meta["stage"] == "second_linux" && r.form() <= 5, "missing_machine")
 		} else {
 			violate(!reflect.DeepEqual(before, after), "machine_changed")
 		}
 	}, func() { r.twice("missing_starts") })
 }
 
-// onDisk says how many of the caller's numbers a new connection found on the disk after the event.
+// placeIn says how many numbers a look at the disk found, by the files that it can be with the first ones of them.
+func placeIn(files []found, x any) int64 {
+	at := slices.Index(files, foundIn(x))
+	need(at >= 0, "")
+	return int64(at)
+}
+
+// lastLook says how many of the caller's numbers a new connection found on the disk after the event.
 // -1: there was no second look, or what is there is not the beginning of them.
-func (r *round) onDisk() int64 {
+func (r *round) lastLook() int64 {
 	n := int64(-1)
 	attempt(func() {
-		kept := devicesOf(r.looked[0])["kept"].([]any)
-		size := number(kept[0])
 		chains, last := r.chains, r.asked[len(r.asked)-1]
 		if last["op"] == "arm" && len(r.answers) < len(r.asked) {
 			// The guest got this one and spoke by itself after it, and no word of that came through.
 			nonce := hash(digest(last["nonce"]))
 			chains = append(slices.Clone(chains), advance(chains[len(chains)-1], len(chains)+1, nonce))
 		}
-		if size%block == 0 && size/block <= int64(len(chains)) && kept[1] == ledger(chains[:size/block]) {
-			n = size / block
-		}
+		n = placeIn(filesWith(chains), devicesOf(r.looked[0])["kept"])
 	})
 	return n
+}
+
+// onDisk says how many of them the disk kept. From form 6 on the guest looks before each number too, and one counts only
+// if every look after it found it: a number that was gone and is there in the end was written again.
+// -1: as above, or one of those looks says nothing or found something else.
+func (r *round) onDisk() int64 {
+	there := r.lastLook()
+	if there < 0 || r.form() <= 5 {
+		return there
+	}
+	gone := map[int64]bool{}
+	look := func(x any, had int) {
+		for i := placeIn(r.files[:had+1], x) + 1; i <= int64(had); i++ {
+			if i <= there {
+				gone[i] = true
+			}
+		}
+	}
+	if attempt(func() {
+		for i, a := range r.answers {
+			look(a["found"], i)
+			if d, told := a["devices"]; told {
+				look(d.(row)["kept"], i+1)
+			}
+		}
+	}) != nil {
+		return -1
+	}
+	return there - int64(len(gone))
 }
 
 // waiting names what waits for the answer to a number: a request of ours, or a line of the guest while
@@ -742,10 +803,17 @@ func disk(r *round) {
 			violate(size != int64(p.n)*block || sum != ledger(r.chains[:p.n]), "disk_lost_writes")
 		})
 	}, func() {
+		if r.form() > 5 {
+			every(len(r.answers), func(i int) {
+				want := r.files[i]
+				violate(foundIn(r.answers[i]["found"]) != want, "disk_lost_writes")
+			})
+		}
+	}, func() {
 		every(len(r.looked), func(i int) {
 			diskOf(devicesOf(r.looked[i]), r.looked[i]["challenge"].(string))
 			// A number may have been on its way: it is there or not. What is there has to be whole.
-			violate(r.onDisk() < int64(len(r.answers)), "disk_lost_writes")
+			violate(r.lastLook() < int64(len(r.answers)), "disk_lost_writes")
 		})
 	}, func() {
 		confirmed, open := map[string]bool{}, false
@@ -853,7 +921,11 @@ func kindOf(m row) string {
 	return kind
 }
 
-func (r *round) form() int64 { return number(r.meta["schema"]) }
+// form says which one these files are of. 0: they do not say it.
+func (r *round) form() (n int64) {
+	attempt(func() { n = number(r.meta["schema"]) })
+	return n
+}
 
 func server(r *round) {
 	m := r.meta
@@ -880,7 +952,7 @@ func server(r *round) {
 	need(whole && json.Valid(plan), "missing_trial")
 	// Who speaks first: the caller when the seed is odd. In form 5 it was the number of the round.
 	odd := number(trial["seed"])
-	if r.form() == 5 {
+	if r.form() <= 5 {
 		odd = number(trial["round"])
 	}
 	need(trial["first"] == []string{"guest", "caller"}[odd%2], "missing_trial")
@@ -923,7 +995,7 @@ var (
 // several, another one can crash beside it. Of each program on the server there is the hash, and with a second
 // Linux all that belongs to it is of one release, on the drive and in what runs.
 func provenance(r *round) {
-	if r.form() == 5 {
+	if r.form() <= 5 {
 		return
 	}
 	const gone = "missing_provenance"
@@ -1275,7 +1347,7 @@ func oneConnection(r *round) {
 	}, func() {
 		need(len(r.tcp) > answered && number(r.tcp[0]["count"]) == 0, "")
 		a, b := first["from_caller"], first["from_guest"]
-		need(r.form() == 5 || a["socket"] != b["socket"] && a["ends"] != b["ends"], "") // Else it is one, told twice.
+		need(r.form() <= 5 || a["socket"] != b["socket"] && a["ends"] != b["ends"], "") // Else it is one, told twice.
 	})
 }
 
@@ -1425,7 +1497,7 @@ func everyPacket(r *round) {
 	end := number(last["t_ms"])*1e6 - 5e6 // The times in the file are nearer than that to the caller's.
 	_, said := r.steps["stream"]["packets"]
 	_, counted := r.steps["stream"]["linux"]
-	need(said && counted || r.form() == 5, "")
+	need(said && counted || r.form() <= 5, "")
 	wire := r.onTheWire()
 	each(func() {
 		linux, _ := r.steps["stream"]["linux"].(row)

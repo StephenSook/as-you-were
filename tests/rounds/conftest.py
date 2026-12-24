@@ -145,6 +145,7 @@ def form_5(path):
     def older(rows):
         rows[0].update(schema=5)
     change(path, "meta.json", older)
+    change(path, "guest.jsonl", lambda rows: [row.pop("found", None) for row in rows])
 
 
 @pytest.fixture(scope="session", autouse=True)

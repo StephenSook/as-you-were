@@ -210,7 +210,8 @@ def signed(path):
     answers = record.rows(path / "guest.jsonl")
     lines = []
     for n, (m, a) in enumerate(zip(asked, answers), 1):
-        a.update(chain=chains[n-1], reverse=chains[n-1], proof=m["expected_proof"])
+        had = b"".join(map(work.record, chains[:n-1]))
+        a.update(found=[len(had), work.sha(had)], chain=chains[n-1], reverse=chains[n-1], proof=m["expected_proof"])
         if "devices" in a:
             wrote = b"".join(map(work.record, chains[:n]))
             a["devices"].update(readback=work.sha(work.record(chains[n-1])),
