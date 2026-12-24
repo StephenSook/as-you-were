@@ -26,7 +26,9 @@ pub const NEEDED: [&str; 8] = [
     "/var/log",
     "/root",
 ];
-const PATIENCE: Duration = Duration::from_secs(8);
+/// How long a drive may take to come up. Behind a RAID or SAS controller, or when a disk has to spin up, that can be half
+/// a minute after a reset, and without the drive every machine is lost. `raise-first` gives this whole program three.
+const PATIENCE: Duration = Duration::from_mins(1);
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Setting {
