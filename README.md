@@ -10,14 +10,14 @@ Not shown yet: a machine of virtax that goes on after a crash of a real server. 
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were        |
-|----------------------------------------------------|---------------------------|-------------------------|
-| The open connection is                             | reset                     | not in this release yet |
-| The machine                                        | starts anew               | not in this release yet |
-| A value that was only in its memory is             | gone                      | not in this release yet |
-| Longest silence on the open connection, in seconds | for good                  | not in this release yet |
-| Seconds until it answers a new connection          | 12.7 to 13.5              | not in this release yet |
-| Rounds counted                                     | 3                         | not in this release yet |
+| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were, build 00354d0e3820 |
+|----------------------------------------------------|---------------------------|--------------------------------------|
+| The open connection is                             | reset                     | kept                                 |
+| The machine                                        | starts anew               | goes on                              |
+| A value that was only in its memory is             | gone                      | kept                                 |
+| Longest silence on the open connection, in seconds | for good                  | 1.9 to 2.6                           |
+| Seconds until it answers a new connection          | 12.7 to 13.5              | -                                    |
+| Rounds counted                                     | 3                         | 5                                    |
 
 With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
 

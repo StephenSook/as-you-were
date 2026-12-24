@@ -5,7 +5,7 @@
 ./try plain [<how>]          only the first half, the control
 ./try ours [<how>]           only the second half
 ./try doctor                 only says what this computer lacks, all at once, with one line that repairs it
-./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all rounds with plain virtax
+./try check [<folder>...]    counts again what the raw files of a round show; without a folder, all that the README's table has
                              that are recorded in results/. It needs only Python, also on a Mac or on Windows
 ./try forget                 takes the server and its disk away
 
