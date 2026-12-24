@@ -67,6 +67,31 @@ test('the scene does not go away with the page: count and servers stay in the up
   }
 })
 
+// A little after the run the page lifts once to show that there is a road. That is when a visitor goes for the arrow.
+test('nothing lies over the arrow while the page lifts to show the road', async ({ page }) => {
+  test.slow()
+  for (const [width, height] of [[1280, 720], [768, 1024], [360, 740]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/?run=sample-one')
+    await expect(page.locator('.crash')).toBeEnabled({ timeout: 10_000 })
+    await page.locator('.crash').click()
+    await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
+    const seen = await page.evaluate(async () => {
+      const over = new Set<string>()
+      let lifted = 0
+      for (const zero = performance.now(); performance.now() - zero < 2800; await new Promise(requestAnimationFrame)) {
+        const arrow = document.querySelector('.down')!
+        const { x, y, width, height } = arrow.getBoundingClientRect()
+        const top = document.elementFromPoint(x + width / 2, y + height / 2)
+        if (document.documentElement.classList.contains('tipped')) lifted++
+        if (!arrow.contains(top)) over.add(top?.closest('[class]')?.className ?? 'nothing')
+      }
+      return { lifted: lifted > 5, over: [...over] }
+    })
+    expect.soft(seen, `at ${width} px`).toEqual({ lifted: true, over: [] })
+  }
+})
+
 test('on a phone the angle is the smaller one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')

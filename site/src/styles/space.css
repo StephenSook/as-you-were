@@ -46,6 +46,11 @@
   opacity: var(--flat);
 }
 
+/* The line under the button goes over the whole width, and in space nothing else says that the arrow lies on it. */
+.tipped .down {
+  transform: translate3d(0, calc(var(--nudge, 0) * 10px), 1px);
+}
+
 /* The button that has faded cannot be pressed by a click on the road. */
 .away :is(.act, .down) {
   pointer-events: none;
@@ -226,7 +231,8 @@
   visibility: hidden;
 }
 
-.tipped .rail {
+/* It comes when the arrow has gone. Before that it is not seen, and must not lie over the arrow. */
+.away .rail {
   visibility: visible;
 }
 
