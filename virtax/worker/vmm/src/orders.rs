@@ -17,7 +17,7 @@ use virtax_program::failure;
 
 use crate::assets::{SeenName, Shown, Ungained, Unmade, Unseen, Within};
 use crate::fitting::{Fittings, Largest, Mismatch, Saved, Tap, TapName};
-use crate::keep::{Had, Keep};
+use crate::keep::{Had, Keep, NotHeld};
 use crate::proto::kept::{self, Exit, keeping_server};
 use crate::proto::{self, vmm_server};
 use crate::storage::{Refused, Storage};
@@ -192,7 +192,9 @@ impl Held {
             Ok(keep) => Arc::new(keep),
             Err(error) => {
                 let why = format!("{error:#}");
-                if !kept.or_unprotected {
+                // Where another vmm keeps the machine it may run already.
+                let twice = matches!(error.downcast_ref(), Some(NotHeld::ByAnother));
+                if twice || !kept.or_unprotected {
                     return Err(NotKept(why).into());
                 }
                 tracing::warn!(why, "the machine is not protected");

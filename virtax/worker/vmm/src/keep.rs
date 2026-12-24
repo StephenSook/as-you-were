@@ -39,6 +39,7 @@ pub mod access;
 pub mod assets;
 pub mod crash;
 mod held;
+pub use held::NotHeld;
 pub mod plugged;
 pub mod record;
 pub mod sent;
@@ -445,6 +446,15 @@ pub struct Keep {
     _held: Arc<File>,
 }
 
+/// Has another vmm that lives keep its machine in `directory`, until what is
+/// given here is dropped.
+#[cfg(test)]
+pub fn held_by_another(directory: &Path) -> Arc<File> {
+    let held = held::hold(directory).unwrap();
+    held::forget(directory);
+    held
+}
+
 impl std::fmt::Debug for Keep {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Keep({})", self.directory.display())
@@ -464,7 +474,8 @@ impl Keep {
         prepare: proto::PrepareRequest,
         memory: Option<u64>,
     ) -> anyhow::Result<Self> {
-        let held = std::fs::create_dir_all(directory).and_then(|()| held::hold(directory));
+        let made = std::fs::create_dir_all(directory).map_err(NotHeld::Failed);
+        let held = made.and_then(|()| held::hold(directory));
         let begun = held.map_err(anyhow::Error::new).and_then(|held| {
             // What is half made would take the room there is.
             Self::begin_in(directory, held, prepare, memory)
