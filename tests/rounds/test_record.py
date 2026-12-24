@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+import cluster_judge
 from conftest import SEEDS, change
 from judge import VIRTAX, judge, report
 import record
@@ -162,6 +163,35 @@ def test_a_caller_that_stopped_listening(tmp_path, silence, checker):
     assert record.pack(raw, tmp_path / "run-idle", checker) == "INCOMPLETE"
 
 
+def of_three_servers(folder):
+    """A run of three.sh. Its verdict is about all of its rounds together, and cluster_judge.py gives it."""
+    return (folder / "servers.jsonl").exists()
+
+
+def differs(run):
+    """Where the present judge says something else of this run than its verdict.json. More than that says nothing against
+    it: a later judge can look at more."""
+    def within(said, found, at):
+        if isinstance(said, dict) and isinstance(found, dict):
+            return [name for key in said for name in within(said[key], found.get(key, "nothing"), [*at, key])]
+        return [] if said == found else ["/".join(at)]
+    now = json.loads(json.dumps(cluster_judge.judge(run)))
+    return within(json.loads((run / "verdict.json").read_text()), now, [run.name])
+
+
+@pytest.mark.parametrize("name,at,where", [
+    ("verdict.json", b'"kept":', "1/kept"), ("verdict.json", b'"confirmed":', "1/machines/1/confirmed"),
+    ("3-panic/guest.jsonl", b'"chain":"', "1/verdict"), ("crash.jsonl", b'"asked_ns": "', "1/verdict")])
+def test_one_other_byte_in_a_run_of_three_servers_is_seen(tmp_path, name, at, where):
+    run = shutil.copytree(ROOT / "results/cluster-ours/1", tmp_path / "1")
+    assert of_three_servers(run) and not differs(run)
+    data = bytearray((run / name).read_bytes())
+    place = data.index(at) + len(at)
+    data[place] = ord("7" if data[place] != ord("7") else "6")
+    (run / name).write_bytes(data)
+    assert where in differs(run)
+
+
 def test_every_counted_verdict_is_ours(checker):
     """A folder of results says only what the present judge says too, or it is set aside."""
     results = ROOT / "results"
@@ -177,7 +207,9 @@ def test_every_counted_verdict_is_ours(checker):
         for row in record.rows(p / "rounds.jsonl"):
             found = report(p / f"{row['round']}-{row['case']}")
             assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1
-    wrong = [p.relative_to(results).as_posix() for p in counted
+    three = [p for p in counted if of_three_servers(p)]
+    assert three and not [name for p in three for name in differs(p)]
+    wrong = [p.relative_to(results).as_posix() for p in counted if p not in three
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong
 
