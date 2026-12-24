@@ -40,7 +40,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
 | the machine runs, and something does not fit | leaves it running and does nothing for it but a stop, and with `until` at `reset` not even that before the reset. To whoever asks whether the machine runs here it says that it cannot tell |
 | the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
-| a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
+| a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again. When a person has stopped the machine and nothing came for 30 seconds, it ends that monitor, and the machine is free for a start from its disks <!-- not a result: a setting of the worker --> |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
 | a monitor at `socket` that does not say which machine it has | asks it again at each look. Until then nothing is done for the machine and nothing of it is let go, and its `waiting` text names the monitor |

@@ -1850,6 +1850,53 @@ async fn a_vmm_that_waits_for_its_machines_state_is_left_alone_while_the_file_is
     }
 }
 
+/// Whoever brings the machines back ended before this one's state came: its
+/// vmm waits for ever, whether it was told of the machine or not. It is left
+/// alone while the machine is to run. A stop ends it after a while, and the
+/// machine is free: the next start is an ordinary one.
+#[tokio::test]
+async fn a_stop_ends_a_vmm_that_waits_for_its_machines_state_in_vain() {
+    let waits = Duration::from_millis(300);
+    for (name, told) in [("in-vain", true), ("in-vain-untold", false)] {
+        let host = Host::new(name).await;
+        let machine = built_there(&host);
+        host.lose_the_vmms();
+        let socket = host.directory.path().join("vmm").join("brought-back.sock");
+        host.processes.spawn(&socket).unwrap();
+        soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+        if told {
+            let asked = vmm::PrepareRequest {
+                machine: Some(machine),
+                ..vmm::PrepareRequest::default()
+            };
+            crate::vmm::orders(&socket).prepare(asked).await.unwrap();
+        }
+        host.write(&Record {
+            socket: Some(socket.clone()),
+            ..host.record()
+        });
+        let records = || Some(host.records(NOW, false).waiting_for(waits));
+        let working = host.work_with(records(), &host.local);
+        host.is_told(&["being brought back", "a stop gives the machine up"])
+            .await;
+        tokio::time::sleep(waits * 2).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), host.processes.count()), (1, 1));
+        assert!(host.file().exists());
+
+        host.stop().await;
+        assert_eq!(host.processes.count(), 0, "{name}");
+        soon("the file is gone", || !host.file().exists()).await;
+        host.wants(Phase::Running).await;
+        soon("it is started from its disks", || host.starts() == 2).await;
+        working.passes(5, &host).await;
+        let is = (host.starts(), host.processes.count(), host.told());
+        assert_eq!(is, (2, 1, String::new()), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// A vmm that was only just started for the machine has nothing yet: it is
 /// not taken for a spare one, so another machine is started in another vmm.
 #[tokio::test]

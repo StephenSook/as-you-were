@@ -12,13 +12,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
 use super::known::{Known, MayEnd, View, silent};
 use super::{Cluster, Held, HeldMachine, HeldRegion, Listed, Processes, Shared, Whose, Worker};
-use super::{durable, lock, runs, whose};
+use super::{durable, holding, lock, runs, whose};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
 use crate::state::Phase;
@@ -99,6 +100,9 @@ pub struct Records {
     /// processor runs anything from before.
     reset: bool,
     pub(super) ended: Option<PathBuf>,
+    /// How long a vmm that waits for its machine's state is left alone once
+    /// the machine is stopped.
+    waits: Duration,
 }
 
 impl Records {
@@ -108,7 +112,13 @@ impl Records {
             boot,
             reset,
             ended: None,
+            waits: WAITS,
         }
+    }
+
+    #[cfg(test)]
+    pub fn waiting_for(self, waits: Duration) -> Self {
+        Self { waits, ..self }
     }
 
     /// Has why the machines of a Linux are gone read in this file.
@@ -271,6 +281,8 @@ pub(super) struct Raised {
     /// The vmms a machine is being brought back in: they have none yet, or
     /// one that waits for its state.
     pub(super) awaited: BTreeMap<PathBuf, Option<MachineId>>,
+    /// Those of them whose machine is stopped, since when.
+    in_vain: BTreeMap<MachineId, Instant>,
     /// The machines nothing is done for, each with the reason it is told.
     pub(super) alone: BTreeMap<MachineId, String>,
     /// Those that may run here all the same, and those that run here and are
@@ -356,8 +368,12 @@ impl Raised {
 pub(super) const WAITS_FOR_VIEW: &str =
     "it waits for this server's view of the cluster to catch up";
 
+/// How long a machine that is being brought back is waited for once it is
+/// stopped: far longer than it takes from its vmm's start to its state.
+const WAITS: Duration = Duration::from_secs(30);
+
 /// What is told of a machine that is being brought back in this Linux.
-const COMES: &str = "it ran when this server's Linux ended, and is being brought back: how that ends has not been said yet. Nothing is done for it until then, no stop either. If it is never said, restart this server: after that a stop gives up what the machine had in its memory";
+const COMES: &str = "it ran when this server's Linux ended, and is being brought back: how that ends has not been said yet. Nothing is done for it until then, no stop either. If it is never said, restart this server: what the machine had in its memory is gone then, and it is started from its disks, one that is kept strictly only once it was stopped";
 
 /// What is told besides of a machine that a person stopped and that only a
 /// reset frees, when a vmm here has it as well.
@@ -450,6 +466,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         if let Ok(all) = &all {
             self.forget_had(all);
             self.raised.came.retain(|id| all.contains_key(id));
+            self.raised.in_vain.retain(|id, _| all.contains_key(id));
         }
         let awaited = std::mem::take(&mut self.raised.awaited);
         let mut look_at: BTreeSet<PathBuf> = awaited.into_keys().collect();
@@ -591,6 +608,10 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             if let Some(vmm) = MayEnd::named(&view, &node, id, entry) {
                 self.end_silent(&records, entry, id, &vmm).await;
+            }
+            match follows && free && stopping {
+                true => self.end_awaited(&records, entry, id).await,
+                false => drop(self.raised.in_vain.remove(id)),
             }
             if let Some(why) = self.may_live(&records, entry, id) {
                 alone.insert(id.clone(), why);
@@ -979,24 +1000,75 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
     }
 
+    /// The vmm that `id` is being brought back in and that waits for what the
+    /// machine was.
+    fn awaited(&self, entry: &Entry, id: &MachineId) -> Option<&PathBuf> {
+        let socket = match entry {
+            Entry::Read(record) => record.socket.as_deref(),
+            Entry::Unreadable(_) => None,
+        };
+        let mut awaited = self.raised.awaited.iter();
+        let found = awaited.find(|(at, of)| match (of, socket) {
+            (Some(of), _) => of == id,
+            (None, Some(socket)) => *at == socket,
+            (None, None) => matches!(entry, Entry::Unreadable(_)),
+        });
+        found.map(|(at, _)| at)
+    }
+
+    /// Ends the vmm that waits for what `id` was, a while after the machine
+    /// was stopped: whoever was to bring it back may have ended, and then
+    /// nothing else ends that vmm. No machine ever ran in it, as it says once
+    /// more just before. If the machine's state comes in between, the machine
+    /// is ended as it begins to run: it is stopped by then either way.
+    async fn end_awaited(&mut self, records: &Records, judged: &Entry, id: &MachineId) {
+        let at = match judged {
+            Entry::Read(_) => self.awaited(judged, id).cloned(),
+            Entry::Unreadable(_) => None,
+        };
+        let Some(at) = at else {
+            self.raised.in_vain.remove(id);
+            return;
+        };
+        let since = self.raised.in_vain.entry(id.clone());
+        if since.or_insert_with(Instant::now).elapsed() < records.waits {
+            return;
+        }
+        let holds = holding(&mut crate::vmm::orders(&at)).await;
+        let vmm = holds.ok().and_then(|holds| MayEnd::unused(&at, &holds));
+        let Some(vmm) = vmm else {
+            return;
+        };
+        let ended = match self.shared.gate.may_end() {
+            Ok(()) => {
+                let processes = &self.shared.parts.processes;
+                processes.end(&vmm, crate::vmm::ENDING).await
+            }
+            Err(why) => Err(why),
+        };
+        match ended {
+            Ok(()) => {
+                tracing::warn!(%id, vmm = %at.display(), "the vmm that waited for what the machine was is ended: the machine was stopped, and nothing came");
+                self.raised.awaited.remove(&at);
+                self.raised.in_vain.remove(id);
+                self.has_come(records, id, judged, Some(&at));
+            }
+            Err(error) => {
+                tracing::error!(%id, vmm = %at.display(), "the vmm that waits for what the stopped machine was is not ended: {error:#}");
+            }
+        }
+    }
+
     /// Why `id`, which no vmm known here has, may run all the same.
     fn may_live(&mut self, records: &Records, entry: &Entry, id: &MachineId) -> Option<String> {
         let socket = match entry {
             Entry::Read(record) => record.socket.as_deref(),
             Entry::Unreadable(_) => None,
         };
-        if self
-            .raised
-            .awaited
-            .iter()
-            .any(|(at, of)| match (of, socket) {
-                (Some(of), _) => of == id,
-                (None, Some(socket)) => at == socket,
-                (None, None) => matches!(entry, Entry::Unreadable(_)),
-            })
-        {
-            return Some(String::from(
-                "it is being brought back: its vmm waits for what the machine was",
+        if self.awaited(entry, id).is_some() {
+            return Some(format!(
+                "it is being brought back: its vmm waits for what the machine was. If that does not come, a stop gives the machine up after {} s",
+                records.waits.as_secs()
             ));
         }
         let may = |at: &&PathBuf| match (socket, entry) {
