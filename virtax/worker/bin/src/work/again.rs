@@ -13,13 +13,16 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
-use super::{Cluster, Processes, Shared, WARMING, Worker, durable, lock};
+use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::MachineId;
 use crate::state::{Phase, State};
 use crate::waiting;
 
 /// What is told of every machine that ended with its host's Linux.
 const NOT_BACK: &str = "this server's Linux ended and the machine was not brought back";
+/// What is told of one that had memory here and does not run, when this
+/// worker's file of the Linux before is missing or does not read.
+const NOT_KNOWN: &str = "the machine does not run, and whether this server's Linux ended meanwhile is not known: the worker's record of it is missing or does not read";
 /// The most that is told of a reason somebody else wrote down.
 const LONGEST: usize = 400;
 
@@ -84,8 +87,12 @@ fn now() -> String {
 }
 
 impl Records {
-    /// Why the machines of the Linux with the boot id `boot` are gone.
+    /// Why the machines of the Linux with the boot id `boot` are gone; none
+    /// is one that is not known.
     fn why_ended(&self, boot: &str) -> String {
+        if boot.is_empty() {
+            return String::from(NOT_KNOWN);
+        }
         let said = self.ended.as_ref().and_then(|file| {
             let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
             (last.boot == boot).then_some(last.why)
@@ -124,6 +131,39 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         })
     }
 
+    /// Why the worker after the end of this host's Linux would not know that
+    /// `id` had memory here, as this worker's files are now. It is what keeps
+    /// that worker from starting the machine from its disks.
+    pub(super) fn would_not_be_known(&self, id: &MachineId) -> Option<String> {
+        let records = self.raised.as_ref()?;
+        let held = &self.parts.paths.held;
+        let past = path(held);
+        // A write that failed was logged only, and so was a sync.
+        let read = |file: &Path| -> std::io::Result<Vec<u8>> {
+            std::fs::File::open(file)?.sync_all()?;
+            std::fs::read(file)
+        };
+        let says = |file: &Path, says: &dyn Fn(&[u8]) -> bool| match read(file) {
+            Ok(bytes) if says(&bytes) => None,
+            Ok(_) => Some(format!("{} does not say it", file.display())),
+            Err(error) => Some(format!("{} does not read: {error}", file.display())),
+        };
+        let has_memory = |bytes: &[u8]| {
+            serde_json::from_slice::<Held>(bytes).is_ok_and(|held| {
+                let machine = held.0.get(id);
+                machine.is_some_and(|machine| !machine.regions.is_empty())
+            })
+        };
+        let is_of_this_boot = |bytes: &[u8]| {
+            serde_json::from_slice::<Past>(bytes).is_ok_and(|past| past.boot == records.boot())
+        };
+        says(held, &has_memory)
+            .or_else(|| says(&past, &is_of_this_boot))
+            .map(|why| {
+                format!("after the end of this server's Linux it would not be known that the machine ran here: {why}")
+            })
+    }
+
     /// Waits until this worker's view of the cluster follows it, for a machine
     /// that ended with a Linux before this one: as long as a storage server
     /// that opens its disks would wait, and saying so.
@@ -149,10 +189,18 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             let file = path(&self.shared.parts.paths.held);
             let read = match std::fs::read(&file) {
                 Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string()),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Past {
-                    boot: records.boot().to_owned(),
-                    ..Past::default()
-                }),
+                // Without the file only a worker that held nothing is known to
+                // be the first one here.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    let boot = match self.raised.had_memory().is_empty() {
+                        true => records.boot().to_owned(),
+                        false => String::new(),
+                    };
+                    Ok(Past {
+                        boot,
+                        ..Past::default()
+                    })
+                }
                 Err(error) => Err(error.to_string()),
             };
             let mut past: Past = read.unwrap_or_else(|why| {

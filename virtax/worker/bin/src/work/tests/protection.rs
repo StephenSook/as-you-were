@@ -407,3 +407,35 @@ async fn a_strict_machine_found_held_runs_only_once_it_is_protected() {
         host.end();
     }
 }
+
+/// The files that tell the worker after the end of this Linux that a machine
+/// had memory here cannot be written: a strict machine is not started, since
+/// that worker would start it from its disks. An ordinary one is.
+#[tokio::test]
+async fn a_strict_machine_is_not_started_when_its_end_would_not_be_known() {
+    for (strict, file) in [(true, "held"), (true, "ended"), (false, "held")] {
+        let name = format!("not-known-{strict}-{file}");
+        let host = stopped(&name, strict).await;
+        let working = host.work(BEFORE);
+        working.passes(3, &host).await;
+        let file = host.directory.path().join(format!("{file}.json"));
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir_all(file.join("in-the-way")).unwrap();
+        host.wants(Phase::Running).await;
+        if strict {
+            soon("it says why", || {
+                let why = refused(&host);
+                why.contains("recovery=strict") && why.contains("would not be known")
+            })
+            .await;
+            working.passes(5, &host).await;
+            assert_eq!(ran(&host), 1, "{name}");
+            soon("its vmm is ended", || host.processes.count() == 0).await;
+        } else {
+            want(&host.local, phase_of(&name, Phase::Running)).await;
+        }
+        std::fs::remove_dir_all(&file).unwrap();
+        working.end().await;
+        host.end();
+    }
+}

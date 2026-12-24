@@ -216,6 +216,9 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         let Some(keeps) = self.strictly(id, wanted)? else {
             return Ok(None);
         };
+        if let Some(why) = self.shared.would_not_be_known(id) {
+            return Err(not_started(&why));
+        }
         let request = kept::KeepRequest {
             directory: keeps.folder.join(&id.0).display().to_string(),
             back: None,

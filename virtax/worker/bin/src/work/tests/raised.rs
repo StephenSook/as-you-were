@@ -619,6 +619,43 @@ async fn a_record_of_the_linux_before_that_does_not_read_lets_no_strict_machine_
     host.end();
 }
 
+/// The file that says which Linux this worker ran in last is gone, and its
+/// record says that the machine had memory here: whether that went with the
+/// Linux before is not known, so a strict machine that does not run stands
+/// still. An ordinary one starts and says so. One that runs is this worker's
+/// as after any restart.
+#[tokio::test]
+async fn without_the_record_of_the_linux_before_no_strict_machine_starts() {
+    for (strict, runs) in [(true, false), (false, false), (true, true)] {
+        let host = Host::new(&format!("no-past-{strict}-{runs}")).await;
+        host.local.label_strict(&host.machine, strict);
+        if !runs {
+            host.lose_the_vmms();
+        }
+        std::fs::remove_file(host.directory.path().join("ended.json")).unwrap();
+        let working = host.work(NOW);
+        match (strict, runs) {
+            (_, true) => {
+                working.passes(10, &host).await;
+                assert_eq!((host.starts(), host.processes.count()), (1, 1));
+                assert_eq!((host.told(), again(&host)), Default::default());
+            }
+            (true, false) => {
+                host.is_told(&["recovery=strict", "is not known", "stop it"])
+                    .await;
+                working.passes(10, &host).await;
+                assert_eq!(host.starts(), 1);
+            }
+            (false, false) => {
+                soon("it is started from its disks", || host.starts() == 2).await;
+                soon("it says so", || again(&host).contains("is not known")).await;
+            }
+        }
+        working.end().await;
+        host.end();
+    }
+}
+
 /// Whatever orders the start, the last step before a vmm is asked for reads
 /// the file once more: with it no vmm is made ready and no disk is asked for.
 #[tokio::test]
