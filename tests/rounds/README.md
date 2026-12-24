@@ -255,11 +255,13 @@ The names that the caller can write besides those above: `guest_error` `oversize
 
 ## The network alone
 
-These have their own form and no judge of the list above. None of them shows a machine that goes on after a crash.
+These have their own form and no judge of the list above. Only `port.sh` and `opened.sh` have a machine that
+goes on after a crash.
 
 | Program | What it does | What it shows, and what it does not |
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
+| `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
 | `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
 
