@@ -24,6 +24,21 @@ PIPE = re.compile(r'(?<![|>])\|(?![|&])')
 STRINGS = re.compile(r"'[^']*'|\"[^\"]*\"")
 
 
+def defaults(lines, indent):
+    """The shell that "defaults: run: shell:" names at this indent among these lines, or none."""
+    pattern = rf'^ {{{indent}}}defaults:\n {{{indent + 2}}}run:\n(?: {{{indent + 4},}}.*\n)*? {{{indent + 4}}}shell:\s*(\S+)'
+    found = re.search(pattern, '\n'.join(lines) + '\n', re.M)
+    return found.group(1) if found else None
+
+
+def job_of(lines, at):
+    """The lines of the job that holds line "at"."""
+    heads = [i for i, l in enumerate(lines) if re.match(r'^  [\w-]+:\s*$', l)]
+    start = max((i for i in heads if i < at), default=0)
+    end = min((i for i in heads if i > at), default=len(lines))
+    return lines[start:end]
+
+
 def steps(lines):
     """Each run of a workflow: (whether its shell has pipefail, [(line number, text)])."""
     at = 0
@@ -48,8 +63,10 @@ def steps(lines):
         while end < len(lines) and lines[end].strip() and not lines[end].lstrip().startswith('- ') \
                 and len(lines[end]) - len(lines[end].lstrip()) >= indent:
             end += 1
-        bash = any(re.match(r'^\s*(- )?shell:\s*bash\s*$', l) for l in lines[first:at] + lines[last:end])
-        yield bash, body
+        own = [m.group(1) for l in lines[first:at] + lines[last:end]
+               if (m := re.match(r'^\s*(?:- )?shell:\s*(.+?)\s*$', l))]
+        shell = own[0] if own else defaults(job_of(lines, at), 4) or defaults(lines, 0)
+        yield shell == 'bash', body
         at = last
 
 

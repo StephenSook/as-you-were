@@ -754,6 +754,14 @@ green_group() {
   want 1 'before the pipe is lost' 'green: a pipe without pipefail' check
   gr pipefail 'set -o pipefail' './check 2>&1 | tee log'
   want 0 - 'green: the same pipe with pipefail' check
+  gr job-shell
+  printf '  planted:\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - run: ./check | tee log\n' >> "$repo/.github/workflows/ci.yml"
+  want 0 - 'green: a job whose steps all run in bash has pipefail' check
+  printf '  second:\n    steps:\n      - run: ./other | tee log\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 './other | tee log' 'green: and that holds for that job alone' check
+  gr step-shell
+  printf '  planted:\n    defaults:\n      run:\n        shell: bash\n    steps:\n      - shell: sh\n        run: ./check | tee log\n' >> "$repo/.github/workflows/ci.yml"
+  want 1 'before the pipe is lost' "green: a step's own shell wins over the job's" check
   gr quoted 'echo "a || true | b"'
   want 0 - 'green: words in quotes are words' check
   # shellcheck disable=SC2016 # the dollar sign belongs to the planted step
