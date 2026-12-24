@@ -8,7 +8,7 @@ What it does was tried on virtual servers (`tests/qemu/install.sh`). `docs/LIMIT
 
 Take a release apart and call these in its folder, as root. The sizes are examples in GiB. <!-- not a result: examples of sizes -->
 
-1. `bash raise/install/preflight.sh --region 32 --keep 8` says for each need whether this server has it. It changes nothing.
+1. `bash raise/install/preflight.sh --region 32 --keep 8 --programs raise/bin` says for each need whether this server has it. It changes nothing.
 2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
 3. Restart the server when the installer says so.
 4. `raise status` says whether this server is protected, and against what. Each reason against it has its own line.

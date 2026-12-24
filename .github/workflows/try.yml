@@ -91,6 +91,24 @@ jobs:
               '.planted == 1 and .tree == $tree and (.ours != null) == ($half == "ours")' "${rounds[0]}/meta.json" ||
               { echo "::error::This round is not one with a crash, or not one of this checkout, or not one of $half"; exit 1; }
           done
+      # The control of the judge: a copy with one answer less in the caller's record, and new check sums over it.
+      - name: ./try check refuses a round that is not whole
+        run: |
+          for half in $HALVES; do
+            damaged=$RUNNER_TEMP/damaged-$half
+            cp -R "$AYW_STATE/$half"-*Z "$damaged"
+            answers=$(grep -c '"answer"' "$damaged/caller.jsonl")
+            awk -v out=$((answers / 2)) '!/"answer"/ || ++n != out' "$damaged/caller.jsonl" > "$damaged.less"
+            mv "$damaged.less" "$damaged/caller.jsonl"
+            sum=$(sha256sum < "$damaged/caller.jsonl" | cut -d' ' -f1)
+            sed -i "s/^[0-9a-f]*  caller.jsonl\$/$sum  caller.jsonl/" "$damaged/SHA256SUMS"
+            (cd "$damaged" && sha256sum --quiet -c SHA256SUMS && [ "$(grep -c '"answer"' caller.jsonl)" = $((answers - 1)) ])
+            code=0
+            ./try check "$damaged" > "$damaged.said" || code=$?
+            cat "$damaged.said"
+            [ "$code" = 2 ]
+            grep -q '^INCOMPLETE damaged-.*: caller.jsonl: line ' "$damaged.said"
+          done
       # Everybody can load what is given out here, so the keys of the servers must not be in it. A start that broke off early
       # has none yet, and then only its log is there.
       - name: No key in what is given out

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What is on this drive, in udev's words? For names.rules: udev could not read it just now, because something writes to it.
 # Usage: names.sh <drive>
-# It ends with 1 when nothing was found in two seconds. udev waits for it. Only a read that the kernel does not let go of can
+# It ends with 1 when nothing was found in about two seconds. udev waits for it. Only a read that the kernel does not let go of can
 # make that longer, and then udev's own read of that drive hangs as well.
 set -uo pipefail
 up() { # up: hundredths of a second since this Linux started, a clock that nobody sets

@@ -1,6 +1,7 @@
 //! Cards that write into memory by themselves. They do not stop when Linux dies: whatever they were asked for before,
 //! they still bring. So the loader writes down every card that can do it, and the second Linux takes the bus away from
-//! each of them before it looks at any kept memory. A card that is not on the list is a reason not to go on.
+//! each of them before it looks at any kept memory. A card that is not on the list is a reason not to go on, unless a
+//! driver of the second Linux' kernel shows that it stopped.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
@@ -11,17 +12,38 @@ use std::path::{Path, PathBuf};
 pub const PCI: &str = "/sys/bus/pci/devices";
 
 /// Drivers that are part of the second Linux' kernel and have their card before the first program runs. Each of them
-/// ends whatever the card was asked for before, so its card keeps the bus: the driver would not take it a second time.
-/// Where Linux 7.0 does it stands beside the name. A driver that is not here proves nothing about the old orders. One
-/// that is a module has no card yet at that moment, so its card is only taken off the bus. All of these are built into
-/// Ubuntu's 7.0.0-56-generic.
-const RESETS: [&str; 5] = [
-    "ehci-pci",   // drivers/usb/host/ehci-hcd.c:698 and 704, ehci_setup: halt and reset
-    "ohci-pci",   // drivers/usb/host/ohci-hcd.c:601, ohci_run: reset
-    "uhci_hcd",   // drivers/usb/host/uhci-pci.c:152, uhci_pci_init: reset unless it is stopped already
-    "virtio-pci", // drivers/virtio/virtio.c:548, register_virtio_device: reset
-    "xhci_hcd",   // drivers/usb/host/xhci.c:5483 and 5491, xhci_gen_setup: halt and reset
+/// resets the card, and it keeps the bus: the driver would not take it a second time. Where Linux 7.0 does it stands
+/// above the name. A driver that is not here proves nothing about the old orders. One that is a module has no card yet at
+/// that moment, so its card is only taken off the bus. All of these are built into Ubuntu's 7.0.0-56-generic.
+///
+/// The second word is whether a card that does not stop is left without the driver. Then a card that has the driver has
+/// ended whatever it was asked for before. For the other two that is not sure: a card of theirs goes through when it is on
+/// the list, and docs/LIMITS.md says so. Linux has waited for all five when it starts the first program
+/// (init/main.c:1584, drivers/base/dd.c:364).
+const RESETS: [(&str, bool); 5] = [
+    // drivers/usb/host/ehci-hcd.c:698, ehci_setup: halted, or no driver. The reset comes after that.
+    ("ehci-pci", true),
+    // drivers/usb/host/ohci-hcd.c:601 to 607, ohci_run: reset, or no driver.
+    ("ohci-pci", true),
+    // drivers/usb/host/pci-quirks.c:663 to 673, uhci_reset_hc: reset and told to stop. When it does not, that is only a
+    // warning. One that is stopped and asleep already is not touched (706).
+    ("uhci_hcd", false),
+    // drivers/virtio/virtio.c:548, register_virtio_device: reset. The old kind, before virtio 1.0, is not asked whether it
+    // has done so (drivers/virtio/virtio_pci_legacy.c:97 to 100).
+    ("virtio-pci", false),
+    // drivers/usb/host/xhci.c:5483 and 5491, xhci_gen_setup: halted and reset, or no driver.
+    ("xhci_hcd", true),
 ];
+
+/// Whether the second Linux' own kernel resets a card with this driver.
+pub fn resets(driver: &str) -> bool {
+    RESETS.iter().any(|(name, _)| *name == driver)
+}
+
+/// Whether a card that has this driver in the second Linux has stopped for sure, also one that is on no list.
+pub fn stops(driver: &str) -> bool {
+    RESETS.contains(&(driver, true))
+}
 
 /// The last word of a line of the list.
 const HELD: &str = "held";
@@ -55,7 +77,7 @@ impl Card {
             (Some(others), _) => Some(format!("card {at} ({id}) writes where {others} says")),
             (None, None) => Some(format!("card {at} ({id}) may write into memory and has no driver")),
             // Better said now than after the crash.
-            (None, Some(driver)) if self.built_in && !RESETS.contains(&driver) => Some(format!(
+            (None, Some(driver)) if self.built_in && !resets(driver) => Some(format!(
                 "card {at} ({id}) has {driver}, a part of the kernel, and nothing says that this resets it"
             )),
             (None, Some(_)) => None,
@@ -186,7 +208,8 @@ pub struct Quiet {
     pub reasons: Vec<String>,
 }
 
-/// In the second Linux: no card of the dead one writes any more after this.
+/// In the second Linux: after this no card of the dead one writes any more, as far as its own kernel can know. That a card
+/// on the list with one of the two drivers that do not make sure of it has stopped is taken for granted.
 pub fn quiet(pci: &Path, list: &str) -> Quiet {
     let mut done = Quiet::default();
     let mut expected: BTreeMap<&str, (&str, &str, &str)> = BTreeMap::new();
@@ -212,13 +235,15 @@ pub fn quiet(pci: &Path, list: &str) -> Quiet {
     };
     for card in &cards {
         let Card { at, id, .. } = card;
-        let was = expected.remove(at.as_str());
-        if was.is_none_or(|(before, ..)| before != id) {
+        let listed = expected.remove(at.as_str()).filter(|(before, ..)| before == id);
+        let reach = listed.map_or("the loader did not see it", |(.., reach)| reach);
+        let driver = card.driver.as_deref();
+        // Then it is still, whoever used it before: one that was taken away from the dead Linux is not on the list.
+        let still = driver.is_some_and(stops);
+        if listed.is_none() && !still {
             done.reasons.push(format!("card {at} ({id}) may write into memory and is not on the list of the loader"));
         }
-        let reach = was.map_or("the loader did not see it", |(.., reach)| reach);
-        let driver = card.driver.as_deref();
-        if let Some(driver) = driver.filter(|driver| RESETS.contains(driver)) {
+        if let Some(driver) = driver.filter(|driver| resets(driver)) {
             done.said.push(format!("{at} reset by {driver}, a part of this kernel, {reach}"));
             continue;
         }
@@ -294,7 +319,7 @@ mod tests {
             if let Some(driver) = driver {
                 let from = self.0.with_file_name("drivers").join(driver);
                 fs::create_dir_all(from.join("module")).expect("a driver");
-                if !RESETS.contains(&driver) && driver != "ata_piix" {
+                if !resets(driver) && driver != "ata_piix" {
                     fs::write(from.join("module/initstate"), "live\n").expect("a module");
                 }
                 symlink(&from, folder.join("driver")).expect("driver");
@@ -493,5 +518,30 @@ mod tests {
         assert_eq!(quiet(&bus.0, "nonsense\n").reasons.len(), 1);
         assert!(quiet(&bus.0, "0000:03:00.0 8086:159b nvme\n").reasons[0].contains("a line that is none"));
         assert_eq!(quiet(&bus.0.join("none"), "").reasons.len(), 1);
+    }
+
+    #[test]
+    fn a_card_that_is_not_on_the_list_goes_on_only_when_its_driver_shows_that_it_stopped() {
+        // It was taken away before the list was made, or something else stood at its address then.
+        for list in ["", "0000:00:14.0 8086:a36d ice free\n"] {
+            for (driver, shows) in
+                [("ehci-pci", true), ("ohci-pci", true), ("uhci_hcd", false), ("virtio-pci", false), ("xhci_hcd", true)]
+            {
+                let bus = Bus::new();
+                bus.card("0000:00:14.0", "0x0c0330", Some(driver), 7);
+                let done = quiet(&bus.0, list);
+                let not_listed =
+                    "card 0000:00:14.0 (8086:159b) may write into memory and is not on the list of the loader";
+                assert_eq!(done.reasons, if shows { vec![] } else { vec![not_listed] }, "{driver}, {list}");
+                let said = format!("0000:00:14.0 reset by {driver}, a part of this kernel, the loader did not see it");
+                assert_eq!(done.said, [said], "{list}");
+            }
+            // Any other driver proves nothing.
+            let bus = Bus::new();
+            bus.card("0000:00:14.0", "0x010180", Some("ata_piix"), 7);
+            let done = quiet(&bus.0, list);
+            assert_eq!(done.reasons.len(), 2, "{done:?}");
+            assert!(done.reasons[0].ends_with("is not on the list of the loader"), "{done:?}");
+        }
     }
 }

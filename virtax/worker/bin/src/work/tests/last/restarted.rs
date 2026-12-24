@@ -58,6 +58,15 @@ fn parts(coming: &Coming, link: std::path::PathBuf) -> Parts<Local, FakeProcesse
 /// worker running, so what it changes is found by the restarted worker's first
 /// pass and by no pass of the one before.
 async fn restart(coming: &mut Coming, before_start: impl FnOnce(&Coming)) -> Restarted {
+    restart_keeping(coming, BTreeMap::new(), before_start).await
+}
+
+/// The same with a storage server that has the state of these points.
+async fn restart_keeping(
+    coming: &mut Coming,
+    kept: BTreeMap<String, Vec<u8>>,
+    before_start: impl FnOnce(&Coming),
+) -> Restarted {
     coming.stop.cancel();
     (&mut coming.working).await.unwrap().unwrap();
     let directory = coming._directory.path().to_owned();
@@ -65,7 +74,7 @@ async fn restart(coming: &mut Coming, before_start: impl FnOnce(&Coming)) -> Res
     let stop = CancellationToken::new();
     let storage = FakeStorage {
         cluster: coming.local.clone(),
-        kept: Arc::default(),
+        kept: Arc::new(Mutex::new(kept)),
         here: coming.here.clone(),
         lives: Arc::default(),
     };
@@ -97,7 +106,8 @@ async fn restart(coming: &mut Coming, before_start: impl FnOnce(&Coming)) -> Res
     }
     let worker = Worker::taking_back(coming.raised.clone(), parts(coming, link))
         .unwrap()
-        .answering(asked);
+        .answering(asked)
+        .with_runs(crate::work::runs::Runs::default());
     let working = tokio::spawn(worker.work(stop.clone()));
     tokio::time::timeout(Duration::from_secs(10), async {
         while std::os::unix::net::UnixStream::connect(&at).is_err() {
@@ -115,7 +125,7 @@ async fn restart(coming: &mut Coming, before_start: impl FnOnce(&Coming)) -> Res
 
 /// The switch is agreed: the machine is on this worker, arriving from
 /// worker-0, its disk open here, as the cluster's second rules have it.
-fn switched(coming: &Coming) {
+pub(super) fn switched(coming: &Coming) {
     coming
         .local
         .change(|state| {
@@ -382,6 +392,87 @@ async fn a_vmm_built_ahead_that_does_not_say_so_let_go_before_the_switch_never_d
         prepared_unsaid: true,
     })
     .await;
+}
+
+/// The worker said that it does not run a machine which moved here by a point,
+/// and the worker that the machine left has it brought back on that word. The
+/// file of that word does not read when the next worker starts: one that brings
+/// machines back does not start then. It starts once the file reads, and keeps
+/// to its word. Without the file it never said so, and the machine is started.
+#[tokio::test]
+async fn no_worker_starts_while_what_it_said_not_to_run_does_not_read() {
+    for raises in [true, false] {
+        for said in [true, false] {
+            let mut coming = coming_to(None, |_| {}, None, raises).await;
+            let file = coming._directory.path().join("said-not.json");
+            let kept = BTreeMap::from([("m.moved".to_owned(), vec![4, 2])]);
+            let restarted = restart_keeping(&mut coming, kept, |stopped| {
+                placed_with_its_point(stopped);
+                let starts = || {
+                    let link = stopped._directory.path().join("none.sock");
+                    Worker::taking_back(stopped.raised.clone(), parts(stopped, link)).map(drop)
+                };
+                let whole = format!("{{\"m\":{{\"at\":{}}}}}", stopped.local.position());
+                for broken in ["", &whole[..5], "[]", "7", "null"] {
+                    std::fs::write(&file, broken).unwrap();
+                    let why = starts().err().map(|error| format!("{error:#}"));
+                    assert_eq!(why.is_some(), raises, "{broken:?}: {why:?}");
+                    assert!(why.is_none_or(|why| why.contains(&*file.to_string_lossy())));
+                }
+                std::fs::remove_file(&file).unwrap();
+                starts().expect("without the file it promised nothing");
+                if said {
+                    std::fs::write(&file, &whole).unwrap();
+                    let link = stopped._directory.path().join("none.sock");
+                    let worker =
+                        Worker::taking_back(stopped.raised.clone(), parts(stopped, link)).unwrap();
+                    std::fs::write(&file, "{}").unwrap();
+                    let runs = crate::work::runs::Runs::default();
+                    drop(worker.with_runs(Arc::clone(&runs)));
+                    let takes = crate::work::runs::takes(&runs, &MachineId::from("m"));
+                    assert_eq!(takes.is_err(), raises, "as it read when it began");
+                    std::fs::write(&file, whole).unwrap();
+                }
+            })
+            .await;
+            let it_runs = || coming.processes.ran() > 0;
+            if said {
+                super::super::raised::soon("it says why it is not started", || {
+                    crate::waiting::reason(&MachineId::from("m"), crate::waiting::Source::Worker)
+                        .is_some_and(|why| why.contains("said it does not run the machine"))
+                })
+                .await;
+                assert!(!it_runs());
+            } else {
+                super::super::raised::soon("it is started from its point", it_runs).await;
+            }
+            restarted.end().await;
+        }
+    }
+}
+
+/// The machine is placed here with the point that it came with, and has not run
+/// here yet.
+fn placed_with_its_point(stopped: &Coming) {
+    stopped.agreed(Phase::Running);
+    let change = |state: &mut State| {
+        let point = state.points.get_mut(&PointId::from("m.moved")).unwrap();
+        (point.ready, point.kept_in_pool) = (true, true);
+        for layer in ["m.base", "m.last"] {
+            let whole = crate::state::MemoryLayer {
+                size: 64 * MIB,
+                segments: Vec::new(),
+                whole: true,
+                here: BTreeSet::new(),
+            };
+            state.memory.insert(MemoryLayerName::from(layer), whole);
+        }
+        let its = state.machines.get_mut(&MachineId::from("m")).unwrap();
+        (its.phase, its.arriving) = (Phase::Running, Some("worker-0".into()));
+        let volume = state.volumes.get_mut(&VolumeName::from("m.root")).unwrap();
+        (volume.open, volume.held) = (Some("worker-1".into()), Some("worker-1".into()));
+    };
+    stopped.local.change(change).unwrap();
 }
 
 /// A machine was switched here with no point, and the worker ended before it

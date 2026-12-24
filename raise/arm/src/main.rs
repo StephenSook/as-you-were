@@ -238,6 +238,11 @@ fn beside(record: &load::Record) -> Vec<String> {
             .push(format!("{} is not there, so nothing says whether these programs were made together", release::LIST));
     }
     notes.extend(record.reach.iter().cloned());
+    for card in load::taken_away(&[&record.gone], Path::new(devices::PCI)) {
+        notes.push(format!(
+            "this card was taken away from this Linux: {card}. If it is still in the server and writes after a crash, no machine goes on: echo 1 > /sys/bus/pci/rescan"
+        ));
+    }
     notes.extend(server::notes());
     notes
 }

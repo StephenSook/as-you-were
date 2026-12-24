@@ -58,7 +58,7 @@ Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto
 
 A monitor that is not told `Close` builds and runs its machine as virtax does, with the transmit ring at vhost.
 
-**Who may open it.** Only the part that knows that a save is agreed, and only up to the places that this save holds. The monitor's socket is open to the worker alone (virtax keeps it so), and `Open` carries the caller's owner number: a number that is not the gate's own, so also an older one, opens nothing. Today nothing ties `Open` to a save yet: the tests open it by hand, and `docs/LIMITS.md` says so.
+**Who may open it.** Only the part that knows that a save is agreed, and only up to the places that this save holds. The worker is the one that uses the monitor's socket, but nothing keeps another program of root from it, the monitor of another machine included. `Open` also carries the caller's owner number: a number that is not the gate's own, so also an older one, opens nothing. Today nothing ties `Open` to a save yet: the tests open it by hand, and `docs/LIMITS.md` says so.
 
 `Look` and `Open` ask each queue's thread to look at its ring before they answer, so the places they give are those of that moment.
 
