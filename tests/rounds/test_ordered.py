@@ -27,9 +27,9 @@ What the program wrote down:
 
 
 def show(folder, name, called, made):
-    machines = [dict(name=f"{called}-{i}", made=f"2026-12-24T{made}.{i}Z") for i in range(1, 9)]
+    machines = [dict(name=f"{called}-{i}", phase="running", made=f"2026-12-24T{made}.{i}Z") for i in range(1, 9)]
     # The machine that was made from a point has no name of its own.
-    machines.append(dict(name="", made=f"2026-12-24T{made}.9Z"))
+    machines.append(dict(name="", phase="running", made=f"2026-12-24T{made}.9Z"))
     (folder / name).mkdir(parents=True)
     (folder / name / "control.jsonl").write_text(json.dumps(dict(when="before", said={"ctl-1": dict(machine=machines)})) + "\n")
 
@@ -95,3 +95,15 @@ def test_without_a_list_there_is_nothing_to_say(tmp_path):
 
 def test_the_recorded_lists_can_be_read():
     assert all(run.get("why") or run["code"] == 0 for place in LISTS for run in ordered.read(place).values())
+
+
+def test_machines_that_a_run_left_behind_are_not_those_of_the_next(series):
+    path = series / "2/control.jsonl"
+    row = json.loads(path.read_text().splitlines()[0])
+    row["said"]["ctl-1"]["machine"].append(dict(name="one-1", phase="stopped", made="2026-12-24T07:00:00.1Z"))
+    path.write_text(json.dumps(row) + "\n")
+    assert ordered.match(series)["2"] == ("a/two", 1)
+    row["said"]["ctl-1"]["machine"][-1]["phase"] = "running"
+    path.write_text(json.dumps(row) + "\n")
+    with pytest.raises(ValueError, match="machines of 2 runs"):
+        ordered.match(series)

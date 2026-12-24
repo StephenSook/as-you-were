@@ -3839,5 +3839,495 @@
     "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
     "value": 0,
     "worst": null
+  },
+  "ways-to-die-ours-hang-as-promised": {
+    "commit": "d3a97c3d4",
+    "n": 1,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:58",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-ours-hang-beside-silent-s": {
+    "commit": "d3a97c3d4",
+    "n": 4,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:63",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-ours-hang-beside-went-on": {
+    "commit": "d3a97c3d4",
+    "n": 4,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:61",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-hang-login-s": {
+    "commit": "d3a97c3d4",
+    "n": 1,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:64",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 33.4,
+    "worst": 33.4
+  },
+  "ways-to-die-ours-hang-marker-kept": {
+    "commit": "d3a97c3d4",
+    "n": 4,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:60",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-hang-silent-s": {
+    "commit": "d3a97c3d4",
+    "n": 4,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:62",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 30.9,
+    "worst": 31.0
+  },
+  "ways-to-die-ours-hang-went-on": {
+    "commit": "d3a97c3d4",
+    "n": 4,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:59",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": 4
+  },
+  "ways-to-die-ours-hang-worker-s": {
+    "commit": "d3a97c3d4",
+    "n": 1,
+    "run": "ways-to-die-ours-hang",
+    "source_line": "results/ways-to-die/ours/summary.txt:65",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 34.2,
+    "worst": 34.2
+  },
+  "ways-to-die-ours-off-as-promised": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:66",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-ours-off-beside-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:71",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-ours-off-beside-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:69",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-off-login-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:72",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 53.7,
+    "worst": 53.7
+  },
+  "ways-to-die-ours-off-marker-kept": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:68",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-off-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:70",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 61.4,
+    "worst": 61.5
+  },
+  "ways-to-die-ours-off-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:67",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-ours-off-worker-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-ours-off",
+    "source_line": "results/ways-to-die/ours/summary.txt:73",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 54.0,
+    "worst": 54.0
+  },
+  "ways-to-die-ours-reset-as-promised": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:74",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-ours-reset-beside-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:79",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-ours-reset-beside-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:77",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-reset-login-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:80",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 7.4,
+    "worst": 7.4
+  },
+  "ways-to-die-ours-reset-marker-kept": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:76",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-ours-reset-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:78",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 13.8,
+    "worst": 14.1
+  },
+  "ways-to-die-ours-reset-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:75",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-ours-reset-worker-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-ours-reset",
+    "source_line": "results/ways-to-die/ours/summary.txt:81",
+    "source_sha256": "68b8df6e8addbb6cdedcd7d7666ddf7df5e16196887e1cfff2e9d1a5e4ffcb8c",
+    "unit": "seconds",
+    "value": 7.6,
+    "worst": 7.6
+  },
+  "ways-to-die-plain-hang-as-promised": {
+    "commit": "aa5871d49",
+    "n": 1,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:58",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-plain-hang-beside-silent-s": {
+    "commit": "aa5871d49",
+    "n": 4,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:63",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-plain-hang-beside-went-on": {
+    "commit": "aa5871d49",
+    "n": 4,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:61",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-plain-hang-login-s": {
+    "commit": "aa5871d49",
+    "n": 1,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:64",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 99.0,
+    "worst": 99.0
+  },
+  "ways-to-die-plain-hang-marker-kept": {
+    "commit": "aa5871d49",
+    "n": 4,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:60",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-plain-hang-reset-by-hand-s": {
+    "commit": "aa5871d49",
+    "n": 1,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:66",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 92.3,
+    "worst": 92.3
+  },
+  "ways-to-die-plain-hang-silent-s": {
+    "commit": "aa5871d49",
+    "n": 4,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:62",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 105.0,
+    "worst": 105.1
+  },
+  "ways-to-die-plain-hang-went-on": {
+    "commit": "aa5871d49",
+    "n": 4,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:59",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-plain-hang-worker-s": {
+    "commit": "aa5871d49",
+    "n": 1,
+    "run": "ways-to-die-plain-hang",
+    "source_line": "results/ways-to-die/plain/summary.txt:65",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 99.2,
+    "worst": 99.2
+  },
+  "ways-to-die-plain-off-as-promised": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:67",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-plain-off-beside-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:72",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-plain-off-beside-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:70",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-plain-off-login-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:73",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 52.9,
+    "worst": 52.9
+  },
+  "ways-to-die-plain-off-marker-kept": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:69",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-plain-off-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:71",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 59.1,
+    "worst": 59.1
+  },
+  "ways-to-die-plain-off-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:68",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-plain-off-worker-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-plain-off",
+    "source_line": "results/ways-to-die/plain/summary.txt:74",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 53.1,
+    "worst": 53.1
+  },
+  "ways-to-die-plain-reset-as-promised": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:75",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "runs",
+    "value": 1,
+    "worst": null
+  },
+  "ways-to-die-plain-reset-beside-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:80",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "ways-to-die-plain-reset-beside-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:78",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-plain-reset-login-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:81",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 6.6,
+    "worst": 6.6
+  },
+  "ways-to-die-plain-reset-marker-kept": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:77",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 4,
+    "worst": null
+  },
+  "ways-to-die-plain-reset-silent-s": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:79",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 13.1,
+    "worst": 13.4
+  },
+  "ways-to-die-plain-reset-went-on": {
+    "commit": "2234d4158",
+    "n": 4,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:76",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "machines",
+    "value": 0,
+    "worst": 0
+  },
+  "ways-to-die-plain-reset-worker-s": {
+    "commit": "2234d4158",
+    "n": 1,
+    "run": "ways-to-die-plain-reset",
+    "source_line": "results/ways-to-die/plain/summary.txt:82",
+    "source_sha256": "ebf90c773374cade38071280ce1f76001413bff53dfb4883e0a4c9c5e5a1d972",
+    "unit": "seconds",
+    "value": 6.8,
+    "worst": 6.8
   }
 }
