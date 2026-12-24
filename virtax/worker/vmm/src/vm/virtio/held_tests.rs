@@ -1133,6 +1133,53 @@ fn a_frame_that_cannot_be_taken_stays_the_next_one_also_for_who_serves_the_ring_
     );
 }
 
+/// A frame that comes to wait after the queue's last look at the ring and
+/// before the queue says that it waits for the machine's word. The machine
+/// has said its word for that frame already, or was told that none is
+/// wanted, and says none again: the queue has to look once more by itself.
+#[test]
+fn a_frame_that_comes_while_the_queue_goes_to_wait_is_taken_without_another_word() {
+    let memory = std::sync::Arc::new(memory());
+    let mock = MockSplitQueue::create(&*memory, GuestAddress(0), SIZE);
+    mock.add_desc_chains(&[frame(&memory, 0, &[0; 60])], 0)
+        .expect("a frame");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::alive(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+    // The machine hands over a second frame at that very moment. What it writes is the ring's own words:
+    // the entry, and the index that says how many wait.
+    let later = frame(&memory, 1, &[1; 60]);
+    let (table, available) = (mock.desc_table_addr(), mock.avail_addr());
+    let machine = memory.clone();
+    lane.once_before_it_waits(move || {
+        let entry: [u8; 16] = {
+            let mut bytes = [0u8; 16];
+            let descriptor = Split::from(later);
+            bytes[..8].copy_from_slice(&descriptor.addr().0.to_le_bytes());
+            bytes[8..12].copy_from_slice(&descriptor.len().to_le_bytes());
+            bytes
+        };
+        machine
+            .write_slice(&entry, GuestAddress(table.0 + 16))
+            .expect("the entry");
+        machine
+            .write_obj(1u16, GuestAddress(available.0 + 4 + 2))
+            .expect("the ring's second place");
+        machine
+            .write_obj(2u16, GuestAddress(available.0 + 2))
+            .expect("the index");
+    });
+
+    assert!(pass(&mut queue, &memory, &stop, &lane, &way, None));
+
+    assert_eq!(
+        (used(&mock), lane.taken_to()),
+        (2, 2),
+        "both are taken in this turn: no word of the machine follows for the second"
+    );
+}
+
 #[test]
 fn a_queue_of_a_gate_without_a_life_takes_no_frame_until_the_life_begins() {
     let memory = memory();

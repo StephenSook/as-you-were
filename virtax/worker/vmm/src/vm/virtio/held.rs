@@ -307,14 +307,24 @@ pub(super) fn pass(
     sent: Option<&Sent>,
 ) -> bool {
     leave(lane, way);
-    if !ring::reachable(queue, memory) {
-        return false;
+    let mut took = false;
+    loop {
+        if !ring::reachable(queue, memory) {
+            return took;
+        }
+        let _ = queue.disable_notification(memory);
+        took |= take(queue, memory, stop, lane, sent);
+        look(queue, memory, lane);
+        lane.before_it_waits();
+        // So that the machine says when the next frame comes to wait. A frame that came between the last
+        // look at the ring and this would wait for a word that the machine does not say again: it has
+        // said it, or was told that none is wanted. So the ring is looked at once more, as long as this
+        // queue can take a frame at all.
+        let more = queue.enable_notification(memory).unwrap_or(false);
+        if !more || stop.is_set() || !queue.ready() || !lane.has_room() || lane.number().is_none() {
+            return took;
+        }
     }
-    let took = take(queue, memory, stop, lane, sent);
-    look(queue, memory, lane);
-    // So that the machine says when the next frame comes to wait.
-    let _ = queue.enable_notification(memory);
-    took
 }
 
 /// Takes the frames that wait in the ring into the buffer, while it has room
