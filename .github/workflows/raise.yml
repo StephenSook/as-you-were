@@ -1,7 +1,7 @@
 name: raise
 
 # Only on this branch: does a machine of virtax start in a virtual server that runs in a virtual machine itself, on
-# ordinary memory and on kept memory? It says whether, and roughly after how long. No time from here is a measurement.
+# ordinary memory and on kept memory, and what does it wait for? No time from here is a measurement.
 on:
   push:
     branches: ['look/raise']
@@ -20,10 +20,9 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 6
       matrix:
-        try: [1, 2]
-        name: [plain, ours, kept]
+        try: [1, 2, 3, 4, 5, 6]
     steps:
       - run: |
           lscpu | head -20
@@ -32,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: env.SKIP == '' && matrix.name != 'plain'
+      - if: env.SKIP == ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -40,31 +39,43 @@ jobs:
           run-id: 51622038817
           github-token: ${{ github.token }}
       - if: env.SKIP == ''
-        env:
-          NAME: ${{ matrix.name }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
           sudo chmod 666 /dev/kvm
           mkdir -m 700 "$RUNNER_TEMP/state" "$RUNNER_TEMP/raw"
           export AYW_STATE=$RUNNER_TEMP/state
-          words='--virtax release'
-          if [ "$NAME" != plain ]; then
-            mkdir "$RUNNER_TEMP/package" && tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
-            words="--virtax $RUNNER_TEMP/package"
-            export PROGRAMS=$RUNNER_TEMP/package/raise/bin COMMIT=$GITHUB_SHA
-          fi
-          export SERVER_WORDS="$words --mem 8192 --cpus 4"
+          mkdir "$RUNNER_TEMP/package" && tar -xJf "$RUNNER_TEMP"/release/*-x86_64.tar.xz -C "$RUNNER_TEMP/package"
+          export PROGRAMS=$RUNNER_TEMP/package/raise/bin COMMIT=$GITHUB_SHA
+          export SERVER_WORDS="--virtax $RUNNER_TEMP/package --mem 8192 --cpus 4"
           read -r -a list <<< "$SERVER_WORDS"
+          out=$RUNNER_TEMP/raw/seen.txt
+          { lscpu; cat /proc/cmdline; uname -a; grep . /sys/module/kvm_amd/parameters/*; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; sudo dmesg | grep -i 'hypervisor\|tsc\|clocksource'; } > "$RUNNER_TEMP/raw/computer.txt" 2>&1
+          outer() { for f in exits pf_taken pf_fixed tlb_flush remote_tlb_flush nested_run mmu_pte_write mmu_shadow_zapped mmu_recycled mmu_cache_miss mmu_unsync halt_exits irq_exits; do [ ! -e "/sys/kernel/debug/kvm/$f" ] || printf '%s=%s ' "$f" "$(sudo cat "/sys/kernel/debug/kvm/$f")"; done; echo; }
+          one() { # one <name> <MiB> <seconds>
+            echo "outside before: $(sudo bash -c "$(declare -f outer); outer")"
+            bash tests/qemu/server.sh ssh 1 "bash -s $1 $2 $3" < tests/qemu/nest.sh 2>&1
+            echo "outside after: $(sudo bash -c "$(declare -f outer); outer")"
+          }
           bash tests/qemu/server.sh up 1 --fresh "${list[@]}"
-          [ "$NAME" != kept ] || bash tests/qemu/place/restarts.sh 1 1 | tail -n 3
-          for size in 256 512 768; do
-            bash tests/qemu/server.sh ssh 1 "bash -s $size" < tests/qemu/nest.sh 2>&1 | tee -a "$RUNNER_TEMP/raw/$NAME.txt"
-          done
-          bash tests/qemu/server.sh ssh 1 'journalctl -b -u virtax-worker --no-pager | tail -n 200; for f in /run/virtax/vmm/*.log; do echo "== $f"; tail -n 60 "$f"; done; dmesg | tail -n 40; top -b -n 1 | head -n 20' > "$RUNNER_TEMP/raw/$NAME-logs.txt" 2>&1 < /dev/null
+          {
+            bash tests/qemu/server.sh ssh 1 'uname -r; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; dmesg | grep -i "tsc\|clocksource"; grep . /sys/module/kvm_amd/parameters/* /sys/module/kvm/parameters/*' < /dev/null
+            one ordinary 768 400
+            bash tests/qemu/server.sh ssh 1 'echo never > /sys/kernel/mm/transparent_hugepage/enabled; echo never > /sys/kernel/mm/transparent_hugepage/shmem_enabled' < /dev/null
+            one ordinary-small-pages 768 400
+          } | tee -a "$out"
+          bash tests/qemu/place/restarts.sh 1 1 | tail -n 3
+          {
+            bash tests/qemu/server.sh ssh 1 'uname -r; cat /sys/devices/system/clocksource/clocksource0/current_clocksource; dmesg | grep -i "tsc\|clocksource"; grep . /sys/module/kvm_amd/parameters/* /sys/module/kvm/parameters/* ' < /dev/null
+            one kept 768 400
+            one kept 256 400
+            bash tests/qemu/server.sh ssh 1 'systemctl stop raise-watch.timer; raise disarm' < /dev/null
+            one kept-disarmed 768 400
+          } | tee -a "$out"
+          bash tests/qemu/server.sh ssh 1 'journalctl -b -u virtax-worker --no-pager | tail -n 200; dmesg | tail -n 40' > "$RUNNER_TEMP/raw/logs.txt" 2>&1 < /dev/null
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && env.SKIP == ''
         with:
-          name: nest-${{ matrix.name }}-${{ matrix.try }}
+          name: nest-${{ matrix.try }}
           path: |
             ${{ runner.temp }}/raw
           retention-days: 14
