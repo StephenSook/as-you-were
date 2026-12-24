@@ -1,8 +1,0 @@
-  1746 ms the worker is told of 2 machines
-  1899 ms the server's own drives are there
-  2015 ms the storage server is started
-  2019 ms machine mch_b71f017cf480c3541ec5 does NOT go on: the machine is not protected: /keep/machines/mch_b71f017cf480c3541ec5/asset-272533abfd9e03c438644331abd9390ddfda771116cf53d9ecd40c7c2d48ce50 cannot be read: No such file or directory (os error 2); /keep/machines/mch_b71f017cf480c3541ec5/asset-2339e4269e65b5e938b345ca4e69216cf240e03061484094fa62f32f3b4b223f cannot be read: No such file or directory (os error 2)
-  3461 ms the network is there
-  3471 ms machine mch_dfe3144b37877fcde6c8 goes on
-  3483 ms the connections over virtax-x6c4c645 are ended
-  3484 ms 3 processors run

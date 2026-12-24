@@ -12,7 +12,6 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use raise_net::follow::{self, Keeper};
-use raise_net::ground;
 use raise_net::known::Known;
 use raise_net::left::{self, LeftOut};
 use raise_net::nat::{self, Counted};
@@ -43,20 +42,13 @@ fn say(lines: &[String]) {
 
 fn end(file: &str, taps: &[&str]) -> Result<serde_json::Value, String> {
     let known = Known::read(Path::new(file))?;
-    let (mut ended, mut refused) = (serde_json::Map::new(), Vec::new());
-    for (tap, done) in taps.iter().zip(taps::end(&known, taps)?) {
-        match done {
-            Ok(entries) => {
-                say(&[format!(
-                    "{tap}: {entries} entries of its connections were taken away: its machine did not go on"
-                )]);
-                ended.insert((*tap).to_owned(), entries.into());
-            }
-            Err(why) => refused.push(why),
-        }
+    let mut ended = serde_json::Map::new();
+    for tap in taps {
+        let entries = taps::end(&known, tap)?;
+        say(&[format!("{tap}: {entries} entries of its connections were taken away: its machine did not go on")]);
+        ended.insert((*tap).to_owned(), entries.into());
     }
-    let line = serde_json::json!({ "end": file, "ended": ended });
-    if refused.is_empty() { Ok(line) } else { Err(format!("{}; done: {line}", refused.join("; "))) }
+    Ok(serde_json::json!({ "end": file, "ended": ended }))
 }
 
 fn told(file: &str, known: &Known) -> serde_json::Value {
@@ -81,8 +73,6 @@ fn main() -> ExitCode {
             Ok(told)
         }),
         ["follow", file] => left::said(Path::new(left::FILE)).and_then(|lines| {
-            let refused = ground::ask_as_before().unwrap_or_else(|why| vec![why]);
-            refused.iter().for_each(|why| eprintln!("raise-net: the cards go on asking often: {why}"));
             lines.iter().for_each(|line| println!("LEFT OUT: {line}"));
             follow::follow(Path::new(file), |found| match found {
             Ok(known) => println!("{}", told(file, known)),
@@ -101,16 +91,14 @@ fn main() -> ExitCode {
             return if reasons.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
         }
         ["put", file, ref back @ ..] => Known::read(Path::new(file)).and_then(|known| {
-            let done = taps::put(&known, left::back(back))?;
+            let done = taps::put(&known, back)?;
             say(&done.left_out);
-            eprintln!("raise-net: {}", done.keys);
             let or_lost =
                 |done: Result<serde_json::Value, String>| done.unwrap_or_else(|why| serde_json::json!({ "lost": why }));
             Ok(serde_json::json!({
                 "put": file,
                 "number": known.number,
-                "taps": done.taps,
-                "keys": done.keys,
+                "taps": known.taps.len(),
                 "settings_refused": done.refused,
                 "opened": or_lost(done.opened.map(|counted| serde_json::json!(counted))),
                 "led": or_lost(done.led.map(|counted| serde_json::json!(counted))),
@@ -121,7 +109,7 @@ fn main() -> ExitCode {
         ["end", file, _, ..] => end(file, &words[2..].iter().map(String::as_str).collect::<Vec<_>>()),
         ["nat", file, block] => nat(file, block)
             .map(|counted| serde_json::json!({ "nat": file, "counted": counted, "us": started.elapsed().as_micros() })),
-        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [--none|<tap>...] | raise-net end <file> <tap>... | \
+        _ => Err("use: raise-net take|follow|status <file> | raise-net put <file> [<tap>...] | raise-net end <file> <tap>... | \
                   raise-net nat <file> <block>".to_owned()),
     };
     match done {

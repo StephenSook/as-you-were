@@ -1,5 +1,0 @@
-56bcb58595cf35e3b9fb7d5ae931a3c7a50fc684a3037c8a3293a2233cb74d15  /root/raise/programs/raise-net
-65e9a0dab3aa9712b7273f86bcaaf7fcdc47e6a0881d863f5e8f60e283eb5f82  /root/raise/programs/raise-next
-5a7b11bdd0403c3919a36c3614dc0bc90b7e2b8ba5686627c6a31b919dbfeb69  /root/raise/programs/virtax-worker
-20f36974e56b6b34ac8eef6112e5663e267da89d512ee86305178ce68559b705  /root/raise/programs/raise-first
-b23b2bcb812aa1efd93593e6f2bf3891ff9c90549c2d5732c9c4ec59f541fef6  /root/raise/programs/virtax-vmm

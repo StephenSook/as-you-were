@@ -1,7 +1,0 @@
-2026-12-24T08:56:36Z
-1 connections 14838 answers a second, half under 66 us, 99 of 100 under 82 us, longest 3.14 ms, wrong 0
-8 connections 49876 answers a second, half under 148 us, 99 of 100 under 291 us, longest 2.69 ms, wrong 0
-1 connections 14757 answers a second, half under 66 us, 99 of 100 under 81 us, longest 0.42 ms, wrong 0
-8 connections 49180 answers a second, half under 153 us, 99 of 100 under 286 us, longest 2.33 ms, wrong 0
-1 connections 14752 answers a second, half under 66 us, 99 of 100 under 81 us, longest 0.30 ms, wrong 0
-8 connections 49120 answers a second, half under 153 us, 99 of 100 under 289 us, longest 2.69 ms, wrong 0

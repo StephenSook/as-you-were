@@ -60,14 +60,8 @@ message NotKept {
 }
 
 message ComeBack {
-  // How each of the machine's processors left KVM last, those that are off
-  // among them: each once.
+  // How each of the machine's processors left KVM last.
   repeated Exit exits = 1;
-  // What was read of the machine for this vmm, as `keep::Kept::run` has it: a
-  // number of all its records. Another vmm that wrote one since then has it
-  // go on already, or began to, and then neither the exits nor the state that
-  // was read are the machine's any more.
-  uint64 run = 2;
 }
 
 // How a processor left KVM last, as it is found after its vmm ended: from its
@@ -119,9 +113,6 @@ message Order {
   // it is not protected, in milliseconds since 1970; 0 while it is not so.
   uint64 started = 9;
   uint64 since = 10;
-  // Whether its vmm sends the frames of its nets itself: how far each has
-  // sent is in the file `sent` then.
-  bool sent = 11;
 }
 
 enum Phase {

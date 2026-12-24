@@ -357,7 +357,6 @@ impl Pools {
         kind: SegmentKind,
         ordinal: u32,
         layer: &AnyLayer,
-        may: May<'_>,
     ) -> Result<PoolPlace, EngineError> {
         match &segment.usage {
             Use::Held { by, layer: held } if *by == self.node && held == layer => {}
@@ -371,7 +370,7 @@ impl Pools {
         // Granted, it begins a new life for the layer: nothing the pool still
         // holds of the place's life before is read or kept.
         place.pool.fresh(place.at, self.segment);
-        self.retake(place, kind, ordinal, layer, may)
+        self.retake(place, kind, ordinal, layer)
     }
 
     /// Makes a place this worker holds for `layer` already, whose header is
@@ -383,7 +382,6 @@ impl Pools {
         kind: SegmentKind,
         ordinal: u32,
         layer: &AnyLayer,
-        may: May<'_>,
     ) -> Result<PoolPlace, EngineError> {
         place.pool.shaped(place.at, self.segment, shape_of(kind));
         let header = self.header(kind, ordinal, layer, &place)?;
@@ -395,7 +393,6 @@ impl Pools {
         let mut tries = 0;
         loop {
             let mark = self.mark();
-            may()?;
             let written = place
                 .pool
                 .write(place.at, &header)
@@ -675,7 +672,6 @@ impl Stream {
         from: u64,
         data: &[u8],
         kind: SegmentKind,
-        may: May<'_>,
     ) -> Result<(), EngineError> {
         let (sender, receiver) = mpsc::channel();
         let spans = self.spans(from, data.len() as u64);
@@ -690,48 +686,22 @@ impl Stream {
                 )));
             };
             place.pool.shaped(place.at, self.segment, shape_of(kind));
-            let piece = &data[offset..offset + len as usize];
-            if let Err(error) = begin(place, place.at + within, piece, may, &sender) {
-                drop(sender);
-                every_answer(&receiver, issued)?;
-                return Err(error);
-            }
             issued += 1;
+            let piece: Arc<[u8]> = Arc::from(&data[offset..offset + len as usize]);
             offset += len as usize;
+            let sender = sender.clone();
+            place.pool.write_then(
+                place.at + within,
+                piece,
+                Box::new(move |written| {
+                    let _ = sender.send(written);
+                }),
+            );
         }
         drop(sender);
         every_answer(&receiver, issued)?;
         Ok(())
     }
-}
-
-/// Whether a layer may still be written by this worker: asked right before
-/// each write to the pool, each piece of a longer one and each try again. An
-/// error ends it there, with nothing more begun.
-pub type May<'a> = &'a dyn Fn() -> Result<(), EngineError>;
-
-/// For what no other worker ever writes: a machine's memory and its states.
-pub fn always() -> Result<(), EngineError> {
-    Ok(())
-}
-
-/// Begins to write `piece` at `at` in `place`, if it `may`: with a header's
-/// ([`Pools::retake`]) the one way a disk's layer is written to the pool. The
-/// pool's answer goes to `answers`.
-pub fn begin(
-    place: &PoolPlace,
-    at: u64,
-    piece: &[u8],
-    may: May<'_>,
-    answers: &mpsc::Sender<Result<(), PoolFailure>>,
-) -> Result<(), EngineError> {
-    may()?;
-    let answers = answers.clone();
-    let done = Box::new(move |written| {
-        let _ = answers.send(written);
-    });
-    place.pool.write_then(at, Arc::from(piece), done);
-    Ok(())
 }
 
 /// Waits for the answer of every one of `issued` writes to the pool, then
@@ -777,117 +747,6 @@ pub fn flush_all(places: &[&PoolPlace], since: Mark) -> Result<(), PoolFailure> 
             "a flush failed since these writes were made, so they may not be safe; they are written again".to_owned(),
         )),
         Some(_) | None => Ok(()),
-    }
-}
-
-#[cfg(test)]
-mod may_tests {
-    use std::sync::Mutex;
-    use std::sync::atomic::AtomicBool;
-
-    use super::super::cluster::LayerName;
-    use super::super::pool::{ReadDone, WriteDone};
-    use super::*;
-
-    /// A pool whose layer is another worker's from the first write on, which
-    /// it may fail: where it was written.
-    #[derive(Default)]
-    struct GoesAtOnce {
-        fails: bool,
-        gone: AtomicBool,
-        written: Mutex<Vec<u64>>,
-    }
-
-    impl GoesAtOnce {
-        fn writes(&self, at: u64) -> Result<(), PoolFailure> {
-            self.written.lock().unwrap().push(at);
-            self.gone.store(true, Ordering::SeqCst);
-            match self.fails {
-                true => Err(PoolFailure("the pool fails every write".to_owned())),
-                false => Ok(()),
-            }
-        }
-
-        fn may(&self) -> Result<(), EngineError> {
-            match self.gone.load(Ordering::SeqCst) {
-                true => Err(EngineError::Stopped),
-                false => Ok(()),
-            }
-        }
-    }
-
-    impl PoolIo for GoesAtOnce {
-        fn size(&self) -> u64 {
-            64 << 20
-        }
-        fn block(&self) -> u32 {
-            4096
-        }
-        fn read(&self, _: u64, _: &mut [u8]) -> Result<(), PoolFailure> {
-            Err(PoolFailure("nothing is read here".to_owned()))
-        }
-        fn write(&self, at: u64, _: &[u8]) -> Result<(), PoolFailure> {
-            self.writes(at)
-        }
-        fn write_zeroes(&self, at: u64, _: u64) -> Result<(), PoolFailure> {
-            self.writes(at)
-        }
-        fn flush(&self) -> Result<(), PoolFailure> {
-            Ok(())
-        }
-        fn read_then(&self, _: u64, _: usize, done: ReadDone) {
-            done(Err(PoolFailure("nothing is read here".to_owned())));
-        }
-        fn write_then(&self, at: u64, _: Arc<[u8]>, done: WriteDone) {
-            done(self.writes(at));
-        }
-    }
-
-    const SEGMENT: u64 = 4 << 20;
-
-    fn pools(pool: &Arc<GoesAtOnce>) -> (Pools, PoolPlace, AnyLayer) {
-        let node = NodeName::from("worker-0");
-        let layer = AnyLayer::Disk(LayerName::from("v-0"));
-        let segment = Segment {
-            on: PoolName::from("pool-a"),
-            at: SEGMENT,
-            usage: Use::Held {
-                by: node.clone(),
-                layer: layer.clone(),
-            },
-        };
-        let volumes: HashMap<PoolName, Arc<dyn PoolIo>> =
-            HashMap::from([(segment.on.clone(), pool.clone() as Arc<dyn PoolIo>)]);
-        let pools = Pools::new(node, SEGMENT, volumes).unwrap();
-        let place = pools.place(&segment).unwrap();
-        (pools, place, layer)
-    }
-
-    #[test]
-    fn a_header_that_was_not_written_is_not_tried_again_once_the_layer_is_anothers() {
-        let pool = Arc::new(GoesAtOnce {
-            fails: true,
-            ..GoesAtOnce::default()
-        });
-        let (pools, place, layer) = pools(&pool);
-        let made = pools.retake(place, SegmentKind::Log, 1, &layer, &|| pool.may());
-        assert!(matches!(made, Err(EngineError::Stopped)), "{made:?}");
-        assert_eq!(*pool.written.lock().unwrap(), [SEGMENT]);
-    }
-
-    #[test]
-    fn no_other_piece_is_written_once_the_layer_is_anothers() {
-        let pool = Arc::new(GoesAtOnce::default());
-        let (_, place, _) = pools(&pool);
-        let written = Stream { segment: SEGMENT }.write(
-            &BTreeMap::from([(0, place)]),
-            0,
-            &vec![1; 2 * PIECE as usize + BLOCK],
-            SegmentKind::Checkpoint,
-            &|| pool.may(),
-        );
-        assert!(matches!(written, Err(EngineError::Stopped)), "{written:?}");
-        assert_eq!(*pool.written.lock().unwrap(), [SEGMENT + BLOCK_U64]);
     }
 }
 

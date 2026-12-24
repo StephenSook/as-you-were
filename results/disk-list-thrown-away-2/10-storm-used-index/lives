@@ -1,2 +1,0 @@
-server,worker,attach,storm:3040
-server,forget-open,attach-again,settle

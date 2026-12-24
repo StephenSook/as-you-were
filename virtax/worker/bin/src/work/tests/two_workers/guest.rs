@@ -8,7 +8,7 @@ use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::net::UnixStream;
 
-use vhost::vhost_user::message::{VhostUserInflight, VhostUserProtocolFeatures};
+use vhost::vhost_user::message::VhostUserProtocolFeatures;
 use vhost::vhost_user::{Frontend, VhostUserFrontend};
 use vhost::{VhostBackend, VhostUserMemoryRegionInfo, VringConfigData};
 use vm_memory::mmap::MmapRegion;
@@ -65,9 +65,6 @@ pub(super) struct Guest {
     /// The requests in flight, by their chain's head: the write, or none for
     /// a read.
     in_flight: BTreeMap<u16, Option<u64>>,
-    /// Where the storage server marks what is in flight, kept as a vmm keeps
-    /// it: the next session goes on from it.
-    region: Option<(VhostUserInflight, File)>,
     free: Vec<u16>,
     /// How many writes it handed over, and the last of each slot.
     next_write: u64,
@@ -84,13 +81,6 @@ pub(super) struct Session {
     frontend: Frontend,
     kick: EventFd,
     _call: EventFd,
-}
-
-impl Session {
-    /// Whether the storage server ended the link.
-    pub(super) fn is_down(&self) -> bool {
-        self.frontend.get_features().is_err()
-    }
 }
 
 impl Guest {
@@ -113,7 +103,6 @@ impl Guest {
             available: 0,
             used: 0,
             in_flight: BTreeMap::new(),
-            region: None,
             free: (0..DEPTH).map(|slot| slot * 3).collect(),
             next_write: 0,
             last: BTreeMap::new(),
@@ -130,18 +119,6 @@ impl Guest {
             self.in_flight.is_empty(),
             "nothing in flight across sessions"
         );
-        self.region = None;
-        self.join(socket, self.available)
-    }
-
-    /// Opens a session after one whose link went down: what was in flight is
-    /// done by this one.
-    pub(super) fn connect_again(&mut self, socket: &Path) -> Session {
-        self.reap();
-        self.join(socket, self.used)
-    }
-
-    fn join(&mut self, socket: &Path, base: u16) -> Session {
         let mut frontend =
             Frontend::from_stream(UnixStream::connect(socket).expect("connected"), 1);
         frontend.set_owner().expect("owned");
@@ -158,18 +135,16 @@ impl Guest {
                     | VhostUserProtocolFeatures::INFLIGHT_SHMFD,
             )
             .expect("protocol features set");
-        let (given, inflight) = self.region.get_or_insert_with(|| {
-            let wanted = VhostUserInflight {
+        let (given, inflight) = frontend
+            .get_inflight_fd(&vhost::vhost_user::message::VhostUserInflight {
                 mmap_size: 0,
                 mmap_offset: 0,
                 num_queues: 1,
                 queue_size: SIZE,
-            };
-            let region = frontend.get_inflight_fd(&wanted);
-            region.expect("a region of what is in flight")
-        });
+            })
+            .expect("a region of what is in flight");
         frontend
-            .set_inflight_fd(given, inflight.as_raw_fd())
+            .set_inflight_fd(&given, inflight.as_raw_fd())
             .expect("the region is taken");
         frontend
             .set_mem_table(&[VhostUserMemoryRegionInfo {
@@ -195,7 +170,9 @@ impl Guest {
                 },
             )
             .expect("the ring");
-        frontend.set_vring_base(0, base).expect("the base");
+        frontend
+            .set_vring_base(0, self.available)
+            .expect("the base");
         let call = EventFd::new(libc::EFD_NONBLOCK).expect("an eventfd");
         let kick = EventFd::new(0).expect("an eventfd");
         frontend.set_vring_call(0, &call).expect("call");

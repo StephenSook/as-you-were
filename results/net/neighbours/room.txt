@@ -1,5 +1,0 @@
-often N=700 MANY=350 SIZE=1400 ROOM=1048576: first came 719 ms after the card was up; of the first 770 numbers 0 are lost
-often N=700 MANY=600 SIZE=1400 ROOM=1048576: first came 720 ms after the card was up; of the first 1020 numbers 175 are lost
-often N=700 MANY=1200 SIZE=60 ROOM=1048576: first came 719 ms after the card was up; of the first 1620 numbers 178 are lost
-often N=700 MANY=1800 SIZE=60 ROOM=1048576: first came 721 ms after the card was up; of the first 2220 numbers 780 are lost
-27.82 29.87 35.03

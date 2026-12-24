@@ -1,3 +1,0 @@
-[2m2026-12-24T14:33:44.053854Z[0m [32m INFO[0m [2mvirtax_worker::work::raised[0m[2m:[0m a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started [3mid[0m[2m=[0mmch_9a6112472befb7b74b5d
-[2m2026-12-24T14:33:44.054106Z[0m [32m INFO[0m [2mvirtax_worker::work::raised[0m[2m:[0m a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started [3mid[0m[2m=[0mmch_a112d10563c402d8ed32
-[2m2026-12-24T14:33:44.054494Z[0m [32m INFO[0m [2mvirtax_worker::work::raised[0m[2m:[0m a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started [3mid[0m[2m=[0mmch_c9d4c11d9ee45b3c9b7b

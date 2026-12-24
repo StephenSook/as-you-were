@@ -10,7 +10,7 @@ anyhow.workspace = true
 clap.workspace = true
 hickory-proto.workspace = true
 libc.workspace = true
-nix = { workspace = true, features = ["poll", "process", "signal", "socket"] }
+nix = { workspace = true, features = ["signal", "process", "socket"] }
 prost.workspace = true
 prost-types.workspace = true
 bytes.workspace = true
