@@ -2,12 +2,14 @@
 """What below.py makes of the raw output."""
 import io
 import json
+from pathlib import Path
 import tarfile
 
 import pytest
 
 import below
 
+RECORDED = Path(__file__).resolve().parents[2] / "results/traps-below"
 STOP = 'round: stop {"me":"1","sent":2,"got":2}\n'
 
 
@@ -67,3 +69,10 @@ def test_the_facts_are_what_was_counted(tmp_path, capsys):
 def test_a_folder_without_runs_is_refused(tmp_path):
     with pytest.raises(ValueError, match="no run"):
         below.count(tmp_path)
+
+
+def test_the_recorded_rounds_are_counted_again(capsys):
+    """Those with a crash are packed, so nothing else reads them."""
+    assert len(list(RECORDED.glob("after-a-crash/*.tar.xz"))) == 13
+    below.count(RECORDED)
+    assert capsys.readouterr().out == (RECORDED / "count.txt").read_text()
