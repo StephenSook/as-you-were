@@ -13,6 +13,7 @@ echo 'server.example ssh-ed25519 AAAAserver' > "$dir/known_hosts"
 # What the server does with each command. deaf: nothing comes to the console. dog: how the watchdog's step ends.
 cat > "$work/bin/ssh" <<'SSH'
 #!/usr/bin/env bash
+[ "$1" != -G ] || { echo "identityfile $AYW_STATE/key"; exit; }
 while [ "$1" != server ]; do shift; done
 shift
 echo "$*" >> "$ROOM/asked"
@@ -55,6 +56,7 @@ check 'another panic is not the planted one' '1 it panicked by itself' "$said"
 try show 1
 check 'the server' 'address=192.0.2.2' "$said"
 check 'its key' 'host_key=ssh-ed25519 AAAAserver' "$said"
+check 'the key that must not get into a file' "login_file=$work/key" "$said"
 check 'who listens' 'listener_address=192.0.2.1' "$said"
 chmod 755 "$dir"
 try show 1

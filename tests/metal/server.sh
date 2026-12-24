@@ -9,7 +9,7 @@
 #   server.sh wait <n>               until its next Linux can be logged in to, and stops the watchdog there
 #
 # $AYW_STATE/metal-<n> is a folder that only this user may read, with
-#   ssh.conf       how ssh reaches it: one host with the name "server", and StrictHostKeyChecking yes
+#   ssh.conf       how ssh reaches it: one host with the name "server", its address, user and key
 #   known_hosts    its host key alone, which has to be the same after the crash
 #   console.txt    its console, written by a program that runs all the time and only adds to it: listen.py with wire/, or
 #                  what a provider gives as a serial console
@@ -28,7 +28,10 @@ if [ -L "$dir" ] || [ ! -d "$dir" ] || [ ! -O "$dir" ] || [ "$(stat -c %a "$dir"
   die "$dir is not a folder that only this user may read"
 fi
 
-on() { ssh -F "$dir/ssh.conf" -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR server "$@"; }
+# A login of its own each time, and only at the server with this key.
+login=(-F "$dir/ssh.conf" -o BatchMode=yes -o ConnectTimeout=5 -o ControlPath=none -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null)
+on() { ssh "${login[@]}" -o LogLevel=ERROR server "$@"; }
 now() { python3 -I -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW))'; }
 size() { stat -c %s "$dir/console.txt"; }
 from() { tail -c "+$(($1 + 1))" "$dir/console.txt" | tr -d '\r'; }
@@ -43,6 +46,8 @@ show() {
   echo "listener_address=$(cut -d' ' -f1 <<< "$way")"
   echo "listener_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
   echo "listener_boot=$(cat /proc/sys/kernel/random/boot_id)"
+  # The secret key that logs in: the runner looks through all it wrote that no part of it is in there.
+  echo "login_file=$(ssh -G -F "$dir/ssh.conf" server | sed -n 's/^identityfile //p' | head -n 1)"
 }
 
 crash() {
@@ -62,7 +67,7 @@ crash() {
   start=$(size)
   at=$(now)
   # The login never ends in order: its server is gone. So it is cut after two seconds.
-  timeout 2 ssh -F "$dir/ssh.conf" -o BatchMode=yes -o LogLevel=QUIET server 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null &
+  timeout 2 ssh "${login[@]}" -o LogLevel=QUIET server 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null &
   end=$((SECONDS + 20))
   until line=$(grep -am1 'Kernel panic' <(from "$start")); do
     [ "$SECONDS" -lt "$end" ] || die 'no panic on its console after 20 s'
