@@ -393,6 +393,12 @@ fn unanswered(error: &vhost::Error) -> bool {
 }
 
 impl Link {
+    /// Whether the storage server takes a table of the block's requests in
+    /// flight and, for a `kept` machine, says when it does not.
+    fn takes_table(&self, kept: bool) -> bool {
+        self.inflight && (self.answers || !kept)
+    }
+
     fn give(&mut self, region: &Region) -> vhost::Result<()> {
         self.frontend
             .set_inflight_fd(&region.description, region.file.as_raw_fd())
@@ -688,6 +694,9 @@ pub struct VhostUserBlock {
     /// held, as after a crash the storage server makes no new one before it
     /// is given back.
     spent: bool,
+    /// Whether what [`Backend::disk`] says of the region changed since it was
+    /// written down: no queue of a kept machine runs before it is.
+    unwritten: bool,
     /// Set when a stop was given up on: refused again until a new session.
     in_flight: Option<InFlight>,
     /// A stop given up on after a reset, off the PCI root's lock: taken up
@@ -724,6 +733,7 @@ impl VhostUserBlock {
             link: Some(link),
             region: None,
             spent: false,
+            unwritten: false,
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -759,6 +769,7 @@ impl VhostUserBlock {
             link: None,
             region: None,
             spent: false,
+            unwritten: false,
             in_flight: None,
             given_up: Arc::default(),
             started: Vec::new(),
@@ -842,14 +853,28 @@ impl VhostUserBlock {
     /// flight, for queues of up to `size` places, unless the block has one
     /// that counts. Answers false when the link gives no answer.
     fn ask_for_table(&mut self, size: u16) -> bool {
+        if self.beside.is_none() {
+            return self.have_table(size);
+        }
+        let before = self.disk();
+        let answered = self.have_table(size);
+        self.unwritten |= self.disk() != before;
+        answered
+    }
+
+    fn have_table(&mut self, size: u16) -> bool {
         let Some(link) = &mut self.link else {
             return false;
         };
         self.asked = true;
-        if !link.inflight || (self.region.is_some() && !self.spent) {
+        let kept = self.beside.is_some();
+        if self.region.is_some() && !self.spent {
             return true;
         }
-        let kept = self.beside.is_some();
+        if !link.takes_table(kept) {
+            (self.region, self.spent) = (None, false);
+            return true;
+        }
         if let Some(spent) = &self.region {
             if link.answers {
                 link.frontend.set_hdr_flags(VhostUserHeaderFlag::NEED_REPLY);
@@ -898,11 +923,19 @@ impl VhostUserBlock {
             answered || !kept || self.link.is_none(),
             "the storage server gives no table for what {volume} has in flight"
         );
+        anyhow::ensure!(
+            !self.unwritten,
+            "where {volume} has its requests in flight is not written down yet"
+        );
         let link = self
             .link
             .as_mut()
             .with_context(|| format!("the block {volume} is not joined to the storage server"))?;
         let memory = &activation.memory;
+        anyhow::ensure!(
+            !kept || self.region.is_none() || link.takes_table(kept),
+            "the storage server does not take the table of what {volume} has in flight"
+        );
         if link.inflight {
             // A kept machine's disk has the table, or it has nothing: without
             // it a request could be carried out twice after a comeback.
@@ -1255,6 +1288,14 @@ impl Backend for VhostUserBlock {
         due
     }
 
+    fn written(&mut self) {
+        self.unwritten = false;
+    }
+
+    fn unwritten(&self) -> bool {
+        self.unwritten
+    }
+
     fn away(&self) -> bool {
         self.away
     }
@@ -1264,6 +1305,9 @@ impl Backend for VhostUserBlock {
         let Err(first) = self.start(&activation) else {
             return Ok(());
         };
+        if self.unwritten {
+            return Err(first);
+        }
         tracing::warn!(volume = %self.volume, error = format!("{first:#}"), "the block's link is down; the block is joined to the storage server again");
         self.connect()
             .and_then(|()| self.start(&activation))
@@ -1777,18 +1821,38 @@ mod tests {
     /// As [`serve_inflight_settling`], with each region from `region`, which
     /// may give none, and `watch` told of each request before it is taken.
     fn serve_inflight_from(
-        mut stream: UnixStream,
+        stream: UnixStream,
         asked: Asked,
         refusing: bool,
         settle: Duration,
         region: impl Fn() -> Option<std::fs::File>,
         watch: impl Fn(u32),
     ) {
-        let offered = PROTOCOL_FEATURES | VERSION_1;
-        let protocol = (VhostUserProtocolFeatures::CONFIG
+        let watch = |request| {
+            watch(request);
+            true
+        };
+        serve_offering(offered(), stream, asked, refusing, settle, (region, watch));
+    }
+
+    fn offered() -> VhostUserProtocolFeatures {
+        VhostUserProtocolFeatures::CONFIG
             | VhostUserProtocolFeatures::REPLY_ACK
-            | VhostUserProtocolFeatures::INFLIGHT_SHMFD)
-            .bits();
+            | VhostUserProtocolFeatures::INFLIGHT_SHMFD
+    }
+
+    /// As [`serve_inflight_from`], by a storage server that offers `protocol`
+    /// and ends once `watch` says no.
+    fn serve_offering(
+        protocol: VhostUserProtocolFeatures,
+        mut stream: UnixStream,
+        asked: Asked,
+        refusing: bool,
+        settle: Duration,
+        (region, watch): (impl Fn() -> Option<std::fs::File>, impl Fn(u32) -> bool),
+    ) {
+        let offered = PROTOCOL_FEATURES | VERSION_1;
+        let protocol = protocol.bits();
         loop {
             let mut head = [0u8; 12];
             let Ok((12, file)) = stream.recv_with_fd(&mut head) else {
@@ -1800,7 +1864,9 @@ mod tests {
             let inode = file
                 .as_ref()
                 .map(|file| std::os::unix::fs::MetadataExt::ino(&file.metadata().unwrap()));
-            watch(request);
+            if !watch(request) {
+                return;
+            }
             asked.lock().unwrap().push((request, inode));
             match request {
                 GET_FEATURES => reply(&mut stream, request, &offered.to_le_bytes()),
@@ -2182,7 +2248,14 @@ mod tests {
         use crate::keep::{Keep, Part, access::Word};
         use crate::vm::bus::Device as _;
         use crate::vm::pci::Function as _;
-        for gives in [true, false] {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        // In the last ones the storage server ends as it is asked for the
+        // second table, and so does the one after it, up to one that gives it.
+        for (gives, ends) in [(true, 0), (false, 0), (true, 1), (true, 2)] {
             let directory = tempfile::tempdir().unwrap();
             let vm = crate::vm::arch::machine_for_tests();
             let routes = Arc::new(
@@ -2201,23 +2274,43 @@ mod tests {
             let owned = crate::keep::own(&kept).unwrap();
             let keep = Arc::new(Keep::begin(&kept, owned, Default::default(), None).unwrap());
             let mut block = disk();
-            let (ours, theirs) = UnixStream::pair().unwrap();
-            let asked = Asked::default();
             let (saying, said) = mpsc::channel();
-            let serving = std::thread::spawn({
-                let (asked, keep) = (asked.clone(), keep.clone());
-                let at = directory.path().join("table");
-                let region = move || gives.then(|| anew(&at));
-                move || {
-                    let watch = move |request| {
+            let mut serving = Vec::new();
+            // One that ends as it is asked for the table `at` has the next
+            // one ready then.
+            let mut session = |at: Option<u32>, next: Option<Link>| {
+                let (ours, theirs) = UnixStream::pair().unwrap();
+                let (keep, saying) = (keep.clone(), saying.clone());
+                let (ready, next) = (block.ready.clone(), std::cell::Cell::new(next));
+                let nowhere = Path::new("/nowhere/blocks.sock");
+                let storage = crate::storage::Storage::new(nowhere, runtime.handle().clone());
+                let table = directory.path().join("table");
+                serving.push(std::thread::spawn(move || {
+                    let tables = std::cell::Cell::new(0);
+                    let watch = |request| {
                         if request == SET_VRING_NUM {
                             saying.send(keep.devices().unwrap()).unwrap();
                         }
+                        tables.set(tables.get() + u32::from(request == GET_INFLIGHT_FD));
+                        let goes_on = request != GET_INFLIGHT_FD || at != Some(tables.get());
+                        if !goes_on && let Some(next) = next.take() {
+                            let lease = Lease::for_tests(storage.clone(), "kept".into());
+                            *ready.lock().unwrap() = Some((next, lease));
+                        }
+                        goes_on
                     };
-                    serve_inflight_from(theirs, asked, false, Duration::ZERO, region, watch);
-                }
-            });
-            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+                    let gives = (|| gives.then(|| anew(&table)), watch);
+                    let asked = Asked::default();
+                    serve_offering(offered(), theirs, asked, false, Duration::ZERO, gives);
+                }));
+                Link::open(ours, VolumeName::from("kept"), 1).unwrap()
+            };
+            let mut link = session(None, None);
+            for left in 1..=ends {
+                // The first one has given a table before.
+                link = session(Some(1 + u32::from(left == ends)), Some(link));
+            }
+            block.link = Some(link);
             let base = 0xe000_0000;
             let mut device = super::super::Transport::new(
                 super::super::Label {
@@ -2280,7 +2373,9 @@ mod tests {
             assert_eq!(second.lack, first.lack);
             drop(window);
             drop(root);
-            serving.join().unwrap();
+            for serving in serving {
+                serving.join().unwrap();
+            }
         }
     }
 
@@ -2641,7 +2736,7 @@ mod tests {
         // whether the storage server had taken it.
         let tableless = kept::Disk {
             table: None,
-            ..written
+            ..written.clone()
         };
         memory.write_obj(1u16, GuestAddress(0x2002)).unwrap();
         let mut block = back(&tableless);
@@ -2649,11 +2744,42 @@ mod tests {
         assert!(block.start(&activation(Activated::AfterPause)).is_err());
         let asked = closed(&mut block, &asked, serving);
         assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
-        // A driver that starts the disk itself had nothing in flight.
+        // A driver that starts the disk itself had nothing in flight. The new
+        // table is asked for alone, and used once it is written down.
         let mut block = back(&tableless);
         let (asked, serving) = joined(&mut block);
-        block.start(&activation(Activated::ByDriver)).unwrap();
+        let unwritten = block.activate(activation(Activated::ByDriver));
+        assert!(unwritten.is_err() && block.unwritten());
+        assert_eq!(at(&asked.lock().unwrap(), SET_VRING_NUM), None);
+        block.written();
+        block.activate(activation(Activated::ByDriver)).unwrap();
         let asked = closed(&mut block, &asked, serving);
         assert!(at(&asked, GET_INFLIGHT_FD) < at(&asked, SET_VRING_NUM));
+        let tables = asked.iter().filter(|(asked, _)| *asked == GET_INFLIGHT_FD);
+        assert_eq!(tables.count(), 1, "in one session");
+
+        // A storage server that keeps no table, or does not say that it
+        // refuses one, gets no queue of a disk that has one.
+        for lacks in [
+            VhostUserProtocolFeatures::INFLIGHT_SHMFD,
+            VhostUserProtocolFeatures::REPLY_ACK,
+        ] {
+            let mut block = back(&written);
+            let (ours, theirs) = UnixStream::pair().unwrap();
+            let asked = Asked::default();
+            let serving = std::thread::spawn({
+                let (asked, offers) = (asked.clone(), offered() - lacks);
+                move || {
+                    let gives = (|| None, |_| true);
+                    serve_offering(offers, theirs, asked, false, Duration::ZERO, gives);
+                }
+            });
+            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
+            let refused = block.start(&activation(Activated::AfterPause)).unwrap_err();
+            let why = refused.to_string();
+            assert!(why.contains("does not take the table"), "{lacks:?}: {why}");
+            let asked = closed(&mut block, &asked, serving);
+            assert_eq!(at(&asked, SET_VRING_NUM), None, "{asked:?}");
+        }
     }
 }

@@ -208,6 +208,13 @@ pub trait Backend: Send {
     fn before_repair(&mut self) -> bool {
         false
     }
+    /// What [`Backend::disk`] says is written down.
+    fn written(&mut self) {}
+    /// Whether the backend was not started because it would go on from
+    /// something that is not written down yet.
+    fn unwritten(&self) -> bool {
+        false
+    }
     /// The device comes back as `was`, with what was kept beside it. What
     /// serves it is not asked for yet: until it is there the backend answers
     /// as it did, and is [`Backend::away`].
@@ -673,6 +680,7 @@ impl Transport {
                 self.unusable = true;
                 self.status |= NEEDS_RESET;
             }
+            Err(Unstarted::Backend(_)) if self.backend.unwritten() => self.due = true,
             Err(Unstarted::Backend(error)) => {
                 tracing::error!(error = format!("{error:#}"), device = %self.label.name, "the host cannot start a device");
                 self.status |= NEEDS_RESET;
@@ -687,7 +695,7 @@ impl Transport {
         activated: Activated,
         positions: &[Option<Position>],
     ) -> Result<(), Unstarted> {
-        self.begun = true;
+        (self.begun, self.due) = (true, false);
         let queues = self
             .queues_from(activated, positions)
             .map_err(Unstarted::Queues)?;
@@ -1261,12 +1269,18 @@ impl Function for Transport {
         self.running() && self.backend.before_repair()
     }
 
-    fn start_due(&mut self) -> bool {
-        let due = std::mem::take(&mut self.due);
-        if due {
+    fn written(&mut self) {
+        self.backend.written();
+    }
+
+    fn unwritten(&self) -> bool {
+        self.backend.unwritten()
+    }
+
+    fn start_due(&mut self) {
+        if std::mem::take(&mut self.due) {
             self.start_by_driver();
         }
-        due
     }
 
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()> {
