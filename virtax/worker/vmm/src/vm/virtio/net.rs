@@ -16,7 +16,7 @@ use super::{
     Activation, Active, Backend, Ending, Position, Positions, RING_EVENT_IDX, RING_INDIRECT_DESC,
     VERSION_1,
 };
-use crate::hold::{Gate, Kept, Stood, ToTap};
+use crate::hold::{Gate, Kept, Lane, Registered, Stood, ToTap};
 use crate::keep::sent::Sent;
 use crate::proto::saved;
 
@@ -58,6 +58,28 @@ struct Pair {
 
 type Device = Vhost<Arc<GuestMemoryMmap>>;
 
+/// A strict net at its machine's gate: the number that it was registered
+/// under, and the lane of each of its transmit queues. The net keeps them
+/// and asks for none by its name: a net that comes later under the same name
+/// has others.
+struct AtGate {
+    name: String,
+    gate: Arc<Gate>,
+    instance: u64,
+    lanes: Vec<Arc<Lane>>,
+}
+
+impl AtGate {
+    fn lane(&self, pair: usize) -> anyhow::Result<Arc<Lane>> {
+        self.lanes.get(pair).cloned().ok_or_else(|| {
+            anyhow::anyhow!(
+                "the net {} has no transmit queue {pair} at its gate",
+                self.name
+            )
+        })
+    }
+}
+
 pub struct Net {
     mac: Mac,
     largest: u16,
@@ -68,7 +90,7 @@ pub struct Net {
     control: Option<Control>,
     /// The gate of a strict machine, and this net's name there. With it no
     /// transmit queue goes to vhost: see `crate::hold`.
-    gate: Option<(String, Arc<Gate>)>,
+    gate: Option<AtGate>,
     /// Where a kept machine's transmit queues write down how far they sent.
     sent: Option<Sent>,
 }
@@ -100,10 +122,13 @@ impl Net {
         gate: Arc<Gate>,
         sent: Option<Sent>,
     ) -> std::io::Result<Self> {
-        for pair in 0..self.pairs() {
-            gate.lane(name, pair)?;
-        }
-        self.gate = Some((name.to_owned(), gate));
+        let Registered { instance, lanes } = gate.register(name, self.pairs())?;
+        self.gate = Some(AtGate {
+            name: name.to_owned(),
+            gate,
+            instance,
+            lanes,
+        });
         self.sent = sent;
         Ok(self)
     }
@@ -202,10 +227,10 @@ impl Net {
             let vhost = self.start_pair(&memory, features, pair, &rings)?;
             let [_, transmit] = rings;
             let held = match &self.gate {
-                Some((name, gate)) => Some(held::start(
+                Some(at) => Some(held::start(
                     memory.clone(),
                     transmit,
-                    gate.lane(name, u16::try_from(pair)?)?,
+                    at.lane(pair)?,
                     Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
                     self.sent.clone(),
                 )?),
@@ -350,7 +375,7 @@ impl Backend for Net {
     }
 
     fn save_more(&self, device: &mut saved::Device) {
-        if let Some((name, gate)) = &self.gate {
+        if let Some(AtGate { name, gate, .. }) = &self.gate {
             let kept = gate.kept(name);
             device.held = Some(saved::Held {
                 owner: kept.owner,
@@ -380,7 +405,7 @@ impl Backend for Net {
             (Some(_), None) => anyhow::bail!(
                 "its state says nothing of a gate and the machine is strict: under which owner the frames that wait were made is not known"
             ),
-            (Some((name, gate)), Some(held)) => {
+            (Some(AtGate { name, gate, .. }), Some(held)) => {
                 let kept = Kept {
                     owner: held.owner,
                     before: held.before,
@@ -415,8 +440,8 @@ impl Backend for Net {
                 ending.join(thread);
                 // The ring goes: what waited in it is gone with it, and so is what was opened of it. Said
                 // once the thread has ended, after its last look.
-                if let Some((name, gate)) = &self.gate
-                    && let Ok(lane) = gate.lane(name, u16::try_from(pair.first / 2).unwrap_or(0))
+                if let Some(at) = &self.gate
+                    && let Ok(lane) = at.lane(pair.first / 2)
                 {
                     ending.then(move || held::ring_gone(&lane));
                 }
@@ -434,9 +459,10 @@ impl Drop for Net {
     fn drop(&mut self) {
         self.reset().end();
         // The net is gone, unplugged or with its machine: so are its queues at the gate, and the copies
-        // that they held. A net of the same name that comes later is another one.
-        if let Some((name, gate)) = &self.gate {
-            gate.retire(name);
+        // that they held. Its own, by the number that it was registered under: a net of the same name
+        // that came in the meantime is another one, and keeps its queues.
+        if let Some(at) = &self.gate {
+            at.gate.retire(at.instance);
         }
         let unread = self.taps.unread();
         let dropped =

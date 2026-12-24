@@ -191,9 +191,20 @@ pub const BUFFER_FRAMES: usize = 8192;
 /// when it has less room than this.
 pub const LARGEST_FRAME: u64 = 12 + 65_535 + 14;
 
+/// What a net got when it was registered at a gate: its number there, and
+/// the lane of each of its transmit queues, by the queue's number.
+pub struct Registered {
+    pub instance: u64,
+    pub lanes: Vec<Arc<Lane>>,
+}
+
 /// One transmit queue of a strict machine, as the gate sees it.
 pub struct Lane {
     net: String,
+    /// Which net of that name: the number that the gate gave the net when it
+    /// was registered. A net that comes later under the same name has
+    /// another, and the end of the one before ends nothing of it.
+    instance: u64,
     queue: u16,
     owner: u64,
     /// The place of the next frame to leave: the first of the buffer, or
@@ -748,6 +759,8 @@ pub struct Gate {
     owner: u64,
     before: AtomicU64,
     lanes: Mutex<Vec<Arc<Lane>>>,
+    /// How many nets were registered here: the last instance number given.
+    registered: AtomicU64,
     /// The number of the last instant: the gate's life and a count. 0 while
     /// the gate has no life.
     instants: Arc<AtomicU64>,
@@ -799,6 +812,7 @@ impl Gate {
             owner,
             before: AtomicU64::new(0),
             lanes: Mutex::default(),
+            registered: AtomicU64::new(0),
             instants: Arc::default(),
             opened: Opened::default(),
             machine: Mutex::default(),
@@ -1029,19 +1043,47 @@ impl Gate {
         began
     }
 
-    /// The transmit queues of the net `net` end: the net is unplugged, or its
-    /// machine is over. Their copies go with them. A net of the same name
-    /// that is plugged later has queues of its own, and an opening reaches
-    /// nothing of these.
-    pub fn retire(&self, net: &str) {
+    /// The transmit queues of one net end: the net is unplugged, or its
+    /// machine is over. Their copies go with them. The net is named by the
+    /// number that it was registered under ([`Gate::register`]), not by its
+    /// name: a net of the same name that was registered later has queues of
+    /// its own, and the end of this one, however late it comes, ends none of
+    /// them.
+    pub fn retire(&self, instance: u64) {
         let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
-        let (ended, stay): (Vec<_>, Vec<_>) = lanes.drain(..).partition(|lane| lane.net == net);
+        let (ended, stay): (Vec<_>, Vec<_>) =
+            lanes.drain(..).partition(|lane| lane.instance == instance);
         *lanes = stay;
         drop(lanes);
         // Emptied, so that whoever still holds one of them sends nothing of it.
         for lane in ended {
             lane.throw_away();
         }
+    }
+
+    /// A net with `queues` transmit queues comes to the gate: it gets a
+    /// number of its own and a lane for each queue, which it keeps for as
+    /// long as it is there. The lanes of a net of the same name that came
+    /// before are over with this, and so are their copies: a machine has one
+    /// net of a name, so that one is unplugged or its machine is gone, also
+    /// when its own end has not been said yet.
+    pub fn register(&self, net: &str, queues: u16) -> std::io::Result<Registered> {
+        let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
+        let instance = self.registered.fetch_add(1, Ordering::AcqRel) + 1;
+        let new = (0..queues)
+            .map(|queue| self.a_lane(net, instance, queue))
+            .collect::<std::io::Result<Vec<_>>>()?;
+        let (before, stay): (Vec<_>, Vec<_>) = lanes.drain(..).partition(|lane| lane.net == net);
+        *lanes = stay;
+        lanes.extend(new.iter().cloned());
+        drop(lanes);
+        for lane in before {
+            lane.throw_away();
+        }
+        Ok(Registered {
+            instance,
+            lanes: new,
+        })
     }
 
     /// The queues that a thread serves now, each by its net and its number.
@@ -1275,9 +1317,12 @@ impl Gate {
         Ok(())
     }
 
-    /// The lane of one transmit queue. It is made at the first asking and
-    /// kept, so that its places go on when the queue is stopped and started
-    /// again around a pause.
+    /// The lane of one transmit queue of the net that has the name `net`
+    /// now. It is kept, so that its places go on when the queue is stopped
+    /// and started again around a pause. A net keeps the lanes that it got
+    /// when it was registered and does not ask by name; this is for a state
+    /// that names a net, and for tests, and makes the lane when the name has
+    /// none.
     pub fn lane(&self, net: &str, queue: u16) -> std::io::Result<Arc<Lane>> {
         let mut lanes = self.lanes.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(lane) = lanes
@@ -1286,8 +1331,19 @@ impl Gate {
         {
             return Ok(lane.clone());
         }
-        let lane = Arc::new(Lane {
+        let instance = match lanes.iter().find(|lane| lane.net == net) {
+            Some(lane) => lane.instance,
+            None => self.registered.fetch_add(1, Ordering::AcqRel) + 1,
+        };
+        let lane = self.a_lane(net, instance, queue)?;
+        lanes.push(lane.clone());
+        Ok(lane)
+    }
+
+    fn a_lane(&self, net: &str, instance: u64, queue: u16) -> std::io::Result<Arc<Lane>> {
+        Ok(Arc::new(Lane {
             net: net.to_owned(),
+            instance,
             queue,
             owner: self.owner,
             next: AtomicU64::new(0),
@@ -1311,9 +1367,7 @@ impl Gate {
             before_it_waits: Mutex::default(),
             refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
-        });
-        lanes.push(lane.clone());
-        Ok(lane)
+        }))
     }
 
     pub fn lanes(&self) -> Vec<Arc<Lane>> {
@@ -2395,6 +2449,53 @@ mod tests {
         );
     }
 
+    /// A machine is over and the monitor builds the next one, whose net has the same name. The net of
+    /// the machine before ends late, on another thread, when the new one is registered already: it ends
+    /// its own queues and none of the new net's.
+    #[test]
+    fn the_late_end_of_a_net_ends_nothing_of_the_net_that_has_its_name_now() {
+        let gate = Gate::alive(1);
+        let before = gate.register("eth0", 2).expect("registered");
+        hands(&gate, &before.lanes[0], 1);
+
+        let now = gate.register("eth0", 2).expect("registered");
+        assert_ne!(before.instance, now.instance);
+        assert_eq!(
+            before.lanes[0].buffered_bytes(),
+            0,
+            "the net before is over for the gate when another has its name"
+        );
+        let lane = &now.lanes[1];
+        let instant = hands(&gate, lane, 1);
+        assert!(Arc::ptr_eq(
+            lane,
+            &gate.lane("eth0", 1).expect("by its name")
+        ));
+
+        // The end of the net before, late.
+        gate.retire(before.instance);
+
+        assert_eq!(
+            gate.lanes().len(),
+            2,
+            "both queues of the net that is there stay"
+        );
+        assert_eq!(
+            gate.kept("eth0").queues.len(),
+            2,
+            "and a state says how they stand"
+        );
+        gate.open_own(1, instant).expect("opened");
+        assert_eq!(
+            leaves(lane),
+            [0],
+            "and what waits in them leaves when it is agreed"
+        );
+        // Its own end ends them.
+        gate.retire(now.instance);
+        assert_eq!(gate.lanes().len(), 0);
+    }
+
     #[test]
     fn a_net_that_is_unplugged_takes_its_queues_and_their_copies_with_it() {
         let gate = Gate::alive(1);
@@ -2405,7 +2506,7 @@ mod tests {
         hands(&gate, &old, 1);
         other.take(other.number().expect("a number"), vec![0; 60]);
 
-        gate.retire("eth0");
+        gate.retire(old.instance);
 
         assert_eq!(gate.lanes().len(), 1, "the other net keeps its queue");
         assert_eq!(
