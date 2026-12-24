@@ -307,6 +307,10 @@ impl Raised {
 pub(super) const WAITS_FOR_VIEW: &str =
     "it waits for this server's view of the cluster to catch up";
 
+/// What is told besides of a machine that a person stopped and that only a
+/// reset frees, when a vmm here has it as well.
+const LEFT_UNTIL_THEN: &str = "A vmm here has it too, and is left as it is until then";
+
 /// Why a machine with this file does not run, and what a person can do;
 /// `free` when a stop is enough.
 fn refusal(why: &str, free: bool) -> String {
@@ -443,6 +447,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             let stopping = stopping(id);
+            let was_reset = records.reset
+                && match entry {
+                    Entry::Read(record) => record.boot != records.boot,
+                    Entry::Unreadable(_) => true,
+                };
+            let free = entry.until() == Until::Stop || was_reset;
             if self.runs_still(id) {
                 if stopping {
                     if !follows {
@@ -450,6 +460,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         if self.is_the_one(&records, entry, id).is_err() {
                             untold.insert(id.clone());
                         }
+                    } else if !free && here(id).is_some() {
+                        // To end the vmm would let go of the disks and have
+                        // the cluster start it elsewhere.
+                        let why = refusal(&self.why_not_back(id, entry), free);
+                        alone.insert(id.clone(), format!("{why}. {LEFT_UNTIL_THEN}"));
+                        untold.insert(id.clone());
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
                         if on != node && self.raised.elsewhere.get(id) != Some(&on) {
                             tracing::error!(%id, %on, "a machine that came back here is another worker's since: it is ended here. What it answered in between cannot be called back");
@@ -502,10 +518,16 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         }
                     },
                     Err(why) => {
+                        let but = match free {
+                            true => "nothing is done for it but a stop",
+                            false => {
+                                "nothing is done for it, no stop either, until this server was restarted through its firmware"
+                            }
+                        };
                         alone.insert(
                             id.clone(),
                             format!(
-                                "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and nothing is done for it but a stop"
+                                "a vmm here has it, and this worker does not take it back: {why}. It is left as it is, and {but}"
                             ),
                         );
                         untold.insert(id.clone());
@@ -518,12 +540,6 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 untold.insert(id.clone());
                 continue;
             }
-            let was_reset = records.reset
-                && match entry {
-                    Entry::Read(record) => record.boot != records.boot,
-                    Entry::Unreadable(_) => true,
-                };
-            let free = entry.until() == Until::Stop || was_reset;
             // Whoever brings it back in this Linux has not said how that
             // ended: its vmm may come yet.
             let may_come = matches!(entry, Entry::Read(record)
