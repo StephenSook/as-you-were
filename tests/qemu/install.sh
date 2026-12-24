@@ -661,7 +661,13 @@ away > /dev/null
 on 'raise disarm; bash /usr/lib/raise/arm.sh now' > /dev/null
 check 'and a second Linux is loaded from it' '0 1' "$(armed)"
 check 'when /boot has its drive nothing is said or done' '0 0' "$(on 'bash /usr/lib/raise/boot.sh > said; echo $?; wc -l < said' | xargs)"
-on 'systemctl start raise-watch.timer'
+# And this one does not come back.
+on 'umount -R /boot; systemctl mask --runtime --quiet boot.mount'
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'nothing is taken back while the boot menu is out of reach' '1 /boot has no drive: systemctl status boot.mount. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
+check '  and all is as before' "$before $files" "$(units) $(state)"
+on 'systemctl unmask --runtime --quiet boot.mount; systemctl start boot.mount raise-watch.timer'
 
 echo '== a drive that udev cannot read for a moment'
 # So it is after a crash, while the check of that file system still writes. Planted by the switch with which udev leaves out
@@ -1025,10 +1031,10 @@ on 'systemctl stop virtax-worker && touch /keep/worker/m-1.json'
 out=$(remove); rc=$?
 check 'not while a machine waits for a person' '1 1' "$rc $(grep -c 'wait for a person: m-1 ' <<< "$out")"
 check 'and nothing is changed' "$one" "$(state)"
-on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json'
+on 'rm /keep/worker/m-1.json && systemctl start virtax-worker; echo {} > /var/lib/virtax/raised/last.json; umount -R /boot'
 out=$(remove); rc=$?
 echo "$out"
-check 'removal, which names what it cannot take away yet' '0 1 1' "$rc $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
+check 'removal, which gives /boot its drive first and names what it cannot take away yet' '0 1 1 1' "$rc $(grep -c '^/boot had no drive .* has it again$' <<< "$out") $(grep -c 'Restart this server now' <<< "$out") $(grep -c 'rmdir /keep$' <<< "$out")"
 restart
 check 'only the empty folder is left' 'yes gone' "$(on 'rmdir /keep && echo yes; [ -e /var/lib/virtax/raised/last.json ] || echo gone' | xargs)"
 check 'the server is alive' yes "$(alive)"
