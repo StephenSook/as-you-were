@@ -99,7 +99,7 @@ static void traps(struct perf_event *event, struct perf_sample_data *data, struc
 	}
 }
 
-static int __init nmi_init(void)
+static int __init asks(void)
 {
 	struct perf_event *__percpu *watched;
 	struct perf_event_attr what;
@@ -155,12 +155,12 @@ no_second:
 	unregister_nmi_handler(NMI_LOCAL, "nmi_notes");
 	return error;
 }
-module_init(nmi_init);
+module_init(asks);
 
-static void __exit nmi_exit(void)
+static void __exit ends(void)
 {
 }
-module_exit(nmi_exit);
+module_exit(ends);
 
 MODULE_DESCRIPTION("Asks what a non-maskable interrupt broke off, inside one and beside one");
 MODULE_LICENSE("GPL");
