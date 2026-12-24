@@ -86,7 +86,7 @@ So no frame leaves twice through a change of monitors. One can be missing: the f
 
 A place has 48 bits. A state that names a larger one is refused before anything changes.
 
-Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring. Each of these fails when its line is taken out. **Not tested: a real tap, and a monitor killed at the write to it.**
+Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring. Each of these fails when its line is taken out. A real tap and a monitor that ends at the write to it are not tried in this tree: see "Not tested".
 
 ## One instant for a save
 
@@ -168,7 +168,7 @@ These parts are written and read, and no test runs them. Each needs a machine th
 | a refusal makes the devices of a running machine quiet, and nothing leaves after it is answered | as the line before |
 | a monitor that takes a machine up refuses its gate when the kept order says so (`prepare`) | the kept file and its reading are tested; the take-up inside the monitor's orders is not |
 | a saver that asks `Still` while the worker resumes the machine | seen in a server round (`results/still-1`, `results/still-2`), not in a test that runs with the others |
-| the word before each frame, with a real tap and a monitor that is killed at the write | the lane that owns the kept machine writes that test |
+| the word before each frame, with a real tap and a monitor that is ended at the write | tried by the lane that owns the kept machine, in a test that is not in this tree yet (`a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends`): a monitor ended before the write, and one ended right after it, each followed by a new monitor; no frame was seen twice, and with the words set to zero the frame was seen twice. A debugger ended the monitor, not a real crash |
 
 The three in the middle are for one round on a test server.
 
