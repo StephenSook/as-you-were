@@ -1602,6 +1602,14 @@ headers_group() {
   echo 'not the package' > "$at/from/planted.deb"
   want 1 'FAILED' 'headers: a package with another checksum' "${get[@]}"
   want 0 - 'headers: and it is not left in the folder' test ! -e "$at/cache/planted.deb"
+
+  headers_base second
+  sed -i "s|^from .*|from file://$at/nowhere\n&|" "$at/kernel.txt"
+  want 0 'not from file://' 'headers: the next place when the first gives nothing' "${get[@]}"
+
+  headers_base nowhere
+  sed -i "s|^from .*|from file://$at/nowhere\nfrom file://$at/nor-here|" "$at/kernel.txt"
+  want 1 'nor-here' 'headers: no place gives the file' "${get[@]}"
 }
 
 tools_group() { # a download from one of several places, without the network
@@ -1704,7 +1712,7 @@ case $group in
     tools_group
     ;;
   headers)
-    planned=7
+    planned=9
     headers_group
     ;;
   rust)
