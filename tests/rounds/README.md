@@ -17,6 +17,18 @@ Only a commit of this repository's own history is taken, so a round that somebod
 program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
 from before form 5 do not name all of them and are refused.
 
+To ask about all crashes of a series that are kept, and to count them:
+
+    python3 tests/rounds/again.py results/vx
+
+Every order to crash counts, from the moment the caller wrote it down (`dispatch`). If the server did not come
+back or the caller broke off, the machine did not go on. It went on only if both judges say PASS, `run.py`
+counted the round (`hits`, both searches of its files), and it went without help by hand. Crashes that were set aside
+count too, unless their files are of an older form and show no failure. One number is of one kind of server, one
+virtax, one build of ours and one commit, and has their beginnings in its name. The same crash in two folders is
+an error, and so is a folder that its run's plan does not know. A run that was never put into the folder cannot
+be seen there.
+
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. (The
 guest opens the second one itself, so it has to be able to reach the caller: one behind a home router gets
 INCOMPLETE `guest_error`.) Then

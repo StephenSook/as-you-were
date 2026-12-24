@@ -2526,5 +2526,15 @@
     "unit": "minutes of the whole job on a new public computer",
     "value": 4.2,
     "worst": 4.2
+  },
+  "vx-went-on-qemu-ea1f77ab-0eb31375": {
+    "commit": "0eb31375537c95d6dc4893db21b837eb4e6b495a",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:22",
+    "source_sha256": "4d3e635f41e5ef27d21bb5041edff36e12fe039a132db685bc2c1b8a2f7dcd40",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
+    "value": 0,
+    "worst": null
   }
 }
