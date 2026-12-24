@@ -1,6 +1,5 @@
 """Both original TCP streams. A later inspection can explain failure but cannot repair it."""
 from contextlib import contextmanager
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -9,24 +8,19 @@ import secrets
 import select
 import socket
 import struct
-import termios
 import threading
 import time
 
 if __package__:
-    from .bars import limit
     from .work import BLOCK, advance, record, sha
 else:
-    from bars import limit
     from work import BLOCK, advance, record, sha
 
 # What a request gets that is on its way when the server dies: the whole time for a comeback.
-RECOVERY = limit("recovery_ms") // 1000  # seconds
+RECOVERY = 120  # seconds
 # The caller sends its next number within some ms. A server that crashes and is replaced by another
 # Linux needs far more than this, so a crash does not fit between an answer and the next request.
-REST = limit("rest_ms")
-TIMER = limit("timer_ms") * 1_000_000  # ns
-CONNECTIONS = limit("connections")
+REST = 500  # ms
 IDENTITY = {"boot", "pid", "start_ticks", "build", "disk", "shell_hash", "ram_hash"}
 DIGEST = re.compile("[0-9a-f]{64}")
 BOOT = re.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -42,12 +36,6 @@ OPEN, CLOSED = 1, 7  # What Linux calls the state of a TCP connection. After a r
 
 def clock():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
-
-
-def now():
-    """Seconds, for a wait that has to be as long as the judges measure it. The ordinary clock is set right all the
-    time, and by it two minutes can be some milliseconds shorter."""
-    return clock() / 10**9
 
 
 def save(path, data, mode="a", sync=True):
@@ -81,29 +69,14 @@ def unique_fields(items):
     return result
 
 
-def held_back(sock):
-    """Has less come in than `cut` asks for? Linux keeps that back by itself, but while memory is short it
-    gives it out all the same. The end of a connection is never held back."""
-    mark = sock.getsockopt(socket.SOL_SOCKET, socket.SO_RCVLOWAT)
-    if mark <= 1:
-        return False
-    there, = struct.unpack("i", fcntl.ioctl(sock, termios.FIONREAD, bytes(4)))
-    ended = select.poll()
-    ended.register(sock, select.POLLRDHUP)
-    return there < mark and not ended.poll(0)
-
-
 def packet(sock, deadline, over=None, buf=None):
     """One line. What was heard of it stays in `buf`, also when the rest does not come."""
     # A drip feed must not renew the timeout.
     buf = bytearray() if buf is None else buf
     while len(buf) < REPLY:
-        remaining = deadline - now()
+        remaining = deadline - time.monotonic()
         if remaining <= 0 or over and over.is_set():
             raise TimeoutError
-        if held_back(sock):
-            time.sleep(min(remaining, 0.2))
-            continue
         sock.settimeout(min(remaining, 0.2))
         try:
             b = sock.recv(1)
@@ -169,7 +142,7 @@ def processors(devices, previous=None, cpus=None):
     if (not isinstance(timers, dict) or timers.keys() != counts.keys()
             or any(not isinstance(t, list) or [type(n) for n in t] != [int, int] for t in timers.values())):
         raise Missing("missing_timers")
-    if any(fired - start < TIMER or previous and start <= previous["timers"][k][1]
+    if any(fired - start < 10_000_000 or previous and start <= previous["timers"][k][1]
            for k, (start, fired) in timers.items()):
         raise Violation("timer_stalled")
 
@@ -245,7 +218,7 @@ def knows(answer, word, challenge):
 def tell(target, word, timeout=15):
     """Give the guest a word, once in its life. A guest that has another one keeps that."""
     with connect(target, timeout) as sock:
-        row, _ = handshake(sock, "tell", secrets.token_hex(32), now() + timeout,
+        row, _ = handshake(sock, "tell", secrets.token_hex(32), time.monotonic() + timeout,
                            sha(word.encode()))
     if not row["word_ok"]:
         raise Violation("wrong_word")
@@ -253,9 +226,9 @@ def tell(target, word, timeout=15):
 
 def inspect(target, timeout=15, word=None, numbers=None):
     word = word and sha(word.encode())
-    end = now() + timeout
+    end = time.monotonic() + timeout
     for _ in range(60):
-        left = end - now()
+        left = end - time.monotonic()
         if left <= 0:
             break
         try:
@@ -346,7 +319,7 @@ class Witness:
         self.steps = []
         try:
             with socket.create_server((self.sock.getsockname()[0], 0)) as listener:
-                end = now() + timeout
+                end = time.monotonic() + timeout
                 self.identity, self.verifier = handshake(
                     self.sock, "open", self.session, end, self.word, listener.getsockname()[1])
                 about = {k: self.identity.pop(k) for k in ("cpus", "starts", "word_ok")}
@@ -355,11 +328,11 @@ class Witness:
                     raise Violation("wrong_word")
                 if cpus and cpus != self.cpus:
                     raise Violation("processors_changed")
-                listener.settimeout(max(0.001, end - now()))
+                listener.settimeout(max(0.001, end - time.monotonic()))
                 self.reverse, _ = listener.accept()
                 self.peer = self.reverse
             self.mark("open", dict(**self.identity, session=self.session, first=first,
-                                   streams=CONNECTIONS, **about))
+                                   streams=2, **about))
             self.count_tcp()
             self.exchange("work")
             self.exchange("arm" if first == "guest" else "work")
@@ -446,8 +419,7 @@ class Witness:
         """An answer that came through on one connection only, or that is wrong in its form."""
         try:
             # On the second connection it can lie there unread.
-            if (self.halves and not self.halves["from_guest"] and not held_back(self.reverse)
-                    and select.select([self.reverse], [], [], 0)[0]):
+            if self.halves and not self.halves["from_guest"] and select.select([self.reverse], [], [], 0)[0]:
                 self.halves["from_guest"] += self.reverse.recv(REPLY).split(b"\n")[0]
         except OSError:
             pass
@@ -462,8 +434,8 @@ class Witness:
                                   (socket.TCP_KEEPCNT, 100)):
                 sock.setsockopt(socket.SOL_SOCKET if option == socket.SO_KEEPALIVE else socket.IPPROTO_TCP,
                                 option, value)
-        end = now() + FAREWELL
-        while now() < end and any(counters(sock, b"")["state"] == OPEN
+        end = time.monotonic() + FAREWELL
+        while time.monotonic() < end and any(counters(sock, b"")["state"] == OPEN
                                              for sock in (self.sock, self.reverse)):
             time.sleep(0.1)
         self.count_tcp()
@@ -475,6 +447,7 @@ class Witness:
     def ask(self, op, timeout):
         if self.sock is not self.original or self.reverse is not self.peer:
             raise Violation("reconnected")
+        end = time.monotonic() + timeout
         count = self.count + 1
         nonce = self.pulse if op == "pulse" else secrets.token_hex(32)
         msg = dict(op=op, count=count, nonce=nonce)
@@ -486,7 +459,6 @@ class Witness:
         out = [] if op == "pulse" else [("from_caller", self.sock, json.dumps(msg).encode() + b"\n"),
                                         ("from_guest", self.reverse, bytes.fromhex(nonce))]
         self.sent = caller["t_ms"] = self.elapsed()
-        end = now() + timeout
         try:
             for name, sock, data in out:
                 sock.settimeout(timeout)

@@ -22,7 +22,6 @@ use virtax_storage::storage_link_client::StorageLinkClient;
 
 use super::*;
 
-mod not_back;
 mod order;
 mod store;
 use crate::real::{Fitted, Real};
@@ -564,8 +563,6 @@ struct Staged {
     storage: Option<Serving>,
     silences: crate::work::Silences,
     after_waking: Duration,
-    /// What says how its machines came through the end of its Linux.
-    records: Option<crate::work::raised::Records>,
     _logs: tracing::dispatcher::DefaultGuard,
 }
 
@@ -793,7 +790,6 @@ impl Staged {
             storage: Some(storage),
             silences,
             after_waking,
-            records: None,
             _logs: logs,
         };
         staged
@@ -826,13 +822,12 @@ impl Staged {
 
     fn start_worker(&mut self) {
         let directory = self.directory.path().to_owned();
-        let (real, memories, processes, silences, after_waking, records) = (
+        let (real, memories, processes, silences, after_waking) = (
             Arc::clone(&self.real),
             self.memories.clone(),
             Arc::clone(&self.processes),
             self.silences,
             self.after_waking,
-            self.records.clone(),
         );
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -845,7 +840,7 @@ impl Staged {
             let stop = stop.clone();
             async move {
                 let pools = virtax_storage::Config::load(&directory.join("storage.toml"))?.pools;
-                let parts = Parts {
+                let worker = Worker::new(Parts {
                     cluster: Arc::clone(&real),
                     link: Link::open(directory.join("between.sock"), real),
                     memory: Arc::new(memories),
@@ -867,10 +862,9 @@ impl Staged {
                     })),
                     network: None,
                     nets: nets(),
-                };
-                let worker = Worker::taking_back(records, parts)?
-                    .with_silences(silences)
-                    .with_after_waking(after_waking);
+                })?
+                .with_silences(silences)
+                .with_after_waking(after_waking);
                 worker.work(stop).await
             }
         });

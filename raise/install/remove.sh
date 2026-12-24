@@ -25,9 +25,7 @@ if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
 fi
 
 [ ! -e "$lib/raise-net" ] || systemctl stop raise-net.service
-hangs=/etc/systemd/system.conf.d/90-raise.conf
-rm -f "$generator" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf "$hangs" /usr/lib/systemd/system-shutdown/raise.shutdown
-[ ! -d "${hangs%/*}" ] || rmdir --ignore-fail-on-non-empty "${hangs%/*}"
+rm -f "$generator" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
 bash "$here/apic.sh" on
 bash "$here/dumps.sh" on
 systemctl daemon-reload
