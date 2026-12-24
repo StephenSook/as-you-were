@@ -16,8 +16,9 @@ STATES = ('PROVEN', 'EARLIER', 'SPIKE', 'CUT')
 UNPUBLISHED = 'raw files not published'
 # "all", "every", "each" or a number word beside crash, round or server needs a fact in which all n did.
 # A measured number: with a unit of measurement, or "N of M".
-MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
-                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)(?![\w-])')
+MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?((?:ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
+                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)'
+                      r'(?:/[A-Za-z]+)?)(?![\w-])')
 # A count of these may be the n of a fact: "over 7 rounds".
 COUNTS = ('round', 'crash', 'time', 'page')
 SAME = {'second': 's', 'millisecond': 'ms', 'microsecond': 'us', 'nanosecond': 'ns', 'crashe': 'crash'}
@@ -101,13 +102,14 @@ def check_claim(row):
 def unit_of(word):
     """One name for a unit: "seconds" and "s", "rounds continued" and "rounds"."""
     word = (word.split() or [''])[0]
-    if len(word) > 2 and word.endswith('s'):
+    if len(word) > 2 and word.endswith('s') and '/' not in word:
         word = word[:-1]
     return SAME.get(word, word)
 
 
 def digits(value):
-    return str(value).replace(',', '')
+    """One spelling for a number: "2,804", "2804" and the 2804.0 of a fact."""
+    return str(value).replace(',', '').removesuffix('.0')
 
 
 def counts(fact):
@@ -133,8 +135,9 @@ def check_numbers(where, text, facts):
     found = [(m.group(1), m.group(2), None) for m in MEASURED.finditer(text)
              if not (m.start(1) in of and unit_of(m.group(2)) in COUNTS)]
     found += [(m.group(1), None, m.group(2)) for m in OF.finditer(text)]
-    named = NAMES_FACTS.search(text)
-    names = [n.strip() for n in named.group(1).split(',')] if named else []
+    # A line may carry a mark behind each number.
+    named = NAMES_FACTS.findall(text)
+    names = [n.strip() for mark in named for n in mark.split(',')]
     bad.extend(f'{where}: there is no fact {n} in results/facts.json' for n in names if n not in facts)
     check_words(where, text, names, facts)
     # A number of tries that did not all go well is said as "value of n" and in no other way.
