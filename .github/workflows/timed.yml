@@ -1,0 +1,29 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-r2b']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: green, at: 87ef4c1e0e89b5aa0c421495c31f6a3ad8ca0a14, tests: 'protection raised', all: 'yes' }
+          - { name: stopfix, at: 346457e8931a249732cbe0778f1f33ac7130f372, tests: 'protection raised', all: 'yes' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
