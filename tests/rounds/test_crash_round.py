@@ -25,8 +25,8 @@ from witness import Witness
 def crash(rig, path, first="caller"):
     prior = rig.boot
     w = rig.witness(path, first)
-    w.mark("boundary", dict(case="panic", event_id="1", seed=1))
-    look = faults.random_panic(rig, w, prior, "1")
+    w.mark("boundary", dict(case="panic", event_id="1" * 32, seed=1))
+    look = faults.random_panic(rig, w, prior, "1" * 32)
     result = w.check(diagnostic=look or rig.inspection, recovery=True)
     return result, {e["step"]: e["data"] for e in rows(path / "events.jsonl")}
 
@@ -74,9 +74,39 @@ def test_numbers_run_until_the_server_crashes(stand, tmp_path, first):
     assert result["reason"] == "recovery_checks_pending"
 
 
-def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
-    """A direct jump into the second Linux has no panic line. The caller finds the crash itself. Then
-    its time is a latest one, and the event says so."""
+def test_a_slow_disk_is_no_pause(stand, tmp_path, monkeypatch):
+    """The caller's own disk can take long while the test servers write. The caller asks on all the same."""
+    sync = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (time.sleep(0.6), sync(fd)))
+    result, steps = crash(stand(away=3), tmp_path / "disk")
+    assert said(result) == ("INCOMPLETE", "recovery_checks_pending")
+    assert steps["traffic_stopped"]["reason"] == "answered"
+
+
+def test_an_answer_that_the_caller_read_late(tmp_path, replay):
+    """The server was away for a moment only, and the answer came. It was the caller that slept, and for it
+    that looks like a server that is away for long. Its Linux knows when the bytes came in."""
+    def asleep(rig):
+        ask, slept = witness.packet, []
+
+        def late(sock, end, over=None, buf=None):
+            if rig.after_crash and not slept:
+                slept.append(1)
+                time.sleep(3)
+            return ask(sock, end, over, buf)
+        monkeypatch.setattr(witness, "packet", late)
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        root = play(tmp_path, 1, "panic", away=0.1, takeover=True, boots=4, prepare=asleep)
+    said = replay(root / "1-panic", all=True)
+    assert said["waited_ms"] > 2500
+    assert (said["verdict"], said["reasons"]) == ("INCOMPLETE", ["answer_read_late"])
+
+
+@pytest.mark.parametrize("line", ["[   12.000000] BUG: kernel NULL pointer", LINE])
+def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch, line):
+    """A direct jump into the second Linux has no panic line, and of a line that is just being printed the
+    driver can have read a part only. The caller finds the crash itself. Then its time is a latest one,
+    and the event says so."""
     rig = stand(away=1, takeover=True)
     call = rig.call
 
@@ -84,7 +114,7 @@ def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
         answer = call(action, *args, timeout=timeout)
         if action == "crash":
             rig.text = rig.text.replace(LINE, "[   12.000000] sysrq: Trigger a crash\n"
-                                        "[   12.000000] BUG: kernel NULL pointer") + rig.after_crash
+                                        + line) + rig.after_crash
             rig.after_crash = ""
             time.sleep(0.5)
             raise RuntimeError("no panic banner")
@@ -94,6 +124,7 @@ def test_a_crash_that_the_driver_did_not_see(stand, tmp_path, monkeypatch):
     _, steps = crash(rig, tmp_path / "older")
     panic = steps["panic"]
     assert (panic["seen_by"], panic["clock_source"]) == ("search", "dispatch")
+    assert panic["line"] == line.replace(" kernel NULL pointer", "")
     assert panic["seen_ms"] - panic["asked_ms"] >= 500
 
 

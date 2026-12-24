@@ -12,6 +12,7 @@ START = "[    0.000000] Linux version 7.0.0-56-generic"
 RECORD = "[    0.000000] Kernel command line: elfcorehdr=0x34000000"
 OOPS = "[   12.002000] Oops"
 BUG = "[   12.003000] BUG:"
+MARK = "[   11.000000] as-you-were round " + "0" * 32
 
 
 def edited(played, tmp_path, lines):
@@ -20,16 +21,17 @@ def edited(played, tmp_path, lines):
     events = [json.loads(s) for s in trace.read_text().splitlines()]
     panic = next(e["data"] for e in events if e["step"] == "panic")
     panic["line"] = lines[0]
-    (path / panic["console"]).write_text("\n".join(lines) + "\n")
+    mark = MARK.replace("0" * 32, panic["event_id"])
+    (path / panic["console"]).write_text("\n".join([mark, *lines]) + "\n")
     trace.write_text("".join(json.dumps(e) + "\n" for e in events))
     return path, json.loads((path / "meta.json").read_text())["trial"]
 
 
 def test_the_excerpt_holds_the_marks_only():
-    told = ["a line of the old Linux", OOPS + ": general protection fault, maybe for address 0xdead", "Call Trace:",
+    told = ["a line of the old Linux", MARK, OOPS + ": general protection fault, maybe for address 0xdead", "Call Trace:",
             START + " (user@host) #1 SMP", "[    0.000000] Kernel command line: root=/dev/private "
             "elfcorehdr=0x34000000 console=ttyS0", "login:"]
-    assert crash_lines("\r\n".join(told)) == [OOPS, START, RECORD]
+    assert crash_lines("\r\n".join(told)) == [MARK, OOPS, START, RECORD]
 
 
 @pytest.mark.parametrize("marker", [OOPS, BUG])

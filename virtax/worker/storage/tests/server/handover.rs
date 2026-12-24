@@ -223,7 +223,8 @@ async fn a_storage_server_takes_over_from_the_one_of_the_comeback_with_writes_op
     assert!(writes(&machine, 2000).await >= 2000);
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
     println!(
-        "HANDED OVER with {open} requests open; the disk was away for {away:?}, {:?} after the start",
+        "AWAY_NS {} OPEN {open}: the disk was back {:?} after the start",
+        away.as_nanos(),
         began.elapsed()
     );
 
