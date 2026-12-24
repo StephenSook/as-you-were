@@ -31,7 +31,7 @@ const HOST_PREFIX: u8 = 32;
 pub(crate) enum Kind {
     Tunnel { port: u16 },
     Fabric { port: u16 },
-    Dummy,
+    Dummy { hardware: [u8; 6] },
 }
 
 /// What the host takes for its own: single addresses, and the ranges wider
@@ -188,6 +188,12 @@ impl Netlink {
     pub(crate) fn make(&mut self, name: &str, kind: Kind) -> Result<bool, Error> {
         let mut link = LinkMessage::default();
         link.attributes.push(LinkAttribute::IfName(name.to_owned()));
+        if let Kind::Dummy { hardware } = kind {
+            // With the device and not after it: udev gives one that has only
+            // the kernel's random address another, and may do so after ours.
+            link.attributes
+                .push(LinkAttribute::Address(hardware.to_vec()));
+        }
         let info = match kind {
             Kind::Tunnel { port } => vec![
                 LinkInfo::Kind(InfoKind::Geneve),
@@ -204,7 +210,7 @@ impl Netlink {
                     InfoVxlan::Learning(false),
                 ])),
             ],
-            Kind::Dummy => vec![LinkInfo::Kind(InfoKind::Dummy)],
+            Kind::Dummy { .. } => vec![LinkInfo::Kind(InfoKind::Dummy)],
         };
         link.attributes.push(LinkAttribute::LinkInfo(info));
         let made = self.call(

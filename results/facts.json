@@ -1770,6 +1770,36 @@
     "value": 12.77,
     "worst": 12.83
   },
+  "device-address-after": {
+    "commit": "1a0dab94c3f0d1fb84e310abf9d0380bf5f437d1",
+    "n": 500,
+    "run": "python3 -I count.py.txt in results/net/device-address",
+    "source_line": "results/net/device-address/counts.txt:9",
+    "source_sha256": "2658dfea6c124b4ba9fe074911656dfe1f43800b15950d14a18ac8997f245ff5",
+    "unit": "times that the worker's device had another address in the end, set as it was made",
+    "value": 0,
+    "worst": null
+  },
+  "device-address-before": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "n": 180,
+    "run": "python3 -I count.py.txt in results/net/device-address",
+    "source_line": "results/net/device-address/counts.txt:8",
+    "source_sha256": "2658dfea6c124b4ba9fe074911656dfe1f43800b15950d14a18ac8997f245ff5",
+    "unit": "times that the worker's device had an address of udev in the end, set after it was made",
+    "value": 20,
+    "worst": null
+  },
+  "device-address-names": {
+    "commit": "1a0dab94c3f0d1fb84e310abf9d0380bf5f437d1",
+    "n": 180,
+    "run": "python3 -I count.py.txt in results/net/device-address",
+    "source_line": "results/net/device-address/counts.txt:10",
+    "source_sha256": "2658dfea6c124b4ba9fe074911656dfe1f43800b15950d14a18ac8997f245ff5",
+    "unit": "times that the device for names of a connected network had an address of udev in the end",
+    "value": 4,
+    "worst": null
+  },
   "disk-away-at-takeover": {
     "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
     "n": 20,

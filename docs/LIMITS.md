@@ -169,6 +169,13 @@ Network after a crash:
   ingress node of a cluster. `raise-net take` refuses a machine in a connected network, a server in a fabric, a way to the
   outside that is not a card itself (a bond, a bridge or a VLAN), and a server that chooses its routes by rules of its own
   (`ip rule`), as many VPN programs make them.
+- In a connected network, the machines of one server can get no answer to any question for a name that they ask their gateway,
+  from the start of the worker or of the first such machine on. Their other traffic goes on, and so do the other servers and
+  networks. virtax makes the device that hears these questions and sets its hardware address right after, and udev can write
+  another one over it. A loop that makes the device had it wrong 4 of 180 times. <!-- fact: device-address-names --> That the questions then stay unanswered
+  is read in the code and was not tried. `systemctl restart virtax-worker` sets the address again; we tried that once, by
+  opening the worker's network again without the worker. The worker's other device gets its address as it is made here
+  (`results/net/device-address`), but Linux makes no tap that way.
 - A worker of a cluster has no list of the public ports. When it comes back, a caller's connection is taken for right if its
   machine is on this server and it came in by an ingress node of the cluster. On the other two kinds it also has to have
   come in by a public port that leads to that machine and port.
