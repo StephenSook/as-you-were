@@ -1,0 +1,82 @@
+ways-to-die-plain: 5 runs in which server 3 died of something else than a panic
+
+run reset-1, ordered as plain-19-died/reset-1, began at 2026-12-24 07:06:39 UTC, tests of commit 2234d4158
+reset of server 3, without a second Linux of ours: the server started again as a computer does, login after 6.6 s, virtax's worker after 6.8 s, load 1
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 169 of 169 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 169 of 169 questions answered
+machine 2 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 13.4 s; marker on its disk True; 114 of 116 questions answered
+machine 3 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 12.9 s; marker on its disk True; 116 of 118 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 169 of 169 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 170 of 170 questions answered
+machine 6 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 13.1 s; marker on its disk True; 115 of 117 questions answered
+machine 7 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 13.1 s; marker on its disk True; 115 of 117 questions answered
+as docs/LIMITS.md says
+
+run off-1, ordered as plain-19-died/off-1, began at 2026-12-24 07:09:49 UTC, tests of commit 2234d4158
+off of server 3, without a second Linux of ours: the server started again as a computer does, login after 52.9 s, virtax's worker after 53.1 s, load 1
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 288 of 288 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 290 of 290 questions answered
+machine 2 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 59.1 s; marker on its disk True; 41 of 52 questions answered
+machine 3 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 59.0 s; marker on its disk True; 41 of 52 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 289 of 289 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 289 of 289 questions answered
+machine 6 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 59.1 s; marker on its disk True; 40 of 51 questions answered
+machine 7 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 59.1 s; marker on its disk True; 40 of 51 questions answered
+as docs/LIMITS.md says
+
+run hang-2, ordered as plain-19-died/hang-2, began at 2026-12-24 07:20:58 UTC, tests of commit a6310cea5
+It broke off: the server hung, and the test gave up on its own order to it after 20 seconds. It is in no number below
+
+run hang-3, ordered as plain-19-died/hang-3, began at 2026-12-24 07:40:43 UTC, tests of commit d3a97c3d4
+hang of server 3, without a second Linux of ours: the server started again as a computer does after a reset by hand at 184.6 s, login after 191.3 s, virtax's worker after 191.5 s, load 2
+machine 0 on worker-2, then on worker-2: did not start again, but its old connections ended (guest_error); no answer for at most 0.3 s; marker on its disk True; 882 of 882 questions answered
+machine 1 on worker-2, then on worker-2: did not start again, but its old connections ended (guest_error); no answer for at most 0.2 s; marker on its disk True; 886 of 886 questions answered
+machine 2 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 196.7 s; marker on its disk True; 45 of 81 questions answered
+machine 3 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 197.1 s; marker on its disk True; 44 of 80 questions answered
+machine 4 on worker-2, then on worker-2: did not start again, but its old connections ended (guest_error); no answer for at most 0.2 s; marker on its disk True; 885 of 885 questions answered
+machine 5 on worker-2, then on worker-2: did not start again, but its old connections ended (guest_error); no answer for at most 0.2 s; marker on its disk True; 887 of 887 questions answered
+machine 6 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 197.2 s; marker on its disk True; 43 of 79 questions answered
+machine 7 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 197.2 s; marker on its disk True; 43 of 79 questions answered
+NOT as docs/LIMITS.md says
+
+run hang-4, ordered as plain-19-died/hang-4, began at 2026-12-24 07:50:20 UTC, tests of commit aa5871d49
+hang of server 3, without a second Linux of ours: the server started again as a computer does after a reset by hand at 92.3 s, login after 99.0 s, virtax's worker after 99.2 s, load 2
+machine 0 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 488 of 488 questions answered
+machine 1 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 487 of 487 questions answered
+machine 2 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 104.6 s; marker on its disk True; 44 of 63 questions answered
+machine 3 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 105.1 s; marker on its disk True; 42 of 61 questions answered
+machine 4 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 486 of 486 questions answered
+machine 5 on worker-2, then on worker-2: went on; no answer for at most 0.3 s; marker on its disk True; 487 of 487 questions answered
+machine 6 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 104.9 s; marker on its disk True; 43 of 62 questions answered
+machine 7 on worker-3, then on worker-3: started again (original_connection_lost); no answer for at most 105.1 s; marker on its disk True; 42 of 61 questions answered
+as docs/LIMITS.md says
+
+The numbers of hang are those of hang-4, with the newest tests of it
+The numbers of off are those of off-1, with the newest tests of it
+The numbers of reset are those of reset-1, with the newest tests of it
+
+FACT {"id": "ways-to-die-plain-hang-as-promised", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-went-on", "value": 0, "unit": "machines", "n": 4, "worst": 0, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-marker-kept", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-beside-went-on", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-silent-s", "value": 105.0, "unit": "seconds", "n": 4, "worst": 105.1, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 4, "worst": 0.3, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-login-s", "value": 99.0, "unit": "seconds", "n": 1, "worst": 99.0, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-worker-s", "value": 99.2, "unit": "seconds", "n": 1, "worst": 99.2, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-hang-reset-by-hand-s", "value": 92.3, "unit": "seconds", "n": 1, "worst": 92.3, "commit": "aa5871d49", "run": "ways-to-die-plain-hang"}
+FACT {"id": "ways-to-die-plain-off-as-promised", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-went-on", "value": 0, "unit": "machines", "n": 4, "worst": 0, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-marker-kept", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-beside-went-on", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-silent-s", "value": 59.1, "unit": "seconds", "n": 4, "worst": 59.1, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 4, "worst": 0.3, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-login-s", "value": 52.9, "unit": "seconds", "n": 1, "worst": 52.9, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-off-worker-s", "value": 53.1, "unit": "seconds", "n": 1, "worst": 53.1, "commit": "2234d4158", "run": "ways-to-die-plain-off"}
+FACT {"id": "ways-to-die-plain-reset-as-promised", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-went-on", "value": 0, "unit": "machines", "n": 4, "worst": 0, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-marker-kept", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-beside-went-on", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-silent-s", "value": 13.1, "unit": "seconds", "n": 4, "worst": 13.4, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-beside-silent-s", "value": 0.3, "unit": "seconds", "n": 4, "worst": 0.3, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-login-s", "value": 6.6, "unit": "seconds", "n": 1, "worst": 6.6, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
+FACT {"id": "ways-to-die-plain-reset-worker-s", "value": 6.8, "unit": "seconds", "n": 1, "worst": 6.8, "commit": "2234d4158", "run": "ways-to-die-plain-reset"}
