@@ -476,3 +476,29 @@ fn wire_size_and_truncation() {
     assert_eq!(calls, 1);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn recorded_frame_lost_before_handoff_is_not_repeated() {
+    use door2::wire::Error;
+    let (dir, p) = open("handoff");
+    let won = Rig::new(A).take(&p, 0).unwrap();
+    let mut calls = 0;
+    let mut sink = |_: Name, _: &[u8]| {
+        calls += 1;
+        Err(Error::Uncertain)
+    };
+    {
+        let s = p.session(&won.grant).unwrap();
+        let mut c = Client::new(s.owner(), 5, s.channel(&mut sink));
+        assert_eq!(c.send(2, 0, 42, b"held"), Err(Error::Uncertain));
+    }
+    drop(p);
+    let p = Pool::open(&dir).unwrap();
+    {
+        let s = p.session(&won.grant).unwrap();
+        let mut c = Client::new(s.owner(), 5, s.channel(&mut sink));
+        assert_eq!(c.send(2, 0, 42, b"held"), Ok(()));
+    }
+    assert_eq!(calls, 1);
+    fs::remove_dir_all(dir).unwrap();
+}
