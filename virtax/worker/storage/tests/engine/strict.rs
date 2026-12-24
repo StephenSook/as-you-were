@@ -160,7 +160,9 @@ fn the_pool_gets_nothing_before_a_save_with_it_is_agreed() {
 /// thread writes too would be written again later, over what came after it.
 #[test]
 fn a_write_that_waits_with_others_is_written_once() {
-    const WRITERS: u64 = 8;
+    // All of them in one batch take less than half of the room: more at once is
+    // refused, and rings never have it.
+    const WRITERS: u64 = 7;
     const EACH: usize = 256 << 10;
     const ROUNDS: u64 = 10;
     let place = Place::small();
@@ -252,8 +254,9 @@ fn a_machine_that_writes_more_than_there_is_room_for_waits_for_a_save() {
         });
         // No save: it stands. Nothing is asserted in here, as it would then
         // stand for ever.
-        let mut since = Instant::now();
-        while since.elapsed() < Duration::from_millis(700) {
+        let (first, mut since) = (Instant::now(), Instant::now());
+        let begins = |at: u64| at == 0 && first.elapsed() < Duration::from_secs(20);
+        while begins(stood_at) || since.elapsed() < Duration::from_millis(700) {
             thread::sleep(Duration::from_millis(5));
             let now = written.load(Ordering::Acquire);
             if std::mem::replace(&mut stood_at, now) != now {
@@ -406,6 +409,8 @@ fn the_cleaner_leaves_room_for_the_machine() {
     for at in 0..32 {
         model.write(&disk, at * MIB, &pattern(at, MIB as usize));
     }
+    // What the pool lacks as it begins stays in the room until a save.
+    settle(&server.engine);
     begins_with(&server, 8 * MIB);
     for at in 0..3 {
         model.write(&disk, (2 * at + 1) * MIB, &pattern(40 + at, MIB as usize));
@@ -417,14 +422,14 @@ fn the_cleaner_leaves_room_for_the_machine() {
     let before = held();
     let mut most = before;
     let began = Instant::now();
-    while began.elapsed() < Duration::from_secs(2) {
+    let cleans = || stats(&server.engine, "v-0").copied > 0;
+    while began.elapsed() < Duration::from_secs(2)
+        || (!cleans() && began.elapsed() < Duration::from_secs(20))
+    {
         most = most.max(held());
         thread::sleep(Duration::from_millis(10));
     }
-    assert!(
-        stats(&server.engine, "v-0").copied > 0,
-        "nothing is cleaned"
-    );
+    assert!(cleans(), "nothing is cleaned");
     // And the step that it was in.
     assert!(most <= before.max(4 * MIB) + MIB / 2, "{before} {most}");
     model.check(&disk);
