@@ -38,6 +38,7 @@ WRONG = ('LOST', 'SERVED')
 FOUND = {
     'answer-once': 'its mark is missing',
     'unprotected-cached': 'nothing tells which end is the true one',
+    'unflushed': 'nothing tells which end is the true one',
 }
 
 
@@ -79,7 +80,7 @@ class Life:
     def does(self, step, counts):
         """Takes what a step says, and adds what it counted."""
         name, *numbers = step.split(':')
-        if name in ('plain', 'unprotected'):
+        if name in ('plain', 'unprotected', 'own-end'):
             return
         if name in ('panic', 'storm'):
             when = 'now' if name == 'panic' else f'after {numbers[0]} confirmed writes'

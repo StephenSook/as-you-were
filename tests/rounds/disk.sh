@@ -71,11 +71,13 @@ $1,server,attach,check:0:20000:1" ;;
 $1,server,attach,check:0:2000:1" ;;
     # cut-SECONDS-MICROSECONDS: the server's power is cut so long after the first of numbered writes,
     # one after each such pause and each flushed. With -plain, a control, the storage server keeps
-    # nothing, as virtax runs it.
-    cut-*-*) local how=${1#cut-} plain=''
+    # nothing, as virtax runs it. With -own-end the next life is told to open the disk with the log that
+    # the server's drive has, also where the pool has more of it and it would be refused.
+    cut-*-*) local how=${1#cut-} plain='' end=''
       if [[ $how == *-plain ]]; then plain=plain, how=${how%-plain}; fi
+      if [[ $how == *-own-end ]]; then end=own-end, how=${how%-own-end}; fi
       echo "${plain}server,worker,attach,pace:${how#*-}
-${plain}power,server,worker,attach,check:0:CONFIRMED:1" ;;
+${plain}${end}power,server,worker,attach,check:0:CONFIRMED:1" ;;
     # The bare drive: 1 MiB is written and flushed, 1 MiB is written twice and not flushed, and the power is cut.
     probe) echo "probe:write
 probe:read" ;;
@@ -293,6 +295,7 @@ mkdir -p -m 700 /keep/storage
 export ROUND_ROOT=/data VIRTAX_KEEP_STORAGE=/keep/storage ROUND_MEMORY=/keep/memory
 case $ROUND_LIFE in
   plain,*) unset VIRTAX_KEEP_STORAGE; export ROUND_LIFE=${ROUND_LIFE#plain,} ;;
+  own-end,*) for layer in /data/local/layers/*; do touch "$layer/own-end"; done; export ROUND_LIFE=${ROUND_LIFE#own-end,} ;;
 esac
 /round --ignored --exact durability::disk_round --nocapture || echo "LIFE failed"
 poweroff -f

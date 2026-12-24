@@ -135,6 +135,8 @@ def test_a_cut_on_a_drive_that_forgets_says_what_the_drive_forgot():
         assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500', plan=plan) == 'LOST'
         for less in '', said.split('\n')[0] + '\n':
             assert verdict(first + less, second.format(0), scenario=drive + 'cut-5-500', plan=plan).startswith('NOT SHOWN: life 1')
+        told = [plan[0], 'own-end,' + plan[1]]
+        assert verdict(first + said, second.format(1), scenario=drive + 'cut-5-500-own-end', plan=told) == 'LOST'
     assert disk_judge.is_control('forget-cut-5-500-plain') and not disk_judge.is_control('forget-cut-5-500')
 
 
@@ -201,6 +203,7 @@ def test_a_run_and_a_control(tmp_path, broken, last, holds):
     ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
     ('unprotected-cached', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
     ('unprotected-cached', 'server w2 has it open', False),
+    ('unflushed', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
     # Another refusal does not come from what was broken.
     ('answer-once', 'server w2 has it open', False),
     ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
