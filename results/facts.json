@@ -1086,6 +1086,15 @@
     "value": 203,
     "worst": 220
   },
+  "network-tables": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 68,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "unit": "MB of tables of virtax' packet programs",
+    "value": 537,
+    "worst": 537
+  },
   "silence-1-resets": {
     "commit": "867e7b2e2006d673c055b358be13839fec52d261",
     "n": 13,
