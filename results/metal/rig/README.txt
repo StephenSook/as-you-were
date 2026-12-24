@@ -29,3 +29,4 @@ stay.py, stay/ (for the folder long-stay, with As You Were and not with this rig
 storagememory.py, age/ (for the folder storage-memory, with As You Were and not with this rig): arenas.sh lists the pieces of memory that the storage server holds, inheap.py reads how much of each of glibc's heaps is in use, guest.py is what works in the machines and ask.py what asks them once a second; storagememory.py works the page out from the texts.
 age.py (for the folder age): make.sh makes the four machines, crash.sh plays the crash, thin.py leaves out good rows of the callers, half.py shows the 0 of our own counter; age.py works the page out.
 stay/deep.sh the deeper load of long-stay/deep.
+login.py (for the folder login-again) and login-ask.py, which asks port 22 ten times a second with a ping beside it; restarts.py (for the folder console-module).

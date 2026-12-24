@@ -582,3 +582,14 @@ clock of store-1: runs 25.4 millionths slower than the other server's; after the
 clock of store-2: runs 25.4 millionths slower than the other server's; after the crash -0.02 to 0.13 ms off the line from before it, in 50 answers; half of an exchange is up to 0.14 ms
 clock of talk: runs 25.4 millionths slower than the other server's; after the crash -0.03 to 0.15 ms off the line from before it, in 50 answers; half of an exchange is up to 0.13 ms
 FACT {"id": "age-clock-off", "value": 0.45, "unit": "ms that a machine's clock is off after the crash, at most", "n": 1721, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== login-again: when ssh answered again after a crash
+s-1: the ping was silent for 2.23 s; ssh said its name again 6.64 s after the ping's last answer; the longest time without a name was 6.61 s, of 600 connections
+s-2: the ping was silent for 2.08 s; ssh said its name again 6.75 s after the ping's last answer; the longest time without a name was 7.00 s, of 600 connections
+s-3: the ping was silent for 2.1 s; ssh said its name again 6.64 s after the ping's last answer; the longest time without a name was 6.61 s, of 600 connections
+FACT {"id": "login-again-ssh", "value": 6.61, "unit": "s", "n": 3, "worst": 7.0, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "login-again-after-the-ping", "value": 6.64, "unit": "s", "n": 3, "worst": 6.75, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "login-again-ping", "value": 2.1, "unit": "s", "n": 3, "worst": 2.23, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== console-module: how three ordinary restarts ended
+none: module none; back after 77 s; Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9; lines that wait for the card: 0
+repaired: module 602A6D752767A8636CE5E66; back after 86 s; Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9; lines that wait for the card: 0
+old: module E8971281C7C29304D025D1E; back after 368 s; Previous system reset reason [0x02000800]: hardware watchdog timer expired; lines that wait for the card: 28, from 65 to 342 s

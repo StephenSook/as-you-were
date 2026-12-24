@@ -49,3 +49,7 @@ echo '== storage-memory: what the storage server keeps, and who asks for it'
 "$python" "$room/storagememory.py" storage-memory
 echo '== age: machines that had worked for hours when their server crashed'
 "$python" "$room/age.py" age
+echo '== login-again: when ssh answered again after a crash'
+"$python" "$room/login.py" login-again
+echo '== console-module: how three ordinary restarts ended'
+"$python" "$room/restarts.py" console-module
