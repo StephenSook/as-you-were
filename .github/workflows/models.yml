@@ -2,13 +2,14 @@ name: models
 
 # Searches the two models again when one of them, or a script that runs them, changes.
 # It takes about a quarter of an hour, so it is no required check: see tests/ci/jobs.txt.
-# The three searches that take hours start only by hand.
+# The three searches that take hours start only by hand. A change of the kept results alone
+# starts nothing: they are records of earlier runs.
 on:
   pull_request:
-    paths: ['models/**', '.github/workflows/models.yml']
+    paths: ['models/**', '!models/results/**', '.github/workflows/models.yml']
   push:
     branches: [main]
-    paths: ['models/**', '.github/workflows/models.yml']
+    paths: ['models/**', '!models/results/**', '.github/workflows/models.yml']
   workflow_dispatch:
     inputs:
       long:
