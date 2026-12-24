@@ -137,6 +137,11 @@ static int __init plant_init(void)
 		number = register_nmi_handler(NMI_LOCAL, plant_deafen, NMI_FLAG_FIRST, "plant");
 		if (number)
 			return number;
+		/*
+		 * From here to the crash nobody else gets this processor: another program could want an
+		 * answer of the deaf one, and would wait for it for ever.
+		 */
+		preempt_disable();
 		__apic_send_IPI_mask(cpumask_of(deaf), NMI_VECTOR);
 		while (!READ_ONCE(heard))
 			cpu_relax();
