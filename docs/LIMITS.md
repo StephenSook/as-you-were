@@ -136,6 +136,14 @@ Network after a crash:
 - Connections through `vx host` (ports 80, 443 and 53) end in a program of the dead Linux and are lost. The caller has to
   connect again.
 - IPv6 addresses of the card come back with the server's own network service, not before. virtax' packets are IPv4 alone.
+- cloud-init does not run in the second Linux (`cloud-init=disabled` on its kernel line): on a real server it asked the
+  provider for the network at that start too, and took away the default route that `raise-net` had put back. So what a
+  provider or an owner lets cloud-init do at every start is not done after a crash. What it wrote into `/etc/netplan` stays.
+- Whatever else sets up the server's network at a start must also leave alone what is there. systemd-networkd with netplan,
+  as Ubuntu Server has it, is what the test servers run. The initramfs of the server, with a DHCP client in it, has no part
+  in a second Linux. Not looked at: ifupdown, NetworkManager, a `netplan apply` by a person or a program, an agent of the
+  provider, and a service that empties the firewall when it starts, as `nftables.service` does with Ubuntu's own file. On a
+  server with one of these the machines can run on after a crash and not be reached.
 - Until the network is back the server sends no reset and no "unreachable" for ports that can be a machine's. If putting it
   back fails, this stays so. It also stays so for a public port that had to wait for virtax, when it is given back later
   and leads nowhere: its callers hear nothing until the server starts anew. On an ingress node of a cluster with a damaged
