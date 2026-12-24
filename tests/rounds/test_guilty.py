@@ -18,6 +18,20 @@ def heard(last=ENDED, boots=("one",), silences=CRASHES, ended=None, answered=600
     return rows
 
 
+# What the machine to blame says: it goes on after two crashes, and the third is the last that anybody hears of it.
+DOWN = heard(last=CRASHES[-1] - 0.1, silences=CRASHES[:2], answered=4000)
+
+
+def spread(files, *crashes):
+    """The same run with the crashes at other times, also for those outside."""
+    for name in ("asks", "other-1", "other-2"):
+        down = files[f"heard-{name}.jsonl"] is DOWN
+        files[f"heard-{name}.jsonl"] = heard(last=crashes[-1], silences=crashes[:2], answered=4000) if down else heard(
+            last=crashes[-1] + 100, silences=crashes)
+    files["crashes.jsonl"] = [row | dict(utc=at) for row, at in zip(files["crashes.jsonl"], crashes)]
+    return files | {"ended": str(crashes[-1] + 100)}
+
+
 def run(kind="machine"):
     down = kind == "machine"
     words = {"machine": "a call of a machine", "interrupt": "an interrupt that came while a machine was at work"}[kind]
@@ -31,7 +45,7 @@ def run(kind="machine"):
         files[f"heard-{name}.jsonl"] = heard()
     if down:
         files["asks.json"]["waiting"] = waiting
-        files["heard-asks.jsonl"] = heard(last=CRASHES[-1], answered=4000)
+        files["heard-asks.jsonl"] = DOWN
     return files
 
 
@@ -57,15 +71,22 @@ def test_one_kind_is_not_the_other(tmp_path):
 
 
 @pytest.mark.parametrize("name, what, why", [
-    ("heard-asks.jsonl", heard(), "asks: it still answers"),
+    ("heard-asks.jsonl", heard(), "asks: tell: the last word of it came at 1300"),
+    # Nobody ever heard a word of the machine to blame.
+    ("heard-asks.jsonl", [dict(kind=kind, boots=[], answered=0, asked=6000, out_of_order=0, ended=None, last=None)
+                          for kind in ("tell", "ask")], "asks: tell: nothing was heard of it"),
+    ("heard-asks.jsonl", heard(last=CRASHES[0], silences=[]), "asks: tell: there was no silence at the crash at 1060, or it did not go on after it"),
+    ("heard-asks.jsonl", heard(last=CRASHES[1], silences=CRASHES[:1]), "asks: ask: there was no silence at the crash at 1130, or it did not go on after it"),
+    ("heard-asks.jsonl", heard(last=CRASHES[2] - 40, silences=CRASHES[:2]), "asks: ask: the last word of it came at 1160"),
+    ("heard-asks.jsonl", heard(last=CRASHES[2], silences=CRASHES[:2], boots=("one", "two")), "asks: tell: it was started 2 times"),
     ("asks.json", dict(phase="running", waiting=None), "asks: vx says no such reason"),
     ("asks.json", dict(phase="running", waiting="its tap is not there"), "asks: vx says no such reason"),
-    ("heard-other-1.jsonl", heard(last=CRASHES[-1]), "other-1: tell: the connection ended"),
+    ("heard-other-1.jsonl", heard(last=CRASHES[-1]), "other-1: tell: the last word of it came at 1200"),
     ("heard-other-1.jsonl", heard(ended="the connection was closed"), "other-1: ask: the connection ended"),
     ("heard-other-2.jsonl", heard(boots=("one", "two")), "other-2: tell: it was started 2 times"),
-    ("heard-other-2.jsonl", heard(silences=CRASHES[:2]), "other-2: tell: 2 silences"),
+    ("heard-other-2.jsonl", heard(silences=CRASHES[:2]), "other-2: tell: there was no silence at the crash at 1200"),
     ("heard-other-2.jsonl", heard(answered=5999), "other-2: ask: 5999 answers to 6000"),
-    ("heard-other-2.jsonl", [], "other-2: tell: nothing was counted"),
+    ("heard-other-2.jsonl", [], "other-2: tell: nothing was heard of it"),
     ("other-2.json", dict(phase="running", waiting="this server crashed 3 times"), "other-2: vx says"),
     ("other-2.json", dict(phase="stopped", waiting=None), "other-2: vx says stopped"),
     ("crashes.jsonl", run()["crashes.jsonl"][:2], "2 crashes of different"),
@@ -83,3 +104,13 @@ def test_what_is_wrong_is_seen(tmp_path, name, what, why):
 def test_an_interrupt_that_keeps_a_machine_down_is_wrong(tmp_path):
     files = run("interrupt") | {"asks.json": run()["asks.json"], "heard-asks.jsonl": heard(last=CRASHES[-1])}
     assert "asks: vx says running" in judged(tmp_path, "interrupt", files)
+
+
+@pytest.mark.parametrize("kind", ["machine", "interrupt"])
+def test_three_crashes_have_to_come_within_ten_minutes(tmp_path, kind):
+    assert judged(tmp_path, kind, spread(run(kind), 1060, 1360, 1660)) == "as it has to be\n"
+    assert "WRONG: the three crashes took 800 s" in judged(tmp_path, kind, spread(run(kind), 1060, 1460, 1860))
+
+
+def test_a_crash_that_is_older_than_the_run_is_none_of_it(tmp_path):
+    assert "a crash at 900, and the run is from 1000" in judged(tmp_path, "machine", spread(run(), 900, 1130, 1200))
