@@ -41,6 +41,10 @@ A round without a planted fault ran twice before `network-small` with 1 GiB. The
 mended, and the second one passed. Before those, one round with 2 GiB failed, because in the small image nothing makes
 `/dev/stdin`, and one because the kernel's settings for networks were missing.
 
+`tables` is not a round: `maps.json` is what `bpftool -j -f map show` prints on a running server with virtax v0.1.18 as its
+makers install it, without the names of the programs that hold a table, and `tables.txt` adds up what the kernel says each
+table of virtax takes (`tests/rounds/objects.py maps`).
+
 ## The list is kept while the server runs
 
 `follow.txt` in `follow-1`, `follow-2` and `follow-3` is what `tests/rounds/follow.sh` found on a server with virtax v0.1.18 and two

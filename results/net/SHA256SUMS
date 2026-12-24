@@ -1,4 +1,4 @@
-23d5a23e8720020a08862629f712a8e02cb514401604ae678aff4246cb2c33f4  ./README.md
+a2ad287897cba7dc446ff7f612912eed5410dab2c116de832d209bc9d69aa443  ./README.md
 0212113c812194a2aac59eb0b32636d056c978620f5842ccc03a02a7f88ce0d4  ./anew-1/load.txt
 77ecb9d6aaae1fb8c9bb001b9ffcf5cb5eee50011ef44341fc99a8fa2fca7eb3  ./anew-1/machine.txt
 f553b80daf80caae735bafcd3105b009dae51a7bcf599cee48b6aaefa516da82  ./anew-1/phases.txt
@@ -274,4 +274,5 @@ c7c48b736f823227798154cf4ca0b49bb34c4c0a8b17f28b3a2ff84ace2bffe1  ./read-by-seco
 841d47ec7358dcbde4fa6e12517b005b5d5c172641cc4963a3fb461ea58bba3d  ./read-by-second-no-table/ends.txt
 4ef0b1afbd9d5f46920620271ee42ef7b34490e5e6b99d6d7f2316977463f51d  ./read-by-second-no-table/first.txt
 cd6db615feba5c57a53c5c71a53851445e2e4a8c745a9d9fa3c5934cdbeb47ec  ./read-by-second-no-table/second.txt
-d45dffb3bb4ff5f5047f9478af858453e8814027b2a947b75008b94d4740b5c3  ./tables/maps.json
+34677cdde216a62ea1c3339877f41a62abeb895a734193c59418df034cda5851  ./tables/maps.json
+eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87  ./tables/tables.txt

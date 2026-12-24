@@ -126,5 +126,14 @@
     "unit": "ms until a new port or net is in the list",
     "value": 203,
     "worst": 220
+  },
+  "network-tables": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 68,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "unit": "MB of tables of virtax' packet programs",
+    "value": 537,
+    "worst": 537
   }
 }
