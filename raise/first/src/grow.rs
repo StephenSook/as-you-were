@@ -122,29 +122,40 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
     Ok(Plan { size, place, low, blocks, left })
 }
 
-/// A row of whole blocks for the next second Linux: below 4 GiB, or above with a small one below. The highest one each
-/// time, because what is lowest is what old devices need.
+/// A row of whole blocks for the next second Linux: below 4 GiB, or above with a small one below. Where memory is short,
+/// both together are as much as it needs. The highest one each time, because what is lowest is what old devices need.
 fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>, Option<Span>) {
-    let row = |bytes: u64, below: bool| {
+    let row = |bytes: u64, below: bool, beside: Span| {
         let bytes = bytes.next_multiple_of(size);
         let fits = |at: &u64| {
-            (!below || at + bytes <= BELOW_4G) && (0..bytes / size).all(|number| whole.contains(&(at + number * size)))
+            (!below || at + bytes <= BELOW_4G)
+                && !beside.touches(&Span { at: *at, bytes })
+                && (0..bytes / size).all(|number| whole.contains(&(at + number * size)))
         };
         whole.iter().rev().copied().find(fits).map(|at| Span { at, bytes })
     };
+    let nothing = Span { at: 0, bytes: 0 };
     if second == 0 {
         return (Err("nobody says how large the next second Linux has to be".into()), None);
     }
-    if let Some(place) = row(second, true) {
+    if let Some(place) = row(second, true, nothing) {
         return (Ok(place), None);
     }
-    match (row(second, false), row(LOW, true)) {
-        (Some(place), Some(low)) => (Ok(place), Some(low)),
-        (None, _) => {
-            (Err(format!("nowhere are {} MiB free in one piece for the next second Linux", second >> 20)), None)
-        }
-        (_, None) => (Err(format!("below 4 GiB no {} MiB are free for the next second Linux", LOW >> 20)), None),
+    let two = |place: u64, low: u64| {
+        let place = row(place, false, nothing)?;
+        Some((place, row(low, true, place)?))
+    };
+    // The larger one holds the kernel and its image, so it is never the smaller half.
+    let lows = (LOW..=second / 2).step_by(usize::try_from(size).unwrap_or(usize::MAX));
+    if let Some((place, low)) = two(second, LOW).or_else(|| lows.into_iter().find_map(|low| two(second - low, low))) {
+        return (Ok(place), Some(low));
     }
+    let why = if row(LOW, true, nothing).is_none() {
+        format!("below 4 GiB no {} MiB are free for the next second Linux", LOW >> 20)
+    } else {
+        format!("nowhere are {} MiB free in one piece or two for the next second Linux", second >> 20)
+    };
+    (Err(why), None)
 }
 
 /// The pages of a block that were no memory of the dead Linux, and those that somebody still uses.
@@ -414,6 +425,32 @@ mod tests {
         assert_eq!(numbers(&server.plan()).len(), 13);
         server.second = 0;
         assert!(server.plan().place.is_err());
+    }
+
+    #[test]
+    fn where_no_piece_is_large_enough_two_are() {
+        let mut server = Server::new();
+        // Eight whole blocks above 4 GiB, and below them 1, 2, 3 and 6, 7.
+        server.second = 1024 * MIB;
+        let plan = server.plan();
+        assert_eq!((plan.place, plan.low), (Ok(span(32 * SIZE, 8 * SIZE)), Some(span(6 * SIZE, 2 * SIZE))));
+        // One more than are above: both together are as much as was asked for.
+        for (second, above) in [(1152, 7), (1280, 8), (1200, 8)] {
+            server.second = second * MIB;
+            let plan = server.plan();
+            assert_eq!(plan.place, Ok(span((40 - above) * SIZE, above * SIZE)), "{second}");
+            assert_eq!(plan.low, Some(span(6 * SIZE, 2 * SIZE)), "{second}");
+        }
+        // Three are in one piece below.
+        server.second = 1408 * MIB;
+        assert_eq!(server.plan().low, Some(span(SIZE, 3 * SIZE)));
+        server.second = 1409 * MIB;
+        assert!(server.plan().place.is_err_and(|why| why.contains("nowhere are 1409 MiB")));
+        // Both below 4 GiB, and not one in the other.
+        server.dead.pop();
+        server.second = 640 * MIB;
+        let plan = server.plan();
+        assert_eq!((plan.place, plan.low), (Ok(span(SIZE, 3 * SIZE)), Some(span(6 * SIZE, 2 * SIZE))));
     }
 
     #[test]
