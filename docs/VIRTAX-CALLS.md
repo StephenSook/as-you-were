@@ -66,8 +66,11 @@ Network after a crash (`raise/net`), changed:
   checked that this server attaches nowhere. `Network::open` and all that virtax' own services do stays as it was.
 - `Network::take_the_taps`, `worker/network/src/network.rs:498`: virtax's worker calls it once after its start, for all taps
   at once. Ours calls it at each pass with the taps that it does not have yet, and only with those that the routes that
-  were put in last lead to (`worker/bin/src/work/found.rs`). A running machine's tap that has no program yet is set up by
-  `Network::tap` now. Before, it was passed over without a word, and a machine that came back without its network stayed so.
+  were put in last lead to (`worker/bin/src/work/found.rs`). Where machines are brought back, it asks only once its view
+  follows the cluster, not while the worker is held up, and only by routes of such a view. Until then a tap keeps what
+  `raise-net` or `raise-next` put at it. An older view can have a machine here that another server has by now, and then two would have one address. A
+  running machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a
+  word, and a machine that came back without its network stayed so.
 - `Network::tap`, `worker/network/src/network.rs:938`: puts the entry and the program at a tap before it changes anything else
   there, and takes away the door that `raise-next` put at it (`DOORS` in `worker/network/maps/src/lib.rs`) as its last step.
   Before, the server's own Linux heard a machine that already ran on the tap until the program was there, and for good when
