@@ -9,7 +9,7 @@ use virtax_machine::Bytes;
 use virtax_storage::engine::{
     AnyLayer, Asking, Chain, Cluster, Disk, DiskError, DropFor, Engine, EngineConfig, EngineError,
     FilePool, InUse, LOG_BOUND_PERCENT, LayerName, LocalLayer, MemoryLayerName, NoSuchDiskLayer,
-    NoSuchLayer, NoSuchPoint, NoSuchVolume, NodeName, PageSink, PageSource, Pages, PointId,
+    NoSuchLayer, NoSuchPoint, NoSuchVolume, NodeName, NotPut, PageSink, PageSource, Pages, PointId,
     PoolFailure, PoolFull, PoolIo, PoolName, ReadDone, Readability, Refused, RoomKept, Segment,
     Told, Use, Volume, VolumeName, WriteDone, readability,
 };

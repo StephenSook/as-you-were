@@ -4,6 +4,7 @@
 use super::kept::{HERE, SIZE, Server, opened_by};
 use super::*;
 
+use virtax_storage::engine::{SegmentHeader, SegmentKind, Strict};
 use virtax_storage::tail::{self, Agreed, Cut};
 
 const ROOM: u64 = 16 * MIB;
@@ -310,4 +311,412 @@ fn a_file_of_another_layer_makes_no_machine_strict() {
     assert!(!file(&place).exists());
     drop(disk);
     server.ends();
+}
+
+/// A strict machine on server `HERE`, that runs until it is told to be gone.
+struct Machine {
+    place: Place,
+    model: Model,
+    server: Server,
+}
+
+/// A save of the machine: what it reads on its disk, and the file with the
+/// batches that the pool may lack.
+struct Save {
+    bytes: Vec<u8>,
+    file: std::path::PathBuf,
+}
+
+impl Machine {
+    fn begins() -> Self {
+        let place = Place::small();
+        opened_by(&place, Some(HERE));
+        let mut model = Model::new(SIZE);
+        let server = Server::boots(&place, "a", None);
+        let disk = server.engine.warm(&volume()).expect("a volume warms");
+        some(&mut model, &disk, 1);
+        begins(&server);
+        agrees(&place);
+        Self {
+            place,
+            model,
+            server,
+        }
+    }
+
+    fn writes(&mut self, seed: u64) {
+        let disk = self.server.engine.disk(&volume()).expect("it is open");
+        some(&mut self.model, &disk, seed);
+    }
+
+    fn saves(&self, name: &str) -> Save {
+        let to = self.place.dir.path().join(name);
+        std::fs::copy(file(&self.place), &to).expect("a copy of the newest batches");
+        Save {
+            bytes: self.model.bytes.clone(),
+            file: to,
+        }
+    }
+
+    fn gone(self) -> Place {
+        dies(&self.place, self.server);
+        self.place
+    }
+}
+
+/// `server` is gone from one moment to the next: the pool has nothing that its
+/// stop writes there.
+fn dies(place: &Place, server: Server) {
+    let pool = place.pool_snapshot();
+    assert!(server.engine.stop());
+    restore(place, &pool);
+}
+
+/// The storage server of a neighbour, whose folder for kept things is its own.
+fn neighbour(place: &Place, name: &str) -> Server {
+    Server::boots_as(place, name, "a", None)
+}
+
+fn is_as_saved(server: &Server, save: &Save) {
+    let disk = server.engine.disk(&volume()).expect("it is open");
+    let model = Model {
+        bytes: save.bytes.clone(),
+    };
+    model.check(&disk);
+}
+
+fn refused(put: Result<Option<Strict>, EngineError>) -> NotPut {
+    match put {
+        Err(EngineError::NotPut { why, .. }) => why,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The pool lacks what the machine wrote since the last agreed save, or has a
+/// part of it: the neighbour's disk is as the save says, not a write more.
+#[test]
+fn a_neighbour_puts_the_disk_to_the_save() {
+    for pushed in [false, true] {
+        let mut machine = Machine::begins();
+        for round in 0..3 {
+            machine.writes(10 * round);
+        }
+        let save = machine.saves("save");
+        if pushed {
+            // It was agreed, and the owner has pushed it, before it died.
+            pushed_to(&machine.server, agrees(&machine.place));
+        }
+        machine.writes(77);
+        let place = machine.gone();
+        opened_by(&place, Some("worker-1"));
+        let next = neighbour(&place, "worker-1");
+        next.engine
+            .put_to_save(&volume(), &save.file, 2, ROOM)
+            .expect("put");
+        is_as_saved(&next, &save);
+
+        // It goes on from there, strict from the first write on.
+        let mut model = Model {
+            bytes: save.bytes.clone(),
+        };
+        let disk = next.engine.disk(&volume()).expect("it is open");
+        let before = place.pool_snapshot();
+        some(&mut model, &disk, 5);
+        thread::sleep(Duration::from_millis(1100));
+        assert!(place.pool_snapshot() == before, "it is in the pool already");
+        next.engine
+            .end_strict(&volume())
+            .expect("not strict any more");
+        settle(&next.engine);
+        drop(disk);
+        next.ends();
+        let elsewhere = place.worker("worker-2");
+        opened_by(&place, Some("worker-2"));
+        model.check(&elsewhere.warm(&volume()).expect("opened elsewhere"));
+        assert!(elsewhere.stop());
+    }
+}
+
+/// Takes `left` writes, and no more: a server that dies in the middle.
+struct Dies {
+    pool: Arc<dyn PoolIo>,
+    left: AtomicU64,
+}
+
+impl Dies {
+    /// How much of `data` is written: the last write is torn in the middle.
+    fn writes<'a>(&self, data: &'a [u8]) -> (&'a [u8], Result<(), PoolFailure>) {
+        let gone = Err(PoolFailure("the server is gone".to_owned()));
+        let one_less = |left: u64| left.checked_sub(1);
+        match self
+            .left
+            .try_update(Ordering::AcqRel, Ordering::Acquire, one_less)
+        {
+            Err(_) => (&[], gone),
+            Ok(1) => (&data[..data.len() / 8192 * 4096], gone),
+            Ok(_) => (data, Ok(())),
+        }
+    }
+}
+
+impl Through for Dies {
+    fn inner(&self) -> &dyn PoolIo {
+        self.pool.as_ref()
+    }
+
+    fn write(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
+        let (written, then) = self.writes(data);
+        if !written.is_empty() {
+            self.pool.write(at, written)?;
+        }
+        then
+    }
+
+    fn write_then(&self, at: u64, data: Arc<[u8]>, done: WriteDone) {
+        done(Through::write(self, at, &data));
+    }
+}
+
+through!(Dies);
+
+/// A new owner that dies at any point of it leaves a disk that nothing opens
+/// before another, or itself, has put it to the same state.
+#[test]
+fn the_next_owner_takes_the_same_state_after_a_stop_in_the_middle() {
+    let mut machine = Machine::begins();
+    for round in 0..16 {
+        machine.writes(10 * round);
+    }
+    let save = machine.saves("save");
+    machine.writes(77);
+    let place = machine.gone();
+    let (mut stops, mut almost) = (0, 0);
+    for epoch in 2.. {
+        // Each owner is another server than the one before it.
+        let node = ["worker-1", "worker-2"][epoch as usize % 2];
+        opened_by(&place, Some(node));
+        let pool = Arc::new(Dies {
+            pool: place.base(),
+            left: AtomicU64::new(epoch - 1),
+        });
+        let next = Server::boots_on(&place, node, "a", None, pool);
+        let put = next.engine.put_to_save(&volume(), &save.file, epoch, ROOM);
+        if put.is_ok() {
+            is_as_saved(&next, &save);
+            next.engine
+                .put_to_save(&volume(), &save.file, epoch, ROOM)
+                .expect("again");
+            is_as_saved(&next, &save);
+            next.ends();
+            break;
+        }
+        assert!(matches!(put, Err(EngineError::Pool(_))), "{put:?}");
+        match next.engine.warm(&volume()) {
+            Err(EngineError::HalfPut { .. }) => {}
+            // It was done, but for the segment of its own. It is a strict
+            // machine's disk already.
+            Ok(_) => {
+                is_as_saved(&next, &save);
+                let kept = place.dir.path().join(format!("kept-{node}"));
+                let file = virtax_storage::kept_disk(&kept, "v").join(tail::NAME);
+                assert_eq!(cut_in(&file).end.sequence, cut_in(&save.file).end.sequence);
+                almost += 1;
+            }
+            Err(other) => panic!("{other}"),
+        }
+        stops += 1;
+        next.ends();
+    }
+    assert!(stops >= 5 && almost > 0, "{stops} {almost}");
+}
+
+/// Refused by name, with nothing changed.
+#[test]
+fn a_save_and_a_pool_that_do_not_belong_together_are_refused() {
+    let mut machine = Machine::begins();
+    machine.writes(1);
+    let old = machine.saves("old");
+    machine.writes(2);
+    let save = machine.saves("save");
+    let before = machine.place.pool_snapshot();
+    pushed_to(&machine.server, agrees(&machine.place));
+    machine.writes(3);
+    let later = machine.saves("later");
+    let place = machine.gone();
+    opened_by(&place, Some("worker-1"));
+    let kept = virtax_storage::kept_disk(&place.dir.path().join("kept-worker-1"), "v");
+    let of = |from: &Path, epoch| {
+        let next = neighbour(&place, "worker-1");
+        let pool = place.pool_snapshot();
+        let word = std::fs::read(kept.join("put")).ok();
+        let why = refused(next.engine.put_to_save(&volume(), from, epoch, ROOM));
+        assert!(place.pool_snapshot() == pool, "{why}: it wrote");
+        assert_eq!(std::fs::read(kept.join("put")).ok(), word, "{why}");
+        next.ends();
+        why
+    };
+    // A save from before what the pool has: answers can have left since.
+    let why = of(&old.file, 2);
+    assert!(matches!(why, NotPut::Newer { .. }), "{why}");
+    let torn = place.dir.path().join("torn");
+    let mut bytes = std::fs::read(&save.file).expect("the save");
+    let last = (cut_in(&save.file).end.bytes - 1) % ROOM;
+    bytes[tail::LOG + last as usize] ^= 1;
+    std::fs::write(&torn, bytes).expect("a torn one");
+    let why = of(&torn, 2);
+    assert!(
+        matches!(why, NotPut::Unread(tail::Broken::Batch { .. })),
+        "{why}"
+    );
+    // The save has only what the pool lacked then.
+    let after = place.pool_snapshot();
+    restore(&place, &before);
+    let why = of(&later.file, 2);
+    assert!(matches!(why, NotPut::Lacks { .. }), "{why}");
+    restore(&place, &after);
+
+    let next = neighbour(&place, "worker-1");
+    next.engine
+        .put_to_save(&volume(), &save.file, 4, ROOM)
+        .expect("put");
+    next.ends();
+    // One owner takes one state, and no owner comes back after the next.
+    let why = of(&later.file, 4);
+    assert!(matches!(why, NotPut::OtherState { epoch: 4, .. }), "{why}");
+    let why = of(&save.file, 3);
+    assert!(matches!(why, NotPut::Older { last: 4, .. }), "{why}");
+
+    // It writes on, and the pool gets that: another branch than the one that
+    // the owner before it saved last.
+    let next = neighbour(&place, "worker-1");
+    let disk = next.engine.warm(&volume()).expect("opened again");
+    disk.write(0, &pattern(8, 4096)).expect("a write");
+    next.engine.end_strict(&volume()).expect("the pool gets it");
+    settle(&next.engine);
+    drop(disk);
+    next.ends();
+    let why = of(&later.file, 5);
+    assert!(matches!(why, NotPut::OtherBatch { .. }), "{why}");
+
+    place
+        .record
+        .put("v", SIZE, &["v-0"], Some("v-1"), Some("worker-1"));
+    let why = of(&later.file, 6);
+    assert!(matches!(why, NotPut::OtherLayer { .. }), "{why}");
+}
+
+fn restore(place: &Place, bytes: &[u8]) {
+    let now = place.pool_snapshot();
+    for (index, (now, then)) in now.chunks(1 << 20).zip(bytes.chunks(1 << 20)).enumerate() {
+        if now != then {
+            place.pool_write((index as u64) << 20, then);
+        }
+    }
+}
+
+/// The owner had taken a segment for what came next, and written nothing
+/// there: it is no part of the log, and the log has no hole.
+#[test]
+fn a_segment_that_was_only_begun_is_left_out() {
+    let mut machine = Machine::begins();
+    machine.writes(1);
+    pushed_to(&machine.server, agrees(&machine.place));
+    let save = machine.saves("save");
+    let end = cut(&machine.place).end.at;
+    let place = machine.gone();
+    let layer = AnyLayer::Disk(LayerName::from("v-0"));
+    let next = place.record.view(HERE).segment(layer).expect("a segment");
+    let header = SegmentHeader {
+        kind: SegmentKind::Log,
+        ordinal: (end / place.segment) as u32 + 1,
+        segment: place.segment,
+        at: next.at,
+        layer: "v-0".to_owned(),
+        node: HERE.to_owned(),
+    };
+    place.pool_write(next.at, &header.encode().expect("a header"));
+    let begun = || {
+        let block = &place.pool_snapshot()[next.at as usize..][..4096];
+        SegmentHeader::decode(block).is_ok_and(|header| header.node == HERE)
+    };
+    assert!(begun());
+
+    let mut model = Model {
+        bytes: save.bytes.clone(),
+    };
+    let mut save = save;
+    for (epoch, node) in [(2, "worker-1"), (3, "worker-2")] {
+        opened_by(&place, Some(node));
+        let server = neighbour(&place, node);
+        let strict = server
+            .engine
+            .put_to_save(&volume(), &save.file, epoch, ROOM);
+        let file = strict.expect("put").expect("the pool lacks nothing").file;
+        is_as_saved(&server, &save);
+        // Asked here, as a checkpoint can hide it from the next owner.
+        assert!(!begun(), "owner {epoch}");
+        let disk = server.engine.disk(&volume()).expect("it is open");
+        some(&mut model, &disk, 20 * epoch);
+        let to = place.dir.path().join(format!("save-{epoch}"));
+        std::fs::copy(file, &to).expect("a save");
+        save = Save {
+            bytes: model.bytes.clone(),
+            file: to,
+        };
+        drop(disk);
+        dies(&place, server);
+    }
+}
+
+/// Only the machine's monitor died: the disk is open here, and has more than
+/// the save.
+#[test]
+fn a_disk_that_is_open_here_goes_back_to_the_save() {
+    let mut machine = Machine::begins();
+    machine.writes(1);
+    let save = machine.saves("save");
+    machine.writes(2);
+    let engine = &machine.server.engine;
+    let own = file(&machine.place);
+    let why = refused(engine.put_to_save(&volume(), &own, 2, ROOM));
+    assert_eq!(why, NotPut::OwnFile);
+    engine
+        .put_to_save(&volume(), &save.file, 2, ROOM)
+        .expect("put");
+    is_as_saved(&machine.server, &save);
+    assert!(
+        cut(&machine.place).batches.is_empty(),
+        "it has what is no more"
+    );
+    machine.server.ends();
+}
+
+/// A server that comes back with batches that no save had, after its machine
+/// went on elsewhere, does not take its own copy for the disk: also when the
+/// machine has written nothing since.
+#[test]
+fn the_copy_of_the_server_before_is_known_as_old() {
+    let mut machine = Machine::begins();
+    machine.writes(1);
+    let save = machine.saves("save");
+    machine.writes(2);
+    let place = machine.gone();
+    opened_by(&place, Some("worker-1"));
+    let next = neighbour(&place, "worker-1");
+    next.engine
+        .put_to_save(&volume(), &save.file, 2, ROOM)
+        .expect("put");
+    next.ends();
+
+    let back = Server::boots(&place, "b", Some("a"));
+    back.keep.worker_is_back().expect("a worker");
+    let elsewhere = back.engine.warm(&volume()).err();
+    assert!(
+        matches!(elsewhere, Some(EngineError::OpenElsewhere { .. })),
+        "{elsewhere:?}"
+    );
+    opened_by(&place, Some(HERE));
+    back.engine.warm(&volume()).expect("opened from the pool");
+    is_as_saved(&back, &save);
+    back.ends();
 }

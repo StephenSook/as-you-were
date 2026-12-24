@@ -28,11 +28,14 @@ use crate::keep::By;
 mod follow;
 #[path = "let_go.rs"]
 mod let_go;
+#[path = "put.rs"]
+mod put;
 #[path = "strict.rs"]
 mod strict;
 
 use follow::Pooled;
 pub use follow::{Followed, Released, Tail};
+pub use put::NotPut;
 pub use strict::Strict;
 
 type Slot = Arc<Mutex<Option<Arc<Disk>>>>;
@@ -946,6 +949,7 @@ impl Engine {
             self.still_ours(volume)?;
             return Ok(Arc::clone(disk));
         }
+        self.refuse_half_put(volume, &record, &segments)?;
         if let Some(on) = &record.open
             && *on != self.shared.pools.node
         {

@@ -1,6 +1,6 @@
 # The disks in a save of a strict machine
 
-Built: the file with the newest batches and the pool that waits for the save (`virtax/worker/storage/src/tail.rs` and `engine/strict.rs`). Not built yet: the way back to a save, the orders for both, and the parts of the monitor and of the receiver. How answers wait is in [HOLD.md](HOLD.md), who may take a machine is in [MODELS.md](MODELS.md).
+Built: the file with the newest batches, the pool that waits for the save, and the way back to a save (`virtax/worker/storage/src/tail.rs`, `engine/strict.rs` and `engine/put.rs`). Not built yet: the orders for it, and the parts of the monitor and of the receiver. How answers wait is in [HOLD.md](HOLD.md), who may take a machine is in [MODELS.md](MODELS.md).
 
 ## The cut of a disk
 
@@ -49,10 +49,35 @@ The push of a strict disk stops at the end of the newest agreed save. Checkpoint
 1. The receiver shuts the old owner out. From here on the pool does not change.
 2. The state is chosen, by two of three, under the new owner number.
 3. The cluster's record says that the new server has the disk open. Without that the next step is refused.
-4. The storage server puts the disk to the chosen state and opens it, strict from its first write on.
+4. `Engine::put_to_save(volume, file, owner number, room)` puts the disk to the chosen state and opens it, strict from its first write on.
 5. The machine starts.
 
 The next owner, when this one dies anywhere in between, takes the state that was chosen, never one of its own. It does the same step with the same batches. What is there already is used.
+
+What step 4 does:
+
+- It checks the save's file and what the pool has. Until all of that is right, nothing is changed.
+- It notes in the disk's folder that the disk is on its way to that state. While that stands, nothing else on this server opens the disk, unless the pool has all of the state.
+- The batches go to their old places with the same bytes. A segment that the pool lacks is granted anew. A segment that was only begun is emptied and given back.
+- After the flush the log is read as an opening reads it. It has to end where the save ends.
+- The copy of the disk on this server's own drive is removed: after a crash of the monitor alone it has more than the save.
+- The new owner takes a segment of its own before the machine runs. By this the old server's copy is known as old when that server comes back, also if the machine wrote nothing since.
+
+Refused by name (`NotPut` in `engine/put.rs`):
+
+| Name | When |
+|---|---|
+| `Unread` | the save's file is torn or is none |
+| `OwnFile` | the file named is the one that the disk itself has in use |
+| `OtherLayer` | the disk's live layer is not the save's |
+| `Older` | a higher owner number put the disk here before |
+| `OtherState` | the same owner number put it to another state |
+| `Lacks` | the pool ends before the first batch of the save |
+| `Newer` | the pool has a batch behind the end of the save |
+| `OtherBatch` | the pool has a batch of another branch |
+| `OtherEnd` | with all batches added the log does not end where the save does |
+
+The storage server cannot tell whether an owner number is the one that won. It only knows the ones it was given itself. The receiver and the cluster's record keep a wrong one out.
 
 ## Batches in the pool behind the agreed end
 

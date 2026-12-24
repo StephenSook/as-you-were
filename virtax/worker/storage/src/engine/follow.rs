@@ -522,6 +522,7 @@ impl Engine {
                 "volume {volume} is open here already"
             )));
         }
+        self.no_longer_half_put(volume)?;
         self.refuse_while_held(volume, &tail.live)?;
         let follower =
             self.followers().get(volume).cloned().ok_or_else(|| {

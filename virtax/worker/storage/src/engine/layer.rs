@@ -2788,6 +2788,11 @@ impl Replay {
         }
     }
 
+    /// How many batches it has, from the log's first on.
+    pub fn seq(&self) -> u64 {
+        self.seq
+    }
+
     /// Reads on while the log holds batches that read back whole: up to where
     /// its writer stopped, which it finds by a batch missing in a segment and
     /// in the next.
@@ -4217,6 +4222,20 @@ fn log_place(
     layer.store.set_place(ordinal, place.clone());
     layer.changed.notify_all();
     Ok(place)
+}
+
+/// Takes a place for the segment that `layer`'s next write goes to, if it has
+/// none, though nothing of it is written yet.
+pub(super) fn own_segment(shared: &Shared, layer: &Layer) -> Result<(), EngineError> {
+    let ordinal = layer.store.ordinal(layer.pushed_and_end().1);
+    if layer.store.place(ordinal).is_some() {
+        return Ok(());
+    }
+    let segment = shared.segment(AnyLayer::Disk(layer.name.clone()))?;
+    let place = taken(shared, &layer.name, segment, SegmentKind::Log, ordinal)?;
+    layer.store.set_place(ordinal, place);
+    layer.changed.notify_all();
+    Ok(())
 }
 
 /// Gives back the places of the checkpoint slot `layer` writes next, for a

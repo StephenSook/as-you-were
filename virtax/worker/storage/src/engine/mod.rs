@@ -32,8 +32,8 @@ pub use cluster::{
 };
 pub use disk::{Chunks, Disk};
 pub use engine::{
-    DropFor, Engine, Followed, InUse, Marks, Refused, Released, STOP_WAITS_MOST, Strict, Tail,
-    holding,
+    DropFor, Engine, Followed, InUse, Marks, NotPut, Refused, Released, STOP_WAITS_MOST, Strict,
+    Tail, holding,
 };
 pub use import::Imported;
 pub use layer::NewestCheckpoint;
@@ -115,6 +115,12 @@ pub enum EngineError {
     NoSuchPool(PoolName),
     #[error("{0}")]
     Invalid(String),
+    #[error("volume {volume} is not put to the state that a save of its machine has: {why}")]
+    NotPut { volume: VolumeName, why: NotPut },
+    #[error(
+        "volume {volume} is half way to the state that a save of its machine has ({state}): it is opened once that is done"
+    )]
+    HalfPut { volume: VolumeName, state: String },
     #[error("volume {volume} is not {what} while its machine is strict: that has to end first")]
     Strict {
         volume: VolumeName,
