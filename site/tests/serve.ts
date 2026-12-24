@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
-import { test as base, type Page } from '@playwright/test'
+import { test as base, expect, type Page } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
 
 export const dist = join(import.meta.dirname, '..', 'dist')
@@ -46,7 +46,7 @@ export const test = base.extend<{ run: (id: string) => Run }, { address: string 
   run: async ({}, use) => use((id) => JSON.parse(readFileSync(join(dist, 'data', `${id}.json`), 'utf8')) as Run),
 })
 
-export { expect } from '@playwright/test'
+export { expect }
 
 // The count after the one pause of a run, and the count before it.
 export function aroundPause(run: Run): { before: number; after: number } {
@@ -61,9 +61,42 @@ export const still = (page: Page) =>
   page.evaluate(async () => {
     const sheet = document.querySelector<HTMLElement>('[data-tilt]')!
     let [was, since, frames] = ['none yet', 0, 0]
-    while (performance.now() - since < 400 || frames < 10) {
+    while (performance.now() - since < 250 || frames < 10) {
       if (sheet.style.transform !== was) [was, since, frames] = [sheet.style.transform, performance.now(), 0]
       await new Promise(requestAnimationFrame)
       frames++
     }
   })
+
+// The same for a page that was opened with openAt. It does not wait for real time, so it is much faster.
+// The browser tells of a scroll in real time, so it counts only when the page has heard of the last one.
+export async function rest(page: Page): Promise<void> {
+  const place = () => page.locator('[data-tilt]').evaluate((sheet) => {
+    const heard = (window as { heard?: number }).heard === scrollY
+    return heard ? `${(sheet as HTMLElement).style.transform} ${scrollY}` : ''
+  })
+  let was = ''
+  for (let same = 0; same < 2; ) {
+    await page.waitForTimeout(30)
+    await page.clock.runFor(500)
+    const now = await place()
+    same = now !== '' && now === was ? same + 1 : 0
+    was = now
+  }
+}
+
+// Opens a page on a clock that only the test turns, with the entrance behind it.
+export async function openAt(page: Page, path: string): Promise<void> {
+  await page.addInitScript(() => {
+    Object.assign(window, { heard: 0 })
+    addEventListener('scroll', () => Object.assign(window, { heard: scrollY }))
+  })
+  await page.clock.install({ time: 0 })
+  await page.goto(path)
+  await expect(async () => {
+    await page.clock.runFor(500)
+    await expect(page.locator('html[data-loader="done"] .crash')).toBeEnabled({ timeout: 100 })
+  }).toPass({ timeout: 15_000 })
+  // Until now it also went on with the real time.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000)
+}

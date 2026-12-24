@@ -2,7 +2,7 @@
 // Every picture that the scroll can show must be a moment of the run, forwards and backwards.
 import type { Page } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
-import { expect, shown, still, test } from './serve.ts'
+import { expect, openAt, rest, shown, still, test } from './serve.ts'
 
 type Look = { count: string; states: string }
 
@@ -37,8 +37,11 @@ function moments(run: Run): Map<string, number> {
 test('every place of the scroll shows a moment of the run, later down the road and earlier up the road', async ({ page, run }) => {
   test.slow()
   const all = moments(run('sample'))
-  await page.goto('/')
-  await expect(page.locator('.crash')).toBeEnabled()
+  await openAt(page, '/')
+  const to = async (page: Page, y: number): Promise<void> => {
+    await page.evaluate((place) => window.scrollTo(0, place), y)
+    await rest(page)
+  }
   const [first, last] = await page.evaluate(() => [innerHeight * 0.6, document.documentElement.scrollHeight - innerHeight])
   const places = Array.from({ length: 40 }, (_, i) => first! + ((last! - first!) * i) / 39)
   const times: number[] = []

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, still, test } from './serve.ts'
+import { expect, openAt, still, test } from './serve.ts'
 
 const motion = (JSON.parse(readFileSync(join(import.meta.dirname, '..', 'tokens', 'tokens.json'), 'utf8')) as { motion: Record<string, string> }).motion
 const degrees = (name: string) => parseFloat(motion[name]!)
@@ -68,29 +68,31 @@ test('the scene does not go away with the page: count and servers stay in the up
 })
 
 // A little after the run the page lifts once to show that there is a road. That is when a visitor goes for the arrow.
-test('nothing lies over the arrow while the page lifts to show the road', async ({ page }) => {
-  test.slow()
-  for (const [width, height] of [[1280, 720], [768, 1024], [360, 740]] as const) {
+for (const [width, height] of [[1280, 720], [768, 1024], [360, 740]] as const)
+  test(`at ${width} x ${height} nothing lies over the arrow while the page lifts to show the road`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await page.goto('/?run=sample-one')
-    await expect(page.locator('.crash')).toBeEnabled({ timeout: 10_000 })
+    await openAt(page, '/?run=sample-one')
     await page.locator('.crash').click()
-    await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-    const seen = await page.evaluate(async () => {
-      const over = new Set<string>()
-      let lifted = 0
-      for (const zero = performance.now(); performance.now() - zero < 2800; await new Promise(requestAnimationFrame)) {
+    await expect(async () => {
+      await page.clock.runFor(200)
+      await expect(page.locator('.after')).toBeVisible({ timeout: 50 })
+    }).toPass({ timeout: 25_000, intervals: [0] })
+    let lifted = 0
+    const over = new Set<string>()
+    for (let i = 0; i < 50; i++) {
+      await page.clock.runFor(50)
+      const { tipped, top } = await page.evaluate(() => {
         const arrow = document.querySelector('.down')!
         const { x, y, width, height } = arrow.getBoundingClientRect()
         const top = document.elementFromPoint(x + width / 2, y + height / 2)
-        if (document.documentElement.classList.contains('tipped')) lifted++
-        if (!arrow.contains(top)) over.add(top?.closest('[class]')?.className ?? 'nothing')
-      }
-      return { lifted: lifted > 5, over: [...over] }
-    })
-    expect.soft(seen, `at ${width} px`).toEqual({ lifted: true, over: [] })
-  }
-})
+        return { tipped: document.documentElement.classList.contains('tipped'), top: arrow.contains(top) ? '' : (top?.closest('[class]')?.getAttribute('class') ?? 'nothing') }
+      })
+      if (tipped) lifted++
+      if (top) over.add(top)
+    }
+    expect(lifted).toBeGreaterThan(5)
+    expect([...over]).toEqual([])
+  })
 
 test('on a phone the angle is the smaller one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

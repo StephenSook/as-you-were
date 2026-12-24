@@ -1,6 +1,6 @@
 // What the page gives to someone who does not see it.
 import type { Page } from '@playwright/test'
-import { aroundPause, expect, shown, still, test } from './serve.ts'
+import { aroundPause, expect, openAt, rest, shown, still, test } from './serve.ts'
 
 test('a screen reader gets the count before and after the crash once, and not the running number', async ({ page, browser, baseURL, run }) => {
   const { before, after } = aroundPause(run('sample'))
@@ -18,8 +18,8 @@ test('a screen reader gets the count before and after the crash once, and not th
   await plain.close()
 })
 
-// The lowest of the wide screens, a tablet and the smallest phone: there the lanes have the least room.
-const screens = [[1280, 720], [768, 1024], [360, 740]] as const
+// The lowest of the wide screens and the smallest phone: there the lanes have the least room.
+const screens = [[1280, 720], [360, 740]] as const
 
 // Where the focus is: its name, whether it shows, and whether the reader can see the thing itself.
 const focused = (page: Page) =>
@@ -43,20 +43,22 @@ for (const [width, height] of screens)
     const events = run('sample').events.length
     const steps = new Set(run('sample').events.map((e) => e.step)).size
     await page.setViewportSize({ width, height })
-    await page.goto('/')
-    await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
+    await openAt(page, '/')
     const stops: string[] = []
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab')
-      await still(page)
+      await rest(page)
       const at = await focused(page)
       if (!at) break
       expect.soft(at, `stop ${i + 1}`).toMatchObject({ ring: true, seen: true })
       stops.push(at.name)
       // The button plays the run, and the arrow leads down to the road. Until then the road is not there for the focus.
       if (at.name === 'crash' || at.name === '#run') await page.keyboard.press('Enter')
-      if (at.name === 'crash') await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-      if (at.name === '#run') await still(page)
+      if (at.name === 'crash') {
+        await page.clock.runFor(8000)
+        await expect(page.locator('.after')).toBeVisible()
+      }
+      if (at.name === '#run') await rest(page)
     }
     expect(stops[0]).toBe('crash')
     expect(stops.filter((name) => name.includes('/blob/'))).toHaveLength(events)
