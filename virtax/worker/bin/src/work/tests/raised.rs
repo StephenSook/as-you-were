@@ -1729,6 +1729,8 @@ async fn an_older_view_does_not_take_the_file_of_a_machine_away() {
         working.passes(5, &host).await;
         assert!(host.file().exists(), "{what}");
         assert_eq!(host.told().is_empty(), what != "stopped", "{what}");
+        let dropped = host.here.lock().unwrap().dropped.clone();
+        assert_eq!(dropped, [""; 0], "{what}: its disks stay here");
         host.follows(agreed);
         host.is_told(&["did not come back", "a page is missing", "stop it"])
             .await;
