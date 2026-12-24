@@ -155,23 +155,21 @@ FIRST = [
     ("start after the lock", "recover", "Ok(start(self.image))", "drop(inner); Ok(start(self.image))",
      "save:another_claimant_passes_its_fence_only_after_a_start_that_has_begun",
      "the other claimant passed its fence while the machine started"),
-]
-SECOND = [
-    ("read again", "vote", "card.check_page(self.region, lane, 0, &bytes)?;", "", "field hash",
-     "A field never changes once it is whole, and a field that is not whole has a wrong hash. What a single read "
-     "misses was written while it ran, as if the read had come a moment earlier."),
+    # What the rules above already keep from coming about. Each of these is broken alone and asked for directly.
+    ("read again", "vote", "card.check_page(self.region, lane, 0, &bytes)?;", "",
+     "races:a_memory_that_does_not_say_the_same_twice_gives_no_vote", "one look was enough"),
     ("two states of one rank in one memory", "vote", " || (h.rank() == r.high.rank() && h != r.high)", "",
-     "equal number", "The rank begins with the number of the owner. Two states of one number need two claimants that "
-     "both got two of three promises for it."),
+     "races:two_states_of_one_owner_number_give_no_vote", "in one"),
     ("two states of one rank in two memories", "vote",
-     "if r.high.rank() == self.high.rank() && r.high != self.high {", "if false {", "equal number",
-     "The same, seen across two memories."),
-    ("own acceptance compared", "vote", "if fields[1] != 0\n", "if false && fields[1] != 0\n", "used slot",
-     "Only this attempt writes its slot, and it writes into empty fields only."),
+     "if r.high.rank() == self.high.rank() && r.high != self.high {", "if false {",
+     "races:two_states_of_one_owner_number_give_no_vote", "in two"),
+    ("own acceptance compared", "vote", "if fields[1] != 0\n", "if false && fields[1] != 0\n",
+     "races:an_acceptance_of_another_state_in_its_own_place_is_no_vote", "counted as its own"),
     ("state behind the agreed save", "fence", "if saved.is_some_and(|s| (h.save, h.sent) < (s.save, s.sent)) {",
-     "if false {", "accepted state ignored",
-     "The vote takes the newest agreed save when its rank is higher, and no owner agrees a save with a lower number."),
+     "if false {", "lib:fence::tests::a_state_older_than_the_agreed_save_is_not_put_into_the_memories", "save 4"),
 ]
+# None at the moment: each rule has a test that sees it broken alone.
+SECOND = []
 
 
 def tests(copy, program, *names):

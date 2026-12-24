@@ -215,7 +215,7 @@ mod tests {
         card::{Lane, Local, Region, Slot},
         image::{End, Tail},
         receiver::{Row, Segment},
-        save::space,
+        save::{Saver, Written, space},
     };
 
     struct FailingOnce(bool);
@@ -349,6 +349,39 @@ mod tests {
             "a session for the wrong server"
         );
         pool.session(&GRANT).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_state_older_than_the_agreed_save_is_not_put_into_the_memories() {
+        let (dir, pool) = pool("older");
+        let (mut host, mut saves) = (FailingOnce(false), memories());
+        {
+            let mut d = Door::new(&pool, &mut host, cards(&mut saves), 1);
+            prepare(&mut d, &GRANT, head());
+            d.start(&GRANT, head()).unwrap();
+        }
+        Saver::new(&pool, &GRANT)
+            .unwrap()
+            .publish(&pool, cards(&mut saves), 5, &image(), Written::All)
+            .unwrap();
+        // The vote has taken the newest agreed save before it asks for this. Here it is asked for an older one.
+        for (epoch, save, end) in [(3, 4, Err(Refused::NoManifest)), (4, 6, Ok(()))] {
+            let (mut host, mut theirs) = (FailingOnce(false), memories());
+            let mut d = Door::new(&pool, &mut host, cards(&mut theirs), 1);
+            let next = Grant {
+                owner: Owner {
+                    epoch,
+                    lane: Lane { writer: 2, boot: 8 },
+                    ..GRANT.owner
+                },
+                ..GRANT
+            };
+            d.hush(&next).unwrap();
+            d.fence(&next).unwrap();
+            let h = image().head(1, 2, save, 0);
+            assert_eq!(d.restore(&next, Source::Own(h), h), end, "save {save}");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

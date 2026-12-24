@@ -535,6 +535,98 @@ fn a_half_written_field_is_no_vote() {
     );
 }
 
+/// The memories after a claim that brought this state into the vote, in a group of its own with the same writers.
+fn accepted(book: &Book, by: usize, state: Head) -> [Played; 3] {
+    let mut c = cards(book);
+    let mut req = request(by, 1);
+    req.copy = Source::Exact(state);
+    claim(book, req, &mut refs(&mut c), &mut Pool::default()).unwrap();
+    c
+}
+/// Brings the two fields of a writer's place from one memory into another.
+fn bring(from: &mut Played, to: &mut Played, writer: usize) {
+    let at = (1 + 2 * writer * NUMBERS) * 96;
+    let both = from.read(VOTES, LANES[0], at, 2 * 96).unwrap();
+    assert_ne!(both[96..], [0; 96]);
+    to.write(VOTES, LANES[0], at, &both).unwrap();
+}
+const OTHER: Head = Head {
+    digest: [3; 32],
+    ..STOP
+};
+
+// By the rules no two states get one number. If two are there all the same, no program may pick one of them.
+#[test]
+fn two_states_of_one_owner_number_give_no_vote() {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    let mut ours = accepted(&book, 0, STOP);
+    let mut theirs = accepted(&book, 1, OTHER);
+    let asked = |m: &mut [Option<&mut dyn Card>; 3]| {
+        let mut p = Pool::default();
+        (claim(&book, request(3, 2), m, &mut p), p.floor)
+    };
+    let nothing = (Err(Refused::CannotSay), 0);
+    let ([a, ..], [_, b, _]) = (&mut ours, &mut theirs);
+    assert_eq!(asked(&mut [Some(a), Some(b), None]), nothing, "in two");
+    let mut ours = accepted(&book, 0, STOP);
+    for (from, to) in theirs.iter_mut().zip(&mut ours).take(2) {
+        bring(from, to, 1);
+    }
+    let [a, b, _] = &mut ours;
+    assert_eq!(asked(&mut [Some(a), Some(b), None]), nothing, "in one");
+}
+
+#[test]
+fn an_acceptance_of_another_state_in_its_own_place_is_no_vote() {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    let mut others = accepted(&book, 0, OTHER);
+    let mut c = cards(&book);
+    let mut p = Pool::default();
+    let mut req = request(0, 1);
+    req.copy = Source::Exact(STOP);
+    let mut a = Attempt::new(&book, req, [0, 1, 2]).unwrap();
+    advance_to(&mut a, &mut c, &mut p, Action::LookAcc);
+    bring(&mut others[0], &mut c[0], 0);
+    let mut m = refs(&mut c);
+    m[2] = None;
+    let result = (0..24).find_map(|_| a.step(&mut m, &mut p));
+    assert_eq!(result, Some(Err(Refused::CannotSay)), "counted as its own");
+}
+
+/// A memory that shows a promise in every second reading. What it shows is whole each time.
+struct Wavering(Played, usize);
+impl Card for Wavering {
+    fn read(&mut self, r: Region, l: Lane, off: usize, n: usize) -> Result<Vec<u8>, Gone> {
+        let mut b = self.0.read(r, l, off, n)?;
+        if n > 96 {
+            self.1 += 1;
+            if self.1 % 2 == 1 {
+                b[96..2 * 96].fill(0);
+            }
+        }
+        Ok(b)
+    }
+    fn write(&mut self, r: Region, l: Lane, off: usize, b: &[u8]) -> Result<(), Gone> {
+        self.0.write(r, l, off, b)
+    }
+    fn close(&mut self, w: u64, b: u64) -> Result<(), Gone> {
+        self.0.close(w, b)
+    }
+}
+
+#[test]
+fn a_memory_that_does_not_say_the_same_twice_gives_no_vote() {
+    let book = Book::new(1, 1, LANES.to_vec(), NUMBERS, ROOT).unwrap();
+    let mut c = cards(&book);
+    let mut early = Attempt::new(&book, request(0, 1), [0, 1, 2]).unwrap();
+    advance_to(&mut early, &mut c, &mut Pool::default(), Action::Hush);
+    let [c0, mut c1, _] = c;
+    let mut c0 = Wavering(c0, 0);
+    let mut m: [Option<&mut dyn Card>; 3] = [Some(&mut c0), Some(&mut c1), None];
+    let result = claim(&book, request(1, 2), &mut m, &mut Pool::default());
+    assert_eq!(result, Err(Refused::CannotSay), "one look was enough");
+}
+
 #[test]
 fn a_memory_that_forgot_what_it_was_told_gives_no_vote() {
     for until in [Action::LookPrep, Action::WriteAcc, Action::LookAcc] {
