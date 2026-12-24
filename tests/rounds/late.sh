@@ -68,7 +68,7 @@ port() { on "vx port allocate ports tcp --to $1:eth0:8082 --json | jq -r .port";
 prober='' machines=()
 tidy() {
   local machine
-  [ -z "$prober" ] || kill "$prober" 2> /dev/null || true # it may have ended
+  [ -z "$prober" ] || kill "$prober" 2> /dev/null || true # ignored: it may have ended by itself
   for machine in "${machines[@]}"; do
     # The disk too, or the pool is full after some rounds.
     on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
@@ -128,7 +128,7 @@ prober=$!
 sleep 3
 before=$(on 'cat /proc/sys/kernel/random/boot_id')
 python3 -c 'import time; print("crash", time.monotonic())' > "$out/crash.txt"
-timeout 5 bash "$server" ssh "$n" "$die" < /dev/null > "$out/die.txt" 2>&1 || true # it dies of it
+timeout 5 bash "$server" ssh "$n" "$die" < /dev/null > "$out/die.txt" 2>&1 || true # ignored: the server dies of it, and the round sees whether it did
 ended=0
 wait "$prober" || ended=$?
 prober=''
@@ -138,9 +138,9 @@ for _ in $(seq 60); do
   sleep 1
 done
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt"; done
-inside > "$out/after.txt" || true # what is missing in it is seen below
+inside > "$out/after.txt" || true # ignored: a machine that is missing in it is seen below
 cat "$out/after.txt"
-grep '^LEFT OUT: machine .* has no network' "$out/net.txt" || true # none may have to wait
+grep '^LEFT OUT: machine .* has no network' "$out/net.txt" || true # ignored: it finds nothing when no machine waits, and they are counted below
 if [ "$what" = gone ]; then
   cmp <(head -1 "$out/before.txt") <(head -1 "$out/after.txt") || { echo 'FAIL the first machine is not what it was' | tee "$out/verdict.txt"; exit 1; }
   grep -qE "\"ended\":\{\"$lost\":[1-9]" "$out/net.txt" || { echo "FAIL no connection of $lost was ended" | tee "$out/verdict.txt"; exit 1; }
@@ -150,5 +150,5 @@ fi
 cmp "$out/before.txt" "$out/after.txt" || { echo 'FAIL the machines are not what they were' | tee "$out/verdict.txt"; exit 1; }
 [ "$ended" = 0 ] || { echo "INCOMPLETE the callers of a port heard nothing until the end"; exit 2; }
 python3 -I "$here/late.py" judge "$of" "$out/heard.txt" "$out/crash.txt" "$listed" "$late" | tee "$out/verdict.txt"
-waited=$(grep -c '^LEFT OUT: machine .* has no network' "$out/net.txt" || true) # 0 is an answer
+waited=$(grep -c '^LEFT OUT: machine .* has no network' "$out/net.txt" || true) # ignored: it counts 0 as well, and says that with an error
 [ "$waited" = "$waiting" ] || { echo "FAIL $waited machines were left without a network, not $waiting" | tee -a "$out/verdict.txt"; exit 1; }
