@@ -1020,6 +1020,10 @@ impl Lost {
         assert!(self.engine.agree(&name()).is_err());
     }
 
+    pub(crate) fn lose_table(&self) {
+        fs::remove_file(self.server.answer().with_file_name("inflight")).unwrap();
+    }
+
     pub(crate) fn folder(&self) -> &Path {
         self.server.dir.path()
     }
