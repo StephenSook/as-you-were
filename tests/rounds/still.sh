@@ -307,8 +307,9 @@ round() { # round <kind> <number>
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches | CONTROL-clock) again '' ;;
-    # The tool has loaded its own second Linux since the restart, and raise arm takes nobody else's away.
-    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off; kexec -p -u' ;;
+    # The tool has loaded its own second Linux since the restart, and raise arm takes nobody else's away. The next crash
+    # comes a moment later.
+    CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off; kexec -p -u; sync' ;;
     twice) round again "$number" ;;
   esac
 }
