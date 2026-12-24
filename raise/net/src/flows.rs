@@ -355,6 +355,7 @@ impl Fits {
 mod tests {
     use super::*;
     use crate::known::Tap;
+    use std::collections::BTreeSet;
 
     const MACHINE: [u8; 4] = [10, 64, 0, 2];
     const INGRESS: [u8; 4] = [10, 255, 255, 250];
@@ -512,15 +513,20 @@ mod tests {
         let End { known, waits, .. } = last::at_the_end(&list, &Ok(&dead));
         assert_eq!((known.taps.len(), waits.machines.len(), waits.public.len()), (1, 1, 1));
         let fits = Fits::new(&known, &waits, 0).expect("everything is known");
-        let sorted = |node: &Option<Node>| {
-            let (node, mut flows) = (node.as_ref().expect("it has one"), Flows::default());
-            let (map, mut count) = (&node.flows[0], Counted::default());
-            let held = hash::read(&dead, &list.kernel, map).expect("it can be read");
-            fits.sort(node, &map.name, held.entries, &mut flows, &mut count, &mut LeftOut::default());
-            (flows.connections.public.len() + flows.entered.len(), count.unfit)
+        let sorted = |back: &[&str]| {
+            [&known.worker, &known.ingress].map(|node| {
+                let (node, mut flows) = (node.as_ref().expect("it has one"), Flows::default());
+                let (map, mut count) = (&node.flows[0], Counted::default());
+                let held = hash::read(&dead, &list.kernel, map).expect("it can be read");
+                let mut left_out = LeftOut::new(&list.taps, &waits.unnamed, crate::left::back(back));
+                fits.sort(node, &map.name, held.entries, &mut flows, &mut count, &mut left_out);
+                (flows.connections.public.len() + flows.entered.len(), count.away, count.unfit)
+            })
         };
         // That of the second one waits with its machine: nobody else puts it back later.
-        assert_eq!([sorted(&known.worker), sorted(&known.ingress)], [(2, 0), (2, 0)]);
+        assert_eq!(sorted(&[]), [(2, 0, 0); 2]);
+        // Whoever says which machines go on cannot have named one that is not in the list.
+        assert_eq!(sorted(&["one"]), [(1, 1, 0); 2]);
     }
 
     #[test]
@@ -611,7 +617,7 @@ mod tests {
         ];
         let sorted = |back: &[&str]| {
             let (mut flows, mut count, mut left_out) =
-                (Flows::default(), Counted::default(), LeftOut::new(&taps, crate::left::back(back)));
+                (Flows::default(), Counted::default(), LeftOut::new(&taps, &BTreeSet::new(), crate::left::back(back)));
             fits.sort(&node(), names::FLOWS, entries.to_vec(), &mut flows, &mut count, &mut left_out);
             (flows.connections.public.len(), [count.kept, count.away, count.unfit], left_out.lines(&taps, []))
         };

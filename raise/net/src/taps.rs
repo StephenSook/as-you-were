@@ -134,7 +134,7 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
             .map_or_else(|why| last::at_the_end::<Vmcore>(list, &Err(why)), |()| found))
     })?;
     let (known, waits) = (&known, &waits);
-    let mut left_out = LeftOut::new(&list.taps, back);
+    let mut left_out = LeftOut::new(&list.taps, &waits.unnamed, back);
     *changes = true;
     watch.step("modules", ground::prepare)?;
     watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?))?;

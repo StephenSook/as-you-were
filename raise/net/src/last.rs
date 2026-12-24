@@ -6,7 +6,7 @@
 //! same. Any other one waits: virtax writes it itself as soon as it runs. The connections are another matter: they are in
 //! the memory alone, and `flows` and `nat` look at each of them.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::net::Ipv4Addr;
 
 use raise_dead::{Dead, Memory};
@@ -20,6 +20,8 @@ use crate::tables::Table;
 
 const DIFFERENT: &str = "the list and the crashed Linux do not say the same";
 const UNREAD: &str = "what the crashed Linux had cannot be read";
+const OPEN: &str =
+    "machines may open connections to a server that was added just before the crash until virtax writes its table";
 
 /// What became of the keys of virtax' tables.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
@@ -58,6 +60,8 @@ pub struct Waits {
     /// Whether there can be ports that are not even in the list.
     pub more_ports: bool,
     pub machines: BTreeMap<Ipv4Addr, &'static str>,
+    /// Those of them that are on this server and not in the list, so that nobody can say the name of their tap.
+    pub unnamed: BTreeSet<Ipv4Addr>,
     /// All of it for a person to read.
     pub lines: Vec<String>,
 }
@@ -102,8 +106,15 @@ pub fn at_the_end<M: Memory>(list: &Known, dead: &Result<&Dead<M>, String>) -> E
                     waits.more_ports |= unread;
                 }
                 names::NETS if whose == machines_of => {
-                    waits.machines.extend(waiting.iter().filter_map(|wait| Some((address(&wait.key).ok()?, wait.why))));
+                    for (at, wait) in waiting.iter().filter_map(|wait| Some((address(&wait.key).ok()?, wait))) {
+                        waits.machines.insert(at, wait.why);
+                        if wait.values.iter().any(|net| is_here(net)) {
+                            waits.unnamed.insert(at);
+                        }
+                    }
                 }
+                // Of the entries that can be read none is missing: they come from both.
+                names::NODES if unread && whose == "worker: " => waits.lines.push(format!("{OPEN}: {UNREAD}")),
                 name => waits.lines.extend(line(&format!("{whose}{name}"), &waiting)),
             }
         }
@@ -146,8 +157,10 @@ pub fn at_the_end<M: Memory>(list: &Known, dead: &Result<&Dead<M>, String>) -> E
     for (at, taps) in &every {
         if !sure.iter().any(|tap| tap.address == *at) {
             waits.machines.entry(*at).or_insert(taps[0].1);
+            waits.unnamed.insert(*at);
         }
     }
+    waits.unnamed.retain(|at| !list.taps.iter().any(|tap| tap.address == *at));
     known.taps = sure;
     if let Some(worker) = &mut known.worker {
         // Whatever goes here was counted as the same in both.
@@ -381,6 +394,8 @@ mod tests {
             let End { known, waits, .. } = ended(tables, |_| {});
             let here = entries(&known, names::NETS).iter().filter(|(_, net)| is_here(net)).count();
             assert_eq!(here, known.taps.len(), "a net here has a tap");
+            // Only the machine that is new has no name.
+            assert!(waits.unnamed.iter().eq(waits.machines.keys().filter(|at| at.octets() == THREE)));
             (taps(&known).join(" "), waits.machines.into_keys().map(|at| at.octets()[3]).collect::<Vec<_>>())
         };
         let (both, two) = (|| "virtax-one virtax-two".to_owned(), || "virtax-two".to_owned());
@@ -388,6 +403,8 @@ mod tests {
         assert_eq!(changed(&|_| {}), (both(), vec![]));
         assert_eq!(changed(&|tables| tap(tables, ONE)), (two(), vec![2]), "a second tap");
         assert_eq!(changed(&|tables| tap(tables, THREE)), (both(), vec![4]), "a machine that is new");
+        let net_alone = |tables: &mut [Table; 3]| tables[0].entries.push((THREE.to_vec(), net(place::HERE, 9, 5)));
+        assert_eq!(changed(&net_alone), (both(), vec![4]), "one whose tap cannot be found");
         let to = |net: Vec<u8>| move |tables: &mut [Table; 3]| tables[0].entries[0].1.clone_from(&net);
         assert_eq!(changed(&to(net(place::THERE, 7, 5))), (two(), vec![2]), "a net on another worker");
         assert_eq!(changed(&to(net(place::HERE, 8, 5))), (two(), vec![2]), "a net at the tap of another one");
@@ -398,6 +415,29 @@ mod tests {
             tables[2].entries.remove(0);
         };
         assert_eq!(changed(&gone), (two(), vec![]), "a machine that was stopped");
+    }
+
+    #[test]
+    fn it_is_said_when_a_server_can_be_missing_that_machines_must_not_reach() {
+        let nodes = table(67, names::NODES, &[(&ONE, &[1])]);
+        let [nets, public, tapped] = tables();
+        let all = [nets, public, tapped, nodes.clone()];
+        let (pages, shape) = made_up::kernel(&all.map(|table| (table.map, table.entries)));
+        let mut list = list(shape);
+        list.worker.as_mut().expect("it has one").tables.push(nodes);
+        let lines = || {
+            let dead = Dead::new(&pages, TOLD, BUILD, BEGINS).expect("it is the kernel that was asked");
+            let End { known, waits, .. } = at_the_end(&list, &Ok(&dead));
+            assert_eq!(entries(&known, names::NODES).len(), 1);
+            waits.lines
+        };
+        assert_eq!(lines(), [""; 0]);
+        made_up::damage(&pages, 3, &ONE);
+        assert_eq!(
+            lines(),
+            ["machines may open connections to a server that was added just before the crash until virtax writes its \
+              table: what the crashed Linux had cannot be read"]
+        );
     }
 
     #[test]
