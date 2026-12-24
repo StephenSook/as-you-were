@@ -53,6 +53,12 @@ jobs:
           # A folder that is not there yet, so that what lies in it afterwards is of this run. And not in the checkout: a round
           # says which state of it ran, and whether anything in it was changed.
           echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+          # Which rounds have to be there in the end: ./try alone does not say whether it left one out for a good reason.
+          halves=try
+          if [ ! -f tests/qemu/release.txt ]; then why='it is not published yet'
+          elif why=$(bash raise/install/processor.sh check); then halves='try ours'; fi
+          echo "HALVES=$halves" >> "$GITHUB_ENV"
+          [ "$halves" != try ] || echo "Without the half with our build: ${why#NOT PROTECTED: }" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: ./try --yes
         run: |
           code=0
@@ -62,8 +68,10 @@ jobs:
           ./try --yes 2>&1 | python3 tests/qemu/record.py "$(dirname "$AYW_STATE")/try.cast" || code=$?
           echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
           case $code in
-            0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.' ;;
-            1) said='error title=1, the control failed::The machine on plain virtax did not lose what it has to lose.' ;;
+            0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.'
+               [ "$HALVES" = try ] ||
+                 said='notice title=0, both halves ran::With plain virtax the machine lost everything. With our build it went on, on the same connection.' ;;
+            1) said='error title=1, a half failed::With plain virtax the machine has to lose everything, and with our build nothing. One of the two was not so.' ;;
             2) said='error title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
             3) said='error title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
             *) said="error title=$code::./try ended in a way that it does not know itself." ;;
@@ -71,22 +79,26 @@ jobs:
           echo "::$said"
           echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
-      # The files have to say it too: one round, new, with a crash, of this very checkout.
+      # The files have to say it too: one round for each half, new, with a crash, of this very checkout.
       - name: ./try check
         run: |
           shopt -s nullglob
-          rounds=("$AYW_STATE"/try-*Z)
-          if [ "${#rounds[@]}" != 1 ]; then echo "::error::${#rounds[@]} rounds are there, and not one: ${rounds[*]}"; exit 1; fi
-          ./try check "${rounds[0]}"
-          jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" '.planted == 1 and .tree == $tree' "${rounds[0]}/meta.json" ||
-            { echo '::error::This round is not one with a crash, or not one of this checkout'; exit 1; }
-      # What it left: the raw files of the round and the log. It is the only thing that says why a round broke off.
+          for half in $HALVES; do
+            rounds=("$AYW_STATE/$half"-*Z)
+            if [ "${#rounds[@]}" != 1 ]; then echo "::error::${#rounds[@]} rounds of $half are there, and not one: ${rounds[*]}"; exit 1; fi
+            ./try check "${rounds[0]}"
+            jq -e --arg tree "$(git rev-parse 'HEAD^{tree}')" --arg half "$half" \
+              '.planted == 1 and .tree == $tree and (.ours != null) == ($half == "ours")' "${rounds[0]}/meta.json" ||
+              { echo "::error::This round is not one with a crash, or not one of this checkout, or not one of $half"; exit 1; }
+          done
+      # What it left: the raw files of the rounds and the logs. It is the only thing that says why a round broke off.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: try
           path: |
             ${{ env.AYW_STATE }}/try-*
+            ${{ env.AYW_STATE }}/ours-*
             ${{ runner.temp }}/new/try.cast
           if-no-files-found: warn
           retention-days: 14
