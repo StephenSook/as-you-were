@@ -270,9 +270,11 @@ async fn a_worker_without_the_folders_asks_and_shows_nothing() {
 #[tokio::test]
 async fn a_host_that_keeps_no_machine_starts_no_strict_one() {
     let host = stopped("keeps-none", true).await;
-    let worker = host
-        .worker(&host.local, &Sockets::default())
-        .with_raised(Some(host.records(BEFORE, false)));
+    let worker = host.worker(
+        &host.local,
+        &Sockets::default(),
+        Some(host.records(BEFORE, false)),
+    );
     let mut hand = super::giving_up::hand(&worker.shared);
     let wanted = host.local.state().machines[&host.machine].clone();
     let socket = Path::new("/nothing-listens-here");

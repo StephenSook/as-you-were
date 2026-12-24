@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
-use super::{Cluster, Held, Processes, Shared, Worker, durable, lock, runs};
+use super::{Cluster, Held, HeldMachine, Processes, Shared, Worker, durable, lock, runs};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
 use crate::state::Phase;
@@ -199,6 +199,14 @@ fn by_firmware(loader: &str) -> bool {
         .is_ok_and(|loader| loader != 0 && loader >> 4 != BY_KEXEC)
 }
 
+/// Each region of `machine` with its own layer, as the record has them.
+fn own_layers(machine: &HeldMachine) -> Vec<(RegionName, MemoryLayerName)> {
+    let regions = machine.regions.iter();
+    regions
+        .map(|region| (region.name.clone(), region.own.clone()))
+        .collect()
+}
+
 /// What a worker knows of the machines that have a file.
 #[derive(Default)]
 pub(super) struct Raised {
@@ -232,22 +240,29 @@ impl Raised {
     }
 
     pub(super) fn of(held: &Held) -> Self {
+        let had = |machine: &HeldMachine| match machine.had.is_empty() {
+            true => own_layers(machine),
+            false => machine.had.clone(),
+        };
         Self {
             had: held
                 .0
                 .iter()
-                .map(|(id, machine)| {
-                    let regions = &machine.regions;
-                    (
-                        id.clone(),
-                        regions
-                            .iter()
-                            .map(|region| (region.name.clone(), region.own.clone()))
-                            .collect(),
-                    )
-                })
+                .map(|(id, machine)| (id.clone(), had(machine)))
                 .collect(),
             ..Self::default()
+        }
+    }
+
+    /// Has `held` say too what each machine had, where it says otherwise since
+    /// the host module was asked.
+    pub(super) fn keep_had(&self, held: &mut Held) {
+        for (id, had) in &self.had {
+            if let Some(machine) = held.0.get_mut(id)
+                && own_layers(machine) != *had
+            {
+                machine.had.clone_from(had);
+            }
         }
     }
 }
@@ -327,6 +342,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         };
         self.look_back(&records);
         let all = records.all();
+        if let Ok(all) = &all {
+            self.forget_had(all);
+        }
         let awaited = std::mem::take(&mut self.raised.awaited);
         let mut look_at: BTreeSet<PathBuf> = awaited.into_keys().collect();
         look_at.extend(self.brought_back_since(all.as_ref()));
@@ -502,6 +520,18 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.raised.untold = untold;
         self.raised.elsewhere = elsewhere;
         back
+    }
+
+    /// What a machine without a file had before is asked no more: it is this
+    /// worker's as it is.
+    fn forget_had(&self, all: &BTreeMap<MachineId, Entry>) {
+        let mut forgot = false;
+        for (id, machine) in &mut lock(&self.shared.held).0 {
+            forgot |= !all.contains_key(id) && !std::mem::take(&mut machine.had).is_empty();
+        }
+        if forgot {
+            self.shared.keep_held(durable::Keeping::Synced);
+        }
     }
 
     /// The vmms the files name that listen by now and that this worker does not

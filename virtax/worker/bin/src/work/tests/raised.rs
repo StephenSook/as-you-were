@@ -162,10 +162,9 @@ impl Host {
         let sockets = Sockets::default();
         let runs = crate::work::runs::Runs::default();
         let worker = self
-            .worker(cluster, &sockets)
+            .worker(cluster, &sockets, records.clone())
             .with_runs(runs.clone())
-            .with_keeps(records.as_ref().map(|_| self.keeps()))
-            .with_raised(records);
+            .with_keeps(records.map(|_| self.keeps()));
         let (passes, shared) = (worker.passes(), worker.shared());
         let stop = CancellationToken::new();
         let working = tokio::spawn(worker.work(stop.clone()));
@@ -183,26 +182,30 @@ impl Host {
         &self,
         cluster: &Arc<Local>,
         sockets: &Sockets,
+        records: Option<Records>,
     ) -> crate::work::Worker<Local, FakeProcesses> {
         let path = self.directory.path();
-        Worker::new(Parts {
-            cluster: cluster.clone(),
-            link: Link::open(path.join("link.sock"), cluster.clone()),
-            memory: Arc::new(self.memory.clone()),
-            processes: self.processes.clone(),
-            paths: Paths {
-                vmm: "virtax-vmm".into(),
-                vmms: path.join("vmm"),
-                blocks: path.join("blocks.sock"),
-                held: path.join("held.json"),
-                taps: "vx".into(),
+        Worker::taking_back(
+            records,
+            Parts {
+                cluster: cluster.clone(),
+                link: Link::open(path.join("link.sock"), cluster.clone()),
+                memory: Arc::new(self.memory.clone()),
+                processes: self.processes.clone(),
+                paths: Paths {
+                    vmm: "virtax-vmm".into(),
+                    vmms: path.join("vmm"),
+                    blocks: path.join("blocks.sock"),
+                    held: path.join("held.json"),
+                    taps: "vx".into(),
+                },
+                spare: 0,
+                sockets: sockets.clone(),
+                maker: None,
+                network: None,
+                nets: nets(),
             },
-            spare: 0,
-            sockets: sockets.clone(),
-            maker: None,
-            network: None,
-            nets: nets(),
-        })
+        )
         .unwrap()
     }
 
@@ -622,9 +625,11 @@ async fn a_record_of_the_linux_before_that_does_not_read_lets_no_strict_machine_
 async fn the_last_step_of_a_start_reads_the_file_again() {
     let host = Host::new("last-step").await;
     host.lose_the_vmms();
-    let worker = host
-        .worker(&host.local, &Sockets::default())
-        .with_raised(Some(host.records(NOW, false)));
+    let worker = host.worker(
+        &host.local,
+        &Sockets::default(),
+        Some(host.records(NOW, false)),
+    );
     let state = host.local.state();
     let wanted = state.machines[&host.machine].clone();
     let start = async || {
@@ -1023,7 +1028,8 @@ fn region_of(host: &Host) -> (RegionName, MemoryLayerName) {
 /// A machine whose memory the host module does not have as the worker's
 /// record names it is not taken back, with the module's reason where it has
 /// one; so is one whose region's name has another machine's memory now, by
-/// what the module lists or by the record.
+/// what the module lists or by the record. It stays so however often the
+/// worker starts again, also when one of them ended before it had looked.
 #[tokio::test]
 async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
     let host = Host::new("other-memory").await;
@@ -1063,12 +1069,17 @@ async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
     for (change, word) in changes {
         put_back();
         change(&mut host.memory.0.lock().unwrap());
-        let working = host.work(NOW);
-        host.is_told(&["does not take it back", word]).await;
-        working.passes(5, &host).await;
-        assert!(host.file().exists(), "{word}");
-        assert_eq!((host.starts(), host.processes.count()), (1, 1), "{word}");
-        working.end().await;
+        for life in 0..3 {
+            let records = Some(host.records(NOW, false));
+            drop(host.worker(&host.local, &Sockets::default(), records));
+            crate::waiting::forget(&host.machine);
+            let working = host.work(NOW);
+            host.is_told(&["does not take it back", word]).await;
+            working.passes(5, &host).await;
+            assert!(host.file().exists(), "{word}, life {life}");
+            assert_eq!((host.starts(), host.processes.count()), (1, 1), "{word}");
+            working.end().await;
+        }
     }
 
     // Another machine of the record has a region of this name. It has a file
@@ -1104,21 +1115,32 @@ async fn a_machine_whose_memory_is_not_the_one_it_had_is_not_taken_back() {
 /// which is there still. That is the machine's own memory.
 #[tokio::test]
 async fn a_machine_whose_freeze_the_end_cut_off_is_taken_back() {
-    let host = Host::new("cut-freeze").await;
-    host.write(&host.record());
-    let (name, own) = region_of(&host);
-    {
-        let mut module = host.memory.0.lock().unwrap();
-        module.layers.insert(own.clone());
-        module
-            .regions
-            .insert(name, (vec![own], "after-the-freeze".into()));
+    for knows in [true, false] {
+        let host = Host::new(&format!("cut-freeze-{knows}")).await;
+        host.write(&host.record());
+        let (name, own) = region_of(&host);
+        {
+            let mut module = host.memory.0.lock().unwrap();
+            module.layers.insert(own.clone());
+            module
+                .regions
+                .insert(name, (vec![own], "after-the-freeze".into()));
+        }
+        let held = || std::fs::read_to_string(host.directory.path().join("held.json")).unwrap();
+        let records = knows.then(|| host.records(NOW, false));
+        drop(host.worker(&host.local, &Sockets::default(), records.clone()));
+        assert_eq!(held().contains("\"had\""), knows, "what it had is kept");
+        let working = host.work_with(records, &host.local);
+        if knows {
+            soon("the file is gone", || !host.file().exists()).await;
+        }
+        working.passes(3, &host).await;
+        assert!(!held().contains("\"had\""), "until it is taken back");
+        assert!(held().contains("after-the-freeze"));
+        assert_eq!(host.told(), "");
+        working.end().await;
+        host.end();
     }
-    let working = host.work(NOW);
-    soon("the file is gone", || !host.file().exists()).await;
-    assert_eq!(host.told(), "");
-    working.end().await;
-    host.end();
 }
 
 /// The worker starts while the machine is being brought back, though it is
