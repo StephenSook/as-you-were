@@ -386,6 +386,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
     }
 
+    /// Whether `id`, which did not come back as its file says, is started from
+    /// its disks only once a person stopped it: it was kept strictly when it
+    /// ended or is since, or it is over for good.
+    pub(super) fn waits_for_a_person(&self, id: &MachineId, file: &Entry) -> bool {
+        let past = self.before.past.as_ref();
+        let ended = past.and_then(|past| past.ended.get(id));
+        self.shared.over_for_good(id).is_some()
+            || self.shared.parts.cluster.kept_strictly(id)
+            || ended.is_some_and(|ended| ended.strict)
+            || matches!(file, Entry::Read(record) if record.mode == "strict")
+    }
+
+    /// Writes down that `id` ended with a Linux before this one, for `why`.
+    pub(super) fn did_not_come_back(&mut self, id: &MachineId, why: &str) -> Result<(), String> {
+        if let Some(past) = &mut self.before.past {
+            past.ended.entry(id.clone()).or_default().why = format!("{NOT_BACK}: {why}");
+        }
+        self.keep_past()
+    }
+
     /// Looks at each machine that ended with a Linux before this one and has
     /// no file, and at each that was started again since. Answers those that
     /// stand still, each with what it is told. The ones with a file, and those

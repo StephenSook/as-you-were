@@ -49,16 +49,17 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | no monitor yet, and `why` is still empty in the Linux of now | says that the machine is being brought back and does nothing for it, no stop either. To whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor any more, and `why` is still empty | the same as in the next row. That the monitor was there the worker writes down beside the file, in `<the machine's id>.came` with the boot id of now, also for the worker after it |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
+| no monitor, and the server's firmware started the Linux of now after the one that `boot` names | the comeback ended with that Linux and nothing is left of the machine. One with mode `keep` and without the label is started from its disks, as without a file, and its `waiting` text says so with the reason; so is one with `until` `reset`, since no processor of before runs any more. One with mode `strict` or the label waits until a person stops it. |
 
 "The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
-In every row but the first two the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
+In every row but the first two and the last the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
 
 A person who stops the machine gives up what it had in its memory. When the cluster has the stop, the worker takes the file away, and a later start is an ordinary one from the disks. With `until` at `reset` the stop waits until the server was restarted through its firmware. A file that does not read counts as `reset`.
 
 ## When there is no file
 
-A server that lost its power, that restarted through its firmware or whose second Linux gave up comes back with nothing in memory, so also without these files. And a machine that ran without protection has none. The worker sees such machines by itself: `/var/lib/virtax/worker/ended.json` holds the boot id of the Linux it ran in last. When that is another one now, each machine in its record `held.json` that does not run ended with that Linux (`virtax/worker/bin/src/work/again.rs`).
+A server that lost its power, that restarted through its firmware or whose second Linux gave up comes back with none of its machines. Where the server's memory was emptied by that, the files are gone with it. On a server whose memory outlives such a restart they are still there, and count as the last row of the table above says. And a machine that ran without protection has none. The worker sees such machines by itself: `/var/lib/virtax/worker/ended.json` holds the boot id of the Linux it ran in last. When that is another one now, each machine in its record `held.json` that does not run ended with that Linux (`virtax/worker/bin/src/work/again.rs`).
 
 | the machine | what the worker does |
 |---|---|
