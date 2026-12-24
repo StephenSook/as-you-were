@@ -55,20 +55,22 @@ class Doctor(unittest.TestCase):
 
     def test_asks_before_it_repairs(self):
         environment = self.path_without("jq")
-        pid, terminal = pty.fork()
-        if pid == 0:
-            os.execve(TRY, [TRY], environment)
-        said = b""
-        while b"[Y/n]" not in said:
-            said += os.read(terminal, 4096)
-        os.write(terminal, b"n\n")
-        try:
-            while more := os.read(terminal, 4096):
-                said += more
-        except OSError:
-            pass  # Linux says so when the other side of a terminal is gone
-        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 2)
-        self.assertNotIn(b"running that line", said)
+        for typed in (b"n\n", b"\x04"):  # the second is Ctrl+D
+            pid, terminal = pty.fork()
+            if pid == 0:
+                os.execve(TRY, [TRY], environment)
+            said = b""
+            while b"[Y/n]" not in said:
+                said += os.read(terminal, 4096)
+            os.write(terminal, typed)
+            try:
+                while more := os.read(terminal, 4096):
+                    said += more
+            except OSError:
+                pass  # Linux says so when the other side of a terminal is gone
+            self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 2)
+            self.assertNotIn(b"running that line", said)
+            self.assertNotIn(b"Error", said)
 
     def test_a_device_that_opens_but_is_no_kvm(self):
         report = doctor.Report()
@@ -751,12 +753,12 @@ print("ended with", code, stopped)
 
     def test_a_recording_has_all_that_was_said(self):
         cast = self.folder / "try.cast"
-        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 0.3; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
+        run = subprocess.run(["bash", "-c", "set -o pipefail; (echo one; sleep 1; echo two; exit 3) | python3 \"$0\" \"$1\"", str(HERE / "record.py"), str(cast)],
                              capture_output=True, text=True)
         self.assertEqual((run.returncode, run.stdout), (3, "one\ntwo\n"), run.stderr)
         head, first, second = map(json.loads, cast.read_text().splitlines())
         self.assertEqual((head["version"], first[1:], second[1:]), (2, ["o", "one\r\n"], ["o", "two\r\n"]))
-        self.assertGreater(second[0] - first[0], 0.2)
+        self.assertGreater(second[0] - first[0], 0.5)
 
 
 class Cards(unittest.TestCase):
@@ -922,6 +924,26 @@ class Forget(unittest.TestCase):
         run = self.forget()
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertEqual(list(self.state.glob("aywt*-1")), [])
+
+    def test_what_was_installed_is_named_with_the_way_back(self):
+        """Only what ./try can have done itself, whatever the note says, and only what is still there."""
+        self.assertNotIn("To take that back", self.forget().stdout)
+        add = "import importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); r = t.doctor.Report(); r.packages = sys.argv[2:]; t.repaired(r)"
+        for packages in (["jq"], ["git"]):  # two starts, and the second one knows of the first
+            subprocess.run([sys.executable, "-I", "-B", "-c", add, HERE, *packages], env={**os.environ, "AYW_STATE": str(self.state)}, check=True)
+        # A third one cannot write it down: not a byte may be written to a file. What the others wrote is still there.
+        full = f"import resource; resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0)); {add}"
+        run = subprocess.run([sys.executable, "-I", "-B", "-c", full, HERE, "curl"], env={**os.environ, "AYW_STATE": str(self.state)},
+                             capture_output=True, text=True)
+        self.assertIn("File too large", run.stderr)
+        run = self.forget()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("apt-get remove --auto-remove git jq\n", run.stdout)
+        self.assertNotIn("gpasswd", run.stdout)
+        (self.state / "repaired.json").write_text(json.dumps([["jq", "linux-base", "x; true"], "somebody-else"]))
+        run = self.forget()
+        self.assertIn("apt-get remove --auto-remove jq\n", run.stdout)
+        self.assertNotIn("somebody-else", run.stdout)
 
     def test_one_made_by_hand_stays_also_when_it_is_named(self):
         (self.folders[0] / "made-by-try").unlink()
