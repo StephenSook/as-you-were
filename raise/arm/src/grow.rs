@@ -253,6 +253,16 @@ fn write_down(file: &Path, reasons: &[String]) -> Result<(), String> {
     load::write(file, lines.as_bytes()).map_err(|error| format!("{}: {error}", file.display()))
 }
 
+/// It ended early, and nothing goes on with it. So the reasons are what is said from now on, and no longer that it runs.
+fn broke_off(file: &Path, busy: &Path, mut reasons: Vec<String>) -> Vec<String> {
+    let over = write_down(file, &reasons).and_then(|()| match fs::remove_file(busy) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("{}: {error}", busy.display())),
+        _ => Ok(()),
+    });
+    reasons.extend(over.err());
+    reasons
+}
+
 /// What was wrong with the place, the memory or the list of it does not count for what `raise arm` loaded after that.
 pub fn replaced(file: &Path) -> Result<(), String> {
     match fs::remove_file(file) {
@@ -266,7 +276,7 @@ pub fn recorded() -> Option<Grown> {
     fs::read(RECORD).ok().and_then(|text| serde_json::from_slice(&text).ok())
 }
 
-/// Why this Linux is not protected yet, while this work runs or when it broke off.
+/// Why this Linux is not protected yet, while this work runs or when its program was killed.
 pub fn busy() -> Option<String> {
     Path::new(BUSY).exists().then(|| "this Linux has not got all of the dead one's memory yet".into())
 }
@@ -313,10 +323,7 @@ pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<St
         let done = grow(5 * (size(kernel)? + size(image)?), load, || {
             load::record().map_or_else(|reason| vec![reason], |record| load::check(&record))
         });
-        done.map_err(|mut reasons| {
-            reasons.extend(write_down(Path::new(WRONG), &reasons).err());
-            reasons
-        })?
+        done.map_err(|reasons| broke_off(Path::new(WRONG), Path::new(BUSY), reasons))?
     };
     let [from, to, dead] = [grown.from_kb, grown.memory_kb, grown.dead_kb].map(|kb| kb >> 10);
     println!(
@@ -535,10 +542,22 @@ mod tests {
             assert_eq!(replaced(&file), Ok(()));
             assert!(missing(&file, None)[0].starts_with("this Linux is the second one"));
         }
+        // It broke off in the middle: that is over, and the reason is what counts.
+        let busy = folder.join("growing");
+        fs::write(&busy, "").expect("written");
+        assert_eq!(broke_off(&file, &busy, vec!["no list".into()]), ["no list"]);
+        assert!(!busy.exists());
+        assert_eq!(missing(&file, None), ["no list"]);
+        assert_eq!(broke_off(&file, &busy, vec!["before the first byte".into()]), ["before the first byte"]);
+        assert_eq!(replaced(&file), Ok(()));
         // One that cannot be read is no silence.
         fs::create_dir(&file).expect("a folder there");
         assert!(missing(&file, None)[0].contains("unready/grow: "));
         assert!(write_down(&file, &[]).is_err());
+        // Without the reason it stays busy, so nothing calls itself protected.
+        fs::write(&busy, "").expect("written");
+        assert_eq!(broke_off(&file, &busy, vec!["no list".into()]).len(), 2);
+        assert!(busy.exists());
         assert!(replaced(&file).is_err());
         fs::remove_dir_all(folder).expect("removed");
     }
