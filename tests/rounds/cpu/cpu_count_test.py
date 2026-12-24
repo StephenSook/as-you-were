@@ -51,6 +51,7 @@ class Case:
             "arm.txt": "2 machines can be kept\n",
             "wake.jsonl": json.dumps({"boot": "b1", "went_on": True, "reasons": []}) + "\n",
             "vectors.txt": "0.35 60 nvme0q1\n1.35 61 virtio0-input.0\n",
+            "tap.txt": "02:00:00:00:00:91\n",
         }
         self.second = ["round: kernel <0> No irq handler for 0.35"]
         self.panic = PANIC
@@ -408,6 +409,16 @@ def _(this):
       "a program stood still for more than 1.5 s, in pieces of the same length: in 0 of 1 rounds before the crash, in 1 after it", 2)
 def _(this):
     this.heard = stalled("work", 1, (102, 64))
+
+
+@case("a neighbour that udev gave another address", 2, "the tap had the address 02:00:00:00:00:92 before the crash")
+def _(this):
+    this.files["tap.txt"] = "02:00:00:00:00:92\n"
+
+
+@case("a round that did not write down the neighbour's address", 0, '"tap": "not recorded"')
+def _(this):
+    del this.files["tap.txt"]
 
 
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)

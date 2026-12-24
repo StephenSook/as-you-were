@@ -182,6 +182,7 @@ round() { # round <kind> <number>
   kept=$(sed -n 's/^round: kept //p' "$to/start.txt")
   notifiers=$(on cat /sys/module/kernel/parameters/crash_kexec_post_notifiers)
   on python3 -I - < "$here/cpu/vectors.py" > "$to/vectors.txt"
+  on cat /sys/class/net/cpu0/address > "$to/tap.txt"
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
   if [ "$kind" != "${kind%-at-*}" ]; then
