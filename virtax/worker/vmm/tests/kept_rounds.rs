@@ -59,8 +59,11 @@ fn wanted(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"))
 }
 
+/// How many of something are asked for: none would show nothing.
 fn number(name: &str, otherwise: u64) -> u64 {
-    std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"))
+    let asked = std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"));
+    assert!(asked > 0, "{name} is 0");
+    asked
 }
 
 fn random() -> u64 {
@@ -103,6 +106,24 @@ enum Control {
     BeforeFeatures,
     /// The devices as they were before the disk's driver started it.
     BeforeStart,
+}
+
+const SILENT: &str = "the machine says no more";
+
+impl Control {
+    /// Whether a machine that goes on from this fails as `why` says, and not
+    /// for some other reason.
+    fn explains(self, why: &str) -> bool {
+        match self {
+            Self::None => false,
+            Self::BeforeFeatures | Self::BeforeStart => {
+                why.starts_with(SILENT) && why.contains("it runs, and no driver has its Block")
+            }
+            Self::IndexAlone => ["guest: DISK", "disk_errors is", "bad_blocks is", "dev vda"]
+                .iter()
+                .any(|said| why.contains(said)),
+        }
+    }
 }
 
 /// Every record of the devices that could be seen from the start on.
@@ -589,7 +610,7 @@ impl Round {
             async move { until(PATIENCE, || seen.says().number("at_us") > at).await }
         };
         if !after(before).await {
-            return Err("the machine says no more".to_owned());
+            return Err(self.silent().await);
         }
         let word = ended.elapsed();
         // The word may be from before the end, the next one is not. What
@@ -622,6 +643,27 @@ impl Round {
         self.typed = given;
         self.call();
         Ok(Went { word, answer })
+    }
+
+    /// What there is to say of a machine that is not heard of any more.
+    async fn silent(&mut self) -> String {
+        let busy = self.vmm.as_mut().unwrap().busy().await;
+        let runs = match busy.phase() {
+            machine::Phase::Running => "it runs",
+            _ => "it does not run",
+        };
+        let (_, body) = newest(&self.keep.join("devices")).unwrap().unwrap();
+        let devices = kept::Devices::decode(&body[..]).unwrap().devices;
+        let idle = devices.iter().filter(|device| {
+            let transport = device.transport.as_ref();
+            transport.is_none_or(|transport| transport.status & DRIVER_OK == 0)
+        });
+        let mut idle: Vec<_> = idle.map(|device| format!("{:?}", device.kind())).collect();
+        idle.sort();
+        format!(
+            "{SILENT}: {runs}, and no driver has its {}",
+            idle.join(", ")
+        )
     }
 
     /// Has a new vmm go on with the machine.
@@ -678,7 +720,12 @@ impl Round {
         self.seen.ask();
         let checked = || self.seen.checked.lock().unwrap().clone();
         if !until(Duration::from_secs(30), || checked().is_some()).await {
-            return Err("the machine does not answer the check".to_owned());
+            let said = self.said();
+            let disk = said.lines().find(|line| line.contains("dev vda"));
+            let disk = disk.unwrap_or("nothing of its disk");
+            return Err(format!(
+                "the machine does not answer the check, it says: {disk}"
+            ));
         }
         let says = checked().unwrap();
         let slots = number("VIRTAX_TRY_DISK_THREADS", 24) * 64;
@@ -835,17 +882,20 @@ async fn the_checks_find_a_machine_that_goes_on_from_less() {
             match went {
                 Ok(_) if !less => continue,
                 Ok(_) => result(&format!("control {control:?} {said} RIGHT")),
-                Err(why) => result(&format!("control {control:?} {said} wrong: {why}")),
+                Err(why) if control.explains(&why) => {
+                    result(&format!("control {control:?} {said} wrong: {why}"));
+                }
+                Err(why) => result(&format!("control {control:?} {said} OTHERWISE: {why}")),
             }
             said += 1;
         }
     }
     let lines = std::fs::read_to_string(wanted("VIRTAX_TRY_RESULTS")).unwrap();
-    let passed = |line: &&str| line.starts_with("control ") && line.ends_with(" RIGHT");
+    let mut controls = lines.lines().filter(|line| line.starts_with("control "));
+    let other = controls.find(|line| line.split(' ').nth(3) != Some("wrong:"));
     assert_eq!(
-        lines.lines().find(passed),
-        None,
-        "a control went on rightly"
+        other, None,
+        "a control went on, or failed for another reason"
     );
 }
 

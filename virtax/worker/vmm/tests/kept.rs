@@ -33,8 +33,11 @@ const NO_BLOCKS: &str = "/nowhere/blocks.sock";
 const MEMORY: u64 = 64 << 20;
 const PATIENCE: Duration = Duration::from_secs(20);
 
+/// How many rounds are asked for: none would show nothing.
 fn number(name: &str, otherwise: u64) -> u64 {
-    std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"))
+    let asked = std::env::var(name).map_or(otherwise, |value| value.parse().expect("a number"));
+    assert!(asked > 0, "{name} is 0");
+    asked
 }
 
 /// One machine through as many vmms as end under it.
