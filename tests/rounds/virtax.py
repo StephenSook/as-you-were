@@ -393,8 +393,10 @@ class Rig:
         which = "systemctl show -P InvocationID virtax-worker"
         before, after = self.call("ssh", f"set -e; {which}; systemctl restart virtax-worker; {which}", timeout=60).split()
         end = time.monotonic() + self.patience
-        while self.machine not in self.again(self.call, "ssh", "journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="
-                                             + after + " | grep -a 'found a machine running' || true", timeout=30):
+        look = (f"journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID={after}"
+                # ignored: grep ends with 1 as long as the line is not there, and the loop looks for the line itself
+                " | grep -a 'found a machine running' || true")
+        while self.machine not in self.again(self.call, "ssh", look, timeout=30):
             if self.deadline or time.monotonic() >= end:
                 raise RuntimeError("the new worker did not find the machine")
             time.sleep(0.5)
