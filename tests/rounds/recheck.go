@@ -359,7 +359,7 @@ func events(r *round) {
 	every(len(r.events), func(i int) {
 		e := r.events[i]
 		step := e["step"].(string)
-		violate(seen[step] && step != "confirmed" && step != "read_back", "step_twice")
+		violate(seen[step], "step_twice")
 		violate(step == "guest_error" || step == "reconnect", step)
 		seen[step] = true
 		_, ok := e["data"].(row)
@@ -820,27 +820,6 @@ func disk(r *round) {
 			// A number may have been on its way: it is there or not. What is there has to be whole.
 			violate(r.lastLook() < int64(len(r.answers)), "disk_lost_writes")
 		})
-	}, func() {
-		confirmed, open := map[string]bool{}, false
-		for _, e := range r.events {
-			data := e["data"].(row)
-			if e["step"] == "confirmed" {
-				id := data["txid"].(string)
-				violate(confirmed[id], "confirmed_twice")
-				confirmed[id], open = true, true
-			} else if e["step"] == "read_back" {
-				back := map[string]bool{}
-				for _, id := range data["txids"].([]any) {
-					violate(back[id.(string)], "disk_lost_writes")
-					back[id.(string)] = true
-				}
-				for id := range confirmed {
-					violate(!back[id], "disk_lost_writes")
-				}
-				open = false
-			}
-		}
-		need(!open, "missing_disk")
 	}, func() { r.twice("missing_disk") })
 }
 

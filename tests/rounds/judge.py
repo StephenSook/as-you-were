@@ -233,7 +233,7 @@ def events(r):
     def check(item):
         n, e = item
         step = e["step"]
-        if step in seen and step not in ("confirmed", "read_back") or step in ("guest_error", "reconnect"):
+        if step in seen or step in ("guest_error", "reconnect"):
             raise Violation("step_twice" if step in seen else step)
         seen.add(step)
         if type(e["t_ms"]) is not int or not isinstance(e["data"], dict):
@@ -526,24 +526,10 @@ def disk(r):
         if n is None or n < len(r.answers):
             raise Violation("disk_lost_writes")
 
-    def of_a_database():
-        confirmed, back = set(), set()
-        for e in r.events:
-            if e["step"] == "confirmed":
-                if e["data"]["txid"] in confirmed:
-                    raise Violation("confirmed_twice")
-                confirmed.add(e["data"]["txid"])
-                back = None
-            elif e["step"] == "read_back":
-                back = e["data"]["txids"]
-                if len(set(back)) != len(back) or not confirmed <= set(back):
-                    raise Violation("disk_lost_writes")
-        if back is None:
-            raise Missing("missing_disk")
     looked = r.answers if form_of(r.meta) > 5 else []
     each(lambda: every(r.probes, lambda p: w.disk(p[1], r.chains[p[0]-1], r.chains[:p[0]])),
          lambda: every(enumerate(looked), lambda item: w.there(item[1].get("found"), r.files[item[0]])),
-         lambda: every(r.looked, new), of_a_database, lambda: twice(r, "missing_disk"))
+         lambda: every(r.looked, new), lambda: twice(r, "missing_disk"))
 
 
 def console(r):

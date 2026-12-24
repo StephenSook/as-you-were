@@ -50,7 +50,7 @@
     {"point": 8,
      "shown": "Every write that was confirmed before is on the disk: the guest looked each time before it wrote the next one, and a new connection looked once more in the end. A new one was taken, confirmed and read back.",
      "checks": ["disk"],
-     "FAIL": ["disk_lost_writes", "disk_readback", "confirmed_twice"],
+     "FAIL": ["disk_lost_writes", "disk_readback"],
      "INCOMPLETE": ["missing_disk"]},
     {"point": 9,
      "shown": "The host's end of the guest's serial port showed a new line after the crash.",
@@ -66,7 +66,7 @@
   "files": {
     "shown": "The files themselves are whole, of this form, from one server and one planned round, and in order.",
     "checks": ["files", "events", "server", "provenance", "questions", "order", "closing"],
-    "FAIL": ["step_twice", "server_replaced", "server_restarted"],
+    "FAIL": ["step_twice", "guest_error", "reconnect", "times_disagree", "chain_or_challenge", "server_replaced", "server_restarted"],
     "INCOMPLETE": ["missing_meta", "missing_server", "missing_listener", "missing_trial", "missing_boundary", "missing_stream", "missing_questions", "unexpected_step", "other_virtax", "missing_provenance", "other_server", "changed_tree", "other_programs", "event_not_observed"]
   },
   "planted": [

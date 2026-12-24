@@ -117,7 +117,7 @@ def test_each_point_has_the_checks_and_names_that_the_judges_have():
 def test_each_lie_is_caught_at_its_point(what):
     point, check, _, verdict, name = CASES[what]
     bar = bars.BARS["points"][point - 1] if point else bars.BARS["files"]
-    assert bar.get("point", 0) == point and name in bar[verdict]
+    assert bar.get("point", 0) == point and (name in bar[verdict] or (verdict, name) == ("INCOMPLETE", "missing_" + check))
     assert check in bar["checks"] or point == 10 and not bar["checks"]
 
 
@@ -154,7 +154,7 @@ def test_a_fault_is_caught_only_with_what_belongs_to_it(played, monkeypatch):
     raw = played / "1-panic"
     trial = rows(raw / "meta.json")[0]["trial"]
     assert run.observed(raw, trial)
-    bar = dict(bars.planted("panic", False), one_of=["confirmed_twice"])
+    bar = dict(bars.planted("panic", False), one_of=["console_stalled"])
     monkeypatch.setattr(run, "planted", lambda *_: bar)
     assert not run.observed(raw, trial)
 

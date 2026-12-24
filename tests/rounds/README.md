@@ -71,10 +71,10 @@ one and looks whether both judges follow.
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
 | 6 | A new connection finds the same guest in the end, and the checks of 5, 7, 8 and 9 find it well there too. If one was answered right after the crash, beside the old ones, it was by the same guest. | `new_connection` | `guest_restarted` `identity_changed` `wrong_word` | `missing_inspection` `missing_new_connection` |
 | 7 | Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. On the new connection both are later than at the last question on the old one. | `processors` | `processor_stalled` `timer_stalled` `processors_changed` `guest_kernel` | `missing_processors` `missing_timers` `missing_kernel` `missing_devices` |
-| 8 | Every write that was confirmed before is on the disk: the guest looked each time before it wrote the next one, and a new connection looked once more in the end. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
+| 8 | Every write that was confirmed before is on the disk: the guest looked each time before it wrote the next one, and a new connection looked once more in the end. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
 | 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
-|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `provenance` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_stream` `missing_questions` `unexpected_step` `other_virtax` `missing_provenance` `other_server` `changed_tree` `other_programs` `event_not_observed` |
+|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `provenance` `questions` `order` `closing` | `step_twice` `guest_error` `reconnect` `times_disagree` `chain_or_challenge` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_stream` `missing_questions` `unexpected_step` `other_virtax` `missing_provenance` `other_server` `changed_tree` `other_programs` `event_not_observed` |
 
 | Limit |  | What it means |
 | --- | --- | --- |
@@ -334,9 +334,6 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `close` | The same as verdict.json. |
 | `close.about` `close.verdict` `close.reason` `close.first_count` `close.last_count` `close.chain` `close.console` | As there. |
 | `close.boot` `close.pid` `close.start_ticks` `close.build` `close.disk` `close.shell_hash` `close.ram_hash` | As there. |
-
-Two more steps are read and not yet written: `confirmed` (`txid`) and `read_back` (`txids`), for a
-caller that uses a database. Every confirmed one has to be in the next list.
 
 ## caller.jsonl
 
