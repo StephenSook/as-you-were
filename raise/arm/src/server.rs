@@ -4,6 +4,8 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
 
 use raise_first::keeps::Keeps;
 use raise_state::device;
@@ -130,7 +132,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         }
         Err(error) => reasons.push(format!("{LATE}: {error}")),
     }
-    match (fs::read_to_string(PLACE), fs::read_to_string(AREAS)) {
+    match (place(), fs::read_to_string(AREAS)) {
         (Ok(place), Ok(areas)) => reasons.extend(too_small(&place, &areas)),
         (Err(error), _) => reasons.push(format!("{PLACE}: {error}")),
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
@@ -212,7 +214,18 @@ pub fn too_many() -> Vec<String> {
 
 /// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
 pub fn has_no_place() -> bool {
-    fs::read_to_string(PLACE).is_ok_and(|place| place.trim() == "0")
+    place().is_ok_and(|place| place.trim() == "0")
+}
+
+/// While a second Linux is being loaded the kernel does not say it, and that takes a second or two.
+fn place() -> io::Result<String> {
+    for _ in 0..100 {
+        match fs::read_to_string(PLACE) {
+            Err(error) if error.kind() == io::ErrorKind::ResourceBusy => thread::sleep(Duration::from_millis(100)),
+            read => return read,
+        }
+    }
+    fs::read_to_string(PLACE)
 }
 
 fn too_small(place: &str, areas: &str) -> Option<String> {
