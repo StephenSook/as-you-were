@@ -1,0 +1,75 @@
+"""What raise/install/arm.sh keeps of the crashes on the server's own drive: nothing of it may get lost on the way."""
+from pathlib import Path
+import fcntl
+import json
+import os
+import re
+import subprocess
+
+import pytest
+
+ARM = Path(__file__).resolve().parents[2] / "raise/install/arm.sh"
+FIRST, SECOND = (json.dumps({"boot": boot}) + "\n" for boot in ("a", "b"))
+
+
+@pytest.fixture
+def server(tmp_path):
+    """The files of a server that has seen one crash before, and now another one."""
+    for folder in ("keep/raise", "var/lib/raise", "run/raise"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "var/lib/raise/wakes.jsonl").write_text(FIRST)
+    (tmp_path / "keep/raise/wakes.jsonl").write_text(SECOND)
+    (tmp_path / "keep/raise/went.json").write_text(SECOND)
+    return tmp_path
+
+
+def remember(server):
+    # The body of this function is a block or a subshell.
+    text = re.search(r"^remember\(\) [{(]\n.*?^[)}]", ARM.read_text(), re.M | re.S).group()
+    # The paths of the script are those of the server that runs, so they are put below this folder.
+    return subprocess.Popen(["bash", "-euo", "pipefail", "-c", f"umask 022\n{text}\nremember"],
+                            env=os.environ | {"SEEN": str(server)}, stdout=subprocess.PIPE, text=True)
+
+
+def test_the_new_lines_come_behind_the_old_ones(server):
+    copies = server / "var/lib/raise"
+    for _ in range(2):
+        assert remember(server).wait(60) == 0
+        assert (copies / "wakes.jsonl").read_text() == FIRST + SECOND
+        assert (copies / "went.json").read_text() == SECOND
+        assert sorted(file.name for file in copies.iterdir()) == ["wakes.jsonl", "went.json"]
+
+
+@pytest.mark.parametrize("folder", ["var/lib/raise", "keep/raise"])
+def test_a_history_that_cannot_be_read_is_not_replaced(server, folder):
+    # The kernel answers a read of this one with an error, as a drive does with a bad block.
+    bad = server / folder / "wakes.jsonl"
+    bad.unlink()
+    bad.symlink_to("/proc/self/mem")
+    held = server / "var/lib/raise/wakes.jsonl"
+    before = os.readlink(held) if held.is_symlink() else held.read_text()
+    asked = remember(server)
+    assert "could not be copied" in asked.communicate(timeout=60)[0] and asked.returncode == 1
+    assert before == (os.readlink(held) if held.is_symlink() else held.read_text())
+
+
+def test_only_one_writes_at_a_time(server):
+    with open(server / "run/raise/remember.lock", "w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX)
+        asked = remember(server)
+        with pytest.raises(subprocess.TimeoutExpired):
+            asked.wait(2)
+        assert (server / "var/lib/raise/wakes.jsonl").read_text() == FIRST
+    assert asked.wait(60) == 0
+    assert (server / "var/lib/raise/wakes.jsonl").read_text() == FIRST + SECOND
+
+
+def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
+    copies = [server / "var/lib/raise" / name for name in ("wakes.jsonl", "went.json")]
+    copies[0].chmod(0o644)
+    assert remember(server).wait(60) == 0
+    assert [file.stat().st_mode & 0o777 for file in copies] == [0o600, 0o600]
+    # One that an earlier version wrote, and nothing new comes.
+    copies[1].chmod(0o644)
+    assert remember(server).wait(60) == 0
+    assert copies[1].stat().st_mode & 0o777 == 0o600
