@@ -108,6 +108,8 @@ async fn a_storage_server_that_refuses_is_not_told_to_drop_the_disk() {
     assert_eq!(asked(), 1, "it is not asked again and again");
     assert_eq!(host.pushed_and_not(), (Vec::new(), Vec::new()));
     assert!(host.has(&working), "it is known that the disk is here");
+    let next = working.shared.letting_go(&host.its_volume(), false);
+    assert!(matches!(next, LettingGo::NotNow(_)), "{next:?}");
     let root = Disk {
         name: "root".into(),
         volume: host.its_volume(),
