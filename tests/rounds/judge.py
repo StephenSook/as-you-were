@@ -718,7 +718,7 @@ def every_packet(r):
     byte of both sides. `linux` has what the caller's Linux counted on all its connections."""
     first, last = r.tcp[0], r.tcp[-1]
     until = last["t_ms"] * 10**6 - packets.INEXACT
-    if "packets.py" in r.meta["provenance"]["source_sha256"] and not {"packets", "linux"} <= r.steps["stream"].keys():
+    if not {"packets", "linux"} <= r.steps["stream"].keys() and "packets.py" in r.meta["provenance"]["source_sha256"]:
         raise Missing("")  # Only the first rounds of form 5 say nothing of it: they had no such program.
 
     def flags():
