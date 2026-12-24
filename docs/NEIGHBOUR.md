@@ -44,6 +44,25 @@ A machine that uses its disk needs more, and no trial has shown it: the end of
 the disk up to the save has to be in the pool, and the cluster has to name the
 new server before its storage server may open the disk.
 
+## The trial
+
+`door2/tests/live/run.sh` shows this in the rig, and not through a worker, with
+three virtual servers in four kinds. The caller asks questions, and the machine
+answers each with its start number, which it drew at its start, and with the
+count of its answers.
+
+| Kind | What happens to the source | What has to be so |
+|---|---|---|
+| take-over | stands still, goes on after the takeover | question 4 is answered by the neighbour with the same start number and the next count, over a connection from before the takeover too. The old server's machine answers no caller, not even one on that server |
+| off | its power is cut | the same, without the old server |
+| alone | stands still, and the neighbour gets no second voice | refused: "this server does not hold the vote for the machine", no monitor on the neighbour, no answer |
+| changed | stands still, and one bit of the memory changes after the vote | refused: "the image is not the one that the vote chose", no monitor on the neighbour, no answer |
+
+Which server an answer came from is read from the card's address in the frame
+on the bridge, and not taken from the machine. Before its save is agreed, no
+answer may be on the bridge. [LIMITS.md](LIMITS.md) says what the trial does
+not show.
+
 ## The road not taken: memory kept through a crash
 
 There the monitor takes up a folder that the monitor before it left

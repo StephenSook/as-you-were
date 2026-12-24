@@ -1,0 +1,32 @@
+# The programs of run.sh that stand where virtax's worker does: one starts a strict machine, the other one saves it on
+# the neighbour and, with the vote, goes on with it there. The machine's monitor and storage server are virtax's.
+[package]
+name = "door-live"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+door2 = { path = "../.." }
+libc = "0.2"
+prost = "0.14"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
+tokio-stream = "0.1"
+tonic = "0.14"
+tonic-prost = "0.14"
+virtax-host-module = { path = "../../../virtax/worker/kernel" }
+virtax-machine = { path = "../../../virtax/machine" }
+virtax-program = { path = "../../../virtax/program", features = ["testing"] }
+virtax-storage = { path = "../../../virtax/worker/storage" }
+virtax-vmm = { path = "../../../virtax/worker/vmm" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

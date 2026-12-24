@@ -1,78 +1,80 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Only in a private QEMU rig. Three unused server numbers, a monitor build
-# folder, its two clients and the path of the neighbour executable.
+# Does a strict machine go on with another server when its own does not come back? Three virtual servers: a machine runs
+# on the first one, and is saved into the memory of the other two. Then the first one is gone, and the second one asks
+# for the vote and goes on with the machine. The caller on this computer keeps its address and its connection.
+#
+#   run.sh <parts> <source> <neighbour> <third> [<kind>...]     three unused numbers of tests/qemu/server.sh
+#
+#   take-over   the source stands still, comes back after the takeover, and is refused
+#   off         the source's power is cut, and it does not come back
+#   alone       the control: the neighbour does not get a second voice, and must not start the machine
+#   changed     the control: one bit of the memory changes after the vote, and the machine must not start
+#
+# <parts> holds virtax-vmm (a monitor with a gate), virtax_host.ko (made for the servers' kernel), door-live (this
+# folder, cargo build --release) and, as virtax publishes them, virtax-worker (for its storage server) and bzImage.
+# No worker of virtax runs here: door-live starts the monitors by hand, the one on the neighbour only with the vote.
+# Exit code: 0 all as it has to be, 1 it is not, 3 a server had faults of the rig, so the run says nothing.
 set -euo pipefail
 umask 077
 : "${AYW_CACHE:?}" "${AYW_STATE:?}" "${AYW_NET:?}"
-src=${1:?} dst=${2:?} peer=${3:?} build=${4:?} clients=${5:?} neighbour=${6:?}
-[ "$src" != "$dst" ] && [ "$src" != "$peer" ] && [ "$dst" != "$peer" ] || exit 2
+[ $# -ge 4 ] || { sed -n '3,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+parts=$1 servers=("$2" "$3" "$4") kinds=("${@:5}")
+[ "${#kinds[@]}" -gt 0 ] || kinds=(alone changed take-over off)
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 ulimit -n "$(ulimit -Hn)"
 rig() { bash tests/qemu/server.sh "$@"; }
 work=$(mktemp -d)
 active=()
+# shellcheck disable=SC2329 # the trap calls it
 finish() {
-    local rc=0 n
-    for n in "${active[@]}"; do
-        rig down "$n" --hard || rc=1
-        rig faults "$n" || rc=$?
-        rig show "$n" || rc=1
-    done
-    if [ "$rc" != 0 ]; then echo "INVALID or incomplete: server faults or cleanup" >&2; exit "$rc"; fi
+  local code=$? n
+  for n in "${active[@]}"; do
+    rig down "$n" --hard > /dev/null 2>&1 || code=1
+    rig faults "$n" || code=3
+  done
+  rm -r -- "$work"
+  exit "$code"
 }
 trap finish EXIT
-for n in "$src" "$dst" "$peer"; do
-    info=$(rig show "$n")
-    grep -qx 'pid=' <<< "$info"
-    grep -qx 'disk_from=none' <<< "$info"
-    mkdir -p "$work/$n/opt/check"
+
+mkdir -p "$work/door/root/init" "$work/door/root/"{services,proc,sys}
+for part in virtax-vmm virtax-worker virtax_host.ko door-live bzImage; do cp "$parts/$part" "$work/door/"; done
+cp door2/tests/live/live.py "$work/door/"
+"${CC:-cc}" -O2 -Wall -Wextra -Werror -static -o "$work/door/root/init/root" door2/tests/live/src/guest.c
+chmod -R u=rwX,go=rX "$work/door"
+chmod 755 "$work/door/"{virtax-vmm,virtax-worker,door-live,root/init/root}
+(cd "$work/door" && sha256sum virtax-vmm virtax-worker virtax_host.ko door-live bzImage root/init/root)
+
+up() { # up <n> <MiB>
+  active+=("$1")
+  rig up "$1" --fresh --virtax none --mem "$2" --cpus 2
+  tar -C "$work" -c door | rig ssh "$1" 'tar -x -C /opt'
+  rig ssh "$1" 'uname -r; modprobe -a kvm_amd tun vhost_net && insmod /opt/door/virtax_host.ko &&
+    truncate -s 40G /root/pool.img && mkfs.ext4 -q /root/pool.img && losetup /dev/loop0 /root/pool.img'
+}
+clean() { # clean <n>: the server as it was before a trial
+  # shellcheck disable=SC2016 # the server expands it
+  rig ssh "$1" 'systemctl stop door-live 2> /dev/null; pkill -x virtax-vmm; pkill -x virtax-worker
+    for _ in $(seq 50); do pgrep -x "virtax-vmm|virtax-worker|door-live" > /dev/null || break; sleep 0.1; done
+    ! mountpoint -q /run/door-live/disk || umount /run/door-live/disk || exit 1
+    ip link delete cpu0 2> /dev/null; rm -rf /run/door-live /run/door2-pool /var/lib/door-live /root/live.txt
+    rmmod virtax_host && insmod /opt/door/virtax_host.ko && mkfs.ext4 -q -F /dev/loop0'
+}
+up "${servers[0]}" 1536
+up "${servers[1]}" 2560
+up "${servers[2]}" 1024
+
+code=0
+for kind in "${kinds[@]}"; do
+  echo "== $kind, $(date -u +%FT%TZ), load $(cut -d' ' -f1-3 /proc/loadavg)"
+  if ! timeout 900 python3 -I door2/tests/live/live.py "$kind" "${servers[@]}"; then
+    code=1
+    echo "FAILED $kind"
+    rig ssh "${servers[0]}" 'grep -v " INFO " /root/live.txt | tail -20' || true # ignored: with its power cut it says nothing
+  fi
+  [ "$kind" != off ] || break # the source is off now, so it is the last one
+  clean "${servers[0]}"
+  clean "${servers[1]}"
 done
-mkdir -p "$work/$src/etc/systemd/system/virtax-worker.service.d"
-printf '[Service]\nEnvironment=VIRTAX_STRICT_OWNER=2\n' > "$work/$src/etc/systemd/system/virtax-worker.service.d/10-strict.conf"
-install -m 700 "$clients/door-gate" "$clients/save-cost" "$work/$src/opt/check/"
-install -m 700 "$neighbour" "$work/$dst/opt/check/"
-install -m 600 door2/tests/live/live.py "$work/$peer/opt/check/"
-check() {
-    local expected got
-    expected=$(sha256sum < "$2")
-    got=$(rig ssh "$1" "sha256sum < '$3'")
-    [ "$expected" = "$got" ] || exit 1
-    echo "$1 $3 $got"
-}
-up() {
-    active+=("$1")
-    rig up "$1" --files "$work/$1" --mem "$2" --cpus 2 --virtax "$3"
-}
-up "$src" 6144 "$build"
-check "$src" "$build/virtax-vmm" /usr/local/bin/virtax-vmm
-check "$src" "$clients/door-gate" /opt/check/door-gate
-check "$src" "$clients/save-cost" /opt/check/save-cost
-addr=$(rig show "$src" | sed -n 's/^address=//p')
-# shellcheck disable=SC2016
-made=$(rig ssh "$src" 'set -eu -o pipefail
-    program=$(cat)
-    net=$(vx network create --name cuts --json | jq -er .id)
-    id=$(timeout 120 vx machine create "$(cat /root/python.disk)" --name cuts --label recovery=strict --cpus 1 --memory 256M --net "eth0=$net" --wait --json -- python -I -c "$program" | jq -er .id)
-    port=$(vx port allocate ports udp --to "$id:eth0:8081" --json | jq -er .port)
-    monitor=$(/opt/check/save-cost busy /run/virtax/vmm/*.sock)
-    echo "$id $port $monitor"' <<'PY'
-import socket
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.bind(("", 8081))
-i = 0
-for _ in range(100):
-    data, who = s.recvfrom(1024)
-    if data == b"warm":
-        s.sendto(data, who)
-    else:
-        i += 1
-        s.sendto(str(i).encode(), who)
-PY
-)
-read -r id port monitor busy <<< "$made"
-[ -n "$id" ] && [ "$busy" = "$id" ] || { echo "not the machine's monitor"; exit 1; }
-up "$dst" 5120 none
-up "$peer" 2048 none
-check "$dst" "$neighbour" /opt/check/neighbour
-check "$peer" door2/tests/live/live.py /opt/check/live.py
-timeout 600 python3 -I door2/tests/live/live.py "$src" "$dst" "$peer" "$addr" "$port" "$id" "$monitor"
+exit "$code"
