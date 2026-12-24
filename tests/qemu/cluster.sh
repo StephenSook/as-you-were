@@ -39,40 +39,31 @@ parallel() {
   return "$rc"
 }
 
-# The bridge and the four cables name the folder that they were made for. A number alone, or the word that all test
-# servers use, does not say whose they are: between a `down` and the next `up` somebody else can have taken the number.
+# server.sh makes the bridge with the word that all test servers use, and each cable with the folder of its server. So the
+# word alone does not say whose a bridge is, but the cables on it do: between a `down` and the next `up` somebody else can
+# have taken the number.
 bridge=ayw$AYW_NET
 nets=/sys/class/net
-admin() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
 made_for() { cat "$nets/$1/ifalias" 2> /dev/null || true; }
-is_ours() { # is_ours <bridge or cable>
-  local want="as-you-were $work"
-  if [ "$1" != "$bridge" ]; then want="as-you-were $(whole "$AYW_STATE")/$1"; fi
-  [ "$(made_for "$1")" = "$want" ]
-}
 only_ours() { # stops at anything on this number that is not from this folder
-  local path name
-  for name in "$bridge" "$bridge"-6{0,1,2,3}; do
-    [ ! -e "$nets/$name" ] || is_ours "$name" ||
+  local path name cables=0
+  for name in "$bridge"-6{0,1,2,3}; do
+    [ ! -e "$nets/$name" ] || [ "$(made_for "$name")" = "as-you-were $(whole "$AYW_STATE")/$name" ] ||
       die "$name belongs to somebody else ($(made_for "$name")): take another AYW_NET"
   done
   for path in "$nets/$bridge/brif"/*; do
     name=${path##*/}
-    [ ! -e "$path" ] || [[ $name =~ ^$bridge-6[0-3]$ ]] || die "the cable $name of somebody else is on $bridge"
+    [ -e "$path" ] || continue
+    [[ $name =~ ^$bridge-6[0-3]$ ]] || die "the cable $name of somebody else is on $bridge"
+    cables=$((cables + 1))
   done
-}
-lay_bridge() {
-  if [ ! -e "$nets/$bridge" ]; then
-    # This stops when somebody else was faster.
-    admin ip link add "$bridge" type bridge
-    admin ip link set "$bridge" alias "as-you-were $work"
-  fi
-  admin ip address replace "$subnet.1/24" dev "$bridge"
-  admin ip link set "$bridge" up
+  [ ! -e "$nets/$bridge" ] || { [ "$cables" != 0 ] && [ "$(made_for "$bridge")" = as-you-were ]; } ||
+    die "$bridge belongs to somebody else ($(made_for "$bridge")): take another AYW_NET"
 }
 
 stop_one() {
-  # server.sh takes away a bridge that carries the word of all test servers. So it is asked only for a server that is there.
+  # server.sh takes the bridge away with the last cable, also an empty one of somebody else. So it is asked only for a
+  # server that is there.
   if [ -e "$nets/$bridge-$1" ] || srv show "$1" | grep -E '^pid=[0-9]+$' > /dev/null; then srv down "$1"; fi
 }
 down() {
@@ -80,9 +71,6 @@ down() {
   local rc=0
   parallel stop_one 60 61 62 || rc=1
   stop_one 63 || rc=1
-  if [ -e "$nets/$bridge" ] && is_ours "$bridge"; then
-    if [ -z "$(ls "$nets/$bridge/brif")" ]; then admin ip link delete "$bridge"; else say "$bridge still has cables"; rc=1; fi
-  fi
   return "$rc"
 }
 web='' starting='' port=''
@@ -297,9 +285,10 @@ up() {
   release=$("$here/image.sh" virtax "$virtax")
   version=$(ls "$release/releases")
   starting=yes
-  lay_bridge
   # Installed workers open the shared pool before they accept logins.
   boot 63
+  # Was somebody else faster with this number?
+  only_ours
   storage
   parallel boot 60 61 62
   for n in 61 62; do

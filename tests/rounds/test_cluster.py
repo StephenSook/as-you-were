@@ -97,18 +97,21 @@ def test_a_network_of_somebody_else(lane, before, again):
 
 
 def test_a_cable_of_somebody_else_on_our_bridge(lane):
-    alias = f"'as-you-were {lane.owned().state}/cluster-{NET}'"
-    done, ups = lane.run(BRIDGE + alias + f" && ip link add other type dummy && ip link set other master ayw{NET}",
-                         "up", "3")
+    ours = f"'as-you-were {lane.owned().state}/ayw{NET}-61' && ip link set ayw{NET}-61 master ayw{NET}"
+    done, ups = lane.run(f"{BRIDGE}as-you-were && {CABLE}{ours} && ip link add other type dummy "
+                         f"&& ip link set other master ayw{NET}", "up", "3")
     assert ups == [] and done.returncode == 1
     assert "the cable other of somebody else" in done.stderr
 
 
-def test_a_start_that_breaks_off_leaves_no_bridge(lane):
-    """The first server does not come up here. Our own bridge was there by then."""
-    done, ups = lane.run("true", "up", "3")
+@pytest.mark.parametrize("before", ["true", "ours"])
+def test_a_network_that_is_free_or_ours(lane, before):
+    """server.sh makes the bridge and the cables, so it is asked for the first server. That one does not come up here."""
+    if before == "ours":
+        before = (f"{BRIDGE}as-you-were && {CABLE}'as-you-were {lane.owned().state}/ayw{NET}-61' "
+                  f"&& ip link set ayw{NET}-61 master ayw{NET}")
+    done, ups = lane.run(before, "up", "3")
     assert ups == ["up 63"] and done.returncode == 9
-    assert f"ayw{NET}" not in done.stdout
 
 
 def test_down_leaves_what_is_not_ours(lane):

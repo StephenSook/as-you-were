@@ -115,9 +115,10 @@ def once(root, n, kind, m, owner):
     evidence(root / f"{n}-{kind}", led)
     if not follows:
         again = time.monotonic()
-        server_of(led).call("ssh", "systemctl restart virtax-control", timeout=30)
-        if until(runs, 60):
+        server_of(led).call("ssh", "systemctl restart virtax-control", timeout=100)
+        if until(runs, WAIT):
             after = round(time.monotonic() - again, 2)
+        evidence(root / f"{n}-{kind}-then", until(leader, 30) or led)
     save(root / "behind.jsonl", dict(row, follows_after_leader_s=after))
     print(f"{n} {kind}:", f"followed after {took} s" if follows else
           f"did not follow in {took} s, and then {after} s after another start of the leader", flush=True)
