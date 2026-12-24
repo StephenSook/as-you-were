@@ -222,10 +222,14 @@ impl Known {
         }
     }
 
-    /// The addresses of this server's cards. A machine is seen outside by one of them.
-    pub(crate) fn own_addresses(&self) -> Vec<Ipv4Addr> {
-        let all = self.cards.iter().flat_map(|card| &card.addresses);
-        all.filter_map(|address| address.split('/').next()?.parse().ok()).collect()
+    /// Where the connections of machines leave this server.
+    pub(crate) fn way_out(&self) -> nat::Way {
+        let Some(out) = self.worker.as_ref().and_then(|worker| worker.outside.as_ref()) else {
+            return nat::Way::default();
+        };
+        let all = self.cards.iter().filter(|card| card.name == out.card).flat_map(|card| &card.addresses);
+        let addresses = all.filter_map(|address| address.split('/').next()?.parse().ok()).collect();
+        nat::Way { addresses, ports: out.ports.clone() }
     }
 
     /// Where callers from outside are led to.

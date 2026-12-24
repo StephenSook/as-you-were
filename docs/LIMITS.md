@@ -49,9 +49,16 @@ Network after a crash:
 - Of the connections that machines opened to the outside only TCP, UDP and ping over IPv4 are put back. A put-back
   connection is not ended when the server's own address changes later, as the kernel does for others.
 - Where the dead kernel's table of connections is damaged, the connections behind that place in the same row are lost and
-  counted (`broken` in the answer of `raise-net put`). An entry whose answers went to an address that this server does not
-  have is left out and counted (`unfit`). Other damage inside of an entry is not seen. If the table cannot be read at all, because the server encrypts its
-  memory or does not tell its kernel's addresses, the machines go on without those connections.
+  counted (`broken` in the answer of `raise-net put`). An entry is left out and counted too (`unfit`) unless both its
+  directions stand in the row to which the kernel's own hash leads for their addresses and ports, its answers go to an
+  address of the outside card and a port that virtax takes for machines, and no other entry has the same. A connection
+  that was being made in the very moment of the crash can be in the table with one direction only and is left out as well.
+  Damage in the rest of an entry (its state, its time) is not seen. If the table cannot be read at all, because the server
+  encrypts its memory, does not tell its kernel's addresses or was changing the table's size, the machines go on without
+  those connections.
+- The kernel's table says which address opened a connection, not which machine. virtax leaves such an entry there when a
+  machine goes away, so another machine that gets the address soon after can receive packets of the old one's connection.
+  That is so with and without a crash.
 - What changed after the last list of the network is not there after a crash until virtax itself writes it again: a new
   machine or public port, and one that leads elsewhere now. The same goes for every machine and public port whose entry in
   the dead Linux' memory is damaged, and for all of them if that memory cannot be read at all. `raise-net put` says so with
