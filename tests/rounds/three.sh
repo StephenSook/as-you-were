@@ -11,13 +11,15 @@
 # second Linux, --moved: one of the machines was moved between the workers before, --point: one was made from a point of
 # another one), died.py and behind.py. What the files in the folder mean is in README.md.
 #
-# <our release> is the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote
-# lies beside this folder, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
+# <our release> is the word "release", for our published build that tests/qemu/release.txt names (it is loaded once), or
+# the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote lies beside this
+# folder then, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
 #
 # It takes 14 GiB of memory, 24 with our release, and 8 processors. The servers and the caller have a network of their
 # own, without a way to this computer's network. Only when they are made, which happens once, they load packages and the
 # machines' image.
-# AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short
+# AYW_STATE and AYW_CACHE   as for tests/qemu/server.sh, for these servers alone. They stay, so that the next run is short.
+#                           The ones with our release have a folder of their own
 # AYW_NET                   the number of their network (160)
 # AYW_RIG=metal             the same on four rented servers, see tests/metal/cluster.sh. They have a network already
 # THEN                      a program to run at the end, while the servers are still there. It is told how the run ended:
@@ -27,8 +29,17 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 rig=${AYW_RIG:-qemu}
 cluster=$here/../qemu/cluster.sh server=$here/../$rig/server.sh
 export AYW_NET=${AYW_NET:-160}
-export AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three}
 usage() { sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/three.sh" >&2; exit 2; }
+
+our_release() { # our_release <"release", or a folder>
+  if [ "$1" = release ]; then
+    OURS=$("$here/../qemu/image.sh" ours)
+    AYW_BUILD=${AYW_BUILD:-$here/../qemu/release.txt}
+  else
+    [ -s "$1/manifest.json" ] || usage
+    OURS=$(cd "$1" && pwd)
+  fi
+}
 
 # With our release each worker has 3 GiB for the memory of its machines, 1 GiB for the kept disk and 2 GiB for the second
 # Linux, and server 1, which has no machines, the last two. What is left is for the Linux that runs.
@@ -106,16 +117,14 @@ case ${1:-} in
       behind) program=(behind.py) ;;
       ours)
         program=(cluster.py run)
-        [ -s "${1:-}/manifest.json" ] || usage
-        OURS=$(cd "$1" && pwd)
+        our_release "${1:-}"
         set -- --takeover "${@:2}" ;;
       ways)
         [ $# -ge 1 ] || usage
         program=(died.py "$1")
         shift
         if [ $# -gt 0 ]; then
-          [ -s "$1/manifest.json" ] || usage
-          OURS=$(cd "$1" && pwd)
+          our_release "$1"
           set -- --takeover "${@:2}"
         fi ;;
     esac
@@ -124,7 +133,7 @@ case ${1:-} in
       [ -s "$AYW_BUILD" ] || { echo "no list of this release: $AYW_BUILD" >&2; exit 2; }
     fi
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
-    export OURS
+    export OURS AYW_STATE=${AYW_STATE:-$HOME/.local/state/as-you-were-three${OURS:+-ours}}
     made=$AYW_STATE/cluster-$AYW_NET/prepared
     release=$([ -z "${OURS:-}" ] || sha256sum < "$OURS/manifest.json")
     if [ ! -e "$made" ]; then
