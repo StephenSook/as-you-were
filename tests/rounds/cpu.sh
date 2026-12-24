@@ -224,6 +224,13 @@ run() {
   local rounds=${3:-1} number kind tree
   [ $# -ge 2 ] || usage
   [ $# -le 3 ] || kinds=("${@:4}")
+  # A card's interrupt that is lost is made good by the next one, so only the timer's shows what a missing note does.
+  for kind in "${kinds[@]}"; do
+    case $kind in
+      CONTROL-notes-at-*-timer) ;;
+      CONTROL-notes*) echo "$kind is no control: name a place with the timer's interrupt" >&2; exit 2 ;;
+    esac
+  done
   n=$1 out=$2 region=${REGION:-1}
   mkdir "$out"
   out=$(cd "$out" && pwd)
