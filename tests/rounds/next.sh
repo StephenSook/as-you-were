@@ -38,7 +38,8 @@ for said in map(json.loads, sys.stdin):
       cp $made "$2/"
     done
   fi
-  if [ -d "$1/raise/install" ]; then bash "$1/raise/install/list.sh" "$2" >&2; else bash "$repo/raise/install/list.sh" "$2" >&2; fi
+  # One that is packed has its list already, and the installer holds the programs against it.
+  [ -f "$2/release" ] || bash "$repo/raise/install/list.sh" "$2" >&2
 }
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
@@ -60,9 +61,9 @@ ready() {
   trap "rm -r -- '$work'" EXIT
   mkdir "$work/programs"
   tools "$2" "$work/programs"
-  # A build brings the scripts that were made with its programs. Those in here may be newer. A build of before 24 December
-  # 2026 lacks a file that its installer needs, so it gets those in here.
-  if [ -f "$2/raise/storage/keep.conf" ]; then
+  # A build brings the scripts that were made with its programs. Those in here may be newer. A build without a list of its
+  # programs is one of before 24 December 2026, and its installer misses a file: it gets those in here.
+  if [ -f "$2/raise/bin/release" ]; then
     mkdir "$work/tree"
     cp -R "$2/raise" "$work/tree/"
     rm -r -- "$work/tree/raise/bin"
