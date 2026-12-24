@@ -9,6 +9,7 @@ This only writes down what was asked and what was answered. stock_judge.py reads
 in stock.json."""
 import argparse
 from contextlib import ExitStack, suppress
+from ipaddress import ip_address
 import json
 import os
 from pathlib import Path
@@ -35,9 +36,36 @@ IMAGES = {
 N = stock_judge.BARS["writes"]["value"]
 LOST = OSError, RuntimeError, subprocess.SubprocessError  # What a client that has ended or gives no answer raises.
 KEY = 3  # How this ends when a file holds a key of the server: whoever makes a series has to stop it there.
+SMALL = 5  # How this ends when the machines do not fit the kept region. Then no crash was ordered.
 PAUSE = 0.1  # seconds between an answer and the next question of a client
 THERE = "SELECT coalesce(string_agg(n::text, ',' ORDER BY n), 'none') FROM {}.{}"
 WHO = "SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();"
+# keep_status of our kernel module (virtax/worker/kernel/zig/Keep.zig), asked on the server. virtax's own does not know it.
+REGION = """import fcntl, json, struct
+STATUS = struct.Struct("<5Q2I")
+try:
+    with open("/dev/virtax-control", "rb", buffering=0) as control:
+        said = fcntl.ioctl(control, 3 << 30 | STATUS.size << 16 | ord("x") << 8 | 17, bytes(STATUS.size))
+    size, free, _, _, pages, keeps, _ = STATUS.unpack(said)
+    print(json.dumps(dict(keeps=bool(keeps), size=size, pages=pages, free=free)))
+except OSError as e:
+    print(json.dumps(dict(keeps=False, error=e.strerror)))
+"""
+
+
+class TooSmall(Exception):
+    """The machines could ask the kept region for more than it has. That is known before the crash, so none is ordered."""
+
+
+def region(rig):
+    """What the kept region has, and the memory of every machine on this server, that of the witness too. A reading that
+    fails stops no round: else a build of ours whose module gives no answer would never have a crash that counts."""
+    try:
+        said = json.loads(rig.again(rig.desk, "python3 -I -c " + shlex.quote(REGION), timeout=10))
+        found = json.loads(rig.again(rig.vx, "machine", "list", "--json", timeout=10))["machines"]
+        return dict(said, machines=[machine["shape"]["memory"] for machine in found])
+    except (*LOST, ValueError, KeyError, TypeError) as e:
+        return dict(keeps=False, error=type(e).__name__)
 
 
 def invoke(args, script=None, timeout=30):
@@ -48,20 +76,24 @@ def invoke(args, script=None, timeout=30):
 
 
 def service(rig, owner, name, port, *flags, command=()):
+    """Neither program asks for a password, so on a real server only the computer that asks may reach them (Rig.callers)."""
+    callers = rig.callers()
     disk = rig.make(owner, "disk", "from-image", IMAGES[name])["id"]
     rig.vx("disk", "wait", disk, timeout=300)
     net = rig.make(owner, "network", "create")["id"]
     machine = rig.make(owner, "machine", "create", disk, "--name", owner.run + "-" + name,
                        "--cpus", "1", "--memory", "512M", "--net", "eth0=" + net, "--wait",
                        *flags, command=command)["id"]
-    allocation = rig.make(owner, "port", "allocate", "ports", "tcp", "--to",
-                          f"{machine}:eth0:{port}")
+    allocation = rig.make(owner, "port", "allocate", "ports", "tcp", "--to", f"{machine}:eth0:{port}",
+                          *(word for block in callers for word in ("--from", block)))
+    # virtax says itself who is let in. Without callers it is everybody, and then the address has to be a private one.
+    if (allocation.get("from") or []) != callers or not callers and ip_address(allocation["address"]).is_global:
+        raise ValueError("the port is open to others")
     return machine, [str(allocation["address"]), str(allocation["port"])]
 
 
 class Databases:
     def __init__(self, rig, owner):
-        # Both ports are on the disposable server's private bridge.
         self.machines = {}
         # Without a file on the disk, so what Redis has is in its memory alone.
         self.machines["redis"], self.redis = service(
@@ -359,6 +391,13 @@ def exercise(rig, bound, db, run, trial, keys, leaks):
         with ExitStack() as stack, recovery(ROUND + RECOVERY):
             clients = Clients(stack, db, Book(out / "clients.jsonl"), trial["case"])
             clients.before()
+            if trial["case"] == "panic":
+                read = region(rig)
+                save(out / "region.json", read, "x")
+                if stock_judge.region(run, trial) == stock_judge.TOO_SMALL:
+                    seen.mkdir()  # What the console of the server said is searched all the same.
+                    raise TooSmall(f"its machines have {sum(read['machines']) >> 20} MiB, and the kept region has "
+                                   f"{read['pages'] >> 20} MiB for them and not {stock_judge.TIMES} times as much")
             run_trial(rig, bound, trial, seen)
             clients.after()
             if trial["case"] == "panic" and trial["takeover"]:
@@ -399,7 +438,7 @@ def main():
     trials = [t for t in schedule(catalog(), new_seeds(1), args.takeover) if t["case"] in ("live", "panic")]
     save(root / "cases.json", trials, "x")
     save(root / "images.json", IMAGES, "x")
-    good, leaks = True, []
+    good, leaks, small = True, [], False
     try:
         with locked_server(rig) as bound, session("stock-" + args.run) as owner, rig.keys(bound[0]) as keys:
             with startup():
@@ -409,6 +448,10 @@ def main():
                 good &= exercise(rig, bound, db, root, trial, keys, leaks)
                 if leaks:
                     break
+    except TooSmall as e:
+        small = True
+        print(f"{args.run}: no crash was ordered, because {e}. The other round of this pair does not count then: make the "
+              "server with a larger REGION and play a new pair", flush=True)
     except BaseException:  # A key in the files says more than any other error, also than one while all is taken down.
         if not leaks:
             raise
@@ -417,7 +460,7 @@ def main():
         reports = root / "rounds.jsonl"
         if reports.exists():
             save(root / "totals.json", totals(json.loads(r)["verdict"] for r in reports.read_text().splitlines()), "x")
-    return KEY if leaks else 0 if good else 1
+    return KEY if leaks else SMALL if small else 0 if good else 1
 
 
 if __name__ == "__main__":

@@ -6,11 +6,12 @@ mod receiving;
 mod redirected;
 mod restarted;
 mod transport;
+mod unmarked;
 mod unfrozen;
 mod unopened;
 mod unsaved;
 
-pub(super) use prepared::{on_a_real_network, run};
+pub(super) use prepared::{on_a_real_network, opened, run};
 
 /// A worker a machine is moving to, with the machine expected and its regions
 /// known: what each test of a move's last starts from.
@@ -48,6 +49,16 @@ async fn coming_networked(
     built: Option<vmm::AsBuilt>,
     shape: impl FnOnce(&mut State),
     network: Option<Arc<Mutex<virtax_network::Network>>>,
+) -> Coming {
+    coming_to(built, shape, network, false).await
+}
+
+/// As [`coming_networked`], to a worker that brings machines back when `raises`.
+async fn coming_to(
+    built: Option<vmm::AsBuilt>,
+    shape: impl FnOnce(&mut State),
+    network: Option<Arc<Mutex<virtax_network::Network>>>,
+    raises: bool,
 ) -> Coming {
     let mut shape = Some(shape);
     let directory = tempfile::tempdir().unwrap();
@@ -144,7 +155,12 @@ async fn coming_networked(
             .await
         })
     };
-    let worker = Worker::new(Parts {
+    let raised = raises.then(|| {
+        let folder = directory.path().join("raised");
+        std::fs::create_dir(&folder).unwrap();
+        crate::work::raised::Records::new(folder, "this-linux".into(), false)
+    });
+    let parts = Parts {
         cluster: local.clone(),
         link: Link::open(directory.path().join("link.sock"), local.clone()),
         memory: Arc::new(memory.clone()),
@@ -161,9 +177,10 @@ async fn coming_networked(
         maker: None,
         network,
         nets: nets(),
-    })
-    .unwrap()
-    .answering(asked);
+    };
+    let worker = Worker::taking_back(raised, parts)
+        .unwrap()
+        .answering(asked);
     let steps = Arc::new(durable::recording::Recording::default());
     local.written_with(steps.clone());
     let worker = worker.with_steps(steps.clone());

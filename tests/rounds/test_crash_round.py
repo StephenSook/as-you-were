@@ -424,12 +424,13 @@ def test_virtax_that_needs_a_moment_after_the_crash(tmp_path, replay, says, late
 def test_a_crash_stops_the_whole_played_guest_at_once(stand):
     """Linux hands the word to stop to one thread, and the others run on until that one gets a processor. A guest that ran
     on read a file of the played server that was only half written, and answered that it has an error."""
-    rig, spins = stand(), "import threading\nthreading.Thread(target=lambda: print(1, flush=True) or all(iter(int, 1))).start()"
+    rig, spins = stand(), "import threading\nthreading.Thread(target=lambda: print(1, flush=True) or any(iter(int, 1))).start()"
     with subprocess.Popen([sys.executable, "-c", f"{spins}\nwhile all([1]): pass"], stdout=subprocess.PIPE) as child:
         try:
             child.stdout.readline()
             for _ in range(300):
                 rig.end(child)
+                assert len(os.listdir(f"/proc/{child.pid}/task")) == 2  # One that ends is not told to stop, and still runs.
                 tasks = Path(f"/proc/{child.pid}/task").glob("*/stat")
                 assert {task.read_text().rsplit(") ", 1)[1][0] for task in tasks} == {"T"}
                 child.send_signal(signal.SIGCONT)

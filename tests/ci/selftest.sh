@@ -1449,6 +1449,10 @@ suite_group() {
     bash "$suite" part rest-3 "$repo"
   want 0 '1 tests left out by name' 'suite: nor in a half' bash "$suite" part storage-2 "$repo"
   want 1 'planted' 'suite: the command for them runs them' bash "$suite" left-out planted-new "$repo"
+  sed -i 's/fn unsteady() { panic!("planted"); }/fn unsteady() { panic!("INCOMPLETE, neither passed nor failed: planted"); }/' \
+    "$repo/virtax/newplace/src/lib.rs"
+  want 1 'left-out: 1 incomplete' 'suite: and one that was incomplete is neither passed nor failed' \
+    bash "$suite" left-out planted-new "$repo"
   out planted-new --lib gone
   echo 3 > "$repo/tests/ci/left-out-count.txt"
   want 1 'is not the name of one test' 'suite: a name in the list that is no test' bash "$suite" part net "$repo"
@@ -1794,7 +1798,7 @@ case $group in
     claims_group
     ;;
   suite)
-    planned=78
+    planned=79
     suite_group
     ;;
   workflow)
