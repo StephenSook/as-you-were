@@ -80,10 +80,12 @@ for one in "${lists[@]}"; do on "cat /root/objects.$one" > "$out/$one.txt"; done
 bash "$server" console "$n" > "$out/console.txt"
 different=0
 python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/after.txt" > "$out/different.txt" 2> "$out/counted.txt" || different=$?
+lost=0
+python3 -I "$here/objects.py" answer "$out/second.txt" > "$out/lost.txt" || lost=$?
 verdict=PASS
-grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] || verdict=FAIL
+grep -qx 'exit 0' "$out/second.txt" && [ "$different" = 0 ] && [ "$lost" = 0 ] || verdict=FAIL
 # The list itself has to be able to tell the two apart: in the second Linux before anything was put back it must differ.
 # With raise's own image there is no such moment for the list, and the other rounds have shown it.
 [ -n "${SMALL:-}" ] || ! python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/empty.txt" > /dev/null 2>&1 || verdict=INCOMPLETE
-echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt"); results in $out"
+echo "$verdict machines=$taps left_out=${left_out:-nothing} $(cat "$out/counted.txt"); connections: $(cat "$out/lost.txt"); results in $out"
 [ "$verdict" = PASS ]
