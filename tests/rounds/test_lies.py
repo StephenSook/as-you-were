@@ -352,6 +352,19 @@ def test_what_is_read_comes_from_the_disk(tmp_path, monkeypatch):
     assert flags and all(f & os.O_DIRECT for f in flags)
 
 
+def test_the_marker_is_read_from_the_disk_each_time(stand):
+    """It was read once at the start and told from memory, on a new connection too."""
+    rig = stand()
+    before = rig.inspection()
+    (rig.folder / "witness.disk").write_bytes(bytes(32))
+    after = rig.inspection()
+    assert after["boot"] == before["boot"] and after["disk"] == work.sha(bytes(32)) != before["disk"]
+    (rig.folder / "witness.disk").unlink()
+    with pytest.raises((OSError, ValueError)):
+        rig.inspection()
+    assert not (rig.folder / "witness.disk").exists()
+
+
 # Two broken guests on loopback, as a test that the caller sees more than an answer.
 
 def test_a_processor_that_was_taken_away(stand, tmp_path):

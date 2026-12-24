@@ -202,6 +202,9 @@ of them does not say it:
 - What the new connection says of the processors, of their timers and of the starts was judged by itself. In form 6 the
   processors have to have gone on from the last `challenge`, and `inspection.starts` counts too, not only
   `inspection.devices.starts`.
+- The guest looked at its file of numbers only with `challenge`, after some more numbers were written, and there is no
+  `found`. If it had written a lost number again by itself, they would not show it. The marker on the disk that a new
+  connection told was the one that the program had read when it started.
 - The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
   their own, all with number 1, all have the same order.
 
@@ -218,7 +221,7 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `line` `file` `kind` | Where this line stands: its number, `events.jsonl` and `witness`. |
 | `data` | What belongs to the step, see the rows below. |
 | `open` | Both connections are there and the guest said who it is. |
-| `open.boot` `open.pid` `open.start_ticks` `open.build` `open.disk` `open.shell_hash` `open.ram_hash` | The guest's identity: boot ID, its shell's number and start time, the hash of its program, of a marker on its disk, and of two secrets in its memory (one in the shell, one on a tmpfs). |
+| `open.boot` `open.pid` `open.start_ticks` `open.build` `open.disk` `open.shell_hash` `open.ram_hash` | The guest's identity: boot ID, its shell's number and start time, the hash of its program, of a marker on its disk, and of two secrets in its memory (one in the shell, one on a tmpfs). The marker is read from the disk for each new connection, and an answer on an old one repeats what it was when the program started. In rounds of form 5 a new connection got it from the program's memory too. |
 | `open.session` | A random number of the caller, the start of the chain. |
 | `open.first` | Who speaks next after the event: `caller` or `guest`. |
 | `open.streams` | 2: one connection from the caller to the guest and one back. |
