@@ -38,7 +38,7 @@ line=$(grep -E '^Earlier import commits:' "$note" || true)
 [ -n "$line" ] || exit 0
 # shellcheck disable=SC2016 # the backticks are part of the page
 entry='`[0-9a-f]{40}` \(v[0-9]+\.[0-9]+\.[0-9]+\)'
-{ [ "$(grep -c . <<< "$line")" = 1 ] && grep -qE "^Earlier import commits: $entry(, $entry)*\.?\r?$" <<< "$line"; } ||
+{ [ "$(grep -c . <<< "$line")" = 1 ] && grep -qE "^Earlier import commits: $entry(, $entry)*\.?[[:space:]]*$" <<< "$line"; } ||
   { echo "$note: the line of earlier import commits is not a list of commits with their releases"; exit 1; }
 while read -r commit tag; do
   git merge-base --is-ancestor "$commit" HEAD || { echo "$commit is not in this history"; exit 1; }
