@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::Path;
 use std::time::Instant;
 use std::{io, thread};
@@ -18,7 +19,7 @@ use virtax_network_maps::{PIN_DIRECTORY, SINGLE_NODE_PIN_DIRECTORY, names};
 
 use crate::flows::{self, Flows, NoRoom, OF_INGRESS, OF_WORKER, REMEMBERED};
 use crate::ground;
-use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, PLACE, Tap, address, is_here, number, parts, run};
+use crate::known::{CARDS, Card, INGRESS_PINS, Known, Node, OWNERS, PLACE, Tap, address, is_here, number, parts, run};
 use crate::last::{self, End, Keys, Waits};
 use crate::left::{Back, LeftOut};
 use crate::nat;
@@ -27,6 +28,8 @@ use crate::tables::{Pinned, Table, write};
 /// The device of virtax by which this host reaches the machines, and the mark of the routes that are virtax' own.
 const DEVICE: &str = "virtax-net0";
 const PROTOCOL: &str = "157";
+/// Is there from the first change of `put` until it is done. It goes with this Linux.
+const BEGUN: &str = "/run/raise/net-begun";
 /// The nft table that keeps this Linux from answering for machines that are not back.
 const SILENCE: &str = "raise-net";
 /// Every port that a program can have been given.
@@ -86,6 +89,36 @@ fn not_yet(pins: &[&str]) -> Result<(), String> {
 /// was given away already is refused, and then the machines come back without those connections. `back` are the taps of
 /// the machines that go on.
 pub fn put(list: &Known, back: Back) -> Result<Done, String> {
+    once(Path::new(BEGUN), |changes| make(list, back, changes))
+}
+
+/// Runs this if nothing like it runs or has broken off, and says so in `mark` from before the first change until it is
+/// done. `make` sets the flag that it gets when it begins to change something. If it fails after that, or ends without a
+/// word, the mark stays, and nobody makes a second network on top of half of the first one.
+fn once<T>(mark: &Path, make: impl FnOnce(&mut bool) -> Result<T, String>) -> Result<T, String> {
+    let failed = |error: io::Error| format!("{}: {error}", mark.display());
+    if let Some(folder) = mark.parent() {
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(folder).map_err(failed)?;
+    }
+    match fs::File::options().write(true).create_new(true).mode(OWNERS).open(mark) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Err(format!(
+            "{} is there: the network was begun in this Linux and is not finished. If nobody is at it any more, only a new \
+             start of the server makes it whole",
+            mark.display()
+        )),
+        Err(error) => Err(failed(error)),
+        Ok(_) => {
+            let mut changes = false;
+            let made = make(&mut changes);
+            if made.is_ok() || !changes {
+                fs::remove_file(mark).map_err(failed)?;
+            }
+            made
+        }
+    }
+}
+
+fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
     let mut watch = Watch::new("");
     watch.step("a Linux without a network of virtax", || {
         not_yet(&[PIN_DIRECTORY, INGRESS_PINS, SINGLE_NODE_PIN_DIRECTORY])
@@ -102,6 +135,7 @@ pub fn put(list: &Known, back: Back) -> Result<Done, String> {
     })?;
     let (known, waits) = (&known, &waits);
     let mut left_out = LeftOut::new(&list.taps, back);
+    *changes = true;
     watch.step("modules", ground::prepare)?;
     watch.step("silence", || run("nft", &["-f", "-"], &silence(list, waits)?))?;
     let stays = silent(list, waits)?;
@@ -559,6 +593,34 @@ mod tests {
                      \t\tiifname != \"lo\" tcp dport { 443 } drop\n";
         let waits = Waits { handed, more_ports: true, ..Waits::default() };
         assert_eq!(silent(&list, &waits), Ok(Some(text(rules))));
+    }
+
+    #[test]
+    fn a_network_that_was_begun_is_not_begun_again() {
+        let folder = std::env::temp_dir().join(format!("raise-net-begun-{}", std::process::id()));
+        let mark = folder.join("net-begun");
+        let refused = |begun: Result<u8, String>| {
+            assert!(begun.expect_err("one is not finished").contains("is not finished"));
+        };
+        // While one is at it, and after one that changed something and broke off.
+        let begun = once(&mark, |changes| {
+            *changes = true;
+            refused(once(&mark, |_| Ok(1)));
+            Err::<u8, _>("no card".to_owned())
+        });
+        assert_eq!(begun, Err("no card".to_owned()));
+        refused(once(&mark, |_| Ok(2)));
+        fs::remove_file(&mark).expect("it stayed");
+        // One that was refused before it changed anything is no reason, and neither is one that is done.
+        assert_eq!(once(&mark, |_| Err::<u8, _>("another list".to_owned())), Err("another list".to_owned()));
+        for number in [3, 4] {
+            let made = once(&mark, |changes| {
+                *changes = true;
+                Ok(number)
+            });
+            assert_eq!(made, Ok(number));
+        }
+        fs::remove_dir(&folder).expect("nothing is left in it");
     }
 
     #[test]

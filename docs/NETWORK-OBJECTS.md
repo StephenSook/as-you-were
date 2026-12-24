@@ -18,7 +18,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
   dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
 - `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
-  ends with 1: that network is newer than the list.
+  ends with 1: that network is newer than the list. From before its first change until it is done there is the file
+  `/run/raise/net-begun`. A second `put` that finds it changes nothing and ends with 1, whether the other one still runs or
+  broke off half way: only a new start of the server makes such a network whole. A `put` that was refused before it changed
+  anything takes the file away again.
 - Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
   memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
   crashed can be damaged. A key that only one of them has, that they have with different values, or whose row cannot be
