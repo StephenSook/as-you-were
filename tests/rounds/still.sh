@@ -73,6 +73,7 @@
 # on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
 # REGION is the size of the kept region in GiB (1), CPUS the number of processors (4, as `less` needs it). IOMMU=amd-iommu or
 # IOMMU=intel-iommu gives the server one, which then stands between the memory and the second network card and the drive.
+# UEFI names the folder with OVMF_CODE_4M.fd and OVMF_VARS_4M.fd (Ubuntu's package ovmf): the server starts with that firmware.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -158,6 +159,10 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   more+=" -drive file=$work/drive.img,if=none,id=drive,format=raw -device nvme,serial=1,drive=drive -device edu"
   # Two watchdogs that really restart the server: one on a card, and the one in the chipset.
   more+=" -device i6300esb -global ICH9-LPC.noreboot=false -action watchdog=reset"
+  if [ -n "${UEFI:-}" ]; then
+    cp "$UEFI/OVMF_VARS_4M.fd" "$work/"
+    more+=" -drive if=pflash,format=raw,readonly=on,file=$UEFI/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=$work/OVMF_VARS_4M.fd"
+  fi
   if [ "$keeps" = machines ]; then
     sizes+=(--region "$region")
     server down "$n"
@@ -393,7 +398,8 @@ finish() { # what ran, and the hashes of everything that is kept
   local tree
   tree=$(git -C "$repo" rev-parse 'HEAD^{tree}')
   [ -z "$(git -C "$repo" status --porcelain)" ] || tree="$tree with changes"
-  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1'; echo "tree $tree, for $keeps, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
+  { on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; [ -d /sys/firmware/efi ] && echo "firmware: UEFI" || echo "firmware: BIOS"'
+    echo "tree $tree, for $keeps, $cpus processors, a kept region of $region GiB, IOMMU: ${IOMMU:-none}"; } > "$out/where.txt"
   server down "$n"
   [ "$keeps" = machines ] || server down "${CONTROL:-$((n + 1))}"
   (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
