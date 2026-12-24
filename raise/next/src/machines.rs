@@ -174,6 +174,11 @@ pub struct Way {
 /// All that needs no network is done while that comes up. The monitor opens its taps as soon as they are there: a frame
 /// that comes before the machine runs then waits in the tap, and is not lost.
 pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
+    let log = programs::socket(&machine).with_extension("log");
+    bring(machine, way).await.map_err(|why| programs::with_last_words(why, &log))
+}
+
+async fn bring(machine: String, way: Way) -> Result<(), String> {
     let refused = |what: &'static str| move |status: tonic::Status| format!("{what}: {}", status.message());
     let begun = async {
         let directory = Path::new(programs::MACHINES).join(&machine);
