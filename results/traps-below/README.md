@@ -29,7 +29,9 @@ v7.0 was not read, and the KVM was not changed to try it. The reading fits what 
 
 In `after-a-crash` are ten rounds of our build `ac8be1ee6f` with two busy processors and a crash, each processor of the test
 server on a processor of its own (`apart-1` to `apart-10`; `apart.txt` inside each round has where the threads were allowed to
-run, before and after). No trap was missed in them, neither before the crash nor after it.
+run, before and after). No trap was missed in them, neither before the crash nor after it. Five more of the same rounds were
+played afterwards with loose threads (`loose` in [results/processors](../processors/README.md)). None was missed there
+either. Five are too few to say that this build misses none with loose threads.
 
 `loose-1` to `loose-3` are three rounds of the older build `35828c8be2` with loose threads. After the comeback each missed
 some traps in one turn: 34 of 74,438 after 259 ms, 17 of 50,505 after 401 ms, 1 of 80,262 after 387 ms. In 38 rounds of that
