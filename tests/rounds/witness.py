@@ -46,6 +46,12 @@ def clock():
     return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
 
 
+def now():
+    """Seconds, for a wait that has to be as long as the judges measure it. The ordinary clock is set right all the
+    time, and by it two minutes can be some milliseconds shorter."""
+    return clock() / 10**9
+
+
 def save(path, data, mode="a", sync=True):
     with path.open(mode) as f:
         f.write(json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n")
@@ -94,7 +100,7 @@ def packet(sock, deadline, over=None, buf=None):
     # A drip feed must not renew the timeout.
     buf = bytearray() if buf is None else buf
     while len(buf) < REPLY:
-        remaining = deadline - time.monotonic()
+        remaining = deadline - now()
         if remaining <= 0 or over and over.is_set():
             raise TimeoutError
         if held_back(sock):
@@ -241,7 +247,7 @@ def knows(answer, word, challenge):
 def tell(target, word, timeout=15):
     """Give the guest a word, once in its life. A guest that has another one keeps that."""
     with connect(target, timeout) as sock:
-        row, _ = handshake(sock, "tell", secrets.token_hex(32), time.monotonic() + timeout,
+        row, _ = handshake(sock, "tell", secrets.token_hex(32), now() + timeout,
                            sha(word.encode()))
     if not row["word_ok"]:
         raise Violation("wrong_word")
@@ -249,9 +255,9 @@ def tell(target, word, timeout=15):
 
 def inspect(target, timeout=15, word=None, numbers=None):
     word = word and sha(word.encode())
-    end = time.monotonic() + timeout
+    end = now() + timeout
     for _ in range(60):
-        left = end - time.monotonic()
+        left = end - now()
         if left <= 0:
             break
         try:
@@ -348,7 +354,7 @@ class Witness:
                                     [sock.getsockname()[1] for sock in (self.sock, listener)])
                 self.sock.settimeout(min(timeout, 5))
                 self.sock.connect(there)
-                end = time.monotonic() + timeout
+                end = now() + timeout
                 self.identity, self.verifier = handshake(
                     self.sock, "open", self.session, end, self.word, listener.getsockname()[1])
                 about = {k: self.identity.pop(k) for k in ("cpus", "starts", "word_ok")}
@@ -357,7 +363,7 @@ class Witness:
                     raise Violation("wrong_word")
                 if cpus and cpus != self.cpus:
                     raise Violation("processors_changed")
-                listener.settimeout(max(0.001, end - time.monotonic()))
+                listener.settimeout(max(0.001, end - now()))
                 self.reverse, _ = listener.accept()
                 self.peer = self.reverse
             self.mark("open", dict(**self.identity, session=self.session, first=first,
@@ -464,8 +470,8 @@ class Witness:
                                   (socket.TCP_KEEPCNT, 100)):
                 sock.setsockopt(socket.SOL_SOCKET if option == socket.SO_KEEPALIVE else socket.IPPROTO_TCP,
                                 option, value)
-        end = time.monotonic() + FAREWELL
-        while time.monotonic() < end and any(counters(sock, b"")["state"] == OPEN
+        end = now() + FAREWELL
+        while now() < end and any(counters(sock, b"")["state"] == OPEN
                                              for sock in (self.sock, self.reverse)):
             time.sleep(0.1)
         self.count_tcp()
@@ -477,7 +483,6 @@ class Witness:
     def ask(self, op, timeout):
         if self.sock is not self.original or self.reverse is not self.peer:
             raise Violation("reconnected")
-        end = time.monotonic() + timeout
         count = self.count + 1
         nonce = self.pulse if op == "pulse" else secrets.token_hex(32)
         msg = dict(op=op, count=count, nonce=nonce)
@@ -489,6 +494,7 @@ class Witness:
         out = [] if op == "pulse" else [("from_caller", self.sock, json.dumps(msg).encode() + b"\n"),
                                         ("from_guest", self.reverse, bytes.fromhex(nonce))]
         self.sent = caller["t_ms"] = self.elapsed()
+        end = now() + timeout
         try:
             for name, sock, data in out:
                 sock.settimeout(timeout)

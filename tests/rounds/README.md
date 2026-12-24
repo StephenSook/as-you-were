@@ -17,7 +17,9 @@ Only a commit of this repository's own history is taken, so a round that somebod
 program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
 from before form 5 do not name all of them and are refused.
 
-A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
+A caller outside the test server opens two TCP connections to a guest and numbers its requests. (The
+guest opens the second one itself, so it has to be able to reach the caller: one behind a home router gets
+INCOMPLETE `guest_error`.) Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of
 the whole server (`panic`). Two more rounds have no crash and a guest that does not answer: all its
 processors stand still (`stopped`), or its old connections bring nothing more (`cut`). The caller goes
