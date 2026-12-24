@@ -147,7 +147,7 @@ class Owned:
         return path
 
     def _match(self, entry):
-        if not self.provider or entry["name"] not in {"network", "disk", "machine", "port"}:
+        if not self.provider or entry["name"] not in {"network", "disk", "machine", "port", "point"}:
             raise ValueError("no provider")
         label = entry["label"]
         rows = self.provider.labeled(entry["name"], label)

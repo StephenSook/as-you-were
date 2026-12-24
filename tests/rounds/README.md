@@ -387,8 +387,9 @@ the same judges as any other round. What the rounds have in common lies beside t
 | File | Meaning |
 |---|---|
 | `cases.json` `rounds.jsonl` `totals.json` | The plan of the sixteen rounds, a line for each as above, and how many had which verdict. |
-| `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, and after how many hundredths of a second it writes changed files out. |
-| `machines.jsonl` | One line for each machine: its worker, and when virtax said that it was there (`ready_ns`). |
+| `servers.jsonl` | One line for each server just before the crash: whether it is one of those that crash (`crash`), whether a second Linux was loaded there, how long its Linux had been running, after how many hundredths of a second it writes changed files out, and the line that it was started with (`line`). |
+| `machines.jsonl` | One line for each machine: its worker, the worker that it was made on and moved away from before the crash (`made_on`), whether it began from a point of another machine (`from_point`), and when virtax said that it was there (`ready_ns`). |
+| `looked-up.jsonl` | What a user sees who asks virtax for a machine: the whole answers of `vx machine get <id> --json` and `vx machine get <id>`, for each machine 10 s after the last server came back, and once more after 60 s when not all of them went on. |
 | `crash.jsonl` | One line for each server: when the order went out, when its panic was seen, how it came back, and the line of the panic. All times are of the computer's clock (CLOCK_MONOTONIC_RAW). |
 | `control.jsonl` | What each of the three control nodes said of members, machines, disks, networks and ports, before the crash and at least 40 s after it, and how many machine processes each worker had. |
 | `times.json` | When the parts were there again, each as it was seen from outside: a leader, the login of each server, its worker or its ingress. `health` has one row for each change in what virtax said of its members. |

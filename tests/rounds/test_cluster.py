@@ -8,6 +8,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -261,3 +262,78 @@ def test_a_machine_that_is_moved_before_the_crash(monkeypatch):
     moved.machine = "m-1"
     moved.arrive()
     assert said == [("machine", "move"), *[("machine", "get")] * 3, "it answers"]
+
+
+def test_a_machine_from_a_point_of_another_one(monkeypatch):
+    """The one that the point was taken of is stopped before the other one begins, so that each worker has its four."""
+    said = []
+
+    class Owner:
+        def provision(self, kind, send):
+            return send("label")
+
+    def make(self, owner, kind, *args, command=()):
+        said.append((kind, *args))
+        return {"id": f"{kind}-{sum(row[0] == kind and row[1] in ('create', 'copy') for row in said)}"}
+
+    def vx(self, *args, timeout=60):
+        said.append(args)
+        return json.dumps(dict(id="p-1", disks=[dict(name="other", disk="d-8"), dict(name="boot", disk="d-9")]))
+
+    monkeypatch.setattr(cluster.Rig, "make", make)
+    monkeypatch.setattr(cluster.Machine, "vx", vx)
+    monkeypatch.setattr(cluster.Machine, "until", lambda self, kind, ident, there: said.append(("until", ident, *(
+        phase for phase in ("running", "stopped") if there(dict(phase=phase))))))
+    monkeypatch.setattr(cluster.time, "sleep", lambda seconds: None)
+    made = cluster.Machine(5, point=True).make(Owner(), "machine", "create", "d-1", "--net", "eth0=n-1", "--wait")
+    assert made == {"id": "machine-2"}
+    place = ("--net", "eth0=n-1", "--on", "worker-2")
+    assert said == [
+        ("machine", "create", "d-1", *place), ("until", "machine-1", "running"),
+        ("machine", "capture", "machine-1", "--label", "witness=label", "--json"), ("point", "wait", "p-1"),
+        ("point", "get", "p-1", "--json"), ("disk", "copy", "d-9"), ("disk", "wait", "disk-1"),
+        ("machine", "stop", "machine-1", "--force"), ("until", "machine-1", "stopped"),
+        ("machine", "create", "disk-1", "--point", "p-1", *place), ("until", "machine-2", "running")]
+
+
+def test_a_worker_that_takes_no_machine_yet_is_asked_again(monkeypatch):
+    """Only this refusal, and only for a new machine: virtax has made nothing then."""
+    said, naps = [], []
+
+    def vx(self, *args, timeout=60):
+        said.append(args)
+        if len(said) < 3:
+            raise RuntimeError("vx " + " ".join(args[:2])) from RuntimeError(cause)
+        return "made"
+
+    monkeypatch.setattr(cluster.Rig, "vx", vx)
+    monkeypatch.setattr(cluster.time, "sleep", naps.append)
+    cause = "ssh failed (5)"
+    assert cluster.Machine(0).vx("machine", "create", "d-1") == "made" and len(said) == 3 and naps == [1, 1]
+    for args, cause in ((("machine", "create"), "ssh failed (1)"), (("machine", "stop"), "ssh failed (5)")):
+        said.clear()
+        with pytest.raises(RuntimeError):
+            cluster.Machine(0).vx(*args)
+        assert len(said) == 1
+
+
+@pytest.mark.parametrize("all_went_on", [True, False])
+def test_what_a_user_sees_is_kept(tmp_path, monkeypatch, all_went_on):
+    crash = cluster.Crash(tmp_path, 1, [3])
+    crash.rows.append(dict(server=3, back_ns=cluster.clock()))
+    crash.over.set()
+    rig, done = cluster.Machine(2), threading.Event()
+    rig.machine = "mch_1"
+
+    def call(self, action, command, timeout):
+        assert self.number == str(cluster.DESK)
+        if all_went_on:
+            done.set()  # The rounds end while the look goes on.
+        return "{}" if "--json" in command else command.split(";")[0]
+
+    monkeypatch.setattr(cluster.Rig, "call", call)
+    monkeypatch.setattr(cluster, "LOOKS", (0, .1))
+    cluster.look_up(tmp_path, crash, [rig], done)
+    rows = [json.loads(line) for line in (tmp_path / "looked-up.jsonl").read_text().splitlines()]
+    assert [row["after_s"] for row in rows] == ([0] if all_went_on else [0, .1])
+    assert all((row["id"], row["json"], row["text"]) == ("mch_1", "{}", "timeout 5 vx machine get mch_1 2>&1") for row in rows)

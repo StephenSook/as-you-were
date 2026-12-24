@@ -44,9 +44,23 @@ class Run:
         rows = read(root / "machines.jsonl")[0]
         self.ready = {row["id"]: row["ready_ns"] for row in rows}
         self.made_on = {row["id"]: row.get("made_on", row["on"]) for row in rows}
+        self.from_point = {row["id"] for row in rows if row.get("from_point")}
+        # The last look at each machine, as `vx machine get` showed it to a user.
+        self.looked_up = {row["id"]: row for row in read(root / "looked-up.jsonl")[0]}
         self.dying = [s["server"] for s in self.servers if s.get("crash", True)]
         # The first eight rounds are the ones before the crash. Then each machine has one through it.
         self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan[8:]}
+
+    def vx_says(self, ident):
+        row = self.looked_up.get(ident)
+        if row is None:
+            return None
+        try:
+            now = json.loads(row["json"])
+            said = f"{now['phase']}, waiting for: {now.get('waiting') or 'nothing'}"
+        except (TypeError, ValueError, KeyError):
+            said = "no answer"
+        return f"after {row['after_s']} s `vx machine get` says: {said}"
 
     def machine(self, trial):
         path = self.root / f"{trial['round']}-{trial['case']}"
@@ -58,6 +72,7 @@ class Run:
         # What a machine beside the crash was asked on new connections meanwhile.
         beside, _ = read(path.with_suffix(".jsonl")) if trial["case"] == "live" else ([], None)
         return dict(id=before.get("id"), on=before.get("on"), made_on=self.made_on.get(before.get("id")),
+                    from_point=before.get("id") in self.from_point, vx_says=self.vx_says(before.get("id")),
                     case=trial["case"], asked_ns=asked,
                     beside=beside, longest_wait_ms=max((row["took_ms"] for row in beside), default=None),
                     boot=r.open.get("boot"),
@@ -244,9 +259,12 @@ def words(found):
         # A comeback is over when the caller hears something again, and a new start when it finds the new one.
         time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]
         moved = f", moved there from {m['made_on']}" if m["made_on"] not in (None, m["on"]) else ""
+        moved += ", made from a point" if m["from_point"] else ""
         lines.append(f"machine {i} on {m['on']}{moved}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
                      f"{m['confirmed']}, on its disk {m['on_disk']}; marker {m['disk_survived']}; {'silent for' if m['verdict'] == 'PASS' else 'started again after'} "
                      f"{'?' if time is None else round(time / 1000, 1)} s")
+        if m["verdict"] != "PASS" and m["vx_says"]:
+            lines.append(f"  {m['vx_says']}")
     lines += [f"server {n}: crashed after {found['up_s'][n]} s, came back by {how}" for n, how in found["back"].items()]
     lines.append(", ".join(f"{name} {s} s" for name, s in found["times"].items()))
     lines.append(f"the crash met {found['met'].get('request', 0)} requests and {found['met'].get('guest_line', 0)} lines of a guest")

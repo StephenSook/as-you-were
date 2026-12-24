@@ -139,12 +139,31 @@ def test_all_eight_went_on(kept):
     assert all(55 < m["age_s"] <= 60 for m in found["machines"].values()) and set(found["up_s"].values()) == {12.0}
 
 
-def test_a_moved_machine_is_named(copy):
+def test_a_moved_machine_and_one_from_a_point_are_named(copy):
     rows = [json.loads(line) for line in (copy / "machines.jsonl").read_text().splitlines()]
-    rows[0]["made_on"] = "worker-3"
+    rows[0]["made_on"], rows[5]["from_point"] = "worker-3", True
     (copy / "machines.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
-    said = [line for line in words(judge(copy)).splitlines() if "moved there" in line]
-    assert len(said) == 1 and "on worker-2, moved there from worker-3," in said[0]
+    said = [line for line in words(judge(copy)).splitlines() if "moved there" in line or "point" in line]
+    assert len(said) == 2 and "on worker-2, moved there from worker-3," in said[0]
+    assert said[1].startswith("machine 6 on ") and ", made from a point," in said[1]
+
+
+def test_what_virtax_says_of_a_machine_that_did_not_go_on(lost, tmp_path):
+    """The last look counts. For a machine that went on there is nothing to say."""
+    copy = tmp_path / "copy"
+    shutil.copytree(lost, copy)
+    ids = [json.loads(line)["id"] for line in (copy / "machines.jsonl").read_text().splitlines()]
+    now = dict(phase="running", waiting="it did not come back")
+    looks = [dict(id=ids[0], after_s=10, json="error: x"), dict(id=ids[0], after_s=60, json=json.dumps(now)),
+             dict(id=ids[1], after_s=60, json=None)]
+    (copy / "looked-up.jsonl").write_text("".join(json.dumps(row) + "\n" for row in looks))
+    found = judge(copy)
+    said = [line for line in words(found).splitlines() if "vx machine get" in line]
+    assert said == ["  after 60 s `vx machine get` says: running, waiting for: it did not come back",
+                    "  after 60 s `vx machine get` says: no answer"]
+    for m in found["machines"].values():
+        m["verdict"] = "PASS"
+    assert "vx machine get" not in words(found)
 
 
 def test_a_request_and_a_line_of_the_guest_are_counted_apart(kept, monkeypatch):

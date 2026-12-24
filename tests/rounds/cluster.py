@@ -33,12 +33,15 @@ SERVERS = (60, 61, 62)
 WORKERS = {"worker-2": 61, "worker-3": 62}
 MACHINES = 8
 MOVED = (0, 2)  # With --moved: one machine on each worker, which was made on the other one.
+NO_ROOM = "ssh failed (5)"  # The way in which vx ends when no worker has room for a machine.
+POINT = (5,)  # With --point: a machine that begins in the middle of another one's life, from a point of it.
 FIELDS = {"node": ("name", "kind", "health", "membership", "placement"),
           "machine": ("id", "made", "name", "on", "phase", "wanted", "shape"),
           "disk": ("id", "made", "ready", "size", "frozen"), "network": ("id", "made", "name"),
           "port": ("id", "made", "port", "protocol", "to")}
 # virtax gives up a server after 30 s and may then start its machines on another one. A copy like that has to show.
 GIVEN_UP = 40
+LOOKS = (10, 60)  # s after the last server came back: then `vx machine get` is kept of each machine
 
 
 class Crash:
@@ -107,10 +110,11 @@ def through(rig, w, crash, asked):
 class Machine(Rig):
     """A machine on one of the workers. Its server is that worker's, and vx is on the desk."""
 
-    def __init__(self, i, moved=False):
+    def __init__(self, i, moved=False, point=False):
         self.worker = ("worker-2", "worker-3")[i // 2 % 2]  # Who speaks first changes with every single one.
         self.made_on = next(name for name in WORKERS if name != self.worker) if moved else self.worker
         super().__init__(WORKERS[self.worker])
+        self.point = point
         self.helper, self.crash, self.stopping, self.beside = Rig(DESK), None, False, False
 
     def call(self, action, *args, **limits):
@@ -135,11 +139,29 @@ class Machine(Rig):
     def make(self, owner, kind, *args, command=()):
         if kind != "machine":
             return super().make(owner, kind, *args, command=command)
+        row = self.placed(owner, *args, command=command)
+        return self.from_point(owner, row["id"], args[args.index("--net") + 1]) if self.point else row
+
+    def placed(self, owner, *args, command=()):
         words = [*(a for a in args if a != "--wait"), "--on", self.made_on]
-        row = super().make(owner, kind, *words, command=command)
+        row = super().make(owner, "machine", *words, command=command)
         if "--wait" in args:
-            self.until(kind, row["id"], lambda now: now["phase"] == "running")
+            self.until("machine", row["id"], lambda now: now["phase"] == "running")
         return row
+
+    def from_point(self, owner, first, net):
+        """virtax writes down the memory and the disk of the machine that runs, and makes another one that goes on from
+        there. The one that it was taken of is stopped."""
+        time.sleep(5)  # Its program runs by then.
+        point = owner.provision("point", lambda label: json.loads(
+            self.vx("machine", "capture", first, "--label", "witness=" + label, "--json")))["id"]
+        self.vx("point", "wait", point, timeout=100)
+        boot, = (d["disk"] for d in json.loads(self.vx("point", "get", point, "--json"))["disks"] if d["name"] == "boot")
+        disk = super().make(owner, "disk", "copy", boot)["id"]
+        self.vx("disk", "wait", disk)
+        self.vx("machine", "stop", first, "--force", timeout=10)
+        self.until("machine", first, lambda now: now["phase"] == "stopped")
+        return self.placed(owner, "create", disk, "--point", point, "--net", net, "--wait")
 
     def arrive(self):
         """virtax moves the machine to the worker that it is tested on, while it runs."""
@@ -151,7 +173,16 @@ class Machine(Rig):
     def vx(self, *args, timeout=60):
         if args[:2] == ("disk", "wait"):
             return self.until("disk", args[2], lambda now: now["ready"] is True, timeout)
-        return super().vx(*args, timeout=timeout)
+        end = time.monotonic() + timeout
+        while True:
+            try:
+                return super().vx(*args, timeout=timeout)
+            except RuntimeError as exc:
+                # A worker that is alive takes a machine only when its way to the others is open as well, which is some
+                # seconds after its start. Until then virtax refuses, and has made nothing.
+                if args[:2] != ("machine", "create") or str(exc.__cause__) != NO_ROOM or time.monotonic() > end:
+                    raise
+            time.sleep(1)
 
     def until(self, kind, ident, there, timeout=60):
         """Asks again and again. When eight machines are made at once, `vx` itself sometimes waits until its time is
@@ -270,6 +301,23 @@ def times(root, crash):
              leader_ns=led.result()[0], servers=servers, health=seen.result(), load_before=load, load_after=os.getloadavg()), "x")
 
 
+def look_up(root, crash, rigs, all_went_on):
+    """What a user sees who asks virtax for a machine after the crash. When all went on there is no second look."""
+    if not crash.over.wait(300) or len(crash.rows) != len(crash.servers):
+        return
+    back = max(int(row["back_ns"]) for row in crash.rows)
+    for seconds in LOOKS:
+        if all_went_on.wait(max(0, back + seconds * 10**9 - clock()) / 10**9):
+            return
+        for rig in rigs:
+            ask = f"timeout 5 vx machine get {rig.machine}"
+            try:
+                raw, text = (Rig(DESK).call("ssh", f"{ask}{how} 2>&1; true", timeout=10) for how in (" --json", ""))
+            except (RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+                raw, text = None, f"nobody could be asked: {type(exc).__name__}"
+            save(root / "looked-up.jsonl", dict(id=rig.machine, after_s=seconds, at_ns=clock(), json=raw, text=text))
+
+
 def prepare():
     """A disk with the machines' image that never ran. Each machine gets a copy of it, also without a network."""
     rig = Rig(DESK)
@@ -305,7 +353,8 @@ def ready(root, args):
         if (loaded == "1") != (args.takeover and not normal):
             raise ValueError(f"server {n - 59} says of a second Linux: {loaded}")
         save(root / "servers.jsonl", dict(server=n - 59, crash=crashes, second_linux=loaded == "1", uptime_s=float(uptime),
-             dirty_expire_cs=int(expire), dirty_writeback_cs=int(writeback)))
+             dirty_expire_cs=int(expire), dirty_writeback_cs=int(writeback),
+             line=rig.call("ssh", "cat /proc/cmdline", timeout=10).strip()))
 
 
 def stop_all(rigs, pool):
@@ -332,7 +381,7 @@ def plan(rigs, takeover):
 
 
 def crash_all(root, args, stack):
-    rigs = [Machine(i, args.moved and i in MOVED) for i in range(MACHINES)]
+    rigs = [Machine(i, args.moved and i in MOVED, args.point and i in POINT) for i in range(MACHINES)]
     for rig in rigs:
         rig.beside = args.only not in (None, int(rig.number) - 59)
     live, then = plan(rigs, args.takeover)
@@ -353,7 +402,7 @@ def crash_all(root, args, stack):
         rig.takeover = args.takeover
         rig.create(owner)
         rig.arrive()
-        return dict(id=rig.machine, on=rig.worker, made_on=rig.made_on, ready_ns=clock())
+        return dict(id=rig.machine, on=rig.worker, made_on=rig.made_on, from_point=rig.point, ready_ns=clock())
 
     with startup(), ThreadPoolExecutor(4) as some:
         for row in list(some.map(create, rigs, owners)):
@@ -380,12 +429,16 @@ def crash_all(root, args, stack):
               flush=True)
         for rig in rigs:
             rig.crash = crash
-        others = [threading.Thread(target=times, args=(root, crash))]
+        all_went_on = threading.Event()
+        others = [threading.Thread(target=times, args=(root, crash)),
+                  threading.Thread(target=look_up, args=(root, crash, rigs, all_went_on))]
         if beside == MACHINES:  # No machine dies with this server, so none of them gives the order.
             others.append(threading.Thread(target=crash.all.wait))
         for thread in others:
             thread.start()
         rows += pool.map(one, rigs, then)
+        if all(row["verdict"] == "PASS" for row in rows):
+            all_went_on.set()
         for thread in others:
             thread.join()
         if crash.rows:
@@ -410,6 +463,8 @@ def main():
     p.add_argument("--normal", type=int, choices=[1, 2, 3], help="this server starts again in the normal way")
     p.add_argument("--moved", action="store_true",
                    help="two of the machines were made on the other worker, and virtax moved them before the crash")
+    p.add_argument("--point", action="store_true",
+                   help="one of the machines goes on from a point, which virtax took of another one while that ran")
     p.add_argument("--only", type=int, choices=[1, 2, 3], help="this server crashes, and the other two do not")
     p.add_argument("--wait", type=float, default=45, help="seconds in which the machines only run, before their rounds")
     p.add_argument("--create-at", type=float, default=0, help="no machine before the servers are up for so many seconds")
