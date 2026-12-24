@@ -82,7 +82,7 @@ Network after a crash:
   a server by itself. Shown false by: `raise-net take`, which prints the kind, on a server of another kind.
 - Whatever changes in the network of a virtax server either makes the kernel send a message about a device, an IPv4 address,
   a route or a rule, or is an entry in one of the tables that `raise-net follow` looks at, or a setting that it reads every
-  5 s. Shown false by: `tests/rounds/follow.sh`, for public ports and nets of machines. <!-- not a result: a setting -->
+  5 s. Shown false by: `tests/rounds/follow.sh`, for public ports and nets of machines. <!-- not a result: the interval set in raise/net/src/follow.rs -->
 - The kernel gives the folder of a module in `/sys/module` a new number each time the module is loaded, so the same number
   means that its variables lie where they did. Not shown by a test: no module was taken out and loaded again.
 - The dead kernel's boot id lies at `sysctl_bootid`, 16 bytes as they are read in `/proc/sys/kernel/random/boot_id`. Shown
