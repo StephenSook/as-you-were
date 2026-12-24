@@ -19,6 +19,8 @@
 #                   as whole
 #   program         it dies of a wrong write in a program's call to the kernel, which alone would only end that program:
 #                   as whole
+#   memory          a page of its memory breaks, and it dies of that: as whole, and `raise grow` takes nothing back and says
+#                   why. The page is broken in name only, so a second Linux that reads it does not die of it here
 #   less            one processor was switched off before: it goes on with the others
 #   deaf            one processor never hears the stop signal: nothing goes on, the processor is named
 #   late            one hears it only after 1.5 s: it goes on with nobody writing, or it does not go on
@@ -82,7 +84,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
+kinds=(whole oops program memory less deaf late stranger stuck switches other layout unused device disks watchdog system restart twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors CONTROL-restart)
 [ "${IOMMU:-}" != amd-iommu ] || kinds+=(old CONTROL-grow)
 keeps=${KEEPS:-machines}
@@ -226,6 +228,7 @@ round() { # round <kind> <number>
     device) over="modules/vhost_net ''" ;;
     oops) way='oops=1' ;;
     program) way='oops=2' ;;
+    memory) way='oops=3' over="look.how 'real /dev/vda1'" ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
     CONTROL-restart) [ $((number % 2)) = 0 ] || raise='raise-stop-watchdog' ;;&
@@ -292,6 +295,7 @@ round() { # round <kind> <number>
   running=$(on nproc)
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
+  [ "$kind" != memory ] || breaks "$from" > "$work/breaks.txt" 2>&1 &
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh crash $crash $deaf $late $way" \
     > /dev/null 2>&1 < /dev/null || true # ignored: the login never ends in order, its server is gone.
   back "$boot"
@@ -320,6 +324,11 @@ round() { # round <kind> <number>
     "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$loaded_by" "$(date -u +%FT%TZ)" > "$to/round.json"
   # ignored: whatever becomes of this Linux then, it is given what is not its own.
   [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
+  if [ "$kind" = memory ]; then
+    # shellcheck disable=SC2016 # for the server
+    on 'cd /root/still; for what in "grow --image second.img" loaded; do grep MemTotal /proc/meminfo; ./raise $what; done
+      grep MemTotal /proc/meminfo' > "$to/further.txt" 2>&1 || true # ignored: count.py reads what each of them says.
+  fi
   # What the second Linux left out has no name in this one.
   # ignored: count.py reads how far it came.
   [ "$kind" != again ] || on 'bash /root/still/server.sh further' > "$to/third.txt" 2>&1 || true
@@ -330,8 +339,19 @@ round() { # round <kind> <number>
     switches | CONTROL-clock) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
     twice) round again "$number" ;;
-    CONTROL-grow | again) restart --force ;;
+    CONTROL-grow | again | memory) restart --force ;;
   esac
+}
+
+breaks() { # breaks <place on the console>: the page that the server names there after that is broken now
+  local page='' end=$((SECONDS + 20))
+  until [ -n "$page" ]; do
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 0.1
+    page=$(server console "$n" --from "$1" | tr -d '\r' |
+      sed -n 's/.*planted by a test: broken memory at \(0x[0-9a-f]*\), on processor \([0-9]*\)$/\2:\1/p')
+  done
+  server crash "$n" --by "memory:$page"
 }
 
 again() { # again <words>: restart the server with these words on its kernel line, or without them

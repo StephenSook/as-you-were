@@ -16,6 +16,9 @@ STAYED = re.compile(r"look: still here after (\d+) s")
 OWN = "raise-first: the server's own system starts beside the machines"
 # The dump tool of the server's own system, in the second Linux.
 DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
+# The kernel's mark for a line about the hardware, and what `raise` says of such a crash.
+BROKEN = "[Hardware Error]: "
+DIED_OF_IT = "NOT PROTECTED: the dead Linux died of a machine check, and which memory is broken is not known here\n"
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
 
 # As many as the list has that the image is built from.
@@ -290,6 +293,20 @@ def judge(folder):
             more += then.replace(", memory", ", in the third Linux memory")
         seen += more + "".join(f", {what}" for what in missing)
 
+    if kind == "memory":
+        text = (folder / "further.txt").read_text()
+        sizes = re.findall(r"^MemTotal: +(\d+) kB$", text, re.M)
+        missing = [
+            what
+            for what, wrong in {
+                "it did not die of broken memory": "Kernel panic - not syncing: Fatal " not in console or BROKEN not in console,
+                "raise grow did not say why it takes nothing, or raise loaded did not": text.count(DIED_OF_IT) != 2,
+                "this Linux has another size than before": len(sizes) != 3 or len(set(sizes)) != 1,
+            }.items()
+            if wrong
+        ]
+        seen += f", {'; '.join(missing) or 'raise grow took nothing back'}"
+
     if kind.endswith("monitors"):
         if OWN not in console:
             return False, False, seen + ", and the server's own system did not start in the second Linux"
@@ -365,6 +382,7 @@ def judge(folder):
         "whole": lambda: whole,
         "oops": lambda: whole,
         "program": lambda: whole,
+        "memory": lambda: whole and OWN in console and not missing,
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole and not missing,
         "less": lambda: whole and wake["processors"] == 3,

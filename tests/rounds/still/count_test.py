@@ -216,6 +216,20 @@ def third(text):
     return "again", PANIC + LOOK2, BOTH, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", FURTHER, FIRST, OWN_LOAD, (1, 1), text
 
 
+MEMORY = (
+    "[   14.8] planted by a test: broken memory at 0x12345000, on processor 1\n"
+    "[   14.9] mce: [Hardware Error]: CPU 1: Machine Check Exception: 5 Bank 4: be00000000000135\n"
+    "[   14.9] Kernel panic - not syncing: Fatal machine check on current CPU\n"
+)
+SMALL = "MemTotal:         894800 kB\n"
+NONE_TAKEN = 2 * (SMALL + "NOT PROTECTED: the dead Linux died of a machine check, and which memory is broken is not known here\n") + SMALL
+
+
+def broken(console=MEMORY, further=NONE_TAKEN):
+    """A crash of broken memory, and what `raise` said after it."""
+    return "memory", console + LOOK + OWN, WAKE, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", further
+
+
 def callers(kind, console, wake=CALLERS):
     """A round on a server without machines."""
     return kind, PANIC + console, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "connections"
@@ -253,6 +267,11 @@ CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
     ("the same in a program's call", "as it has to be", ("program", OOPS + LOOK)),
+    ("a page of memory that breaks", "as it has to be", broken()),
+    ("another crash than that", "WRONG", broken(PANIC)),
+    ("raise grow takes memory after it", "WRONG", broken(further=NONE_TAKEN[: -len(SMALL)] + SMALL.replace("894800", "2598668"))),
+    ("raise loaded forgets it", "WRONG", broken(further=NONE_TAKEN.replace("NOT PROTECTED", "protected", 1))),
+    ("nothing is said of it", "WRONG", broken(further="")),
     ("a panic where that was planted", "WRONG", ("program", PANIC + LOOK)),
     ("an oops where a panic was planted", "WRONG", ("whole", PANIC + OOPS[OOPS.index("[   14.9] BUG") :] + LOOK)),
     ("a second panic", "WRONG", ("whole", PANIC + LOOK + "[    2.0] Kernel panic - not syncing: Fatal exception\n")),

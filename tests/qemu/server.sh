@@ -25,6 +25,7 @@
 #   server.sh crash <n> [options]     a real panic of its Linux. What happens then is the server's own matter: nothing is
 #                                     forced from outside. A loaded second Linux takes over; else it restarts or stays dead.
 #       --by sysrq|nmi                through its own /proc/sysrq-trigger, or by an interrupt from outside, without a login
+#       --by memory:<p>:<address>     processor <p> finds the memory at this address broken beyond repair (a machine check)
 #       --restart <seconds>           set kernel.panic to this before (Linux' own default is 0: stay dead). Needs a login
 #   server.sh wait <n>                wait until it can be logged in to and, if virtax is on it, both nodes are alive
 #   server.sh console <n>             the serial console from the start on; every Linux that ran on it is in there
@@ -655,9 +656,14 @@ crash() {
     sysrq) timeout 20 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
       "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & order=$! ;;
     nmi) qmp inject-nmi ;;
+    # Bank 4 with a valid, enabled error that was not corrected, at a known address, after which nothing here is sure.
+    memory:[0-9]*:0x*)
+      IFS=: read -r _ line end <<< "$by"
+      qmp human-monitor-command "{\"command-line\": \"mce $line 4 0xbe00000000000135 0x5 $end 0x8c\"}"
+      ;;
     *) usage ;;
   esac
-  case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; esac
+  case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; memory:*) planted='Fatal ' ;; esac
   end=$((SECONDS + 20))
   # The line is looked for while the server writes it. Half of it would read like another panic than the planted one.
   until line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
