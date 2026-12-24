@@ -3,53 +3,14 @@
 
 use super::*;
 
-/// How the reason of a move begins, or how it ends, whose rounds used up the
-/// time that all of them have together ([`straight::ROUNDS_AT_MOST`], 5 s in a
-/// build for tests and 600 s in the product), or that was held still for too
-/// long: on a loaded computer that happens to a move that is right.
-const LOADED: [(&str, &str); 3] = [
-    ("round ", " within 0 s"),
-    ("the switch waited ", ""),
-    ("", "s a moving machine may be held still"),
-];
-
-fn is_the_load(why: &str) -> bool {
-    let is = |(begins, holds): &(&str, &str)| why.starts_with(begins) && why.contains(holds);
-    LOADED.iter().any(is)
-}
-
 impl Bench {
-    /// Has `machine` move to `to` and waits until it runs there: or else why
-    /// not, at once for any reason but a loaded computer.
+    /// Has `machine` move to `to` and waits until it runs there, or else says
+    /// why it does not, as the other tests here do.
     async fn moves(&self, machine: &str, to: &str) -> Result<(), String> {
-        let moving = async {
-            loop {
-                let before = self.placed(machine).and_then(|placed| placed.called_off);
-                self.move_to(machine, to, Hold::Generous).await?;
-                let why = loop {
-                    if let Some(placed) = self.placed(machine)
-                        && placed.moving.is_none()
-                    {
-                        let there = placed.on.as_deref() == Some(to);
-                        let runs = placed.phase() == model::Phase::Running;
-                        if there && runs && placed.arriving.is_none() {
-                            return Ok(());
-                        }
-                        let off = placed.called_off.filter(|off| Some(off) != before.as_ref());
-                        if let Some(off) = off.filter(|_| !there) {
-                            break off.why;
-                        }
-                    }
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                };
-                if !is_the_load(&why) {
-                    return Err(why);
-                }
-                tracing::warn!(machine, to, %why, "the move is asked again");
-            }
-        };
-        let within = tokio::time::timeout(PATIENCE, moving).await;
-        within.unwrap_or_else(|_| Err(format!("not within {PATIENCE:?}")))
+        let before = self.placed(machine).and_then(|placed| placed.called_off);
+        self.move_to(machine, to, Hold::Generous).await?;
+        self.until_moved_asking_again(machine, to, before, Hold::Generous, false)
+            .await
     }
 }
 
@@ -74,7 +35,7 @@ async fn a_move_is_not_called_off_for_another_reason_than_a_loaded_computer() {
     let why = bench.moves(&moved, "worker-1").await;
     assert!(
         why.as_ref()
-            .is_err_and(|why| !why.starts_with("not within")),
+            .is_err_and(|why| !why.contains("asked again each time")),
         "it says at once why the machine did not move: {why:?}"
     );
     cannot_run(false);

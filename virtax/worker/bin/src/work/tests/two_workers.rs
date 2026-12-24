@@ -48,6 +48,24 @@ enum Hold {
     Bound,
 }
 
+/// The reasons of a move that ran out of time, as a loaded computer makes them:
+/// how each begins, and what it holds. The time is that of all rounds together
+/// ([`straight::ROUNDS_AT_MOST`], 5 s in a build for tests and 600 s in the
+/// product), that in which the machine may be held still, or that in which the
+/// other worker has to say that it expects it. The move itself is right then.
+const LOADED: [(&str, &str); 5] = [
+    ("round ", " within 0 s"),
+    ("the switch waited ", ""),
+    ("", " s a moving machine may be"),
+    ("", " s it may be held still"),
+    ("", " s that it expects the machine"),
+];
+
+fn is_the_load(why: &str) -> bool {
+    let is = |(begins, holds): &(&str, &str)| why.starts_with(begins) && why.contains(holds);
+    LOADED.iter().any(is)
+}
+
 /// The writes of a leg between two moves: 80 MiB of log, past a
 /// segment's end.
 const LEG: u64 = 20_000;
@@ -438,33 +456,47 @@ impl Bench {
     }
 
     /// Waits until `machine` runs on `to`, asking its move again, with
-    /// `hold`, each time it is called off after `before`.
+    /// `hold`, each time a loaded computer has it called off after `before`,
+    /// and with its switch `held` over a pass of `to` again. Called off for
+    /// another reason it should have come there: that is said at once. The
+    /// record of a move that was undone has a reason and no time.
     async fn until_moved_asking_again(
         &self,
         machine: &str,
         to: &str,
-        mut before: Option<prost_types::Timestamp>,
+        mut before: Option<cluster::LastCalledOff>,
         hold: Hold,
-    ) {
+        held: bool,
+    ) -> Result<(), String> {
         let moved = tokio::time::timeout(PATIENCE * 3, async {
             loop {
                 let placed = self.placed(machine);
                 if placed.as_ref().is_some_and(|placed| {
-                    placed.on.as_deref() == Some(to) && placed.phase() == model::Phase::Running
+                    placed.on.as_deref() == Some(to)
+                        && placed.phase() == model::Phase::Running
+                        && placed.moving.is_none()
+                        && placed.arriving.is_none()
                 }) {
-                    return;
+                    return Ok(());
                 }
                 let off = placed.and_then(|placed| placed.called_off);
                 if let Some(off) = off
-                    && off.at != before
+                    && Some(&off) != before.as_ref()
                 {
+                    if !is_the_load(&off.why) {
+                        return Err(format!("it is called off: {}", off.why));
+                    }
                     tracing::info!(
                         machine,
                         to,
                         why = off.why,
                         "a move is called off: it is asked again"
                     );
-                    before = off.at;
+                    before = Some(off);
+                    if held {
+                        let armed = &self.holds.armed;
+                        armed.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
                     if let Err(why) = self.move_to(machine, to, hold).await {
                         tracing::info!(machine, to, %why, "the move is not asked again yet");
                     }
@@ -473,12 +505,12 @@ impl Bench {
             }
         })
         .await;
-        if moved.is_err() {
-            self.fail(&format!(
+        moved.unwrap_or_else(|_| {
+            Err(format!(
                 "{machine} is not moved to {to}, asked again each time it was called off: {:?}",
                 self.placed(machine)
-            ));
-        }
+            ))
+        })
     }
 
     /// Stops the control node and starts it again on its keep, of this
@@ -1197,10 +1229,7 @@ async fn run(scenario: Scenario) {
                 .store(true, std::sync::atomic::Ordering::SeqCst);
         }
         writing.moving(true);
-        let asked_at = bench
-            .placed(&moved)
-            .and_then(|placed| placed.called_off)
-            .and_then(|off| off.at);
+        let before = bench.placed(&moved).and_then(|placed| placed.called_off);
         if let Err(why) = bench.move_to(&moved, to, hold).await {
             bench.fail(&format!("move {n} to {to} is refused: {why}"));
         }
@@ -1209,9 +1238,10 @@ async fn run(scenario: Scenario) {
             // A move a loaded host calls off (an expect not said in time,
             // a hold's bound) is asked again: the test is about what the
             // record holds once the machine has moved.
-            bench
-                .until_moved_asking_again(&moved, to, asked_at, hold)
+            let moves = bench
+                .until_moved_asking_again(&moved, to, before, hold, held)
                 .await;
+            bench.ok(&format!("move {n} to {to}"), moves);
         }
         if undoes {
             // Asked back once worker-1 cannot run it: until then it is on
