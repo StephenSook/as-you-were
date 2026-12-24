@@ -3,7 +3,11 @@
 late.py probe <address> <listed port> <late port>
     opens a new connection to each port every 50 ms, also while others still wait, and prints for each when it began,
     how long it took and what it heard. Ends 5 s after both ports answered again, or with 1 after 5 minutes.
+late.py probe-gone <address> <listed port> <late port>
+    the same, but ends 60 s after the first port answered again, whatever becomes of the second
 late.py judge <how many machines> <what probe printed> <when the crash was> <listed port> <late port>
+late.py judge-gone <what probe printed> <when the crash was> <listed port> <late port>
+    the same when the machine behind the second port did not come back
 late.py die <tap of a machine> <tap of another one>
     on the server, as root: the entry of the first machine's net leads to the second one's tap, and the server crashes
 late.py fact <commit> <result folder>...
@@ -12,6 +16,7 @@ late.py fact <commit> <result folder>...
 
 import ctypes
 import json
+import math
 import re
 import socket
 import statistics
@@ -25,6 +30,8 @@ EVERY = 0.05
 # A caller that hears nothing for so long gives up here. Its program would try again.
 PATIENCE = 0.5
 MOST = 300
+# So long after the first port the second one is looked at when its machine did not come back.
+LOOK = 60
 
 
 def ask(address, port):
@@ -41,7 +48,7 @@ def ask(address, port):
         return type(error).__name__
 
 
-def probe(address, *ports):
+def probe(address, *ports, gone=False):
     begin, dead, back = time.monotonic(), {}, {}
     printing = threading.Lock()
 
@@ -60,7 +67,9 @@ def probe(address, *ports):
         for port in ports:
             threading.Thread(target=one, args=(int(port),), daemon=True).start()
         time.sleep(EVERY)
-        if len(back) == len(ports) and time.monotonic() > max(back.values()) + 5:
+        if len(back) == len(ports) and not gone and time.monotonic() > max(back.values()) + 5:
+            return
+        if gone and time.monotonic() > back.get(int(ports[0]), begin + MOST) + LOOK:
             return
     sys.exit(1)
 
@@ -119,6 +128,30 @@ def judge(lines, crash, listed, late, machines=1):
     return wrong, answered
 
 
+def judge_gone(lines, crash, listed, late):
+    """The reasons against a pass when the machine behind `late` did not come back, and the seconds until the other one
+    answered. Nobody may answer in its place but a new start of it."""
+    # Both names are of one port here, so each reason comes twice.
+    wrong, answered = judge([line for line in lines if line.split()[0] == listed], crash, listed, listed)
+    wrong = [reason for reason in wrong if not reason.startswith("late: ")]
+    first = {heard for port, _, _, heard in map(str.split, lines) if port == listed}
+    asked = [(float(at), heard) for port, at, _, heard in map(str.split, lines) if port == late]
+    # The order to crash takes a moment, and until then all is as before.
+    begins = min((at for at, heard in asked if at > crash and len(heard) != 36), default=math.inf)
+    before, after = ({heard for at, heard in asked if (at < begins) is early} for early in (True, False))
+    if len(before) != 1 or before & first or not after:
+        wrong.append("late: one start of its machine had to answer before the crash, and callers had to ask after it")
+        return wrong, answered.get("listed")
+    if after & (first - {"silence"}):
+        wrong.append("late: the other machine answered at this port")
+    if after & before:
+        wrong.append("late: its machine did not come back, and yet it is there")
+    others = {heard for heard in after if len(heard) != 36} - {"silence"}
+    if others:
+        wrong.append(f"late: its callers heard {', '.join(sorted(others))}")
+    return wrong, answered.get("listed")
+
+
 def fact(commit, folders):
     longer = []
     for folder in map(Path, folders):
@@ -143,6 +176,8 @@ def main(words):
     match words:
         case ["probe", address, listed, late]:
             probe(address, listed, late)
+        case ["probe-gone", address, listed, late]:
+            probe(address, listed, late, gone=True)
         case ["die", whose, other]:
             die(whose, other)
         case ["judge", machines, heard, crash, listed, late]:
@@ -152,6 +187,13 @@ def main(words):
                 print(f"{name}: the first new caller was answered {after:.2f} s after the crash")
             if len(answered) == 2:
                 print(f"the second port waited {answered['late'] - answered['listed']:.2f} s longer")
+            print(*(f"  {reason}" for reason in wrong), "FAIL" if wrong else "PASS", sep="\n")
+            sys.exit(bool(wrong))
+        case ["judge-gone", heard, crash, listed, late]:
+            crash = float(Path(crash).read_text().split()[1])
+            wrong, answered = judge_gone(Path(heard).read_text().splitlines(), crash, listed, late)
+            if answered is not None:
+                print(f"listed: the first new caller was answered {answered:.2f} s after the crash")
             print(*(f"  {reason}" for reason in wrong), "FAIL" if wrong else "PASS", sep="\n")
             sys.exit(bool(wrong))
         case ["fact", commit, *folders] if folders:
