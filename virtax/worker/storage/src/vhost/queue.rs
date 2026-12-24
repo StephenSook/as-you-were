@@ -399,12 +399,7 @@ impl Running {
 /// until it is stopped. A queue found broken is said to be once and takes
 /// nothing more: whatever the guest writes or kicks, it waits to be stopped
 /// and set up again, as a device reset does.
-fn run<B: Block>(
-    shared: &Arc<Shared<B>>,
-    kick: &EventFd,
-    stop: &EventFd,
-    listens: Listens,
-) -> u16 {
+fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd, listens: Listens) -> u16 {
     let mut ready = true;
     let mut broken = false;
     loop {
