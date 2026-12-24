@@ -401,7 +401,7 @@ mod tests {
         let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n", None);
         assert!(said.is_some_and(|said| said.contains("own Linux has 2958 MiB of memory, ")));
         assert_eq!(smaller("MemFree: 1 kB\n", None), None);
-        let left = |mib: u64| Left { at: 0, bytes: mib << 20, why: "x".into(), by: "b".into() };
+        let left = |mib: u64| Left { at: 0, bytes: mib << 20, why: "x".into(), by: "b".into(), free: vec![] };
         let grown = Grown { left: vec![left(128), left(224)], ..Default::default() };
         let said = smaller("MemTotal: 3028992 kB\n", Some(&grown)).expect("said");
         assert!(said.contains("fewer requests") && said.contains(" 352 MiB of its memory stay away"), "{said}");

@@ -54,6 +54,8 @@ pub struct Left {
     /// What the dead one had there.
     pub bytes: u64,
     pub why: String,
+    /// Pieces of it below 4 GiB that nothing is in. The low part of a later second Linux can be there.
+    pub free: Vec<Span>,
 }
 
 /// A block, and the pages in it that nobody gets.
@@ -88,6 +90,8 @@ pub struct Known<'a> {
     pub kept: &'a [Span],
     /// What devices still use.
     pub used: &'a [Area],
+    /// The free pieces of what the Linuxes before the dead one left. It never had them, so it does not name them.
+    pub spare: &'a [Span],
     /// Where the dead Linux found the list of the memory of the one before it, when it was a second Linux itself.
     pub list: Option<u64>,
     /// How many bytes the next second Linux needs.
@@ -125,18 +129,23 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
             None
         };
         match why {
-            Some(why) => left.push(Left { at: block.at, bytes: had, why }),
+            Some(why) => left.push(Left { at: block.at, bytes: had, why, free: Vec::new() }),
             None => blocks.push(Block { at: block.at, holes }),
         }
     }
     let whole: BTreeSet<u64> = blocks.iter().filter(|block| block.holes.is_empty()).map(|block| block.at).collect();
     let own = left.iter().map(|left| Span { at: left.at, bytes: size }).collect::<Vec<_>>();
     let taken = known.named.iter().map(|(span, _)| *span).chain(known.kept.iter().copied()).chain(used).collect();
-    let free = without(&common(&dead, &join(own)), &join(taken));
+    let own = common(&dead, &join(own));
+    let free = without(&join(own.iter().chain(known.spare).copied().collect()), &join(taken));
     let (place, low) = place(&whole, &free, size, known.second);
+    let free = without(&common(&free, &own), low.as_slice());
     for left in &mut left {
         let block = Span { at: left.at, bytes: size };
         left.bytes -= common(low.as_slice(), &[block]).iter().map(|span| span.bytes).sum::<u64>();
+        left.free = common(&free, &[Span { bytes: size.min(BELOW_4G.saturating_sub(left.at)), ..block }]);
+        // The rest is in pieces that are of no use, and there can be many.
+        left.free.retain(|span| span.bytes >= LOW_ALIGN);
     }
     left.retain(|left| left.bytes > 0);
     let taken: Vec<Span> = place.iter().chain(&low).copied().collect();
@@ -234,7 +243,7 @@ fn holes(block: Span, used: &[Span]) -> Vec<Span> {
 }
 
 /// What is in both. Each of the two is in order.
-fn common(some: &[Span], others: &[Span]) -> Vec<Span> {
+pub fn common(some: &[Span], others: &[Span]) -> Vec<Span> {
     let both = |one: &Span, other: &Span| {
         let (at, end) = (one.at.max(other.at), one.end().min(other.end()));
         (at < end).then(|| Span { at, bytes: end - at })
@@ -243,7 +252,7 @@ fn common(some: &[Span], others: &[Span]) -> Vec<Span> {
 }
 
 /// What is in the one and not in the others, which are in order and do not touch.
-fn without(some: &[Span], others: &[Span]) -> Vec<Span> {
+pub fn without(some: &[Span], others: &[Span]) -> Vec<Span> {
     let begins = std::iter::once(0).chain(others.iter().map(Span::end));
     let ends = others.iter().map(|span| span.at).chain([u64::MAX]);
     let between: Vec<Span> = begins.zip(ends).map(|(at, end)| Span { at, bytes: end - at }).collect();
@@ -412,6 +421,7 @@ mod tests {
         named: Vec<(Span, String)>,
         kept: Vec<Span>,
         used: Vec<Area>,
+        spare: Vec<Span>,
         list: Option<u64>,
         second: u64,
     }
@@ -425,15 +435,20 @@ mod tests {
                 named: vec![(own, "System RAM".into())],
                 kept: Vec::new(),
                 used: Vec::new(),
+                spare: Vec::new(),
                 list: None,
                 second: 200 * MIB,
             }
         }
 
         fn plan(&self) -> Plan {
-            let Server { own, dead, named, kept, used, list, second } = self;
+            self.in_blocks(SIZE)
+        }
+
+        fn in_blocks(&self, size: u64) -> Plan {
+            let Server { own, dead, named, kept, used, spare, list, second } = self;
             let (list, second) = (*list, *second);
-            plan(&Known { size: SIZE, own, dead, named, kept, used, list, second }).expect("a plan")
+            plan(&Known { size, own, dead, named, kept, used, spare, list, second }).expect("a plan")
         }
     }
 
@@ -560,13 +575,11 @@ mod tests {
             ],
             kept: vec![span(4 * gib, 2 * gib)],
             used: vec![area(2900 * MIB, PAGE)],
+            spare: Vec::new(),
             list: None,
             second: 1824 * MIB,
         };
-        let plan = |server: &Server| {
-            let Server { own, dead, named, kept, used, list, second } = server;
-            plan(&Known { size: 2 * gib, own, dead, named, kept, used, list: *list, second: *second }).expect("a plan")
-        };
+        let plan = |server: &Server| server.in_blocks(2 * gib);
         // The highest one between what has a name and what devices use, at an address as the kernel itself takes them.
         let found = plan(&server);
         assert_eq!(found.place, Ok(span(62 * gib, 2 * gib)));
@@ -585,6 +598,44 @@ mod tests {
         assert_eq!(plan(&server).low, Some(span(1216 * MIB, 256 * MIB)));
         server.dead[0].bytes = 200 * MIB;
         assert!(plan(&server).place.is_err_and(|why| why.contains("below 4 GiB no 256 MiB")));
+    }
+
+    #[test]
+    fn a_later_linux_finds_a_low_piece_in_what_an_earlier_one_left() {
+        let gib = 1024 * MIB;
+        // The second Linux of a large server. The firmware has something in both blocks below 4 GiB.
+        let firmware = [span(2100 * MIB, PAGE), span(1000 * MIB, PAGE)].map(|at| (at, "ACPI".to_owned()));
+        let (low, high) = (span(1472 * MIB, 256 * MIB), span(126 * gib, 1824 * MIB));
+        let mut server = Server {
+            own: [0, 63].into(),
+            dead: vec![span(MIB, low.at - MIB), span(low.end(), 3000 * MIB - low.end()), span(6 * gib, 120 * gib)],
+            named: firmware.iter().cloned().chain([low, high].map(|at| (at, "System RAM".into()))).collect(),
+            second: 1824 * MIB,
+            ..Server::new()
+        };
+        let second = server.in_blocks(2 * gib);
+        let (high, next) = (second.place.expect("a place"), second.low.expect("a low part"));
+        assert_eq!(next, span(2736 * MIB, 256 * MIB));
+        let spare: Vec<Span> = second.left.iter().flat_map(|left| left.free.clone()).collect();
+        assert_eq!(spare[..2], [span(MIB, 999 * MIB), span(1000 * MIB + PAGE, 472 * MIB - PAGE)]);
+        assert_eq!(spare[4..], [span(2100 * MIB + PAGE, 636 * MIB - PAGE)]);
+        assert!(spare.iter().all(|span| !span.touches(&next)) && spare.len() == 5);
+
+        // It dies too. Below 4 GiB it had only the part it woke with, and its devices still use a page there.
+        server.own = [21, 22, 23].into_iter().chain(high.at / SIZE..high.end() / SIZE).collect();
+        server.dead = second.blocks.iter().map(|block| span(block.at, 2 * gib)).chain([low]).collect();
+        server.named = firmware.iter().cloned().chain([next, high].map(|at| (at, "System RAM".into()))).collect();
+        server.used = vec![area(low.at + 100 * MIB, PAGE)];
+        assert!(server.plan().place.is_err_and(|why| why.contains("below 4 GiB no 256 MiB")));
+        server.spare = spare;
+        let third = server.plan();
+        assert!(third.place.is_ok());
+        assert_eq!(third.low, Some(span(2480 * MIB, 256 * MIB)));
+        // What the first one left stands there already.
+        assert!(third.left.iter().flat_map(|left| &left.free).all(|free| low.at <= free.at && free.end() <= low.end()));
+        // What is kept or in use is never given out, whoever left it.
+        server.kept = vec![span(2400 * MIB, 300 * MIB)];
+        assert_eq!(server.plan().low, Some(span(2144 * MIB, 256 * MIB)));
     }
 
     #[test]
