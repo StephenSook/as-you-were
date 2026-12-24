@@ -286,6 +286,9 @@ struct Shared {
     /// The gate of the machine this vmm is given next or has, when that
     /// machine is strict (`crate::hold`): closed before the machine is given.
     gate: Mutex<Option<Arc<crate::hold::Gate>>>,
+    /// Told once, when the gate is closed: what was begun for a machine that
+    /// is not strict and is a way out of one that is, ends then.
+    gated: CancellationToken,
     /// The number of the instant of a save for which the machine stands
     /// still (`Gate.Still`), and not because somebody paused it; 0 while it
     /// does not.
@@ -858,6 +861,7 @@ impl Orders {
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
                 gate: Mutex::default(),
+                gated: CancellationToken::new(),
                 still: std::sync::atomic::AtomicU64::new(0),
                 keeping: Mutex::new(None),
                 keep_each: std::sync::OnceLock::new(),
@@ -1407,6 +1411,13 @@ impl vmm_server::Vmm for Orders {
                     &proto::Occupied {},
                 ));
             }
+            // A block that is a file of the server is written by this vmm the moment the machine writes
+            // it: no gate holds that, and no save's marks know of it.
+            if !asked.files.is_empty() && lock(&shared.gate).is_some() {
+                return Err(Status::failed_precondition(
+                    crate::hold::not_for_a_strict_machine(crate::hold::FILE_BLOCK),
+                ));
+            }
             if !machine
                 .blocks
                 .iter()
@@ -1864,9 +1875,14 @@ impl vmm_server::Vmm for Orders {
         let mut typed = request.into_inner();
         let shared = self.shared.clone();
         let stopping = self.stopping.clone();
+        // A console that was opened while this vmm had no gate ends when one is closed: the machine that
+        // comes is strict, and what it writes to its console would leave beside the gate.
+        let gated = self.shared.gated.clone();
+        let typing = gated.clone();
         tokio::spawn(async move {
             while let Some(Ok(request)) = tokio::select! {
                 () = stopping.cancelled() => None,
+                () = typing.cancelled() => None,
                 request = typed.next() => request,
             } {
                 let Some(characters) = request.typed else {
@@ -1894,7 +1910,8 @@ impl vmm_server::Vmm for Orders {
         });
         let stream = BroadcastStream::new(self.console.subscribe())
             .filter_map(|written| written.ok().map(|bytes| Ok(proto::Characters { bytes })));
-        Ok(Response::new(until_stopped(stream, &self.stopping)))
+        let stream = until_stopped(stream, &self.stopping);
+        Ok(Response::new(until_stopped(stream, &gated)))
     }
 
     async fn call(
@@ -2143,6 +2160,11 @@ impl vmm_server::Vmm for Orders {
                     };
                     if in_use(&held.machine, block.name.as_str()) {
                         return Err(name_in_use(block.name.as_str()));
+                    }
+                    if file.is_some() && lock(&shared.gate).is_some() {
+                        return Err(Status::failed_precondition(
+                            crate::hold::not_for_a_strict_machine(crate::hold::FILE_BLOCK),
+                        ));
                     }
                     let file = file.map(virtax_machine::HostFile::from);
                     if let Some(vm) = running {

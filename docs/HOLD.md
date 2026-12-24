@@ -141,7 +141,9 @@ Two calls stay open, because without them virtax cannot start or end the machine
 
 The machine's vsock is no further way out. virtax's device opens connections only from the server's side, and those are the calls above. A connection that the machine itself asks for is answered with a reset (`virtax/worker/vmm/src/vm/virtio/vsock/connections.rs`, `receive`: a request for a connection that the host did not open); the one thing the server takes from such a request is the sign that the machine has come up. So no byte of a program in the machine leaves over vsock except in the answers of `Begin` and `Stop`.
 
-Each of the three refusals has a test that was red before it was there and is red again when it is taken out (`virtax/worker/vmm/tests/strict.rs`), and so has the setting written wrong.
+Two more ways are shut. A console that was opened while the monitor had no gate ends when the gate is closed: it would otherwise go on reading what the strict machine writes. And a block that the monitor serves from a file of the server is refused, when the machine is given and when the block is plugged later: the monitor writes such a file the moment the machine writes the block, which no gate holds and no save's marks know of. A strict machine's blocks are those of virtax's storage server. What becomes of their writes between two instants is not answered here yet.
+
+Each of these refusals has a test that is red when it is taken out (`virtax/worker/vmm/tests/strict.rs`), and so has the setting written wrong. The tests give the monitor a machine that does not run.
 
 ## A take-over from a save is a step back
 

@@ -106,6 +106,7 @@ impl Orders {
     /// is told by its environment and not by its worker (`hold::STRICT_OWNER`).
     pub fn close_gate(&self, owner: u64) {
         *lock(&self.shared.gate) = Some(hold::Gate::closed(owner));
+        self.shared.gated.cancel();
     }
 }
 
@@ -127,6 +128,7 @@ impl proto::gate_server::Gate for Orders {
             }
             let gate = hold::Gate::closed(owner);
             *lock(&shared.gate) = Some(Arc::clone(&gate));
+            shared.gated.cancel();
             Ok(Response::new(standing(&gate)))
         })
         .await

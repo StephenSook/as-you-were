@@ -52,10 +52,8 @@ fn its_fittings() -> Fittings {
         }],
         memory: None,
         assets: None,
-        files: vec![File {
-            block: "root".into(),
-            file: "/nowhere/root".into(),
-        }],
+        // No block is a file of the server: a strict machine takes none (see the test for it below).
+        files: Vec::new(),
         state: None,
     }
 }
@@ -277,6 +275,113 @@ async fn a_machine_that_is_not_strict_starts_as_before() {
     // The control: without a gate the start goes as far as the kernel that is not there.
     let start = refusal(vmm.start(StartRequest::default()).await);
     assert!(!start.message().contains("gate"), "{start:?}");
+}
+
+#[tokio::test]
+async fn a_strict_machine_takes_no_block_that_is_a_file_of_the_server() {
+    let directory = tempfile::tempdir().expect("a folder");
+    let orders = directory.path().join("vmm.sock");
+    let blocks = directory.path().join("blocks.sock");
+    let arguments = [
+        "--orders",
+        orders.to_str().expect("a path in words"),
+        "--storage",
+        blocks.to_str().expect("a path in words"),
+    ];
+    let with_a_file = || Fittings {
+        files: vec![File {
+            block: "root".into(),
+            file: "/nowhere/root".into(),
+        }],
+        ..its_fittings()
+    };
+    let take = |fittings| TakeRequest {
+        machine: Some(a_machine()),
+        fittings: Some(fittings),
+    };
+    let a_file = "a block that is a file of the server";
+
+    // At admission.
+    let mut running = Running::start_with(
+        env!("CARGO_BIN_EXE_virtax-vmm"),
+        &arguments,
+        &[(virtax_vmm::hold::STRICT_OWNER, "1")],
+    );
+    let mut vmm = VmmClient::new(unix(&mut running, &orders).await);
+    let refused = refusal(vmm.take(take(with_a_file())).await);
+    assert!(
+        refused.message().contains(STRICT) && refused.message().contains(a_file),
+        "{refused:?}"
+    );
+    // And when it is plugged later into a machine that was taken without one.
+    vmm.take(take(its_fittings()))
+        .await
+        .expect("taken without a file");
+    let plug = PlugRequest {
+        plug: Some(plug_request::Plug::Block(PlugBlock {
+            block: Some(machine::Block {
+                name: "more".into(),
+                volume: "more".into(),
+            }),
+            file: Some("/nowhere/more".into()),
+        })),
+    };
+    let plugged = refusal(vmm.plug(plug.clone()).await);
+    assert!(
+        plugged.message().contains(STRICT) && plugged.message().contains(a_file),
+        "{plugged:?}"
+    );
+    drop(running);
+
+    // The control: a machine that is not strict takes both.
+    let directory = tempfile::tempdir().expect("a folder");
+    let orders = directory.path().join("vmm.sock");
+    let blocks = directory.path().join("blocks.sock");
+    let arguments = [
+        "--orders",
+        orders.to_str().expect("a path in words"),
+        "--storage",
+        blocks.to_str().expect("a path in words"),
+    ];
+    let mut running = Running::start(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments);
+    let mut vmm = VmmClient::new(unix(&mut running, &orders).await);
+    vmm.take(take(with_a_file()))
+        .await
+        .expect("taken with a file");
+    vmm.plug(plug).await.expect("plugged with a file");
+}
+
+#[tokio::test]
+async fn a_console_opened_before_the_gate_is_closed_ends_when_it_is() {
+    let directory = tempfile::tempdir().expect("a folder");
+    let orders = directory.path().join("vmm.sock");
+    let blocks = directory.path().join("blocks.sock");
+    let arguments = [
+        "--orders",
+        orders.to_str().expect("a path in words"),
+        "--storage",
+        blocks.to_str().expect("a path in words"),
+    ];
+    let mut running = Running::start(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments);
+    let channel = unix(&mut running, &orders).await;
+    let (mut vmm, mut gate) = (VmmClient::new(channel.clone()), GateClient::new(channel));
+
+    // The vmm has no machine and no gate: a console may be opened, and waits for what a machine writes.
+    let mut console = vmm
+        .console(tokio_stream::pending())
+        .await
+        .expect("a console while nothing is strict")
+        .into_inner();
+    let waits = tokio::time::timeout(std::time::Duration::from_millis(300), console.message());
+    assert!(waits.await.is_err(), "it is open and nothing is written");
+
+    gate.close(CloseRequest { owner: 1 }).await.expect("closed");
+
+    // The machine that comes is strict: what it writes to its console must not reach this one.
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(5), console.message())
+        .await
+        .expect("the console ends when the gate is closed");
+    assert!(matches!(ended, Ok(None)), "{ended:?}");
 }
 
 #[tokio::test]

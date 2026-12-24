@@ -400,6 +400,10 @@ pub const STANDS_STILL: &str = "the machine stands still for a save: only its ow
 /// refused.
 pub const GATE_REFUSED: &str = "the machine's gate is refused: the machine stays as it stood";
 
+/// A block that the vmm serves from a file of the server, and writes the
+/// moment the machine writes it.
+pub const FILE_BLOCK: &str = "a block that is a file of the server";
+
 /// Why a strict machine does not take a call, a console or a file.
 pub fn not_for_a_strict_machine(what: &str) -> String {
     format!(
