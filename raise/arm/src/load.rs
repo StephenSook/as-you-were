@@ -82,6 +82,9 @@ pub struct Record {
     pub switches: Vec<String>,
     /// The cards that could write then, as `raise_first::devices::list` has them: these the second Linux will stop.
     pub cards: Vec<String>,
+    /// Lines of the lists before this one, of cards that were taken away from this Linux since.
+    #[serde(default)]
+    pub gone: Vec<String>,
     /// Which cards nothing but the second Linux will hold back, in words for a person.
     pub reach: Vec<String>,
     /// The drivers of the watchdogs that were there then: these it will take over.
@@ -323,6 +326,10 @@ fn read(plan: Plan) -> Result<New, String> {
     }
     let source =
         |path: &Path, bytes: &[u8]| Source { path: path.to_owned(), sha256: sha256(bytes), bytes: bytes.len() as u64 };
+    let boot = boot()?;
+    // Without the list from before nothing is known of them, and what is loaded does not depend on it.
+    let last = record().ok().filter(|last| last.boot == boot);
+    let gone = last.map(|last| taken_away(&[&last.cards, &last.gone], Path::new(devices::PCI))).unwrap_or_default();
     let record = Record {
         keeps: keeps.name().into(),
         kernel: source(kernel, &kernel_bytes),
@@ -334,10 +341,11 @@ fn read(plan: Plan) -> Result<New, String> {
         module,
         switches,
         cards,
+        gone,
         reach,
         watchdogs,
         network,
-        boot: boot()?,
+        boot,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
 }
@@ -494,6 +502,17 @@ fn gone_cards(then: &[String], pci: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The lines of these lists whose card this Linux does not have any more. The second Linux finds one that is still in the
+/// server, and does not go on when it writes, unless a driver of its own kernel resets it.
+pub fn taken_away(lists: &[&[String]], pci: &Path) -> Vec<String> {
+    let gone = lists.iter().copied().flatten().filter(|line| {
+        let mut words = line.split(' ');
+        let there = words.next().is_none_or(|at| pci.join(at).join("config").exists());
+        !there && !words.nth(1).is_some_and(devices::resets)
+    });
+    gone.cloned().collect()
+}
+
 /// A watchdog that it was not told about would restart the server with the machines on it.
 fn new_watchdogs(then: &[String], now: &[&str]) -> Vec<String> {
     now.iter()
@@ -575,6 +594,14 @@ mod tests {
             gone_cards(&told, &pci),
             ["card 0000:01:00.0 (1af4:1041) was there when the second Linux was loaded, and is not any more"]
         );
+        // Also when the list was made anew without it, until it is back. A driver of the second Linux resets the second one.
+        let kept = |line: &str| vec![line.to_owned()];
+        let usb = kept("0000:00:14.0 8086:a36d xhci_hcd free");
+        let gone = kept("0000:02:00.0 8086:159b ice held");
+        assert_eq!(taken_away(&[&told[..1], &usb, &gone], &pci), gone);
+        fs::create_dir_all(pci.join("0000:02:00.0"))?;
+        fs::write(pci.join("0000:02:00.0/config"), [])?;
+        assert_eq!(taken_away(&[&told[..1], &gone], &pci), Vec::<String>::new());
         fs::remove_dir_all(&pci)
     }
 
