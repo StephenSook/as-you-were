@@ -90,7 +90,7 @@ build() { # build <folder>: everything the server gets, made from this tree
 back() { # back <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
-    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
+    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)  # ignored: the server restarts and takes no login; the loop asks again
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
   done
@@ -111,7 +111,7 @@ setup() { # a new server with our areas in force and virtax's own services switc
   # What this test starts has to be the only thing that uses the module and the kept memory.
   on 'bash /root/cpu/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
+  on 'systemctl reboot' || true  # ignored: the login can end with the server; the next line waits for the new Linux
   back "$boot"
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
   address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
@@ -140,7 +140,7 @@ round() { # round <kind> <number>
   far=$!
   # The crash comes only when the machine is protected; the count says when it never was.
   # shellcheck disable=SC2016 # the server's shell counts
-  on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true
+  on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true  # ignored: a machine that was never kept is written down as such below, and count.py says so
   on "$moved"
   sleep $((4 + RANDOM % 4)).$((RANDOM % 1000))
   # What is on the server's own disk may be lost with the crash.
@@ -152,18 +152,18 @@ round() { # round <kind> <number>
   from=$(server console "$n" --size)
   # The login never ends in order: its server is gone.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
-    > /dev/null 2>&1 < /dev/null || true
+    > /dev/null 2>&1 < /dev/null || true  # ignored: the login never ends in order; back below waits for the new Linux
   back "$boot"
-  kill "$far" 2> /dev/null || true
+  kill "$far" 2> /dev/null || true  # ignored: it may have ended by itself; count.py reads what it wrote
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
   # profile of their own says nothing here. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
-  on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
+  on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true  # ignored: with no such line count.py says that no second Linux woke
   printf '{"kind":"%s","processors":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
     "$kind" "$processors" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
-  python3 -I "$here/cpu/count.py" "$to" || true
+  python3 -I "$here/cpu/count.py" "$to" || true  # ignored: check at the end of the run counts every round again and gives its exit code
 }
 
 finish() { # what ran, and the hashes of everything that is kept

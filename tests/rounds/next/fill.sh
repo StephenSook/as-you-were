@@ -25,11 +25,11 @@ mount -t tmpfs -o size=100% fill "$place"
 # One program that never lets go: with a new one for each piece the kernel finds pages of old programs again and again.
 dd if=/dev/zero of="$place/all" bs=1M status=none 2> /dev/null &
 filling=$!
-trap 'kill -KILL "$filling" 2> /dev/null || true; wait "$filling" || true; umount "$place"; rmdir "$place"' EXIT
+trap 'kill -KILL "$filling" 2> /dev/null || true; wait "$filling" || true; umount "$place"; rmdir "$place"' EXIT  # ignored: dd may have ended already, and how it ended says nothing here
 end=$((SECONDS + 120))
 while [ "$(ended | wc -l)" -lt $((known + $1)) ] && [ "$SECONDS" -lt "$end" ]; do sleep 0.2; done
 # From here on it holds what it has.
-kill -STOP "$filling" 2> /dev/null || true
+kill -STOP "$filling" 2> /dev/null || true  # ignored: dd may have ended already, and what it wrote stays in the tmpfs
 sleep "$2"
 after=$(raised)
 echo "taken: $(($(stat -c %b "$place/all") / 2048)) MiB, available at the end: $(available) MiB"

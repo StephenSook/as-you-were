@@ -26,7 +26,7 @@ on 'mkdir -p /etc/systemd/system/virtax-storage.service.d && rm -f /etc/systemd/
 on 'set -e
 mkdir -p /keep /etc/virtax /srv
 mountpoint -q /keep || { mkfs.ext4 -q -F -b 4096 "$(echo /dev/pmem*)"; mount -o dax=always "$(echo /dev/pmem*)" /keep; }
-find /keep/storage /var/lib/virtax/storage -mindepth 1 -delete 2> /dev/null || true
+for old in /keep/storage /var/lib/virtax/storage; do [ ! -d "$old" ] || find "$old" -mindepth 1 -delete; done
 rm -f /srv/pool /srv/pool.away /run/virtax/storage/raised
 cat > /etc/virtax/storage.toml <<END
 node = "worker-1"

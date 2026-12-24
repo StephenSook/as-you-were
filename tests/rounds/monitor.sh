@@ -69,13 +69,13 @@ env TMPDIR="$out/tmp" VIRTAX_LOG="${VIRTAX_LOG:-warn}" VIRTAX_TRY_RESULTS="$out/
   VIRTAX_TRY_CONTROLS="$controls" \
   ip netns exec "$net" "$tests" --ignored --nocapture --test-threads=1 ${ONLY:+"$ONLY"} > "$out/rounds.log" 2>&1 || code=$?
 
-count() { grep -cE "$1" "$out/results.txt" || true; }
+count() { grep -cE "$1" "$out/results.txt" || [ $? = 1 ]; }
 echo "rounds right:      $(count '^round [0-9]+ right')"
 echo "rounds wrong:      $(count '^round [0-9]+ WRONG')"
 echo "ends gone on from: $(count '^went on after')"
 for control in BeforeFeatures BeforeStart IndexAlone; do
   echo "control $control: $(count "^control $control [0-9]+ wrong") of $(count "^control $control ") found"
 done
-grep -E '^(held back|kept is|elsewhere|reset|restart|called|cost)' "$out/results.txt" || true
-grep -E '^test result|panicked' "$out/rounds.log" || true
+grep -E '^(held back|kept is|elsewhere|reset|restart|called|cost)' "$out/results.txt" || [ $? = 1 ]
+grep -E '^test result|panicked' "$out/rounds.log" || [ $? = 1 ]
 exit "$code"

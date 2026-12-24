@@ -23,6 +23,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 server() { bash "$here/../qemu/server.sh" "$@"; }
 # Whoever started this may be gone before it ends. Then nobody reads these lines, and the server is taken down all the same.
 trap '' PIPE
+# ignored: whoever read the progress may be gone, and the server still has to be taken down
 say() { printf 'round: %s\n' "$*" >&2 || true; } # try.py goes by the beginning of these lines
 # Whoever shows a round to others goes on by a key: AYW_STEP is the number of a pipe, and each line that comes out is one part.
 # When the pipe ends, so does the round.
@@ -41,11 +42,11 @@ console() { # console <n> <from byte> <file>
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
   local code=0
   # First of all the server, or a full disk would leave it running.
-  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true
-  server down "$1" --hard || true
+  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true  # ignored: it may have ended by itself
+  server down "$1" --hard || say "the server $1 could not be taken down, it still runs"
   if server console "$1" --size > /dev/null 2>&1; then
-    console "$1" "$3" "$2/console-1.txt" || true
-    server faults "$1" --from "$3" > "$2/faults.txt" || true
+    console "$1" "$3" "$2/console-1.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
+    server faults "$1" --from "$3" > "$2/faults.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
   else # it never ran, and what was said before this says why
     : > "$2/console-1.txt"
     : > "$2/faults.txt"
@@ -130,7 +131,7 @@ run() {
     kill -0 "$caller" 2> /dev/null || break
     sleep 1
   done
-  kill "$caller" 2> /dev/null || true
+  kill "$caller" 2> /dev/null || true  # ignored: it has ended by itself where the old connection did
   wait "$caller"
   say 'the old connection has ended'
   server wait "$n"

@@ -280,7 +280,7 @@ cut_life() {
   done
   if [[ -n $began ]]; then sleep "$3"; fi
   kill -KILL "$(cat "$1/pid")"
-  wait "$ended" || true
+  wait "$ended" || true  # ignored: killed on the line above, so it ends with that signal
   # What it said last can be half a line.
   if [[ -n $began ]]; then printf '\nCUT after %s s\n' "$3" >> "$1/1"; fi
   empty_memory "$1/memory"
