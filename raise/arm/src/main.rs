@@ -124,7 +124,9 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     };
     let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
-    same_build(&kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
+    // Once: an upgrade can put another file there at any time, and what is loaded has to be what was looked at.
+    let kernel_bytes = fs::read(&kernel).map_err(|error| one(format!("{}: {error}", kernel.display())))?;
+    same_build(&kernel, &kernel_bytes, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
@@ -151,6 +153,7 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let plan = load::Plan {
         keeps,
         kernel: &kernel,
+        kernel_bytes,
         image: &image,
         front: &front,
         line: &line,
@@ -271,9 +274,8 @@ fn processor() -> Result<String, String> {
 }
 
 /// The second Linux reads structures of the first one, so it has to be the very same build of it.
-fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String> {
-    let bytes = fs::read(kernel).map_err(|error| format!("{}: {error}", kernel.display()))?;
-    let found = load::version(&bytes).ok_or(format!("{} is no kernel", kernel.display()))?;
+fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Result<(), String> {
+    let found = load::version(bytes).ok_or(format!("{} is no kernel", kernel.display()))?;
     // "<release> (<who built it>) <version>"
     if found.split(' ').next() == Some(release) && found.trim_end().ends_with(version.trim()) {
         Ok(())

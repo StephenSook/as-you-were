@@ -66,6 +66,8 @@ pub struct Record {
     pub kernel: Source,
     /// The image, and the few files that go in front of it, as they were loaded together.
     pub initramfs: Source,
+    /// Of the image alone, as it lay in its file.
+    pub image_sha256: String,
     pub line: String,
     pub ranges: Vec<Range>,
     /// Every setting of KVM's modules, as `kvm_amd.avic=N`.
@@ -199,7 +201,6 @@ fn unload() -> Result<(), String> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(format!("{RECORD}: {error}")),
         _ => {}
     }
-    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
     gap::begun()
 }
 
@@ -221,7 +222,9 @@ pub fn unload_ours() -> Result<(), String> {
 /// What to load, and what to write down about the Linux that it stands in for.
 pub struct Plan<'a> {
     pub keeps: Keeps,
+    /// Where the kernel's bytes are from.
     pub kernel: &'a Path,
+    pub kernel_bytes: Vec<u8>,
     pub image: &'a Path,
     /// The few files that go in front of the image.
     pub front: &'a [u8],
@@ -254,12 +257,26 @@ struct New {
 }
 
 fn read(plan: Plan) -> Result<New, String> {
-    let Plan { keeps, kernel, image, front, line, kvm, module, build, release, switches, cards, reach, watchdogs } =
-        plan;
-    let read = |path: &Path| fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
-    let kernel_bytes = read(kernel)?;
+    let Plan {
+        keeps,
+        kernel,
+        kernel_bytes,
+        image,
+        front,
+        line,
+        kvm,
+        module,
+        build,
+        release,
+        switches,
+        cards,
+        reach,
+        watchdogs,
+    } = plan;
+    let image_bytes = read_file(image)?;
+    let image_sha256 = sha256(&image_bytes);
     let mut initramfs_bytes = front.to_vec();
-    initramfs_bytes.extend(read(image)?);
+    initramfs_bytes.extend(image_bytes);
     let made_for = archive::find(&initramfs_bytes, keeps::FILE).unwrap_or_default();
     if Keeps::read(&String::from_utf8_lossy(made_for)) != Ok(keeps) {
         return Err(format!("{} is not made for a server that keeps {keeps}", image.display()));
@@ -284,6 +301,7 @@ fn read(plan: Plan) -> Result<New, String> {
         keeps: keeps.name().into(),
         kernel: source(kernel, &kernel_bytes),
         initramfs: source(image, &initramfs_bytes),
+        image_sha256,
         line: line.to_owned(),
         ranges: Vec::new(),
         kvm,
@@ -296,6 +314,10 @@ fn read(plan: Plan) -> Result<New, String> {
         boot: boot()?,
     };
     Ok(New { kernel: kernel_bytes, initramfs: initramfs_bytes, record })
+}
+
+fn read_file(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn put(New { kernel, initramfs, mut record }: New) -> Result<Record, String> {
@@ -386,6 +408,13 @@ pub fn check(record: &Record) -> Vec<String> {
     }
     match held() {
         Ok(held) => reasons.extend(compare(&record.ranges, held.iter().map(|(range, _)| range))),
+        Err(error) => reasons.push(error),
+    }
+    // arm.sh makes a new image when a drive or a driver is another one, and then loads that.
+    let image = &record.initramfs.path;
+    match read_file(image) {
+        Ok(bytes) if sha256(&bytes) == record.image_sha256 => {}
+        Ok(_) => reasons.push(format!("{} was made anew since the second Linux was loaded from it", image.display())),
         Err(error) => reasons.push(error),
     }
     match devices::writers(Path::new(devices::PCI)) {
