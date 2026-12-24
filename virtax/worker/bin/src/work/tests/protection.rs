@@ -893,6 +893,46 @@ async fn the_next_worker_goes_on_with_a_strict_start() {
     }
 }
 
+/// The next worker lets a strict machine run that it found held at its start,
+/// and the vmm never answers that. The start has its time and no more, and a
+/// person's stop does not wait for that time.
+#[tokio::test]
+async fn a_start_gone_on_with_ends_in_its_time_or_with_a_stop() {
+    for by_a_person in [false, true] {
+        let name = format!("never-answers-{by_a_person}");
+        let mut host = stopped(&name, true).await;
+        host.within = Duration::from_secs(60);
+        host.keeping(|keeping| keeping.lacks = vec!["the module is not ready".into()]);
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        soon("it is started held", || host.starts() == 2).await;
+        working.end().await;
+        assert_eq!((host.processes.count(), ran(&host)), (1, 1));
+
+        host.within = match by_a_person {
+            true => Duration::from_secs(3600),
+            false => Duration::from_millis(600),
+        };
+        host.keeping(|keeping| {
+            keeping.lacks.clear();
+            keeping.silent_resume = true;
+        });
+        let working = host.work(BEFORE);
+        soon("its vmm lets it run", || ran(&host) == 2).await;
+        if by_a_person {
+            host.stop().await;
+        } else {
+            host.is_told(&["does not say in time", "had begun to run", "stop it"])
+                .await;
+        }
+        soon("its vmm is ended", || host.processes.count() == 0).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// The files that tell the worker after the end of this Linux that a machine
 /// had memory here cannot be written: a strict machine is not started, since
 /// that worker would start it from its disks. An ordinary one is.
