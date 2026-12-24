@@ -343,43 +343,64 @@ impl Backend for Net {
 
     fn quiesce(&mut self) -> anyhow::Result<Positions> {
         let mut positions = vec![None; usize::from(self.queues())];
+        // Every part is stopped, whatever becomes of another: the kernel's rings, each transmit thread,
+        // the control thread. What went wrong first is said after all of them stand, so that an error in
+        // one part leaves no other part running.
+        let mut wrong: Option<anyhow::Error> = None;
         for mut pair in std::mem::take(&mut self.pairs) {
             let held = pair.held.take();
-            let stopped = (0..2).try_for_each(|index| -> anyhow::Result<()> {
+            for index in 0..2 {
                 if index == 1 && held.is_some() {
-                    return Ok(());
+                    continue;
                 }
-                pair.vhost.set_backend(index, None)?;
-                let next = u16::try_from(pair.vhost.get_vring_base(index)?)?;
-                if let Some(position) = positions.get_mut(pair.first + index) {
-                    *position = Some(Position::settled(next));
+                let stopped = (|| -> anyhow::Result<u16> {
+                    #[cfg(test)]
+                    anyhow::ensure!(
+                        !tests::RECEIVE_FAILS.load(std::sync::atomic::Ordering::Acquire),
+                        "a test has the receive ring's stop fail"
+                    );
+                    pair.vhost.set_backend(index, None)?;
+                    Ok(u16::try_from(pair.vhost.get_vring_base(index)?)?)
+                })();
+                match (stopped, positions.get_mut(pair.first + index)) {
+                    (Ok(next), Some(position)) => *position = Some(Position::settled(next)),
+                    (Ok(_), None) => {}
+                    (Err(error), _) => {
+                        // Taken from the kernel whether it said where it stood or not.
+                        let _ = pair.vhost.set_backend(index, None);
+                        wrong.get_or_insert(error);
+                    }
                 }
-                Ok(())
-            });
+            }
             self.idle.push(pair.vhost);
             // The transmit thread is stopped whatever became of the receive ring: nothing of this pair
             // sends after this, also when the pair cannot be made quiet.
-            let queue = held.map(Held::end);
-            stopped?;
-            if let Some(queue) = queue {
-                let queue = queue
-                    .ok_or_else(|| anyhow::anyhow!("the net's held transmit thread panicked"))?;
-                if let Some(position) = positions.get_mut(pair.first + 1) {
-                    *position = Some(Position::of(&queue));
+            match held.map(Held::end) {
+                Some(Some(queue)) => {
+                    if let Some(position) = positions.get_mut(pair.first + 1) {
+                        *position = Some(Position::of(&queue));
+                    }
                 }
+                Some(None) => {
+                    wrong.get_or_insert(anyhow::anyhow!("the net's held transmit thread panicked"));
+                }
+                None => {}
             }
         }
         if let Some(control) = self.control.take() {
             control.stop.set();
-            let queue = control
-                .thread
-                .join()
-                .map_err(|_| anyhow::anyhow!("the net's control thread panicked"))?;
-            if let Some(position) = positions.get_mut(control.index) {
-                *position = Some(Position::of(&queue));
+            match control.thread.join() {
+                Ok(queue) => {
+                    if let Some(position) = positions.get_mut(control.index) {
+                        *position = Some(Position::of(&queue));
+                    }
+                }
+                Err(_) => {
+                    wrong.get_or_insert(anyhow::anyhow!("the net's control thread panicked"));
+                }
             }
         }
-        Ok(positions)
+        wrong.map_or(Ok(positions), Err)
     }
 
     fn save_more(&self, device: &mut saved::Device) {
@@ -554,14 +575,21 @@ mod tests {
     pub(super) static CONTROL_FAILS: std::sync::atomic::AtomicBool =
         std::sync::atomic::AtomicBool::new(false);
 
+    /// For a test: the kernel's receive ring cannot be stopped.
+    pub(super) static RECEIVE_FAILS: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+
     /// A net with one pair of queues and a control queue, whose start is a
     /// real one: a tap, the kernel's vhost for the receive ring, and a thread
     /// of the monitor for the transmit ring. When the control queue's start
     /// fails, the driver's status says that the device does not run, and
     /// nothing makes such a device quiet for a state. So no thread of it may
     /// be left: it would take frames and mark them used while a state is
-    /// read. The same net started whole is the control: there the queue is
-    /// served, and a frame is taken.
+    /// read. Nor has such a thread taken a frame that waited in its ring
+    /// already: its copy would have no thread to send it. The same net
+    /// started whole is the control: there the queue is served, and the
+    /// frame is taken. And when one part of it cannot be made quiet, every
+    /// other part is stopped all the same before the error is said.
     #[test]
     #[ignore = "makes a tap and uses /dev/vhost-net and /dev/kvm: needs root"]
     fn a_net_whose_start_fails_leaves_no_thread_that_serves_a_queue() {
@@ -658,6 +686,18 @@ mod tests {
         assert_eq!(gate.served(), [("eth0".to_owned(), 0)]);
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert_eq!((used(), lane.taken_to()), (1, 1));
+
+        // One part cannot be made quiet: the others are stopped all the same, and then the error is said.
+        RECEIVE_FAILS.store(true, std::sync::atomic::Ordering::Release);
+        let failed = net.quiesce();
+        RECEIVE_FAILS.store(false, std::sync::atomic::Ordering::Release);
+        let why = format!("{:#}", failed.expect_err("the receive ring's stop fails"));
+        assert!(why.contains("receive ring's stop fail"), "{why}");
+        assert!(
+            net.pairs.is_empty() && net.control.is_none(),
+            "no part of the net runs on after an error in another"
+        );
+        assert!(gate.served().is_empty());
         net.reset().end();
         assert!(gate.served().is_empty());
         assert_eq!(gate.lanes().len(), 1, "a net that is reset keeps its queue");
