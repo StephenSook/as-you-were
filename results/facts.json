@@ -2407,6 +2407,136 @@
     "value": 537,
     "worst": 537
   },
+  "network-ways-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 269,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:2",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 269,
+    "worst": null
+  },
+  "network-ways-in-late": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 25,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:3",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port in the last 5 ms before the crash and that went on",
+    "value": 25,
+    "worst": null
+  },
+  "network-ways-in-udp": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 176,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:4",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "questions on UDP ways that callers opened through a public port before the crash, answered after it",
+    "value": 176,
+    "worst": null
+  },
+  "network-ways-no-entered-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 59,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:10",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 30,
+    "worst": null
+  },
+  "network-ways-no-entered-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 52,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:11",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 52,
+    "worst": null
+  },
+  "network-ways-no-outside-in": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 61,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:12",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that callers opened through a public port before the crash and that went on with every number",
+    "value": 61,
+    "worst": null
+  },
+  "network-ways-no-outside-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 56,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:13",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 31,
+    "worst": null
+  },
+  "network-ways-out": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 259,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:5",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside before the crash and that went on with every number",
+    "value": 259,
+    "worst": null
+  },
+  "network-ways-out-late": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 14,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:6",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "connections that the machine opened to the outside in the last 5 ms before the crash and that went on",
+    "value": 14,
+    "worst": null
+  },
+  "network-ways-out-udp": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 177,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:7",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "questions on UDP ways that the machine opened to the outside before the crash, answered after it",
+    "value": 177,
+    "worst": null
+  },
+  "network-ways-rounds": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:1",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "crashes after which every connection went on, both ways",
+    "value": 5,
+    "worst": null
+  },
+  "network-ways-silence": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:8",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "s in which the caller heard nothing",
+    "value": 1.998,
+    "worst": 2.948
+  },
+  "network-ways-silence-shortest": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "tests/rounds/port.sh 2",
+    "source_line": "results/net/ways-facts.txt:9",
+    "source_sha256": "6f4c2230d5fef15a4442dc71061455938e0842828d3b84d8b60748b17794da6e",
+    "unit": "s in which the caller heard nothing",
+    "value": 1.901,
+    "worst": null
+  },
   "one-of-three-ours-beside-answered": {
     "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb",
     "n": 2095,
