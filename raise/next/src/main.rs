@@ -11,13 +11,14 @@ mod processors;
 mod programs;
 mod raid;
 mod steps;
+mod whole;
 
 use drive::{REAL, SETTING, Setting};
 use files::Files;
 use machines::Way;
 use programs::MACHINES;
-use raise_first::host;
 use raise_first::order::Order;
+use raise_first::{consoles, host};
 use raise_state::room::Room;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -62,6 +63,10 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let name = Path::new(words.first().unwrap_or(&"")).file_name().unwrap_or_default();
+    if matches!((name.to_str(), &words[1..]), (Some("next" | "mount"), [])) {
+        // In the second Linux. Whoever started this program still has them open, and sees to it that all is sent.
+        consoles::open();
+    }
     let done = match (name.to_str(), &words[1..]) {
         (Some("next"), []) => next(),
         (Some("mount"), []) => mount(),
@@ -75,7 +80,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
-            println!("raise-next: {why}");
+            consoles::say(&format!("raise-next: {why}"));
             ExitCode::FAILURE
         }
     }
@@ -87,7 +92,7 @@ fn read(path: &str) -> Result<String, String> {
 
 /// Without machines. The server is restarted soon after it, so what it needs for long is left to its next start.
 fn mount() -> Result<(), String> {
-    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| println!("raise-next: {wrong}"));
+    Setting::read(Path::new(SETTING))?.mount()?.iter().for_each(|wrong| consoles::say(&format!("raise-next: {wrong}")));
     Ok(())
 }
 
@@ -372,8 +377,7 @@ where
 
 /// Why the network's program made no tap of this name, in its own words.
 fn left_out<'log>(log: &'log str, tap: &str) -> &'log str {
-    let named = format!("({tap})");
-    let line = log.lines().rfind(|line| line.contains(&named));
+    let line = log.lines().rfind(|line| line.split([' ', '(', ')']).any(|word| word == tap));
     line.map_or("raise-net did not say why", |line| line.trim_start_matches("LEFT OUT: "))
 }
 
@@ -507,6 +511,8 @@ mod tests {
         assert_eq!(or_bare(run("exit 0"), AT_ONCE * 5, &taps, |_| vec![]), Ok(vec![]));
         let log = "LEFT OUT: machine 10.64.0.3 (tap7) has no network: why\nLEFT OUT: machine 10.64.0.2 (tap70)\n{}\n";
         assert_eq!(left_out(log, "tap7"), "machine 10.64.0.3 (tap7) has no network: why");
+        let log = "LEFT OUT: tap7 is not in the list, so its machine has no network\n";
+        assert_eq!(left_out(log, "tap7"), "tap7 is not in the list, so its machine has no network");
         let said = or_bare(run("exit 3"), AT_ONCE * 5, &taps, |_| vec![]).expect_err("it failed");
         assert!(said.len() == 2 && said[0].starts_with("/bin/raise-net failed, exit status: 3"), "{said:?}");
         let said = or_bare(Err("not started".into()), AT_ONCE, &taps, |_| {

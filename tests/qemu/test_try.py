@@ -442,16 +442,26 @@ class Workflow(unittest.TestCase):
             body.append(line[10:])
         return "\n".join(body) + "\n"
 
-    def job(self, script):
+    def job(self, script, published=False, flags="svm constant_tsc nonstop_tsc xsave"):
         """All steps of the job one after the other, on a checkout in which ./try is this script and all else is what it is.
-        $1 is a new round's folder, $2 a recorded round."""
+        $1 is a new round's folder, $2 a recorded round, $3 and $4 the same with our build. It may be published there or not,
+        and the processor has these flags."""
         folder = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         checkout, temp, given = folder / "checkout", folder / "temp", folder / "given"
         temp.mkdir()
         shutil.copytree(HERE.parent, checkout / "tests", ignore=shutil.ignore_patterns("__pycache__"))
         (checkout / ".gitignore").write_text("__pycache__\n")
+        release, decides = checkout / "tests/qemu/release.txt", pathlib.Path("raise/install/processor.sh")
+        release.unlink(missing_ok=True)
+        if published:
+            release.touch()
+        (checkout / decides).parent.mkdir(parents=True)
+        shutil.copy(HERE.parent.parent / decides, checkout / decides)
+        (folder / "proc").mkdir()
+        (folder / "proc/cpuinfo").write_text(f"model name\t: a planted one\nflags\t\t: fpu {flags}\n")
         recorded = HERE.parent.parent / "results/plain-1"
+        ours = HERE.parent / "rounds/recorded/ours-365fe78ab"
         (checkout / "try").write_text(f"""#!/bin/bash
 if [ "$1" = check ]; then exec python3 -I tests/rounds/plain.py "$@"; fi
 as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
@@ -461,7 +471,7 @@ as_of() {{ # as_of <folder> <tree>: the round is then one of that tree
 tree=$(git rev-parse 'HEAD^{{tree}}')
 [ -z "$(git status --porcelain)" ] || tree="$tree with changes"
 mkdir "$AYW_STATE" || exit 99
-set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
+set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T000000Z" {ours}
 {script}
 """)
         (checkout / "try").chmod(0o755)
@@ -472,7 +482,7 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
         for name in ("This computer", "./try --yes", "./try check"):
             more = dict(line.split("=", 1) for line in given.read_text().splitlines()) if given.exists() else {}
             run = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.step(name)], cwd=checkout, capture_output=True, text=True,
-                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), **more})
+                                 env={**os.environ, "GITHUB_STEP_SUMMARY": str(folder / "summary"), "GITHUB_ENV": str(given), "RUNNER_TEMP": str(temp), "SEEN": str(folder), **more})
             said += run.stdout + run.stderr
             if run.returncode:
                 break
@@ -482,17 +492,32 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded}
         whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
         self.assertEqual(self.job(whole)[:2], ("./try check", 0), self.job(whole)[2])
         for what, script, why in (
-                ("nothing", "", "0 rounds are there"),
+                ("nothing", "", "0 rounds of try are there"),
                 ("half a round", f'{whole}; head -c 3000 "$2/caller.jsonl" > "$1/caller.jsonl"', "INCOMPLETE"),
                 ("a round that broke off", f'{whole}; mv "$1/after.jsonl" "$1/x"; as_of "$1" "$tree"', "INCOMPLETE"),
                 ("an old round", 'cp -R "$2" "$1"', "not one of this checkout"),
                 ("a round of a changed checkout", 'cp -R "$2" "$1"; as_of "$1" "$tree with changes"', "not one of this checkout"),
                 ("a round without a crash", 'cp -R "$2/../plain-calm" "$1"; as_of "$1" "$tree"', "not one with a crash"),
-                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds are there")):
+                ("two rounds", f'{whole}; cp -R "$1" "${{1/20260102/20260103}}"', "2 rounds of try are there")):
             with self.subTest(what):
                 step, code, said = self.job(script)
                 self.assertEqual((step, code != 0), ("./try check", True), said)
                 self.assertIn(why, said)
+
+    def test_the_half_with_our_build_has_to_be_there_where_it_can_be(self):
+        first = 'cp -R "$2" "$1"; as_of "$1" "$tree"'
+        both = f'{first}; cp -R "$4" "$3"; as_of "$3" "$tree"'
+        for what, script, published, flags, end, word in (
+                ("both", both, True, "svm constant_tsc nonstop_tsc xsave", 0, "title=0, both halves ran"),
+                ("the first alone", first, True, "svm constant_tsc nonstop_tsc xsave", 1, "0 rounds of ours are there"),
+                ("a round with virtax alone under the other name", f'{first}; cp -R "$2" "$3"; as_of "$3" "$tree"', True, "svm constant_tsc nonstop_tsc xsave",
+                 1, "or not one of ours"),
+                ("the first alone, on a processor that keeps none", first, True, "vmx constant_tsc nonstop_tsc xsave", 0, "title=0, the control ran"),
+                ("the first alone, before our build is published", first, False, "svm constant_tsc nonstop_tsc xsave", 0, "title=0, the control ran")):
+            with self.subTest(what):
+                _, code, said = self.job(script, published, flags)
+                self.assertEqual(code, end, said)
+                self.assertIn(word, said)
 
     def test_no_other_end_than_0_is_green(self):
         for code in (1, 2, 3, 130):
