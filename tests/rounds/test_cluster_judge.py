@@ -464,6 +464,6 @@ def test_one_server_comes_back_in_the_normal_way(lost, kept, server, planned):
     """Its machines are lost and the others go on. It is no PASS, and as planned only if it was that server."""
     found, plain = judge(kept), judge(lost)
     found["machines"].update({i: m for i, m in plain["machines"].items() if m["on"] == "worker-3"})
-    found.update(verdict="FAIL", reasons=["server_started_again", "guest_restarted"])
+    found.update(verdict="FAIL", reasons=["server_started_again", "guest_restarted"], of_run=["server_started_again"])
     found["second_linux"][str(server)] = False
     assert expected(found) is planned
