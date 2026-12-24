@@ -9,9 +9,13 @@ reasons. The folder can be one that was recorded (like this one) or a packed one
 It is only read.
 
 The judges change with time, and a round of an older form counts for nothing today. Each round names the
-commit it was made with and the hash of each program that ran. To ask the judges of that commit:
+commit it was made with and the hash of each program that it used. To ask the judges of that commit:
 
     python3 tests/rounds/record.py --then results/witness-checks/1-panic
+
+Only a commit of this repository's own history is taken, so a round that somebody sends cannot bring a
+program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
+from before form 5 do not name all of them and are refused.
 
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of

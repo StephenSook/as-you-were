@@ -217,12 +217,12 @@ def earlier(tmp_path, played):
     raw = shutil.copytree(played / "1-live", tmp_path / "raw")
     change(raw, "meta.json", lambda rows: (rows[0].update(schema=4), rows[0]["provenance"].update(
         commit=git("rev-parse", "HEAD"), source_sha256=run.sources(repo / "tests/rounds"))))
-    return repo, raw
+    return repo, raw, git
 
 
 def test_the_judges_of_its_time(earlier, tmp_path, checker):
     """A round of an older form can be asked about with the judges that knew it."""
-    repo, raw = earlier
+    repo, raw, _ = earlier
     assert [a["reasons"] for a in record.ask(raw, checker)] == [["recorded_before_form_5"]] * 2
     record.pack(raw, tmp_path / "run-old", checker)
     for folder in (raw, tmp_path / "run-old"):
@@ -234,13 +234,48 @@ def test_the_judges_of_its_time(earlier, tmp_path, checker):
 
 def test_judges_that_were_changed_since(earlier):
     """The round names the hash of each program that ran. Another one is not the judge of its time."""
-    repo, raw = earlier
+    repo, raw, _ = earlier
     assert {"judge.py", "recheck.go", "cases.json", "plan.sha256", "guest.sh"} <= run.sources().keys()
     change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].update({"recheck.go": "0" * 64}))
     with pytest.raises(ValueError, match="recheck.go"):
         record.then(raw, repo)
     change(raw, "meta.json", lambda rows: rows[0]["provenance"].update(commit="0" * 40))
     with pytest.raises(ValueError, match="history"):
+        record.then(raw, repo)
+
+
+def test_no_program_of_a_stranger_runs(earlier, tmp_path):
+    """The round itself names the commit and the hashes. Whoever sends a round could name a commit of their
+    own, which lies in the store of a repository as soon as somebody has fetched a pull request."""
+    repo, raw, git = earlier
+    ours, ran = git("rev-parse", "HEAD"), tmp_path / "ran"
+    git("checkout", "-q", "-b", "stranger")
+    with (repo / "tests/rounds/record.py").open("a") as f:
+        f.write(f"\nPath({str(ran)!r}).touch()\n")
+    git("commit", "-q", "-a", "-m", "not ours")
+    change(raw, "meta.json", lambda rows: rows[0]["provenance"].update(
+        commit=git("rev-parse", "HEAD"), source_sha256=run.sources(repo / "tests/rounds")))
+    git("checkout", "-q", ours)
+    with pytest.raises(ValueError, match="not in the history"):
+        record.then(raw, repo)
+    assert not ran.exists()
+    # Taken in, it is one of ours. A clone in which another branch is checked out has it in origin/main.
+    git("update-ref", "refs/remotes/origin/main", "stranger")
+    assert len(record.then(raw, repo)[1]) == 2 and ran.exists()
+
+
+@pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json"])
+def test_every_program_has_to_be_named(earlier, named):
+    """The hashes say which programs the round used. One that is not among them is not asked."""
+    repo, raw, _ = earlier
+
+    def lose(rows):
+        if isinstance(named, str):
+            del rows[0]["provenance"]["source_sha256"][named]
+        else:
+            rows[0]["provenance"]["source_sha256"] = named
+    change(raw, "meta.json", lose)
+    with pytest.raises(ValueError, match=named if isinstance(named, str) else "names no"):
         record.then(raw, repo)
 
 

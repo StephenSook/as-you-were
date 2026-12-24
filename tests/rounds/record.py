@@ -309,25 +309,37 @@ print(json.dumps(answers))
 
 
 def then(folder, repository=HERE.parents[1]):
-    """The judges of the commit that this round was made with: their answers, and the commit."""
+    """The judges of the commit that this round was made with: their answers, and the commit.
+
+    Programs of that commit run here, and it is the round that names it. So only a commit of our own
+    history is taken, never one that merely lies in the store, as that of a pull request does. The hashes
+    come from the round too: they show that it says to have used these very programs. They are no proof of
+    who made the round, and none that it is true."""
     meta, = rows(folder / "meta.json")
     made = meta.get("provenance", meta)  # A packed round has it one level higher.
-    commit = made["commit"]
-    if not re.fullmatch("[0-9a-f]{40}", commit):
+    commit, named = made.get("commit"), made.get("source_sha256")
+    if not isinstance(commit, str) or not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("the round names no commit")
+    if not isinstance(named, dict) or not named:
+        raise ValueError("the round names no programs that it used")
     git = ["git", "-C", repository]
-    if subprocess.run([*git, "cat-file", "-e", commit + "^{commit}"], capture_output=True).returncode:
-        raise ValueError(f"commit {commit} is not here. Get the whole history first: git fetch --unshallow")
+    if not any(subprocess.run([*git, "merge-base", "--is-ancestor", commit, ours], capture_output=True).returncode == 0
+               for ours in ("HEAD", "refs/remotes/origin/main")):
+        raise ValueError(f"commit {commit} is not in the history that is here, and no program of another one is "
+                         "run. If this is not the whole history, get it first: git fetch --unshallow")
     with tempfile.TemporaryDirectory() as d:
         tree, work = Path(d) / "tree", Path(d) / "work"
         tree.mkdir()
         work.mkdir()
         files = subprocess.run([*git, "archive", commit, "tests"], check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", tree], input=files, check=True)
-        for name, want in made["source_sha256"].items():
-            p = tree / "tests/rounds" / name
-            if not p.is_file() or sha256(p.read_bytes()).hexdigest() != want:
-                raise ValueError(f"{name} of that commit is not the one that ran in this round")
+        there = tree / "tests/rounds"
+        used = {p.name for p in there.glob("*.py")} | {"recheck.go", "cases.json", "plan.sha256"}
+        for name in sorted(used | named.keys()):
+            if name not in named:
+                raise ValueError(f"the round does not say that it used {name}, so it is not asked")
+            if name not in used | {"guest.sh"} or sha256((there / name).read_bytes()).hexdigest() != named[name]:
+                raise ValueError(f"{name} of that commit is not the one that this round used")
         said = subprocess.run([sys.executable, "-I", "-c", THEN, tree, folder.resolve(), work], check=True,
                               stdout=subprocess.PIPE, text=True, timeout=300).stdout
     return commit, json.loads(said)
