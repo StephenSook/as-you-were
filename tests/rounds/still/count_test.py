@@ -31,7 +31,7 @@ USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunni
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 FOUND = {"regions": 1, "layers": 1, "bytes": 262144}
 KHZ = 3_792_854
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "asleep": 0, "counter_khz": KHZ, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
+WAKE = {"keeps": "machines", "went_on": True, "reasons": [], "processors": 4, "asleep": 0, "counter_khz": KHZ, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
 # The second crash of two: what was kept over the first one is there again too.
 BOTH = {**WAKE, "found": {"regions": 2, "layers": 2, "bytes": 524288}}
 LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older")
@@ -96,23 +96,33 @@ ENDS = "".join(
 GONE = ENDS.replace("file 0 socket 0 kvm 0 tun 0 kept 0", "file 80 socket 80 kvm 80 tun 80 kept 80")
 
 
+# The same on a server that is only an ingress node.
+CALLERS = {**WAKE, "keeps": "connections", "after_ms": None, "counter_khz": None, "found": None}
+LOOK3 = (
+    "look: the connections would go on now\n"
+    + LINE.replace("memmap=1M$0x10 ", "").replace("raise.still=1@0x10 ", "")
+    + "".join(LOOK.splitlines(keepends=True)[-2:])
+)
+LEFT = "1 of 4 processors did not answer the stop"
+
+
 def reason(wake, boot="b1"):
     """What the first program leaves on the server's own drive when it starts the server again."""
     why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, "")):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines"):
     """The word that count.py has for this round."""
     if last is None:
-        last = "" if OWN in console or kind in ("stranger", "stuck") else reason(wake)
+        last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
         (Path(folder) / "twice-1").mkdir(exist_ok=True)
         (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ}))
         khz, measured = clock
-        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
         (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
@@ -138,6 +148,19 @@ def timed(kind, handed_on, measured, used=None):
     wake, look = (BOTH, LOOK2) if kind == "again" else (WAKE, LOOK)
     return kind, PANIC + look, {**wake, "counter_khz": used or KHZ}, "", "", "", "", None, "700 700 600\n", (handed_on, measured)
 
+
+def callers(kind, console, wake=CALLERS):
+    """A round on a server without machines."""
+    return kind, PANIC + console, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "connections"
+
+
+def alive(wake, said):
+    """The record of a second Linux that saw a processor of the dead one that had not stopped."""
+    return {**wake, "went_on": False, "reasons": [said], "found": None, "processors": None, "after_ms": None}
+
+
+ALIVE = "processor 2 (APIC 2) did not answer the stop"
+WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "counted 99")
 
 CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
@@ -205,6 +228,20 @@ CASES = [
     ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
     ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
+    ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
+    ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),
+    ("a server without machines", "as it has to be", callers("whole", LOOK3)),
+    ("where the machines go on", "WRONG", callers("whole", LOOK)),
+    ("one that is judged as one with machines", "WRONG", callers("whole", LOOK3, {**CALLERS, "keeps": "machines"})),
+    ("one with a region on its line", "WRONG", callers("whole", LOOK3.replace("memmap=1M!", "memmap=1M$0x10 memmap=1M!"))),
+    ("one with a place for answers on its line", "WRONG", callers("whole", LOOK3.replace("raise.boot", "raise.still=1@0x10 raise.boot"))),
+    ("one where the module found something", "WRONG", callers("whole", LOOK3, {**CALLERS, "found": FOUND})),
+    ("one where somebody wrote", "WRONG", callers("whole", WROTE)),
+    ("one with a deaf processor", "as it has to be", callers("deaf", "", alive(CALLERS, LEFT))),
+    ("that goes on all the same", "WRONG", callers("deaf", LOOK3)),
+    ("that says another number", "WRONG", callers("deaf", "", alive(CALLERS, LEFT.replace("1 of", "2 of")))),
+    ("the control that does not care", "as it has to be", callers("CONTROL-deaf", WROTE, {**alive(CALLERS, LEFT), "went_on": True})),
+    ("and where nobody wrote", "WRONG", callers("CONTROL-deaf", LOOK3, {**alive(CALLERS, LEFT), "went_on": True})),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]
 

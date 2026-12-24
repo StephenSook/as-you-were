@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict] [--install] [--console]
+# Usage: preflight.sh [--region <GiB>] --keep <GiB> --second <MiB> [--strict] [--install] [--console]
+# --region: only on a server with machines (role.sh).
 # --console: somebody can choose in the boot menu, so GRUB does not have to go back to the old line by itself.
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
@@ -17,10 +18,17 @@ while [ $# -gt 0 ]; do
     *) echo "unknown word $1"; exit 2 ;;
   esac
 done
-for size in "$region" "$keep" "$second"; do
+[ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
+# Most needs depend on this, so without an answer nothing else is looked at.
+keeps=$(bash "$here/role.sh" 2>&1) || { printf 'FAIL  %-13s %s\nfailures: 1\n' keeps "$keeps"; exit 1; }
+sizes=("$keep" "$second")
+if [ "$keeps" = machines ]; then sizes+=("$region"); elif [ "$region" != 0 ]; then
+  echo 'this server keeps connections, no machines: without --region'
+  exit 2
+fi
+for size in "${sizes[@]}"; do
   [[ $size =~ ^[1-9][0-9]{0,5}$ ]] || { echo "usage: preflight.sh --region <GiB> --keep <GiB> --second <MiB> [--strict]"; exit 2; }
 done
-[ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
 
 failures=0
 need() { # need <what> <what was found> <command that succeeds when it is good>
@@ -43,6 +51,10 @@ later() { # later <what> <command that says NOT PROTECTED with its reasons>
 }
 has() { local w; for w in "${@:2}"; do [[ " $1 " == *" $w "* ]] || return 1; done; }
 
+role=worker
+[ "$keeps" = machines ] || role=ingress
+need keeps "$keeps" true
+
 release=$(uname -r)
 known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
 need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
@@ -63,23 +75,25 @@ need 'secure boot' "${boot:-not there} (wanted: 0 or not there, it locks kept me
 late=$(cat /sys/module/kernel/parameters/crash_kexec_post_notifiers 2> /dev/null)
 need 'crash path' "crash_kexec_post_notifiers is ${late:-unknown} (wanted: N, nothing may run before the second Linux)" test "$late" = N
 
-kvm=$([ -c /dev/kvm ] && echo there || echo 'not there: switch on virtualization in the firmware')
-need /dev/kvm "$kvm" test -c /dev/kvm
+if [ "$keeps" = machines ]; then
+  kvm=$([ -c /dev/kvm ] && echo there || echo 'not there: switch on virtualization in the firmware')
+  need /dev/kvm "$kvm" test -c /dev/kvm
 
-flags=$(sed -n '/^flags/{s/^[^:]*: //p;q}' /proc/cpuinfo)
-model=$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)
-known_processor() { { has "$flags" svm || has "$flags" vmx; } && has "$flags" constant_tsc nonstop_tsc xsave; }
-need processor "$model (wanted: svm or vmx, constant_tsc, nonstop_tsc, xsave)" known_processor
+  flags=$(sed -n '/^flags/{s/^[^:]*: //p;q}' /proc/cpuinfo)
+  model=$(sed -n '/^model name/{s/^[^:]*: //p;q}' /proc/cpuinfo)
+  known_processor() { { has "$flags" svm || has "$flags" vmx; } && has "$flags" constant_tsc nonstop_tsc xsave; }
+  need processor "$model (wanted: svm or vmx, constant_tsc, nonstop_tsc, xsave)" known_processor
+fi
 
 encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
 need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
 
-version=$(head -n 1 /var/lib/virtax/installed-server-version-worker 2> /dev/null)
+version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/null)
 need virtax "${version:-not installed} (wanted: 0.1.18, or our build of it)" \
   grep -qxE '0\.1\.18(\+ayw\.[0-9a-f]{12})?' <<< "$version"
 
 later 'crash dumps' bash "$here/dumps.sh" check
-later 'interrupts' bash "$here/apic.sh" check
+[ "$keeps" != machines ] || later 'interrupts' bash "$here/apic.sh" check
 
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub

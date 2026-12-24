@@ -5,8 +5,8 @@
 #   check   says NOT PROTECTED with the reason and ends with 1 when this start is without it
 set -euo pipefail
 lib=/usr/lib/raise
-# The second Linux has only these two words of ours on its line.
-active() { grep -qF -- "$(cut -d' ' -f1,2 "$lib/line")" /proc/cmdline; }
+# The second Linux has only our kept areas on its line.
+active() { grep -qF -- "$(sed 's/ crashkernel=.*//' "$lib/line")" /proc/cmdline; }
 state() { grub-editenv - list | sed -n 's/^raise_state=//p'; }
 
 case ${1:-} in

@@ -1,9 +1,11 @@
 //! What the second Linux and the loader that prepares it have to agree on.
 
+pub mod counted;
 pub mod devices;
 pub mod disks;
 pub mod host;
 pub mod iommu;
+pub mod keeps;
 pub mod last;
 pub mod named;
 pub mod needed;
