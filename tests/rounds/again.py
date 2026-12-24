@@ -18,11 +18,11 @@ import tempfile
 
 if __package__:
     from . import record
-    from .judge import SCHEMA, read
+    from .judge import OLDEST, read
     from .run import observed
 else:
     import record
-    from judge import SCHEMA, read
+    from judge import OLDEST, read
     from run import observed
 
 # The server's own system starts the storage server anew four to six seconds after the crash. Only a caller that asked
@@ -130,7 +130,7 @@ def again(root, checker):
             words = python["verdict"], other["verdict"]
             numbers, reasons = (python["confirmed"], python["on_disk"]), list(python["reasons"])
             # Only when nothing else is wrong. A round of an older form that shows a failure is a failure.
-            if reasons == [f"recorded_before_form_{SCHEMA}"]:
+            if reasons == [f"recorded_before_form_{OLDEST}"]:
                 older.append(plain)
                 tell(name, *words, None, *numbers, None, None, *reasons)
                 continue

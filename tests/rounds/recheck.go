@@ -233,8 +233,8 @@ func read(path string) (out []row, whole bool) {
 	return out, whole
 }
 
-// The form of a round's files that counts today.
-const form = 5
+// The forms of a round's files that count, and the one that is written today.
+const oldest, form = 5, 6
 
 // The two connections, by who opened them.
 var connections = []string{"from_caller", "from_guest"}
@@ -828,6 +828,8 @@ func kindOf(m row) string {
 	return kind
 }
 
+func (r *round) form() int64 { return number(r.meta["schema"]) }
+
 func server(r *round) {
 	m := r.meta
 	kind := kindOf(m)
@@ -839,7 +841,8 @@ func server(r *round) {
 		need(positive(m[k]), "missing_server")
 	}
 	schema, ok := m["schema"].(json.Number)
-	need(ok && schema.String() == strconv.Itoa(form) && number(m["server"]) <= 99, "missing_server")
+	whole := ok && schema.String() == strconv.FormatInt(number(schema), 10)
+	need(whole && oldest <= number(schema) && number(schema) <= form && number(m["server"]) <= 99, "missing_server")
 	violate(m["start_ticks"] != m["end_ticks"] || m["server_id_before"] != m["server_id_after"], "server_replaced")
 	violate(!r.crash && m["server_boot_before"] != m["server_boot_after"], "server_restarted")
 	if kind == "metal" {
@@ -850,6 +853,12 @@ func server(r *round) {
 	trial, mark := r.trial(), r.step("boundary", "missing_boundary")
 	plan, whole := load(filepath.Join(r.dir, "cases.json"))
 	need(whole && json.Valid(plan), "missing_trial")
+	// Who speaks first: the caller when the seed is odd. In form 5 it was the number of the round.
+	odd := number(trial["seed"])
+	if r.form() == 5 {
+		odd = number(trial["round"])
+	}
+	need(trial["first"] == []string{"guest", "caller"}[odd%2], "missing_trial")
 	dec := json.NewDecoder(bytes.NewReader(plan))
 	dec.UseNumber()
 	need(reflect.DeepEqual(value(dec), []any{trial}), "missing_trial")
@@ -1251,11 +1260,8 @@ func everyPacket(r *round) {
 	first, last := r.tcp[0], r.tcp[len(r.tcp)-1]
 	end := number(last["t_ms"])*1e6 - 5e6 // The times in the file are nearer than that to the caller's.
 	_, said := r.steps["stream"]["packets"]
-	if _, counted := r.steps["stream"]["linux"]; !said || !counted {
-		// Only the first rounds of form 5 say nothing of it: they had no such program.
-		_, kept := r.meta["provenance"].(row)["source_sha256"].(row)["packets.py"]
-		need(!kept, "")
-	}
+	_, counted := r.steps["stream"]["linux"]
+	need(said && counted || r.form() == 5, "")
 	wire := r.onTheWire()
 	each(func() {
 		linux, _ := r.steps["stream"]["linux"].(row)
@@ -1401,8 +1407,8 @@ func judge(dir string) (a answer) {
 	}
 	wrong, missing := []string{}, ""
 	attempt(func() {
-		if n := number(r.meta["schema"]); 0 < n && n < form {
-			missing = fmt.Sprintf("recorded_before_form_%d", form)
+		if n := r.form(); 0 < n && n < oldest {
+			missing = fmt.Sprintf("recorded_before_form_%d", oldest)
 		}
 	})
 	for _, c := range checks {

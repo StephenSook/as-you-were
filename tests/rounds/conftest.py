@@ -134,7 +134,14 @@ def renew(path):
     recount(path)
 
 
-SEEDS = [350397805, 1596285792]  # The same rounds each time.
+def form_5(path):
+    """The same round as the form before said it."""
+    def older(rows):
+        rows[0].update(schema=5)
+    change(path, "meta.json", older)
+
+
+SEEDS = [350397805, 1596285792]  # The same rounds each time. The caller speaks first in the first one.
 
 
 def play(folder, count, *cases, recovery=None, suite="A", prepare=None, **kind):

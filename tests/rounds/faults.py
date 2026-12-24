@@ -23,7 +23,9 @@ def catalog():
 
 
 def new_seeds(rounds):
-    return [secrets.randbelow(2**31 - 1) + 1 for _ in range(rounds)]
+    """One for each round. They are odd and even in turn, and the first one is either."""
+    odd = secrets.randbelow(2)
+    return [2 * secrets.randbelow(2**30 - 1) + 1 + (odd + n) % 2 for n in range(rounds)]
 
 
 def verify_barriers(cases, claimed=()):
@@ -44,9 +46,10 @@ def verify_barriers(cases, claimed=()):
 SUITES = {"A": ("cases", ["live", "panic", "restart"]), "S": ("silent", ["cut", "stopped"])}
 
 
-def schedule(cases, seeds, takeover=False, suite="A", start=1):
-    """One round for each seed. The seed gives the order of the cases and the pause before each event,
-    the number of the round says who speaks first. So a judge can work out any round again.
+def schedule(cases, seeds, takeover=False, suite="A", start=1, by_seed=True):
+    """One round for each seed. The seed gives the order of the cases, the pause before each event and who
+    speaks first: the caller when it is odd. So a judge can work out any round again. In form 5 the number
+    of the round said who speaks first, and that is 1 in every call that plays one round.
     With `takeover` the server holds a second Linux of ours. Then a crash has to be survived.
     Suite S has the rounds in which nothing crashes and no answer comes."""
     key, names = SUITES[suite]
@@ -62,7 +65,7 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1):
         for case in ordered:
             answer = planted(case, takeover)
             yield dict(case=case, expected=answer["expected"], reason=answer["reason"],
-                       takeover=takeover, seed=seed, first=("guest", "caller")[number % 2],
+                       takeover=takeover, seed=seed, first=("guest", "caller")[(seed if by_seed else number) % 2],
                        round=number, delay_ms=rng.randint(10, 100))
 
 

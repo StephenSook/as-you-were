@@ -162,6 +162,18 @@ These things need a word more:
 
 `run.py` counts a round (`hits` 1) only if the event reached the guest and `by_hand` is empty.
 
+## Two forms
+
+The files of a round are of form 6 today. The judges take those of form 5 too, and each of them says which it is
+(`schema`). The rounds of 24 December 2026 are of form 5. What follows was not asked of them, and a PASS of one
+of them does not say it:
+
+- They have no packets and neither `stream.packets` nor `stream.linux`. That their two connections were never
+  closed and never reset, and that no byte is missing, is shown there only by what the caller's Linux counted on
+  each of them. A reader cannot look it up in the packets.
+- The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
+  their own, all with number 1, all have the same order.
+
 ## events.jsonl
 
 One line for each step, in the order in which they happened. In a run folder it is `witness.jsonl`.
@@ -313,11 +325,6 @@ sum in the head of TCP covers the real addresses too and could give them away, s
 and a viewer that checks it calls it wrong. The times are those of the other files: 0 is the beginning of
 the round.
 
-The rounds of 24 December 2026 are of form 5 too and have neither this file nor `stream.packets` and
-`stream.linux`. That their two connections were never closed and never reset, and that no byte is missing, is
-shown there only by what the caller's Linux counted on each of them. A reader cannot look it up in the packets.
-A round that names `packets.py` among its programs has to have the fields.
-
 `results/witness-packets` has two rounds of each kind with the file, on plain virtax, and
 `results/witness-packets-no-right` one of each by a caller without the right. They are beside the counted ones.
 Any packet viewer shows the crash: `tcpdump -nr results/witness-packets/1-panic/packets.pcap`.
@@ -342,9 +349,9 @@ One line about the server and the plan. In a run folder it is `server.json`.
 
 | Field | Meaning |
 |---|---|
-| `schema` | 5 |
+| `schema` | The form of these files, 6 or 5, see "Two forms". |
 | `case` `first` | As in the plan. |
-| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. Each round gets a new seed, `run.py --seed` plays given ones again. |
+| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. Each round gets a new seed, `run.py --seed` plays given ones again. The caller speaks first when the seed is odd, and a series has odd and even ones in turn. |
 | `trial.case` `trial.round` `trial.seed` `trial.first` `trial.delay_ms` | What happens, the number of the round, its seed, who speaks next after the event, and the pause before it. |
 | `trial.expected` `trial.reason` | What has to come out. |
 | `trial.takeover` | The server holds a second Linux of ours. Then a crash has to be survived, and the version of virtax may be ours. |

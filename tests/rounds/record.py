@@ -12,12 +12,12 @@ import sys
 import tempfile
 
 if __package__:
-    from .judge import OUTCOMES, SAID, read, release, report
+    from .judge import OUTCOMES, SAID, form_of, read, release, report
     from .faults import catalog, schedule
     from .run import observed
     from .witness import SILENT
 else:
-    from judge import OUTCOMES, SAID, read, release, report
+    from judge import OUTCOMES, SAID, form_of, read, release, report
     from faults import catalog, schedule
     from run import observed
     from witness import SILENT
@@ -216,7 +216,9 @@ def controls(root, checker):
     base = root / "witness-checks"
     reports = rows(base / "rounds.jsonl")
     cases = json.loads((base / "cases.json").read_text())
-    if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
+    form = form_of(rows(base / f'{cases[0]["round"]}-{cases[0]["case"]}' / "meta.json")[0])
+    if (cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]], by_seed=form > 5))
+            or len(cases) != len(reports)):
         raise ValueError("missing attempts")
     grouped, commits, releases, rigs = {}, set(), set(), set()
     with tempfile.TemporaryDirectory() as d:

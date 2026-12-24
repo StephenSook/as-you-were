@@ -10,7 +10,7 @@ import pytest
 import judge
 import packets
 import record
-from conftest import change
+from conftest import change, form_5
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 GOOD, GAP = ("PASS", "crash_survived"), ("INCOMPLETE", "missing_every_packet")
@@ -182,7 +182,7 @@ def test_without_the_right_there_is_no_file(seen, replay):
 
 @pytest.mark.parametrize("lost", ["packets", "linux"])
 def test_a_round_from_before_the_packets_were_kept(seen, tmp_path, replay, lost):
-    """Such rounds of form 5 name no program for it. One that does name it has to say what became of it."""
+    """Form 5 had no word for them. One of form 6 has to say what became of them."""
     raw = shutil.copytree(seen["blind"], tmp_path / "raw")
 
     def drop(rows):
@@ -191,10 +191,8 @@ def test_a_round_from_before_the_packets_were_kept(seen, tmp_path, replay, lost)
                 del row["data"][lost]
     change(raw, "events.jsonl", drop)
     assert replay(raw) == GAP
-    change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].pop("packets.py"))
+    form_5(raw)
     assert replay(raw) == ("PASS", "crash_survived")
-    change(raw, "meta.json", lambda rows: rows[0]["provenance"].pop("source_sha256"))
-    assert replay(raw) == GAP
 
 
 def test_damaged_packets_are_counted_and_left_out(seen, replay):

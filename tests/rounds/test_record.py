@@ -202,7 +202,8 @@ def earlier(tmp_path, played):
     repo = tmp_path / "repository"
     for name in ("rounds", "qemu"):
         shutil.copytree(ROOT / "tests" / name, repo / "tests" / name, ignore=shutil.ignore_patterns("__pycache__"))
-    for name, now, then in (("judge.py", "SCHEMA = 5 ", "SCHEMA = 4 "), ("recheck.go", "const form = 5", "const form = 4")):
+    for name, now, then in (("judge.py", "OLDEST, SCHEMA = 5, 6\n", "OLDEST, SCHEMA = 4, 4\n"),
+                            ("recheck.go", "const oldest, form = 5, 6\n", "const oldest, form = 4, 4\n")):
         file = repo / "tests/rounds" / name
         text = file.read_text()
         assert text.count(now) == 1

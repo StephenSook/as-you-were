@@ -29,7 +29,9 @@ SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by", 
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(BARS["server_fault"])
-SCHEMA = 5  # of a round's files. A round in an older form counts for nothing.
+# The forms of a round's files that count, and the one that is written today. A round in an older form counts for
+# nothing. What form 5 did not say yet is asked of form 6 only (README.md, "Two forms").
+OLDEST, SCHEMA = 5, 6
 # The releases of virtax that count, each with the commit that its `vx` names.
 VIRTAX = BARS["releases"]
 # What shows that it is one and the same server all the time. A virtual one is a process of the computer
@@ -98,8 +100,13 @@ def kind_of(meta):
     return kind if all(right(k, meta[k]) for k in RIGS[kind]) else None
 
 
+def form_of(meta):
+    form = meta.get("schema")
+    return form if type(form) is int else 0
+
+
 def server_record(meta):
-    return (meta.get("schema") == SCHEMA and isinstance(meta.get("virtax"), str)
+    return (form_of(meta) in range(OLDEST, SCHEMA + 1) and isinstance(meta.get("virtax"), str)
             and meta.get("post_notifiers") is False and kind_of(meta)
             and all(type(meta.get(k)) is int and meta[k] > 0 for k in ("server", "start_ns"))
             and meta["server"] <= 99
@@ -538,8 +545,8 @@ def server(r):
                 or other == r.meta["server_id_before"] or start in boots):
             raise Missing("missing_listener")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
-    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
-                for suite in SUITES)
+    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"],
+                                  by_seed=form_of(r.meta) > 5) for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")
@@ -718,8 +725,8 @@ def every_packet(r):
     byte of both sides. `linux` has what the caller's Linux counted on all its connections."""
     first, last = r.tcp[0], r.tcp[-1]
     until = last["t_ms"] * 10**6 - packets.INEXACT
-    if not {"packets", "linux"} <= r.steps["stream"].keys() and "packets.py" in r.meta["provenance"]["source_sha256"]:
-        raise Missing("")  # Only the first rounds of form 5 say nothing of it: they had no such program.
+    if not {"packets", "linux"} <= r.steps["stream"].keys() and form_of(r.meta) > 5:
+        raise Missing("")
 
     def flags():
         for rows in wire.values():
@@ -782,9 +789,7 @@ def report(path, checks=None):
             return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
     except (Missing, OSError):
         return dict(found, verdict="INCOMPLETE", reasons=["unchecked_server"])
-    form = r.meta.get("schema")
-    older = type(form) is int and 0 < form < SCHEMA
-    wrong, gap = [], f"recorded_before_form_{SCHEMA}" if older else None
+    wrong, gap = [], f"recorded_before_form_{OLDEST}" if 0 < form_of(r.meta) < OLDEST else None
     for check in checks or CHECKS:
         try:
             check(r)
