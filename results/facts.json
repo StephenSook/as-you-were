@@ -1189,6 +1189,26 @@
     "value": 2.6,
     "worst": 2.7
   },
+  "cold-keep": {
+    "commit": "d6c742e3f487b4327f428826567a63068eccb36e",
+    "n": 50,
+    "run": "bash tests/qemu/cold.sh <server> 50",
+    "source_line": "results/cold-starts/starts.txt:56",
+    "source_sha256": "23d672344fb22c2a08abe7739697a2d7083bef493fb7dd639b61481dde0f6ba1",
+    "unit": "ms in which raise-keep.service made and mounted the kept disk, middle",
+    "value": 1118,
+    "worst": 2867
+  },
+  "cold-without": {
+    "commit": "d6c742e3f487b4327f428826567a63068eccb36e",
+    "n": 50,
+    "run": "bash tests/qemu/cold.sh <server> 50",
+    "source_line": "results/cold-starts/starts.txt:55",
+    "source_sha256": "23d672344fb22c2a08abe7739697a2d7083bef493fb7dd639b61481dde0f6ba1",
+    "unit": "starts after the power was off that had no kept disk",
+    "value": 0,
+    "worst": 0
+  },
   "control-plain": {
     "cases": {
       "live": {
