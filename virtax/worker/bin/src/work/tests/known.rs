@@ -153,9 +153,10 @@ async fn an_older_view_lets_no_paused_machine_run() {
 /// The worker finds a machine that came back and says that it is here, and the
 /// cluster, which has it on another worker, has not refused that yet. Until
 /// then the worker's view shows its own word as if it were agreed. It counts
-/// for nothing: the machine is ended while the word is on its way still, a
-/// paused one is not let run for it, and the storage server is told whose the
-/// disk is.
+/// for nothing: the machine is ended while the word is on its way still, and
+/// the storage server is told whose the disk is. A paused one is not let run
+/// for it: it is kept as it is, as any paused copy of a machine that another
+/// worker has, until that worker says that it runs there.
 #[tokio::test]
 async fn a_workers_own_word_does_not_make_a_machine_its_own() {
     for paused in [false, true] {
@@ -185,18 +186,21 @@ async fn a_workers_own_word_does_not_make_a_machine_its_own() {
             panic!("it knows the disk");
         };
         assert_eq!(answered.volume.unwrap().open.as_deref(), Some("worker-1"));
-        soon("it is ended", || {
-            let is = host.in_its_vmm();
-            let runs = Some(i32::from(machine::Phase::Running));
-            assert!(!paused || is != runs, "the one on the other worker runs");
-            host.processes.count() == 0
-        })
-        .await;
-        soon("the file is gone", || !host.file().exists()).await;
-        working.passes(5, &host).await;
-        host.local.refuses_what_it_said();
-        working.passes(5, &host).await;
-        assert_eq!(host.starts(), 1, "paused: {paused}");
+        if !paused {
+            soon("it is ended", || host.processes.count() == 0).await;
+            soon("the file is gone", || !host.file().exists()).await;
+        }
+        for refused in [false, true] {
+            if refused {
+                host.local.refuses_what_it_said();
+            }
+            working.passes(10, &host).await;
+            let is = (paused, host.in_its_vmm());
+            let still = Some(i32::from(machine::Phase::Paused));
+            assert_eq!(is, (paused, still.filter(|_| paused)), "refused: {refused}");
+            assert_eq!(host.starts(), 1);
+            assert!(!working.is_reached(&host));
+        }
         working.end().await;
         host.end();
     }
@@ -247,6 +251,34 @@ async fn a_machine_that_came_back_is_marked_until_the_cluster_has_it_here() {
         working.end().await;
         host.end();
     }
+}
+
+/// A worker from before this one wrote that a machine had not come here from
+/// another worker when it was ended for good, and did not ask whether its view
+/// followed the cluster. That is not taken for known: the machine had only
+/// just come, so it stands still, and is not carried on as one that comes here
+/// anew.
+#[tokio::test]
+async fn an_older_workers_word_that_a_machine_did_not_come_here_is_not_known() {
+    let host = Host::new("older-word").await;
+    host.over_for_good("its vmm ended it");
+    let file = host.directory.path().join("ended.json");
+    let past = std::fs::read_to_string(&file).unwrap();
+    assert!(past.contains("\"came\":false"), "{past}");
+    std::fs::write(&file, past.replace("\"came\"", "\"arriving\"")).unwrap();
+    host.lose_the_vmms();
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            machine.arriving = Some("worker-1".into());
+        })
+        .unwrap();
+    let working = host.work(NOW);
+    host.is_told(&["its vmm ended it", "stop it"]).await;
+    working.passes(5, &host).await;
+    assert_eq!(host.starts(), 1);
+    working.end().await;
+    host.end();
 }
 
 /// A machine is on its way here, and the cluster has not answered yet that it

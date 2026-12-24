@@ -263,6 +263,19 @@ impl Process {
         }))
     }
 
+    /// The process with this number, for a test that knows it is there.
+    #[cfg(test)]
+    pub fn of_a_test(number: u32) -> Self {
+        let number = i32::try_from(number).unwrap();
+        // SAFETY: the call reads two numbers and answers with a descriptor.
+        let descriptor = unsafe { libc::syscall(libc::SYS_pidfd_open, number, 0) };
+        let descriptor = i32::try_from(descriptor).unwrap();
+        assert!(descriptor >= 0, "{}", std::io::Error::last_os_error());
+        // SAFETY: the descriptor is new, and this alone has it.
+        let descriptor = unsafe { <OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(descriptor) };
+        Self { descriptor, number }
+    }
+
     pub fn number(&self) -> i32 {
         self.number
     }
