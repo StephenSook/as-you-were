@@ -224,7 +224,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:489",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "s",
     "value": 2.25,
     "worst": null
@@ -234,7 +234,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:490",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "s",
     "value": 11.42,
     "worst": null
@@ -1565,7 +1565,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:371",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MB/s",
     "value": 1782.0,
     "worst": 2804.0
@@ -1575,7 +1575,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:370",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "s",
     "value": 12.77,
     "worst": 12.83
@@ -3725,7 +3725,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:433",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "answers a second",
     "value": 14366,
     "worst": 14228
@@ -3735,7 +3735,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:444",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "answers a second",
     "value": 14757,
     "worst": 14752
@@ -3745,7 +3745,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:434",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "answers a second",
     "value": 45219,
     "worst": 43018
@@ -3755,7 +3755,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:445",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "answers a second",
     "value": 49180,
     "worst": 49120
@@ -3765,7 +3765,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:428",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "queues of the card",
     "value": 3,
     "worst": null
@@ -3775,7 +3775,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:439",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "queues of the card",
     "value": 1,
     "worst": null
@@ -3785,7 +3785,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:466",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "ms after the processors stopped",
     "value": 1909,
     "worst": null
@@ -3795,7 +3795,7 @@
     "n": 36,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:465",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "KiB between the smallest and the largest /keep",
     "value": 0,
     "worst": null
@@ -3805,7 +3805,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:448",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MB/s",
     "value": 3924,
     "worst": null
@@ -3815,7 +3815,7 @@
     "n": 2,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:432",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MB/s",
     "value": 3881,
     "worst": 3881
@@ -3825,7 +3825,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:447",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MB/s",
     "value": 6701,
     "worst": 6701
@@ -3835,7 +3835,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:443",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MB/s",
     "value": 3935,
     "worst": 3920
@@ -3845,7 +3845,7 @@
     "n": 6,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:435",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "ms",
     "value": 2.92,
     "worst": null
@@ -3855,7 +3855,7 @@
     "n": 6,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:446",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "ms",
     "value": 3.14,
     "worst": null
@@ -3865,7 +3865,7 @@
     "n": 36,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:464",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "looks, one each minute",
     "value": 36,
     "worst": null
@@ -3875,7 +3875,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:425",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MiB",
     "value": 17959,
     "worst": null
@@ -3885,7 +3885,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:436",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MiB",
     "value": 2958,
     "worst": null
@@ -3895,7 +3895,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:430",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "a second",
     "value": 13685,
     "worst": 13418
@@ -3905,7 +3905,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:441",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "a second",
     "value": 13687,
     "worst": 13682
@@ -3915,7 +3915,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:426",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "processors",
     "value": 12,
     "worst": null
@@ -3925,7 +3925,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:437",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "processors",
     "value": 11,
     "worst": null
@@ -3935,7 +3935,7 @@
     "n": 4,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:474",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "ms",
     "value": 15.2,
     "worst": 15.2
@@ -3945,7 +3945,7 @@
     "n": 4,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:475",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "pings of 5 ms lost at one setting",
     "value": 1,
     "worst": 1
@@ -3955,7 +3955,7 @@
     "n": 4,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:473",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "ms",
     "value": 7.7,
     "worst": 7.8
@@ -3965,7 +3965,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:427",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "requests for each queue of a drive",
     "value": 1023,
     "worst": null
@@ -3975,7 +3975,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:438",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "requests for each queue of a drive",
     "value": 64,
     "worst": null
@@ -3985,7 +3985,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:429",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "a second",
     "value": 917289,
     "worst": 909215
@@ -3995,7 +3995,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:440",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "a second",
     "value": 918131,
     "worst": 916845
@@ -4005,7 +4005,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:431",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "a second",
     "value": 368207,
     "worst": 367687
@@ -4015,7 +4015,7 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:442",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "a second",
     "value": 368450,
     "worst": 368345
@@ -4025,7 +4025,7 @@
     "n": 1,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:467",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "ms in which all but the network was ready",
     "value": 578,
     "worst": null
@@ -4465,17 +4465,27 @@
     "n": 3,
     "run": "bash results/metal/check.sh",
     "source_line": "results/metal/check.txt:372",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "s",
     "value": 1.34,
     "worst": 1.35
+  },
+  "storage-memory-after-70": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:508",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
+    "unit": "MiB",
+    "value": 232,
+    "worst": null
   },
   "storage-memory-disk-threads-largest": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:518",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:526",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "KiB, the upper end of the largest class",
     "value": 64,
     "worst": null
@@ -4484,8 +4494,8 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 11,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:519",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:527",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "threads a minute that fill a new file",
     "value": 4.7,
     "worst": null
@@ -4494,8 +4504,8 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:502",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:507",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MiB",
     "value": 122,
     "worst": null
@@ -4504,18 +4514,38 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:510",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:517",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "heaps",
     "value": 96,
+    "worst": null
+  },
+  "storage-memory-heaps-that-keep": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 1,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:518",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
+    "unit": "heaps with 900 KiB or more",
+    "value": 95,
+    "worst": null
+  },
+  "storage-memory-hours": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 211,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:510",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
+    "unit": "hours between the first look and the last",
+    "value": 3.5,
     "worst": null
   },
   "storage-memory-in-use": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:512",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:520",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MiB of the heaps in use",
     "value": 58,
     "worst": null
@@ -4524,8 +4554,8 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:513",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:521",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MiB of the heaps free and kept",
     "value": 181,
     "worst": null
@@ -4534,30 +4564,20 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 1,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:503",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:509",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "MiB",
-    "value": 232,
-    "worst": null
-  },
-  "storage-memory-minutes": {
-    "commit": "none, the programs are in results/metal/rig",
-    "n": 72,
-    "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:504",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
-    "unit": "minutes between the first look and the last",
-    "value": 73,
+    "value": 241,
     "worst": null
   },
   "storage-memory-written": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 2,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:521",
-    "source_sha256": "91de835b8169ff96a6df24558bf52b7f4065dd0163bab85a1538e86bcb812630",
+    "source_line": "results/metal/check.txt:529",
+    "source_sha256": "eee57523d4ee87e41c2184845ebaf4f97d8bc5f23b37199c0d6bd120c1c2fef8",
     "unit": "GB",
-    "value": 22.8,
+    "value": 67.4,
     "worst": null
   },
   "try-from-nothing-1": {
