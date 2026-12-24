@@ -46,11 +46,12 @@ run() {
   python3 -I "$here/burst.py" "$address" "$tcp" "$udp" "$out/strict-2000us.jsonl" "strict, opening 2000 us later" \
     -- bash "$here/../qemu/server.sh" ssh "$n" > /dev/null
   # shellcheck disable=SC2016
+  # ignored: the stand-in may have ended by itself; the next line starts the one that counts
   server ssh "$n" 'pkill -x save-cost || true; sleep 0.5; s=$(/root/save-cost busy /run/virtax/vmm/*.sock | cut -d" " -f1)
     nohup /root/save-cost pump "$s" 1 330 /root/rounds.fast.txt < /dev/null > /dev/null 2>&1 &'
   python3 -I "$here/burst.py" "$address" "$tcp" "$udp" "$out/strict-330us.jsonl" "strict, opening 330 us later" \
     -- bash "$here/../qemu/server.sh" ssh "$n" > /dev/null
-  server ssh "$n" 'cat /root/rounds.*.txt' > "$out/openings.txt" || true
+  server ssh "$n" 'cat /root/rounds.*.txt' > "$out/openings.txt" || true # ignored: a round that made no opening has no such file, and its sums say so
   read -r tcp udp <<< "$(machine "$n" "$out" plain '')"
   python3 -I "$here/burst.py" "$address" "$tcp" "$udp" "$out/not-strict.jsonl" "not strict" \
     -- bash "$here/../qemu/server.sh" ssh "$n" > /dev/null

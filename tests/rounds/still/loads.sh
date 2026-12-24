@@ -78,6 +78,27 @@ check 'and when it comes back' 0 $?
 lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
 check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
 
+echo '== a module that does not know where KVM keeps a machine'
+where="virtax's module was not told where this KVM keeps a machine's state"
+lacks() { # what the file for others says: whether it is of this start, how many reasons it has, and how many are that one
+  python3 -I -c 'import json, sys
+told = json.load(open("/run/raise/server.json"))
+print(told["boot"] == open("/proc/sys/kernel/random/boot_id").read().strip(), len(told["lacks"]), sum(sys.argv[1] in lack for lack in told["lacks"]))' "$where"
+}
+./raise loaded > /dev/null
+check 'the file for others says that nothing is missing' 'True 0 0' "$(lacks)"
+modprobe -r kvm_amd
+modprobe kvm_amd
+refused 'KVM was loaded anew' 1 "$where" ./raise loaded
+check 'the file for others has it too' 'True 1 1' "$(lacks)"
+./raise-state arm
+./raise loaded > /dev/null
+check 'told anew, all is as before' '0 True 0 0' "$? $(lacks)"
+rmmod virtax_host
+refused 'without the module' 1 'no machine could go on: /dev/virtax-crash: No such file' ./raise loaded
+bash server.sh module
+good
+
 echo '== an image that can put the network back, and one that cannot'
 check 'without the program a note says so' 1 "$(./raise loaded | grep -c '^note: the image has no bin/raise-net')"
 mkdir -p with/bin
@@ -182,6 +203,9 @@ check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$rec
 mv /usr/lib/raise/apic.sh /root/apic.sh
 refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
 mv /root/apic.sh /usr/lib/raise/apic.sh
+sed 's/\bsvm\b/vmx/' /proc/cpuinfo > intel
+refused 'a processor whose machines cannot be kept' 1 'only machines on AMD processors are kept' \
+  unshare -m sh -c 'mount --bind intel /proc/cpuinfo && exec ./raise loaded'
 umount /keep
 refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
 systemctl start keep.mount
@@ -215,8 +239,12 @@ import sys
 note, image = bytes.fromhex(sys.argv[1]), open("second.img", "rb").read()
 assert image.count(note) == 1
 open("/root/other.img", "wb").write(image.replace(note, note[:-1] + bytes([note[-1] ^ 1])))
+# The same with another name for the program that goes on after the checks.
+assert b"next\0" in image
+open("/root/ends.img", "wb").write(image.replace(b"next\0", b"nexx\0"))
 PY
 refuses 'an image with another build of our kernel module' 'does not have the build of virtax_host' --image /root/other.img
+refuses 'an image that has nothing to go on with' 'has no next, so nothing would go on after the checks' --image /root/ends.img
 bash server.sh stranger
 refuses 'a card that nothing knows may write' '1234:11e8'
 calm

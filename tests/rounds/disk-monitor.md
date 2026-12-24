@@ -44,6 +44,8 @@ The monitor sees its disk's link end, attaches again as after every restart of t
 
 The guest notices that its disk is slow, and nothing else. Requests that are open at the change, and those that it hands over meanwhile, wait in the ring and get no error. The disk is away while the first server ends its threads and the second one reads back what the disks have on this server's drive.
 
+`disk.sh handover` times it: from the moment a machine loses its disk to the moment it has it again, with 32 requests open. Both servers are processes there, without a crash and without systemd. In `results/disk-takeover` the middle of 20 rounds is 141.1 ms and the worst 146.7 ms. The same turn without one repair (`disk-broken/waits-for-word.patch`: each write waited for a push that can begin only after the worker's word) had 5052.2 ms and 5149.2 ms (`results/disk-takeover-waits-for-word`).
+
 A second SIGTERM makes a storage server end at once. No other program may send one during the change.
 
 ## What the monitor does

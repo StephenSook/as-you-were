@@ -1,0 +1,10 @@
+On the server of h-5 after an ordinary restart, 05:41:24 UTC, 24 December 2026: the installer's own service made its image,
+/usr/lib/raise/arm.sh now, and it was compared with the one that the rounds loaded. h-5/programs.txt has the same sum.
+
+-rw-r--r-- 1 root root 63480320 Dec 24 05:41 /usr/lib/raise/second-7.0.0-56-generic.img
+cd0a942ea6382b9d126914212cb2edba645b755b5a0485dfebc1a453140bbfc2  /usr/lib/raise/second-7.0.0-56-generic.img
+cd0a942ea6382b9d126914212cb2edba645b755b5a0485dfebc1a453140bbfc2  /root/raise/second.img
+cmp rc=0
+the image of the rounds, made once more on this server: rc=0
+cd0a942ea6382b9d126914212cb2edba645b755b5a0485dfebc1a453140bbfc2  /root/raise/second.img
+cmp with that one rc=0

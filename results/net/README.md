@@ -157,6 +157,50 @@ The same with raise's own small image, in which `raise-net put` runs before anyt
 - Reading took 27 to 128 ms and putting back up to 117 ms with up to 8,596 connections; with the full maps 738 ms, and then
   262 ms (worker) and 173 ms (ingress) at the same time. The computer had much other work.
 
+## A public port that the list does not have yet
+
+Made with `tests/rounds/late.sh`: virtax v0.1.19, installed as its makers do it from the release of commit 365fe78ab, with
+the `raise-net` of commit ddc08bb70 in it, and a machine that goes on after the crash. A public port that only the dead
+Linux' memory has is not put back, because one witness is not enough to lead callers to a machine. So its callers wait
+until virtax itself writes it. What is planted is that nothing keeps the list any more when the second port is given. The
+caller opens a new connection to each port every 50 ms. `heard.txt` has when, how long it took and what came: the machine's
+boot id, or silence. The other answers that are possible, a refusal among them, did not come once.
+
+| Folder | First answer after the crash, port in the list | Port not in the list | Longer | Verdict |
+|---|---|---|---|---|
+| `late-wait-1` | 10.80 s | 34.04 s | 23.24 s | PASS |
+| `late-wait-2` | 8.56 s | 21.64 s | 13.08 s | PASS |
+| `late-wait-3` | 6.33 s | 21.16 s | 14.83 s | PASS |
+
+The computer had much other work (`load.txt`). On a server by itself the times were not measured. `late-wait-3/fact.txt` is made from all three rounds.
+
+## When the list and the dead Linux' memory do not agree
+
+Made with `tests/rounds/late.sh`, one crash each, with virtax v0.1.19 on one server. What does not agree is planted: `LATE` is
+its name, and `round.txt` says it in words. The programs are trial builds, not a release: `programs.txt` has the hash of
+each. `raise-net` is that of commit ddc08bb70, except in the two folders with `list-alone`. `net.txt` is what it said, and
+`before.txt` and `after.txt` have the boot id of each machine. These rounds look at planted cases. They do not say how often
+it goes well.
+
+| Folder | `LATE` | First answer after the crash, port in the list | The other port | Verdict |
+|---|---|---|---|---|
+| `doubt-port` | `port` | 4.50 s | 12.58 s | PASS |
+| `doubt-moved` | `moved` | 5.15 s | 11.44 s | PASS |
+| `doubt-machine` | `machine` | 4.22 s | 8.99 s | PASS |
+| `doubt-damaged` | `damaged` | 5.21 s | 14.07 s | PASS |
+| `doubt-unread` | `unread`: no machine is sure | 16.75 s | 16.67 s | PASS |
+| `doubt-moved-list-alone` | `moved`, with the `raise-net` from before the rule that two witnesses have to say the same | 4.87 s | 4.89 s, from the wrong machine | FAIL, as it has to: 114 answers at that port came from the machine to which it did not lead any more, until virtax wrote the port |
+| `doubt-damaged-list-alone` | `damaged`, with the same old `raise-net` | 3.45 s | 3.40 s | FAIL, as it has to, but only because nothing named the damage: that program goes by the list alone, and here the list was right |
+| `doubt-machine-no-tap` | `machine`, with a starter that makes no tap for a machine without a network | not judged | not judged | FAIL, as it has to: the second machine did not go on (`steps.txt`). The script of that hour ended with 2 there, the one of now says FAIL |
+
+So in a planted case the program without the rule led callers to a wrong machine, and with the rule it stayed silent until it was
+sure. One crash each. The computer had much other work (`load.txt`). The machine that did not come back in
+`doubt-machine-no-tap` was still written down on the server's kept disk after `vx` had removed it, so `steps.txt` and
+`net.txt` of the later rounds name one more.
+
+`list-of-another-version` is no round. The image for a crash had a newer `raise-net` than the server, so it could not read the
+list. The machines went on, but callers were refused until virtax came back, 133 s after the crash (`docs/LIMITS.md`).
+
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62

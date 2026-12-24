@@ -62,7 +62,7 @@ state=${AYW_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/as-you-were}
 net=${AYW_NET:-88} range=${AYW_RANGE:-192.168}
 qemu=${QEMU:-qemu-system-x86_64}
 
-say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2 || true; }
+say() { printf 'server %s: %s\n' "${n:-}" "$*" >&2 || true; } # ignored: whoever reads this may be gone, and the work goes on
 # shellcheck source=/dev/null
 . "$here/common.sh"
 state=$(whole "$state")
@@ -297,6 +297,9 @@ mac() { printf '52:54:%02x:%02x:00:%02x' "$1" "$net" "$n"; }
 start() { # start <disk>
   stat -c %s "$dir/console.txt" > "$dir/begun" 2> /dev/null || echo 0 > "$dir/begun"
   : > "$dir/qemu.txt"
+  # Without the internet its Linux asks for names again and again, and QEMU keeps a socket for each of these questions for
+  # minutes. With the usual 1024 files none was left after four minutes, and nobody could give QEMU an order any more.
+  ulimit -n "$(ulimit -Hn)"
   # logappend: what an earlier Linux said last stays in the file. The clock runs through a restart into a second Linux.
   # shellcheck disable=SC2086 # more_qemu is a list of words
   "$qemu" -name "$name" -machine q35,accel=kvm -cpu "$cpu" -smp "$cpus" -m "$mem" -nodefaults -display none \
@@ -365,7 +368,8 @@ pair() { # pair <file> <name>: a key with its public half. Both are whole when t
 stop() { # stop [--hard]
   if running; then
     if [ "${1:-}" = --hard ] || ! qmp system_powerdown || ! stopped 40; then
-      qmp quit || { running && kill "$alive"; } || true
+      # Its door for that is gone when somebody deleted the folder below it.
+      { [ -S "$dir/qmp" ] && qmp quit; } || { running && kill "$alive"; } || true # ignored: the next line looks whether it stopped
       stopped 10 || die 'it does not stop'
     fi
   fi
@@ -431,7 +435,7 @@ for turn in "60 $guest" "240 $guest"; do
     disk=$(vx disk from-image "$place" --name python --json | jq -r .id)
     if timeout "$seconds" vx disk wait "$disk" > /dev/null; then break 2; fi
     echo "the image for the machine did not come from ${place%%/*} in $((SECONDS - began)) s" >&2
-    vx disk remove "$disk" > /dev/null || true
+    vx disk remove "$disk" > /dev/null || echo "the disk $disk could not be removed" >&2
     disk=''
   done
 done
@@ -455,7 +459,7 @@ pool=${AYW_POOL:-8GiB}
 
 web='' unfinished='' limit=''
 tidy() { # at every end: no web server is left, and no server that is not finished
-  [ -z "$web" ] || kill "$web" 2> /dev/null || true
+  [ -z "$web" ] || kill "$web" 2> /dev/null || true # ignored: it may have ended by itself
   [ -z "$unfinished" ] || stop --hard
 }
 trap tidy EXIT
@@ -482,10 +486,11 @@ lay_in() { # lay_in <folder from image.sh, or none> <packages> <disk to make>
   start "$dir/new.qcow2"
   ready bare
   run_inside new "$1" "$2"
-  login 5 'systemctl poweroff' 2> /dev/null || true
+  login 5 'systemctl poweroff' 2> /dev/null || true # ignored: the connection ends with the server, and the next line looks whether it stopped
   stopped 60 || die 'it does not shut down after the installation'
+  sha256sum < "$dir/new.qcow2" > "$3.sha256"
   # On the disk before it gets its name, or a power cut leaves a finished name without what belongs to it.
-  sync "$dir/new.qcow2"
+  sync "$dir/new.qcow2" "$3.sha256"
   mv "$dir/new.qcow2" "$3"
   say "installed, after $((SECONDS - began)) s"
 }
@@ -510,6 +515,8 @@ installed() { # installed <kind and version> <hash of the base> [packages]
   echo "$dir/$1.$id.qcow2"
 }
 
+as_made() { [ -f "$1" ] && [ -f "$1.sha256" ] && sha256sum --check --quiet --status "$1.sha256" < "$1"; } # as_made <installed disk>
+
 there() {
   local have base made disk release
   have=$(bash "$here/image.sh" there)
@@ -519,11 +526,11 @@ there() {
   made=$(cat "$base.sha256")
   release=$(of_virtax version)
   disk=$(installed "installed-virtax-$release" "$made")
-  [ ! -f "$disk" ] || echo installed
+  ! as_made "$disk" || echo installed
 }
 
 up() {
-  local virtax=release append='' add='' fresh='' base from=none id=none below made kind=added folders=() options="$*${AYW_MEM:+ (AYW_MEM=$AYW_MEM)}"
+  local virtax=release append='' add='' fresh='' base from=none id=none below made why kind=added folders=() options="$*${AYW_MEM:+ (AYW_MEM=$AYW_MEM)}"
   mem=${AYW_MEM:-6144} cpus=4 cpu=host,+invtsc more_qemu='' shadow=nousershstk
   while [ $# -gt 0 ]; do
     [[ $1 = --fresh || $1 = --shadow-stacks ]] || [ $# -ge 2 ] || usage
@@ -585,6 +592,23 @@ up() {
   if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
     die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
   fi
+  # The server's own disk is laid over this one and reads from it all the time. So it fits no other that is made later, and
+  # with --fresh it goes first: or a start that breaks off now leaves it to the next one.
+  if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ ! -f "$below" ]; then
+    die "the disk with virtax is not there any more, so nothing on this server can be trusted: say --fresh to make it again"
+  fi
+  if [ -n "$fresh" ] && [ -f "$dir/disk.qcow2" ]; then rm -- "$dir/disk.qcow2"; fi
+  if [ "$below" != "$base" ] && [ -f "$below" ] && ! as_made "$below"; then
+    # Two different things for whoever reads it: one is no fault of the disk.
+    if [ -f "$below.sha256" ]; then
+      why='the disk with virtax is not as it was made, so nothing on this server can be trusted'
+    else
+      why='the disk with virtax has no checksum beside it, as when an older version of these scripts made it, so it cannot be checked'
+    fi
+    [ -n "$fresh" ] || die "$why: say --fresh to make it again"
+    say "$why: it is made again"
+    rm -- "$below"
+  fi
   # Written down at the end only: a start that broke off is not one that can be used.
   [ ! -f "$dir/options" ] || rm -- "$dir/options"
   if [ ! -f "$below" ]; then
@@ -610,7 +634,7 @@ up() {
 }
 
 crash() {
-  local by=sysrq restart='' from boot at end line planted
+  local by=sysrq restart='' from boot at end line planted order=''
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
@@ -627,18 +651,20 @@ crash() {
   from=$(stat -c %s "$dir/console.txt")
   at=$(now)
   case $by in
-    # The login never ends in order: its server is gone. So it is cut after two seconds.
-    sysrq) timeout 2 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
-      "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & ;;
+    # The login never ends in order: its server is gone. So it is cut as soon as the panic is seen, and no later one gets it.
+    sysrq) timeout 20 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
+      "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & order=$! ;;
     nmi) qmp inject-nmi ;;
     *) usage ;;
   esac
   case $by in sysrq) planted='sysrq triggered crash' ;; nmi) planted=NMI ;; esac
   end=$((SECONDS + 20))
-  until line=$(grep -am1 'Kernel panic' <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r')); do
+  # The line is looked for while the server writes it. Half of it would read like another panic than the planted one.
+  until line=$(whole_line 'Kernel panic' < <(tail -c "+$((from + 1))" "$dir/console.txt" | tr -d '\r\0')); do
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
+  [ -z "$order" ] || kill "$order" 2> /dev/null || true # ignored: it may have ended by itself
   [[ $line == *"Kernel panic - not syncing: $planted"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
   printf 'planted=%s\nasked_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$from" "$boot" "$line"
@@ -680,6 +706,7 @@ show() {
 }
 
 case $what in virtax | crash | down | forget) alone ;; esac
+# The codes of faults and ssh are what came out, and no failure of this script.
 case $what in
   up) up "$@" ;;
   session) session "$@" ;;
@@ -688,8 +715,8 @@ case $what in
   crash) crash "$@" ;;
   wait) ready ;;
   console) console "$@" ;;
-  faults) faults "$@" ;;
-  ssh) login 5 "$@" ;;
+  faults) faults "$@" || exit ;;
+  ssh) login 5 "$@" || exit ;;
   show) show ;;
   down)
     [ ! -d "$dir" ] || hold 5

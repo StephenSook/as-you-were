@@ -95,11 +95,14 @@ fn a_guest_whose_written_pages_are_asked_for() {
         let (took, faulted) = left(&mut guest);
         after.push(took);
         again.push(faulted as f64);
+        // How many more there may be, costs-table says: the module that this
+        // one is held against drops thousands.
         assert!(
             faulted >= u64::from(WRITTEN),
             "every page told is told again"
         );
     }
+    said("asked-told", f64::from(WRITTEN), "pages/answer");
     said("asked-not", middle(alone), "ns/round");
     said("asked-for", middle(after), "ns/round");
     said("asked-faults", middle(again), "faults/round");

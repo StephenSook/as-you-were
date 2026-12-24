@@ -167,13 +167,14 @@ fn chunk_writer_with(
 ) -> ChunkWriter {
     let (keeping, queue) = Keeping::new(most);
     let droppable = super::shared::Droppable::default();
+    let mut threads = Vec::new();
     for _ in 0..keepers {
         let (queue, tight, said) = (
             Arc::clone(&queue),
             Arc::clone(&tight),
             Arc::clone(&droppable),
         );
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("virtax-chunks".to_owned())
             .spawn(move || {
                 while let Some(batch) = queue.batch(KEEP_BATCH) {
@@ -189,12 +190,13 @@ fn chunk_writer_with(
                     }
                 }
             })
-            .map_err(|error| tracing::error!(%error, "a chunk keeper did not start"))
-            .ok();
+            .map_err(|error| tracing::error!(%error, "a chunk keeper did not start"));
+        threads.extend(started);
     }
     ChunkWriter {
         chunks: keeping,
         droppable,
+        threads,
     }
 }
 
@@ -284,6 +286,29 @@ impl Keeping {
         waiting.0.push_back(stored);
         queue.more.notify_one();
         Ok(())
+    }
+
+    /// Ends the keepers, each once a write or a sync that it has begun is done.
+    /// All else, waiting, in hand or still on its way from the pool, is a copy
+    /// of what the pool has, and is not kept.
+    pub fn stop(&self) {
+        let queue = &self.handle.queue;
+        let left = {
+            let mut waiting = queue.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+            waiting.1 = true;
+            std::mem::take(&mut waiting.0)
+        };
+        queue.more.notify_all();
+        for stored in left {
+            queue.went(stored.store.chunk);
+            stored.store.fetch_ended(stored.fetch.chunk);
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        let queue = &self.handle.queue;
+        let waiting = queue.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        waiting.1
     }
 
     /// The memory fetched chunks hold while they wait to be kept, now and at
@@ -390,11 +415,12 @@ impl KeepQueue {
 pub struct ChunkWriter {
     pub chunks: Keeping,
     pub droppable: super::shared::Droppable,
+    pub threads: Vec<std::thread::JoinHandle<()>>,
 }
 
 struct Filling {
     done: std::thread::JoinHandle<io::Result<()>>,
-    retired: Arc<AtomicBool>,
+    retired: Arc<Mutex<bool>>,
 }
 
 /// The segment that the log comes to next, in its layer's directory: all
@@ -419,7 +445,7 @@ fn no_spare(dir: &Path) -> io::Result<()> {
 /// Sees to it that `dir` has a spare: the one that is there when it is whole,
 /// or one filled now, which has no name before it is. None is left when it is
 /// `retired` meanwhile.
-fn fill(dir: &Path, bytes: u64, retired: &AtomicBool) -> io::Result<()> {
+fn fill(dir: &Path, bytes: u64, retired: &Mutex<bool>) -> io::Result<()> {
     match fs::symlink_metadata(dir.join(SPARE)) {
         Ok(spare) if is_filled(&spare, bytes) => return Ok(()),
         Ok(_) => no_spare(dir)?,
@@ -442,14 +468,20 @@ fn fill(dir: &Path, bytes: u64, retired: &AtomicBool) -> io::Result<()> {
     file.sync_all()?;
     file.set_modified(FILLED)?;
     file.sync_all()?;
-    match retired.load(Ordering::SeqCst) {
-        true => Ok(()),
-        false => name_spare(&file, dir),
+    let directory = File::open(dir)?;
+    // Held until it has its name: who retires it removes it after that.
+    let retired = retired.lock().unwrap_or_else(PoisonError::into_inner);
+    if *retired {
+        return Ok(());
     }
+    #[cfg(test)]
+    tests::naming();
+    name_spare(&file, &directory)?;
+    drop(retired);
+    directory.sync_all()
 }
 
-fn name_spare(file: &File, dir: &Path) -> io::Result<()> {
-    let directory = File::open(dir)?;
+fn name_spare(file: &File, directory: &File) -> io::Result<()> {
     let name = std::ffi::CString::new(SPARE).expect("letters");
     let source =
         std::ffi::CString::new(format!("/proc/self/fd/{}", file.as_raw_fd())).expect("digits");
@@ -466,14 +498,14 @@ fn name_spare(file: &File, dir: &Path) -> io::Result<()> {
     {
         return Err(io::Error::last_os_error());
     }
-    directory.sync_all()
+    Ok(())
 }
 
 /// Makes the spare segment `ordinal` of the log, only if that is still absent.
 /// The file is opened by its new name alone: what is written is then in the
 /// log, whichever spare it was.
 fn publish(dir: &Path, bytes: u64, ordinal: u32) -> io::Result<()> {
-    fill(dir, bytes, &AtomicBool::new(false))?;
+    fill(dir, bytes, &Mutex::new(false))?;
     let directory = File::open(dir)?;
     let name = |name: &str| std::ffi::CString::new(name).expect("letters or digits");
     let (from, to) = (name(SPARE), name(&ordinal.to_string()));
@@ -1084,7 +1116,7 @@ impl LayerStore {
 
     /// Pay for the initial segment during open, before enabling the ring.
     pub fn prime(&self) {
-        if let Err(error) = fill(&self.dir, self.segment, &AtomicBool::new(false)) {
+        if let Err(error) = fill(&self.dir, self.segment, &Mutex::new(false)) {
             // The write that needs it tries again, and answers for it.
             tracing::warn!(layer = %self.name, %error, "no segment is filled ahead for the log");
         }
@@ -1095,7 +1127,7 @@ impl LayerStore {
         if spare.is_none() {
             let dir = self.dir.clone();
             let size = self.segment;
-            let retired = Arc::new(AtomicBool::new(false));
+            let retired = Arc::new(Mutex::new(false));
             let until = Arc::clone(&retired);
             *spare = std::thread::Builder::new()
                 .name("virtax-fill".into())
@@ -1108,7 +1140,10 @@ impl LayerStore {
     pub fn retire_spare(&self) {
         let mut spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(filling) = spare.take() {
-            filling.retired.store(true, Ordering::SeqCst);
+            *filling
+                .retired
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = true;
         }
         if let Err(error) = no_spare(&self.dir) {
             tracing::warn!(layer = %self.name, %error, "the segment filled for the log is not removed");
@@ -1483,6 +1518,9 @@ impl LayerStore {
         let written: Vec<Option<u32>> = fetches
             .iter()
             .map(|fetch| {
+                if self.writer.stopped() {
+                    return None;
+                }
                 self.write_chunk(fetch)
                     .map_err(|error| tracing::warn!(layer = self.name, chunk = fetch.chunk, %error, "a fetched chunk was not kept"))
                     .ok()
@@ -1491,6 +1529,7 @@ impl LayerStore {
         let ordinals: std::collections::BTreeSet<u32> = written.iter().flatten().copied().collect();
         let synced: std::collections::BTreeSet<u32> = ordinals
             .into_iter()
+            .take_while(|_| !self.writer.stopped())
             .filter(|ordinal| {
                 self.sync(*ordinal)
                     .map_err(|error| tracing::warn!(layer = self.name, ordinal, %error, "fetched chunks were not kept: their segment did not sync"))
@@ -1708,7 +1747,7 @@ mod tests {
             let spare = store.dir().join("spare");
             fs::remove_file(&spare).unwrap();
             if there {
-                fill(store.dir(), RECORDED_SEGMENT, &AtomicBool::new(false)).unwrap();
+                fill(store.dir(), RECORDED_SEGMENT, &Mutex::new(false)).unwrap();
             }
             store.write_local(4096, &[8; 4096]).unwrap();
             let bytes = fs::read(store.dir().join("0")).unwrap();
@@ -1726,10 +1765,47 @@ mod tests {
             store.write_through();
             store.write_local(4096, &[5; 4096]).unwrap();
             std::thread::sleep(Duration::from_millis(wait));
+            let filling = Arc::clone(&store.spare.lock().unwrap().as_ref().unwrap().retired);
             store.retire_spare();
-            std::thread::sleep(Duration::from_millis(300));
+            let began = std::time::Instant::now();
+            while Arc::strong_count(&filling) > 1 {
+                assert!(began.elapsed() < Duration::from_secs(30), "one is filled");
+                std::thread::sleep(Duration::from_millis(1));
+            }
             assert!(!store.dir().join("spare").exists(), "after {wait} ms");
         }
+    }
+
+    /// The end can come when the thread has already seen that there is none.
+    #[test]
+    fn a_log_that_ends_as_the_filled_segment_gets_its_name_leaves_none() {
+        let root = tempfile::tempdir().unwrap();
+        let store = opened(root.path(), "ends", Opening::Fresh { local_from: 0 });
+        let retired = Arc::new(Mutex::new(false));
+        *store.spare.lock().unwrap() = Some(Filling {
+            done: std::thread::spawn(|| Ok(())),
+            retired: Arc::clone(&retired),
+        });
+        let (dir, ends) = (store.dir().to_owned(), Arc::new(Mutex::new(None)));
+        let ended = Arc::clone(&ends);
+        NAMING.set(Some(Box::new(move || {
+            let log = Arc::clone(&store);
+            let end = std::thread::spawn(move || log.retire_spare());
+            // It has all the time it can use, if it need not wait for the name.
+            let began = std::time::Instant::now();
+            while !end.is_finished() && began.elapsed() < Duration::from_millis(500) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            *ended.lock().unwrap() = Some(end);
+        })));
+        fill(&dir, RECORDED_SEGMENT, &retired).unwrap();
+        let end = ends
+            .lock()
+            .unwrap()
+            .take()
+            .expect("it was about to name it");
+        end.join().unwrap();
+        assert!(!dir.join("spare").exists());
     }
 
     #[test]
@@ -1749,6 +1825,14 @@ mod tests {
 
     thread_local! {
         static EVENTS: std::cell::RefCell<Vec<Event>> = const { std::cell::RefCell::new(Vec::new()) };
+        static NAMING: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Between the look at whether the log has ended and the segment's name.
+    pub(super) fn naming() {
+        if let Some(then) = NAMING.take() {
+            then();
+        }
     }
 
     pub(super) fn synced() {
@@ -2371,6 +2455,33 @@ mod tests {
         reopened.read_local(0, &mut local).expect("a local read");
         assert_eq!(local, bytes, "the kept bytes are the pool's");
         drop(pool);
+    }
+
+    /// The engine's stop waits for a keeper, and a machine can wait for that.
+    #[test]
+    fn at_the_stop_a_keeper_begins_no_write_of_what_it_has_in_hand() {
+        let root = tempfile::tempdir().expect("a temporary directory");
+        let bytes = layer_bytes();
+        let (kept, _queue) = Keeping::new(u64::MAX);
+        let (store, _pool) = pooled_store(root.path(), kept.clone(), &bytes);
+        let mut read = vec![0; bytes.len()];
+        store
+            .read(0, &mut read)
+            .expect("a read of the whole segment");
+        let in_hand: Vec<Stored> = (0..2)
+            .map(|_| {
+                kept.next(Duration::from_secs(5))
+                    .expect("a chunk waits to be kept")
+            })
+            .collect();
+        kept.stop();
+        assert!(!keep_all(&in_hand), "none is kept");
+        assert!(!store.dir().join("0").exists(), "none is written");
+        assert!(store.fetching.lock().unwrap().is_empty(), "none is awaited");
+        assert_eq!(kept.held().0, 0, "none is held in memory");
+        read.fill(0);
+        store.read(0, &mut read).expect("a read of the pool");
+        assert_eq!(read, bytes, "the pool's bytes");
     }
 
     /// Past the bound on the memory waiting to be kept, a fetched chunk is

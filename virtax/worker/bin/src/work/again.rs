@@ -516,6 +516,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         elsewhere.insert(id.clone(), on);
                         past.ended.insert(id, ended);
                     }
+                    // It may run in a vmm that has not said which machine it
+                    // has.
+                    _ if !there && !self.unanswered.is_empty() => {
+                        past.ended.insert(id, ended);
+                    }
                     _ => changed = true,
                 }
                 continue;

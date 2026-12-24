@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# A server crashes and its second Linux goes on with its machines. Do the connections of a machine go on, whoever of the
+# two ends has to speak first, also those that were opened in the last milliseconds before?
+#
+#   port.sh <n> [<result folder>]     the connections that callers opened through a public port of `vx port allocate`
+#   opened.sh <n> [<result folder>]   the same round, judged by the connections that the machine opened to the outside
+#
+# n is a server that next.sh made ready. The caller is this computer, which is outside of that server. The machine is a
+# new one, made with vx, and what the two ends do is in ways.py. The crash is that of a round of run.py, whose own machine
+# is beside this one, so all that README.md asks of a crash round is judged too. The round passes when both pass.
+# After a round the server needs an ordinary restart before the next one.
+#
+# Beside what run.py needs:
+# AYW_SERVER   the server's driver (tests/qemu/server.sh)
+# ROUNDS       the folder with the run.py that plays the round (this one)
+# SEED         of the round, a new one if not given
+# LEAVE_OUT    what the second Linux is not to put back, for a round that has to fail: `entered`, which callers came in
+#              through the ingress, or `outside`, the kernel's table of the connections that machines opened
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+if [ -n "${WAYS_DRIVER:-}" ]; then
+  # run.py takes this program for the server's driver, so that both ends of the connections know of the crash.
+  [ "$1" = crash ] || exec bash "$WAYS_DRIVER" "$@"
+  echo hurry > "$WAYS_ORDER"
+  sleep 1
+  if [ -n "$WAYS_CHANGE" ]; then
+    # Without its place in the list raise-net does not look for the table in the dead Linux' memory.
+    bash "$WAYS_DRIVER" ssh "$2" "set -e; systemctl stop raise-net; cd /keep/raise; jq -c '$WAYS_CHANGE' net.json > changed
+      ! cmp -s changed net.json; mv changed net.json" < /dev/null >&2
+  fi
+  echo crash > "$WAYS_ORDER"
+  bash "$WAYS_DRIVER" "$@"
+  echo end > "$WAYS_ORDER"
+  exit
+fi
+
+[ $# -ge 1 ] || { sed -n '5,6s/^# *//p' "$0" >&2; exit 2; }
+n=$1 out=${2:-$(mktemp -d)} kind=${WAYS:-in} rounds=${ROUNDS:-$here}
+server=${AYW_SERVER:-$here/../qemu/server.sh}
+[ -f "$server" ] || { echo "$server is not there"; exit 2; }
+case ${LEAVE_OUT:-} in
+  '') change= ;;
+  entered) change='.ingress.flows |= map(select(.name != "VIRTAX_ENTERED"))' ;;
+  outside) change='.connections = null' ;;
+  *) echo 'LEAVE_OUT is entered or outside'; exit 2 ;;
+esac
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+on() { bash "$server" ssh "$n" "$@"; }
+
+address=$(bash "$server" show "$n" | sed -n 's/^address=//p')
+outside=$(ip -j route get "$address" | jq -r '.[0].prefsrc')
+[ "$(on 'cat /sys/kernel/kexec_crash_loaded' < /dev/null)" = 1 ] || { echo "server $n has no second Linux: make it ready with next.sh"; exit 2; }
+
+on 'cat > /root/ways.py' < "$here/ways.py"
+machine=$(on "set -e
+  net=\$(vx network create --json | jq -r .id)
+  disk=\$(vx disk copy \$(cat /root/python.disk) --json | jq -r .id)
+  vx disk wait \$disk > /dev/null 2>&1
+  vx machine create \$disk --cpus 2 --memory 512M --net eth0=\$net --wait --json -- \
+    python -I -c \"\$(cat /root/ways.py)\" machine $outside 2> /dev/null | jq -r .id")
+[ -n "$machine" ] || { echo "INCOMPLETE server $n makes no machine"; exit 2; }
+read -r tcp udp <<< "$(on "for what in tcp:8082 udp:8081; do
+  vx port allocate ports \${what%:*} --to $machine:eth0:\${what#*:} --json | jq -r .port; done" | xargs)"
+echo "server $address, machine $machine, public ports $tcp/tcp and $udp/udp"
+[ -z "$change" ] || echo "PLANTED: the second Linux is not told of this table: $LEAVE_OUT" | tee "$out/planted.txt"
+
+caller=''
+# The machine and its disk go away again, so that the next round on this server has the room.
+tidy() {
+  [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
+  rm -f "$out/order"
+  on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
+    vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
+}
+trap tidy EXIT
+
+mkfifo "$out/order"
+exec 9<> "$out/order" # held open: the caller reads from it until it hears `end`
+: > "$out/told.json"
+python3 -I "$here/ways.py" caller "$address" "$tcp" "$udp" < "$out/order" > "$out/told.json" 2> "$out/caller-errors.txt" &
+caller=$!
+until grep -q '^ready$' "$out/told.json"; do
+  kill -0 "$caller" 2> /dev/null || { cat "$out/caller-errors.txt"; exit 1; } # it gives up after two minutes
+  sleep 0.2
+done
+# The list of virtax' network has to know this machine: raise-net writes it when something has changed.
+# shellcheck disable=SC2016 # for the server's own shell
+on 'for i in $(seq 40); do /usr/lib/raise/raise-net status /keep/raise/net.json && exit; sleep 0.25; done; exit 1' > "$out/status.txt" < /dev/null
+uptime > "$out/load.txt"
+
+commit=$(git -C "$rounds" rev-parse HEAD)
+seed=${SEED:-$((RANDOM * 32768 + RANDOM + 1))}
+judged=0
+(cd "$out" && WAYS_ORDER=$out/order WAYS_CHANGE=$change WAYS_DRIVER=$server AYW_SERVER=$here/port.sh AYW_COMMIT=$commit \
+  python3 "$rounds/run.py" --rig qemu --suite A --takeover --server "$n" --run round --rounds 1 --seed "$seed") || judged=$?
+wait "$caller" || { cat "$out/caller-errors.txt"; exit 1; }
+caller=''
+
+for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt" < /dev/null; done
+on "vx machine logs $machine" > "$out/machine.txt" 2>&1 < /dev/null
+echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)" # ignored: it says what is wrong, and the round counts
+for way in in out; do
+  python3 -I "$here/ways.py" judge "$way" "$out/told.json" "$out/machine.txt" > "$out/verdict-$way.txt" || true # ignored: the last line of it is read below
+done
+cat "$out/verdict-$kind.txt"
+verdict=$(sed -n '$s/ .*//p' "$out/verdict-$kind.txt")
+[ "$verdict" != INCOMPLETE ] || exit 2
+[ "$verdict $judged" = 'PASS 0' ]
