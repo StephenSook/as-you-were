@@ -489,6 +489,34 @@ on 'touch -d "61 minutes ago" /run/raise/told'
 check 'and after an hour once more' '1 1 2' "$(watched)"
 on 'mv first /usr/lib/raise/raise-first; sysctl -q kernel.panic_on_oops=1; rm /run/raise/tried; systemctl start raise-watch.timer'
 check 'until it is right again' '0 0 0' "$(watched)"
+on 'systemctl stop raise-watch.timer; : > /run/raise/unready/state'
+check 'a reason that was never written to its end is one' '1 1 1' "$(on 'raise loaded > said; echo $?; grep -c "^NOT PROTECTED: /run/raise/unready/state is empty" said' | xargs) $(lacks)"
+on 'rm /run/raise/unready/state; modprobe -r kvm_amd; modprobe kvm_amd; echo "it is all right" > /run/raise/unready/image; : > /run/raise/unready/state'
+check 'and what the module says counts beside it' 1 "$(on 'raise loaded | grep -c "^NOT PROTECTED: after a crash no machine could go on"')"
+# What was loaded is for the KVM that was there before.
+on 'rm /run/raise/unready/*; bash /usr/lib/raise/arm.sh state; raise arm > /dev/null'
+check 'without them all is well' 0 "$(on 'raise loaded; echo $?' | xargs)"
+# Its clock is 1000 seconds ahead there, and nothing else is.
+check 'when nobody has looked for long, that is one too' '1 1' \
+  "$(on 'unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for 1[0-9] minutes: " said' | xargs)"
+on 'printf "sleep 100\\n" > slow; mount --bind slow /usr/lib/raise/kept.sh'
+# shellcheck disable=SC2016 # it runs over there
+check 'a check that hangs is named, and holds up nobody for long' '1 1 yes' \
+  "$(on 'from=$(date +%s); raise loaded > said; echo $?; grep -cx "NOT PROTECTED: /usr/lib/raise/kept.sh check failed: no answer in 20 s" said; [ $(($(date +%s) - from)) -lt 40 ] && echo yes' | xargs)"
+on 'umount /usr/lib/raise/kept.sh; rm slow'
+# As when arm.sh is ended between its new image and the load: loaded is another one than what the file has.
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'cd /usr/lib/raise; image=second-$(uname -r).img; cp -p "$image" right; head -c 4096 /dev/zero >> "$image"; raise arm > /dev/null; mv right "$image"; : > /run/raise/early
+  has() { python3 -I -c "import json; print(json.load(open(\"/run/raise/load.json\"))[\"initramfs\"][\"bytes\"])"; }
+  before=$(has); rm /run/raise/early; raise loaded > said; echo $?; grep -c "^NOT PROTECTED: .*/$image was made anew since the second Linux was loaded from it" said
+  : > /run/raise/early; bash arm.sh now > /dev/null; echo $((before - $(has))); raise loaded > /dev/null; echo $?; rm said')
+check 'an image that was made and never loaded is named, and then it is loaded' '1 1 4096 0' "$(xargs <<< "$out")"
+# shellcheck disable=SC2016 # it runs over there
+out=$(on 'mkdir broken; printf "#!/bin/sh\\n[ \"\${1#s/@KEEP}\" != \"\$1\" ] || exec %s \"\$@\"\\nexit 1\\n" "$(command -v sed)" > broken/sed; chmod 755 broken/sed
+  sums() { sha256sum /usr/lib/raise/units/*; }; before=$(sums); PATH=$PWD/broken:$PATH bash tree/raise/install/install.sh '"$sizes"'; echo "ended with $?"; [ "$before" = "$(sums)" ] && echo same; rm -r broken')
+check 'a unit that could not be made is not installed as an empty one' '1 ended with 1 same' \
+  "$(grep -c '^nothing was made for /usr/lib/raise/units/keep.mount' <<< "$out") $(tail -n 2 <<< "$out" | xargs)"
+on 'systemctl start raise-watch.timer'
 echo "journal: $(on 'journalctl -b -o cat -u raise-watch.service -u raise-watch.timer | wc -l; cut -d. -f1 /proc/uptime' | xargs) lines and seconds since the start"
 
 echo '== services that lost our files'

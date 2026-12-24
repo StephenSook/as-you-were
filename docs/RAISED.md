@@ -103,6 +103,8 @@ One program: cloud-init. The first program has put the network back before the s
 
 `raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
 
+The answer is only as good as the last look. On an installed server `raise-watch.timer` looks each minute, and `raise` counts it as a reason of its own when no look was over for ten minutes. A check that gives no answer within 20 seconds is a reason too. <!-- not a result: limits in the program -->
+
 Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux.
 
 ## How long the first program of the second Linux waits

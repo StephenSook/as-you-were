@@ -37,8 +37,6 @@ const AREAS: &str = "/var/lib/raise/areas";
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
 /// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
 const TOLD: &str = "/run/raise/server.json";
-/// Loads a second Linux again when there is none (raise/install/raise-watch.timer).
-const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
 
 /// Why nothing is loaded in a Linux that woke up after a crash. It runs in the place that there is for a second one.
 const SECOND: &str =
@@ -286,7 +284,7 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
 
 fn disarm() -> Result<(), String> {
     load::unload_ours()?;
-    if Path::new(WATCH).exists() {
+    if Path::new(server::WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }
     Ok(())
@@ -339,10 +337,11 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network)));
             reasons.extend(server::too_many());
-            // Without that file nobody tried, or what the module was told is gone since then.
-            if keeps == Keeps::Machines && !Path::new(UNREADY[0]).exists() {
+            // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
+            if keeps == Keeps::Machines && !fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty()) {
                 reasons.extend(server::untold());
             }
+            reasons.extend(server::unwatched());
         }
         Err(reason) => reasons.push(reason),
     }
@@ -350,6 +349,9 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
         match fs::read_to_string(file) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => reasons.push(format!("{file}: {error}")),
+            Ok(text) if text.trim().is_empty() => {
+                reasons.push(format!("{file} is empty: somebody ended arm.sh while it wrote down what is wrong"));
+            }
             Ok(text) => reasons.extend(text.lines().map(str::to_owned)),
         }
     }
