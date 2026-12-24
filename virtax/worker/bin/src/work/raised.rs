@@ -3,10 +3,12 @@
 //! file per machine before it tries the first: `<machine>.json` in the
 //! folder [`FOLDER`] names. The file says that the machine is not to be
 //! started from its disks, whatever becomes of its vmm, of this worker or of
-//! its socket. This worker takes the file away in two cases only: it finds
-//! the machine running and it is the one the file means, or a person gave up
-//! what the machine had in its memory by stopping it. Without [`FOLDER`] in
-//! its environment a worker does none of this.
+//! its socket. This worker takes the file away in three cases only: it finds
+//! the machine running, it is the one the file means and the cluster has
+//! agreed that it runs here; the cluster has the machine on another worker,
+//! and the vmm here is ended; or a person gave up what the machine had in its
+//! memory by stopping it. Without [`FOLDER`] in its environment a worker does
+//! none of this.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
