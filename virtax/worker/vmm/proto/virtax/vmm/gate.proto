@@ -34,6 +34,9 @@ message StillRequest {
   uint64 owner = 1;
 }
 
+// An instant has a number. Still gives it; GoOn ends the instant by it,
+// once; Open names it, and lets no frame go that was copied at a later one.
+
 message Stilled {
   // The machine's state, as Vmm.Save answers it; each net of it says how its
   // queues stand at the gate (saved.Device.held).
@@ -44,10 +47,15 @@ message Stilled {
   uint64 state_us = 4;
   // The steps of the state, as the monitor counts them: name=microseconds.
   string steps = 5;
+  // The number of this instant.
+  uint64 instant = 6;
 }
 
 message GoOnRequest {
   uint64 owner = 1;
+  // The instant that ends: the number that Still gave. Another number, or
+  // the same one a second time, moves nothing.
+  uint64 instant = 2;
 }
 
 message WaitRequest {
@@ -69,6 +77,10 @@ message OpenRequest {
   // The caller's owner number: another one than the gate's opens nothing.
   uint64 owner = 1;
   repeated Upto upto = 2;
+  // The instant whose save is agreed. Frames that were copied at it or
+  // before it leave, up to the places named; a frame copied at a later
+  // instant stays, and so does one that no instant copied.
+  uint64 instant = 3;
 }
 
 message Upto {
@@ -90,6 +102,12 @@ message Standing {
   string waiting = 4;
   // Why the gate is refused for good; empty while it is not.
   string refused = 5;
+  // The number of the last instant. For a machine that came from a state
+  // and has not stood since: the number under which that state's frames
+  // were copied, which an opening for them names.
+  uint64 instant = 6;
+  // The instant for which the machine stands now; 0 while it does not.
+  uint64 stands = 7;
 }
 
 // One transmit queue. A place counts the frames of this queue since the

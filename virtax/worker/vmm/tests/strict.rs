@@ -202,7 +202,13 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
     // The owner's own word is taken, and then only the machine's phase speaks: it does not run yet.
     let early = refusal(gate.still(StillRequest { owner: 3 }).await);
     assert!(early.message().contains("phase"), "{early:?}");
-    let not_still = refusal(gate.go_on(GoOnRequest { owner: 3 }).await);
+    let not_still = refusal(
+        gate.go_on(GoOnRequest {
+            owner: 3,
+            instant: 1,
+        })
+        .await,
+    );
     assert!(
         not_still
             .message()
@@ -213,7 +219,13 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
     // An old owner's word that arrives late changes nothing.
     for old in [
         refusal(gate.still(StillRequest { owner: 2 }).await),
-        refusal(gate.go_on(GoOnRequest { owner: 2 }).await),
+        refusal(
+            gate.go_on(GoOnRequest {
+                owner: 2,
+                instant: 1,
+            })
+            .await,
+        ),
     ] {
         assert!(old.message().contains("belongs to owner 3"), "{old:?}");
     }
@@ -227,7 +239,13 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
     assert!(standing.refused.contains("owner 4"), "{standing:?}");
     for after in [
         refusal(gate.still(StillRequest { owner: 3 }).await),
-        refusal(gate.go_on(GoOnRequest { owner: 3 }).await),
+        refusal(
+            gate.go_on(GoOnRequest {
+                owner: 3,
+                instant: 1,
+            })
+            .await,
+        ),
     ] {
         assert!(
             after.message().contains("refused and stays so"),
@@ -241,7 +259,13 @@ async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
     let (_directory, _running, _vmm, mut gate) = with_a_machine(None).await;
     for answer in [
         refusal(gate.still(StillRequest { owner: 1 }).await),
-        refusal(gate.go_on(GoOnRequest { owner: 1 }).await),
+        refusal(
+            gate.go_on(GoOnRequest {
+                owner: 1,
+                instant: 1,
+            })
+            .await,
+        ),
     ] {
         assert!(answer.message().contains("not strict"), "{answer:?}");
     }

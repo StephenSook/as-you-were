@@ -13,10 +13,14 @@ A frame that waits stays what the machine made it: a waiting entry of its own tr
 - Every save of the machine carries the frames that have not left, without any part of ours.
 - A ring that is full stops the machine's driver, and its programs wait. No frame is dropped because the gate is closed.
 
-**What leaves is the frame of the instant, not the frame of the opening.** The machine runs on between the instant of a save and the opening of the gate, and it may write into a frame that waits: a Linux guest that sends a file hands the card pages of its file cache, and those change when the file is written. Bytes read at the opening could then be bytes that no save holds. So the monitor copies the waiting frames into its own memory while the machine stands: as the queue's thread stops for an instant, and as it starts from a state. Each part is read once and checked there. When the gate opens, the copy is written to the tap as vhost would, header first; then the entry is marked used and the machine is told. Two rules follow:
+**What leaves is the frame of the instant, not the frame of the opening.** The machine runs on between the instant of a save and the opening of the gate, and it may write into a frame that waits: a Linux guest that sends a file hands the card pages of its file cache, and those change when the file is written. Bytes read at the opening could then be bytes that no save holds. So the monitor copies the waiting frames into its own memory while the machine stands, under the number of that instant: as the queue's thread is stopped for an instant, and before a queue that comes from a state is started. Each part is read once and checked there. When the gate opens, the copy is written to the tap as vhost would, header first; then the entry is marked used and the machine is told. The rules:
 
-- A frame that no instant copied does not leave, whatever place an opening names. An opening reaches as far as the copies and no further.
+- A frame that no instant copied does not leave, whatever place an opening names.
+- An opening names the instant whose save is agreed. It reaches the frames that were copied at that instant or before it, and no frame whose copy is of a later instant.
 - A frame that an opening already reaches keeps its copy when the machine stands again: that copy is the one whose save was agreed.
+- A queue's thread that starts again after an instant copies nothing. The processors may run before it does, and the copies of its stop are the ones that the instant holds.
+- A queue that is stopped while no instant is begun copies nothing either: when the machine sets its card up again, or when its state is taken by an order that began no instant.
+- A ring that the machine sets up again loses its copies and everything that was opened of it. The frames of the new ring are copied at a later instant, and an opening for the old ring's instant does not reach them.
 
 At most one ring of frames is copied, which is what the machine sent since the last instant. What the copy costs is not measured in a release build yet.
 
@@ -57,10 +61,10 @@ Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto
 | call | what |
 |---|---|
 | `Close{owner}` | before the monitor is given a machine: that machine is strict, its gate is closed from its first instruction on |
-| `Open{owner, upto[]}` | lets the waiting frames of the named queues leave, up to a place each; another owner number opens nothing |
+| `Open{owner, instant, upto[]}` | lets the frames of the named queues leave that were copied at that instant or before it, up to a place each; another owner number opens nothing |
 | `Look{}` | owner number and, for each queue, the three places and the frames the tap did not take |
-| `Still{owner}` | the machine stands still for one instant of a save; the answer is its state of that instant and how the gate stood then |
-| `GoOn{owner}` | a machine that stands still for a save runs on |
+| `Still{owner}` | the machine stands still for one instant of a save; the answer is the number of the instant, its state of that instant and how the gate stood then |
+| `GoOn{owner, instant}` | the machine that stands still for that instant runs on; the number ends its instant once, and no other |
 
 A monitor that is not told `Close` builds and runs its machine as virtax does, with the transmit ring at vhost.
 
@@ -90,10 +94,12 @@ A save needs the memory, the processors, the devices and the places of the gate 
 
 The order of work of a saver:
 
-1. `Still`.
+1. `Still`. It answers the number of the instant.
 2. Ask the host module which pages were written since the last instant; copy those pages and the state. **This step is not built: no save exists yet.**
-3. `GoOn`.
-4. When the save is agreed, `Open` each queue up to the place that the state of step 1 holds, and never up to where frames wait by then: those belong to the next instant.
+3. `GoOn` with that number.
+4. When the save is agreed, `Open` with that number, each queue up to the place that the state of step 1 holds.
+
+One number ties the three together. A `GoOn` for an earlier instant that arrives late does not end the instant for which the machine stands now. An `Open` for an earlier instant that arrives late lets no frame go whose copy is of a later one. The numbers of a monitor rise, and they begin above those of any monitor that the server ran before it, so a word for an instant of a monitor that is gone names no instant of this one. A machine that came from a state has that state's frames copied under the number that `Look` answers as `instant`.
 
 `tests/strict/save-cost still` does these steps as a stand-in, without step 2's copy.
 

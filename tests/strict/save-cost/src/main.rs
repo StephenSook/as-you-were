@@ -148,7 +148,18 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
     let region = RegionName::try_from(region).context("the region's name")?;
     let control = Control::open().context("the host module")?;
     let mut orders = VmmClient::new(virtax_program::unix_channel(socket));
-    let mut gate = GateClient::new(virtax_program::unix_channel(socket));
+    let mut gate =
+        GateClient::new(virtax_program::unix_channel(socket)).max_decoding_message_size(usize::MAX);
+    // An instant first: only frames that were copied at one can leave, and an opening names its number.
+    let instant = gate
+        .still(StillRequest { owner })
+        .await
+        .context("still")?
+        .into_inner()
+        .instant;
+    gate.go_on(GoOnRequest { owner, instant })
+        .await
+        .context("go on")?;
     orders.pause(PauseRequest {}).await.context("pause")?;
     let listed = |control: &Control| -> anyhow::Result<std::collections::BTreeSet<u64>> {
         let runs = control
@@ -177,9 +188,13 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
             place: lane.waiting_to,
         })
         .collect();
-    gate.open(OpenRequest { owner, upto })
-        .await
-        .context("open")?;
+    gate.open(OpenRequest {
+        owner,
+        upto,
+        instant,
+    })
+    .await
+    .context("open")?;
     let mut left = waiting;
     for _ in 0..200 {
         let standing = gate.look(LookRequest {}).await?.into_inner();
@@ -244,9 +259,16 @@ async fn rings(
             .max_decoding_message_size(usize::MAX);
         let bytes = match owner {
             Some(owner) => {
-                let stilled = gate.still(StillRequest { owner }).await.context("still")?;
-                gate.go_on(GoOnRequest { owner }).await.context("go on")?;
-                stilled.into_inner().state
+                let stilled = gate
+                    .still(StillRequest { owner })
+                    .await
+                    .context("still")?
+                    .into_inner();
+                let instant = stilled.instant;
+                gate.go_on(GoOnRequest { owner, instant })
+                    .await
+                    .context("go on")?;
+                stilled.state
             }
             None => {
                 orders.pause(PauseRequest {}).await.context("pause")?;
@@ -365,8 +387,12 @@ async fn stands(
             .flat_map(|run| run.from.0 / PAGE..(run.from.0 + run.size.0) / PAGE)
             .collect())
     };
+    let mut instant = 0;
     match how {
-        Stands::Still(owner) => drop(gate.still(StillRequest { owner }).await.context("still")?),
+        Stands::Still(owner) => {
+            let stilled = gate.still(StillRequest { owner }).await.context("still")?;
+            instant = stilled.into_inner().instant;
+        }
         Stands::Paused => drop(orders.pause(PauseRequest {}).await.context("pause")?),
         Stands::Quiet => {
             orders.pause(PauseRequest {}).await.context("pause")?;
@@ -379,7 +405,7 @@ async fn stands(
     let after = memory(&control, &region, size)?;
     let told = listed(&control)?;
     let went_on = match how {
-        Stands::Still(owner) => gate.go_on(GoOnRequest { owner }).await.is_ok(),
+        Stands::Still(owner) => gate.go_on(GoOnRequest { owner, instant }).await.is_ok(),
         Stands::Paused | Stands::Quiet => orders.resume(ResumeRequest {}).await.is_ok(),
     };
     let page = usize::try_from(PAGE)?;
@@ -450,7 +476,8 @@ async fn still(
         let written_us = us(started);
         let pages: u64 = runs.iter().map(|run| run.size.0 / PAGE).sum();
         let started = Instant::now();
-        let went_on = gate.go_on(GoOnRequest { owner }).await;
+        let instant = stilled.instant;
+        let went_on = gate.go_on(GoOnRequest { owner, instant }).await;
         let go_on_us = us(started);
         let stood_us = us(whole);
         // What the state of this instant holds, and what the gate said in the same answer: they have to agree.
@@ -480,7 +507,11 @@ async fn still(
         }
         let opened = match went_on {
             Ok(_) => gate
-                .open(OpenRequest { owner, upto })
+                .open(OpenRequest {
+                    owner,
+                    upto,
+                    instant,
+                })
                 .await
                 .map(|_| waiting)
                 .map_err(|status| status.message().to_owned()),
@@ -552,14 +583,27 @@ async fn main() -> anyhow::Result<()> {
             return Ok(());
         }
         ["open", socket, owner, net, queue, place] => {
-            let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
+            let mut gate = GateClient::new(virtax_program::unix_channel(*socket))
+                .max_decoding_message_size(usize::MAX);
             let upto = vec![Upto {
                 net: (*net).to_owned(),
                 queue: queue.parse()?,
                 place: place.parse()?,
             }];
             let owner = owner.parse()?;
-            gate.open(OpenRequest { owner, upto }).await?;
+            // An instant first: only what was copied at one can leave, and the opening names it.
+            let instant = gate
+                .still(StillRequest { owner })
+                .await?
+                .into_inner()
+                .instant;
+            gate.go_on(GoOnRequest { owner, instant }).await?;
+            gate.open(OpenRequest {
+                owner,
+                upto,
+                instant,
+            })
+            .await?;
             return Ok(());
         }
         ["pump", socket, owner, save, rest @ ..] => {
@@ -592,7 +636,8 @@ async fn main() -> anyhow::Result<()> {
                         continue;
                     }
                 };
-                gate.go_on(GoOnRequest { owner }).await?;
+                let instant = stilled.instant;
+                gate.go_on(GoOnRequest { owner, instant }).await?;
                 let state = virtax_vmm::saved::decode(&stilled.state)
                     .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
                 let mut upto = Vec::new();
@@ -610,7 +655,12 @@ async fn main() -> anyhow::Result<()> {
                 }
                 // What that instant holds leaves one save later, and nothing that comes to wait meanwhile.
                 tokio::time::sleep(save).await;
-                gate.open(OpenRequest { owner, upto }).await?;
+                gate.open(OpenRequest {
+                    owner,
+                    upto,
+                    instant,
+                })
+                .await?;
                 if let Some(rounds) = &mut rounds {
                     writeln!(rounds, "{} {frames}", us(started))?;
                     rounds.flush()?;
@@ -646,7 +696,10 @@ async fn main() -> anyhow::Result<()> {
         ["go-on", socket, owner] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
             let owner = owner.parse()?;
-            match gate.go_on(GoOnRequest { owner }).await {
+            // The instant for which it stands, as the gate says it: this helper comes after a stand-in
+            // that was ended and took the number with it.
+            let instant = gate.look(LookRequest {}).await?.into_inner().stands;
+            match gate.go_on(GoOnRequest { owner, instant }).await {
                 Ok(_) => println!("it stood still and goes on"),
                 Err(status) => println!("{}", status.message()),
             }

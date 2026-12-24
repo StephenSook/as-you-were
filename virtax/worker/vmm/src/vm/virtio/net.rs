@@ -231,9 +231,10 @@ impl Backend for Net {
     fn activate(&mut self, activation: Activation) -> anyhow::Result<()> {
         self.reset().end();
         let features = activation.features;
-        // The machine's own driver starts a ring while the machine runs: then nothing waits yet that an
-        // instant holds. From a state and after a pause the machine stands.
-        let stands = !matches!(activation.activated, Activated::ByDriver);
+        // Only a queue that comes from a state has frames to copy as it starts: the machine stands then,
+        // and the state is their instant. After a pause the copies of the stop are kept, and a ring that
+        // the machine's own driver starts holds nothing yet.
+        let from_state = matches!(activation.activated, Activated::FromState);
         let mut offload = 0;
         for (feature, flag) in [
             (GUEST_CSUM, tap::OFFLOAD_CSUM),
@@ -267,7 +268,7 @@ impl Backend for Net {
                     gate.lane(name, u16::try_from(pair)?)?,
                     Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
                     self.sent.clone(),
-                    stands,
+                    from_state.then(|| gate.instant()),
                 )?),
                 None => None,
             };
@@ -396,6 +397,13 @@ impl Backend for Net {
             self.idle.push(pair.vhost);
             if let Some(thread) = pair.held.and_then(Held::ending) {
                 ending.join(thread);
+                // The ring goes: what waited in it is gone with it, and so is what was opened of it. Said
+                // once the thread has ended, after its last look.
+                if let Some((name, gate)) = &self.gate
+                    && let Ok(lane) = gate.lane(name, u16::try_from(pair.first / 2).unwrap_or(0))
+                {
+                    ending.then(move || lane.ring_gone());
+                }
             }
         }
         if let Some(control) = self.control.take() {

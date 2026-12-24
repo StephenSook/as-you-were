@@ -9,13 +9,15 @@
 //! The bytes that leave are those in the machine's memory at the instant of
 //! the save that holds the frame, not those at the opening: the machine runs
 //! on in between and may write into a frame that waits. The frames are
-//! copied while the machine stands, as the queue's thread stops for the
-//! instant and as it starts from a state, and a frame without such a copy
-//! does not leave.
+//! copied while the machine stands and under the number of that instant: as
+//! the queue's thread is stopped for an instant, and before a queue that
+//! comes from a state is started. A frame without such a copy does not
+//! leave. A thread that starts again after a pause copies nothing: the
+//! processors may run by then, and the copies of the stop are the right ones.
 
 use std::os::fd::AsRawFd;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 
 use virtio_queue::{Queue, QueueT};
@@ -38,6 +40,8 @@ const LARGEST: usize = HEADER + 65_535 + 14;
 /// sending for a queue that the machine has set up again.
 pub struct Held {
     stop: Stop,
+    /// The thread is stopped for an instant, with the machine standing.
+    instant: Arc<AtomicBool>,
     thread: Option<JoinHandle<Queue>>,
 }
 
@@ -46,18 +50,24 @@ impl Held {
     pub(super) fn of(stop: Stop, thread: JoinHandle<Queue>) -> Self {
         Self {
             stop,
+            instant: Arc::default(),
             thread: Some(thread),
         }
     }
 
-    /// Stops the thread and gives back its queue as it stands, after a last
-    /// look and the copy of what waits. None for a thread that panicked.
+    /// Stops the thread for an instant, with the machine standing, and gives
+    /// back its queue as it stands: after a last look, and with what waits
+    /// copied under the instant's number if the gate has begun one. None for
+    /// a thread that panicked.
     pub fn end(mut self) -> Option<Queue> {
+        self.instant.store(true, Ordering::Release);
         self.stop.set();
         self.thread.take().and_then(|thread| thread.join().ok())
     }
 
-    /// Tells the thread to stop, and gives it to whoever waits for its end.
+    /// Tells the thread to stop because its ring goes, as when the machine
+    /// sets the card up again while it runs, and gives the thread to whoever
+    /// waits for its end. Nothing is copied: no instant holds what waits.
     pub fn ending(mut self) -> Option<JoinHandle<Queue>> {
         self.stop.set();
         self.thread.take()
@@ -73,24 +83,32 @@ impl Drop for Held {
     }
 }
 
+/// Starts the thread of one transmit queue. `from_state` is the number
+/// under which the frames of a state are copied, for a queue that comes from
+/// one: that copy is made here, before this returns, because the machine
+/// stands only until whoever called lets its processors run.
 pub fn start(
     memory: Arc<GuestMemoryMmap>,
-    active: Active,
+    mut active: Active,
     lane: Arc<Lane>,
     way: Arc<dyn Way>,
     sent: Option<Sent>,
-    stands: bool,
+    from_state: Option<u64>,
 ) -> std::io::Result<Held> {
     let stop = Stop::new()?;
     let watching = stop.clone();
+    let instant = Arc::new(AtomicBool::new(false));
+    let for_instant = instant.clone();
+    starting(&mut active.queue, &memory, &lane, sent.as_ref(), from_state);
     let thread = std::thread::Builder::new()
         .name("virtax-net-held".into())
         .spawn(move || {
             let sent = sent.as_ref();
-            serve(&memory, active, &watching, &lane, &*way, sent, stands)
+            serve(&memory, active, &watching, &for_instant, &lane, &*way, sent)
         })?;
     Ok(Held {
         stop,
+        instant,
         thread: Some(thread),
     })
 }
@@ -99,16 +117,11 @@ fn serve(
     memory: &GuestMemoryMmap,
     mut active: Active,
     stop: &Stop,
+    instant: &AtomicBool,
     lane: &Lane,
     way: &dyn Way,
     sent: Option<&Sent>,
-    stands: bool,
 ) -> Queue {
-    begin(&mut active.queue, memory, lane, sent);
-    if stands {
-        // The machine stands: it comes from a state, or goes on after a pause. What waits is what that state holds.
-        copy(&mut active.queue, memory, lane);
-    }
     // Frames may wait already: after a pause, or in a machine that came from a save.
     let _ = active.kick.write(1);
     loop {
@@ -122,10 +135,12 @@ fn serve(
             continue;
         }
         if polled[1].revents != 0 {
-            // A last look, so that a state taken now says how far frames wait, and the copy of what
-            // waits: the queue is stopped for an instant, with the machine standing.
-            look(&mut active.queue, memory, lane);
-            copy(&mut active.queue, memory, lane);
+            stopping(
+                &mut active.queue,
+                memory,
+                lane,
+                instant.load(Ordering::Acquire),
+            );
             return active.queue;
         }
         let _ = active.kick.read();
@@ -135,6 +150,42 @@ fn serve(
         {
             active.interrupt.trigger();
         }
+    }
+}
+
+/// What is done to a queue before its thread starts, by whoever starts it and
+/// before that one returns. `from_state` is the number for the copies of a
+/// queue that comes from a state: the machine stands then, and the state is
+/// the instant of what waits. A queue that goes on after a pause copies
+/// nothing here: the processors may run before its thread does, and the
+/// copies that its stop took are the ones that the instant holds.
+pub(super) fn starting(
+    queue: &mut Queue,
+    memory: &GuestMemoryMmap,
+    lane: &Lane,
+    sent: Option<&Sent>,
+    from_state: Option<u64>,
+) {
+    begin(queue, memory, lane, sent);
+    if let Some(number) = from_state {
+        copy(queue, memory, lane, number);
+    }
+}
+
+/// What a queue's thread does as it is stopped. Always a last look, so that
+/// a state taken now says how far frames wait. And the copy of what waits,
+/// when it is stopped for an instant that the gate has begun: only then does
+/// the machine stand, and only then is there a number for the copy. A queue
+/// that is stopped because its ring goes copies nothing.
+pub(super) fn stopping(
+    queue: &mut Queue,
+    memory: &GuestMemoryMmap,
+    lane: &Lane,
+    for_instant: bool,
+) {
+    look(queue, memory, lane);
+    if for_instant && let Some(number) = lane.stands() {
+        copy(queue, memory, lane, number);
     }
 }
 
@@ -220,10 +271,11 @@ fn read(
     Ok(frame)
 }
 
-/// Copies the frames that wait in the ring, for the gate: to be called while
-/// the machine stands. The ring itself is left as it is. Behind a frame at
-/// which the ring cannot be followed nothing is copied.
-pub(super) fn copy(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) {
+/// Copies the frames that wait in the ring, for the gate, under the number
+/// of the instant for which the machine stands: to be called only while it
+/// stands. The ring itself is left as it is. Behind a frame at which the ring
+/// cannot be followed nothing is copied.
+pub(super) fn copy(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, instant: u64) {
     if !ring::reachable(queue, memory) {
         return;
     }
@@ -238,6 +290,7 @@ pub(super) fn copy(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane) {
         let ends = frame.is_err();
         frames.push(Copied {
             place: lane.next() + at,
+            instant,
             head,
             frame,
         });

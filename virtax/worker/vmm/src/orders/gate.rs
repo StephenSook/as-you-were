@@ -21,6 +21,8 @@ fn as_seen(gate: &hold::Gate) -> proto::Standing {
         before: gate.before(),
         waiting: why.waiting,
         refused: why.refused.unwrap_or_default(),
+        instant: gate.instant(),
+        stands: gate.stands().unwrap_or(0),
         lanes: gate
             .lanes()
             .iter()
@@ -118,7 +120,11 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::OpenRequest>,
     ) -> Result<Response<proto::Standing>, Status> {
-        let proto::OpenRequest { owner, upto } = request.into_inner();
+        let proto::OpenRequest {
+            owner,
+            upto,
+            instant,
+        } = request.into_inner();
         self.blocking(move |shared| {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
@@ -126,7 +132,7 @@ impl proto::gate_server::Gate for Orders {
             for upto in upto {
                 let queue = u16::try_from(upto.queue)
                     .map_err(|_| Status::invalid_argument("a net has no such queue"))?;
-                if let Err(unopened) = gate.open(owner, &upto.net, queue, upto.place) {
+                if let Err(unopened) = gate.open(owner, instant, &upto.net, queue, upto.place) {
                     stand_still(shared, &gate);
                     return Err(Status::failed_precondition(unopened.to_string()));
                 }
@@ -195,6 +201,9 @@ impl proto::gate_server::Gate for Orders {
             let started = std::time::Instant::now();
             vm.pause();
             let pause_us = started.elapsed().as_micros();
+            // The machine stands: the instant has its number before the first queue stops, so that what
+            // waits is copied under it.
+            let instant = gate.begin_instant();
             let taking = std::time::Instant::now();
             let taken = vm
                 .save_timed()
@@ -211,6 +220,7 @@ impl proto::gate_server::Gate for Orders {
                 Err(status) => {
                     // A state that cannot be taken is no reason to leave the machine standing. If it
                     // cannot go on either, it is paused, and the phase says so.
+                    gate.end_instant(instant);
                     if held.vm.as_ref().is_some_and(|vm| vm.go_on().is_err()) {
                         held.phase = super::Phase::Paused;
                         shared.publish(&holding);
@@ -222,8 +232,9 @@ impl proto::gate_server::Gate for Orders {
             held.phase = super::Phase::Paused;
             shared
                 .still
-                .store(true, std::sync::atomic::Ordering::Release);
+                .store(instant, std::sync::atomic::Ordering::Release);
             Ok(Response::new(proto::Stilled {
+                instant,
                 state: bytes,
                 standing: Some(as_seen(&gate)),
                 pause_us: u64::try_from(pause_us).unwrap_or(u64::MAX),
@@ -242,7 +253,7 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::GoOnRequest>,
     ) -> Result<Response<proto::Standing>, Status> {
-        let owner = request.into_inner().owner;
+        let proto::GoOnRequest { owner, instant } = request.into_inner();
         self.blocking(move |shared| {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
@@ -255,10 +266,20 @@ impl proto::gate_server::Gate for Orders {
                 let Holding::Busy(held) = &mut *holding else {
                     return Err(super::unoccupied());
                 };
-                if !shared.still.load(std::sync::atomic::Ordering::Acquire) {
-                    return Err(Status::failed_precondition(
-                        "the machine does not stand still for a save",
-                    ));
+                // An instant ends by its own number, once. A word for an earlier instant that arrives
+                // late must not end the one for which the machine stands now.
+                match shared.still.load(std::sync::atomic::Ordering::Acquire) {
+                    0 => {
+                        return Err(Status::failed_precondition(
+                            "the machine does not stand still for a save",
+                        ));
+                    }
+                    stands if stands != instant => {
+                        return Err(Status::failed_precondition(format!(
+                            "the machine stands still for the instant {stands}, not for {instant}: it is not moved"
+                        )));
+                    }
+                    _ => {}
                 }
                 let (super::Phase::Paused, Some(vm)) = (held.phase, &held.vm) else {
                     return Err(super::wrong_phase(held.phase));
@@ -267,9 +288,10 @@ impl proto::gate_server::Gate for Orders {
                     return Err(super::blocks_lost(&lost));
                 }
                 held.phase = super::Phase::Running;
+                gate.end_instant(instant);
                 shared
                     .still
-                    .store(false, std::sync::atomic::Ordering::Release);
+                    .store(0, std::sync::atomic::Ordering::Release);
                 // `Still` did not say the pause to those who watch this vmm: an instant is no pause that an
                 // order made. If something else said it meanwhile, they now hear that the machine runs.
                 shared.publish(&holding);

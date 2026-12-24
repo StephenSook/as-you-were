@@ -278,9 +278,10 @@ struct Shared {
     /// The gate of the machine this vmm is given next or has, when that
     /// machine is strict (`crate::hold`): closed before the machine is given.
     gate: Mutex<Option<Arc<crate::hold::Gate>>>,
-    /// The machine stands still for the instant of a save (`Gate.Still`),
-    /// and not because somebody paused it.
-    still: std::sync::atomic::AtomicBool,
+    /// The number of the instant of a save for which the machine stands
+    /// still (`Gate.Still`), and not because somebody paused it; 0 while it
+    /// does not.
+    still: std::sync::atomic::AtomicU64,
     /// How the next machine taken is kept.
     keeping: Mutex<Option<kept::KeepRequest>>,
     /// Where a machine is kept that nobody asked to keep.
@@ -836,7 +837,7 @@ impl Orders {
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
                 gate: Mutex::default(),
-                still: std::sync::atomic::AtomicBool::new(false),
+                still: std::sync::atomic::AtomicU64::new(0),
                 keeping: Mutex::new(None),
                 keep_each: std::sync::OnceLock::new(),
             }),
@@ -1086,8 +1087,10 @@ impl Shared {
     ) {
         let run = self.runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         // A machine that is made now does not stand still for a save, whatever one before it did.
-        self.still
-            .store(false, std::sync::atomic::Ordering::Release);
+        self.still.store(0, std::sync::atomic::Ordering::Release);
+        if let Some(gate) = lock(&self.gate).as_ref() {
+            gate.end_any_instant();
+        }
         let mut told = vm.told();
         let reach = vm.reach();
         held.machine.most = virtax_machine::Most {
@@ -1670,9 +1673,7 @@ impl vmm_server::Vmm for Orders {
             vm.pause();
             held.phase = Phase::Paused;
             // Paused by an order: it does not stand still for a save, whatever stood before.
-            shared
-                .still
-                .store(false, std::sync::atomic::Ordering::Release);
+            shared.still.store(0, std::sync::atomic::Ordering::Release);
             let reply = busy(held);
             shared.publish(&holding);
             Ok(Response::new(reply))
@@ -1698,7 +1699,7 @@ impl vmm_server::Vmm for Orders {
             // Who may let it run? A machine that stands still for a save was stopped by its owner, and its
             // state of that instant may be agreed elsewhere by now. This order names no owner: whoever
             // tidies up paused machines does not let this one run.
-            if shared.still.load(std::sync::atomic::Ordering::Acquire) {
+            if shared.still.load(std::sync::atomic::Ordering::Acquire) != 0 {
                 return Err(Status::failed_precondition(crate::hold::STANDS_STILL));
             }
             if lock(&shared.gate)
@@ -1713,6 +1714,9 @@ impl vmm_server::Vmm for Orders {
                 let refused = vm.refused();
                 shared.publish(&holding);
                 return Err(refused.map_or_else(|| blocks_lost(&lost), cannot_start));
+            }
+            if let Some(gate) = lock(&shared.gate).as_ref() {
+                gate.end_any_instant();
             }
             held.phase = Phase::Running;
             if let Some(kept) = &mut held.kept {
@@ -1741,6 +1745,14 @@ impl vmm_server::Vmm for Orders {
                 return Err(wrong_phase(held.phase));
             };
             let started = std::time::Instant::now();
+            // A strict machine that an order paused stands for an instant of its own while its state is
+            // taken, so that what waits is copied under a number. This order does not tell the number: no
+            // opening can name it, and the frames stay until a `Gate.Still` holds them.
+            if let Some(gate) = lock(&shared.gate).as_ref()
+                && gate.stands().is_none()
+            {
+                gate.begin_instant();
+            }
             let (mut state, mut steps) = vm
                 .save_timed()
                 .map_err(|error| cannot_save(format!("{error:#}")))?;
