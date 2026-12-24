@@ -153,8 +153,9 @@ pub struct Way {
     pub number: u64,
     /// How long one step of a machine may take. The network has patience of its own.
     pub patience: Duration,
-    /// Whether it is over with the network.
+    /// Whether it is over with the network, and how long a machine waits for that word.
     pub network: watch::Receiver<bool>,
+    pub network_patience: Duration,
 }
 
 /// Brings one machine back: what the monitor kept of it, what the crash wrote down of its processors, and a new
@@ -201,14 +202,18 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
     let (mut monitor, mut orders, prepare, restore) = within(way.patience, begun).await?;
 
     let mut network = way.network;
+    let late = tokio::time::Instant::now() + way.network_patience;
     let fittings = prepare.fittings.clone().unwrap_or_default();
-    taps(Path::new("/sys/class/net"), fittings.taps.iter().map(|tap| &tap.tap), network.clone()).await;
+    let all = taps(Path::new("/sys/class/net"), fittings.taps.iter().map(|tap| &tap.tap), network.clone());
+    // ignored: the monitor itself says which tap is not there
+    let _ = tokio::time::timeout_at(late, all).await;
     let prepared = async { orders.prepare(prepare).await.map_err(refused("it cannot be prepared")) };
     within(way.patience, prepared).await?;
 
-    // What it sends while its way is not whole is answered with an error, and that can end a connection.
+    // What it sends while its way is not whole is answered with an error, and that can end a connection. A machine that
+    // never goes on is worse.
     // ignored: it fails when nobody brings the network back any more, and then there is nothing to wait for
-    let _ = network.wait_for(|over| *over).await;
+    let _ = tokio::time::timeout_at(late, network.wait_for(|over| *over)).await;
     let restored = async { orders.restore(restore).await.map_err(refused("it cannot go on")) };
     within(way.patience, restored).await?;
     // From here on it runs, and its monitor stays when this program ends.
