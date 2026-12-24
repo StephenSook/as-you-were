@@ -1,0 +1,10 @@
+second/before-1.txt: made 60 times, 8 wrong, addresses that were wrong: 0a:76:97:16:9b:df
+second/before-2.txt: made 60 times, 7 wrong, addresses that were wrong: 0a:76:97:16:9b:df
+ordinary/before.txt: made 60 times, 5 wrong, addresses that were wrong: 0a:76:97:16:9b:df
+second/without-udevd.txt: made 100 times, 0 wrong, addresses that were wrong: none
+second/after.txt: made 300 times, 0 wrong, addresses that were wrong: none
+ordinary/after.txt: made 200 times, 0 wrong, addresses that were wrong: none
+names-1 and names-2: made 180 times, 25 wrong taps, 4 wrong devices for names
+FACT {"id": "device-address-before", "value": 20, "unit": "times that the worker's device had an address of udev in the end, set after it was made", "n": 180, "worst": null, "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507", "run": "python3 -I count.py.txt in results/net/device-address"}
+FACT {"id": "device-address-after", "value": 0, "unit": "times that the worker's device had another address in the end, set as it was made", "n": 500, "worst": null, "commit": "1a0dab94c3f0d1fb84e310abf9d0380bf5f437d1", "run": "python3 -I count.py.txt in results/net/device-address"}
+FACT {"id": "device-address-names", "value": 4, "unit": "times that the device for names of a connected network had an address of udev in the end", "n": 180, "worst": null, "commit": "1a0dab94c3f0d1fb84e310abf9d0380bf5f437d1", "run": "python3 -I count.py.txt in results/net/device-address"}

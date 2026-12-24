@@ -774,19 +774,30 @@ impl Held {
         changed
     }
 
-    fn load(path: &Path) -> anyhow::Result<Self> {
-        match path.exists() {
-            true => std::fs::read(path)
-                .map_err(anyhow::Error::from)
-                .and_then(|read| Ok(serde_json::from_slice(&read)?))
-                .with_context(|| {
-                    format!(
-                        "{} does not read as what this worker holds: it does not start until a person puts that file right",
-                        path.display()
-                    )
-                }),
+    fn load(path: &Path, raises: bool) -> anyhow::Result<Self> {
+        match raises || path.exists() {
+            true => Ok(kept(path, "what this worker holds")?.unwrap_or_default()),
             false => Ok(Self::default()),
         }
+    }
+}
+
+/// What a worker before this one kept at `path`, nothing where there is no
+/// file, and an error where there is one that does not read as `what`. For the
+/// files that say which machines must not be started: without one of them this
+/// worker would take such a machine for any other.
+fn kept<T: serde::de::DeserializeOwned>(path: &Path, what: &str) -> anyhow::Result<Option<T>> {
+    match std::fs::read(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        read => read
+            .map_err(anyhow::Error::from)
+            .and_then(|read| Ok(Some(serde_json::from_slice(&read)?)))
+            .with_context(|| {
+                format!(
+                    "{} does not read as {what}: it does not start until a person puts that file right",
+                    path.display()
+                )
+            }),
     }
 }
 
@@ -1393,6 +1404,9 @@ pub struct Worker<C, P> {
     unasked: Vec<(MachineId, PathBuf)>,
     raised: raised::Raised,
     before: again::Before,
+    /// The machines the worker before said it does not run, where that was
+    /// read already: `with_runs` takes them over.
+    promised: Option<runs::Promised>,
     /// The phase in which each machine that shows a text for as long as it
     /// runs was told it last.
     told: BTreeMap<MachineId, Phase>,
@@ -2337,25 +2351,10 @@ fn arriving_path(held: &std::path::Path) -> PathBuf {
 }
 
 /// The machines kept as arriving here, as a restart finds them.
-fn kept_arriving(path: &std::path::Path) -> BTreeSet<MachineId> {
-    listed_arriving(path).unwrap_or_default()
-}
-
-/// The same, and an error where there is a list that does not read: a machine
-/// on it would be taken for one that never came.
-fn listed_arriving(path: &std::path::Path) -> anyhow::Result<BTreeSet<MachineId>> {
-    let listed = match std::fs::read(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
-        read => read
-            .map_err(anyhow::Error::from)
-            .and_then(|read| Ok(serde_json::from_slice::<Vec<String>>(&read)?)),
-    };
-    let listed = listed.with_context(|| {
-        format!(
-            "{} does not read as the machines that came here and did not run yet: this worker does not start until a person puts that file right",
-            path.display()
-        )
-    })?;
+fn kept_arriving(path: &std::path::Path) -> anyhow::Result<BTreeSet<MachineId>> {
+    let listed: Option<Vec<String>> =
+        kept(path, "the machines that came here and did not run yet")?;
+    let listed = listed.unwrap_or_default();
     Ok(listed.iter().map(|id| id.as_str().into()).collect())
 }
 
@@ -3037,11 +3036,21 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     ) -> anyhow::Result<Self> {
         let held_path = parts.paths.held.clone();
         let kept_deleting = deleting::kept(&deleting::path(&parts.paths.held));
-        let mut held = Held::load(&parts.paths.held)?;
-        let arriving = arriving_path(&parts.paths.held);
-        let arriving = match records.is_some() {
-            true => listed_arriving(&arriving)?,
-            false => kept_arriving(&arriving),
+        let mut held = Held::load(&parts.paths.held, records.is_some())?;
+        let arriving = kept_arriving(&arriving_path(&parts.paths.held));
+        let (arriving, promised, before_this) = match records.is_some() {
+            true => (
+                arriving?,
+                Some(
+                    kept(
+                        &runs::path(&parts.paths.held),
+                        "the machines this worker said it does not run",
+                    )?
+                    .unwrap_or_default(),
+                ),
+                again::Before::found(&parts.paths.held)?,
+            ),
+            false => (arriving.unwrap_or_default(), None, again::Before::default()),
         };
         let mut raised = raised::Raised::of(&held);
         let before = held.0.clone();
@@ -3171,7 +3180,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             unanswered: BTreeSet::new(),
             unasked: Vec::new(),
             raised,
-            before: again::Before::default(),
+            before: before_this,
+            promised,
             told: BTreeMap::new(),
             found_running: Some(Vec::new()),
             untaken: found::Why::new(),
@@ -3258,7 +3268,11 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// Shares with whoever answers whether this worker runs a machine what it
     /// knows of each machine's guest.
     pub fn with_runs(mut self, runs: runs::Runs) -> Self {
-        runs::kept_at(&runs, runs::path(&self.shared_mut().parts.paths.held));
+        let path = runs::path(&self.shared_mut().parts.paths.held);
+        match self.promised.take() {
+            Some(found) => runs::keeps_to(&runs, path, found),
+            None => runs::kept_at(&runs, path),
+        }
         runs::written_with(&runs, Arc::clone(&self.shared_mut().steps));
         self.shared_mut().runs = runs;
         self
@@ -7782,7 +7796,10 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     (Some(attempt), Some(expected)) if attempt != expected => {
                         tracing::info!(%machine, %from, called_off = attempt, expected, "a move's attempt that is no longer the one expected is called off: the one expected is kept");
                     }
-                    _ => self.forget_coming(&machine, &from).await,
+                    (attempt, expected) => {
+                        let named = attempt.is_some() && expected.is_some();
+                        self.let_go_of_coming(&machine, &from, named).await;
+                    }
                 }
                 Ok(())
             }
@@ -8022,6 +8039,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     }
 
     async fn forget_coming(&mut self, id: &MachineId, from: &NodeName) {
+        self.let_go_of_coming(id, from, false).await;
+    }
+
+    /// The same, and with `named` for a call that names the attempt expected.
+    async fn let_go_of_coming(&mut self, id: &MachineId, from: &NodeName, named: bool) {
         if let Some(window) = self.window_of(id) {
             window.end();
         }
@@ -8072,8 +8094,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             tracing::warn!(socket = %vmm.socket().display(), "the vmm held for a machine that is not coming does not end: {error:#}");
         }
         self.shared.stop_receiving(id).await;
-        // A last that was under way may have marked it since. None does now.
-        if !self.switched_here(id) {
+        // A last of the named attempt that was under way may have marked the
+        // machine since: none does now. A call that names none may be late and
+        // have met a newer attempt, whose sender was told that the machine is
+        // here: its mark stays.
+        if named && !self.switched_here(id) {
             self.arriving(id, false);
         }
         self.forget_attempts();

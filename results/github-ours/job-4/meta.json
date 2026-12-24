@@ -1,0 +1,20 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "virtax": "vx 0.1.19+ayw.9f075e0ac7ff, built from 9f075e0ac7ffd765628d4a9860c14946d06af507.",
+  "processor": "AMD EPYC 9V74 80-Core Processor",
+  "phase_after": "running",
+  "utc": "2026-12-24T20:49:08Z",
+  "tree": "e95072cdb24684323714b4cf385084d016383b23",
+  "planted": 1,
+  "crash_ns": 620067395293,
+  "value": "0518cca5e6964b9c0c6dedab15c71478",
+  "server_boot_before": "30db44bd-98dd-4af6-9611-7c3abfd75d87",
+  "server_boot_after": "6ba40ef8-63a0-43d1-8a7d-ded8e1e7638b",
+  "ours": {
+    "commit": "9f075e0ac7ffd765628d4a9860c14946d06af507",
+    "manifest_sha256": "bab0a70d61d5b9fbd822a4f04b256ba43a94dbc540922c040bdb0aebb7c7a18b",
+    "armed_by": "/run/systemd/generator/raise-arm.service"
+  },
+  "second_boot": "6ba40ef8-63a0-43d1-8a7d-ded8e1e7638b",
+  "second_boot_seen_ns": 628824259151
+}

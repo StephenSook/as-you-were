@@ -23,12 +23,19 @@ def server(tmp_path):
     return tmp_path
 
 
-def remember(server):
+def remember(server, broken=None):
+    """Calls it, and one program that it uses can end with an error each time."""
+    programs = server / "programs"
+    programs.mkdir(exist_ok=True)
+    if broken:
+        (programs / broken).write_text("#!/bin/sh\nexit 2\n")
+        (programs / broken).chmod(0o755)
     # The body of this function is a block or a subshell.
     text = re.search(r"^remember\(\) [{(]\n.*?^[)}]", ARM.read_text(), re.M | re.S).group()
     # The paths of the script are those of the server that runs, so they are put below this folder.
     return subprocess.Popen(["bash", "-euo", "pipefail", "-c", f"umask 022\n{text}\nremember"],
-                            env=os.environ | {"SEEN": str(server)}, stdout=subprocess.PIPE, text=True)
+                            env=os.environ | {"SEEN": str(server), "PATH": f"{programs}:{os.environ['PATH']}"},
+                            stdout=subprocess.PIPE, text=True)
 
 
 def test_the_new_lines_come_behind_the_old_ones(server):
@@ -53,6 +60,12 @@ def test_a_history_that_cannot_be_read_is_not_replaced(server, folder):
     assert before == (os.readlink(held) if held.is_symlink() else held.read_text())
 
 
+@pytest.mark.parametrize("program", ["ls", "grep", "cat", "awk", "cmp", "cp", "rm", "chmod", "sync", "mv", "flock"])
+def test_a_program_that_fails_loses_nothing(server, program):
+    remember(server, program).wait(60)
+    assert (server / "var/lib/raise/wakes.jsonl").read_text().startswith(FIRST)
+
+
 def test_only_one_writes_at_a_time(server):
     with open(server / "run/raise/remember.lock", "w") as other:
         fcntl.flock(other, fcntl.LOCK_EX)
@@ -73,3 +86,14 @@ def test_the_copies_are_for_root_alone_as_the_kept_ones_are(server):
     copies[1].chmod(0o644)
     assert remember(server).wait(60) == 0
     assert copies[1].stat().st_mode & 0o777 == 0o600
+
+
+def test_nobody_else_reads_them_when_the_copy_fails(server):
+    copies = server / "var/lib/raise"
+    # What an earlier version wrote, and what it had begun when it was ended.
+    for name in ("wakes.jsonl", "went.json", "wakes.jsonl.new", "went.json.new"):
+        (copies / name).write_text(FIRST)
+        (copies / name).chmod(0o644)
+    assert remember(server, "sync").wait(60) == 1
+    assert {file.name: file.stat().st_mode & 0o777 for file in copies.iterdir() if file.stat().st_mode & 0o077} == {}
+    assert (copies / "wakes.jsonl").read_text() == FIRST

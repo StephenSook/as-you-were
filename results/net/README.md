@@ -537,6 +537,38 @@ All four rounds together:
 - The held connections are new ones from after `put`. Without a dead Linux nothing can be read of those before, so they end
   there. What becomes of connections that were put back is for the rounds with a crash.
 
+## The hardware address of the worker's device
+
+`device-address`, 24 December between 20:24 and 20:50 UTC. A machine's packets to the outside are handed to the device
+`virtax-net0`, addressed to the gateway. Linux drops them there when the device has another address. virtax v0.1.19 makes the
+device and sets its address right after, and udev gives a new device without a set address one of its own. `loop.rs.txt` calls
+the worker's own `Network::open` again and again on a virtual server with udev running and virtax stopped, waits until udev is
+done, and writes down the address that the device has in the end. `before` is the commit before the repair, `after` has the
+address in the message that makes the device. `counts.txt` is counted from the raw lines by `count.py.txt`.
+`loop.rs.txt` is the program of `names-2`; that of the other files lacked only the part that opens the network again.
+
+| File | Server | Address given | Made | Wrong in the end |
+|---|---|---|---|---|
+| `second/before-1.txt`, `second/before-2.txt` | in the second Linux after a crash | after the device was made | 120 | 15 |
+| `ordinary/before.txt` | started as usual, 4 processors | after the device was made | 60 | 5 |
+| `second/without-udevd.txt` | in the second Linux, udev stopped | after the device was made | 100 | 0 |
+| `second/after.txt` | in the second Linux after a crash | with the device | 300 | 0 |
+| `ordinary/after.txt` | started as usual, 4 processors | with the device | 200 | 0 |
+
+The wrong address is always the same one on a server, and without udev there is none, so udev writes it. The loop looks at the
+address and sends no packet.
+
+`second/names-1.txt` and `second/names-2.txt` are the same for two devices that cannot get their address this way, because
+Linux makes no tap by such a message: the tap of a machine, which needs no address of its own (`docs/NETWORK-OBJECTS.md`), and
+the device for the names of a connected network, which does (`docs/LIMITS.md`). In `names-2` a device for names that was wrong
+had the right address after the network was opened again, as a new start of the worker does. That happened once.
+
+`crash` is the one crash after which the device was looked at: it had the same address and the same number before and after,
+the second Linux made it before udev ran (`steps.txt`, `journal.txt`), and the worker that started later took it as it was.
+`host-test.txt` is the test `the_workers_device_is_never_seen_without_its_hardware_address` before and after the repair, and
+`suite.txt` all tests of the worker's network with it, in two halves on one server. `server.txt` names the system and the
+fingerprints of the programs.
+
 ## Runs that do not count
 
 | Time | Case | Why |
