@@ -5593,6 +5593,7 @@ dependencies = [
  "tonic",
  "tonic-prost",
  "tracing",
+ "tracing-subscriber",
  "url",
  "virtax-cluster",
  "virtax-cluster-proto",
@@ -5807,6 +5808,8 @@ dependencies = [
 name = "virtax-host-module"
 version = "0.0.0"
 dependencies = [
+ "kvm-bindings",
+ "kvm-ioctls",
  "libc",
  "nix 0.32.0",
  "thiserror",

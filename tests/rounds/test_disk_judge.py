@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What the judge of the disk rounds takes for shown, and what it does not."""
+from pathlib import Path
+import subprocess
+
+import pytest
+
+import disk_judge
+
+HERE = Path(__file__).resolve().parent
+PLAN = ['server,worker,attach,write:0:2000:1,panic',
+        'server,attach,check:0:2000:1,write:2000:3000:1,panic',
+        'server,attach,check:0:3000:1']
+PANIC = 'planting a panic of this Linux now\n[    2.1] Kernel panic - not syncing: sysrq triggered crash\n'
+LIVES = ['DID server\nDID worker\nDID attach\nFLUSHED blocks=2000\nDID write:0:2000:1\n' + PANIC,
+         'DID server\nDID attach\nCHECK blocks=2000 lost=0\nDID check:0:2000:1\nFLUSHED blocks=1000\n'
+         'DID write:2000:3000:1\n' + PANIC,
+         'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE ended\n']
+SHORT = 'REFUSED FailedPrecondition: layer l is not as a machine was told: its log ends after 1990 batches, and 2000 were answered\n'
+
+
+def verdict(*lives, scenario='grown', plan=PLAN):
+    counts, said = disk_judge.judge(scenario, plan, list(lives))
+    return said
+
+
+def test_a_round_whose_lives_said_all_that_was_due():
+    assert verdict(*LIVES) == 'nothing lost'
+    assert verdict(*(life.replace('\n', '\r\n') for life in LIVES)) == 'nothing lost'
+
+
+@pytest.mark.parametrize('last', [
+    'NOT STARTED the pool is not there\nLIFE ended\n',
+    'DID server\nNOT SERVED Unavailable: the volume cannot be served now\nLIFE ended\n',
+    'DID server\nDID attach\nLIFE ended\n',
+    'DID server\nDID attach\nCHECK blocks=2000 lost=0\nDID check:0:2000:1\nLIFE ended\n',
+    'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE failed\n',
+    'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\n',
+    '',
+])
+def test_what_the_last_life_did_not_do_is_not_made_up_by_the_one_before(last):
+    assert verdict(*LIVES[:2], last).startswith('NOT SHOWN: life 3')
+
+
+def test_a_life_that_did_not_come_to_its_crash():
+    assert verdict(LIVES[0], LIVES[1].replace('Kernel panic', ''), LIVES[2]).startswith('NOT SHOWN: life 2, panic')
+    assert verdict(*LIVES[:2]) == 'NOT SHOWN: life 3 did not run'
+
+
+def test_blocks_that_are_lost_count_whatever_comes_after():
+    lost = LIVES[1].replace('lost=0', 'lost=7')
+    assert verdict(LIVES[0], lost, LIVES[2]) == 'LOST'
+    assert verdict(LIVES[0], lost, '') == 'LOST'
+    assert verdict(*LIVES[:2], 'DID server\n' + SHORT + 'LIFE ended\n') == 'LOST, 10 batches of its log'
+
+
+@pytest.mark.parametrize('said, expected', [
+    ('SETTLE open=9 unanswered=0 twice=0\nCHECK blocks=40 lost=0\nDID settle\nLIFE ended\n', 'nothing lost'),
+    ('SETTLE open=9 unanswered=0 twice=0\nCHECK blocks=40 lost=1\nDID settle\nLIFE ended\n', 'LOST'),
+    ('SETTLE open=9 unanswered=2 twice=2\nDID settle\nLIFE ended\n', 'LOST'),
+    ('SETTLE open=9 unanswered=0 twice=-1\nDID settle\nLIFE ended\n', 'LOST'),
+    ('SETTLE open=9 unanswered=0 twice=0\nDID settle\nLIFE ended\n', 'NOT SHOWN: life 1, settle: DID settle'),
+    ('SETTLE open=9 unanswered=0 twice=0\nCHECK blocks=0 lost=0\nDID settle\nLIFE ended\n',
+     'NOT SHOWN: life 1, settle: CHECK blocks=0 lost=0'),
+    ('CHECK blocks=40 lost=0\nDID settle\nLIFE ended\n', 'NOT SHOWN: life 1, settle: CHECK blocks=40 lost=0'),
+])
+def test_open_requests_are_counted_or_nothing_is_shown(said, expected):
+    assert verdict('DID server\nDID attach-again\n' + said, plan=['server,attach-again,settle']) == expected
+
+
+def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words():
+    plan = [PLAN[0], 'short-log,server,attach,check:0:2000:1']
+    cut = 'CUT /data/log at 409600\nDID short-log\nDID server\n'
+
+    def last(said):
+        return verdict(LIVES[0], cut + said + 'LIFE ended\n', scenario='short-log', plan=plan)
+
+    assert last(SHORT) == 'refused, as it must be'
+    assert last('NOT SERVED Unavailable: the volume cannot be served now\n').startswith('NOT SHOWN: life 2')
+    assert last('') == 'NOT SHOWN: life 2, attach: LIFE ended'
+    assert last('DID attach\nCHECK blocks=2000 lost=8\nDID check:0:2000:1\n') == 'SERVED, and must not be'
+    # One that comes after the machine was served is none.
+    assert last('DID attach\n' + SHORT) == 'LOST, 10 batches of its log'
+
+
+@pytest.mark.parametrize('scenario, is_', [
+    ('no-pool', '/data/pool is not there'),
+    ('short-pool', '/data/pool has 536870912 bytes of 1073741824'),
+    ('other-pool', '/data/pool is another file'),
+])
+def test_a_pool_that_is_not_what_it_was(scenario, is_):
+    plan = [PLAN[0], f'{scenario},server,attach,check:0:2000:1']
+    said = ("NOT STARTED the pool volume scratch is not what it was when this server last served its disks: {}. "
+            'Nothing was made or changed there: mount its drive or put it back, and start again\nLIFE ended\n')
+    assert verdict(LIVES[0], f'DID {scenario}\n' + said.format(is_), scenario=scenario, plan=plan) == 'refused, as it must be'
+    assert verdict(LIVES[0], f'DID {scenario}\n' + said.format('it is gone'), scenario=scenario, plan=plan).startswith('NOT SHOWN')
+
+
+def test_a_log_that_is_not_on_the_drive_is_the_whole_disk():
+    last = 'DID server\n{}NOT SERVED Unavailable: the volume cannot be served now\nLIFE ended\n'
+    warned = 'WARNED message=a volume cannot be served volume=round cause=reading layer round-live locally: failed to fill whole buffer\n'
+    assert verdict(*LIVES[:2], last.format(warned)) == 'LOST, the whole disk'
+    assert verdict(*LIVES[:2], last.format('')).startswith('NOT SHOWN')
+
+
+def test_a_cut_is_judged_by_what_was_confirmed_before_it():
+    plan = ['server,worker,attach,pace:500', 'power,server,worker,attach,check:0:CONFIRMED:1']
+    first = 'DID server\nDID worker\nDID attach\nPACED\nCONFIRMED 90.\nCONFIRMED 180.\nCONFIRMED 27'
+    second = 'DID power\nDID server\nDID worker\nDID attach\nCHECK blocks={0} lost=0\nDID check:0:{0}:1\nLIFE ended\n'
+    cut = '\nCUT after 5 s\n'
+    assert verdict(first + cut, second.format(180), plan=plan) == 'nothing lost'
+    assert verdict(first + cut, second.format(90), plan=plan).startswith('NOT SHOWN: life 2, check:0:180:1')
+    assert verdict(first, second.format(180), plan=plan).startswith('NOT SHOWN: life 1, pace')
+    assert verdict('DID server\nDID worker\nDID attach\nPACED' + cut, second.format(0), plan=plan) == \
+        'NOT SHOWN: life 1 confirmed nothing'
+
+
+def test_a_virtual_server_that_died_by_itself_shows_nothing():
+    assert verdict(LIVES[0], 'init[1]: segfault at 0 ip 0 sp 0 error 46\n', LIVES[2]) == 'INVALID'
+
+
+def a_run(folder, *rounds, broken='nothing'):
+    (folder / 'meta').write_text(f'broken by {broken}\n')
+    for number, (scenario, lives) in enumerate(rounds, 1):
+        path = folder / f'{number}-{scenario}'
+        path.mkdir()
+        (path / 'lives').write_text('\n'.join(PLAN) + '\n')
+        for name, life in enumerate(lives, 1):
+            (path / str(name)).write_text(life)
+    return disk_judge.run(folder)[1]
+
+
+@pytest.mark.parametrize('broken, last, holds', [
+    ('nothing', LIVES[2], True),
+    ('nothing', '', False),
+    ('nothing', LIVES[2].replace('lost=0', 'lost=1'), False),
+    # A control that measured nothing has shown nothing.
+    ('cached-writes', LIVES[2].replace('lost=0', 'lost=1'), True),
+    ('cached-writes', LIVES[2], False),
+    ('cached-writes', '', False),
+    ('cached-writes', 'NOT STARTED the pool is not there\nLIFE ended\n', False),
+    ('cached-writes', 'segfault at 0 ip 0 sp 0 error 46\n', False),
+])
+def test_a_run_and_a_control(tmp_path, broken, last, holds):
+    assert a_run(tmp_path, ('grown', [*LIVES[:2], last]), broken=broken) == holds
+
+
+@pytest.mark.parametrize('broken, why, holds', [
+    ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
+    # Another refusal does not come from what was broken.
+    ('answer-once', 'server w2 has it open', False),
+    ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
+    ('nothing', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
+])
+def test_a_disk_that_is_refused_and_must_be_served(tmp_path, broken, why, holds):
+    last = f'DID server\nREFUSED FailedPrecondition: {why}\nLIFE ended\n'
+    assert verdict(*LIVES[:2], last) == f'REFUSED, and must not be: {why}'
+    assert a_run(tmp_path, ('grown', [*LIVES[:2], last]), broken=broken) == holds
+
+
+def test_each_kind_of_a_run_has_to_show_its_own(tmp_path):
+    lost = [*LIVES[:2], LIVES[2].replace('lost=0', 'lost=1')]
+    assert not a_run(tmp_path, ('grown', lost), ('back', LIVES), broken='cached-writes')
+
+
+@pytest.mark.parametrize('said', ['NOT STARTED the pool is not there', 'REFUSED FailedPrecondition: server w2 has it open'])
+def test_one_round_that_went_wrong_does_not_speak_for_one_that_showed_nothing(tmp_path, said):
+    lost = [*LIVES[:2], LIVES[2].replace('lost=0', 'lost=1')]
+    other = [*LIVES[:2], f'DID server\n{said}\nLIFE ended\n']
+    assert not a_run(tmp_path, ('grown', lost), ('grown', other), broken='cached-writes')
+
+
+def test_a_run_of_nothing_shows_nothing(tmp_path):
+    assert not a_run(tmp_path)
+
+
+RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/verdicts'))
+
+
+def test_there_are_recorded_runs():
+    assert len(RECORDED) > 5
+
+
+@pytest.mark.parametrize('folder', RECORDED, ids=lambda path: path.name)
+def test_a_recorded_run_is_judged_as_it_was(folder):
+    lines, holds = disk_judge.run(folder)
+    assert lines == (folder / 'verdicts').read_text().splitlines()
+    assert holds
+
+
+@pytest.mark.parametrize('patch', sorted((HERE / 'disk-broken').glob('*.patch')), ids=lambda path: path.stem)
+def test_what_a_control_breaks_is_still_there(patch):
+    """A patch that does not fit the code any more stops its round before the first crash."""
+    done = subprocess.run(['patch', '--dry-run', '--fuzz=0', '-p2', '-d', str(HERE.parents[1] / 'virtax'), '-i', str(patch)],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr

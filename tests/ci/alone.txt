@@ -7,6 +7,3 @@ virtax-storage	--test server	stop_stall::a_machine_writing_through_the_stop_neit
 virtax-control	--test usage_reports	a_cluster_whose_receiver_refuses_works_as_always
 virtax-storage	--test engine	a_place_kept_for_a_put_and_granted_again_here_keeps_what_its_new_holder_wrote
 virtax-worker	--bin virtax-worker	work::tests::waits::a_wait_for_what_the_storage_server_says_makes_no_view_of_the_cluster
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_through_a_raise_of_the_rules_and_the_record_holds_what_it_writes
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_disk_written_all_along_moves_six_times_and_the_record_holds_what_it_writes
-virtax-worker	--bin virtax-worker	work::tests::two_workers::a_move_undone_takes_the_machine_back_and_its_writes_go_on_with_their_places_held

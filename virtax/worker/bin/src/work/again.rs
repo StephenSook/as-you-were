@@ -1,0 +1,483 @@
+//! Machines whose memory went with the Linux they ran in: this host started
+//! anew, or its next Linux did not bring them back, and no file of
+//! [`super::raised`] speaks of them. An ordinary machine is started again
+//! from its disks, as it always was, and says so for as long as it runs. One
+//! kept strictly ([`Cluster::kept_strictly`]) is not: it stands still until a
+//! person stops it, which gives up what it had in its memory. The worker sees
+//! this by itself, from its own record of what it held and of the Linux it
+//! ran in last.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::raised::{Entry, Records, WAITS_FOR_VIEW};
+use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
+use crate::names::{MachineId, NodeName};
+use crate::state::{Machine, Phase, State};
+use crate::waiting;
+
+/// What is told of every machine that ended with its host's Linux.
+const NOT_BACK: &str = "this server's Linux ended and the machine was not brought back";
+/// What is told of one that had memory here and does not run, when this
+/// worker's file of the Linux before is missing or does not read.
+const NOT_KNOWN: &str = "the machine does not run, and whether this server's Linux ended meanwhile is not known: the worker's record of it is missing or does not read";
+/// The most that is told of a reason somebody else wrote down.
+const LONGEST: usize = 400;
+
+/// The machines this worker had in the Linux before this one, kept in a file
+/// beside its other records.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Past {
+    /// The boot id of the Linux this worker ran in last.
+    boot: String,
+    /// The machines that ended with a Linux before this one and were neither
+    /// started nor given up since.
+    ended: BTreeMap<MachineId, Ended>,
+    /// The machines started again from their disks after that.
+    again: BTreeMap<MachineId, Again>,
+    /// What each machine that runs unprotected shows of it.
+    unprotected: BTreeMap<MachineId, String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Ended {
+    why: String,
+    /// It was kept strictly at any time since it ended.
+    strict: bool,
+    /// A person stopped it since.
+    stopped: bool,
+    /// Its vmm ended it for good, or its start was refused after it had begun
+    /// to run: whatever its label, it stands still until a person stops it.
+    #[serde(default)]
+    for_good: bool,
+    /// The cluster had it arriving here when that was found, and has since: it
+    /// is not one that went elsewhere and comes here again.
+    #[serde(default)]
+    arriving: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Again {
+    says: String,
+    /// The vmm it was started in: in another one it is another start.
+    socket: PathBuf,
+}
+
+/// What a worker knows of the machines whose memory is gone.
+#[derive(Default)]
+pub(super) struct Before {
+    past: Option<Past>,
+    /// Whether the file has yet to be written as `past` is.
+    unwritten: bool,
+}
+
+/// What the last who could not go on with the machines of a Linux left: the
+/// boot id of that Linux, and why.
+#[derive(Deserialize)]
+struct Last {
+    boot: String,
+    why: String,
+}
+
+fn path(held: &Path) -> PathBuf {
+    held.with_file_name("ended.json")
+}
+
+fn now() -> String {
+    let mut now = prost_types::Timestamp::from(std::time::SystemTime::now());
+    now.nanos = 0;
+    now.to_string()
+}
+
+impl Records {
+    /// Why the machines of the Linux with the boot id `boot` are gone; none
+    /// is one that is not known.
+    fn why_ended(&self, boot: &str) -> String {
+        if boot.is_empty() {
+            return String::from(NOT_KNOWN);
+        }
+        let said = self.ended.as_ref().and_then(|file| {
+            let last: Last = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+            (last.boot == boot).then_some(last.why)
+        });
+        let said = said.iter().flat_map(|said| said.lines()).next();
+        match said.map(str::trim).filter(|said| !said.is_empty()) {
+            Some(said) => format!(
+                "{NOT_BACK}: {}",
+                said.chars().take(LONGEST).collect::<String>()
+            ),
+            None => String::from(NOT_BACK),
+        }
+    }
+}
+
+#[cfg(test)]
+impl Ended {
+    pub(super) fn because(why: &str) -> Self {
+        Self {
+            why: why.into(),
+            ..Self::default()
+        }
+    }
+}
+
+impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// Why `id`, which ended with a Linux before this one, is not to be
+    /// started from its disks here, as the cluster has it labelled now.
+    pub(super) fn stands_still(&self, id: &MachineId) -> Option<String> {
+        if let Some(why) = self.over_for_good(id) {
+            return Some(format!(
+                "{why}. It is not started again by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
+            ));
+        }
+        let ended = lock(&self.ended).get(id).cloned()?;
+        (ended.strict || self.parts.cluster.kept_strictly(id)).then(|| {
+            format!(
+                "{}. It has the label recovery=strict, so it is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks",
+                ended.why
+            )
+        })
+    }
+
+    /// Has `id` stand still until a person stops it, whatever becomes of its
+    /// vmm and of this worker, and answers what it is told.
+    pub(super) fn stands_for_good(&self, id: &MachineId, why: String) -> String {
+        if self.raised.is_some() {
+            lock(&self.over).insert(id.clone(), why.clone());
+        }
+        self.stands_still(id).unwrap_or(why)
+    }
+
+    /// Why `id` is over for good, if it is.
+    pub(super) fn over_for_good(&self, id: &MachineId) -> Option<String> {
+        let over = lock(&self.over).get(id).cloned();
+        over.or_else(|| {
+            let ended = lock(&self.ended).get(id).cloned()?;
+            ended.for_good.then_some(ended.why)
+        })
+    }
+
+    /// Why the worker after the end of this host's Linux would not know that
+    /// `id` had memory here, as this worker's files are now. It is what keeps
+    /// that worker from starting the machine from its disks.
+    pub(super) fn would_not_be_known(&self, id: &MachineId) -> Option<String> {
+        let records = self.raised.as_ref()?;
+        let held = &self.parts.paths.held;
+        let past = path(held);
+        // A write that failed was logged only, and so was a sync.
+        let read = |file: &Path| -> std::io::Result<Vec<u8>> {
+            std::fs::File::open(file)?.sync_all()?;
+            std::fs::read(file)
+        };
+        let says = |file: &Path, says: &dyn Fn(&[u8]) -> bool| match read(file) {
+            Ok(bytes) if says(&bytes) => None,
+            Ok(_) => Some(format!("{} does not say it", file.display())),
+            Err(error) => Some(format!("{} does not read: {error}", file.display())),
+        };
+        let has_memory = |bytes: &[u8]| {
+            serde_json::from_slice::<Held>(bytes).is_ok_and(|held| {
+                let machine = held.0.get(id);
+                machine.is_some_and(|machine| !machine.regions.is_empty())
+            })
+        };
+        let is_of_this_boot = |bytes: &[u8]| {
+            serde_json::from_slice::<Past>(bytes).is_ok_and(|past| past.boot == records.boot())
+        };
+        says(held, &has_memory)
+            .or_else(|| says(&past, &is_of_this_boot))
+            .map(|why| {
+                format!("after the end of this server's Linux it would not be known that the machine ran here: {why}")
+            })
+    }
+
+    /// Waits until this worker's view of the cluster follows it, for a machine
+    /// that ended with a Linux before this one: as long as a storage server
+    /// that opens its disks would wait, and saying so.
+    pub(super) async fn view_follows(&self, id: &MachineId) -> anyhow::Result<()> {
+        let cluster = &self.parts.cluster;
+        if !lock(&self.ended).contains_key(id) || cluster.follows_now() {
+            return Ok(());
+        }
+        let what = "this worker's view of the cluster to catch up";
+        waiting::says(id, waiting::Source::View, format!("it waits for {what}"));
+        let followed = tokio::time::timeout(WARMING, cluster.follows()).await;
+        waiting::over(id, waiting::Source::View);
+        followed.map_err(|_| anyhow::anyhow!("waited {WARMING:?} for {what}"))
+    }
+}
+
+impl<C: Cluster, P: Processes> Worker<C, P> {
+    /// Reads, once, what this worker kept of the Linux it ran in last. When
+    /// that was another one, every machine it held then and that does not run
+    /// ended with it.
+    pub(super) fn look_back(&mut self, records: &Records) {
+        if self.before.past.is_none() {
+            let file = path(&self.shared.parts.paths.held);
+            let read = match std::fs::read(&file) {
+                Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string()),
+                // Without the file only a worker that held nothing is known to
+                // be the first one here.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    let boot = match self.raised.had_memory().is_empty() {
+                        true => records.boot().to_owned(),
+                        false => String::new(),
+                    };
+                    Ok(Past {
+                        boot,
+                        ..Past::default()
+                    })
+                }
+                Err(error) => Err(error.to_string()),
+            };
+            let mut past: Past = read.unwrap_or_else(|why| {
+                tracing::error!(file = %file.display(), "what this worker had in the Linux before does not read: a machine it held that does not run counts as ended with that one: {why}");
+                Past::default()
+            });
+            if past.boot != records.boot() {
+                let why = records.why_ended(&past.boot);
+                for id in self.raised.had_memory() {
+                    if !self.runs_still(&id) {
+                        let why = match past.unprotected.get(&id) {
+                            Some(unprotected) => format!("{why}; it was {unprotected}"),
+                            None => why.clone(),
+                        };
+                        past.ended.entry(id).or_insert_with(|| Ended {
+                            why,
+                            ..Ended::default()
+                        });
+                    }
+                }
+                records.boot().clone_into(&mut past.boot);
+            }
+            self.before.past = Some(past);
+            self.before.unwritten = true;
+        }
+        if self.before.unwritten
+            && let Err(why) = self.keep_past()
+        {
+            tracing::error!("{why}");
+        }
+    }
+
+    fn keep_past(&mut self) -> Result<(), String> {
+        let file = path(&self.shared.parts.paths.held);
+        self.before.unwritten = true;
+        if let Some(past) = &self.before.past {
+            lock(&self.shared.ended).clone_from(&past.ended);
+        }
+        serde_json::to_vec(&self.before.past)
+            .map_err(|error| error.to_string())
+            .and_then(|bytes| {
+                durable::replace(
+                    &*self.shared.steps,
+                    &file,
+                    &bytes,
+                    durable::Keeping::Synced,
+                )
+                .map_err(|error| error.to_string())
+            })
+            .map_err(|error| {
+                format!(
+                    "{}, which says what ended with the Linux before this one, is not kept: {error}",
+                    file.display()
+                )
+            })?;
+        self.before.unwritten = false;
+        Ok(())
+    }
+
+    /// Keeps what the machines that run unprotected show of it, for when this
+    /// host's Linux ends.
+    pub(super) fn keep_unprotected(&mut self, unprotected: BTreeMap<MachineId, String>) {
+        let Some(past) = &mut self.before.past else {
+            return;
+        };
+        if past.unprotected != unprotected {
+            past.unprotected = unprotected;
+            if let Err(why) = self.keep_past() {
+                tracing::error!("{why}");
+            }
+        }
+    }
+
+    /// `id` came back, or a person gave it up: it did not end with the Linux
+    /// before, whatever else becomes of it.
+    pub(super) fn not_ended(&mut self, id: &MachineId) -> Result<(), String> {
+        let past = self.before.past.as_mut();
+        match past.and_then(|past| past.ended.remove(id)) {
+            Some(_) => self.keep_past(),
+            None => Ok(()),
+        }
+    }
+
+    /// Looks at each machine that ended with a Linux before this one and has
+    /// no file, and at each that was started again since. Answers those that
+    /// stand still, each with what it is told. The ones with a file, and those
+    /// in `alone`, are spoken for already. That a machine runs here this
+    /// worker knows by itself; where it is, how it is labelled and whether a
+    /// person stopped it are judged only when `state` is from a view that
+    /// `follows` the cluster.
+    ///
+    /// One that is over for good and runs all the same is one that the worker
+    /// before did not come to end: it is not forgotten for that, and is ended
+    /// by its next work here, or as one of `elsewhere`.
+    pub(super) fn ended_before(
+        &mut self,
+        state: &State,
+        follows: bool,
+        files: &BTreeMap<MachineId, Entry>,
+        alone: &BTreeMap<MachineId, String>,
+        elsewhere: &mut BTreeMap<MachineId, NodeName>,
+    ) -> BTreeMap<MachineId, String> {
+        let node = self.shared.node();
+        let Some(mut past) = self.before.past.take() else {
+            return BTreeMap::new();
+        };
+        let (mut stand, mut standing, mut changed) = (BTreeMap::new(), Vec::new(), false);
+        let arrives = |machine: &Machine| machine.arriving.is_some();
+        {
+            let mut over = lock(&self.shared.over);
+            let mut shared = lock(&self.shared.ended);
+            for (id, why) in std::mem::take(&mut *over) {
+                let ended = past.ended.entry(id.clone()).or_default();
+                (ended.why, ended.for_good, ended.stopped) = (why, true, false);
+                ended.arriving = state.machines.get(&id).is_some_and(arrives);
+                shared.insert(id, ended.clone());
+                changed = true;
+            }
+        }
+        for (id, mut ended) in std::mem::take(&mut past.ended) {
+            let machine = state.machines.get(&id);
+            let busy = self.slots.get(&id).is_some_and(|slot| slot.busy.is_some());
+            let file = files.get(&id);
+            let why = file
+                .filter(|_| !ended.for_good)
+                .map(|entry| format!("{NOT_BACK}: {}", entry.why()));
+            if let Some(why) = why.filter(|why| *why != ended.why) {
+                ended.why = why;
+                changed = true;
+            }
+            if file.is_some() || alone.contains_key(&id) || busy {
+                past.ended.insert(id, ended);
+                continue;
+            }
+            let there = self.runs_still(&id);
+            let runs = there && self.phase_of(&id) != Some(Phase::Stopped);
+            if there && !ended.for_good {
+                // A strict one is never started from its disks: it came here
+                // with its memory.
+                if !ended.strict
+                    && let Some(socket) = self.socket_of(&id)
+                {
+                    let says = format!("started again from its disks: {}, {}", ended.why, now());
+                    tracing::warn!(%id, "{says}");
+                    past.again.insert(id, Again { says, socket });
+                }
+                changed = true;
+                continue;
+            }
+            let here = machine.filter(|machine| machine.on.as_ref() == Some(&node));
+            if !follows {
+                // An ordinary one goes on to its start as ever, which waits
+                // for the storage server to open its disks.
+                let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
+                if here.is_some() && (strict || ended.for_good) {
+                    let why = match (ended.for_good, runs) {
+                        (true, true) => format!(
+                            "{}. It is still there and is to be ended: {WAITS_FOR_VIEW}",
+                            ended.why
+                        ),
+                        (true, false) => {
+                            format!("{}. It stands still, and {WAITS_FOR_VIEW}", ended.why)
+                        }
+                        (false, _) => format!(
+                            "{}. It has the label recovery=strict, and {WAITS_FOR_VIEW}",
+                            ended.why
+                        ),
+                    };
+                    stand.insert(id.clone(), why);
+                }
+                past.ended.insert(id, ended);
+                continue;
+            }
+            let Some(here) = here else {
+                match machine.and_then(|machine| machine.on.clone()) {
+                    Some(on) if runs => {
+                        elsewhere.insert(id.clone(), on);
+                        past.ended.insert(id, ended);
+                    }
+                    _ => changed = true,
+                }
+                continue;
+            };
+            let strict = ended.strict || self.shared.parts.cluster.kept_strictly(&id);
+            let arriving = ended.arriving && arrives(here);
+            changed |= arriving != ended.arriving;
+            ended.arriving = arriving;
+            if arrives(here) && !arriving {
+                // It comes here with its memory. The last step of its start
+                // refuses a strict one that comes without.
+                changed |= !strict || !ended.strict || ended.for_good;
+                if strict {
+                    (ended.strict, ended.for_good) = (true, false);
+                    past.ended.insert(id, ended);
+                }
+                continue;
+            }
+            let stopped = ended.stopped || here.wanted == Phase::Stopped;
+            changed |= (strict, stopped) != (ended.strict, ended.stopped);
+            (ended.strict, ended.stopped) = (strict, stopped);
+            if stopped && here.phase == Phase::Stopped {
+                changed = true;
+                continue;
+            }
+            let stands = (strict || ended.for_good) && here.wanted != Phase::Stopped && !runs;
+            past.ended.insert(id.clone(), ended);
+            if stands {
+                standing.push(id);
+            }
+        }
+        lock(&self.shared.ended).clone_from(&past.ended);
+        for id in standing {
+            if let Some(why) = self.shared.stands_still(&id) {
+                stand.insert(id, why);
+            }
+        }
+        for (id, again) in std::mem::take(&mut past.again) {
+            let slot = self.slots.get(&id);
+            let running = slot.and_then(|slot| slot.running.as_ref());
+            let same = running.map(|running| running.socket == again.socket);
+            let looking = slot.is_some_and(|slot| slot.busy.is_some())
+                || !self.unanswered.is_empty()
+                || (!state.machines.contains_key(&id) && !follows);
+            if same == Some(false) || (same.is_none() && !looking) {
+                waiting::over(&id, waiting::Source::Again);
+                changed = true;
+                continue;
+            }
+            if same == Some(true) {
+                waiting::says(&id, waiting::Source::Again, again.says.clone());
+            }
+            past.again.insert(id, again);
+        }
+        self.before.past = Some(past);
+        if changed && let Err(why) = self.keep_past() {
+            tracing::error!("{why}");
+        }
+        stand
+    }
+
+    pub(super) fn phase_of(&self, id: &MachineId) -> Option<Phase> {
+        Some(self.slots.get(id)?.running.as_ref()?.phase)
+    }
+
+    pub(super) fn socket_of(&self, id: &MachineId) -> Option<PathBuf> {
+        let running = self.slots.get(id)?.running.as_ref()?;
+        Some(running.socket.clone())
+    }
+}

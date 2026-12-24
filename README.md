@@ -1,26 +1,31 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
+When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026.** What runs so far is the other half of the proof: a real virtax server that crashes for real, and a caller outside who sees what is lost today. That a machine goes on after the crash does not run yet. Results appear on this page only when a file in `results/` shows them.
+**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whether a whole machine goes on after a crash of its server is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+
+Not shown yet: a machine of virtax that goes on after a crash of its server, a virtual or a real one. `./try` shows only what is lost today, so the right column below is still empty. Results appear on this page only when a file in `results/` shows them.
 
 ## What a crash does
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes           | with virtax alone | with As You Were        |
-|-------------------------------------------|-------------------|-------------------------|
-| The open connection is                    | reset, silent     | not in this release yet |
-| The machine                               | starts anew       | not in this release yet |
-| A value that was only in its memory is    | gone              | not in this release yet |
-| Seconds until it answers a new connection | 19.6 to 185.3     | not in this release yet |
-| Rounds counted                            | 16                | not in this release yet |
+| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were        |
+|----------------------------------------------------|---------------------------|-------------------------|
+| The open connection is                             | reset                     | not in this release yet |
+| The machine                                        | starts anew               | not in this release yet |
+| A value that was only in its memory is             | gone                      | not in this release yet |
+| Longest silence on the open connection, in seconds | for good                  | not in this release yet |
+| Seconds until it answers a new connection          | 12.7 to 13.5              | not in this release yet |
+| Rounds counted                                     | 3                         | not in this release yet |
+
+With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
 
 <!-- end of what arms.py made -->
 
 Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
 
-Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept all three: so it is the crash that takes them.
+Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
 
 ## Try it
 
@@ -31,7 +36,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 ```
 
 1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.18, exactly as its makers publish it.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it.
 3. It starts a machine there, and a caller outside talks to it over one connection.
 4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 
@@ -52,8 +57,8 @@ All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in 
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.

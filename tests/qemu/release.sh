@@ -6,6 +6,8 @@
 #     as-you-were-<id>-source.tar.gz     all source of that commit, with the licences
 #     release.txt                        both, with length and hash. As tests/qemu/release.txt it says what `image.sh virtax ours` loads
 #
+# package.sh installs from such a folder on a test server that has nothing else of ours: whether something is missing in it.
+#
 # Only what we build is in it. The guest's Linux and files stay the makers' and come from them, Ubuntu's packages come
 # from Ubuntu. virtax's own release/build makes all of virtax, needs a guest kernel and the SDKs for that, and refuses a
 # module that has no pass of its gate. So its steps for the parts that are ours are taken here one by one, with its scripts.
@@ -50,6 +52,8 @@ git -C "$repo" archive "$commit" | tar -xm -C "$tree"
 import=$(sed -n 's/^Import commit: `\([0-9a-f]\{40\}\)`$/\1/p' "$tree/docs/VIRTAX-IMPORT.md")
 changed=$(git -C "$repo" diff --name-only --no-renames "$import" "$commit" -- virtax)
 
+virtax=$(here=$tree/tests/qemu && of_virtax version)
+
 parts=$work/parts
 mkdir "$parts"
 say 'packing the source of the memory module' # before the next step: it does the same for itself
@@ -80,7 +84,7 @@ export CARGO_TARGET_DIR=$work/target CARGO_INCREMENTAL=0
 programs=(virtax-control virtax-worker virtax-vmm virtax-ingress virtax-install vx)
 packages=()
 for program in "${programs[@]}"; do packages+=(--package "${program/#vx/virtax-cli}"); done
-VIRTAX_RELEASE=0.1.18+ayw.$id VIRTAX_COMMIT=$commit cargo build --release --locked "${packages[@]}" >&2
+VIRTAX_RELEASE=$virtax+ayw.$id VIRTAX_COMMIT=$commit cargo build --release --locked "${packages[@]}" >&2
 built=$CARGO_TARGET_DIR/release
 release/takes-no-development-license "${programs[@]/#/$built/}" >&2
 
@@ -93,7 +97,7 @@ cp "$tree/LICENSE" "$tree/NOTICE" "$parts/"
 cp -R "$tree/LICENSES" "$parts/"
 
 # What a node says of itself has to fit what the makers' manifest says of it, which stays as it is.
-theirs=$(bash "$tree/tests/qemu/image.sh" virtax release)/releases/0.1.18/manifest.json
+theirs=$(bash "$tree/tests/qemu/image.sh" virtax release)/releases/$virtax/manifest.json
 cluster=$(cargo build --release --locked --package virtax-cluster --message-format=json 2> /dev/null | python3 -I -c '
 import json, sys
 for line in sys.stdin:
@@ -116,19 +120,19 @@ for at in raise raise/net raise/next; do
   done < "$work/made.txt"
 done
 if [ -d "$parts/raise" ]; then
-  for path in raise/image raise/install raise/net/image.sh; do
-    [ ! -e "$tree/$path" ] || (cd "$tree" && cp -R --parents "$path" "$parts/")
-  done
-  path=$tree/virtax/worker/storage/systemd/keep.conf # goes beside the service of virtax's storage
-  [ ! -e "$path" ] || install -D -m 644 "$path" "$parts/raise/storage/keep.conf"
+  # Where they are in the repository: the scripts look for each other from their own place.
+  (cd "$tree" && cp -R --parents raise/image raise/install raise/net/image.sh raise/net/raise-net.service "$parts/")
+  install -D -m 644 "$tree/virtax/worker/storage/systemd/keep.conf" "$parts/raise/storage/keep.conf"
+  # What runs on a server is held against this list.
+  bash "$tree/raise/install/list.sh" "$parts/raise/bin" "$parts" >&2
 fi
 
 glibc=$(release/glibc-needed "${programs[@]/#/$parts/}")
 kernel=$(sed -n 's/^kernel=//p' "$tree/tests/qemu/image.sh")
 python3 -I - "$parts" "$theirs" "$cluster" "$rules" "$commit" "$(git -C "$repo" rev-parse "$commit:virtax")" \
-  "$glibc" "$kernel" "$(rustc --version)" "$(zig version)" << 'PY'
+  "$glibc" "$kernel" "$(rustc --version)" "$(zig version)" "$virtax" << 'PY'
 import hashlib, json, pathlib, sys
-parts, theirs, cluster, rules, commit, tree, glibc, kernel, rust, zig = sys.argv[1:]
+parts, theirs, cluster, rules, commit, tree, glibc, kernel, rust, zig, release = sys.argv[1:]
 parts, theirs = pathlib.Path(parts), json.load(open(theirs))
 if (cluster, json.loads(rules)) != (theirs["cluster"], theirs["applies"]):
     sys.exit(f"release: the cluster part says {cluster} and {rules}, virtax's own manifest {theirs['cluster']} and {theirs['applies']}")
@@ -148,7 +152,7 @@ for path in sorted(p for p in parts.rglob("*") if p.is_file()):
         continue
     files[name] = {"length": len(data), "sha256": hashlib.sha256(data).hexdigest(), "licence": licence(name)}
 json.dump({
-    "what": "virtax v0.1.18 with the changes of As You Were. Not a release of virtax's makers.",
+    "what": f"virtax v{release} with the changes of As You Were. Not a release of virtax's makers.",
     "commit": commit, "virtax_tree": tree, "cluster": cluster, "applies": json.loads(rules), "glibc": glibc,
     "module": f"source; each server builds it for its own Linux, here {kernel}", "made_with": [rust, "zig " + zig],
     "files": files,
@@ -170,3 +174,4 @@ git -C "$repo" archive --format=tar --prefix="$name/" "$commit" | gzip -n -9 > "
   done
 } > "$out/release.txt"
 cat "$out/release.txt"
+say "not tried yet: tests/qemu/package.sh <n> $out"

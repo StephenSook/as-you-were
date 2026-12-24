@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# The main control: a machine on unchanged virtax v0.1.18, its server panics for real and starts again in the normal way.
+# The main control: a machine on unchanged virtax, its server panics for real and starts again in the normal way. Which
+# release of virtax: tests/qemu/virtax.txt.
 # What has to come out: the caller's connection is reset or stays silent, the machine started from zero, the value in its memory is lost.
+# And the same round with our build: the same machine, the same caller and the same crash. There all three have to be kept.
 #
 #   plain.sh run <n> <folder> [--no-crash]   one round on server n of tests/qemu/server.sh, raw output into the new folder.
 #                                            The server's disk is thrown away and starts from the installed state.
 #                                            With --no-crash nothing is planted: then the check has to say "kept".
 #                                            Until it ends nobody else can touch this server.
+#   plain.sh run <n> <folder> --ours <build>   with our build of virtax: "release" for the one that release.txt in
+#                                            tests/qemu names, or a folder with what release.sh packs, unpacked
 #   plain.sh check <folder>...               what the raw output of these rounds shows, counted again from the files
 #
-# Exit code: 0 as it has to be (after a crash everything was lost, without one nothing was), 1 not, 2 a round is not
-# complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing about
-# virtax. The highest one of all rounds is given, and the last line counts them all.
+# Exit code: 0 as it has to be (after a crash everything was lost, with our build or without a crash nothing was), 1 not, 2 a
+# round is not complete, 3 a round is invalid: the server died of the computer under it (server.sh faults), which says nothing
+# about virtax. The highest one of all rounds is given. The last lines count them, those with each release of virtax by themselves.
 set -euo pipefail
 
 # How long a machine may take until it runs, and its program until it answers. Usually both are there after 10 seconds. On
 # a computer that is a virtual one itself each can take a minute, with a server in it and a machine in that.
 up=${AYW_UP_SECONDS:-300}
 why=                      # why a round broke off, where that is known
+ours=null                 # what our build was made from, in a round with it
+unanswered={}             # what is known of a crash of it after which no new connection was answered
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=/dev/null
 . "$here/../qemu/common.sh"
@@ -50,18 +56,29 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
     : > "$2/console-1.txt"
     : > "$2/faults.txt"
   fi
-  jq -n -c --arg why "$why" '{broke_off: (if $why == "" then true else $why end)}' > "$2/meta.json"
-  (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
+  jq -n -c --arg why "$why" --argjson ours "$ours" --argjson unanswered "$unanswered" \
+    '{broke_off: (if $why == "" then true else $why end)} + $unanswered + if $ours == null then {} else {ours: $ours} end' > "$2/meta.json"
+  (cd "$2" && shopt -s nullglob && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
   check "$2" || code=$?
   exit "$code"
 }
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree
+  local n=$1 out=$2 calm='' build='' address machine at port value before after asked from start planted said made seconds=$((3 * up + 200)) tree
+  local limit=$((2 * up)) seen=0 second=''
   # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
-  case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
+  case ${3:-}:$# in
+    :2) ;;
+    --no-crash:3) calm=yes seconds=15 ;;
+    --ours:4)
+      build=$4
+      [ "$build" = release ] || [ -f "$build/manifest.json" ] || { echo "$build has no manifest.json, so it is no build of release.sh" >&2; exit 2; }
+      [ "$build" = release ] || build=$(cd "$build" && pwd)
+      ;;
+    *) usage ;;
+  esac
   # What ends from here to the next trap is no round, and 1 would say that one was whole.
   trap '[ $? = 0 ] || exit 2' EXIT
   tree=$(bash "$here/which-tree.sh")
@@ -70,9 +87,17 @@ run() {
   start=$(server console "$n" --size 2> /dev/null || echo 0)
   # shellcheck disable=SC2064 # these very values
   trap "early $n '$out' $start" EXIT
-  next 'A server starts, a virtual computer with Linux 7.0 and with virtax as its makers publish it'
   why='the server was not made, or virtax did not start on it'
-  server up "$n" --fresh --virtax release
+  if [ -n "$build" ]; then
+    next 'A server starts, a virtual computer with Linux 7.0 and with our build of virtax. It sets memory aside, and has a second Linux ready in it'
+    [ "$build" != release ] || build=$(bash "$here/../qemu/image.sh" ours)
+    ours=$(jq -c --arg sum "$(sha256sum < "$build/manifest.json" | cut -d' ' -f1)" '{commit, manifest_sha256: $sum}' "$build/manifest.json")
+    bash "$here/next.sh" ready "$n" "$build"
+    limit=300
+  else
+    next 'A server starts, a virtual computer with Linux 7.0 and with virtax as its makers publish it'
+    server up "$n" --fresh --virtax release
+  fi
   why=
   address=$(server show "$n" | sed -n 's/^address=//p')
 
@@ -115,16 +140,38 @@ run() {
     planted=0 asked=$(nanoseconds) from=$(server console "$n" --size)
     sleep 5
   else
-    next "The server's Linux panics, for real. Nothing helps it up but its own restart"
-    planted=1 said=$(server crash "$n" --restart 2)
+    if [ -n "$build" ]; then
+      next "The server's Linux panics, for real. The second Linux in its memory has to take over"
+      said=$(server crash "$n")
+    else
+      next "The server's Linux panics, for real. Nothing helps it up but its own restart"
+      said=$(server crash "$n" --restart 2)
+    fi
+    planted=1
     asked=$(sed -n 's/^asked_ns=//p' <<< "$said") from=$(sed -n 's/^console_from=//p' <<< "$said")
     say "planted crash: $(server console "$n" --from "$from" | tr -d '\r' | sed -n 's/.*\(Kernel panic.*\)/\1/p' | sed -n 1p)"
     sleep 2 # for a moment it still answers, see plain.py
   fi
-  why="no new connection was answered within $((2 * up)) seconds after the crash"
-  python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
+  why="no new connection was answered within $limit seconds after the crash"
+  python3 -I "$here/plain.py" ask "$address" "$port" "$limit" "$out/after.jsonl" "$value" --again || {
+    # With virtax alone this says nothing: its server may be slow to start. With our build it is what must not happen, and it
+    # counts. Not when somebody stopped the caller before its time.
+    [ -z "$build" ] || [ $((($(nanoseconds) - asked) / 1000000000)) -lt "$limit" ] ||
+      unanswered=$(jq -n -c --arg value "$value" --argjson crash "$asked" --argjson seconds "$limit" '{unanswered: $seconds, crash_ns: $crash, value: $value}')
+    exit 2
+  }
   why=
   say 'a new connection is answered'
+  if [ -n "$build" ]; then
+    # Which Linux it is now, and then the old caller goes on for a while. So what it hears from here on comes through this one.
+    why='the machine answers after the crash, but nothing can log in to the server'
+    server wait "$n"
+    second=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
+    seen=$(nanoseconds)
+    why=
+    # When it hears nothing, it is treated as the one of the control: see below.
+    if python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 30 40 "$seen"; then kill "$caller"; fi
+  fi
   # Mostly the old one is reset by now. Where it is not, this waits for as long as its silence has to be (plain.py, SILENCE).
   for _ in $(seq 125); do
     kill -0 "$caller" 2> /dev/null || break
@@ -143,13 +190,15 @@ run() {
     --arg processor \"\$(lscpu | sed -n 's/^Model name: *//p')\" --argjson machine \"\$(vx machine get $machine --json)\" \
     '{kernel: \$kernel, virtax: \$virtax, processor: \$processor, phase_after: \$machine.phase}'" |
     jq --arg value "$value" --argjson crash "$asked" --argjson planted "$planted" --arg before "$before" --arg after "$after" \
-      --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value,
-      server_boot_before: $before, server_boot_after: $after}' > "$out/meta.json"
+      --argjson ours "$ours" --argjson seen "$seen" --arg second "$second" --arg utc "$(date -u +%FT%TZ)" --arg tree "$tree" \
+      '. + {utc: $utc, tree: $tree, planted: $planted, crash_ns: $crash, value: $value, server_boot_before: $before, server_boot_after: $after}
+      + if $ours == null then {} else {ours: $ours, second_boot: $second, second_boot_seen_ns: $seen} end' > "$out/meta.json"
   (cd "$out" && sha256sum -- *.jsonl *.txt meta.json > SHA256SUMS)
   # The round is complete. What is left to do is only the server, also when this is stopped while it goes down.
   # shellcheck disable=SC2064
   trap "server down $n --hard" EXIT
-  server down "$n"
+  # shellcheck disable=SC2086 # nothing, or one word: after a take-over its disk is thrown away anyhow
+  server down "$n" ${build:+--hard}
   trap - EXIT
   next 'What became of the connection, of the machine and of the value'
   check "$out" || exit
@@ -160,7 +209,7 @@ check() { # its code is what came out, and no failure of this script
 }
 
 case ${1:-}:$# in
-  run:3 | run:4) shift; run "$@" ;;
+  run:3 | run:4 | run:5) shift; run "$@" ;;
   check:1) usage ;;
   check:*) shift; check "$@" || exit ;;
   *) usage ;;

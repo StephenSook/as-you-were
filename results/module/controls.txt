@@ -1,0 +1,215 @@
+Modules with a fault planted, or the version before, which the tests must refuse. None of these is in the repository.
+
+A region with a piece of the firmware in it, on the module of 2fd6f7e, which must refuse it and does not:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 480113c3b60cdd0fe2cc97ad04ea5f5cac770346d81e5e7aacee17acd76c84a3
+virtax-try: the module's source is sha256 5db5d86ceaecbdb2c48fb5857c0298b7f0a45f38cd59b62f756f9b362b19430e
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: a region that is not all memory is not refused: 2147483648 bytes at 0x100000000 are not used: something else has it
+virtax-try: a region that is not all memory is not refused: armed
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 1024 MiB: of 249856 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s
+virtax-try: round 1 of 1 passed in 1 s
+virtax-try: the test passed
+virtax-try: unloaded
+
+A module whose notes have half the room they need, region of 1 GiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 25b1384540196f575297ec549772163161fe6c39f5286d3ab16e65551f35080e
+virtax-try: the module's source is sha256 82385c33f1f1ea063ef63b646d00854f152c491ec2e295f45a5988ba4231224c
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: refused: 2147483648 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 1024 MiB: of 254464 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+thread 'kept::every_struct_page_of_the_region_is_as_the_kernel_made_it' (147) panicked at worker/kernel/tests/memory/kept.rs:273:5:
+assertion `left == right` failed: tables, notes and room were each written full, and no part reaches into another
+  left: 1
+ right: 0
+virtax-try: the test failed: of what it made, 0 of 0 regions removed and 0 layers forgotten, the put-away off
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s
+virtax-try: round 1 of 1 failed after 1 s
+virtax-try: unloaded
+
+The same, region of 8 GiB:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 0 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 25b1384540196f575297ec549772163161fe6c39f5286d3ab16e65551f35080e
+virtax-try: the module's source is sha256 82385c33f1f1ea063ef63b646d00854f152c491ec2e295f45a5988ba4231224c
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: refused: 9663676416 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: armed
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 8192 MiB: of 2087424 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+thread 'kept::every_struct_page_of_the_region_is_as_the_kernel_made_it' (147) panicked at worker/kernel/tests/memory/kept.rs:273:5:
+assertion `left == right` failed: tables, notes and room were each written full, and no part reaches into another
+  left: 1
+ right: 0
+virtax-try: the test failed: of what it made, 0 of 0 regions removed and 0 layers forgotten, the put-away off
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.02s
+virtax-try: round 1 of 1 failed after 1 s
+virtax-try: unloaded
+
+A module that refuses no machine for its size:
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with a kept region, 1 tests are skipped (unkept)
+virtax-try: the module, built with its test hooks, is sha256 6de722770774668f2ebbae60e22c814c9811718aef204848e2278c2bd26ab8fa
+virtax-try: the module's source is sha256 0275ef8cf63fbcea600773e6129afa58684ef46d5829ef5b9755da6bd802123d
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: region refused: 134217728 bytes at 0x100100000 are not used: it does not start and end on borders of 128 MiB
+virtax-try: region refused: 17592320262144 bytes at 0x100000000 are not used: it is too large
+virtax-try: region refused: 134217728 bytes at 0x100000000 are not used: it has no room for pages beside what tells them apart
+virtax-try: region refused: 134217728 bytes at 0x40000000 are not used: the kernel uses it: its command line does not leave it alone
+virtax-try: region refused: 2147483648 bytes at 0x100000000 are not used: it is not all memory
+virtax-try: region refused: 134217728 bytes at 0xb8000000 are not used: it is not all memory
+virtax-try: loaded: virtax_host 274432 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: armed
+test kept::a_fault_on_a_full_region_fails_and_harms_no_other ... virtax-try: with 249855 pages taken and none left, a fault ended its process within 6.65198ms
+ok
+test kept::a_layers_pages_come_from_the_kept_region_and_go_back_to_it ... virtax-try: the kept region has 1024 MiB, 976 MiB of them free: 64 pages taken, one copied up, all given back
+ok
+test kept::a_machine_larger_than_the_free_region_is_refused_with_both_numbers_and_leaves_nothing ... 
+thread 'kept::a_machine_larger_than_the_free_region_is_refused_with_both_numbers_and_leaves_nothing' (151) panicked at worker/kernel/tests/memory/kept.rs:124:10:
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+test kept::a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe ... virtax-try: this test needs the module's test hooks: kept::a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe
+virtax-try: planted: with held pages given out, 64 of the pipe's 64 pages changed
+ok
+test kept::a_page_that_a_pipe_still_holds_is_given_out_only_once_the_pipe_lets_go ... virtax-try: with 64 pages in a pipe, 249792 of 249856 pages were given out and none of the 64 changed; the pipe read, all 249856 were
+ok
+test kept::every_struct_page_of_the_region_is_as_the_kernel_made_it ... virtax-try: this test needs the module's test hooks: kept::every_struct_page_of_the_region_is_as_the_kernel_made_it
+virtax-try: a kept region of 1024 MiB: of 253952 struct pages 0 were wrong once it was made and 0 are now; notes with no layer: 0 and 0
+ok
+test kept::putting_pages_away_is_refused_while_they_are_kept ... virtax-try: putting pages away is not permitted while they are kept
+ok
+test kept::what_is_held_is_told_in_the_same_five_numbers ... virtax-try: held says [262144, 0, 0, 1, 1] with one machine of 64 pages
+ok
+test kept::zeros_take_a_page_only_where_a_layer_below_has_one ... virtax-try: zeros over 32 pages of a file are pages, over nothing nothing
+ok
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.52s
+virtax-try: round 1 of 1 failed after 1 s
+virtax-try: unloaded
+
+The tests of what an asking for written pages protects, on the module before 74c6f80, which protects the pages between them too:
+tree d48c46cb32cd4c1dd398ac51fc0aaee13d33a7af
+command: VIRTAX_TRY_FILTER=dirty:: VIRTAX_MODULE_TEST_HOOKS=1 worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 b8c0b920d011049d3b8f3eeffaef07d00859487e104dcb4d0b5d53af659306fc
+virtax-try: the module's source is sha256 b57f9178d7e88b798afdea801c779217ec7d7b2102757e0ed70b32fb3c38fde1
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0400000 (OE)
+virtax-try: the kept region: off
+test dirty::a_frozen_layer_keeps_its_bytes_when_a_pte_written_told_is_made_writable_again_by_mprotect ... virtax-try: a frozen layer keeps its bytes when a PTE written told is made writable again by mprotect
+ok
+test dirty::a_frozen_layer_takes_no_write_begun_after_its_freeze_while_written_is_asked_beside ... virtax-try: 40 freezes beside written asked again and again while 2 threads wrote: no frozen layer took a write begun aft ...
+ok
+test dirty::a_page_written_after_written_told_it_is_told_again_even_when_mprotect_makes_it_writable ... virtax-try: a page written after written told it is told again, through an mprotect to read only and back
+ok
+test dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them ... virtax-try: this test needs the module's test hooks: dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_the ...
+thread 'dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them' (134) panicked at worker/kernel/tests/memory/dirty.rs:228:9:
+assertion `left == right` failed: only the pages told are protected, each run by itself
+  left: (4048, 2)
+ right: (92, 88)
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test dirty::asking_for_many_written_pages_protects_them_in_few_calls ... virtax-try: this test needs the module's test hooks: dirty::asking_for_many_written_pages_protects_them_in_few_calls
+virtax-try: 16384 runs told, protected in 171 calls
+ok
+test dirty::every_asking_tells_exactly_the_pages_written_since_the_one_before ... virtax-try: 200 askings told exactly the 1121508 pages written before them
+ok
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 103 filtered out; finished in 4.07s
+virtax-try: round 1 of 1 failed after 5 s
+virtax-try: unloaded
+exit 1
+
+The same tests on a module that leaves the last run of each stretch unprotected:
+--- a/zig/written.zig
++++ b/zig/written.zig
+@@ -138,7 +138,6 @@
+                 left &= ~run.bits;
+             }
+         }
+-        if (end != start) region.protect(start, end - start);
+     }
+ 
+     /// Write-protects and cleans the streak's pages, then, under each word's
+tree 8ea90cc4f2fef65ea1b9b0873d567742a0577de5
+command: VIRTAX_TRY_FILTER=dirty:: VIRTAX_MODULE_TEST_HOOKS=1 worker/kernel/try/stock 7.0.0-56-generic
+virtax-try: the module's memory suite on stock 7.0.0-56-generic
+virtax-try: with no kept region, 0 tests are skipped (keeps)
+virtax-try: the module, built with its test hooks, is sha256 9a89e7364f32d1d1431a10d7056c62674f13b0fe91abeedd213094b946d935ca
+virtax-try: the module's source is sha256 c35e02a0955db3c1f0ab1f07f1ed92098bfc20193493da98b7131ced8801f33f
+virtax-try: a disk for put-away files at /disk
+virtax-try: running 7.0.0-56-generic
+virtax-try: loaded: virtax_host 344064 0 - Live 0xffffffffc0600000 (OE)
+virtax-try: the kept region: off
+test dirty::a_frozen_layer_keeps_its_bytes_when_a_pte_written_told_is_made_writable_again_by_mprotect ... 
+thread 'dirty::a_frozen_layer_keeps_its_bytes_when_a_pte_written_told_is_made_writable_again_by_mprotect' (126) panicked at worker/kernel/tests/memory/dirty.rs:71:5:
+assertion `left == right` failed: the frozen layer keeps the byte it had at the freeze
+  left: 153
+ right: 17
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 1 layers forgotten, the put-away off
+FAILED
+test dirty::a_frozen_layer_takes_no_write_begun_after_its_freeze_while_written_is_asked_beside ... 
+thread 'dirty::a_frozen_layer_takes_no_write_begun_after_its_freeze_while_written_is_asked_beside' (127) panicked at worker/kernel/tests/memory/dirty.rs:161:5:
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 40 layers forgotten, the put-away off
+FAILED
+test dirty::a_page_written_after_written_told_it_is_told_again_even_when_mprotect_makes_it_writable ... 
+thread 'dirty::a_page_written_after_written_told_it_is_told_again_even_when_mprotect_makes_it_writable' (133) panicked at worker/kernel/tests/memory/dirty.rs:36:5:
+assertion `left == right` failed: the page written after the mprotect is told
+  left: []
+ right: [(3, 1)]
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them ... virtax-try: this test needs the module's test hooks: dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_the ...
+thread 'dirty::asking_for_a_few_written_pages_leaves_the_mappings_of_those_between_them' (134) panicked at worker/kernel/tests/memory/dirty.rs:226:9:
+assertion `left == right` failed
+  left: []
+ right: [(62, 5), (200, 1), (247, 1), (294, 1), (341, 1), (388, 1), (435, 1), (482, 1), (529, 1), (576, 1), (623, 1), (670, 1), (717, 1), (764, 1), (811, 1), (858, 1), (905, 1), (952, 1), (999, 1), (1046, 1), (1093, 1),  ...
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test dirty::asking_for_many_written_pages_protects_them_in_few_calls ... virtax-try: this test needs the module's test hooks: dirty::asking_for_many_written_pages_protects_them_in_few_calls
+thread 'dirty::asking_for_many_written_pages_protects_them_in_few_calls' (135) panicked at worker/kernel/tests/memory/dirty.rs:253:5:
+assertion `left == right` failed
+  left: []
+ right: [(0, 1), (2, 1), (4, 1), (6, 1), (8, 1), (10, 1), (12, 1), (14, 1), (16, 1), (18, 1), (20, 1), (22, 1), (24, 1), (26, 1), (28, 1), (30, 1), (32, 1), (34, 1), (36, 1), (38, 1), (40, 1), (42, 1), (44, 1), (46, 1),  ...
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test dirty::every_asking_tells_exactly_the_pages_written_since_the_one_before ... 
+thread 'dirty::every_asking_tells_exactly_the_pages_written_since_the_one_before' (140) panicked at worker/kernel/tests/memory/dirty.rs:295:9:
+assertion `left == right` failed: 0
+  left: []
+ right: [(3501, 1)]
+virtax-try: the test failed: of what it made, 1 of 1 regions removed and 0 layers forgotten, the put-away off
+FAILED
+test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 103 filtered out; finished in 7.77s
+virtax-try: round 1 of 1 failed after 4 s
+virtax-try: unloaded
+exit 1

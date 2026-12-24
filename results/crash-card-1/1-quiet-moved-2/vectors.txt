@@ -1,0 +1,33 @@
+0.32 28 PCI-MSIX-0000:00:04.0 4-edge virtio2-req.3
+0.33 33 PCI-MSIX-0000:00:05.0 4-edge virtio3-req.3
+0.34 34 PCI-MSIX-0000:00:01.0 0-edge virtio0-config
+0.35 38 PCI-MSIX-0000:00:02.0 1-edge virtio1-input.0
+0.36 8 IO-APIC 8-edge rtc0
+0.37 45 PCI-MSIX-0000:00:03.0 4-edge nvme0q4
+0.38 16 IO-APIC 16-fasteoi i801_smbus
+0.48 0 IO-APIC 2-edge timer
+0.50 2 -
+1.32 9 IO-APIC 9-fasteoi acpi
+1.33 25 PCI-MSIX-0000:00:04.0 1-edge virtio2-req.0
+1.34 30 PCI-MSIX-0000:00:05.0 1-edge virtio3-req.0
+1.36 39 PCI-MSIX-0000:00:02.0 2-edge virtio1-output.0
+1.37 4 IO-APIC 4-edge ttyS0
+1.38 42 PCI-MSIX-0000:00:03.0 1-edge nvme0q1
+1.50 2 -
+2.32 27 PCI-MSIX-0000:00:04.0 3-edge virtio2-req.2
+2.33 24 PCI-MSIX-0000:00:04.0 0-edge virtio2-config
+2.34 32 PCI-MSIX-0000:00:05.0 3-edge virtio3-req.2
+2.36 12 IO-APIC 12-edge i8042
+2.37 40 PCI-MSI-0000:00:1f.2 0-edge ahci[0000:00:1f.2]
+2.38 44 PCI-MSIX-0000:00:03.0 3-edge nvme0q3
+2.50 2 -
+3.32 26 PCI-MSIX-0000:00:04.0 2-edge virtio2-req.1
+3.33 31 PCI-MSIX-0000:00:05.0 2-edge virtio3-req.1
+3.34 29 PCI-MSIX-0000:00:05.0 0-edge virtio3-config
+3.35 37 PCI-MSIX-0000:00:02.0 0-edge virtio1-config
+3.36 1 IO-APIC 1-edge i8042
+3.37 43 PCI-MSIX-0000:00:03.0 2-edge nvme0q2
+3.38 41 PCI-MSIX-0000:00:03.0 0-edge nvme0q0
+3.39 36 PCI-MSIX-0000:00:01.0 2-edge virtio0-output.0
+3.40 35 PCI-MSIX-0000:00:01.0 1-edge virtio0-input.0
+3.50 2 -
