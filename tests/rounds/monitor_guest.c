@@ -19,8 +19,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/io.h>
 #include <sys/mount.h>
 #include <sys/random.h>
+#include <sys/reboot.h>
 #include <sys/socket.h>
 #include <sys/sysinfo.h>
 #include <termios.h>
@@ -132,6 +134,27 @@ static void check_block(u64 *block, int thread, int slot, const char *when) {
   if (!wrong) return;
   bad_blocks++;
   SAY("DISK WRONG %s thread %d slot %d turn %llu: %u words", when, thread, slot, (unsigned long long)turn[thread][slot], wrong);
+}
+
+// A disk that the machine wrote to before it restarted itself: every slot is written anew, with turns it never had.
+static void take_over(void) {
+  u64 *block = aligned_alloc(PAGE, SLOT), used = 0, from = 0;
+  for (int at = 0; at < disks * SLOTS; at++, used |= *block)
+    if (pread(disk, block, PAGE, place(0, at)) != PAGE) {
+      disk_errors++;
+      SAY("DISK read of slot %d errno %d", at, errno);
+    }
+  if (used && getrandom(&from, 5, 0) != 5) SAY("NO RANDOM errno %d", errno);
+  for (int at = 0; used && at < disks * SLOTS; at++) {
+    int thread = at / SLOTS, slot = at % SLOTS;
+    turn[thread][slot] = from | 1ull << 40;
+    for (u32 i = 0; i < length(slot) / 8; i++) block[i] = word(thread, slot, turn[thread][slot], i);
+    if (pwrite(disk, block, length(slot), place(thread, slot)) != length(slot)) {
+      disk_errors++;
+      SAY("DISK write of slot %d errno %d", at, errno);
+    }
+  }
+  free(block);
 }
 
 static void *worker(void *number) {
@@ -295,8 +318,10 @@ static void *receiver(void *unused) {
   }
 }
 
-// The serial port: what is typed counts up, so a byte that is lost or comes twice shows.
+// The serial port: what is typed counts up, so a byte that is lost or comes twice shows. Two bytes are no part of that:
+// at one the machine restarts itself in order, at the other at once, as after a panic: no device is told.
 
+enum { BREAKS = 254, RESTARTS = 255, KEYBOARD = 0x64, RESET = 0xfe };
 static count typed, bad_typed;
 
 static void *typist(void *unused) {
@@ -304,6 +329,11 @@ static void *typist(void *unused) {
   for (;;) {
     ssize_t got = read(0, bytes, sizeof bytes);
     for (ssize_t i = 0; i < got; i++) {
+      if (bytes[i] == RESTARTS) reboot(RB_AUTOBOOT);
+      if (bytes[i] == BREAKS) {
+        if (ioperm(KEYBOARD, 1, 1)) SAY("RESET errno %d", errno);
+        else outb(RESET, KEYBOARD);
+      }
       if (bytes[i] != typed % TYPED) {
         bad_typed++;
         SAY("SERIAL byte %llu is %u", (unsigned long long)typed, bytes[i]);
@@ -419,6 +449,7 @@ int main(int count, char **given) {
   pause_us = atoi(given[4]);
   disk = open("/services/vda", O_RDWR | O_DIRECT);
   if (disk < 0) return SAY("DISK open errno %d", errno), 3;
+  take_over();
   struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = htons(atoi(given[2]))};
   inet_pton(AF_INET, given[1], &to.sin_addr);
   int tries = 100, at_once = 1;
