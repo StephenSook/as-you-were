@@ -124,8 +124,7 @@ case ${1:-} in
       elsewhere)
         program=(elsewhere.py run)
         if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
-          [ -s "$1/manifest.json" ] || usage
-          OURS=$(cd "$1" && pwd)
+          our_release "$1"
           set -- --from 61 --to 62 --either "${@:2}"
         else
           set -- --from 61 --to 62 --either --plain "$@"
