@@ -100,7 +100,7 @@ In all these runs the four machines on server 2 went on, and each question to th
 **Reset and power.** The server was switched on again after 45 seconds, and virtax calls one dead after 30. Its machines waited for it all the same. The word "dead" stands at the server alone (`fn health` in `virtax/cluster/src/apply.rs`, line 1301), and a new machine is not put there (`virtax/cluster/src/apply/place.rs`, line 262). Nothing takes away the machines that it has. <!-- not a result: settings of the test and of virtax, and lines of its source -->
 That is virtax's documented way and no fault. Its page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." It names one exception, a machine that was being moved at that moment.
 
-**The hang.** With our build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. With virtax alone the same alarm came only after 60.4 s in both runs. We do not know why, and nothing says that it cannot take as long with our build. <!-- fact: ways-to-die-ours-hang-alarm-s, ways-to-die-plain-hang-alarm-s -->
+**The hang.** With our build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. It looks only every so often, so a hang can also last somewhat longer than ours did. <!-- fact: ways-to-die-ours-hang-alarm-s -->
 With virtax alone Linux writes the hang into its log and stands still. Nothing starts that server again by itself. The test pressed reset after 121.7 s, as a person would do it at some time, and then its machines started again from their disks. How long that took is mostly our own hand, so it is not to be held against the time of our build. <!-- fact: ways-to-die-plain-hang-reset-by-hand-s -->
 
 The test switched that alarm on in both (`kernel.nmi_watchdog=1`), because Linux leaves it off in a virtual server. On the real server where we looked, with Ubuntu 24.04 and before our installer ran, it was on, and `kernel.hardlockup_panic` was 0. Such a server notices the hang, writes it down and stands still. Our installer sets the second one to 1. <!-- not a result: settings that were read, not measured -->
@@ -164,10 +164,10 @@ Nothing that a machine confirmed in that time was on its disk afterwards, in all
 
 ## Run it
 
-On Ubuntu with KVM that allows virtual servers inside virtual servers, as root. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
+On Ubuntu with KVM that allows virtual servers inside virtual servers, as root, in a `git clone` of this repository. An unpacked archive is refused, because the judges want to know which commit a round is from. The four servers take 14 GiB of memory, 24 with our release, and 8 processors. <!-- not a result: what tests/rounds/three.sh gives them -->
 
 ```bash
-apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
+apt-get update && apt-get install qemu-system-x86 qemu-utils jq curl xz-utils
 ```
 
 ```bash
@@ -176,7 +176,15 @@ tests/rounds/three.sh plain /tmp/three-1
 
 The call makes the servers, starts the eight machines, crashes the three servers, judges, prints a line for each machine and stops the servers. The folder must not be there yet. With the servers already made, one run takes between four and five minutes. <!-- not a result: from the clock of the runs above --> The first call also makes the servers and loads Ubuntu's image, virtax's release and the machines' image. The servers stay in `~/.local/state/as-you-were-three` for the next call.
 
-The three kinds of the table:
+With our build, as in the three runs above:
+
+```bash
+tests/rounds/three.sh ours /tmp/ours-1 release --moved --point
+```
+
+`release` is our published build, which is loaded once. The servers for it lie in `~/.local/state/as-you-were-three-ours`, beside the plain ones.
+
+The three kinds of plain virtax:
 
 ```bash
 tests/rounds/three.sh plain /tmp/old-1 --create-at 0 --crash-at 150
@@ -184,6 +192,12 @@ tests/rounds/three.sh plain /tmp/young-1 --create-at 130 --wait 0 --crash-at 150
 tests/rounds/three.sh plain /tmp/written-1 --create-at 130 --wait 0 --crash-at 150 --write-out
 ```
 
-It ends with 0 when the run is as planned: for plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md). <!-- not a result: what the exit code means -->
+It ends with 0 when the run is as planned. For plain virtax that is a run in which every machine is lost, every round is whole and nothing else went wrong. With our build every machine has to go on. What each file in the folder means is in [tests/rounds/README.md](../tests/rounds/README.md). <!-- not a result: what the exit code means -->
+
+The call asks `judge.py` alone. The second judge is written in Go. With Go on the computer, both of them read the same folder, and it ends with 0 only when they agree on every round and the run is as planned: <!-- not a result: what the script does -->
+
+```bash
+python3 tests/rounds/cluster_judge.py /tmp/three-1
+```
 
 `tests/qemu/clustertest.sh` tests the four servers alone, without machines: a second installation changes nothing, and a service that was stopped is seen. <!-- not a result: what that script tests -->

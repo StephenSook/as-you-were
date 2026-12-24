@@ -128,6 +128,12 @@ def test_a_driver_that_names_no_other_server(stand, line):
         run.target(rig)
 
 
+def test_two_that_speak_with_one_server_know_it_as_the_same(stand):
+    """A round of a cluster holds the server by one of them, and each of its machines asks by its own."""
+    one, other = (run.target(stand(kind="metal"))[1] for _ in range(2))
+    assert [one[k] for k in ("server_id", "listener_id")] == [other[k] for k in ("server_id", "listener_id")]
+
+
 class Asked(virtax.Rig):
     """A server on which a machine is made. `stands` is what virtax says of the port, if not the truth."""
 

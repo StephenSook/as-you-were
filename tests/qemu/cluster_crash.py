@@ -1,6 +1,9 @@
 """Crash servers of the cluster at once and see how each one comes back, on the same clock as server.sh.
 
-  cluster_crash.py 1 2 3    all three, or only the named ones"""
+  cluster_crash.py 1 2 3    all three, or only the named ones
+
+With AYW_RIG=metal they are rented ones: no computer under them tells of a reset, so another Linux that can be logged in to
+says it. Firmware needs minutes, and not the same time on each server."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
@@ -10,9 +13,11 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
-SERVER = Path(__file__).with_name("server.sh")
+METAL = os.environ.get("AYW_RIG") == "metal"
+SERVER = Path(__file__).parents[1] / ("metal" if METAL else "qemu") / "server.sh"
 ALL = (1, 2, 3)
 
 
@@ -22,7 +27,7 @@ def clock():
 
 def server(n, action, *args):
     return subprocess.run([SERVER, action, str(n), *args], check=True, text=True,
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=40).stdout
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=120).stdout
 
 
 def fields(text):
@@ -99,6 +104,33 @@ def observe(n, watched):
     return dict(server=n-59, panic_seen_ns=seen, **comeback(sock, buffer, console, int(report["console_from"])), **report)
 
 
+def another(n, before):
+    """Is there a login, and at another start of Linux?"""
+    try:
+        return server(n, "ssh", "cat /proc/sys/kernel/random/boot_id").strip() not in ("", before)
+    except subprocess.SubprocessError:
+        return False
+
+
+def observe_metal(n, folder, seconds=1500):
+    report = fields(server(n, "crash", "--restart", "1"))
+    seen, console = clock(), folder / f"metal-{n}" / "console.txt"
+    # Its watchdog runs since then, and would end the next Linux too. This stops it there, however this program ends.
+    with (folder / f"metal-{n}" / "wait.txt").open("w") as said:
+        subprocess.Popen([SERVER, "wait", str(n)], stdin=subprocess.DEVNULL, stdout=said, stderr=said, start_new_session=True)
+    start, begun = int(report["console_from"]), time.monotonic()
+    row = dict(report, server=n-59, rig="metal", panic_seen_ns=seen)
+    while (passed := time.monotonic() - begun) < seconds:
+        with console.open("rb") as f:
+            f.seek(start)
+            second = SECOND_LINUX.search(f.read().replace(b"\r", b""))
+        # A login at a server that is gone takes seconds to fail, and in them nobody would read its console.
+        if second or passed > 10 and another(n, report["boot_before"]):
+            return dict(row, back=SECOND if second else RESET, back_ns=clock(), reason=None)
+        time.sleep(.02)
+    raise ValueError("it did not come back")
+
+
 SEC = 1_000_000_000  # nanoseconds
 
 
@@ -116,7 +148,7 @@ def bound(rows, servers=ALL):
         raise ValueError("one was back before the last one was gone")
     # A server that stood still for longer than the others was away at another time than they were.
     for kind in (RESET, SECOND):
-        times = [int(r["back_ns"]) for r in rows if r["back"] == kind]
+        times = [int(r["back_ns"]) for r in rows if r["back"] == kind and (r.get("rig"), kind) != ("metal", RESET)]
         if times and max(times) - min(times) > SEC:
             raise ValueError(f"those with {kind} came back {max(times) - min(times)} ns apart")
     return width
@@ -128,9 +160,14 @@ def main(servers):
     with ExitStack() as stack:
         if not (Path(os.environ["AYW_STATE"]) / ("cluster-" + os.environ["AYW_NET"]) / "owner").is_file():
             raise ValueError("not this cluster")
-        watched = [monitor(n + 59, stack) for n in servers]
+        if METAL:
+            meeting = stack.enter_context(tempfile.TemporaryDirectory())
+            os.environ["AYW_TOGETHER"] = f"{meeting}:{len(servers)}"
+            see, watched = observe_metal, [Path(os.environ["AYW_STATE"])] * len(servers)
+        else:
+            see, watched = observe, [monitor(n + 59, stack) for n in servers]
         with ThreadPoolExecutor(len(servers)) as workers:
-            rows = list(workers.map(observe, (n + 59 for n in servers), watched))
+            rows = list(workers.map(see, (n + 59 for n in servers), watched))
     for row in rows:
         print(json.dumps(row), flush=True)
     width = bound(rows, servers)

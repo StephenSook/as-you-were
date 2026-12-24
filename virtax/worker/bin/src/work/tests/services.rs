@@ -416,7 +416,8 @@ impl Processes for ServicesProcesses {
         Ok(())
     }
 
-    async fn end(&self, socket: &Path, _: Duration) -> anyhow::Result<()> {
+    async fn end(&self, vmm: &MayEnd, _: Duration) -> anyhow::Result<()> {
+        let socket = vmm.socket();
         let ended = self.running.lock().unwrap().remove(socket);
         if let Some((stop, _)) = ended {
             stop.cancel();

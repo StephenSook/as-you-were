@@ -353,14 +353,17 @@ impl Engine {
             source,
         })?;
         let mark = self.shared.pools.mark();
+        let may = || self.still_ours(volume);
         for ordinal in ordinals(cut) {
             if let std::collections::btree_map::Entry::Vacant(vacant) = places.entry(ordinal) {
                 let place = free.next().ok_or(super::super::PoolFull)?;
-                vacant.insert(
-                    self.shared
-                        .pools
-                        .retake(place, SegmentKind::Log, ordinal, &any)?,
-                );
+                vacant.insert(self.shared.pools.retake(
+                    place,
+                    SegmentKind::Log,
+                    ordinal,
+                    &any,
+                    &may,
+                )?);
             }
         }
         write_batches(cut, &places)?;

@@ -41,3 +41,9 @@ fact('stopped-card-takes-data-for', [row[0] for row in taken], max(row[0] for ro
 PY
 echo '== shut-way: where the packets of the callers went'
 "$python" "$room/shutway.py" shut-way
+echo '== long-stay: what the server is after a comeback'
+"$python" "$room/stay.py" long-stay/stay-1
+echo '== cloud-init: who took the route away'
+"$python" "$room/cloudinit.py" cloud-init
+echo '== storage-memory: what the storage server keeps, and who asks for it'
+"$python" "$room/storagememory.py" storage-memory

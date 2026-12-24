@@ -51,17 +51,24 @@ done
 zstd -q -d -o "$work/stands-in.ko" "$(/sbin/modinfo -k "$release" -n dummy)"
 
 boot() { # boot <image> <words for the kernel's line> [<drive>...]: a virtual server until it ends, what it says
-  local image=$1 words=$2 drive number=0 with=()
+  # With $late the drives are plugged in that many seconds after it was switched on.
+  local image=$1 words=$2 drive number=0 with=() plug=''
   shift 2
   for drive in "$@"; do
     number=$((number + 1))
-    with+=(-drive "file=$drive,if=none,id=d$number,format=raw,cache=unsafe" -device "pcie-root-port,id=p$number,slot=$number"
-      -device "nvme,serial=d$number,drive=d$number,bus=p$number")
+    with+=(-drive "file=$drive,if=none,id=d$number,format=raw,cache=unsafe" -device "pcie-root-port,id=p$number,slot=$number")
+    [ -n "${late:-}" ] || with+=(-device "nvme,serial=d$number,drive=d$number,bus=p$number")
   done
+  if [ -n "${late:-}" ]; then
+    with+=(-qmp "unix:$work/qmp,server=on,wait=off")
+    (sleep "$late"; exec python3 -I "$here/plug.py" "$work/qmp" "$number") > "$work/plugged" 2>&1 &
+    plug=$!
+  fi
   timeout 120 qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 2048 -display none -no-reboot -nic none \
     -serial stdio -kernel "$tree/vmlinuz" -initrd "$image" -append "console=ttyS0 panic=-1 $words" "${with[@]}" \
     -drive "file=$work/out,if=virtio,format=raw,cache=unsafe" -drive "file=$work/in,if=virtio,format=raw,cache=unsafe" \
     < /dev/null 2>&1 | tr -d '\r' | tee -a "$work/$layout.log" > "$work/said" || true  # ignored: this Linux ends by itself or at the time limit; the callers check what it said
+  [ -z "$plug" ] || wait "$plug" || echo "the drives were not plugged in: $(tail -1 "$work/plugged")"
 }
 said() { grep -a "^SAYS $1" "$work/said" | tail -1 | cut -c6-; }
 
@@ -147,7 +154,7 @@ refused() { # refused <reason>
 }
 
 cases=("$@")
-[ $# -gt 0 ] || cases=(plain raid1-1.0 raid1-1.1 raid1-1.2 raid1-bitmap raid1-bitmap-equal raid1-1.2-equal one-comes raid1-0.90 raid0 raid10 raid5 alone lvm crypt)
+[ $# -gt 0 ] || cases=(plain raid1-1.0 raid1-1.1 raid1-1.2 raid1-bitmap raid1-bitmap-equal raid1-1.2-equal one-comes late-plain late-raid1-1.2 raid1-0.90 raid0 raid10 raid5 alone lvm crypt)
 for layout in "${cases[@]}"; do
   echo "== $layout"
   case $layout in
@@ -158,6 +165,16 @@ for layout in "${cases[@]}"; do
       crash with
       check plain 'mount 0: nothing' "$(mounted)"
       is_back plain
+      ;;
+    # As behind a controller that starts slowly, or with disks that have to spin up.
+    late-*)
+      layout=${layout#late-}
+      server
+      image || continue
+      crash
+      late=20 boot "$work/second.img" 'ayw=second' "$work/a" "$work/b"
+      check "$layout, drives that come after 20 s" 'mount 0: nothing' "$(mounted)"
+      is_back "$layout, drives that come after 20 s"
       ;;
     # With a bitmap md goes over what was marked at the crash, and without one over everything.
     raid1-bitmap-equal) marked 1 100 ;;

@@ -109,6 +109,9 @@ LOOK3 = (
 LEFT = "1 of 4 processors did not answer the stop"
 
 
+COUNTS = "[   30.1] NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.\n"
+WORKED = "look: 3 processors worked for 40 s\n"
+RAN_OVER = "[   12.8] NMI received for unknown reason 20 on CPU 0.\n[   12.8] Kernel panic - not syncing: NMI: Not continuing\n"
 SHORT = "no machine goes on: web-1: its state is torn; planted: " + 3945 * "x"
 ENDED = " (/next ended: exit status: 1)"
 
@@ -136,6 +139,7 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
         (to / "restart.txt").write_text(system)
+        (to / "counters.txt").write_text(system)
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
         (to / "last.json").write_text(last)
@@ -261,6 +265,10 @@ CASES = [
     ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
     ("the program's own words", "as it has to be", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + ENDED))),
     ("all of them", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + "x" + ENDED))),
+    ("old counters are quiet", "as it has to be", ("counters", PANIC + LOOK + WORKED, WAKE, "", COUNTS)),
+    ("an old counter ran over", "WRONG", ("counters", PANIC + LOOK + RAN_OVER, WAKE, "", COUNTS)),
+    ("not every processor worked", "WRONG", ("counters", PANIC + LOOK + WORKED.replace("3 proc", "2 proc"), WAKE, "", COUNTS)),
+    ("nothing counted before the crash", "WRONG", ("counters", PANIC + LOOK + WORKED, WAKE, "", "")),
     ("not how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT))),
     ("only how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why="/next ended: exit status: 1"))),
     ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),

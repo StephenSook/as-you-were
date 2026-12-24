@@ -23,7 +23,7 @@ use std::process::ExitCode;
 use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
 use raise_first::keeps::Keeps;
-use raise_first::{host, iommu, processor, watchdogs};
+use raise_first::{host, iommu, processor, spare, watchdogs};
 
 use crate::line::Told;
 use crate::release::Release;
@@ -35,8 +35,6 @@ const AREAS: &str = "/var/lib/raise/areas";
 /// What raise/install/arm.sh could not do, a file for each part with a line for each reason. It takes a file away as soon
 /// as that part is right.
 const UNREADY: [&str; 2] = ["/run/raise/unready/state", "/run/raise/unready/image"];
-/// What `judge` found last, for whoever asks more often than that takes. A worker with VIRTAX_PROTECTED reads it.
-const TOLD: &str = "/run/raise/server.json";
 
 /// Why nothing is loaded in a Linux that woke up after a crash. It runs in the place that there is for a second one.
 const SECOND: &str =
@@ -100,9 +98,9 @@ fn main() -> ExitCode {
 fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     let read = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
     let one = |reason: String| vec![reason];
-    let release = read("/proc/sys/kernel/osrelease").map_err(one)?.trim().to_owned();
+    let release = load::release().map_err(one)?;
     let mut kernel = PathBuf::from(format!("/boot/vmlinuz-{release}"));
-    let mut image = PathBuf::from(format!("/usr/lib/raise/second-{release}.img"));
+    let mut image = load::image(&release);
     let mut rest = options.iter();
     while let Some(option) = rest.next() {
         let to = match *option {
@@ -164,6 +162,12 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         reach: devices::reach(Path::new(devices::PCI)).map_err(one)?,
         watchdogs: dogs.lines().map(str::to_owned).collect(),
     };
+    // Without it some machines may still come back, and without a second Linux none, so this does not keep it from loading.
+    if server::is_kept()
+        && let Err(why) = spare::keep(Path::new(spare::FILE))
+    {
+        println!("NOT PROTECTED: {why}");
+    }
     let record = load::load(plan)?;
     println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
     println!("line: {}", record.line);
@@ -283,7 +287,7 @@ fn same_build(kernel: &Path, bytes: &[u8], version: &str, release: &str) -> Resu
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload_ours()?;
+    load::unload()?;
     if Path::new(server::WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }
@@ -300,11 +304,7 @@ fn comeback() -> bool {
 /// left in a file. Who reads that has to see how old it is: nobody may have looked since.
 fn judge() -> (Vec<String>, Option<load::Record>) {
     let (reasons, record) = reasons();
-    let told = load::boot().and_then(|boot| {
-        let text = serde_json::json!({ "boot": boot, "at_ms": gap::now(), "lacks": reasons }).to_string();
-        load::write(Path::new(TOLD), text.as_bytes()).map_err(|error| format!("{TOLD}: {error}"))
-    });
-    if let Err(error) = told {
+    if let Err(error) = gap::tell(&reasons) {
         eprintln!("{error}");
     }
     (reasons, record)
@@ -337,6 +337,7 @@ fn reasons() -> (Vec<String>, Option<load::Record>) {
             }));
             reasons.extend(server::reasons(keeps, record.as_ref().is_some_and(|record| record.network)));
             reasons.extend(server::too_many());
+            reasons.extend(server::no_room());
             // Only the module knows whether it was told. A reason that arm.sh wrote down about that says the same.
             if keeps == Keeps::Machines && !fs::read_to_string(UNREADY[0]).is_ok_and(|text| !text.trim().is_empty()) {
                 reasons.extend(server::untold());
