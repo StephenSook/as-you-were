@@ -14,18 +14,20 @@ case $1 in
   console) if [ "$3" = --size ]; then echo 0; fi ;;
   show) echo address=127.0.0.1 ;;
   ssh) shift 2; exec bash -c "$*" ;;
+  session) shift 2; AYW_SESSION=1 exec "$@" ;;
 esac
 """
 VX = """#!/usr/bin/env bash
 case "$1 $2" in
   "network create") echo '{"id": "net"}' ;;
   "machine create") %s ;;
+  "port allocate") echo '{"address": "127.0.0.1", "port": 1}' ;;
 esac
 """
 
 
 def play(folder, create):
-    """plain.sh with a server that is only this computer, and a vx that knows two commands."""
+    """plain.sh with a server that is only this computer, and a vx that knows three commands."""
     for name, text in (("qemu/server.sh", SERVER), ("bin/vx", VX % create)):
         path = folder / name
         path.parent.mkdir()
@@ -49,7 +51,8 @@ def play(folder, create):
 
 @pytest.mark.parametrize("create,why", [
     ("exec sleep 60", "the machine was not up after 1 seconds"),
-    ("exit 1", "virtax did not make the network, the machine or the port")])
+    ("exit 1", "virtax did not make the network, the machine or the port"),
+    ("echo '{\"id\": \"machine\"}'", "the machine runs, but its program gave no answer within 1 seconds")])
 def test_a_machine_that_never_comes_up(tmp_path, create, why):
     code, said, meta = play(tmp_path, create)
     assert code == 2 and meta == {"broke_off": why}

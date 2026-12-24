@@ -838,3 +838,37 @@ fn the_msrs_are_said_only_with_a_running_machine_s_build() {
     with_msrs(&mut taken, vec![0x1db]);
     assert_eq!(msrs(&taken), Some(Vec::new()));
 }
+
+/// A machine that is to be kept and cannot be is refused by a detail of its
+/// own, unless it may run without: then what stops it is something else.
+#[tokio::test]
+async fn a_machine_that_cannot_be_kept_is_told_from_one_that_cannot_start() {
+    use crate::proto::kept::keeping_server::Keeping;
+
+    let two = two();
+    let cache = tempfile::tempdir().expect("a directory");
+    let no_directory = cache.path().join("a-file");
+    fs::write(&no_directory, "").expect("write");
+    let refused = async |or_unprotected| {
+        let orders = orders_in(cache.path());
+        let keep = kept::KeepRequest {
+            directory: no_directory.join("one").display().to_string(),
+            back: None,
+            or_unprotected,
+        };
+        orders.keep(Request::new(keep)).await.expect("it is told");
+        let taking = Request::new(taking(&two.first, None, None));
+        orders.take(taking).await.expect("the vmm takes it");
+        let start = Request::new(proto::StartRequest::default());
+        orders.start(start).await.expect_err("it does not start")
+    };
+    let detail = |status: &Status| {
+        virtax_program::failure_detail::<kept::NotKept>(status, "virtax.vmm.kept.NotKept")
+    };
+    let status = refused(false).await;
+    let why = detail(&status).expect("it says so").why;
+    assert!(why.contains("Not a directory"), "{why}");
+    assert_eq!(status.code(), Code::FailedPrecondition);
+    let status = refused(true).await;
+    assert_eq!(detail(&status), None, "{status:?}");
+}

@@ -1,0 +1,79 @@
+name: try
+
+# What somebody does who has read the README, on a computer that was made for this run and lacks what it lacks. It says
+# nothing about a change, so no merge waits for it.
+on:
+  push:
+    branches: ['try/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+
+jobs:
+  # Somebody who only reads: the recorded rounds are counted again on a computer that cannot run a server.
+  laptop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./try help
+      - run: ./try check
+
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Runs are only alike on the same processor, and which one it is changes from run to run.
+      - name: This computer
+        run: |
+          processor=$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)
+          echo "$processor, $(nproc) processors, $(free -m | awk '/^Mem/ {print $2}') MiB, Linux $(uname -r)" | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l /dev/kvm
+      - name: ./try --yes
+        run: |
+          code=0
+          received() { cat "/sys/class/net/$(ip route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p;q')/statistics/rx_bytes"; }
+          before=$(received)
+          set -o pipefail
+          ./try --yes 2>&1 | python3 tests/qemu/record.py try.cast || code=$?
+          echo "Loaded meanwhile: $((($(received) - before) / 1000000)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          case $code in
+            0) said='notice title=0, the control ran::A server with plain virtax crashed, and its machine lost everything, as it has to.' ;;
+            1) said='error title=1, the control failed::The machine on plain virtax did not lose what it has to lose.' ;;
+            2) said='error title=2, no result::This computer lacks something, or the round is not complete. It says nothing about virtax.' ;;
+            3) said='error title=3, no result::The server died of the computer under it. It says nothing about virtax.' ;;
+            *) said="error title=$code::./try ended in a way that it does not know itself." ;;
+          esac
+          echo "::$said"
+          echo "$said" | sed 's/^[a-z]* title=/.\/try ended with /' >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: ./try check
+        run: ./try check ~/.local/state/as-you-were/try-*Z
+      # What it left: the raw files of the round and the log. It is the only thing that says why a round broke off.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: try
+          path: |
+            ~/.local/state/as-you-were/try-*
+            try.cast
+          if-no-files-found: warn
+          retention-days: 14

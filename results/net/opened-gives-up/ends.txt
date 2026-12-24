@@ -1,0 +1,85 @@
+ready
+done
+{
+ "translated": {
+  "far-first": [
+   45735,
+   45735
+  ],
+  "inside-first": [
+   48875,
+   48875
+  ],
+  "far-first-other-port": [
+   2000,
+   35877
+  ],
+  "inside-first-other-port": [
+   2001,
+   50333
+  ]
+ },
+ "held": {
+  "inside-first": true,
+  "far-first-other-port": "TimeoutError timed out",
+  "far-first": "TimeoutError timed out",
+  "inside-first-other-port": "TimeoutError timed out"
+ },
+ "opened_last": {
+  "asked": 400,
+  "went_on": 0,
+  "in_the_last_5_ms": [
+   [
+    4.68,
+    "TimeoutError timed out"
+   ],
+   [
+    3.0,
+    "TimeoutError timed out"
+   ],
+   [
+    0.0,
+    "TimeoutError timed out"
+   ]
+  ],
+  "not_known_to_the_far_end": 0,
+  "wrong": [
+   "TimeoutError timed out"
+  ]
+ },
+ "opened_while_it_died": [
+  true
+ ],
+ "udp": {
+  "asked": 197,
+  "answered": 0,
+  "in_the_last_5_ms": [
+   [
+    0.0,
+    "TimeoutError timed out"
+   ]
+  ],
+  "wrong": [
+   "TimeoutError timed out"
+  ]
+ },
+ "stream": {
+  "numbers": [
+   19937,
+   19874
+  ],
+  "longest_silence_s": [
+   7.92,
+   7.916
+  ],
+  "wrong": []
+ }
+}
+caller of the public port:
+calling
+{"held": null, "new_connected": 155, "new_refused": 0, "sent": 19744, "new_other": {}}
+
+resets and ICMP errors from the server: 0
+  port 31021 and tcp: 0
+  icmp: 0
+  port 9401: 0

@@ -4,6 +4,8 @@ use std::time::{Duration, Instant};
 use super::bus::{Device, lock, read_le, write_le};
 use super::hotplug::{Event, Hotplug};
 use super::vcpu::Gate;
+use crate::keep::access::Answers;
+use crate::proto::kept;
 
 pub const SIZE: u64 = 0x400;
 pub const PRESENT: u32 = 1;
@@ -20,10 +22,42 @@ pub enum Removed {
 type Watch = Box<dyn Fn(&[bool]) + Send + Sync>;
 type Stopped = Box<dyn Fn(usize) -> bool + Send + Sync>;
 
+/// Each processor's flags, and where they are written.
+struct Flags {
+    each: Vec<u32>,
+    kept: Option<Answers>,
+}
+
+impl std::ops::Deref for Flags {
+    type Target = Vec<u32>;
+
+    fn deref(&self) -> &Vec<u32> {
+        &self.each
+    }
+}
+
+impl std::ops::DerefMut for Flags {
+    fn deref_mut(&mut self) -> &mut Vec<u32> {
+        &mut self.each
+    }
+}
+
+impl Flags {
+    fn changed(&mut self) {
+        if let Some(kept) = &mut self.kept {
+            let state = kept::Processors {
+                flags: self.each.clone(),
+                answered: Vec::new(),
+            };
+            kept.changed(&state, None);
+        }
+    }
+}
+
 pub struct Presence {
     watch: std::sync::OnceLock<Watch>,
     stopped: std::sync::OnceLock<Stopped>,
-    flags: Mutex<Vec<u32>>,
+    flags: Mutex<Flags>,
     changing: Condvar,
     gate: Arc<Gate>,
     hotplug: Arc<Hotplug>,
@@ -44,12 +78,31 @@ impl Presence {
         Self {
             watch: std::sync::OnceLock::new(),
             stopped: std::sync::OnceLock::new(),
-            flags: Mutex::new(flags),
+            flags: Mutex::new(Flags {
+                each: flags,
+                kept: None,
+            }),
             changing: Condvar::new(),
             gate,
             hotplug,
             told,
         }
+    }
+
+    /// Writes the flags to `answers`, as they are or as the vmm `before` had
+    /// them, and each change of them from now on before the machine sees it.
+    /// A processor that was asked to leave stays: nothing waits for it now.
+    /// Whether the machine is still to look at one it was given.
+    pub fn keep(&self, answers: Answers, before: Option<&kept::Processors>) -> bool {
+        let mut flags = lock(&self.flags);
+        if let Some(before) = before {
+            for (flag, before) in flags.iter_mut().zip(&before.flags) {
+                *flag = before & !REMOVING;
+            }
+        }
+        flags.kept = Some(answers);
+        flags.changed();
+        flags.iter().any(|flag| flag & INSERTING != 0)
     }
 
     /// Has `watch` told the processors the machine is given, each time they
@@ -107,6 +160,7 @@ impl Presence {
                 return Ok(());
             };
             *flag = PRESENT | INSERTING;
+            flags.changed();
         }
         self.gate.set_present(id, true);
         self.told.send_modify(|count| *count += 1);
@@ -121,6 +175,7 @@ impl Presence {
                 Some(flag) if *flag & PRESENT != 0 => *flag = (*flag & !INSERTING) | REMOVING,
                 _ => return Ok(Removed::ByTheMachine),
             }
+            flags.changed();
         }
         // Asked once the processor is marked as going, so that a stop of the
         // machine's racing this is seen here or gives the processor up itself.
@@ -143,6 +198,7 @@ impl Presence {
                 if let Some(flag) = flags.get_mut(id) {
                     *flag &= !REMOVING;
                 }
+                flags.changed();
                 drop(flags);
                 self.changed();
                 return Ok(Removed::Kept);
@@ -171,6 +227,7 @@ impl Presence {
             if ejected {
                 *flag = 0;
             }
+            flags.changed();
             ejected
         };
         if ejected {

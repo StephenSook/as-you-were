@@ -10,16 +10,18 @@ from typing import Literal
 if __package__:
     from . import witness as w
     from .faults import SUITES, catalog, lives, planted_line, schedule
-    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, struck, unique_fields
+    from .witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields
     from .work import BLOCK, advance, record, sha
 else:
     import witness as w
     from faults import SUITES, catalog, lives, planted_line, schedule
-    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, struck, unique_fields
+    from witness import BOOT, DIGEST, IDENTITY, Missing, Violation, fresh_pulse, meeting, unique_fields
     from work import BLOCK, advance, record, sha
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
+# What a judge says besides the verdict. It goes into the line of the round.
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
@@ -102,6 +104,15 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
+        self.waited = self.silence = self.met_by = None
+        try:
+            if self.crash:
+                panic = self.steps["panic"]
+                self.waited, self.silence, self.met_by = meeting(
+                    self.asked, [a["t_ms"] for a in self.answers], panic["asked_ms"], panic["seen_ms"],
+                    self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
+        except (KeyError, TypeError, IndexError):
+            pass  # Nothing shows that a request met the crash.
         self.looked = [self.steps["inspection"]] if "inspection" in self.steps else []
         self.probes = [(n, a["devices"]) for n, a in enumerate(self.answers, 1)
                        if (n == 1 or a.get("op") == "challenge") and isinstance(a.get("devices"), dict)]
@@ -203,24 +214,27 @@ def replies(r):
     before = dict(t_ms=-1, clock=-1)
     nonces = set()
 
+    def later(a):
+        if a["clock"] <= before["clock"]:
+            raise Violation("clock_not_advancing")
+        before["clock"] = a["clock"]
+
     def check(item):
         n, (m, a) = item
         fields = {k: v for k, v in a.items()
                   if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
         if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
             w.validate(fields, {"clock", "count", "op", "chain"})
-        if a["clock"] <= before["clock"]:
-            raise Violation("clock_not_advancing")
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
             raise Violation("times_disagree")
-        before.update(t_ms=a["t_ms"], clock=a["clock"])
+        before["t_ms"] = a["t_ms"]
         if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
                 or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
             raise Violation("chain_or_challenge")
         nonces.add(m["nonce"])
         if a["reverse"] != a["chain"]:
             raise Violation("reverse_sequence")
-    every(enumerate(r.pairs), check)
+    each(lambda: every(enumerate(r.pairs), check), lambda: every(r.answers, later))
     if not DIGEST.fullmatch(r.open["session"]):
         raise Missing("")
 
@@ -394,8 +408,8 @@ def console(r):
 
 
 def carried(r):
-    """The old connection brought replies to what was asked after the crash was seen."""
-    if r.crash and not any(m["op"] == "challenge" and m["t_ms"] >= r.steps["panic"]["seen_ms"]
+    """The old connection brought replies to what was asked after another Linux was there."""
+    if r.crash and not any(m["op"] == "challenge" and m["t_ms"] >= r.stamps["kernel_changed"]
                            for m, _ in r.pairs):
         raise Missing("no_reply_after_crash")
 
@@ -403,7 +417,7 @@ def carried(r):
 def spoke(r):
     """The guest said something by itself after the event, on the old connection."""
     fresh = False
-    over = r.steps["panic"]["seen_ms"] if r.crash else r.asked[2]["t_ms"]
+    over = r.stamps["kernel_changed"] if r.crash else r.asked[2]["t_ms"]
     for (m, a), (m2, a2) in zip(r.pairs, r.pairs[1:]):
         if m2["op"] == "pulse":
             if m2["nonce"] != sha(bytes.fromhex(m["nonce"])):
@@ -422,8 +436,8 @@ def server(r):
     if not r.crash and r.meta["server_boot_before"] != r.meta["server_boot_after"]:
         raise Violation("server_restarted")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
-    cases, seeds = catalog()
-    if (not any(trial in schedule(cases, seeds, len(seeds), trial["takeover"], suite) for suite in SUITES)
+    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
+                for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")
@@ -472,7 +486,7 @@ def taken_over(r):
 
 
 def requests(r):
-    """Requests of the caller were on their way when the server died."""
+    """A request, or a line that the guest was asked for, waited while the server was away."""
     if not r.crash:
         return
     panic = r.step("panic", "missing_crash_times")
@@ -480,14 +494,14 @@ def requests(r):
     if (asked != (panic["asked_ns"] - r.meta["start_ns"]) // 1_000_000
             or not r.stamps["dispatch"] <= asked <= seen <= r.stamps["panic"]):
         raise Missing("missing_crash_times")
-    if not struck(r.asked, asked, seen):
-        raise Missing("no_request_in_crash")
+    if r.waited is None:
+        raise Missing("no_request_met_the_crash")
 
 
 def questions(r):
     """The caller asked all that it has to ask, before and after the event."""
     ops = "".join(m["op"][0] for m in r.asked)
-    first, running, last = ("wa", "(pa)*", "pcf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
+    first, running, last = ("wa", "(pa)*", "p(ap)?cf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
     if (not re.fullmatch(first + (running if r.crash else "") + last, ops)
             or len(r.answers) != len(r.asked)):
         raise Missing("missing_questions")
@@ -528,7 +542,8 @@ def report(path, checks=None):
     input."""
     path = Path(path)
     r = Round(path)
-    found = dict(confirmed=len(r.answers), on_disk=on_disk(r))
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
+                 met_by=r.met_by)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

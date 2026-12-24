@@ -1,0 +1,12 @@
+The worker's answer is kept once and never brought up to date.
+--- a/virtax/worker/storage/src/keep.rs
++++ b/virtax/worker/storage/src/keep.rs
+@@ -561,5 +561,8 @@
+     fn write(&self, volume: &VolumeName, record: &Record) -> io::Result<()> {
+         let dir = self.disk(volume);
++        if dir.join(ANSWER).exists() {
++            return Ok(());
++        }
+         if !dir.exists() {
+             fs::DirBuilder::new().mode(0o700).create(&dir)?;
+             sync_dir(&self.root)?;

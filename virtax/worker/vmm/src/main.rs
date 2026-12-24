@@ -7,6 +7,7 @@ use tonic::transport::Server;
 use tower::Layer;
 use virtax_program::telemetry::grpc::{GrpcServerLayer, GrpcTrust, orders_trace_mode};
 use virtax_vmm::orders::Orders;
+use virtax_vmm::proto::kept::keeping_server::KeepingServer;
 use virtax_vmm::storage::Storage;
 use virtax_vmm::vmm_server::VmmServer;
 use virtax_vmm::{CLOSING, ENDING, SHUTTING};
@@ -20,6 +21,10 @@ struct Flags {
     #[arg(long, default_value = virtax_vmm::assets::CACHE)]
     assets: PathBuf,
 }
+
+/// The directory each machine is kept in, for a worker that does not ask for
+/// it: every vmm it starts has its environment.
+const KEEP_MACHINES: &str = "VIRTAX_KEEP_MACHINES";
 
 /// For tests: how long the closing waits before it closes the telemetry (VIRTAX_VMM_TEST_CLOSE_DELAY_MS), so that
 /// a test can hold the close open while the vmm ends.
@@ -83,6 +88,9 @@ async fn run(
     let storage = Storage::new(&flags.storage, tokio::runtime::Handle::current());
     let orders =
         Orders::with_telemetry(storage, flags.assets, stop.clone(), Some(telemetry.sink()));
+    if let Some(directory) = std::env::var_os(KEEP_MACHINES) {
+        orders.keep_each_in(directory.into());
+    }
     let layer = GrpcServerLayer::new(
         GrpcTrust::Internal,
         virtax_vmm::proto::METHODS,
@@ -105,7 +113,9 @@ async fn run(
         })
     };
     let served = virtax_program::serve_unix(
-        Server::builder().add_service(layer.layer(VmmServer::new(orders.clone()))),
+        Server::builder()
+            .add_service(layer.layer(VmmServer::new(orders.clone())))
+            .add_service(layer.layer(KeepingServer::new(orders.clone()))),
         &flags.orders,
         stop.clone(),
     )

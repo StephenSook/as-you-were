@@ -6,7 +6,7 @@
 #   the recorded rounds in results/witness-checks/, which both judges in tests/rounds/ read again.
 #   facts.py          writes results/facts.json again, and the run that it names beside it
 #   facts.py check    fails when one of them differs from what the result files say
-import json, subprocess, sys, tempfile
+import hashlib, json, subprocess, sys, tempfile
 from pathlib import Path
 
 WANTED = ('id', 'value', 'unit', 'n', 'worst', 'commit', 'run')
@@ -19,7 +19,10 @@ def read():
     for path in sorted(ROOT.rglob('*')):
         if not path.is_file() or path.name == 'facts.json' or {'early', 'superseded'} & set(path.parts):
             continue
-        for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+        text = path.read_text(encoding='utf-8', errors='replace')
+        # The whole file, so that a sample that changes under an unchanged FACT line is seen too.
+        digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        for number, line in enumerate(text.splitlines(), 1):
             if not line.startswith('FACT '):
                 continue
             where = f'{path.as_posix()}:{number}'
@@ -32,14 +35,16 @@ def read():
             name = fact.pop('id')
             if name in found:
                 sys.exit(f'{where}: the fact {name} is already at {found[name]["source_line"]}')
-            found[name] = dict(fact, source_line=where)
+            found[name] = dict(fact, source_line=where, source_sha256=digest)
     return found
 
 
 def main(check):
     lines = read()
     if ROUNDS.is_dir():
-        from rounds import record
+        # By its full name, because the rounds use a part of tests/qemu.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from tests.rounds import record
         for made in sorted(ROOT.glob('bench-*/meta.json')):
             subprocess.run([sys.executable, ROUNDS / 'bench.py', '--check', '--run', made.parent.name],
                            check=True, timeout=30)

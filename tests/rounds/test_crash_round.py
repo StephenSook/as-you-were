@@ -39,8 +39,12 @@ def rows(path):
     return [json.loads(line) for line in path.read_text().splitlines()]
 
 
-def requests(path):
-    return [r["t_ms"] for r in rows(path / "caller.jsonl") if r["sender"] == "caller"]
+def silence(path):
+    asked, answered = rows(path / "caller.jsonl"), rows(path / "guest.jsonl")
+    steps = {e["step"]: e for e in rows(path / "events.jsonl")}
+    return witness.meeting(asked, [a["t_ms"] for a in answered], steps["panic"]["data"]["asked_ms"],
+                           steps["panic"]["data"]["seen_ms"], steps["kernel_changed"]["t_ms"],
+                           steps["traffic_stopped"]["t_ms"])[1]
 
 
 @pytest.fixture
@@ -57,17 +61,16 @@ def test_slow_comeback(stand, tmp_path, first):
     assert steps["stream"]["result"] == "continuous"
     assert said(result) == ("INCOMPLETE", "recovery_checks_pending")
     assert steps["traffic_stopped"]["reason"] == "answered"
-    assert 5500 < steps["traffic_stopped"]["silence_ms"] < 30_000
+    assert 5500 < silence(tmp_path / "slow") < 30_000
 
 
 @pytest.mark.parametrize("first", ["caller", "guest"])
-def test_numbers_run_until_the_crash_is_seen(stand, tmp_path, first):
+def test_numbers_run_until_the_server_crashes(stand, tmp_path, first):
     """A server that takes long to crash must not be hit while the connection is silent."""
     path = tmp_path / "late"
     result, steps = crash(stand(away=1, slow=5), path, first)
-    asked = steps["panic"]["asked_ms"]
-    assert asked > 4900
-    assert any(asked < t < asked + 100 for t in requests(path))
+    assert steps["panic"]["asked_ms"] > 4900
+    assert 900 < silence(path) < 30_000
     assert result["reason"] == "recovery_checks_pending"
 
 
@@ -138,8 +141,9 @@ def test_a_silent_crash_is_no_evidence(stand, tmp_path):
     w.mark("boundary", {"case": "panic"})
     w.mark("dispatch", {})
     time.sleep(0.05)
-    w.mark("panic", {"seen_ms": w.elapsed()})
-    assert said(w.check()) == ("INCOMPLETE", "no_request_in_crash")
+    w.mark("panic", {})
+    w.mark("kernel_changed", {})
+    assert said(w.check()) == ("INCOMPLETE", "no_request_met_the_crash")
 
 
 def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
@@ -154,6 +158,7 @@ def test_a_caller_of_its_own_waits_as_long(stand, tmp_path):
     threading.Timer(2, guest.send_signal, [signal.SIGCONT]).start()
     w.exchange("work")
     w.mark("panic", {})
+    w.mark("kernel_changed", {})
     assert said(w.check()) == ("INCOMPLETE", "recovery_checks_pending")
     end = w.steps[-2]["data"]
     assert (end["result"], end["count"]) == ("continuous", 7)
@@ -179,7 +184,7 @@ def test_reset_ends_the_wait(stand, tmp_path):
 def test_both_sides_of_the_recovery_time(stand, tmp_path, short, away, reason, answer):
     result, steps = crash(stand(away=away), tmp_path / "limit")
     assert steps["traffic_stopped"]["reason"] == reason
-    assert (steps["traffic_stopped"]["silence_ms"] >= 2000) == (reason == "TimeoutError")
+    assert (silence(tmp_path / "limit") >= 2000) == (reason == "TimeoutError")
     assert said(result) == answer
 
 
