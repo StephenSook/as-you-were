@@ -289,8 +289,8 @@ up() {
     touch "$work/owner"
   fi
   [ "$(stat -c %s "$work/pool.img")" = "$((192<<30))" ] || die 'wrong pool size'
-  local cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were} made=${AYW_VIRTAX:-0.1.18}
-  for path in "$cache" "$cache/virtax-$made" "$cache/virtax-$made/releases" "$cache/virtax-$made/releases/$made"; do
+  local cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
+  for path in "$cache" "$cache/virtax-0.1.18" "$cache/virtax-0.1.18/releases" "$cache/virtax-0.1.18/releases/0.1.18"; do
     own_folder "$path"
   done
   release=$("$here/image.sh" virtax "$virtax")

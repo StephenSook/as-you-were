@@ -2,7 +2,7 @@
 # Makes what a test server starts from. Each part comes from its maker's own address and has to match a hash in this file.
 #
 #   image.sh base                      Ubuntu 24.04 with Linux 7.0 on a disk, without any key or name; prints its path
-#   image.sh virtax release            virtax as its makers publish it; prints the folder to install from
+#   image.sh virtax release            virtax v0.1.18 as its makers publish it; prints the folder to install from
 #   image.sh virtax <folder>           the same with our own build in it; prints the folder to install from
 #   image.sh module <folder>           makes virtax's package of the memory module out of virtax/worker/kernel as it lies
 #                                      here now, and puts it into <folder>; needs zig 0.17.1, rpm and dpkg-deb
@@ -12,10 +12,9 @@
 #   virtax-host-dkms_*_all.deb         the memory module, made by: image.sh module <folder>
 #   virtax-*.service                   units
 #   virtax-install vx                  the installer and the command line tool
-# It becomes a release of its own, with a version that is made from its bytes (<release>+ayw.<hash>). virtax's installer goes by
+# It becomes a release of its own, with a version that is made from its bytes (0.1.18+ayw.<hash>). virtax's installer goes by
 # the version alone: a changed program under a version that is there already would be left out without a word.
 #
-# AYW_VIRTAX  which release of virtax: 0.1.18 (as here if nothing is said) or 0.1.19
 # AYW_CACHE   where all of it is kept (default: ~/.cache/as-you-were). No keys are in it. It has to be ours alone.
 #
 # What lies there is checked each time before it is used: a download against the hash in this file, what was made here
@@ -28,12 +27,9 @@ ubuntu_sha=ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
 packages_of=20261223T000000Z # all Ubuntu packages as they were at this moment (snapshot.ubuntu.com)
 packages_sha=40f27b6c2b6fe5e5cecace62e49b113241267b42c803d22fd8f6783ea559ed0e
 kernel=7.0.0-56-generic
-virtax=${AYW_VIRTAX:-0.1.18}
+virtax=0.1.18
 virtax_from=https://storage.googleapis.com/virtax-releases
-declare -A virtax_sums=(
-  [0.1.18]=3ad2b516eaa32556e7787b1bed29a3c2bec85940b0f56f31a5312abf27cd2f87
-  [0.1.19]=107a480f20d6419d92b19dff1610f4ad83d62f43308c7b8445af76417337d389
-)
+virtax_sums_sha=3ad2b516eaa32556e7787b1bed29a3c2bec85940b0f56f31a5312abf27cd2f87
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
@@ -170,9 +166,8 @@ base() {
 
 release() {
   local out=$cache/virtax-$virtax/releases/$virtax file sum
-  [ -n "${virtax_sums[$virtax]:-}" ] || die "no hash is known here for virtax $virtax"
   mkdir -p "$out"
-  fetch "$virtax_from/releases/$virtax/SHA256SUMS" "${virtax_sums[$virtax]}" "$out/SHA256SUMS"
+  fetch "$virtax_from/releases/$virtax/SHA256SUMS" "$virtax_sums_sha" "$out/SHA256SUMS"
   for file in manifest.json virtax-server-linux-x86_64.tar.gz virtax-guest-x86_64.tar.gz \
     "virtax-host-dkms_${virtax}_all.deb" virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz; do
     sum=$(awk -v file="$file" '$2 == file { print $1 }' "$out/SHA256SUMS")
@@ -206,7 +201,7 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   work=$(mktemp -d "$cache/making.XXXXXX")
   (cd "$from" && sha256sum -- "${files[@]}") > "$work/ours.txt"
   # Also how it is put together, which is this file: or a release of an earlier way of doing it would be taken.
-  id=$({ cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; echo "$virtax"; } | sha256sum | cut -c1-12)
+  id=$({ cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; } | sha256sum | cut -c1-12)
   to=$cache/virtax-ours-$id
   # virtax-install goes by the version alone: with the makers' number it says "already up to date" and leaves theirs there.
   version=$virtax+ayw.$id
