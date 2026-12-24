@@ -121,6 +121,20 @@ async fn called_off_as_its_last_comes(
     };
     let mut coming = coming_to(None, wanted, None, true).await;
     coming.expect_attempt("newer").await;
+    // A layer that was brought for it, to be cleaned up behind the call.
+    let brought = MemoryLayerName::from("m.brought");
+    let now = std::time::Instant::now();
+    lock(&coming.shared.bringing).insert(brought.clone(), now);
+    let mut expecting = lock(&coming.shared.expecting);
+    let expected = expecting.get_mut(&MachineId::from("m")).unwrap();
+    assert!(expected.layers.insert(brought.clone()));
+    drop(expecting);
+    let shared = Arc::clone(&coming.shared);
+    coming.steps.watching(move || {
+        let bringing = shared.bringing.try_lock();
+        let is_there = bringing.is_ok_and(|layers| layers.contains_key(&brought));
+        is_there.to_string()
+    });
     let first = crate::proto::PageChunk {
         attempt: "newer".into(),
         ..page(0, 0xab)
@@ -206,6 +220,18 @@ async fn a_move_called_off_as_its_last_comes_leaves_no_mark() {
         let (coming, answer) = called_off_as_its_last_comes("newer", last_is_first).await;
         assert_eq!(marked(&coming), (false, false), "{answer:?}");
         assert_eq!(answer.is_ok(), last_is_first, "{answer:?}");
+        if last_is_first {
+            // Before all other cleaning: a worker that ends in it leaves none.
+            use durable::recording::Step;
+            let marks = coming._directory.path().join("arriving.json");
+            let watched = coming.steps.watched();
+            let taken_back = watched.iter().rfind(|(step, _)| match step {
+                Step::Rename(_, to) | Step::Remove(to) => *to == marks,
+                _ => false,
+            });
+            let (_, still_to_clean) = taken_back.expect("it was marked");
+            assert_eq!(still_to_clean, "true", "{watched:?}");
+        }
         coming.end().await;
     }
 }
