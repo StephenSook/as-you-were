@@ -101,6 +101,10 @@ const same = (id: string, fact: number[], own: number[]): void => {
   if (fact.join() !== own.join()) throw new Refused(`${id} says ${fact.join(' of ')}, and the rounds themselves say ${own.join(' of ')}`)
 }
 
+// Only a write that was confirmed before the crash can be lost by it.
+const writesOf = (results: Results, id: string): NonNullable<Run['writes']> =>
+  ({ kept: results.counted(id, 'value', 'writes'), of: results.counted(id, 'n', 'writes') })
+
 // How many went on in all rounds of the series, which the round that is shown is the first of. The facts say it, and it is
 // counted here once more from what lies beside them. `silences` has one row for each machine that went on.
 type Overall = Pick<Run, 'rounds' | 'went_on' | 'of' | 'writes'> & { silences: Silence[] }
@@ -124,11 +128,9 @@ function overCluster(results: Results, name: string, commit: string | null): Ove
   same(id, [fact.value, fact.n], [went.filter(Boolean).length, went.length])
   if (fact.commit !== commit) throw new Refused(`${id} is about the commit ${fact.commit}, and the round about ${String(commit)}`)
   if (silences.length > 0) same(`${series}-silent-s`, [results.fact(`${series}-silent-s`).worst ?? NaN], [Math.max(...silences.map(({ ms }) => ms)) / 1000])
-  // Only a write that was confirmed before the crash can be lost by it.
-  const writes = `${series}-confirmed-before-on-disk`
   return {
     rounds: results.counted(`${series}-runs`, 'value', 'rounds'), went_on: results.counted(id, 'value', 'machines'), of: results.counted(id, 'n', 'machines'),
-    writes: { kept: results.counted(writes, 'value', 'writes'), of: results.counted(writes, 'n', 'writes') },
+    writes: writesOf(results, `${series}-confirmed-before-on-disk`),
     silences,
   }
 }
@@ -162,7 +164,10 @@ function overSingle(results: Results, name: string, raw: Raw): Overall {
     same(about, [results.fact(about).value], [ms])
     return [{ ms, ...results.words(`${all[i]!}/judged/rounds.jsonl`, line, /"silence_ms": ?\d+/) }]
   })
-  return { rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: null, silences }
+  // Nobody has to have counted the writes. Then the page says that they are not counted.
+  const [writes, ...others] = results.ids(`${series}-confirmed-before-on-disk`).filter((one) => results.fact(one).commit === raw.commit)
+  if (others.length > 0) throw new Refused(`facts.json counts the writes at the commit ${raw.commit} more than once`)
+  return { rounds: of, went_on: results.counted(id, 'value', 'rounds'), of, writes: writes ? writesOf(results, writes) : null, silences }
 }
 
 const overall = (results: Results, name: string, raw: Raw): Overall =>

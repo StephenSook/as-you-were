@@ -56,7 +56,7 @@ For a series that is only in the table, the build reads `crash.jsonl` and `serve
 | Facts | For |
 |---|---|
 | `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
-| `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>` | one server |
+| `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
 
 It counts the same once more, from the folders beside the round or from the line that `summary.txt` has for each machine, and stops when the two differ. A machine whose server did not crash is not counted.

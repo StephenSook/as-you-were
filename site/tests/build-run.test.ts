@@ -112,6 +112,27 @@ test('one server that crashes becomes one run, with a round of another form besi
   expect(run.plain.console.lines.at(-1)!.text).toBe('[    0.000000] Command line: BOOT_IMAGE=/sample')
 })
 
+test('the writes of one server are counted as soon as the facts have them for its own rounds', () => {
+  const out = temp('data')
+  const about = (more: object) => (all: string) => {
+    const facts = JSON.parse(all) as Record<string, object>
+    const id = 'vx-confirmed-before-on-disk-qemu-sample'
+    return JSON.stringify({ ...facts, [id]: { ...facts['vx-went-on-qemu-sample'], value: 1090, n: 1091, unit: 'writes', ...more } }, null, 2)
+  }
+  const take = (more: object) => {
+    const at = copy()
+    edit(at, 'facts.json', about(more))
+    expect(build('--results', at, '--out', out)).toMatchObject({ status: 0, stderr: '' })
+    return load(out, 'one').writes
+  }
+  const writes = take({})
+  // One that was lost is not hidden.
+  expect([writes?.kept.value, writes?.of.value]).toEqual([1090, 1091])
+  expect(writes?.kept).toMatchObject({ path: 'results/facts.json', unit: 'writes' })
+  // The rounds of another program are not these.
+  expect(take({ commit: '0123456789'.repeat(4) })).toBe(null)
+})
+
 test('of one server of three that crashes the pages get the count and no film', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
