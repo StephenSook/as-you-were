@@ -81,16 +81,6 @@ impl Entry {
             Self::Unreadable(_) => Until::Reset,
         }
     }
-
-    pub(super) fn why(&self) -> String {
-        match self {
-            Self::Read(record) => record
-                .why
-                .clone()
-                .unwrap_or_else(|| String::from("no reason was written down")),
-            Self::Unreadable(why) => why.clone(),
-        }
-    }
 }
 
 /// The folder of the files, and what this Linux is.
@@ -123,6 +113,18 @@ impl Records {
 
     pub(super) fn boot(&self) -> &str {
         &self.boot
+    }
+
+    /// Why the machine of this file did not come back. A file without a reason
+    /// is of one that was not tried: then the reason is why all were given up.
+    pub(super) fn why(&self, entry: &Entry) -> String {
+        let record = match entry {
+            Entry::Read(record) => record,
+            Entry::Unreadable(why) => return why.clone(),
+        };
+        let why = record.why.clone();
+        why.or_else(|| self.last_said(&record.from))
+            .unwrap_or_else(|| String::from("no reason was written down"))
     }
 
     pub fn from_environment() -> anyhow::Result<Option<Self>> {
@@ -353,7 +355,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         let records = self.raised.as_ref()?;
         let file = records.file(id);
         match records.entry(id) {
-            Ok(entry) => Some(refusal(&entry.why(), entry.until() == Until::Stop)),
+            Ok(entry) => Some(refusal(&records.why(&entry), entry.until() == Until::Stop)),
             Err(error)
                 if error.kind() == std::io::ErrorKind::NotFound && records.folder.is_dir() =>
             {
@@ -461,7 +463,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     } else if !free && here(id).is_some() {
                         // To end the vmm would let go of the disks and have
                         // the cluster start it elsewhere.
-                        let why = refusal(&self.why_not_back(id, entry), free);
+                        let why = refusal(&self.why_not_back(&records, id, entry), free);
                         alone.insert(id.clone(), format!("{why}. {LEFT_UNTIL_THEN}"));
                         untold.insert(id.clone());
                     } else if let Some(on) = state.machines.get(id).and_then(|it| it.on.clone()) {
@@ -546,7 +548,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             // ended: its vmm may come yet.
             let may_come = matches!(entry, Entry::Read(record)
                 if record.why.is_none() && record.boot == records.boot);
-            let not_back = self.why_not_back(id, entry);
+            let not_back = self.why_not_back(&records, id, entry);
             if !follows {
                 let why = match stopping {
                     true => format!("it did not come back: {not_back}, and {WAITS_FOR_VIEW}"),
@@ -662,12 +664,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     /// Why `id` did not come back, as its file says, or as its vmm said.
-    fn why_not_back(&self, id: &MachineId, entry: &Entry) -> String {
+    fn why_not_back(&self, records: &Records, id: &MachineId, entry: &Entry) -> String {
         match entry {
             Entry::Read(record) if record.why.is_none() => self.shared.over_for_good(id),
             _ => None,
         }
-        .unwrap_or_else(|| entry.why())
+        .unwrap_or_else(|| records.why(entry))
     }
 
     /// What a machine without a file had before is asked no more: it is this
