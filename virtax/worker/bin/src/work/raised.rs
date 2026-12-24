@@ -178,6 +178,50 @@ impl Records {
             && !std::fs::read_to_string(self.came(id)).is_ok_and(|boot| boot == self.boot)
     }
 
+    /// Whether this host went through a reset since `entry` was written: then no
+    /// processor runs anything from before.
+    fn was_reset(&self, entry: &Entry) -> bool {
+        self.reset
+            && match entry {
+                Entry::Read(record) => record.boot != self.boot,
+                Entry::Unreadable(_) => true,
+            }
+    }
+
+    /// An error where a processor of the Linux that ended may still run `id`, as
+    /// its file says now. So it is where the folder does not read, unless it
+    /// `ran` here in a vmm that this worker knew. The memory and the disks of
+    /// such a machine stay here, wherever the cluster has it.
+    pub(super) fn lets_go(&self, id: &MachineId, ran: bool) -> Result<(), String> {
+        let stays = |why: String| format!("what this server has of it is not let go: {why}");
+        if !ran && let Err(error) = std::fs::read_dir(&self.folder) {
+            return Err(stays(self.unread(&error)));
+        }
+        for file in [self.file(id), self.aside(id)] {
+            let entry = match self.read(id, &file) {
+                Ok(entry) => entry,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    Entry::Unreadable(format!("{} does not read: {error}", file.display()))
+                }
+            };
+            if entry.until() == Until::Reset && !self.was_reset(&entry) {
+                return Err(stays(format!(
+                    "a processor of the system that ended may still run it: {}",
+                    self.why(&entry)
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn unread(&self, error: &std::io::Error) -> String {
+        format!(
+            "{}, which names the machines that did not come back, does not read: {error}",
+            self.folder.display()
+        )
+    }
+
     /// Whether there is a file of `id`, one that is being taken away too. Where
     /// that cannot be told there may be one.
     pub(super) fn speak_of(&self, id: &MachineId) -> bool {
@@ -228,12 +272,7 @@ impl Records {
     /// Every machine that has a file, or why the folder does not say. A file
     /// that a worker before this one did not come to take away counts.
     pub(super) fn all(&self) -> Result<BTreeMap<MachineId, Entry>, String> {
-        let failed = |error: std::io::Error| {
-            format!(
-                "{}, which names the machines that did not come back, does not read: {error}",
-                self.folder.display()
-            )
-        };
+        let failed = |error: std::io::Error| self.unread(&error);
         let mut all = BTreeMap::new();
         for file in std::fs::read_dir(&self.folder).map_err(failed)? {
             let file = file.map_err(failed)?.path();
@@ -298,9 +337,12 @@ pub(super) struct Raised {
     pub(super) untold: BTreeSet<MachineId>,
     /// Those this worker's record or a vmm here has and its view does not have
     /// here, so that nothing of them is given up yet: a view that does not
-    /// follow the cluster may be from before they came, and one of them may run
-    /// in a vmm that has not said which machine it has.
+    /// follow the cluster may be from before they came, one of them may run in a
+    /// vmm that has not said which machine it has, and while the folder does not
+    /// read, a file in it may say that a processor still runs one.
     pub(super) unsure: BTreeSet<MachineId>,
+    /// Whether the folder of the files did not read when it was last looked at.
+    pub(super) unread: bool,
     /// Those whose file means a vmm that this worker saw here.
     came: BTreeSet<MachineId>,
     /// Those a person stopped: a start asked for before the stop was seen to
@@ -410,6 +452,17 @@ fn refusal(why: &str, free: bool, from: Option<&NodeName>) -> String {
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
+    /// An error while the memory and the disks of `id`, of which this much is
+    /// `known`, have to stay here, as [`Records::lets_go`] says. A worker that
+    /// takes no machine back keeps none.
+    pub(super) fn may_let_go(&self, id: &MachineId, known: &Known) -> anyhow::Result<()> {
+        let Some(records) = &self.raised else {
+            return Ok(());
+        };
+        let may = records.lets_go(id, known.vmm().is_some());
+        may.map_err(|why| anyhow::anyhow!("{why}"))
+    }
+
     /// Why the vmm at `socket`, which cannot be asked, is not known to have
     /// ended: a program listens there still, though the file is gone. Looked
     /// at only where machines come back.
@@ -509,6 +562,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let stopping =
             |id: &MachineId| here(id).is_none_or(|machine| machine.wanted == Phase::Stopped);
         let reads = all.is_ok();
+        if let Err(why) = &all
+            && !self.raised.unread
+        {
+            tracing::error!("{why}. No machine is started here until it does, and no disk is let go");
+        }
+        self.raised.unread = !reads;
         let all = all.unwrap_or_else(|why| {
             for (id, machine) in state.here(&node) {
                 let slot = self.slots.get(id);
@@ -519,6 +578,13 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         id.clone(),
                         format!("{why}. No machine is started here until it does"),
                     );
+                    untold.insert(id.clone());
+                }
+            }
+            // What a file said of a machine before, it may say still.
+            for (id, why) in &self.raised.alone {
+                if self.raised.untold.contains(id) && !alone.contains_key(id) {
+                    alone.insert(id.clone(), why.clone());
                     untold.insert(id.clone());
                 }
             }
@@ -538,11 +604,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             let stopping = stopping(id);
             let from = here(id).and_then(|machine| machine.arriving.as_ref());
-            let was_reset = records.reset
-                && match entry {
-                    Entry::Read(record) => record.boot != records.boot,
-                    Entry::Unreadable(_) => true,
-                };
+            let was_reset = records.was_reset(entry);
             let free = entry.until() == Until::Stop || was_reset;
             let runs = self.runs_still(id);
             let known = self.known(&view, id).await;
@@ -733,7 +795,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .0
             .keys()
             .chain(self.slots.keys())
-            .filter(|id| here(id).is_none() && (!follows || (silent && !known(id))))
+            .filter(|id| here(id).is_none() && (!follows || ((silent || !reads) && !known(id))))
             .cloned()
             .collect();
         // One that was taken back in a view that did not follow yet can be

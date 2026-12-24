@@ -2,7 +2,7 @@
 
 When a server's Linux ends and a second one brings its machines back, virtax's worker is started again too. It has to take the machines that came back as they are, and it must never start one that did not come back from its disks by itself: its memory would be lost without a word, and a copy of it may still run. For that, whoever brings the machines back writes one file for each machine. The worker reads them at its start and each time it looks at its machines (`virtax/worker/bin/src/work/raised.rs`).
 
-`VIRTAX_RAISED_MACHINES=<folder>` in the worker's environment names the folder, for example `/keep/worker`. Without it the worker does what virtax does. The folder has to be there before the worker starts, also when it is empty: while it does not read, no machine is started on this server.
+`VIRTAX_RAISED_MACHINES=<folder>` in the worker's environment names the folder, for example `/keep/worker`. Without it the worker does what virtax does. The folder has to be there before the worker starts, also when it is empty: while it does not read, no machine is started on this server, and nothing is let go of one that has no monitor here.
 
 ## The file
 
