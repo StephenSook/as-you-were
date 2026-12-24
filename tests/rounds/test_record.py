@@ -235,7 +235,7 @@ def test_the_judges_of_its_time(earlier, tmp_path, checker):
 def test_judges_that_were_changed_since(earlier):
     """The round names the hash of each program that ran. Another one is not the judge of its time."""
     repo, raw, _ = earlier
-    assert {"judge.py", "recheck.go", "bars.json", "cases.json", "plan.sha256", "guest.sh"} <= run.sources().keys()
+    assert {"judge.py", "recheck.go", "cases.json", "plan.sha256", "guest.sh"} <= run.sources().keys()
     change(raw, "meta.json", lambda rows: rows[0]["provenance"]["source_sha256"].update({"recheck.go": "0" * 64}))
     with pytest.raises(ValueError, match="recheck.go"):
         record.then(raw, repo)
@@ -264,7 +264,7 @@ def test_no_program_of_a_stranger_runs(earlier, tmp_path):
     assert len(record.then(raw, repo)[1]) == 2 and ran.exists()
 
 
-@pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json", "bars.json"])
+@pytest.mark.parametrize("named", [{}, None, "judge.py", "recheck.go", "witness.py", "cases.json"])
 def test_every_program_has_to_be_named(earlier, named):
     """The hashes say which programs the round used. One that is not among them is not asked."""
     repo, raw, _ = earlier

@@ -13,14 +13,12 @@ import subprocess
 import time
 
 if __package__:
-    from .bars import planted
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
     from .virtax import NoImage, Rig, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
-    from bars import planted
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
@@ -107,7 +105,7 @@ def locked_server(rig):
 
 def sources(folder=Path(__file__).parent):
     """The hash of each program of a round, and of the judges and the plan."""
-    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "bars.json", "cases.json", "plan.sha256", "guest.sh"]
+    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "cases.json", "plan.sha256", "guest.sh"]
     return {name: sha256((folder / name).read_bytes()).hexdigest() for name in sorted(names)}
 
 
@@ -224,7 +222,7 @@ def coverage(path, trial):
             return False
         # An orderly restart keeps the disk. So a loss after a crash comes from the crash and not from
         # the way in which it is measured.
-        if set(planted(trial["case"], trial["takeover"]).get("none_of", [])) & set(found["reasons"]):
+        if trial["case"] == "restart" and "disk_lost_writes" in found["reasons"]:
             return False
     else:
         if verdict not in ("PASS", "FAIL"):
@@ -251,20 +249,13 @@ def started_anew(r, case, reasons):
         return False
     # The new guest knows nothing of the old connections and has to say so to the caller's Linux. What
     # the caller itself noticed is one of two: the end of a connection, or only its silence.
-    bar = planted(case, False)  # Also where a second Linux of ours should have kept the guest.
-    if not set(bar.get("one_of", reasons)) & set(reasons):
+    if not {"connection_reset", "connection_closed"} & set(reasons):
         return False
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
-    if stream == "original_connection_lost":
-        return True
-    if stream != "missing_reply" or len(r.asked) != len(r.answers) + 1:
-        return False
-    if case == "restart":
-        # The guest was gone before the line that it had been asked for. Nothing of the caller's was on
-        # its way then, and an end of the machine says nothing on the old connections.
-        return r.asked[-1]["op"] == "pulse"
-    return stopped.get("reason") == "new_start" or (
-        stopped.get("reason") == "TimeoutError" and (r.silence or 0) >= RECOVERY * 1000)
+    waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
+              and (r.silence or 0) >= RECOVERY * 1000)
+    return stream == "original_connection_lost" or (
+        case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
 
 def key_scan(keys, out):

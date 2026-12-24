@@ -1183,15 +1183,7 @@ impl Backend for VhostUserBlock {
 
     fn keep(&mut self, beside: u64) {
         self.beside = Some(beside);
-        // A machine that goes on from a state is kept only once its queues
-        // run: where their table is was looked at before that.
-        if let Some(region) = &mut self.region
-            && region.place.is_err()
-        {
-            region.place = place(&region.description, &region.file, self.beside);
-        }
-        // Queues that run already would have nothing to do with a new one.
-        if self.link.is_some() && self.started.is_empty() {
+        if self.link.is_some() {
             self.ask_for_table(QUEUE_SIZE);
         }
     }
@@ -2534,69 +2526,6 @@ mod tests {
         std::fs::remove_file(directory.path().join("inflight")).unwrap();
         let nameless = Region::given(description, file, Some(beside));
         assert_ne!(lack(Some(nameless), true), "");
-    }
-
-    /// A machine that goes on from a point, that was moved here or that was
-    /// hibernated has its disk's queues running before it is kept.
-    #[test]
-    #[ignore = "needs /dev/kvm"]
-    fn a_disk_that_runs_before_its_machine_is_kept_has_its_table_written_down() {
-        let vm = crate::vm::arch::machine_for_tests();
-        let routes = Arc::new(
-            crate::vm::interrupts::Routes::new(Arc::new(vm), Default::default()).expect("routes"),
-        );
-        let msix = Arc::new(crate::vm::interrupts::Msix::new(routes, 2, 0).expect("MSI-X"));
-        let backing = vmm_sys_util::tempfile::TempFile::new().unwrap().into_file();
-        backing.set_len(0x10000).unwrap();
-        let memory = GuestMemoryMmap::from_ranges_with_files([(
-            GuestAddress(0),
-            0x10000,
-            Some(vm_memory::FileOffset::new(backing, 0)),
-        )])
-        .unwrap();
-        for gives in [true, false] {
-            let directory = tempfile::tempdir().unwrap();
-            let at = directory.path().join("table");
-            let beside = directory.path().metadata().unwrap().dev();
-            let (ours, theirs) = UnixStream::pair().unwrap();
-            let asked = Asked::default();
-            let serving = std::thread::spawn({
-                let (asked, at) = (asked.clone(), at.clone());
-                let region = move || gives.then(|| anew(&at));
-                move || serve_inflight_from(theirs, asked, false, Duration::ZERO, region, |_| {})
-            });
-            let mut block = disk();
-            block.link = Some(Link::open(ours, VolumeName::from("kept"), 1).unwrap());
-            let mut queue = Queue::new(256).unwrap();
-            queue.set_size(16);
-            queue.set_desc_table_address(Some(0x1000), Some(0));
-            queue.set_avail_ring_address(Some(0x2000), Some(0));
-            queue.set_used_ring_address(Some(0x3000), Some(0));
-            queue.set_ready(true);
-            let activation = Activation {
-                activated: Activated::FromState,
-                memory: memory.clone(),
-                features: VERSION_1,
-                queues: vec![Some(Active {
-                    queue,
-                    kick: EventFd::new(0).unwrap(),
-                    interrupt: Interrupt {
-                        msix: msix.clone(),
-                        vector: 0,
-                    },
-                })],
-            };
-            block.start(&activation).expect("a start from a state");
-            block.keep(beside);
-            let kept = block.disk().unwrap();
-            assert_eq!(kept.lack.is_empty(), gives, "{kept:?}");
-            let inode = kept.table.map(|table| table.inode);
-            assert_eq!(inode, at.metadata().ok().map(|is| is.ino()));
-            let asked = closed(&mut block, &asked, serving);
-            let asks = asked.iter().filter(|(asked, _)| *asked == GET_INFLIGHT_FD);
-            // The running queues would have nothing to do with a second one.
-            assert_eq!(asks.count(), 1, "{asked:?}");
-        }
     }
 
     #[test]

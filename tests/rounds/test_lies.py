@@ -3,14 +3,13 @@ a case here or in test_accept.py that goes red without it."""
 import json
 import os
 import shutil
-import signal
 import socket
 import threading
 import time
 
 import pytest
 
-from conftest import change, play
+from conftest import change
 import record
 import run
 from witness import Witness
@@ -291,29 +290,6 @@ def test_a_restart_that_left_something_as_it_was(played, tmp_path, field):
             field, steps["open"].get(field))
     change(path, "events.jsonl", same)
     assert not run.observed(path, trial)
-
-
-def test_a_guest_that_was_gone_before_its_line(tmp_path):
-    """The caller waits for a line of the guest and has nothing on its way, and an end of the machine tells
-    the old connections nothing. So the caller hears of it only when it looks at them itself."""
-    def silent(rig):
-        vx, stops = rig.vx, []
-
-        def quiet(*args, timeout=60):
-            if args[:2] == ("machine", "stop"):
-                stops.append(1)
-                if len(stops) == 2:  # The guest speaks first in the second round.
-                    rig.children[-1].send_signal(signal.SIGSTOP)
-                    rig.later(7, rig.children[-1].kill)
-                    return ""
-            return vx(*args, timeout=timeout)
-        rig.vx = quiet
-    root = play(tmp_path, 2, "restart", prepare=silent)
-    lost, silence = record.rows(root / "rounds.jsonl")
-    assert (lost["stream"], silence["stream"]) == ("original_connection_lost", "missing_reply")
-    assert record.rows(root / "2-restart/caller.jsonl")[-1]["op"] == "pulse"
-    assert silence["reasons"][0] == "guest_restarted" and {"connection_reset", "connection_closed"} & set(silence["reasons"])
-    assert (lost["hits"], silence["hits"]) == (1, 1)
 
 
 # The guest's own program.

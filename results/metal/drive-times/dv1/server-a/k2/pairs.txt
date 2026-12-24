@@ -1,6 +1,0 @@
-PAIR processor 0 against 4: quickest way there 156 ticks, back 195 ticks, 110472 rounds | difference -19.5 ticks, limit +-175.5 ticks
-PAIR processor 1 against 4: quickest way there 195 ticks, back 117 ticks, 55525 rounds | difference +39.0 ticks, limit +-156.0 ticks
-PAIR processor 2 against 4: quickest way there 156 ticks, back 234 ticks, 59405 rounds | difference -39.0 ticks, limit +-195.0 ticks
-PAIR processor 3 against 4: quickest way there 156 ticks, back 195 ticks, 54201 rounds | difference -19.5 ticks, limit +-175.5 ticks
-PAIR processor 5 against 4: quickest way there 195 ticks, back 234 ticks, 100262 rounds | difference -19.5 ticks, limit +-214.5 ticks
-PAIRS-END 0 with a counter that goes back

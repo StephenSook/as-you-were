@@ -32,17 +32,6 @@ fn no_such_machine(machine: &str) -> Status {
     )
 }
 
-/// A machine that its worker does not start again by itself after a crash of
-/// its server: the cluster has it running, and why it does not run.
-fn not_back() -> Placed {
-    Placed {
-        id: "m-not-back".to_owned(),
-        phase: model::Phase::Running.into(),
-        waiting: Some("it did not come back: no table. Stop it".to_owned()),
-        ..placed()
-    }
-}
-
 fn placed() -> Placed {
     Placed {
         needs: None,
@@ -406,8 +395,6 @@ impl m::machine_server::Machine for Fake {
                 waiting: Some("no worker has room for it".to_owned()),
                 ..placed()
             }))
-        } else if machine == "m-not-back" {
-            Ok(Response::new(not_back()))
         } else if machine == "m-called-off" {
             Ok(Response::new(Placed {
                 id: machine,
@@ -436,11 +423,9 @@ impl m::machine_server::Machine for Fake {
         &self,
         request: Request<m::ListRequest>,
     ) -> Result<Response<m::ListAnswer>, Status> {
-        let request = request.into_inner();
-        let machines = match (request.phase, request.on.as_deref()) {
-            (Some(_), _) => Vec::new(),
-            (None, Some("worker-crashed")) => vec![placed(), not_back()],
-            (None, _) => vec![placed()],
+        let machines = match request.into_inner().phase {
+            Some(_) => Vec::new(),
+            None => vec![placed()],
         };
         Ok(Response::new(m::ListAnswer { machines }))
     }
@@ -1250,12 +1235,6 @@ async fn list_and_start() {
     );
     let output = vx(api, &["machine", "list", "--phase", "paused"], b"").await;
     assert_eq!(text(&output.stdout), "No machines.\n");
-    let output = vx(api, &["machine", "list", "--on", "worker-crashed"], b"").await;
-    assert_eq!(
-        text(&output.stdout),
-        "ID          NAME  KIND  PHASE              CPUS  MEMORY  WORKER    WAITING FOR\nm-1         web   oci   stopped → running  2     2 GiB   worker-1\nm-not-back  web   oci   running            2     2 GiB   worker-1  it did not come back: no table. Stop it\n",
-        "a machine that does not run though it is said to is told apart"
-    );
     let output = vx(api, &["machine", "start", "m-1"], b"").await;
     assert_eq!(text(&output.stdout), "Starting machine m-1\n");
 }
@@ -1538,13 +1517,6 @@ async fn get_says_what_a_machine_is_waiting_for() {
     assert!(
         text(&output.stdout)
             .contains("Phase: stopped → running\n Waiting for: no worker has room for it\n"),
-        "{}",
-        text(&output.stdout)
-    );
-    let output = vx(api, &["machine", "get", "m-not-back"], b"").await;
-    assert!(
-        text(&output.stdout)
-            .contains("Phase: running\n Waiting for: it did not come back: no table. Stop it\n"),
         "{}",
         text(&output.stdout)
     );
