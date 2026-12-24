@@ -44,6 +44,16 @@ jobs:
       - id: list
         run: echo "list=$(bash models/parts.sh json)" >> "$GITHUB_OUTPUT"
 
+  # The numbers of states on the page are those that a search has to find again to pass.
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash models/parts.sh page
+
   search:
     needs: parts
     if: github.event_name != 'workflow_dispatch' || inputs.long == 'none'

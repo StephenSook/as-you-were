@@ -24,3 +24,4 @@ RATE=1 gives the first kernel's measured clock rate to the second one (tsc_early
 rvmm.c, newer: the note is ONE store and comes before the work; the next monitor does the work from the note if the device's own state does not show it. The RESULT line prints the last number from before that repair.
 srv/draintest.sh  on a living server: how long the drives need for the orders that are open when no new ones come. Compare it with the time of the first look after a crash: if the drives are faster than that, a round shows nothing.
 Not in a git repository: this folder is plain files on the PC.
+eyes.sh, passed.py, shutway.py (for the folder shut-way, with As You Were and not with this rig): eyes.sh runs in the second Linux and writes down what passes on each network device; passed.py makes text of it, with words for the addresses; shutway.py reads those texts.

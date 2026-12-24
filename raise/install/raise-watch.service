@@ -6,6 +6,8 @@ After=raise-arm.service
 # As for raise-arm.service: no mounts of its own.
 [Service]
 Type=oneshot
+# Longer than all that arm.sh waits for. A look that hangs would be the last one.
+TimeoutStartSec=10min
 ExecStart=/usr/lib/raise/arm.sh watch
 Nice=10
 # The journal gets what it says, and not each time that it starts and ends well.

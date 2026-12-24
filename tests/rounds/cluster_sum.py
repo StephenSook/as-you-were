@@ -95,8 +95,11 @@ def spread(values):
 
 def numbers(name, found, commit):
     started, found = len(found), [f for f in found if not broke_off(f)]
-    machines = [m for f in found for m in f["machines"].values()]
-    kept = [f["kept"] for f in found]
+    # Those whose own server crashed. The others were only asked meanwhile, and have numbers of their own.
+    crashed = [[m for m in f["machines"].values() if m["case"] != "live"] for f in found]
+    machines = [m for of_one_run in crashed for m in of_one_run]
+    beside = [m for f in found for m in f["machines"].values() if m["case"] == "live"]
+    kept = [sum(m["verdict"] == "PASS" for m in of_one_run) for of_one_run in crashed]
     # A write that was on its way can be on the disk too. A disk that nobody could read is in neither the sum nor the n.
     looked = [m for m in machines if m["on_disk"] is not None and m["confirmed"] is not None]
     lines = {"runs": (len(found), "runs", started, None),
@@ -106,9 +109,22 @@ def numbers(name, found, commit):
                                    sum(m["confirmed"] for m in looked), None),
              "confirmed-before-on-disk": (sum(min(m["on_disk"], m["confirmed_before"] or 0) for m in looked), "writes",
                                           sum(m["confirmed_before"] or 0 for m in looked), None),
+             "confirmed-before-order-on-disk": (
+                 sum(min(m["on_disk"], m["confirmed_before_order"] or 0) for m in looked), "writes",
+                 sum(m["confirmed_before_order"] or 0 for m in looked), None),
              "met-request": (sum(f["met"].get("request", 0) for f in found), "machines", len(machines), None),
              "met-guest-line": (sum(f["met"].get("guest_line", 0) for f in found), "machines", len(machines), None)}
-    for key, values in (("silent-s", [m["silence_ms"] / 1000 for m in machines if m["verdict"] == "PASS"]),
+    if beside:
+        lines["beside-went-on"] = (sum(m["verdict"] == "PASS" for m in beside), "machines", len(beside), None)
+        lines["beside-answered"] = (sum(m["answered_beside"] for m in beside), "questions",
+                                    sum(m["asked_beside"] for m in beside), None)
+        middle, worst, n = spread([m["longest_wait_ms"] for m in beside])
+        lines["beside-slowest-ms"] = (middle, "milliseconds", n, worst)
+        lines["called-dead"] = (sum(len(f["gave_up"]) for f in found), "servers", sum(len(f["back"]) for f in found), None)
+    # From the order to crash until virtax's worker on that server runs again.
+    worker = [f["times"].get(f"server {n} virtax") for f in found for n in f["back"] if beside and n != "1"]
+    for key, values in (("beside-pause-s", [m["longest_pause_ms"] / 1000 for m in beside]), ("worker-s", worker),
+                        ("silent-s", [m["silence_ms"] / 1000 for m in machines if m["verdict"] == "PASS"]),
                         ("started-again-s", [m["again_ms"] / 1000 for m in machines if m["again_ms"] is not None]),
                         ("wrote-s", [m["wrote_ms"] / 1000 for m in machines if m["wrote_ms"] is not None]),
                         ("last-panic-s", [f["times"].get("last panic") for f in found]),
@@ -118,8 +134,17 @@ def numbers(name, found, commit):
         middle, worst, n = spread(values)
         if n:
             lines[key] = (round(middle, 1), "seconds", n, round(worst, 1))
+    middle, worst, n = spread([f["load"] for f in found])
+    if n:
+        lines["load-before"] = (round(middle, 2), "load", n, round(worst, 2))
     return ["FACT " + json.dumps(dict(id=f"{name}-{key}", value=value, unit=unit, n=n, worst=worst, commit=commit, run=name))
             for key, (value, unit, n, worst) in lines.items()]
+
+
+def name_of(folder):
+    """The runs of one question can lie side by side in one folder. The names of their numbers begin with its name."""
+    parts = folder.resolve().parts
+    return "-".join(parts[parts.index("results") + 1:]) if "results" in parts else folder.name
 
 
 def summary(folder):
@@ -131,11 +156,11 @@ def summary(folder):
         raise ValueError(f"{folder}: {len(makers)} different programs made these runs")
     (commit, virtax), = makers
     ends = Counter(f["verdict"] for f in found.values())
-    lines = [f"{folder.name}: {len(found)} {"run" if len(found) == 1 else "runs"}, {virtax} Tests at {commit}: "
+    lines = [f"{name_of(folder)}: {len(found)} {"run" if len(found) == 1 else "runs"}, {virtax} Tests at {commit}: "
              + ", ".join(f"{n} {end}" for end, n in sorted(ends.items())), ""]
     for root, one in found.items():
         lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), said[root], ""]
-    return "\n".join(lines + numbers(folder.name, list(found.values()), commit)) + "\n"
+    return "\n".join(lines + numbers(name_of(folder), list(found.values()), commit)) + "\n"
 
 
 def main(argv):
