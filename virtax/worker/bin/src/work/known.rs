@@ -22,9 +22,7 @@ use super::raised::{Entry, WAITS_FOR_VIEW, another_ones};
 use super::{
     Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, durable, holding, lock,
 };
-#[cfg(test)]
-use crate::names::VolumeName;
-use crate::names::{MachineId, NodeName};
+use crate::names::{MachineId, NodeName, VolumeName};
 use crate::state::{Machine, Phase, State};
 use crate::vmm::Process;
 use crate::waiting;
@@ -326,6 +324,34 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 Err(format!("{NOT_KNOWN}{}", silent(socket)))
             }
         }
+    }
+
+    /// Whether `volume` is another worker's by what the cluster agreed: that one
+    /// has it, or the machine it is a disk of. What this server has of it is
+    /// old then. The storage server looks by itself whether another one had it
+    /// and let it go: it has more to tell that by. A worker that takes no
+    /// machine back finds no such disk.
+    pub(super) fn is_elsewhere(&self, volume: &VolumeName) -> Result<bool, &'static str> {
+        if self.raised.is_none() {
+            return Ok(false);
+        }
+        let view = self.view();
+        if view.followed.is_none() {
+            return Err(WAITS_FOR_VIEW);
+        }
+        let agreed = self.parts.cluster.agreed();
+        let Some(found) = agreed.volumes.get(volume) else {
+            return Ok(false);
+        };
+        if let Some(holder) = found.held.as_ref().or(found.open.as_ref()) {
+            return Ok(*holder != self.node());
+        }
+        // A machine that starts on another worker has its disks open there
+        // only once that worker has said that it runs.
+        let node = self.node();
+        let has = |machine: &Machine| machine.disks.iter().any(|disk| disk.volume == *volume);
+        let mut machines = agreed.machines.values();
+        Ok(machines.any(|it| it.on.as_ref().is_some_and(|on| *on != node) && has(it)))
     }
 
     /// The worker that `id` comes from by what the cluster agreed, where this

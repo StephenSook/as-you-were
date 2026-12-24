@@ -422,6 +422,7 @@ mod brought;
 mod calledoff;
 mod coming;
 mod disks;
+mod elsewhere;
 mod fetched;
 mod forgotten;
 mod giving_up;
@@ -2243,6 +2244,12 @@ struct Here {
     /// The disk orders of a move, in the order given: what, and of which
     /// volume.
     disks: Vec<(&'static str, String)>,
+    /// The volumes given up that the worker said another one has.
+    elsewhere: Vec<String>,
+    /// Is of a build before the worker could say that: it refuses to give up
+    /// what takes writes, and sends the order back without what it does not
+    /// know.
+    knows_no_elsewhere: bool,
     /// Volumes whose TakeOver fails, once each.
     take_over_fails: BTreeSet<String>,
     /// A volume whose TakeOver is answered only from this instant on, and
@@ -2506,12 +2513,27 @@ impl FakeStorage {
                 }
             }
             O::GiveUp(give_up) => {
-                self.here.lock().unwrap().held.remove(&give_up.volume);
-                self.here
-                    .lock()
-                    .unwrap()
-                    .disks
-                    .push(("give up", give_up.volume.clone()));
+                let mut here = self.here.lock().unwrap();
+                here.disks.push(("give up", give_up.volume.clone()));
+                if give_up.elsewhere && here.knows_no_elsewhere {
+                    let volume = give_up.volume;
+                    return vec![told(wire::told::Told::Failed(wire::TellFailed {
+                        why: format!("volume {volume} is not released"),
+                        order: Some(wire::Ordered {
+                            order: Some(O::GiveUp(wire::OrderGiveUp {
+                                volume,
+                                elsewhere: false,
+                            })),
+                            trace: None,
+                        }),
+                        takes_writes: true,
+                    }))];
+                }
+                here.held.remove(&give_up.volume);
+                if give_up.elsewhere {
+                    here.elsewhere.push(give_up.volume.clone());
+                }
+                drop(here);
                 vec![told(wire::told::Told::Dropped(wire::TellDropped {
                     volume: give_up.volume,
                 }))]
