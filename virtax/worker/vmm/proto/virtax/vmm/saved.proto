@@ -127,6 +127,34 @@ message Device {
   bytes device_config = 7;
   Plugged plugged = 8;
   uint32 next_port = 9;
+  // A strict machine's net: how its transmit queues stand at the gate.
+  Held held = 10;
+}
+
+// The gate of a strict machine for one net, as a state holds it
+// (worker/vmm/src/hold.rs). Places count the frames of one transmit queue
+// since the machine was made.
+message Held {
+  // The owner number under which the state was saved.
+  uint64 owner = 1;
+  // The owner before that one; 0 when there was none.
+  uint64 before = 2;
+  repeated HeldQueue queues = 3;
+}
+
+message HeldQueue {
+  // The place of the next frame to leave.
+  uint64 next = 1;
+  // Frames below this place were made before the owner before: no owner
+  // sends them again.
+  uint64 skip = 2;
+  // The place at which the owner of this state began: frames below it, and
+  // not below skip, were made under the owner before.
+  uint64 began = 3;
+  // The place up to which frames waited when the state was saved.
+  uint64 end = 4;
+  // Which of the net's transmit queues this is, counted from 0.
+  uint32 queue = 5;
 }
 
 message Plugged {

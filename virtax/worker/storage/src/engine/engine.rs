@@ -15,8 +15,8 @@ use super::format::{
     BLOCK, BLOCK_U64, LayerState, MapHeader, PinnedOpen, Pushed, decode_extents, tag,
 };
 use super::layer::{
-    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, keep_clean, newest_checkpoint, push,
-    referenced, replay,
+    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, Replay, Replayed, keep_clean,
+    newest_checkpoint, push, referenced, replay,
 };
 use super::place::{Found, PoolPlace, Stream};
 use super::shared::Shared;
@@ -29,6 +29,7 @@ mod follow;
 #[path = "let_go.rs"]
 mod let_go;
 
+use follow::Pooled;
 pub use follow::{Followed, Released, Tail};
 
 type Slot = Arc<Mutex<Option<Arc<Disk>>>>;
@@ -745,7 +746,30 @@ impl Engine {
     }
 
     pub fn warm(&self, volume: &VolumeName) -> Result<Arc<Disk>, EngineError> {
-        self.warm_as(volume, false)
+        self.warm_as(volume, false, false)
+    }
+
+    /// Begins to open each disk kept through a crash, ahead of the machine
+    /// that asks for it: it waits for the disk's log to be read back. Only
+    /// from what was kept: once a worker is back, it says which are opened.
+    pub fn warm_kept(self: &Arc<Self>) {
+        let volumes = self.kept().map(|keep| keep.volumes()).unwrap_or_default();
+        let most = volumes.len().min(OPENED_AT_ONCE);
+        let volumes = Arc::new(Mutex::new(volumes));
+        for _ in 0..most {
+            let (engine, volumes) = (Arc::clone(self), Arc::clone(&volumes));
+            self.shared.spawn("virtax-kept".to_owned(), move || {
+                let next = || {
+                    let mut volumes = volumes.lock().unwrap_or_else(PoisonError::into_inner);
+                    volumes.pop()
+                };
+                while let Some(volume) = next() {
+                    if let Err(error) = engine.warm_as(&volume, false, true) {
+                        tracing::warn!(%volume, %error, "a disk kept through a crash is not opened ahead of its machine");
+                    }
+                }
+            });
+        }
     }
 
     /// Warms `volume` for a machine on its way here that has not run here: a
@@ -753,12 +777,17 @@ impl Engine {
     /// one taken over is, and nothing of it is given back. A volume warm here
     /// already is answered as it is.
     pub fn warm_until_resumed(&self, volume: &VolumeName) -> Result<Arc<Disk>, EngineError> {
-        self.warm_as(volume, true)
+        self.warm_as(volume, true, false)
     }
 
-    fn warm_as(&self, volume: &VolumeName, until_resumed: bool) -> Result<Arc<Disk>, EngineError> {
+    fn warm_as(
+        &self,
+        volume: &VolumeName,
+        until_resumed: bool,
+        kept_alone: bool,
+    ) -> Result<Arc<Disk>, EngineError> {
         let warmed = self.asking_again(volume, ASKED_AGAIN_MOST, |last| {
-            self.warm_as_once(volume, until_resumed, last)
+            self.warm_as_once(volume, until_resumed, kept_alone, last)
         });
         if warmed.is_err() {
             self.forget_empty_slot(volume);
@@ -885,6 +914,7 @@ impl Engine {
         &self,
         volume: &VolumeName,
         until_resumed: bool,
+        kept_alone: bool,
         last: bool,
     ) -> Result<Arc<Disk>, EngineError> {
         if self.shared.is_stopped() {
@@ -900,7 +930,7 @@ impl Engine {
             }
         }
         let started = Instant::now();
-        let ((record, segments), by, opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), by, opening) = self.volume_then_opening(volume, kept_alone)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {
@@ -2254,6 +2284,9 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        if self.kept().is_some() && self.answered(name)?.is_none() {
+            self.refuse_behind_the_pool(name, found, &replayed)?;
+        }
         // What the log goes on behind must be on the drive before it: a server
         // that did not write through can have left it in the page cache alone.
         if self.kept().is_some() {
@@ -2302,6 +2335,33 @@ impl Engine {
         layer.set_map_places(found.map.clone());
         layer.set_checkpoints(&found.checkpoint, newest.as_ref(), from);
         Ok(layer)
+    }
+
+    /// Refuses layer `name` when the pool has its log on from where this
+    /// worker's own copy of it ends. A server that keeps disks has written
+    /// through what it pushes, so lost power has taken that from the drive of
+    /// one that kept none, or an end that was lost before is still in the
+    /// pool: which of the two cannot be told.
+    fn refuse_behind_the_pool(
+        &self,
+        name: &LayerName,
+        found: &Found,
+        own: &Replayed,
+    ) -> Result<(), EngineError> {
+        let segment = self.shared.segment;
+        let mut pooled = Replay::starting(tag(name.as_str()), segment, None);
+        (pooled.at, pooled.seq) = (own.end, own.seq);
+        pooled.through_end(&Pooled::new(&found.log, segment, None))?;
+        match pooled.seq - own.seq {
+            0 => Ok(()),
+            more => Err(EngineError::NotAsAnswered {
+                layer: name.clone(),
+                why: format!(
+                    "its log ends after {} batches on this server's drive, and the pool has more of it: {more} batches. A storage server that keeps no disks opens it as the drive has it",
+                    own.seq
+                ),
+            }),
+        }
     }
 
     fn replayed(
@@ -2973,15 +3033,21 @@ impl Engine {
     /// among them. A forget, give-up or drop that took the lock between the
     /// answer and the lock may have removed from this worker a layer the
     /// answer names: the volume is then asked for again. Answers also whether
-    /// it was the worker who answered.
+    /// it was the worker who answered, who is not asked for what was
+    /// `kept_alone`.
     pub(super) fn volume_then_opening(
         &self,
         volume: &VolumeName,
+        kept_alone: bool,
     ) -> Result<(Answered, By, std::sync::RwLockReadGuard<'_, ()>), EngineError> {
         loop {
             let seen = self.forgot.load(std::sync::atomic::Ordering::SeqCst);
             let (answer, by) = match self.kept().and_then(|keep| keep.saved(volume)) {
                 Some(kept) => (kept?, By::Kept),
+                None if kept_alone => {
+                    let why = "the worker is back, and says which disks are opened";
+                    return Err(EngineError::Unanswered(why.to_owned()));
+                }
                 None => (self.shared.cluster.volume(volume)?, By::Worker),
             };
             let opening = self.forgetting.read().map_err(|_| EngineError::Stopped)?;
@@ -3351,6 +3417,7 @@ impl Engine {
     pub fn stop_within(&self, within: Duration) -> bool {
         self.shared.halt();
         self.pins.wake();
+        self.wake_room();
         let pushing = self
             .pushing
             .lock()
@@ -3370,6 +3437,10 @@ impl Engine {
 pub struct Marks(Vec<(Arc<Layer>, u64)>);
 
 pub const STOP_WAITS_MOST: Duration = Duration::from_secs(10);
+
+/// How many of the disks kept through a crash are opened at once ahead of
+/// their machines: each reads its log back, which takes a processor's time.
+const OPENED_AT_ONCE: usize = 8;
 
 const WRITING: &str = ".new";
 /// Refuses, before the last try, a chain whose first frozen layer that is

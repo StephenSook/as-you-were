@@ -22,6 +22,15 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
   a server where the unit does not run.
+- `raise-net put <file> <tap>...` puts connections back only for the machines with these taps: those that were kept and are
+  about to go on. All machines keep their nets and public ports. Without a tap everyone's connections come back.
+- `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections away again
+  while the dead Linux' memory can still be read. Whoever the machine had connected to outside gets a reset for the next
+  packet and does not wait. A caller of a public port still waits, because the port leads to the machine as before.
+- What did not come back is said in one line for each machine: `LEFT OUT: machine <address> (<tap>): <n> entries of its
+  connections did not come back: <reason>`. `put` and `end` print it, the unit writes it into the server's log when it
+  starts, and `raise-net status` prints it until the server starts anew. It does not make `status` end with 1: it is about
+  the crash that was, not about the next one.
 
 A server of a cluster has one half of this list. `raise-net take` prints which kind it sees, by the pins that are there:
 

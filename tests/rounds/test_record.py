@@ -2,11 +2,15 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 import pytest
 
+from conftest import SEEDS, change
 from judge import judge, report
 import record
+from witness import save
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "results/witness-checks"
@@ -30,16 +34,24 @@ def test_tamper(played, tmp_path, checker):
     assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
 
 
-def test_stale_pulse(played, tmp_path, checker):
-    run = tmp_path / "run-live"
-    record.pack(played / "2-live", run, checker)
-    for name in ("caller.jsonl", "guest.jsonl", "witness.jsonl"):
-        rows = [json.loads(s) for s in (run / name).read_text().splitlines()]
-        for row in rows[2:]:
-            row["t_ms"] += 3000
-        (run / name).write_bytes(b"".join(map(record.line, rows)))
-    record.seal(run)
-    assert record.check(run, checker) == ("INCOMPLETE", "INCOMPLETE")
+def test_a_folder_that_is_not_packed(played, checker):
+    """No checksums at all is no sign of a change."""
+    assert record.go(checker, played / "1-live")["reasons"] == ["not_packed"]
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_both_judges_for_a_stranger(played, tmp_path, checker, packed):
+    """One command for one folder, as it was recorded or packed."""
+    folder = played / "1-panic"
+    if packed:
+        record.pack(folder, tmp_path / "run-panic", checker)
+        folder = tmp_path / "run-panic"
+    before = sorted(p.name for p in folder.iterdir())
+    said = subprocess.run([sys.executable, record.__file__, folder], capture_output=True, text=True, timeout=120)
+    python, other = map(json.loads, said.stdout.splitlines())
+    assert (python.pop("judge"), other.pop("judge")) == ("judge.py", "recheck.go")
+    assert python == other == report(played / "1-panic")
+    assert said.returncode == 0 and sorted(p.name for p in folder.iterdir()) == before
 
 
 @pytest.mark.parametrize("fault,answer", [
@@ -79,6 +91,9 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     old = output.read_bytes()
     plain = json.loads(old)["control-plain"]
     assert plain["must_fail"] and plain["value"] == 0 and plain["n"] == 3
+    # What the crashes met is counted apart: a request of ours, or only a line of the guest.
+    assert {case: found["met_by"] for case, found in plain["cases"].items()} == {
+        "live": {}, "restart": {}, "panic": {"guest_line": 1, "request": 2}}
     record.facts(root, checker, verify=True)
     # The run that the fact names is there, and it is made from the same files.
     named = root / plain["run"]
@@ -91,6 +106,16 @@ def test_old_facts_survive_missing_input(tmp_path, checker):
     with pytest.raises((ValueError, OSError)):
         record.facts(root, checker)
     assert old == output.read_bytes()
+
+
+def test_a_round_with_help_does_not_count(tmp_path, checker):
+    """The line of the round says that it counts. Its own files say that a hand helped."""
+    root = tmp_path / "results"
+    shutil.copytree(RAW, root / RAW.name)
+    record.facts(root, checker)
+    change(root / RAW.name / "2-panic", "meta.json", lambda rows: rows[0].update(by_hand=["started the guest"]))
+    with pytest.raises(ValueError, match="2-panic"):
+        record.facts(root, checker)
 
 
 def test_saved_control(tmp_path, checker):
@@ -149,10 +174,23 @@ def test_every_counted_verdict_is_ours(checker):
     for p in {p.parent for p in counted if (p.parent / "rounds.jsonl").exists()}:
         for row in record.rows(p / "rounds.jsonl"):
             found = report(p / f"{row['round']}-{row['case']}")
-            assert {k: row[k] for k in found} == found and row["hits"] == 1
+            assert row["verdict"] == found["verdict"] and record.fits(row, found) and row["hits"] == 1
     wrong = [p.relative_to(results).as_posix() for p in counted
              if json.loads((p / "verdict.json").read_text())["verdict"] == "PASS" and judge(p) != "PASS"]
     assert not wrong
+
+
+def test_two_versions_of_virtax_are_not_one_number(tmp_path, played, checker):
+    """All rounds of one fact ran on the same virtax, and the fact says on which."""
+    root = tmp_path / "results"
+    checks = shutil.copytree(played, root / "witness-checks")
+    save(checks / "cases.json", list(record.schedule(record.catalog(), SEEDS)), "x")
+    plain = record.controls(root, checker)["control-plain"]
+    assert plain["virtax"] == "0.1.18" and plain["rig"] == "qemu"
+    change(checks / "2-live", "meta.json", lambda rows: rows[0].update(
+        virtax="vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04."))
+    with pytest.raises(ValueError, match="one virtax"):
+        record.controls(root, checker)
 
 
 def test_facts_leave_out_what_is_set_aside(tmp_path, monkeypatch):

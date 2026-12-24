@@ -81,11 +81,11 @@ pub(crate) fn found() -> String {
         let machine = Machine::found(control, name, region.own.as_str(), PAGES);
         for page in 0..PAGES {
             match last(page, written) {
-                0 => machine.holds_zeros(page),
                 // The machine wrote the page once more and was not told so yet.
                 _ if name == "merged"
                     && page == (writes + 1) % PAGES
                     && machine.has(page, "merged", writes + 1) => {}
+                0 => machine.holds_zeros(page),
                 write => machine.holds(page, "merged", write),
             }
         }

@@ -171,7 +171,7 @@ const READ_AHEAD: u64 = 4 << 20;
 
 /// The places of the pool a live layer's log is in, read straight from the
 /// pool and kept only for one read on: another worker is still writing them.
-struct Pooled<'a> {
+pub(super) struct Pooled<'a> {
     places: &'a BTreeMap<u32, PoolPlace>,
     segment: u64,
     /// Where the pool has the log up to: what lies before it is written and
@@ -183,7 +183,11 @@ struct Pooled<'a> {
 }
 
 impl<'a> Pooled<'a> {
-    fn new(places: &'a BTreeMap<u32, PoolPlace>, segment: u64, through: Option<u64>) -> Self {
+    pub(super) fn new(
+        places: &'a BTreeMap<u32, PoolPlace>,
+        segment: u64,
+        through: Option<u64>,
+    ) -> Self {
         Self {
             places,
             segment,
@@ -321,7 +325,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), _, opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), _, opening) = self.volume_then_opening(volume, false)?;
         if record.open.as_ref() == Some(&self.shared.pools.node) {
             return Err(EngineError::Invalid(format!(
                 "volume {volume} is open here already, and is not followed"
@@ -502,7 +506,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), by, _opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), by, _opening) = self.volume_then_opening(volume, false)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {

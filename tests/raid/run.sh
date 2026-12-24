@@ -4,8 +4,8 @@
 # usage: run.sh <raise-next> [<case>...]      ends with the number of checks that failed
 # It needs a computer with KVM that runs the Linux whose drivers go into the image (Ubuntu's 7.0.0), and from Ubuntu
 # qemu-system-x86, mdadm, kexec-tools, busybox-static, cpio, zstd. No root, and nothing of this computer is changed.
-# What it does not do: no machine runs there, and raise-first is not in it. So who lets the drives be made equal again is
-# this test itself and not raise-next, and nobody else took the bus from the drives before.
+# What it does not do: no machine runs there, and raise-first is not in it. So of the two ways through raise-next only
+# the one of a server without machines goes to its end here, and the bus was not taken from the drives before.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -109,7 +109,9 @@ whole() { # a crash and the second Linux after it, with both drives
   check "$layout, not written yet" 'state clean, action frozen, without 0' "$(said 'after the mount' | sed 's/active/clean/; s/read-auto/clean/')"
   is_back "$layout"
   check "$layout, still not made equal" 'action frozen, without 0' "$(said 'after a write')"
-  check "$layout, there was something to do" 'action resync' "$(said 'let go')"
+  boot "$work/second.img" 'ayw=next' "$work/a" "$work/b"
+  check "$layout, the whole way" 'next 0:' "$(said next)"
+  check "$layout, made equal after it" 'action resync, without 0' "$(said 'let go')"
 }
 refused() { # refused <reason>
   server

@@ -1,6 +1,6 @@
 #!/bin/busybox sh
 # Runs inside the virtual server of run.sh as its first program, and once more as the first one of its second Linux.
-# What it does stands on the kernel's line: ayw=make|describe|crash|second, and layout=<how the root lies on the drives>.
+# What it does stands on the kernel's line: ayw=make|describe|crash|second|next, and layout=<how the root lies on the drives>.
 export PATH=/bin:/sbin
 /bin/busybox mkdir -p /proc /sys /dev /tmp /new /out
 /bin/busybox --install -s /bin 2> /dev/null
@@ -14,6 +14,8 @@ ayw=$(told ayw) layout=$(told layout) size=$(told size)
 # Linux' own lines would stand in the middle of what this program says. A panic is still printed.
 echo 1 > /proc/sys/kernel/printk
 say() { echo "SAYS $*"; }
+# So slow that the two are never equal in this test: there is always something left to do after a crash.
+for limit in max min; do echo 100 > /proc/sys/dev/raid/speed_limit_$limit; done
 asks() { # asks <word> <command...>: how it ended and what it said, on one line
   word=$1 code=0
   shift
@@ -26,17 +28,17 @@ md() { cat "/sys/block/md0/md/$1" 2> /dev/null; }
 raid() { say "$1: state $(md array_state), action $(md sync_action), without $(md degraded), equal up to $(md resync_start)"; }
 
 # Each layout has the root on the second part of each drive, as a rented server has it.
-one=/dev/nvme0n1p2 two=/dev/nvme1n1p2 root=/dev/md0
+root=/dev/md0
 drives() {
   while read -r module; do insmod "/modules/$module"; done < /modules/list
-  for _ in $(seq 100); do [ ! -e /dev/nvme0n1 ] || [ ! -e /dev/nvme1n1 ] || return 0; sleep 0.05; done
+  for _ in $(seq 100); do [ ! -e /dev/nvme0n1 ] || [ ! -e /dev/nvme1n1 ] || break; sleep 0.05; done
+  # Linux does not number them in the same order at each start.
+  one=/dev/nvme0n1p2 two=/dev/nvme1n1p2
+  if grep -q d2 /sys/class/nvme/nvme0/serial; then one=/dev/nvme1n1p2 two=/dev/nvme0n1p2; fi
 }
 parts() { for _ in $(seq 100); do [ ! -e $one ] || [ ! -e $two ] || return 0; sleep 0.05; done; }
 make_raid() { yes | mdadm --create $root --run "$@"; }
 together() { # together make|find: lets $root be what this layout's root lies on
-  # So slow that the two are never equal in this test: there is always something left to do after a crash.
-  echo 100 > /proc/sys/dev/raid/speed_limit_max
-  echo 100 > /proc/sys/dev/raid/speed_limit_min
   case $layout in
     plain) root=$one ;;
     lvm | crypt)
@@ -66,7 +68,7 @@ case $ayw in
     # By its path: busybox has one of this name too and takes its own first.
     /bin/mke2fs -q -F -t ext4 $root && mount -t ext4 $root /new
     for part in bin sbin lib lib64 usr modules init raise-next vmlinuz; do [ ! -e /$part ] || cp -a /$part /new/; done
-    mkdir -p /new/proc /new/sys /new/dev
+    mkdir -p /new/proc /new/sys /new/dev /new/run /new/keep
     umount /new && say made
     end
     ;;
@@ -111,8 +113,17 @@ case $ayw in
     raid 'after a write'
     echo 3 > /proc/sys/vm/drop_caches
     if [ "$(sum /real/after)" = "$written" ]; then say 'read back right'; else say 'read back WRONG'; fi
-    echo idle > /sys/block/md0/md/sync_action && sleep 0.2 && raid 'let go'
     umount /real
+    end
+    ;;
+  next)
+    # The whole of raise-next on a server without machines. It stays in the server's own system, this one does not.
+    for at in /run /keep; do mkdir -p $at && mount -t tmpfs tmpfs $at; done
+    mkdir /run/raise
+    RAISE_KEEPS=connections /next > /said 2>&1
+    say "next $?: $(tail -1 /said)"
+    raid 'let go'
+    cat /said
     end
     ;;
 esac

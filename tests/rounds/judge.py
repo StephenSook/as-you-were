@@ -20,12 +20,15 @@ else:
 
 Verdict = Literal["PASS", "FAIL", "INCOMPLETE", "INVALID"]
 OUTCOMES = ("PASS", "FAIL", "INCOMPLETE", "INVALID")
+# What a judge says besides the verdict. It goes into the line of the round.
+SAID = ("reasons", "confirmed", "on_disk", "waited_ms", "silence_ms", "met_by")
 RECOVERY = w.RECOVERY
 # The test server died of the computer under it, not of a planted crash.
 FAULT = re.compile(r"segfault at .*? error [4-7c-f][0-9a-f]\b|control protection|exitcode=0x0000008b\b")
 SCHEMA = 4  # of a round's files. A round in an older form counts for nothing.
-VERSION = "vx 0.1.18, built from 0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d."
-OURS = re.compile(r"vx 0\.1\.18(?:\+ayw\.[0-9a-f]{8,40})?, built from [0-9a-f]{40}\.")
+# The releases of virtax that count, each with the commit that its `vx` names.
+VIRTAX = {"0.1.18": "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d",
+          "0.1.19": "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"}
 KERNEL = re.compile(r"6\.18\.66[\w.+-]*")
 FILES = ("events.jsonl", "caller.jsonl", "guest.jsonl", "meta.json", "verdict.json")
 
@@ -65,6 +68,13 @@ def text(path, reason="missing_console"):
     return path.read_text(errors="replace")
 
 
+def release(line, ours=False):
+    """The release of virtax that this line of `vx` names, or None if it does not count. A build of
+    ours names the release it was made from. It may take over and is no control."""
+    m = re.fullmatch(r"vx ([0-9.]+)(\+ayw\.[0-9a-f]{8,40})?, built from ([0-9a-f]{40})\.", line)
+    return m[1] if m and VIRTAX.get(m[1]) == m[3] and (ours or not m[2]) else None
+
+
 def server_record(meta):
     return (meta.get("schema") == SCHEMA and isinstance(meta.get("virtax"), str)
             and meta.get("post_notifiers") is False
@@ -102,11 +112,11 @@ class Round:
                 self.chains.append(chain)
         except (KeyError, TypeError, ValueError):
             pass
-        self.waited = self.silence = None
+        self.waited = self.silence = self.met_by = None
         try:
             if self.crash:
                 panic = self.steps["panic"]
-                self.waited, self.silence = meeting(
+                self.waited, self.silence, self.met_by = meeting(
                     self.asked, [a["t_ms"] for a in self.answers], panic["asked_ms"], panic["seen_ms"],
                     self.stamps.get("kernel_changed"), self.stamps.get("traffic_stopped", self.stamps.get("stream")))
         except (KeyError, TypeError, IndexError):
@@ -212,24 +222,27 @@ def replies(r):
     before = dict(t_ms=-1, clock=-1)
     nonces = set()
 
+    def later(a):
+        if a["clock"] <= before["clock"]:
+            raise Violation("clock_not_advancing")
+        before["clock"] = a["clock"]
+
     def check(item):
         n, (m, a) = item
         fields = {k: v for k, v in a.items()
                   if k not in ("t_ms", "proof_ok", "word_ok", "reverse", "devices")}
         if IDENTITY | {"clock", "count", "op", "chain", "proof"} <= fields.keys():
             w.validate(fields, {"clock", "count", "op", "chain"})
-        if a["clock"] <= before["clock"]:
-            raise Violation("clock_not_advancing")
         if not before["t_ms"] <= m["t_ms"] <= a["t_ms"]:
             raise Violation("times_disagree")
-        before.update(t_ms=a["t_ms"], clock=a["clock"])
+        before["t_ms"] = a["t_ms"]
         if (a["chain"] != r.chains[n] or m["op"] != a["op"] or m["session"] != r.open["session"]
                 or m["sender"] != ("guest" if m["op"] == "pulse" else "caller") or m["nonce"] in nonces):
             raise Violation("chain_or_challenge")
         nonces.add(m["nonce"])
         if a["reverse"] != a["chain"]:
             raise Violation("reverse_sequence")
-    every(enumerate(r.pairs), check)
+    each(lambda: every(enumerate(r.pairs), check), lambda: every(r.answers, later))
     if not DIGEST.fullmatch(r.open["session"]):
         raise Missing("")
 
@@ -431,12 +444,12 @@ def server(r):
     if not r.crash and r.meta["server_boot_before"] != r.meta["server_boot_after"]:
         raise Violation("server_restarted")
     trial, mark = r.meta["trial"], r.step("boundary", "missing_boundary")
-    cases, seeds = catalog()
-    if (not any(trial in schedule(cases, seeds, len(seeds), trial["takeover"], suite) for suite in SUITES)
+    if (not any(trial in schedule(catalog(), [trial["seed"]], trial["takeover"], suite, trial["round"])
+                for suite in SUITES)
             or (trial["case"], trial["first"]) != (r.case, r.meta["first"]) or r.open["first"] != trial["first"]
             or (mark["case"], mark["seed"], mark["event_id"]) != (r.case, trial["seed"], r.meta["event_id"])):
         raise Missing("missing_trial")
-    if not (OURS.fullmatch(r.meta["virtax"]) if trial["takeover"] else r.meta["virtax"] == VERSION):
+    if not release(r.meta["virtax"], trial["takeover"]):
         raise Missing("other_virtax")
     if r.open["streams"] != 2:
         raise Missing("missing_stream")
@@ -481,7 +494,7 @@ def taken_over(r):
 
 
 def requests(r):
-    """A request was on its way when the server died, and until it was back."""
+    """A request, or a line that the guest was asked for, waited while the server was away."""
     if not r.crash:
         return
     panic = r.step("panic", "missing_crash_times")
@@ -496,7 +509,7 @@ def requests(r):
 def questions(r):
     """The caller asked all that it has to ask, before and after the event."""
     ops = "".join(m["op"][0] for m in r.asked)
-    first, running, last = ("wa", "(pa)*", "pcf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
+    first, running, last = ("wa", "(pa)*", "p(ap)?cf") if r.open["first"] == "guest" else ("ww", "w*", "apcf")
     if (not re.fullmatch(first + (running if r.crash else "") + last, ops)
             or len(r.answers) != len(r.asked)):
         raise Missing("missing_questions")
@@ -537,7 +550,8 @@ def report(path, checks=None):
     input."""
     path = Path(path)
     r = Round(path)
-    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence)
+    found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
+                 met_by=r.met_by)
     try:
         for log in path.glob("*.log"):
             if platform_faults(text(log)):

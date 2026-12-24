@@ -7,17 +7,26 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 case $1 in
   build) # what is made for a kernel, for the one that runs here: our two modules and the images of the second Linux
     make -C plant
-    [ -e kernel/virtax_host.ko ] || make -C kernel
-    cp kernel/virtax_host.ko .
+    # A server without a worker has no virtax_host, and gets none from us.
+    module=()
+    if [ "$(bash tree/raise/install/role.sh)" = machines ]; then
+      [ -e kernel/virtax_host.ko ] || make -C kernel
+      cp kernel/virtax_host.ko .
+      module=(--module virtax_host.ko)
+    fi
     for first in raise-first first-*; do
-      bash build.sh --first "$first" --out "$first.img" --module virtax_host.ko --add image
+      bash tree/raise/image/build.sh --first "$first" --out "$first.img" "${module[@]}" --add image
     done
     # One where a card cannot be taken off the bus: another first program sees to that and then starts the usual one.
     mkdir stuck
     cp raise-first plant/stuck.ko stuck/
     cp plant/stuck-first stuck/init
     { cat raise-first.img; (cd stuck && find . -mindepth 1 | cpio -o -H newc --quiet); } > stuck.img
-    modinfo -F vermagic virtax_host.ko
+    [ ! -e virtax_host.ko ] || modinfo -F vermagic virtax_host.ko
+    ;;
+  network) # lane net's program and its unit where the installer puts them: here there is no list of what was made together
+    cp raise-net /usr/lib/raise/
+    cp raise-net.service /usr/lib/raise/units/
     ;;
   alone) # virtax's own services stay off from the next start on
     systemctl list-unit-files 'virtax*' --no-legend | while read -r unit state _; do
@@ -50,7 +59,8 @@ for start, end in ram:
                 print("ram", hex(low), hex(high - low))
             start = b
 PY
-    printf 'kept %#x %#x\nplant %#x 0\n' "$((REGION_AT))" "$((REGION_SIZE))" "$((REGION_AT + REGION_SIZE - (8 << 20)))" >> look.places
+    [ $((REGION_SIZE)) = 0 ] ||
+      printf 'kept %#x %#x\nplant %#x 0\n' "$((REGION_AT))" "$((REGION_SIZE))" "$((REGION_AT + REGION_SIZE - (8 << 20)))" >> look.places
     first=$2 over=$(mktemp -d)
     shift 2
     while [ $# -ge 2 ]; do mkdir -p "$over/$(dirname "$1")"; printf '%s' "$2" > "$over/$1"; shift 2; done
@@ -247,6 +257,8 @@ PY
   crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1 | oops=2]
     # shellcheck source=/dev/null
     . /var/lib/raise/areas
-    exec taskset -c "$2" insmod plant/plant.ko region="$((REGION_AT))" at="$((REGION_AT + REGION_SIZE - (8 << 20)))" deaf="$3" deaf_ms="$4" "${@:5}"
+    at=0
+    [ $((REGION_SIZE)) = 0 ] || at=$((REGION_AT + REGION_SIZE - (8 << 20)))
+    exec taskset -c "$2" insmod plant/plant.ko region="$((REGION_AT))" at="$at" deaf="$3" deaf_ms="$4" "${@:5}"
     ;;
 esac

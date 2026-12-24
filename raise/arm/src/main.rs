@@ -18,8 +18,10 @@ use std::process::ExitCode;
 
 use raise_dead::{Dead, Vmcore};
 use raise_first::devices::{self, Card};
+use raise_first::keeps::Keeps;
 use raise_first::{host, iommu, processor, watchdogs};
 
+use crate::line::Told;
 use crate::release::Release;
 
 const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
@@ -84,45 +86,49 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
         *to = PathBuf::from(rest.next().ok_or_else(|| one(format!("{option} needs a file")))?);
     }
 
+    let keeps = server::keeps().map_err(one)?;
+    let machines = keeps == Keeps::Machines;
     let areas = line::Areas::read(&read(AREAS).map_err(one)?).map_err(one)?;
-    let order = load::order().map_err(one)?;
+    let told = match keeps {
+        Keeps::Machines => load::order().map(Told::Answers),
+        Keeps::Connections => load::boot().map(Told::Boot),
+    };
+    let told = told.map_err(one)?;
     let running = read("/proc/cmdline").map_err(one)?;
     same_build(&kernel, &read("/proc/sys/kernel/version").map_err(one)?, &release).map_err(one)?;
     let cards = devices::writers(Path::new(devices::PCI)).map_err(one)?;
     let (dogs, strikes) = watchdogs::drivers(Path::new(watchdogs::SYS));
     let mut reasons: Vec<String> = cards.iter().filter_map(Card::unknown).collect();
     reasons.extend(strikes);
-    reasons.extend(server::reasons());
-    let same = processor().map_err(|reason| reasons.push(reason));
-    let (Ok(same), true) = (same, reasons.is_empty()) else { return Err(reasons) };
+    reasons.extend(server::reasons(keeps));
+    let own = if machines { for_machines() } else { for_connections() };
+    let own = own.map_err(|reason| reasons.push(reason));
+    let (Ok(own), true) = (own, reasons.is_empty()) else { return Err(reasons) };
     let rate = if MEASURE_AGAIN { None } else { processor::rate().ok() };
-    let line = line::line(&running, &areas, &order, rate).map_err(one)?;
+    let line = line::line(&running, &areas, &told, rate).map_err(one)?;
 
-    let module = host::settings(Path::new(host::SYS)).map_err(one)?;
     let list = devices::list(&cards);
     let keep = format!("{:#x} {} {}\n", areas.keep.0, areas.keep.1, areas.keep_id);
-    let front = archive::pack(&[
-        ("raise/cards", list.as_bytes()),
-        ("raise/keep", keep.as_bytes()),
-        ("raise/kvm", same.as_bytes()),
-        ("raise/host", module.join("\n").as_bytes()),
-        ("raise/watchdogs", dogs.join("\n").as_bytes()),
-    ]);
-    let kvm = processor::settings(Path::new(processor::MODULES)).map_err(one)?;
+    let dogs = dogs.join("\n");
+    let mut files =
+        vec![("raise/cards", list.as_bytes()), ("raise/keep", keep.as_bytes()), ("raise/watchdogs", dogs.as_bytes())];
+    files.extend(own.files.iter().map(|(name, text)| (*name, text.as_bytes())));
+    let front = archive::pack(&files);
     let switches = line::switches(&running);
     let plan = load::Plan {
+        keeps,
         kernel: &kernel,
         image: &image,
         front: &front,
         line: &line,
-        kvm,
-        module,
-        build: host::build(Path::new(host::SYS)).map_err(one)?,
+        kvm: own.kvm,
+        module: own.module,
+        build: own.build,
         release: Release::open().map_err(one)?,
         switches,
         cards: list.lines().map(str::to_owned).collect(),
         reach: devices::reach(Path::new(devices::PCI)).map_err(one)?,
-        watchdogs: dogs.iter().map(|driver| (*driver).to_owned()).collect(),
+        watchdogs: dogs.lines().map(str::to_owned).collect(),
     };
     let loaded = load::load(plan);
     let record = loaded.map_err(|reason| {
@@ -132,6 +138,9 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     })?;
     println!("loaded: Linux {release} and {}, {} cards that can write", image.display(), cards.len());
     println!("line: {}", record.line);
+    if !machines {
+        println!("this server keeps connections, no machines");
+    }
     if MEASURE_AGAIN {
         println!("CONTROL BUILD: the second Linux gets no rate of the time counter and measures it itself");
     }
@@ -139,13 +148,40 @@ fn arm(options: &[&str]) -> Result<(), Vec<String>> {
     Ok(())
 }
 
+/// What goes into the front of the image for one kind of server alone, and what is written down of it.
+#[derive(Default)]
+struct Own {
+    files: Vec<(&'static str, String)>,
+    kvm: Vec<String>,
+    module: Vec<String>,
+    build: Option<Vec<u8>>,
+}
+
+/// Their processor and KVM have to be the same after a crash, and virtax's module has to find them again.
+fn for_machines() -> Result<Own, String> {
+    let module = host::settings(Path::new(host::SYS))?;
+    Ok(Own {
+        files: vec![("raise/kvm", processor()?), ("raise/host", module.join("\n"))],
+        kvm: processor::settings(Path::new(processor::MODULES))?,
+        module,
+        build: Some(host::build(Path::new(host::SYS))?),
+    })
+}
+
+/// Nothing but the kernel itself says there whether all processors stopped.
+fn for_connections() -> Result<Own, String> {
+    let places = kernel::counted(load::running()?)?;
+    Ok(Own { files: vec![("raise/counted", places.to_string())], ..Own::default() })
+}
+
 /// What is no reason against protection, but what a person should know.
 fn notes(record: &load::Record) {
-    if !record.line.contains(line::RATE) {
+    let machines = record.keeps == Keeps::Machines.name();
+    if machines && !record.line.contains(line::RATE) {
         let why = processor::rate().err().unwrap_or("its own words for the processor leave no room for ours".into());
         println!("note: after a crash the clocks of machines run a little too fast or too slow: {why}");
     }
-    if !record.network {
+    if machines && !record.network {
         println!("note: the image has no bin/raise-net, so after a crash machines come back without their network");
     }
     if matches!(Release::open(), Ok(None)) {
@@ -219,7 +255,13 @@ fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String>
 fn loaded() -> Result<(), Vec<String>> {
     let record = load::record().map_err(|reason| vec![reason])?;
     let mut reasons = load::check(&record);
-    reasons.extend(server::reasons());
+    match server::keeps() {
+        Ok(keeps) if keeps.name() == record.keeps => reasons.extend(server::reasons(keeps)),
+        Ok(keeps) => {
+            reasons.push(format!("the second Linux was loaded to keep {}, and this server keeps {keeps}", record.keeps))
+        }
+        Err(reason) => reasons.push(reason),
+    }
     if reasons.is_empty() {
         println!("loaded: {} and {}, as written down", record.kernel.path.display(), record.initramfs.path.display());
         notes(&record);

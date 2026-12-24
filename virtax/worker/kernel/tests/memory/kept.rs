@@ -1,5 +1,6 @@
 use std::io::Read;
 use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::unix::fs::PermissionsExt;
 
 use virtax_host_module::{
     Control, CreateFailure, Error, KeepFull, KeepStatus, PAGE, Pages, Region, Unencodable,
@@ -497,6 +498,22 @@ fn a_module_that_keeps_nothing_says_so() {
 
 /// What an installer asks before it takes the module out, as it asks it: the
 /// ioctl by its number, 40 bytes, five numbers. A kept region changes none.
+#[test]
+#[ignore = "needs root and the host module loaded"]
+fn only_root_reads_what_the_module_says_of_the_region() {
+    let mut read = 0;
+    for file in std::fs::read_dir("/sys/module/virtax_host/parameters").expect("it is loaded") {
+        let file = file.expect("a parameter");
+        if !file.file_name().to_string_lossy().starts_with("keep") {
+            continue;
+        }
+        let mode = file.metadata().expect("its mode").permissions().mode();
+        assert_eq!(mode & 0o077, 0, "{}", file.path().display());
+        read += 1;
+    }
+    assert!(read >= 5, "{read} parameters of the region");
+}
+
 #[test]
 #[ignore = "needs root and the host module loaded"]
 fn what_is_held_is_told_in_the_same_five_numbers() {

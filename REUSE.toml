@@ -9,8 +9,7 @@ path = "**"
 SPDX-FileCopyrightText = "2026 Stephen Sookra"
 SPDX-License-Identifier = "Apache-2.0"
 
-# Raw output of recorded rounds. A machine's console prints its program back, with the
-# licence line of that program in it, so the lines in these files say nothing about them.
+# These print a machine's own program back, with the first line of its source in the middle of a line.
 [[annotations]]
 path = "results/vx/**/exec.txt"
 precedence = "override"

@@ -1,0 +1,12 @@
+[Unit]
+Description=The first start with kept memory came up
+ConditionPathExists=!/usr/lib/raise/came-up
+Requires=keep.mount
+# Late enough that a person can log in, because nothing else shows that this start is a good one.
+Wants=network-online.target
+After=keep.mount network-online.target ssh.socket ssh.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/lib/raise/came-up.sh done

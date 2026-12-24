@@ -4,7 +4,7 @@
 # Usage: remove.sh
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-state=/var/lib/raise lib=/usr/lib/raise units=/etc/systemd/system
+state=/var/lib/raise lib=/usr/lib/raise generator=/usr/lib/systemd/system-generators/raise
 menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 [ $# = 0 ] || { echo 'usage: remove.sh'; exit 2; }
 [ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
@@ -12,7 +12,7 @@ menu=/etc/default/grub.d/zz-raise.cfg grub=/boot/grub/grub.cfg
 
 refuse() { echo "$1 Nothing was changed."; exit 1; }
 # Its machines use the memory of the dead Linux, and its storage server may be the one that was started before it.
-! grep -q 'raise\.still=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
+! grep -q 'raise\.boot=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
 # Without us virtax would start these from their disks.
 # ignored: where that folder is not there, nobody waits.
 waiting=$(find /keep/worker -name '*.json' -printf '%f ' 2> /dev/null) || true
@@ -24,18 +24,13 @@ if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
   [ "$(cat /sys/kernel/kexec_crash_loaded)" = 0 ] || refuse 'The second Linux is loaded and could not be unloaded: raise disarm.'
 fi
 
-rm -f "$units/virtax-storage.service.d/keep.conf" "$units/virtax-worker.service.d/raise.conf"
-# Somebody else may have a file there too.
-# ignored: a folder that is not there is what we want.
-rmdir --ignore-fail-on-non-empty "$units/virtax-storage.service.d" "$units/virtax-worker.service.d" 2> /dev/null || true
-[ ! -e "$units/raise-net.service" ] || systemctl disable --quiet --now raise-net.service
-[ ! -e "$units/keep.mount" ] || systemctl disable --quiet keep.mount
-rm -f "$units/raise-net.service" "$units/keep.mount" "$units/raise-keep.service" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
+[ ! -e "$lib/raise-net" ] || systemctl stop raise-net.service
+rm -f "$generator" /etc/modprobe.d/raise.conf /etc/sysctl.d/90-raise.conf
 bash "$here/apic.sh" on
 bash "$here/dumps.sh" on
 systemctl daemon-reload
 
-rm -f "$menu"
+rm -f "$menu" /etc/grub.d/01_raise /etc/grub.d/42_raise "$(realpath "$grub").raise"
 update-grub > /dev/null 2>&1 || { echo 'update-grub failed: call remove.sh again when that is repaired'; exit 1; }
 if [ -f "$state/areas" ]; then
   # shellcheck source=/dev/null
@@ -45,6 +40,7 @@ if [ -f "$state/areas" ]; then
     exit 1
   fi
 fi
+grub-editenv - unset raise_state
 rm -rf "$lib"
 # Last, because a further call needs it.
 rm -rf "$state"

@@ -2,7 +2,7 @@
 # Makes what a test server starts from. Each part comes from its maker's own address and has to match a hash in this file.
 #
 #   image.sh base                      Ubuntu 24.04 with Linux 7.0 on a disk, without any key or name; prints its path
-#   image.sh virtax release            virtax v0.1.18 as its makers publish it; prints the folder to install from
+#   image.sh virtax release            virtax as its makers publish it, the release of virtax.txt; prints the folder to install from
 #   image.sh virtax <folder>           the same with our own build in it; prints the folder to install from
 #   image.sh virtax ours               the same with our build as release.txt names it, which is loaded once
 #   image.sh ours                      that build alone; prints its folder, see release.sh for what is in it
@@ -15,7 +15,7 @@
 #   virtax-host-dkms_*_all.deb         the memory module, made by: image.sh module <folder>
 #   virtax-*.service                   units
 #   virtax-install vx                  the installer and the command line tool
-# It becomes a release of its own, with a version that is made from its bytes (0.1.18+ayw.<hash>). virtax's installer goes by
+# It becomes a release of its own, with a version that is made from its bytes (<theirs>+ayw.<hash>). virtax's installer goes by
 # the version alone: a changed program under a version that is there already would be left out without a word.
 #
 # AYW_CACHE   where all of it is kept (default: ~/.cache/as-you-were). No keys are in it. It has to be ours alone.
@@ -30,9 +30,7 @@ ubuntu_sha=ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
 packages_of=20261223T000000Z # all Ubuntu packages as they were at this moment (snapshot.ubuntu.com)
 packages_sha=40f27b6c2b6fe5e5cecace62e49b113241267b42c803d22fd8f6783ea559ed0e
 kernel=7.0.0-56-generic
-virtax=0.1.18
 virtax_from=https://storage.googleapis.com/virtax-releases
-virtax_sums_sha=3ad2b516eaa32556e7787b1bed29a3c2bec85940b0f56f31a5312abf27cd2f87
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
@@ -42,6 +40,8 @@ say() { printf 'image: %s\n' "$*" >&2 || true; }
 # shellcheck source=/dev/null
 . "$here/common.sh"
 cache=$(whole "$cache")
+virtax=$(of_virtax version)
+virtax_sums_sha=$(of_virtax sums)
 
 web='' making=''
 reap() { [ -z "$web" ] || kill "$web" 2> /dev/null || true; }
@@ -233,7 +233,7 @@ own() { # own <folder>: a release of our own, the makers' one with our programs 
   work=$(mktemp -d "$cache/making.XXXXXX")
   (cd "$from" && sha256sum -- "${files[@]}") > "$work/ours.txt"
   # Also how it is put together, which is this file: or a release of an earlier way of doing it would be taken.
-  id=$({ cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; } | sha256sum | cut -c1-12)
+  id=$({ echo "$virtax_sums_sha"; cat "$work/ours.txt" "$here/../../virtax/release/install-vx.sh"; declare -f own manifest; } | sha256sum | cut -c1-12)
   to=$cache/virtax-ours-$id
   # virtax-install goes by the version alone: with the makers' number it says "already up to date" and leaves theirs there.
   version=$virtax+ayw.$id
