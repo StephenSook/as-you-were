@@ -321,6 +321,20 @@ mod tests {
         assert_eq!((asked, left), (vec!["a-x".into()], vec![]));
     }
 
+    /// Its guest may need the network until it is down.
+    #[test]
+    fn a_machine_that_is_to_stop_gets_its_tap() {
+        let its = found("a", vec![net("x", 2)]);
+        let mut state = state(&[("a", HERE, vec![net("x", 2)])]);
+        state
+            .machines
+            .get_mut(&MachineId::from("a"))
+            .unwrap()
+            .wanted = Phase::Stopped;
+        let (asked, left, _) = pass(its, &state, &["a"], (&state, true), &[]);
+        assert_eq!((asked, left), (vec!["a-x".into()], vec![]));
+    }
+
     #[test]
     fn a_machine_that_is_over_drops_out() {
         let its = found("a", vec![net("x", 2)]);
