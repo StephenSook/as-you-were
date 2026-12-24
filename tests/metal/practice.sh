@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The hour with four rented servers, tried on virtual ones: each step that three.sh takes with AYW_RIG=metal, up to the
-# judges' word. The four are made by tests/qemu/server.sh as bare Ubuntu, and from then on they are reached only as rented
+# judges' word, for two rounds one after the other. The four are made by tests/qemu/server.sh as bare Ubuntu, and from then on they are reached only as rented
 # ones are: by a login and by a file with their console.
 #
 #   practice.sh <new folder> [our release]     as root on Linux with KVM: 14 GiB of memory, 24 with our release
@@ -74,6 +74,11 @@ ip -n "$callers" link set cable up
 [ -n "$second" ] || "$here/../qemu/image.sh" virtax release > /dev/null
 
 export AYW_RIG=metal
-words=(plain "$folder")
-if [ $# -ge 2 ]; then words=(ours "$folder" "$(cd "$2" && pwd)" "${@:3}"); fi
-ip netns exec "$callers" bash "$work/tree/tests/rounds/three.sh" "${words[@]}"
+mkdir "$folder"
+words=()
+kind=plain
+if [ $# -ge 2 ]; then kind=ours words=("$(cd "$2" && pwd)" "${@:3}"); fi
+# The second round finds servers that nobody switched off, as each one after the first does in the hour: all three restart first.
+for round in 1 2; do
+  ip netns exec "$callers" bash "$work/tree/tests/rounds/three.sh" "$kind" "$folder/$round" ${words[@]+"${words[@]}"}
+done
