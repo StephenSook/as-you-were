@@ -49,6 +49,10 @@ const NETWORK: &str = "the network is there";
 /// Why this program did not bring back what this server is kept for. The first program takes it into its own reason, as
 /// that is what stays when the server starts again.
 const WHY: &str = "/run/raise/why";
+/// How many bytes such a reason may have, and how much of the end of the network's log is read: it has a line for each
+/// machine that was left out.
+const WHY_MOST: usize = 4000;
+const NET_END: u64 = 256 << 10;
 /// What the server's own system shares with this one. The first program takes the same along when it goes over there.
 const ALONG: [&str; 5] = ["/dev", "/proc", "/sys", "/run", "/keep"];
 /// The first program's word for what this server is kept for, and the one for a server that has no worker.
@@ -85,6 +89,7 @@ fn main() -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
+            let why = programs::brief(&why, WHY_MOST);
             consoles::say(&format!("raise-next: {why}"));
             if name == "next"
                 && let Err(error) = leave(Path::new(WHY), &why)
@@ -154,7 +159,7 @@ fn next() -> Result<(), String> {
     kept.iter().try_for_each(|machine| files.write(machine, None, Some(&programs::socket(machine))))?;
     steps.done(&format!("the worker is told of {} machines", kept.len()));
 
-    let done = go_on(&order, room, &kept, &files, &steps);
+    let done = go_on(&order, room, &kept, &files, &steps).map_err(|why| programs::brief(&why, WHY_MOST));
     if let Err(why) = &done {
         for machine in &kept {
             if let Err(error) = files.write(machine, Some(why), None) {
@@ -261,7 +266,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
     // No machine waits for the reading of another one.
     let mut runtime = tokio::runtime::Builder::new_multi_thread();
     let runtime = runtime.worker_threads(4).enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let (back, refused) = runtime.block_on(async {
+    let (back, refused, storage) = runtime.block_on(async {
         let network = async {
             let most = patience(all.len());
             let network = tokio::task::spawn_blocking(move || or_bare(network, most, &all, bare::taps)).await;
@@ -301,14 +306,15 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             }
         };
         let machines = machines::each(kept, |machine| machines::go_on(machine, way.clone()), said);
-        let ((back, mut storage), refused) = tokio::join!(before, machines);
-        if let Ok(server) = &mut storage
-            && let Ok(Some(status)) = server.try_wait()
-        {
+        let ((back, storage), refused) = tokio::join!(before, machines);
+        let storage = storage.map_or_else(Some, |mut server| {
+            let status = server.try_wait().ok()??;
             let ended = format!("the storage server ended: {status}");
-            steps.done(&programs::with_last_words(ended, Path::new(programs::STORAGE_LOG)));
-        }
-        Ok::<_, String>((back, refused))
+            let why = programs::with_last_words(&ended, Path::new(programs::STORAGE_LOG));
+            steps.done(&why);
+            Some(why)
+        });
+        Ok::<_, String>((back, refused, storage))
     })?;
     let all_refused = refused.len() == kept.len();
     // Their connections came back with the network, and nobody would answer in them.
@@ -318,7 +324,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
         steps.done(&done.map_or_else(|why| why, |()| format!("the connections over {} are ended", left.join(", "))));
     }
     later(rest, steps);
-    if all_refused { Err(none(&refused)) } else { Ok(()) }
+    if all_refused { Err(none(&refused, storage)) } else { Ok(()) }
 }
 
 /// raise-first and `raise status` read these words, with `NETWORK` and the ones of `nothing_kept`.
@@ -329,10 +335,21 @@ fn told(machine: &str, result: &Result<(), String>) -> String {
     }
 }
 
-/// Why the server starts again although machines were kept.
-fn none(refused: &BTreeMap<String, String>) -> String {
-    let each: Vec<_> = refused.iter().map(|(machine, why)| format!("{machine}: {why}")).collect();
-    format!("no machine goes on: {}", each.join("; "))
+/// Why the server starts again although machines were kept: what became of the storage server, when it did not stay, and
+/// of as many machines as have room.
+fn none(refused: &BTreeMap<String, String>, storage: Option<String>) -> String {
+    let mut said = String::from("no machine goes on");
+    let machines = refused.iter().map(|(machine, why)| format!("{machine}: {why}"));
+    let storage = storage.map(|why| programs::brief(&why, WHY_MOST / 2));
+    for (at, why) in storage.into_iter().chain(machines).enumerate() {
+        if said.len() + why.len() > WHY_MOST - 100 {
+            let machines = refused.len();
+            return format!("{said}; and more, {machines} machines in all ({} has each one)", steps::FILE);
+        }
+        said += if at == 0 { ": " } else { "; " };
+        said += &why;
+    }
+    said
 }
 
 /// Starts to bring the network back. It has to be there before the first machine: a packet for one whose way is not
@@ -403,7 +420,7 @@ where
     let failed = late.map_or_else(|| closed.values().cloned().collect(), |late| vec![late]);
     let said = match network {
         Ok(()) => {
-            let log = fs::read_to_string(NET_LOG).unwrap_or_default();
+            let log = programs::end_of(Path::new(NET_LOG), NET_END).unwrap_or_default();
             let left = made.iter().map(|tap| format!("tap {tap} leads nowhere yet: {}", left_out(&log, tap)));
             Ok(left.chain(failed).collect())
         }
@@ -431,8 +448,9 @@ fn wait(mut program: Child, most: Duration) -> Result<(), String> {
     match ended(&mut program, most)? {
         Some(status) if status.success() => Ok(()),
         Some(status) => {
-            let said = fs::read_to_string(NET_LOG).unwrap_or_default();
-            Err(format!("{NET} failed, {status}: {}", said.lines().last().unwrap_or_default()))
+            let said = programs::end_of(Path::new(NET_LOG), programs::END).unwrap_or_default();
+            let last = programs::brief(said.lines().last().unwrap_or_default(), programs::LAST_WORDS);
+            Err(format!("{NET} failed, {status}: {last}"))
         }
         None => {
             // SAFETY: a call without memory. The group has this program's number, which stays its own until it is waited for.
@@ -484,9 +502,20 @@ mod tests {
         let refused = [("one", "its tap is not there"), ("two", "the machine was still being started")];
         let refused = refused.map(|(machine, why)| (machine.into(), why.into())).into();
         assert_eq!(
-            none(&refused),
+            none(&refused, None),
             "no machine goes on: one: its tap is not there; two: the machine was still being started"
         );
+        // The machines' own reasons do not say what the storage server said.
+        let storage = Some("the storage server ended: exit status: 1".to_owned());
+        assert_eq!(
+            none(&refused, storage),
+            "no machine goes on: the storage server ended: exit status: 1; one: its tap is not there; two: the machine was \
+             still being started"
+        );
+        let many = (0..200).map(|at| (format!("m{at:03}"), "x".repeat(600))).collect();
+        let said = none(&many, None);
+        assert!(said.len() <= WHY_MOST && said.contains("m005: x") && !said.contains("m006"), "{}", said.len());
+        assert!(said.ends_with("x; and more, 200 machines in all (/run/raise/steps.txt has each one)"));
     }
 
     #[test]

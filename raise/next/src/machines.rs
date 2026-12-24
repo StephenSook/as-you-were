@@ -24,6 +24,8 @@ use virtax_vmm::vmm_client::VmmClient;
 /// The file without which nothing in a machine's folder is a machine (docs/KEPT.md). The folder of one that ended stays,
 /// and so does the one of a machine that was never kept: they are not here to go on, and virtax starts what is to run.
 const ORDER: &str = "order";
+/// How many bytes the reason of one machine may have.
+const REASON: usize = 700;
 
 /// The names of all machines that were kept. A name that begins with a dot is none (docs/KEPT.md).
 pub fn kept(folder: &Path) -> Result<Vec<String>, String> {
@@ -85,6 +87,7 @@ where
             Err(error) => (error.id(), Err(format!("bringing it back broke off: {error}"))),
         };
         let Some(machine) = names.remove(&id) else { continue };
+        let result = result.map_err(|why| programs::brief(&why, REASON));
         said(&machine, &result);
         if let Err(why) = result {
             refused.insert(machine, why);
@@ -190,7 +193,7 @@ pub struct Way {
 /// that comes before the machine runs then waits in the tap, and is not lost.
 pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
     let log = programs::socket(&machine).with_extension("log");
-    bring(machine, way).await.map_err(|why| programs::with_last_words(why, &log))
+    bring(machine, way).await.map_err(|why| programs::with_last_words(&why, &log))
 }
 
 async fn bring(machine: String, way: Way) -> Result<(), String> {
@@ -307,13 +310,14 @@ mod tests {
 
     #[tokio::test]
     async fn one_machine_that_cannot_go_on_holds_up_no_other() {
-        let machines = ["bad", "good", "late", "wrong"].map(String::from);
+        let machines = ["bad", "good", "late", "long", "wrong"].map(String::from);
         let patience = Duration::from_millis(50);
         let mut heard = Vec::new();
         let go_on = |machine: String| async move {
             match &*machine {
                 "bad" => Err("its tap is not there".into()),
                 "late" => within(patience, std::future::pending()).await,
+                "long" => Err("a line\n".repeat(10_000)),
                 "wrong" => panic!("planted by this test"),
                 _ => Ok(()),
             }
@@ -321,12 +325,13 @@ mod tests {
         let said = |machine: &str, result: &Result<(), String>| heard.push((machine.to_owned(), result.is_ok()));
         let all = tokio::time::timeout(Duration::from_secs(5), each(&machines, go_on, said));
         let refused = all.await.expect("a machine that takes for ever is given up");
-        assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "wrong"]);
+        assert_eq!(refused.keys().collect::<Vec<_>>(), ["bad", "late", "long", "wrong"]);
         assert_eq!(refused["bad"], "its tap is not there");
         assert_eq!(refused["late"], "it was not back after 50 ms");
         assert!(refused["wrong"].contains("broke off"), "{}", refused["wrong"]);
+        assert_eq!((refused["long"].len(), refused["long"].contains('\n')), (REASON, false));
         // Each one is heard of once, and the good one does not wait for the late one.
-        assert_eq!(heard.len(), 4);
+        assert_eq!(heard.len(), 5);
         assert_eq!(heard.last(), Some(&("late".into(), false)));
         assert!(heard.contains(&("good".into(), true)));
     }
