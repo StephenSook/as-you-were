@@ -221,6 +221,18 @@ impl Pinned {
         bpf(MAP_UPDATE, &mut self.element(at(key), at(value))).map(drop)
     }
 
+    pub fn has(&self, key: &[u8]) -> io::Result<bool> {
+        if key.len() != self.key {
+            return Err(io::Error::other(format!("a key of {} bytes for a map of {}", key.len(), self.key)));
+        }
+        let value = vec![0; self.value];
+        match bpf(MAP_LOOKUP, &mut self.element(at(key), at(&value))) {
+            Ok(_) => Ok(true),
+            Err(error) if error.raw_os_error() == Some(libc::ENOENT) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Takes away every entry whose key begins like this, and says how many there were.
     pub fn without(&self, begins: &[u8]) -> io::Result<usize> {
         let mut gone = 0;

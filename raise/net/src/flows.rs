@@ -110,6 +110,44 @@ impl Flows {
         without(names::ENTERED, more.map(Ipv4Addr::from).collect());
         Ok(beyond)
     }
+
+    /// The machines of those entries that are not in this Linux' maps, for after they were put there: a map of this kind
+    /// begins to forget entries a little before it is full.
+    pub fn forgotten(&self, mut has: impl FnMut(&str, &[u8]) -> Result<bool, String>) -> Result<NoRoom, String> {
+        let Connections { public, outside } = &self.connections;
+        let moved = |moved: bool| outside.iter().filter(move |flow| flow.left.is_some() == moved);
+        let with_answers = public.iter().filter(|flow| flow.answers.is_some());
+        let keys: [(_, Vec<Vec<u8>>); 5] = [
+            (names::FLOWS, public.iter().map(|flow| key(&flow.flow)).collect()),
+            (names::ANSWERS, with_answers.map(|flow| key(&flow.flow)).collect()),
+            (names::OPENED, moved(false).map(|flow| key(&flow.flow)).collect()),
+            (names::LEFT, moved(true).map(|flow| key(&flow.flow)).collect()),
+            (names::ENTERED, self.entered.iter().map(|(key, _)| key.clone()).collect()),
+        ];
+        let mut forgotten = NoRoom::new();
+        for (map, keys) in keys {
+            let mut machines = Vec::new();
+            for key in keys {
+                if !has(map, &key)? {
+                    machines.extend(part::<4>(&key, 0).map(Ipv4Addr::from));
+                }
+            }
+            if !machines.is_empty() {
+                forgotten.push((map, machines));
+            }
+        }
+        Ok(forgotten)
+    }
+}
+
+/// The key of a connection in the maps of virtax' programs.
+fn key(flow: &Flow) -> Vec<u8> {
+    let of = match flow.transport {
+        Transport::Tcp => protocol::TCP,
+        Transport::Udp => protocol::UDP,
+    };
+    let ports = [flow.machine_port, flow.other_port].map(u16::to_be_bytes).concat();
+    [&flow.machine.octets()[..], &flow.other.octets(), &ports, &[of, 0, 0, 0]].concat()
 }
 
 impl Counted {
@@ -608,6 +646,15 @@ mod tests {
             [(names::FLOWS, 1), (names::ANSWERS, 1), (names::OPENED, 4), (names::LEFT, 5), (names::ENTERED, 3)]
                 .map(|(map, entries)| (map, vec![Ipv4Addr::from(MACHINE); entries]));
         assert_eq!((&beyond[..], sizes(&flows)), (&expected[..], [4, 3, 2, 1, 0]));
+
+        // One of each kind that is not there although there was a place for it. The first caller is in all of them.
+        let mut flows = full();
+        flows.fit(|_| Ok(5)).expect("each map is known");
+        assert_eq!(flows.forgotten(|_, _| Ok(true)), Ok(vec![]));
+        let of_each = [names::FLOWS, names::ANSWERS, names::OPENED, names::LEFT, names::ENTERED]
+            .map(|map| (map, vec![Ipv4Addr::from(MACHINE)]));
+        assert_eq!(flows.forgotten(|_, key| Ok(key != caller(1))).as_deref(), Ok(&of_each[..]));
+        assert!(flows.forgotten(|map, _| Err(format!("no {map}"))).is_err());
 
         assert!(full().fit(|map| Err(format!("no {map}"))).is_err());
         assert_eq!(Flows::default().fit(|map| Err(format!("no {map}"))), Ok(vec![]), "nothing needs no place");

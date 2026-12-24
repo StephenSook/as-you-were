@@ -4,7 +4,8 @@
 //! and pins that the worker looks for. The card stays down until all of it is there, so no packet meets a half-made
 //! network.
 
-use std::collections::BTreeSet;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::net::Ipv4Addr;
 use std::ops::RangeInclusive;
@@ -195,7 +196,7 @@ fn make(list: &Known, back: Back, changes: &mut bool) -> Result<Done, String> {
                         of.ok_or_else(|| format!("{whose}{map} was not read"))?.without(machines.len());
                         machines
                             .into_iter()
-                            .for_each(|machine| left_out.add(machine, "a map of virtax is smaller here"));
+                            .for_each(|machine| left_out.add(machine, "a map of virtax has no place for them here"));
                     }
                     Ok(led)
                 });
@@ -485,9 +486,19 @@ fn node(
         Ok(numbers)
     })?;
     let carried = watch.step("connections", || {
-        let no_room = flows.fit(|map| Ok(Pinned::open(&pins.join(map))?.most))?;
+        let mut no_room = flows.fit(|map| Ok(Pinned::open(&pins.join(map))?.most))?;
         let carried = network.carry(&flows.connections, REMEMBERED).map_err(|error| error.to_string());
-        write(&pins.join(names::ENTERED), &flows.entered).and(carried).map(|()| no_room)
+        write(&pins.join(names::ENTERED), &flows.entered).and(carried)?;
+        let mut maps = BTreeMap::new();
+        no_room.extend(flows.forgotten(|map, key| {
+            let path = pins.join(map);
+            let map = match maps.entry(map.to_owned()) {
+                Entry::Occupied(map) => map.into_mut(),
+                Entry::Vacant(place) => place.insert(Pinned::open(&path)?),
+            };
+            map.has(key).map_err(|error| format!("{}: {error}", path.display()))
+        })?);
+        Ok(no_room)
     });
     let machines = node.addresses_in(names::NETS)?;
     watch.step("routes, and closed", || {
