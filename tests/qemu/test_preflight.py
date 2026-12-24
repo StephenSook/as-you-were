@@ -1,6 +1,7 @@
 """The installer is alone on a server, so it has the number of virtax's release itself. It has to be the one of virtax/.
 And it tells before it changes anything that machines on this processor cannot be kept."""
 from pathlib import Path
+import hashlib
 import os
 import re
 import subprocess
@@ -29,11 +30,11 @@ def test_only_this_release_and_our_builds_of_it(version, fits):
     assert (ended.returncode == 0) == fits
 
 
-def answer(tmp_path, function):
+def answer(tmp_path, function, **words):
     """What one of the script's functions says of the server whose files are in tmp_path."""
     text = re.search(rf"^{function}\(\) \{{\n.*?^\}}", PREFLIGHT.read_text(), re.M | re.S).group()
     return subprocess.run(["bash", "-uo", "pipefail", "-c", f"{text}\n{function}"], check=True,
-                          env=os.environ | {"SEEN": str(tmp_path)}, capture_output=True, text=True).stdout.strip()
+                          env=os.environ | {"SEEN": str(tmp_path)} | words, capture_output=True, text=True).stdout.strip()
 
 
 @pytest.mark.parametrize("files, said", [
@@ -58,6 +59,20 @@ def test_a_firmware_that_does_not_answer_is_not_taken_for_an_open_one(tmp_path, 
     if value is not None:
         (folder / "SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c").write_bytes(value)
     assert answer(tmp_path, "secure_boot").split(",")[0] == said
+
+
+def test_the_programs_of_virtax_that_another_build_made_are_named(tmp_path):
+    here, ours = tmp_path / "usr/local/bin", tmp_path / "ours"
+    here.mkdir(parents=True)
+    ours.mkdir()
+    listed = {"raise": b"r", "virtax-ingress": b"i", "virtax-vmm": b"v", "virtax-worker": b"w", "virtax_host": b"h"}
+    (ours / "release").write_text("".join(f"{hashlib.sha256(text).hexdigest()}  {name}\n" for name, text in listed.items()))
+    # Not every server has all of them, and what is not virtax's comes with the installation.
+    for name, text in {"virtax-vmm": b"v", "virtax-worker": b"older", "raise": b"older"}.items():
+        (here / name).write_bytes(text)
+    assert answer(tmp_path, "strangers", programs=str(ours)) == "virtax-worker"
+    (here / "virtax-worker").write_bytes(b"w")
+    assert answer(tmp_path, "strangers", programs=str(ours)) == ""
 
 
 @pytest.mark.parametrize("flags, reason", [

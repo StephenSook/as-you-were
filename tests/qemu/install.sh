@@ -113,6 +113,10 @@ check 'one by Intel is refused, with the reason' '1 failures: 1' \
 check 'without the programs it does not say whether the own drive comes back' 1 "$(grep -c '^note  own system' <<< "$out")"
 out=$(on "sudo bash tree/raise/install/preflight.sh $sizes --programs tree/programs")
 check 'with them it does' '1 failures: 0' "$(grep -c '^ok    own system' <<< "$out") $(tail -1 <<< "$out")"
+other=$(on "cp -r tree/programs tree/other; sed -i 's/^[0-9a-f]*  virtax-worker$/$(printf '0%.0s' {1..64})  virtax-worker/' tree/other/release
+  sudo bash tree/raise/install/preflight.sh $sizes --programs tree/other; rm -r tree/other")
+check 'a virtax of another build is named before the restart, and it can come later' '1 1 failures: 0' \
+  "$(grep -c '^ok    one build' <<< "$out") $(grep -c '^note  one build  *virtax-worker: of another build' <<< "$other") $(tail -1 <<< "$other")"
 # shellcheck disable=SC2016 # it runs over there
 out=$(on 'mkdir probes; printf "#!/bin/sh\\n[ \"\$1\" != --target=abstraction ] || exit 1\\nexec %s \"\$@\"\\n" "$(command -v grub-probe)" > probes/grub-probe; chmod 755 probes/grub-probe
   bash tree/raise/install/writes.sh; echo "ended with $?"; PATH=$PWD/probes:$PATH bash tree/raise/install/writes.sh; echo "ended with $?"; rm -r probes')
