@@ -6,6 +6,9 @@
 #   cpu.sh run <n> <folder> [<rounds> [<kind>...]]   rounds of each kind (default 1) on server n of tests/qemu/server.sh,
 #                                                    raw output into the new folder. The server's disk is thrown away.
 #   cpu.sh check <folder>                            what the raw output shows, counted again from the files
+#   cpu.sh calm <n> <folder> <machines>              the same machine without a crash, in turn on server n with our build
+#                                                    and on server n + 1 with virtax as published and nothing of ours:
+#                                                    how often does it miss a trap by itself? cpu/losses.py counts
 #
 # The kinds are <processors>-quiet and <processors>-busy: in a busy one every processor of the machine always has work
 # and its disk is never idle. 2of4 are the processors of a machine that has 2, and may get 4. With -kvmclock behind it, the machine takes its date from KVM's clock.
@@ -119,26 +122,42 @@ stands() { # is there a kind in which a processor stands at one instruction?
 setup() { # a new server with our areas in force and virtax's own services switched off
   local boot module id
   # virtax writes nothing more to a disk with less than 20 GiB free. The file has holes and stays small.
-  truncate -s 40G "$work/pool.img"
+  truncate -s 40G "$work/pool-$n.img"
   server down "$n"
   server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus 4 \
-    --qemu "-drive file=$work/pool.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
+    --qemu "-drive file=$work/pool-$n.img,if=none,id=pool,format=raw -device nvme,serial=1,drive=pool"
   # shellcheck disable=SC2046 # a name, or none
   tar -C "$work" -c install server.sh virtax_host.ko virtax-vmm virtax-worker cpu-round raise raise-state guest second.img \
     $(stands && echo stand.ko) |
     on 'mkdir -p /root/cpu && tar -x -C /root/cpu && cp /usr/share/virtax/guest/bzImage /root/cpu/guest-kernel'
-  on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
+  if [ "${1:-ours}" = plain ]; then
+    # shellcheck disable=SC2016 # the server's shell reads this
+    on 'cp "$(command -v virtax-vmm)" "$(command -v virtax-worker)" /root/cpu/ && rm /root/cpu/virtax_host.ko'
+  else
+    on "bash /root/cpu/install/raise/install/install.sh --region $region --keep 1" > "$out/install.txt"
+  fi
   # What this test starts has to be the only thing that uses the module and the kept memory.
   on 'bash /root/cpu/server.sh alone'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   back "$boot"
+  address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
+  [ "${1:-ours}" = ours ] || return 0
   on 'findmnt -n /keep' > /dev/null || { echo '/keep is not mounted after the installation' >&2; exit 2; }
   ! stands || while read -r _ module id; do
     [ "$(on "tail -c 20 /sys/module/$module/notes/.note.gnu.build-id | od -An -tx1 | tr -d ' \n'" < /dev/null)" = "$id" ] ||
       { echo "the places of cpu/places are not those of this server's $module" >&2; exit 2; }
   done < <(grep '^module ' "$here/cpu/places")
-  address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
+}
+
+anew() { # a machine and a disk of its own for each round
+  on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
+}
+
+start() { # start <processors> <busy> <plant> [<word for its kernel>]
+  on "systemd-run --quiet --unit cpu-round --property StandardOutput=append:/root/cpu/start.txt \
+    --property StandardError=append:/root/cpu/start.txt --setenv VIRTAX_LOG=warn \
+    /root/cpu/cpu-round start $address $port /dev/nvme0n1 $1 256 $2 ${AFTER:-12} $3 ${4:-}"
 }
 
 stand() { # stand <name> <processor> <file>: this processor of the server panics when one of the machine's is at the place
@@ -171,13 +190,10 @@ round() { # round <kind> <number>
     *-nmi | *-at-interrupt) moved='for task in /proc/[0-9]*/task/*; do
     [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc '$crash' "${task##*/}" > /dev/null; done' ;;
   esac
-  # A machine and a disk of its own for each round.
-  on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
+  anew
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
   on '/root/cpu/raise arm --image /root/cpu/second.img' >> "$to/arm.txt"
-  on "systemd-run --quiet --unit cpu-round --property StandardOutput=append:/root/cpu/start.txt \
-    --property StandardError=append:/root/cpu/start.txt --setenv VIRTAX_LOG=warn \
-    /root/cpu/cpu-round start $address $port /dev/nvme0n1 $processors 256 $busy ${AFTER:-12} $plant $clock"
+  start "$processors" "$busy" "$plant" "$clock"
   python3 -I "$here/cpu/far.py" "$address" "$port" "$to/far.txt" &
   far=$!
   # The crash comes only when the machine is protected; the count says when it never was.
@@ -260,6 +276,59 @@ run() {
   check "$out"
 }
 
+turn_to() { # turn_to ours|plain
+  n=$first
+  [ "$1" = ours ] || n=$((first + 1))
+  address=$(server show "$n" | sed -n 's/^address=\(.*\)\.[0-9]*$/\1.200/p')
+}
+
+calm() { # calm <n> <folder> <machines>
+  local first=$1 number arm to far
+  [ $# = 3 ] || usage
+  out=$2 region=${REGION:-1} kinds=(2-busy)
+  mkdir "$out"
+  out=$(cd "$out" && pwd)
+  work=$(mktemp -d)
+  # shellcheck disable=SC2064 # this very folder
+  trap "rm -r -- '$work'" EXIT
+  say 'building'
+  build "$work"
+  for arm in ours plain; do
+    say "a new server: $arm"
+    turn_to "$arm"
+    setup "$arm"
+    # shellcheck disable=SC2016 # the server's shell reads this
+    on 'uname -r; sed -n "s/^model name.*: //p" /proc/cpuinfo | head -1; cd /root/cpu; sha256sum virtax-vmm virtax-worker cpu-round guest
+      [ -e virtax_host.ko ] && sha256sum virtax_host.ko || modinfo -F srcversion virtax_host' > "$out/where-$arm.txt"
+  done
+  for number in $(seq "$3"); do
+    for arm in ours plain; do
+      turn_to "$arm"
+      to=$out/calm-$arm-$number
+      mkdir "$to"
+      anew
+      if [ "$arm" = ours ]; then
+        on 'bash /root/cpu/server.sh module' > "$to/arm.txt"
+        start 2 1 -
+      else
+        on modprobe virtax_host
+        start 2 1 plain
+      fi
+      python3 -I "$here/cpu/far.py" "$address" "$port" "$to/far.txt" &
+      far=$!
+      sleep "${CALM:-16}"
+      # What it leaves behind is in the way of the next machine. A crash takes it away in the other rounds.
+      on 'systemctl stop cpu-round; umount /run/cpu/disk; ip link delete cpu0; rm -r /run/cpu; cat /root/cpu/start.txt' > "$to/start.txt"
+      wait "$far"
+      say "$arm $number: $(tail -n 2 "$to/far.txt" | grep -o 'bad_traps=[0-9]*\|work=[0-9,]*' | paste -sd' ')"
+    done
+  done
+  server down "$first"
+  server down "$((first + 1))"
+  (cd "$out" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$work/sums"
+  mv "$work/sums" "$out/SHA256SUMS"
+}
+
 check() {
   (cd "$1" && sha256sum --check --quiet SHA256SUMS) || { echo "INCOMPLETE $1: a file was changed"; exit 2; }
   python3 -I "$here/cpu/count.py" "$1"/*-*/
@@ -268,5 +337,6 @@ check() {
 case ${1:-} in
   run) shift; run "$@" ;;
   check) [ $# = 2 ] || usage; check "$2" ;;
+  calm) shift; calm "$@" ;;
   *) usage ;;
 esac
