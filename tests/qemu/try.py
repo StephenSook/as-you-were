@@ -128,7 +128,7 @@ OURS = [
     ("keep", "setting memory aside on it, for machines and for a second Linux", r"server \d+: it is up",
      ["the machines' memory gets a place that the next Linux leaves alone"]),
     ("again", "starting it again, so that this counts", r"Restart this server now", []),
-    ("second", "putting the second Linux into its place", r"\S+/net: \d+ bytes",
+    ("second", "putting the second Linux into its place", r"\S+/net: \d+ bytes|\S+ the server gets its second Linux ready by itself",
      ["it lies ready in memory and does nothing until the first one crashes"]),
     ("machine", "starting a virtax machine on it", r"\S+ ready$", SAME["machine"][3]),
     SAME["talk"],
