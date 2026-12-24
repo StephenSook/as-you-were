@@ -656,6 +656,19 @@ class Follow(unittest.TestCase):
                     if left.isdigit():
                         os.kill(int(left), signal.SIGKILL)
 
+    def test_what_a_script_leaves_behind_ends_with_it_and_a_server_does_not(self):
+        """The first two are in the background, and one of them does not want to end. The third has a session of its own."""
+        script = ("sleep 60 > /dev/null 2>&1 & echo $!; (trap '' TERM INT; exec sleep 60) > /dev/null 2>&1 & echo $!; "
+                  "setsid sleep 60 > /dev/null 2>&1 & echo $!; sleep 0.3; exit 7")
+        log, screen = self.folder / "log", try_py.Screen(io.StringIO())
+        screen.begin("a part", "0:01")
+        code, stopped = try_py.follow(["bash", "-c", script], log, screen, lambda line: None, lambda: "")
+        left = [pathlib.Path(f"/proc/{process}/cmdline") for process in log.read_text().split()]
+        there = [x.exists() and x.read_text() == "sleep\x0060\x00" for x in left]
+        for process, runs in zip(left, there):
+            if runs:
+                os.kill(int(process.parent.name), signal.SIGKILL)
+        self.assertEqual((code, stopped, there), (7, None, [False, False, True]))
 
     def test_ctrl_c_while_the_screen_is_drawn(self):
         with tempfile.TemporaryDirectory() as folder:
