@@ -816,6 +816,23 @@ mod tests {
         }
     }
 
+    /// One instruction can read from a device and write what it read to
+    /// another one. The read was answered again, and the vmm ended in the
+    /// write: that has a number of its own, so it is not made a second time.
+    #[test]
+    fn a_write_made_with_an_answer_given_again_is_never_made_twice() {
+        let of_the_read = record(5, &read(), b"A");
+        let of_the_write = record(6, &written(true), b"A");
+        for finished in [5, 6] {
+            for recorded in [Some(&of_the_write), Some(&of_the_read), None] {
+                for exit in [written(true), begun(written(true)), read()] {
+                    let what = answer_again([6, finished, 5], recorded, &exit);
+                    assert!(matches!(what, Again::Refuse(_)), "{what:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_device_records_each_processors_last_answer_with_its_state() {
         let directory = tempfile::tempdir().expect("a directory");

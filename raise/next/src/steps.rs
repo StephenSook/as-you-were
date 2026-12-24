@@ -2,6 +2,7 @@
 //! comeback spent its time or stopped can be read later. On a server without virtax's module nobody wrote down when it
 //! crashed, and the time is the one since the second Linux began.
 
+use raise_first::consoles;
 use raise_first::still::{self, Stopped};
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -72,11 +73,11 @@ impl Steps {
             Since::Crash { counter: crashed, khz } => since(crashed, khz, counter()),
             Since::Start => up(),
         };
-        let line = format!("{time:>6} ms {what}\n");
-        print!("raise-next: {line}");
+        let line = format!("{time:>6} ms {what}");
+        consoles::say(&format!("raise-next: {line}"));
         if let Ok(mut file) = self.file.lock() {
             // ignored: the machines go on all the same when it cannot be written
-            let _ = file.write_all(line.as_bytes());
+            let _ = writeln!(file, "{line}");
         }
     }
 }

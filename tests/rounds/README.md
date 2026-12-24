@@ -387,7 +387,7 @@ that goes on after a crash.
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
-| `late.sh` | The network gets a public port after its last list, and the server crashes. | The callers of that port hear nothing, and are neither refused nor led to another machine, until virtax itself writes it again. How long that takes is measured. |
+| `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`), a machine did (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
 | `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
 
@@ -401,3 +401,9 @@ better than none. So a round that looks at `put` alone has to read its answer, a
 the real ones. `test_accept.py` holds one played case for each way in which a crash round must not
 pass, and shows for both judges that the case gets another answer without its check. Played rounds are
 made anew in each run and are never saved: a record under results/ comes from a real server only.
+
+When played crashes say `no_request_met_the_crash`, look at two times in the files of the round. A pause of more
+than 500 ms between an answer and the next request means that the caller did not get to run. It does not wait for
+its own disk since form 5. A `kernel_changed` before the last request means that the played server came back
+sooner than the caller could ask: `boots` in `stand.py` is that time. The guest has each number on its disk
+before it answers, so a slow disk makes slow answers. That is why the files of these tests lie in memory.

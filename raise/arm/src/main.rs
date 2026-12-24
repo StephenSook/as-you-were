@@ -295,6 +295,8 @@ fn judge() -> (Vec<String>, Option<load::Record>) {
     let mut reasons = match &record {
         // What else is missing does not count while there is no place for one.
         Err(_) if comeback() => return (vec![SECOND.into()], None),
+        // To load one is no way out then, and the reason that is one comes from the server.
+        Err(_) if server::has_no_place() => Vec::new(),
         Err(reason) => vec![reason.clone()],
         Ok(_) => Vec::new(),
     };

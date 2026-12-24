@@ -1,6 +1,6 @@
-//! The taps of machines whose server's network did not come back. A monitor takes only a tap that is there and up, so
-//! without them no machine would go on. Nothing is behind such a tap: what a machine sends is lost until virtax's worker
-//! comes, which takes a tap that it finds and sets it up as one of its own.
+//! The taps of machines whose server's network did not come back, or came back without them. A monitor takes only a tap
+//! that is there and up, so without them no machine would go on. Nothing is behind such a tap: what a machine sends is
+//! lost until virtax's worker comes, which takes a tap that it finds and sets it up as one of its own.
 
 use std::fs::{self, File};
 use std::io;
@@ -75,20 +75,26 @@ fn make(any: &OwnedFd, name: &str) -> Result<(), String> {
     }
 }
 
-/// Makes each of these taps that is not there or not up, and says of which one it could not.
-pub fn taps(names: &[String]) -> Vec<String> {
+/// A tap that was not there, and what became of it.
+pub type Made = (String, Result<(), String>);
+
+/// Makes each of these taps that is not there or not up.
+pub fn taps(names: &[String]) -> Vec<Made> {
     // Which kind of socket it is does not matter to questions about devices.
     // SAFETY: a call without memory, and a new descriptor belongs to whoever asked.
     let any = unsafe {
         match libc::socket(libc::AF_INET, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, 0) {
             new @ 0.. => OwnedFd::from_raw_fd(new),
-            _ => return vec![format!("no taps: {}", io::Error::last_os_error())],
+            _ => {
+                let why = format!("no taps: {}", io::Error::last_os_error());
+                return names.iter().map(|name| (name.clone(), Err(why.clone()))).collect();
+            }
         }
     };
     let one = |name: &String| match is_up(&any, name) {
         Ok(true) => None,
-        Ok(false) => make(&any, name).err(),
-        Err(why) => Some(why),
+        Ok(false) => Some((name.clone(), make(&any, name))),
+        Err(why) => Some((name.clone(), Err(why))),
     };
     names.iter().filter_map(one).collect()
 }
@@ -121,7 +127,8 @@ mod tests {
         assert!(ip("tuntap add dev ready mode tap multi_queue vnet_hdr").0);
         assert!(ip("link set dev ready up").0 && ip("tuntap add dev down mode tap multi_queue vnet_hdr").0);
         let names = ["ready", "down", "new"].map(String::from);
-        assert_eq!(taps(&names), Vec::<String>::new());
+        assert_eq!(taps(&names), ["down", "new"].map(|name| (name.to_owned(), Ok(()))));
+        assert_eq!(taps(&names), []);
         for name in &names {
             let (there, said) = ip(&format!("-d link show dev {name}"));
             assert!(there && said.contains(",UP") && said.contains("persist on"), "{said}");
@@ -134,6 +141,6 @@ mod tests {
         assert_eq!(setting("new", "arp_ignore"), "8\n");
         assert_eq!(setting("down", "arp_ignore"), "8\n");
         assert_eq!(setting("ready", "arp_ignore"), "0\n");
-        assert_eq!(taps(&["no/name".into()]).len(), 1);
+        assert!(taps(&["no/name".into()])[0].1.is_err());
     }
 }

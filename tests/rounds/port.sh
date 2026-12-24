@@ -60,17 +60,19 @@ machine=$(on "set -e
   vx disk wait \$disk > /dev/null 2>&1
   vx machine create \$disk --cpus 2 --memory 512M --net eth0=\$net --wait --json -- \
     python -I -c \"\$(cat /root/ways.py)\" machine $outside 2> /dev/null | jq -r .id")
+[ -n "$machine" ] || { echo "INCOMPLETE server $n makes no machine"; exit 2; }
 read -r tcp udp <<< "$(on "for what in tcp:8082 udp:8081; do
   vx port allocate ports \${what%:*} --to $machine:eth0:\${what#*:} --json | jq -r .port; done" | xargs)"
 echo "server $address, machine $machine, public ports $tcp/tcp and $udp/udp"
 [ -z "$change" ] || echo "PLANTED: the second Linux is not told of this table: $LEAVE_OUT" | tee "$out/planted.txt"
 
 caller=''
-# The machine goes away again, so that the next round on this server has none of it.
+# The machine and its disk go away again, so that the next round on this server has the room.
 tidy() {
   [ -z "$caller" ] || kill "$caller" 2> /dev/null || true # it may have ended
   rm -f "$out/order"
-  on "vx machine stop $machine --wait; vx machine remove $machine" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
+  on "disk=\$(vx machine get $machine --json | jq -r '.shape.devices[].disk // empty')
+    vx machine stop $machine --wait; vx machine remove $machine; vx disk remove \$disk" > /dev/null 2>&1 < /dev/null || true # ignored: the round counts
 }
 trap tidy EXIT
 

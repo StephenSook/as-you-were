@@ -50,6 +50,8 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   were kept and are about to go on. All machines keep their nets and public ports. Without a tap everyone's connections
   come back. `--none` in place of the taps says that no machine of this server goes on. The machines behind an ingress node
   of a cluster are on other servers, which did not crash: their connections come back with every one of these words.
+  So do those of a machine that moved to another server before the crash: virtax still sends what the machine opened here
+  out through this server (`VIRTAX_LEFT` there, the kernel's translation here), also when none of its machines goes on.
 - `raise-net end <file> <tap>...` is for a machine that was to go on and then did not. It takes its connections and its net
   away again, out of the tables of the Linux that runs now: the dead Linux' memory may be other machines' by then. Whoever
   the machine had connected to outside gets a reset for the next packet and does not wait. A caller of a public port hears
