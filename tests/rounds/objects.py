@@ -8,6 +8,8 @@ objects.py compare <one> <two>     what is only in one of the two files. Exit co
 objects.py answer <file>           counts what the answer of raise-net put in this file calls lost. Exit code 1 when
                                    something is, or when there is no answer: the program itself ends with 0 then,
                                    because machines without some old connections are better than none.
+objects.py maps <file> <commit>    how much memory the tables of virtax' packet programs take, from what
+                                   `bpftool -j -f map show` printed on a server with an installation of this commit
 
 A line begins with its kind: device, tap, address, route, rule, neighbour, sysctl, nft, pin, program, map, listen, lock,
 module, file. What differs at every start and means nothing (numbers of devices and programs, counters, times) is left out
@@ -273,6 +275,20 @@ def answer(path):
     return 1 if any(lost.values()) else 0
 
 
+def maps(path, commit):
+    """The kernel takes the memory of nearly all of them when they are made. A tree (lpm_trie) says 0 until it is filled."""
+    tables = {}
+    for one in json.load(open(path)):
+        pins = [pin for pin in one.get("pinned", []) if pin.startswith("/sys/fs/bpf/virtax-")]
+        if pins:
+            tables[one["id"]] = (one["bytes_memlock"], one["max_entries"], os.path.basename(pins[0]))
+    for size, entries, name in sorted(tables.values(), key=lambda one: (-one[0], one[2])):
+        print(f"{size} bytes for {entries} entries: {name}")
+    value = round(sum(size for size, *_ in tables.values()) / 1e6)
+    print("FACT " + json.dumps({"id": "network-tables", "value": value, "unit": "MB of tables of virtax' packet programs",
+                                "n": len(tables), "worst": value, "commit": commit, "run": "tests/rounds/objects.py maps"}))
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["take"]:
         take()
@@ -280,5 +296,7 @@ if __name__ == "__main__":
         sys.exit(compare(sys.argv[2:]))
     elif len(sys.argv) == 3 and sys.argv[1] == "answer":
         sys.exit(answer(sys.argv[2]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "maps":
+        maps(*sys.argv[2:])
     else:
         sys.exit(__doc__)

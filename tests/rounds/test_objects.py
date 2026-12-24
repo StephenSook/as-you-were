@@ -37,6 +37,20 @@ def test_a_round_that_lost_connections(name, said):
     assert answer(RESULTS / name) == (1, said)
 
 
+def test_the_memory_of_the_tables_is_added_up(tmp_path):
+    """A table that two folders share has its memory once, and what is not virtax' own does not count."""
+    one = {"id": 1, "name": "VIRTAX_FLOWS", "max_entries": 10, "bytes_memlock": 23069568}
+    own = [one | {"pinned": ["/sys/fs/bpf/virtax-net/VIRTAX_FLOWS", "/sys/fs/bpf/virtax-ingress/VIRTAX_FLOWS"]}]
+    own += [one | {"id": 2, "bytes_memlock": 7000000, "pinned": ["/sys/fs/bpf/virtax-ingress/VIRTAX_NETS"]}]
+    other = [one | {"id": 3, "pinned": []}, one | {"id": 4, "pinned": ["/sys/fs/bpf/other/FLOWS"]}]
+    (tmp_path / "maps.json").write_text(json.dumps(own + other))
+    command = [sys.executable, "-I", HERE / "objects.py", "maps", tmp_path / "maps.json", "abc"]
+    lines = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()
+    assert lines[:2] == ["23069568 bytes for 10 entries: VIRTAX_FLOWS", "7000000 bytes for 10 entries: VIRTAX_NETS"]
+    fact = json.loads(lines[-1].removeprefix("FACT "))
+    assert (fact["value"], fact["n"], fact["commit"]) == (30, 2, "abc")
+
+
 def test_each_count_alone_is_enough(tmp_path):
     """Whatever the program counts as lost, for the machines' own connections or for those of a map."""
     whole = {"broken": 0, "lost": None, "no_room": 0, "unfit": 0}
