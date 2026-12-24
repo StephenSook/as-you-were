@@ -22,6 +22,8 @@ pub(super) struct Host {
     pub(super) memory: FakeMemory,
     pub(super) here: Arc<Mutex<Here>>,
     pub(super) serving: CancellationToken,
+    /// How its workers write to the disk, where a test says it.
+    steps: Option<Arc<dyn durable::Steps>>,
 }
 
 pub(super) struct Working {
@@ -103,6 +105,7 @@ impl Host {
             memory: FakeMemory::default(),
             here,
             serving,
+            steps: None,
         };
         let working = host.work(BEFORE);
         host.create(machine, "10.64.0.3").await;
@@ -185,7 +188,7 @@ impl Host {
         records: Option<Records>,
     ) -> crate::work::Worker<Local, FakeProcesses> {
         let path = self.directory.path();
-        Worker::taking_back(
+        let worker = Worker::taking_back(
             records,
             Parts {
                 cluster: cluster.clone(),
@@ -206,7 +209,11 @@ impl Host {
                 nets: nets(),
             },
         )
-        .unwrap()
+        .unwrap();
+        match &self.steps {
+            Some(steps) => worker.with_steps(steps.clone()),
+            None => worker,
+        }
     }
 
     pub(super) fn keeps(&self) -> crate::work::protection::Keeps {
@@ -1126,6 +1133,103 @@ async fn a_file_that_is_written_anew_meanwhile_stays() {
         working.end().await;
         host.end();
     }
+}
+
+/// Writes a file anew once, right as a worker begins to take it away.
+struct Overtaken {
+    file: PathBuf,
+    anew: Mutex<Option<Vec<u8>>>,
+}
+
+impl Overtaken {
+    fn meets(&self, path: &Path) {
+        if path == self.file
+            && let Some(anew) = self.anew.lock().unwrap().take()
+        {
+            std::fs::write(path, anew).unwrap();
+        }
+    }
+}
+
+impl durable::Steps for Overtaken {
+    fn write(&self, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+        durable::Disk.write(path, bytes)
+    }
+
+    fn sync(&self, path: &Path) -> std::io::Result<()> {
+        durable::Disk.sync(path)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        self.meets(from);
+        durable::Disk.rename(from, to)
+    }
+
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        self.meets(path);
+        durable::Disk.remove(path)
+    }
+}
+
+/// The same when the file is written anew at the last moment, as this worker
+/// takes it away.
+#[tokio::test]
+async fn a_file_that_is_written_anew_as_it_is_taken_away_stays() {
+    for case in ["runs", "stopped"] {
+        let mut host = Host::new(&format!("overtaken-{case}")).await;
+        let anew = Record {
+            until: Until::Reset,
+            ..host.refused("processor 3 did not stop")
+        };
+        host.steps = Some(Arc::new(Overtaken {
+            file: host.file(),
+            anew: Mutex::new(Some(serde_json::to_vec(&anew).unwrap())),
+        }));
+        let stopped = case == "stopped";
+        if stopped {
+            host.write(&host.refused("a page is missing"));
+            host.lose_the_vmms();
+        } else {
+            host.write(&host.record());
+        }
+        let working = host.work(NOW);
+        if stopped {
+            // It is on no worker then: what holds it back is told once a
+            // start is asked for.
+            host.stop().await;
+            working.passes(5, &host).await;
+            host.wants(Phase::Running).await;
+        }
+        host.is_told(&["processor 3 did not stop"]).await;
+        working.passes(10, &host).await;
+        assert!(host.file().exists(), "{case}");
+        assert_eq!(host.starts(), 1, "{case}");
+        assert_eq!(host.phase() == Phase::Stopped, stopped, "{case}");
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A worker ended while it took a file away: for the next one it is there as
+/// before, unless a newer one is there.
+#[tokio::test]
+async fn a_file_whose_worker_ended_as_it_took_it_away_is_there_still() {
+    let host = Host::new("half-taken").await;
+    let aside = host.file().with_extension("taking");
+    host.lose_the_vmms();
+    for (newer, why) in [(false, "a page is missing"), (true, "a layer is missing")] {
+        host.write(&host.refused("a page is missing"));
+        std::fs::rename(host.file(), &aside).unwrap();
+        if newer {
+            host.write(&host.refused(why));
+        }
+        let working = host.work(NOW);
+        host.is_told(&["did not come back", why]).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.starts(), aside.exists()), (1, false), "{newer}");
+        working.end().await;
+    }
+    host.end();
 }
 
 /// A person stops a machine that runs and was not taken back: it ends, and
