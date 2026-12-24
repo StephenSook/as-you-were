@@ -4,12 +4,11 @@ When the Linux of a server crashes, its memory stays as it is, and the machines 
 
 What has been seen so far:
 
-- **The whole product, on one kind of server.** We crashed a virtual server with virtax, our parts and machines made by `vx` 13 times, and asked two programs about each crash. Eleven are PASS: the machine went on with its connections, its processors, its console and every confirmed write. Two are INCOMPLETE and set aside: the measurement had a gap. `results/vx`
-- In these eleven the caller heard nothing for 1,362 to 4,680 ms; in `e-1` to `e-3` for 2,006, 2,486 and 1,928 ms. A second pause comes seconds later, when the server's own system starts the storage server anew: 493 to 1,803 ms in the five rounds that show it. `results/vx/again.txt`
-- Before them one machine went on without its disk (`results/vx/first`), and after two crashes, without kept files, none could be reached.
+- **The whole product: not shown yet.** Crashes of a virtual server with virtax, our parts and machines made by `vx` are recorded in a form that the two judges take no more, so both say INCOMPLETE. They are set aside, `results/superseded/README.md` says why, and nothing here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+- One machine went on without its disk (`results/vx/first`), and after two crashes, without kept files, none could be reached.
 - In our own rig a machine with two busy processors went on after each of six crashes. After one its test program missed 48 traps of a hardware breakpoint; in three other rounds some were missed before the crash. We do not know the cause. `results/crash-controls-1`, `results/crash-busy-1`
 
-All thirteen crashes are of one kind: a QEMU server with 4 processors on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most two machines of 2 processors and 512 MiB, and with the pool in a file on the same server. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19, and no comeback with that is recorded. Nor is one of a real server, with a pool on other servers, or with a machine that sleeps.
+All these crashes are of one kind: a QEMU server on an AMD EPYC 4345P, Linux 7.0.0-56-generic, ended by `echo c > /proc/sysrq-trigger`, with at most 2 processors in a machine. <!-- not a result: the setting --> Our parts were on virtax v0.1.18 then. This tree is on v0.1.19, and no comeback with that is recorded. Nor is one of a real server, with a pool on other servers, or with a machine that sleeps.
 
 Kept memory is one copy: a server that loses power loses it. More limits are in [LIMITS.md](LIMITS.md), what we believe in [ASSUMPTIONS.md](ASSUMPTIONS.md), who can read and change what in [SECURITY.md](SECURITY.md).
 
@@ -35,7 +34,7 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 
 ## What must hold
 
-`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again in another language, and `tests/rounds/again.py` lets both ask about all crashes kept here. **Both say PASS for eleven crashes of one kind of virtual server, and of no real one.** The result for each point is their word on `results/vx/e-1`. "Also" names narrower tests.
+`tests/rounds/judge.py` asks these ten points of a round. `tests/rounds/recheck.go` asks them again in another language, and `tests/rounds/again.py` lets both ask about all crashes kept here. **There is no crash yet, of a virtual server or a real one, for which both say PASS today.** "Also" names results of narrower tests.
 
 **1. The server crashed, and another Linux took over.**
 - Code: `raise/arm/src/load.rs::load` puts the second Linux in place, `raise/first/src/main.rs::begin` is what it does first.
@@ -44,12 +43,11 @@ Machine, monitor (`virtax-vmm`), worker, storage server and layer are virtax's w
 **2. A request of the caller was under way.** This is about the measurement, not the product.
 - Code: `tests/rounds/judge.py::requests`
 - Red without it: `tests/rounds/test_rounds.py::test_crash_on_a_silent_connection`
-- Also: `results/superseded/vx-b-1`, where it was not so: INCOMPLETE
 
 **3. The old connections go on, with no number missing, doubled or wrong.**
 - Code: `raise/net/src/taps.rs::put`, `raise/net/src/nat.rs::carry`, `raise/net/src/flows.rs::find`
 - Red without it: `raise/net/src/flows.rs::a_callers_connection_is_kept_with_its_way_back`
-- Also: `results/net/callers-1`, without the tables `results/net/callers-nothing`, in a cluster `results/net/cluster-both-1`, and `results/vx/g-2/wire.txt`, where the machine speaks before the caller
+- Also: `results/net/callers-1`, without the tables `results/net/callers-nothing`, and in a cluster `results/net/cluster-both-1`
 
 **4. The guest speaks by itself after the crash.**
 - Code: `raise/state/src/state.rs::timer` gives a timer that had fired its interrupt.
@@ -161,7 +159,6 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 
 | What went well | Folder | Rounds | May still fail in up to |
 |---|---|---|---|
-| a machine of `vx` goes on, by both judges | `results/vx/e-1` to `results/vx/e-3` | 3 of 3 | 63% <!-- not a result: counted --> |
 | a quiet machine with one processor goes on, in our own rig | `results/crash-1` | 5 of 5 | 45% <!-- not a result: counted --> |
 | every network object is there again | `results/net/network-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
 | callers' connections go on, without a machine | `results/net/callers-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
@@ -169,8 +166,6 @@ If N rounds in a row go well, the true failure rate can still be as high as `1 -
 | the module finds memory again after a crash at each of its steps | `results/module/crash-steps.txt` | 390 of 390 | not said: each step was tried once <!-- not a result: counted --> |
 | our reading of a machine is virtax's own save, but for timers that fired in between | `results/state-4`, `results/state-1`, `results/state-2` | 330 of 330 | 0.9% <!-- not a result: counted --> |
 | virtax v0.1.19 without our parts loses the machine (control) | `results/plain-0.1.19-1` and two more | 3 of 3 | 63% <!-- not a result: counted --> |
-
-The eleven crashes in `results/vx` are no row of eleven: our programs changed between them. And `e-1` to `e-3`, with the same programs, are not independent: they have one seed, so all three crashed at the same planned moment.
 
 Most of this page is about the order of writes. No model checks it: those in [MODELS.md](MODELS.md) are about a takeover by another server, which is not in this tree.
 
