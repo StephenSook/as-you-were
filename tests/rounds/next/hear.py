@@ -18,7 +18,8 @@ GAP = 0.2
 
 def main():
     address, port, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-    out, done = open(path, "x", buffering=1), threading.Event()
+    # A list, because an Event has a lock, and a signal that meets the wait on it holding that lock never comes back.
+    out, ends = open(path, "x", buffering=1), []
     lock, ended = threading.Lock(), {}
 
     def write(**what):
@@ -44,7 +45,7 @@ def main():
             said = f"{type(error).__name__}: {error}"
         finally:
             ended[kind] = dict(kind=kind, boots=sorted(boots), answered=count, out_of_order=wrong,
-                               ended=None if done.is_set() else said, last=last and round(last[0], 3))
+                               ended=None if ends else said, last=last and round(last[0], 3))
 
     peers, threads = {}, []
     for kind in ("tell", "ask"):
@@ -53,15 +54,19 @@ def main():
         peers[kind].sendall(f"{kind}\n".encode())
         threads.append(threading.Thread(target=listen, args=(kind, peers[kind]), daemon=True))
         threads[-1].start()
-    signal.signal(signal.SIGTERM, lambda *_: done.set())
+    signal.signal(signal.SIGTERM, lambda *_: ends.append(True))
     sent = 0
-    while not done.wait(0.05):
+    while True:
+        time.sleep(0.05)
+        if ends:
+            break
         try:
             peers["ask"].sendall(f"{sent}\n".encode())
             sent += 1
         except OSError as error:
             write(kind="ask", cannot_send=str(error))
-            done.wait()
+            while not ends:
+                time.sleep(0.05)
     time.sleep(2)  # For the answers to the last numbers.
     for peer in peers.values():
         peer.shutdown(socket.SHUT_RDWR)

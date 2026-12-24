@@ -18,7 +18,8 @@ EVERY, LONG = 0.005, 0.010
 
 def main():
     address, port, path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-    done, sent, took = threading.Event(), [], []
+    # A list, because an Event has a lock, and a signal that meets the wait on it holding that lock never comes back.
+    ends, sent, took = [], [], []
     peer = socket.create_connection((address, port), 10)
     peer.settimeout(None)
     peer.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -42,11 +43,14 @@ def main():
 
     listener = threading.Thread(target=listen, daemon=True)
     listener.start()
-    signal.signal(signal.SIGTERM, lambda *_: done.set())
+    signal.signal(signal.SIGTERM, lambda *_: ends.append(True))
     with open(path, "x") as out:
         begun, broke = time.time(), None
         # By the clock, so that a late wake-up here does not make the caller ask less often.
-        while not done.wait(max(0, begun + len(sent) * EVERY - time.time())):
+        while True:
+            time.sleep(max(0, begun + len(sent) * EVERY - time.time()))
+            if ends:
+                break
             sent.append(time.time())
             try:
                 peer.sendall(f"{len(sent) - 1}\n".encode())
