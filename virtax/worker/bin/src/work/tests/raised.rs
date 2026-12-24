@@ -95,6 +95,13 @@ fn open(directory: &Path) -> Arc<Local> {
 impl Host {
     /// A host whose machine runs, and whose worker is then stopped.
     pub(super) async fn new(machine: &str) -> Self {
+        if let Ok(filter) = tracing_subscriber::EnvFilter::try_from_env("AYW_LOG") {
+            let _ = tracing_subscriber::fmt()
+                .with_env_filter(filter)
+                .with_ansi(false)
+                .with_writer(std::io::stderr)
+                .try_init();
+        }
         let directory = tempfile::tempdir().unwrap();
         std::fs::create_dir(directory.path().join("raised")).unwrap();
         let local = open(directory.path());
