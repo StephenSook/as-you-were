@@ -83,7 +83,8 @@ on 'cat /root/second.txt' > "$out/second.txt"
 lists=(before after)
 [ -n "${SMALL:-}" ] || lists+=(empty)
 for one in "${lists[@]}"; do on "cat /root/objects.$one" > "$out/$one.txt"; done
-bash "$server" console "$n" > "$out/console.txt"
+# Without the names of people that Linux prints.
+bash "$server" console "$n" | sed '/Copyright/d' > "$out/console.txt"
 different=0
 python3 -I "$here/objects.py" compare --second-linux "$out/before.txt" "$out/after.txt" > "$out/different.txt" 2> "$out/counted.txt" || different=$?
 lost=0

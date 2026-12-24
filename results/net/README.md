@@ -13,7 +13,9 @@ Made with `tests/rounds/network.sh`: a server with virtax v0.1.18, installed as 
 one after `raise-net put`. `counted.txt` says how many are gone or new, `different.txt` which. `console.txt` is cut to the
 Linux that crashed and the one after it; before that it held the older starts of the same server. The fingerprint of Ubuntu's
 kernel key, the same on every computer, is replaced by `(hash)` in it, because the search for secrets takes it for one. The names of the programs
-for which Ubuntu loads a profile are left out as well: they have nothing to do with this.
+for which Ubuntu loads a profile are left out as well, and so is one line with the name of an author of Linux: they have
+nothing to do with this. The numbers in the tables are those of `counted.txt`, from the `objects.py` of that day. The one of
+now leaves out one or two more objects (2,694 are left in `network-1`, 2,703 in `network-small`) and finds none gone or new.
 
 | Folder | What was planted | Before | After | Gone | New | Verdict |
 |---|---|---|---|---|---|---|
@@ -95,7 +97,7 @@ public port sends all the time.
 | Folder | What was planted | Put back | Held connections that went on | Opened just before | UDP answers | Resets and ICMP errors after the crash |
 |---|---|---|---|---|---|---|
 | `read-by-second-1` | nothing | 3,572 | 4 of 4 | 400 of 400 | 200 of 200 | 0 |
-| `read-by-second-many` | 240,000 packets, each of a connection of its own; the table then had room for 173,212 | 172,673 | 4 of 4 | 400 of 400 | 143 of 143 | 0 |
+| `read-by-second-many` | a table with 173,243 connections beside those of machines | 172,673 | 4 of 4 | 400 of 400 | 143 of 143 | 0 |
 | `read-by-second-damaged` | four rows of the table are damaged while the kernel dies (`planted.txt`) | 1,797, and 4 rows counted as broken | 4 of 4 | 400 of 400 | 200 of 200 | 0 |
 | `read-by-second-no-table` | the table is not put back | none | 1 of 4 | 1 of 400 | 0 of 200 | 409 |
 
@@ -124,8 +126,8 @@ the second crash, `ends.txt` is what both ends saw. Each number of the table is 
 | `callers-twice-1` | a second crash, 6 s after the network was back | 1,557 / 1,557, then 6,619 / 6,619 | 2 of 2 | 2 of 2 | 1,429 of 1,429 | 508 of 508 |
 | `callers-twice-2` | the same | 4,243 / 4,243, then 8,596 / 8,596 | 2 of 2 | 2 of 2 | 1,160 of 1,160 | 668 of 668 |
 | `callers-wrong-entries` | four entries that cannot be right (`first.txt`) | 1,119 / 1,119; 3 and 1 left out | 2 of 2 | 2 of 2 | 400 of 400 | 128 of 128 |
-| `callers-full` | 300,000 packets, each of a caller of its own, for maps with room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
-| `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
+| `callers-full` | callers until the maps were full, which have room for 262,144 | 262,038 / 262,049 | 0 of 2, see below | 2 of 2 | 400 of 400 | 400 of 400 |
+| `callers-smaller-map` | the maps of the second Linux have room for 1,000 only (a program built for this round) | 1,000 / 1,000, of which 977 stayed; 2,934 each had no place | 0 of 2 | 2 of 2 | 27 of 400 | 9 of 75 |
 | `callers-no-entered` | the ingress node's map `VIRTAX_ENTERED` is not read | 1,426 / none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 153 |
 | `callers-nothing` | none of these maps is read | none | 0 of 2 | 2 of 2 | 1 of 400 | 0 of 200 |
 
@@ -232,10 +234,12 @@ All four rounds together:
 | `again`, ingress node | 51,576 | 0 | 0 | 4,198 | 0 | 0 | 1 | 146 ms |
 | `planted`: the machine's tap is down for 0.1 s | 16,331 | 311 | 16 | 1,019 | 0 | 24 | 27 | 336 ms |
 
-- `anew-1`, `anew-3` and `anew-4` pass. `anew-2` fails: one new connection sent one piece twice. Its answer came within
-  133 ms, and a lost first packet costs a second. The same happened once in a `plain` part, where nothing was put back. The
-  test calls it a loss because it cannot tell, and so it stays a FAIL here.
-- The longest silence is that of a busy computer: 43 to 54 programs waited for its 16 processors (`load.txt`).
+- `anew-1`, `anew-3` and `anew-4` pass. `anew-2` fails: in the last part one of 901 new connections sent one piece twice.
+  The cause is not known. No new connection of that part failed or took longer than 133 ms. In all four rounds this
+  happened to 1 of 7,873 new connections beside `again` and to none of 8,827 beside `plain`, too few to tell the two apart.
+  So it stays a FAIL.
+- Other programs worked on the same computer: its load at the end of these rounds was 37 to 54 on 16 processors
+  (`load.txt`). Whether the longest silences come from that was not looked into.
 - The held connections are new ones from after `put`. Without a dead Linux nothing can be read of those before, so they end
   there. What becomes of connections that were put back is for the rounds with a crash.
 
