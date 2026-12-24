@@ -10,6 +10,7 @@
 #   off         the source's power is cut, and it does not come back
 #   alone       the control: the neighbour does not get a second voice, and must not start the machine
 #   changed     the control: one bit of the memory changes after the vote, and the machine must not start
+#   early       the control of the check on every answer: one leaves without an agreed save, and must be found
 #
 # <parts> holds virtax-vmm (a monitor with a gate), virtax_host.ko (made for the servers' kernel), door-live (this
 # folder, cargo build --release) and, as virtax publishes them, virtax-worker (for its storage server) and bzImage.
@@ -20,7 +21,7 @@ umask 077
 : "${AYW_CACHE:?}" "${AYW_STATE:?}" "${AYW_NET:?}"
 [ $# -ge 4 ] || { sed -n '3,/^set -/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 parts=$1 servers=("$2" "$3" "$4") kinds=("${@:5}")
-[ "${#kinds[@]}" -gt 0 ] || kinds=(alone changed take-over off)
+[ "${#kinds[@]}" -gt 0 ] || kinds=(early alone changed take-over off)
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 ulimit -n "$(ulimit -Hn)"
 rig() { bash tests/qemu/server.sh "$@"; }

@@ -4,9 +4,10 @@
   live.py <kind> <source> <neighbour> <third>     numbers of servers that run.sh has prepared
   live.py third                                   on the third server: the memory that it gives
 
-Kinds: take-over, off, alone, changed. The programs behind it are described in src/main.rs. This one stands between
-them: it carries the bytes, it takes the source away, it calls the machine, and it writes down what it saw.
+Kinds: take-over, off, alone, changed, early. The programs behind it are described in src/main.rs. This one stands
+between them: it carries the bytes, it takes the source away, it calls the machine, and it writes down what it saw.
 """
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 import hashlib
 
@@ -74,11 +76,13 @@ def exact(stream, size):
 
 
 def copy(source, target, size):
-    while size:
-        chunk = exact(source, min(size, 1 << 20))
+    copied = bytearray()
+    while len(copied) < size:
+        chunk = exact(source, min(size - len(copied), 1 << 20))
         target.write(chunk)
-        size -= len(chunk)
+        copied += chunk
     target.flush()
+    return copied
 
 
 def third():
@@ -110,6 +114,16 @@ def on(n, command):
     return server("ssh", n, command).strip()
 
 
+def only_of(wire, address):
+    """Without it the saves on their way through the same network fill the socket, and it drops the machine's frames."""
+    machine, = struct.unpack("!I", socket.inet_aton(address))
+    # Take the frame if the IPv4 packet in it is from the machine or to it, and leave it otherwise.
+    program = [(0x20, 0, 0, 26), (0x15, 2, 0, machine), (0x20, 0, 0, 30), (0x15, 0, 1, machine),
+               (0x06, 0, 0, 0xffffffff), (0x06, 0, 0, 0)]
+    code = ctypes.create_string_buffer(b"".join(struct.pack("HBBI", *line) for line in program))
+    wire.setsockopt(socket.SOL_SOCKET, 26, struct.pack("HL", len(program), ctypes.addressof(code)))
+
+
 class Trial:
     def __init__(self, kind, source, neighbour, other):
         self.kind, self.source, self.neighbour, self.other = kind, source, neighbour, other
@@ -118,13 +132,18 @@ class Trial:
         self.qmp_at = Path(os.environ["AYW_STATE"]) / f"ayw{net}-{source}" / "qmp"
         self.events, self.procs = [], []
         self.taken = False
+        # The last save whose gate was opened, and the answers on the wire with the cards that they came from.
+        self.opened, self.answers = b"", {}
+        # What was sent to the machine since the takeover, with the card that it was sent to.
+        self.asked = []
         card = "ip -j address | python3 -c 'import json,sys; print(*[c[\"address\"] for c in json.load(sys.stdin) " \
                "for a in c[\"addr_info\"] if a.get(\"local\",\"\").startswith(\"192.168." + net + ".\")])'"
         self.cards = {on(n, card): n for n in (source, neighbour)}
         if len(self.cards) != 2:
             raise ValueError("the servers' cards cannot be told apart")
         # What the caller gets, with the card that it came from.
-        self.wire = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))
+        self.wire = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, 0)
+        only_of(self.wire, self.host)
         self.wire.bind((f"ayw{net}", 0x0800))
         self.wire.setblocking(False)
 
@@ -185,7 +204,7 @@ class Trial:
                 self.voter.stdin.flush()
             elif tag in (b"O", b"T"):
                 return tag, *struct.unpack("<QQ", exact(src, 16)), exact(src, 32)
-            elif tag == b"L":
+            elif tag in (b"L", b"H"):
                 return tag, struct.unpack("<Q", exact(src, 8))[0]
             elif tag == b"X":
                 return tag, exact(src, struct.unpack("<Q", exact(src, 8))[0]).decode()
@@ -198,12 +217,25 @@ class Trial:
         to.stdin.write(data)
         to.stdin.flush()
 
-    def silent(self):
-        """Nothing of the machine's answers may be on the wire now."""
-        time.sleep(0.1)
-        for _, payload in self.heard():
+    def listen(self):
+        """An answer on the wire has to be in the memory of the last save whose gate was opened."""
+        for card, payload in self.heard():
             if SAID.search(payload):
-                raise ValueError(f"an answer before its save was agreed: {payload!r}")
+                if not self.is_saved(payload.encode()):
+                    raise ValueError(f"an answer before its save was agreed: {payload!r}")
+                self.answers.setdefault(payload.strip(), set()).add(card)
+
+    def wait_and_listen(self):
+        """An answer that came through a closed gate gets this long from the gate to the wire. One that takes longer is
+        not told from one that left with the save that is opened next."""
+        time.sleep(0.3)
+        self.listen()
+
+    def is_saved(self, payload):
+        if not self.taken:
+            return payload in self.opened
+        self.tell(self.voter, b"H" + struct.pack("<Q", len(payload)) + payload)
+        return self.relay() == (b"H", 1)
 
     def heard(self):
         found = []
@@ -211,12 +243,21 @@ class Trial:
             try:
                 frame = self.wire.recv(65536)
             except BlockingIOError:
+                # The socket counts what it dropped since it was asked last.
+                _, dropped = struct.unpack("II", self.wire.getsockopt(263, 6, 8))
+                if dropped:
+                    raise ValueError(f"{dropped} frames of the machine were not seen")
                 return found
             head = 14 + (frame[14] & 15) * 4
-            if frame[26:30] != socket.inet_aton(self.host) or frame[23] not in (6, 17):
+            if frame[23] not in (6, 17):
                 continue
             body = head + (8 if frame[23] == 17 else (frame[head + 12] >> 4) * 4)
-            found.append((":".join(f"{b:02x}" for b in frame[6:12]), frame[body:].decode("ascii", "replace")))
+            to, source = (":".join(f"{b:02x}" for b in frame[at:at + 6]) for at in (0, 6))
+            text = frame[body:].decode("ascii", "replace")
+            if frame[26:30] == socket.inet_aton(self.host):
+                found.append((source, text))
+            elif self.taken:
+                self.asked.append((round(time.monotonic(), 1), to, text))
 
     def waiting(self):
         if self.taken:
@@ -231,7 +272,7 @@ class Trial:
             self.tell(self.voter, b"S")
             _, owner, number, digest = self.relay()
             self.log("save", owner, number, digest)
-            self.silent()
+            self.wait_and_listen()
             self.tell(self.voter, b"\x01")
             if self.relay() != (b"o",):
                 raise ValueError("the neighbour's gate did not open")
@@ -246,41 +287,71 @@ class Trial:
             else:
                 self.voter.stdin.write(b"S")
             self.voter.stdin.write(head)
-            copy(self.cuts.stdout, self.voter.stdin, self.length - 16)
+            image = copy(self.cuts.stdout, self.voter.stdin, self.length - 16)
             _, owner, number, digest = self.relay()
             if (owner, number) != struct.unpack("<QQ", head):
                 raise ValueError("agreed on another instant")
             self.log("save", owner, number, digest)
-            self.silent()
+            self.wait_and_listen()
             self.tell(self.cuts, struct.pack("<QQ", owner, number))
             if exact(self.cuts.stdout, 6) != b"opened":
                 raise ValueError("the gate did not open")
+            self.opened = image
         self.log("open", owner, number)
 
-    def until(self, ready, rounds=12):
+    def until(self, ready, seconds=60):
         """Saves whenever a frame of the machine waits, until `ready` has an answer."""
-        for _ in range(rounds):
-            for _ in range(10):
-                if (said := ready()) is not None:
-                    return said
-                if self.waiting():
-                    break
-                time.sleep(0.05)
+        began = time.monotonic()
+        while time.monotonic() - began < seconds:
+            if (said := ready()) is not None:
+                return said
+            if self.waiting():
+                self.save()
             else:
-                continue
-            self.save()
-        raise ValueError("no answer")
+                time.sleep(0.05)
+        heard = self.heard()
+        if self.taken:
+            self.look()
+        raise ValueError(f"no answer after {seconds} s, heard since the last save: {heard}")
+
+    def look(self):
+        """Where a question or its answer was lost: what went to the machine, and who knows which way to it."""
+        print("cards:", self.cards, "sent to the machine:", self.asked, "came from it:", self.answers, flush=True)
+        ours = subprocess.run(["ip", "neigh", "show", self.host], stdout=subprocess.PIPE, text=True, check=False).stdout
+        print("this computer:", ours.strip(), flush=True)
+        print("the neighbour:", on(self.neighbour, "ip neigh; ip route get " + self.host + "; ip -s link show cpu0; "
+                                   "nstat -az IpForwDatagrams IpOutNoRoutes IpExtInNoRoutes | tail -n +2"), flush=True)
 
     def answered(self, question, said):
         """The answer as the caller has it, and the card that it came from."""
         said = said.strip()
-        cards = {card for card, payload in self.heard() if said in payload}
+        self.listen()
+        cards = self.answers.get(said, set())
         name, who, count, seconds, millis = SAID.fullmatch(said).groups()
         if name != question or len(cards) != 1:
             raise ValueError(f"{said!r} came from {cards}")
         n = self.cards[cards.pop()]
         self.log("answer", n, who, int(count), int(seconds) * 1000 + int(millis))
         print(f"answer from server {n}: {said}", flush=True)
+
+    def up(self):
+        """Asks until the machine's program listens. A machine that starts loses questions, so these are not counted."""
+        asked = began = time.monotonic()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as caller:
+            caller.connect((self.host, PORT))
+            caller.setblocking(False)
+
+            def ready():
+                nonlocal asked
+                try:
+                    if time.monotonic() >= asked:
+                        asked = time.monotonic() + 2
+                        caller.send(b"ready")
+                    return caller.recv(1024) == b"ready\n" or None
+                except (BlockingIOError, ConnectionRefusedError):
+                    return None
+            self.until(ready, 120)
+        print(f"the machine listens after {time.monotonic() - began:.0f} s", flush=True)
 
     def ask(self, question):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as caller:
@@ -292,12 +363,6 @@ class Trial:
                 try:
                     return caller.recv(1024).decode()
                 except BlockingIOError:
-                    return None
-                except ConnectionRefusedError:
-                    # The machine is up and its program does not listen yet: the question was not taken.
-                    if any(tag == "answer" for tag, *_ in self.events):
-                        raise
-                    caller.send(question.encode())
                     return None
             self.answered(question, self.until(ready))
 
@@ -328,9 +393,9 @@ class Trial:
                 return None
         self.until(ready)
 
-    def at_home(self):
+    def at_home(self, patience):
         """A caller on the source itself, whose way to the machine never leaves that server."""
-        ask = ("import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(4); "
+        ask = (f"import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout({patience}); "
                f"s.sendto(b'home',('{self.host}',{PORT})); print(s.recv(1024).decode().strip())")
         p = subprocess.Popen(["bash", "tests/qemu/server.sh", "ssh", str(self.source),
                               f"python3 -I -c {shlex.quote(ask)} 2>&1 | tail -1"], stdout=subprocess.PIPE, text=True)
@@ -343,34 +408,55 @@ class Trial:
         on(self.source, run)
         on(self.source, "for _ in $(seq 100); do [ ! -s /run/door-live/take ] || exit 0; "
                         "systemctl is-active --quiet door-live || break; sleep 0.2; done; cat /root/live.txt >&2; exit 1")
-        kind = "take-over" if self.kind == "off" else self.kind
+        kind = "take-over" if self.kind in ("off", "early") else self.kind
         self.cuts = self.start(self.source, f"{AT}/door-live cuts")
         self.length, = struct.unpack("<Q", exact(self.cuts.stdout, 8))
         self.voter = self.start(self.neighbour, f"{AT}/door-live neighbour {AT} {kind}")
         self.memory = self.start(self.other, f"python3 -I {AT}/live.py third")
         self.save(first=True)
 
+    def know_the_old_card(self, taken):
+        """The caller's Linux learned a moment ago which card has the address, at every instant of the take-over."""
+        shown = subprocess.run(["ip", "-j", "neigh", "show", self.host], stdout=subprocess.PIPE, check=True).stdout
+        entry, = json.loads(shown)
+        while not taken.wait(0.2):
+            for state in ("stale", "reachable"):
+                subprocess.run(["ip", "neigh", "change", self.host, "dev", entry["dev"], "nud", state], check=True)
+
     def take_away(self):
         if self.kind == "off":
             server("down", self.source, "--hard")
         else:
             self.qmp("stop")
-        self.tell(self.voter, b"T")
-        began = time.monotonic()
-        said = self.relay()
+        taken = threading.Event()
+        known = threading.Thread(target=self.know_the_old_card, args=(taken,))
+        known.start()
+        try:
+            self.tell(self.voter, b"T")
+            began = time.monotonic()
+            said = self.relay()
+        finally:
+            taken.set()
+            known.join()
         print(f"{said[0].decode()} after {time.monotonic() - began:.1f} s", flush=True)
         return said
 
     def run(self):
         self.prepare()
+        self.up()
+        if self.kind == "early":
+            return self.early()
         self.ask("1")
         self.connect()
         self.line("2")
         if self.kind == "take-over":
             # The control for what the source is asked after the takeover: before it, this caller gets its answer.
-            p = self.at_home()
+            p = self.at_home(50)
             self.until(p.poll)
-            said = SAID.fullmatch(p.stdout.read().strip())
+            answer = p.stdout.read().strip()
+            said = SAID.fullmatch(answer)
+            if not said:
+                raise ValueError(f"the caller on the source got no answer: {answer}")
             self.log("answer", self.source, said[2], int(said[3]), int(said[4]) * 1000 + int(said[5]))
         self.ask("3")
         said = self.take_away()
@@ -379,6 +465,7 @@ class Trial:
         if said[0] != b"T":
             raise ValueError(f"not taken over: {said}")
         self.log("recovered", *said[1:])
+        self.listen()
         self.taken = True
         self.ask("4")
         self.line("5")
@@ -392,18 +479,78 @@ class Trial:
         evidence(self.events, self.source, self.neighbour)
         print(f"PASSED {self.kind}", flush=True)
 
+    def early(self):
+        """The controls of `listen`: it passes an answer that its save let out late, and finds one that left early."""
+        with (socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as closed,
+              socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as caller):
+            for to, port in ((closed, PORT + 1), (caller, PORT)):
+                to.connect((self.host, port))
+                to.setblocking(False)
+
+            def refused():
+                try:
+                    return closed.recv(1)
+                except ConnectionRefusedError:
+                    return True
+                except BlockingIOError:
+                    return None
+            for _ in range(5):
+                caller.send(b"beside")
+                closed.send(b"nothing listens here")
+                self.until(refused)
+                time.sleep(0.1)
+                late = [payload for _, payload in self.heard() if SAID.search(payload)]
+                if late:
+                    break
+            if not late or not all(self.is_saved(payload.encode()) for payload in late):
+                raise ValueError(f"no answer left with the refusal, or not with its save: {late}")
+            print(f"left beside a refusal, unread until now, and in the opened save: {late}", flush=True)
+            while self.waiting():
+                self.save()
+            self.listen()
+            caller.send(b"early")
+            began, openings = time.monotonic(), 0
+            while time.monotonic() - began < 30:
+                if self.waiting():
+                    # This instant goes to no neighbour, so nothing of it is agreed.
+                    self.tell(self.cuts, b"S")
+                    head = exact(self.cuts.stdout, 16)
+                    exact(self.cuts.stdout, self.length - 16)
+                    self.tell(self.cuts, head)
+                    if exact(self.cuts.stdout, 6) != b"opened":
+                        raise ValueError("the gate did not open")
+                    openings += 1
+                try:
+                    self.wait_and_listen()
+                except ValueError as found:
+                    if "early start=" not in str(found):
+                        raise
+                    print(f"PASSED early: found {found}", flush=True)
+                    return
+            raise ValueError(f"no answer left without an agreed save, or it was not found: {openings} openings, "
+                             f"the caller has {self.got(caller)}")
+
+    def got(self, caller):
+        """All that lies unread at a caller."""
+        found = []
+        while True:
+            try:
+                found.append(caller.recv(1024))
+            except (BlockingIOError, ConnectionRefusedError):
+                return found
+
     def old_server(self):
         """It comes back with its machine as it stood, and knows nothing of the vote."""
         self.qmp("cont")
         time.sleep(2)
-        p = self.at_home()
+        p = self.at_home(10)
         said = p.communicate(timeout=30)[0].strip()
         look = on(self.source, f"{AT}/door-live look")
         print(f"old server, asked at home: {said}. Its gate: {look}", flush=True)
         if SAID.search(said) or not re.fullmatch(r"owner=2 waiting=[1-9]\d* refused=false", look):
             raise ValueError("the old machine answered, or was not there to answer")
         print("old server, told of owner 3:", on(self.source, f"{AT}/door-live refuse"), flush=True)
-        said = self.at_home().communicate(timeout=30)[0].strip()
+        said = self.at_home(10).communicate(timeout=30)[0].strip()
         look = on(self.source, f"{AT}/door-live look")
         print(f"old server, asked again: {said}. Its gate: {look}", flush=True)
         if SAID.search(said) or not look.endswith("refused=true"):

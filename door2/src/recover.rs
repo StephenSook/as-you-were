@@ -115,22 +115,44 @@ impl std::fmt::Display for NotStarted {
     }
 }
 
-/// The only way from a recovered image to a machine that runs `here`. Asked
-/// right before the start: since the vote another owner can have won, and the
-/// bytes have been in the hands of the host. The pool also knows the grant of
-/// the source, so a grant that is current must be this server's own as well.
-pub fn to_start<'a>(
-    pool: &Pool,
-    won: &Won,
-    here: Lane,
+/// A recovered image that was the agreed one when it was hashed. It becomes a
+/// machine only through `start`, which decides on the owner.
+pub struct Checked<'a> {
+    agreed: Agreed,
     bytes: &'a [u8],
-) -> Result<&'a [u8], NotStarted> {
-    if won.grant.owner().lane != here || pool.session(&won.grant).is_err() {
-        return Err(NotStarted::NoVote);
+}
+impl<'a> Checked<'a> {
+    // Hashing the memory of a machine takes long, so the pool is not locked.
+    pub fn new(pool: &Pool, won: &Won, bytes: &'a [u8]) -> Result<Self, NotStarted> {
+        let agreed = pool.agreed(won.grant.owner().machine).ok().flatten();
+        agreed
+            .filter(|a| a.digest() == won.from.digest && a.holds(bytes))
+            .map(|agreed| Self { agreed, bytes })
+            .ok_or(NotStarted::ChangedImage)
     }
-    let agreed = pool.agreed(won.grant.owner().machine).ok().flatten();
-    if agreed.is_none_or(|a| a.digest() != won.from.digest || !a.holds(bytes)) {
-        return Err(NotStarted::ChangedImage);
+
+    /// Runs `start` for the machine on the server `here`. One lock of the pool
+    /// covers the check of the owner and the whole start: the fence of another
+    /// claimant comes before the check, which then refuses, or after the start,
+    /// whose machine that claimant drains. So `start` must have started the
+    /// machine when it returns, must not use the pool, and keeps the pool's
+    /// other machines waiting. The pool also knows the grant of the source, so
+    /// a grant that is current must be this server's own as well.
+    pub fn start<T>(
+        self,
+        pool: &Pool,
+        won: &Won,
+        here: Lane,
+        start: impl FnOnce(&[u8]) -> T,
+    ) -> Result<T, NotStarted> {
+        let owner = won.grant.owner();
+        let inner = pool.lock().map_err(|_| NotStarted::NoVote)?;
+        if owner.lane != here || inner.holds(&won.grant).is_err() {
+            return Err(NotStarted::NoVote);
+        }
+        if inner.agreed.get(&owner.machine) != Some(&self.agreed) {
+            return Err(NotStarted::ChangedImage);
+        }
+        Ok(start(self.bytes))
     }
-    Ok(bytes)
 }

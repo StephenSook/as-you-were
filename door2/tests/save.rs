@@ -2,12 +2,17 @@
 use door2::{
     card::{Card, Gone, Lane, Local, Region, Slot},
     receiver::{Door, Host, Image, Name, Pool},
-    recover::{NotStarted, to_start},
+    recover::{Checked, NotStarted},
     save::{Agreed, Failure, PAGE, Saver, Written, space},
     vote::*,
     wire::{Client, SendFrame},
 };
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::mpsc::{RecvTimeoutError, Sender, channel},
+    time::Duration,
+};
 
 const LANES: [Lane; 3] = [
     Lane {
@@ -477,6 +482,10 @@ fn recover_names_shared_damage_and_preserves_unique_good_pages() {
     assert_eq!(take(&mut r, 2).unwrap().1, b);
 }
 
+fn start(r: &Rig, won: &Won, slot: usize, bytes: &[u8]) -> Result<Vec<u8>, NotStarted> {
+    Checked::new(&r.pool, won, bytes)?.start(&r.pool, won, LANES[slot], <[u8]>::to_vec)
+}
+
 #[test]
 fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
     let mut r = Rig::new(SIZE);
@@ -485,14 +494,11 @@ fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
     // The source runs, and its vote is current. It is no vote for the neighbour that has its image.
     let mut sources = r.won;
     sources.from.digest = saved.digest();
-    let not = |r: &Rig, w: &Won, n: usize, b: &[u8]| to_start(&r.pool, w, LANES[n], b).err();
+    let not = |r: &Rig, w: &Won, n: usize, b: &[u8]| start(r, w, n, b).err();
     assert_eq!(not(&r, &sources, 1, &original), Some(NotStarted::NoVote));
     let (won, mut recovered) = take(&mut r, 1).unwrap();
     assert_eq!(not(&r, &sources, 0, &recovered), Some(NotStarted::NoVote));
-    assert_eq!(
-        to_start(&r.pool, &won, LANES[1], &recovered),
-        Ok(&original[..])
-    );
+    assert_eq!(start(&r, &won, 1, &recovered), Ok(original));
     recovered[SIZE / 2] ^= 1;
     assert_eq!(not(&r, &won, 1, &recovered), Some(NotStarted::ChangedImage));
     recovered[SIZE / 2] ^= 1;
@@ -503,4 +509,90 @@ fn a_start_needs_this_servers_current_vote_and_the_agreed_image() {
     // A later owner has won since. What was recovered before is not started any more.
     take(&mut r, 2).unwrap();
     assert_eq!(not(&r, &won, 1, &recovered), Some(NotStarted::NoVote));
+}
+
+#[test]
+fn what_changed_after_the_check_of_the_image_is_not_started() {
+    let mut r = Rig::new(SIZE);
+    r.publish(1, &[23; SIZE], &[]).unwrap();
+    let (won, recovered) = take(&mut r, 1).unwrap();
+    let never = |_: &[u8]| panic!("the machine was started");
+    // The new owner has saved the machine again, so this image is behind what is agreed.
+    let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
+    let mut saver = Saver::new(&r.pool, &won.grant, 9, SIZE).unwrap();
+    saver
+        .publish(&r.pool, pair(&mut r.mem), 2, &[24; SIZE], Written::All)
+        .unwrap();
+    assert_eq!(
+        checked.start(&r.pool, &won, LANES[1], never),
+        Err(NotStarted::ChangedImage)
+    );
+    // Another server has won.
+    let mut r = Rig::new(SIZE);
+    r.publish(1, &[23; SIZE], &[]).unwrap();
+    let (won, recovered) = take(&mut r, 1).unwrap();
+    let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
+    take(&mut r, 2).unwrap();
+    assert_eq!(
+        checked.start(&r.pool, &won, LANES[1], never),
+        Err(NotStarted::NoVote)
+    );
+}
+
+/// Says when the other claimant stands before its fence, and when it stops the machine of the owner before it.
+struct Other {
+    before: Sender<()>,
+    drains: Sender<()>,
+}
+impl Host for Other {
+    fn hush(&mut self, _: Owner) -> Result<(), Refused> {
+        self.before.send(()).map_err(|_| Refused::CannotSay)
+    }
+    fn drain(&mut self, _: Owner) -> Result<(), Refused> {
+        self.drains.send(()).map_err(|_| Refused::CannotSay)
+    }
+    fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
+        Err(Refused::CannotSay)
+    }
+    fn attach(&mut self, _: Owner) -> Result<(), Refused> {
+        Ok(())
+    }
+}
+
+#[test]
+fn another_claimant_passes_its_fence_only_after_a_start_that_has_begun() {
+    let mut r = Rig::new(SIZE);
+    r.publish(1, &[23; SIZE], &[]).unwrap();
+    let (won, recovered) = take(&mut r, 1).unwrap();
+    let (before, stands) = channel();
+    let (drains, drained) = channel();
+    let checked = Checked::new(&r.pool, &won, &recovered).unwrap();
+    let pool = &r.pool;
+    let (book, votes, mem) = (&r.book, &mut r.votes, &mut r.mem);
+    let next = std::thread::scope(|scope| {
+        let mut other = None;
+        checked
+            .start(pool, &won, LANES[1], |_| {
+                other = Some(scope.spawn(move || {
+                    let mut host = Other { before, drains };
+                    claim(
+                        book,
+                        request(2),
+                        &mut votes.each_mut().map(|m| Some(m as &mut dyn Card)),
+                        &mut Door::new(pool, &mut host).with_saves(pair(mem)),
+                    )
+                }));
+                stands.recv().unwrap();
+                assert_eq!(
+                    drained.recv_timeout(Duration::from_millis(300)),
+                    Err(RecvTimeoutError::Timeout),
+                    "the other claimant passed its fence while the machine started"
+                );
+            })
+            .unwrap();
+        other.unwrap().join().unwrap().unwrap()
+    });
+    assert_eq!(drained.try_recv(), Ok(()));
+    assert_eq!(next.grant.owner().epoch, 4);
+    assert!(pool.session(&won.grant).is_err());
 }

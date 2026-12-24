@@ -153,10 +153,7 @@ impl Pool {
     }
     /// Bind a trusted grant to the authenticated stream. Wire bytes cannot mint a session.
     pub fn session(&self, g: &Grant) -> Result<Session<'_>, Error> {
-        if g.accepted.count_ones() != 2 {
-            return Err(Error::Stale);
-        }
-        self.lock()?.active(g.owner())?;
+        self.lock()?.holds(g)?;
         Ok(Session {
             pool: self,
             owner: g.owner(),
@@ -275,6 +272,13 @@ impl Inner {
             o.lane.boot,
             save.unwrap_or(0),
         ])
+    }
+    /// The machine is open for this very grant, and two servers accepted it.
+    pub(crate) fn holds(&self, g: &Grant) -> Reply {
+        if g.accepted.count_ones() != 2 {
+            return Err(Error::Stale);
+        }
+        self.active(g.owner()).map(drop)
     }
     fn active(&self, o: Owner) -> Result<u64, Error> {
         self.floors

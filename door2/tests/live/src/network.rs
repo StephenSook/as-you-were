@@ -29,13 +29,14 @@ pub fn announce(take: &TakeRequest) -> Result<(), Failed> {
         })
         .ok_or("the card is gone")?;
     let index: i32 = fs::read_to_string(name.join("ifindex"))?.trim().parse()?;
-    // To everyone, from the card, about ARP: an answer that gives the address to the card.
+    // To everyone, from the card, about ARP: an answer that gives the address to the card. It names the card as the one
+    // who asked, too. Linux takes any other answer for an address only when what it knows is older than a second.
     let mut frame = vec![0xff; 6];
     frame.extend(mac);
     frame.extend([8, 6, 0, 1, 8, 0, 6, 4, 0, 2]);
     frame.extend(mac);
     frame.extend(address.octets());
-    frame.extend([0xff; 6]);
+    frame.extend(mac);
     frame.extend(address.octets());
     // SAFETY: a socket call without pointers.
     let socket = unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW, 0) };

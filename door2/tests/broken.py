@@ -17,12 +17,17 @@ changes = [
      "a_late_open_cannot_lower_the_floor", "late disk open"),
     ("receiver", "inner.seen.contains(&name)", "false",
      "receipt_and_frame_survive_reopen", "left: 3"),
-    ("recover", "won.grant.owner().lane != here || ", "",
+    ("recover", "owner.lane != here || ", "",
      "save:a_start_needs_this_servers_current_vote_and_the_agreed_image", "right: Some(NoVote)"),
-    ("recover", "|| pool.session(&won.grant).is_err()", "",
-     "save:a_start_needs_this_servers_current_vote_and_the_agreed_image", "right: Some(NoVote)"),
-    ("recover", " || !a.holds(bytes)", "",
+    ("recover", " && a.holds(bytes)", "",
      "save:a_start_needs_this_servers_current_vote_and_the_agreed_image", "right: Some(ChangedImage)"),
+    ("recover", " || inner.holds(&won.grant).is_err()", "",
+     "save:what_changed_after_the_check_of_the_image_is_not_started", "the machine was started"),
+    ("recover", "inner.agreed.get(&owner.machine) != Some(&self.agreed)", "false",
+     "save:what_changed_after_the_check_of_the_image_is_not_started", "the machine was started"),
+    ("recover", "Ok(start(self.bytes))", "drop(inner); Ok(start(self.bytes))",
+     "save:another_claimant_passes_its_fence_only_after_a_start_that_has_begun",
+     "the other claimant passed its fence while the machine started"),
 ]
 with tempfile.TemporaryDirectory(dir=root.parent) as folder:
     copy = Path(folder)

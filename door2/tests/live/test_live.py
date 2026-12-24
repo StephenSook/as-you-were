@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import unittest
-from live import evidence
+from live import Trial, evidence
 
 A, B, C = (bytes([n]) * 32 for n in (1, 2, 3))
 GOOD = [("save", 2, 1, A), ("open", 2, 1), ("answer", 67, "s", 1, 10), ("save", 2, 2, B), ("open", 2, 2),
@@ -33,6 +33,20 @@ class Evidence(unittest.TestCase):
         for name, events in faults.items():
             with self.subTest(name), self.assertRaises(ValueError):
                 evidence(events, 67, 68)
+
+
+class Wire(unittest.TestCase):
+    def test_an_answer_leaves_only_after_its_save(self):
+        trial = object.__new__(Trial)
+        trial.taken, trial.opened, trial.answers = False, b"..1 start=0123456789abcdef count=1 up=1.000\n..", {}
+        for count, early in ((1, False), (2, True)):
+            trial.heard = lambda: [("card", "ready\n"), ("card", f"1 start=0123456789abcdef count={count} up=1.000\n")]
+            with self.subTest(count):
+                if early:
+                    self.assertRaises(ValueError, trial.listen)
+                else:
+                    trial.listen()
+        self.assertEqual(trial.answers, {"1 start=0123456789abcdef count=1 up=1.000": {"card"}})
 
 
 if __name__ == "__main__":

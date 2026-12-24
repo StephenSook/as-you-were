@@ -6,12 +6,13 @@ use crate::machine::{Cutter, Failed, Image, Machine};
 use door2::{
     card::{Card, Gone, Lane, Local, Region, Slot},
     receiver::{Door, Host, Image as Agreed, Pool},
-    recover::to_start,
+    recover::Checked,
     save::{Saver, Written, space},
     vote::*,
 };
 use std::io::{self, Read, Write};
 use std::path::Path;
+use tokio::{runtime::Handle, task::block_in_place};
 
 const POOL: &str = "/run/door2-pool";
 
@@ -94,6 +95,15 @@ impl Host for Rig {
     fn attach(&mut self, _: Owner) -> Result<(), Refused> {
         Ok(())
     }
+}
+
+/// Says whether the save holds what the rig heard.
+fn is_in(save: &[u8]) -> io::Result<()> {
+    let mut heard = vec![0; number() as usize];
+    io::stdin().read_exact(&mut heard)?;
+    let found = save.windows(heard.len()).any(|part| part == heard);
+    send(b'H', &[found.into()], &[]);
+    Ok(())
 }
 
 /// What this trial is to show.
@@ -189,7 +199,8 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
         // The source still holds its vote, and this server has only the image.
         let mut sources = old;
         sources.from.digest = last.digest();
-        let start = to_start(&pool, &sources, lanes[1], &bytes).map(drop);
+        let start = Checked::new(&pool, &sources, &bytes)
+            .and_then(|image| image.start(&pool, &sources, lanes[1], |_| ()));
         refused(match start {
             Ok(()) => return Err("a start without this server's vote was let through".into()),
             Err(start) => format!("the vote: {why}, the start: {start}"),
@@ -212,30 +223,33 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
         let middle = recovered.len() / 2;
         recovered[middle] ^= 1;
     }
-    let image = match to_start(&pool, &won, lanes[1], &recovered) {
-        Ok(bytes) => Image::from_bytes(bytes)?,
+    let owner = won.grant.owner().epoch;
+    let began = std::time::Instant::now();
+    // The pool stays locked until the machine runs and the network knows where.
+    let started = Checked::new(&pool, &won, &recovered).and_then(|image| {
+        image.start(&pool, &won, lanes[1], |bytes| {
+            if kind != Kind::TakeOver {
+                return Err("a changed image was let through".into());
+            }
+            let image = Image::from_bytes(bytes)?;
+            assert_eq!(
+                (image.owner, image.instant),
+                (won.from.owner, won.from.save)
+            );
+            let (name, take) = (owner.to_string(), image.take.clone());
+            let start = Machine::start(programs, &name, take, Some(&image));
+            let machine = block_in_place(|| Handle::current().block_on(start))?;
+            crate::network::announce(&image.take)?;
+            Ok::<_, Failed>((machine, image.take))
+        })
+    });
+    let (mut machine, take) = match started {
+        Ok(started) => started?,
         Err(why) => {
             refused(why.to_string());
             return Ok(());
         }
     };
-    if kind != Kind::TakeOver {
-        return Err("a changed image was let through".into());
-    }
-    let owner = won.grant.owner().epoch;
-    assert_eq!(
-        (image.owner, image.instant),
-        (won.from.owner, won.from.save)
-    );
-    let began = std::time::Instant::now();
-    let mut machine = Machine::start(
-        programs,
-        &owner.to_string(),
-        image.take.clone(),
-        Some(&image),
-    )
-    .await?;
-    crate::network::announce(&image.take)?;
     eprintln!(
         "the machine runs here {} ms after the vote",
         began.elapsed().as_millis()
@@ -243,26 +257,35 @@ pub async fn run(programs: &Path, kind: Kind) -> Result<(), Failed> {
     send(b'T', &[owner, won.from.save], &won.from.digest);
 
     // From here on this server is the source, with one neighbour left.
-    let mut cutter = Cutter::new(owner, image.take)?;
+    let mut cutter = Cutter::new(owner, take)?;
     let mut saver = Saver::new(&pool, &won.grant, 1, len).unwrap();
+    // The last save whose gate was opened. Nothing has left this server before the first.
+    let mut opened = Vec::new();
     loop {
         machine.runs()?;
         match read::<1>() {
             [b'L'] => send(b'L', &[cutter.look().await?.waiting()], &[]),
             [b'S'] => {
                 let image = cutter.cut().await?;
+                let bytes = image.to_bytes()?;
                 let mem: [&mut dyn Card; 2] = [&mut local, &mut remote];
                 let a = saver
-                    .publish(&pool, mem, image.instant, &image.to_bytes()?, Written::All)
+                    .publish(&pool, mem, image.instant, &bytes, Written::All)
                     .map_err(|why| format!("the save was not agreed: {why:?}"))?;
                 send(b'O', &[owner, a.number()], &a.digest());
                 // The rig looks first whether something of the machine came out too early.
-                if read::<1>() != [1] {
-                    return Err("the rig ends the trial".into());
+                loop {
+                    match read::<1>() {
+                        [1] => break,
+                        [b'H'] => is_in(&opened)?,
+                        _ => return Err("the rig ends the trial".into()),
+                    }
                 }
                 cutter.leave(a.number()).await?;
+                opened = bytes;
                 send(b'o', &[], &[]);
             }
+            [b'H'] => is_in(&opened)?,
             [b'E'] => return Ok(()),
             _ => return Err("an unknown order".into()),
         }

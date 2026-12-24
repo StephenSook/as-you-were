@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// All that runs in the machine. It draws a number once, when it starts, and counts the questions it was asked since.
+// All that runs in the machine. It draws a number once, when it starts, and counts the questions it was asked since,
+// all but "ready".
 // Both are only in its memory, so an answer says whether it is the same machine and whether it went on.
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -21,6 +22,7 @@ static int answer(char *out, int room, const char *question, int length) {
   struct timespec up;
   clock_gettime(CLOCK_MONOTONIC, &up);
   while (length && question[length - 1] == '\n') length--;
+  if (length == 5 && !memcmp(question, "ready", 5)) return snprintf(out, room, "ready\n");
   return snprintf(out, room, "%.*s start=%016llx count=%llu up=%lld.%03ld\n", length, question, start, ++count,
                   (long long)up.tv_sec, up.tv_nsec / 1000000);
 }
