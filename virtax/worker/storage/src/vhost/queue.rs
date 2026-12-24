@@ -81,7 +81,7 @@ fn chain_at(memory: &GuestMemoryMmap, table: u64, size: u16, head: u16) -> Optio
     }
 }
 
-pub(super) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -132,10 +132,6 @@ impl<B: Block> Shared<B> {
             }
             if let Err(error) = queue.add_used(memory, head, written) {
                 tracing::warn!(queue = self.index, %error, "cannot answer a request");
-                if self.serving.gate.keeps_order() {
-                    self.serving.gate.abandon();
-                    return;
-                }
             }
             #[cfg(feature = "testing")]
             super::ending::reached(super::ending::Point::Answered);
@@ -191,16 +187,7 @@ impl<B: Block> Shared<B> {
         });
     }
 
-    /// Takes what waits in the ring, while its memory is the machine's: in
-    /// what the storage server puts there once the vmm is gone, a ring that
-    /// went on to the end of its indexes has a request that nobody made, and
-    /// the region would keep it as one to do again.
     fn take(self: &Arc<Self>) -> Result<bool, Broken> {
-        let taken = self.serving.mapped.while_mapped(|| self.take_mapped());
-        taken.unwrap_or(Ok(false))
-    }
-
-    fn take_mapped(self: &Arc<Self>) -> Result<bool, Broken> {
         let memory = self.serving.memory.as_ref();
         let mut taken: Vec<(u16, Vec<Descriptor>)> = Vec::new();
         let more = {
@@ -212,21 +199,18 @@ impl<B: Block> Shared<B> {
             }
             queue.enable_notification(memory)?
         };
-        if let Some(tracked) = &self.tracked
-            && !self.serving.gate.keeps_order()
-        {
+        if let Some(tracked) = &self.tracked {
             for (head, _) in &taken {
                 tracked.taken(*head, self.counter.fetch_add(1, Ordering::Relaxed));
             }
         }
-        self.dispatch(taken, false);
+        self.dispatch(taken);
         Ok(more)
     }
 
     /// Takes again what the vmm's region marks in flight, in the order it was
     /// first taken, before anything new: marked still, it is carried out as
-    /// when it was taken. Where the disk keeps the order of its requests, the
-    /// gate has those of all its rings in one order.
+    /// when it was taken.
     fn take_again(self: &Arc<Self>, heads: &[u16]) {
         let memory = self.serving.memory.as_ref();
         let (table, size) = {
@@ -246,35 +230,28 @@ impl<B: Block> Shared<B> {
                 }
             }
         }
-        self.dispatch(again, true);
+        self.dispatch(again);
     }
 
-    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>, again: bool) {
+    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>) {
         let memory = self.serving.memory.as_ref();
         *locked(&self.in_flight) += taken.len();
         for (head, descriptors) in taken {
             let asked = request::asked(memory, &descriptors);
-            if asked.order() == Order::Goes && !self.serving.gate.keeps_order() {
-                self.carry_out(head, descriptors, asked, None);
-                continue;
-            }
-            let span = asked.span(&descriptors);
-            let waiting = Box::new(Held {
-                shared: self.clone(),
-                head,
-                descriptors,
-                asked,
-                span,
-            });
-            if let Some(tracked) = &self.tracked
-                && again
-                && self.serving.gate.keeps_order()
-            {
-                self.serving.gate.admit_again(waiting, tracked.when(head));
-                continue;
-            }
-            if let Some(now) = self.serving.gate.admit(waiting) {
-                now.go(Box::new(|| {}));
+            match asked.order() {
+                Order::Goes => self.carry_out(head, descriptors, asked, None),
+                Order::Changes { flush } => {
+                    let waiting = Box::new(Held {
+                        shared: self.clone(),
+                        head,
+                        descriptors,
+                        asked,
+                        flush,
+                    });
+                    if let Some(now) = self.serving.gate.admit(waiting) {
+                        now.go(Box::new(|| {}));
+                    }
+                }
             }
         }
     }
@@ -295,26 +272,12 @@ struct Held<B> {
     head: u16,
     descriptors: Vec<Descriptor>,
     asked: Asked,
-    span: std::ops::Range<u64>,
+    flush: bool,
 }
 
 impl<B: Block> Waiting for Held<B> {
     fn flush(&self) -> bool {
-        matches!(self.asked.order(), Order::Changes { flush: true })
-    }
-
-    fn span(&self) -> std::ops::Range<u64> {
-        self.span.clone()
-    }
-
-    fn changes(&self) -> bool {
-        self.asked.order() != Order::Goes
-    }
-
-    fn taken(&self, turn: u64) {
-        if let Some(tracked) = &self.shared.tracked {
-            tracked.taken(self.head, turn);
-        }
+        self.flush
     }
 
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>) {
@@ -371,7 +334,6 @@ impl Running {
             .name(format!("virtax-blk-q{index}"))
             .spawn(move || {
                 shared.take_again(&again);
-                shared.serving.gate.taken_again(index);
                 run(&shared, &kick, &stopping)
             })?;
         Ok(Self { stop, thread })
@@ -397,14 +359,6 @@ fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16
     let mut broken = false;
     loop {
         while ready && !broken {
-            match shared.serving.gate.takes_new(shared.index, kick) {
-                Ok(true) => {}
-                Ok(false) => break,
-                Err(error) => {
-                    tracing::error!(queue = shared.index, %error, "the ring cannot wait for another");
-                    break;
-                }
-            }
             match shared.take() {
                 Ok(more) => ready = more,
                 Err(error) => {

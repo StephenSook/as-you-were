@@ -38,7 +38,7 @@ for i in $(seq 1 "$times"); do
     s=$(date +%s)
     if (cd "${at[$which]}" && CARGO_TARGET_DIR=$here/target-$which cargo test --locked -p virtax-worker --bin virtax-worker -- --nocapture "$name") > "$log" 2>&1 &&
       grep -q "test result: ok. 1 passed" "$log"; then passed[$which]=$((passed[$which] + 1)); r=ok; else r=FAILED; fi
-    echo "  $1 $2 $which run $i: $r, $(($(date +%s) - s)) s, $(grep -c 'the move is called off' "$log") called off, load $(cut -d' ' -f1 /proc/loadavg)"
+    echo "  $1 $2 $which run $i: $r, $(($(date +%s) - s)) s, $(grep -c 'the move is called off' "$log") called off, load $(cut -d' ' -f1 /proc/loadavg) $(grep -h PROBE "$log" | tr '\n' ' ') $(grep -c 'error: Locked' "$log") locked"
   done
 done
 for which in base ours; do echo "TIMED $1 $2 $which: passed ${passed[$which]} of $times"; done

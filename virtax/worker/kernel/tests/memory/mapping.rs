@@ -1,7 +1,6 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::os::fd::AsRawFd;
-use std::sync::atomic::AtomicU64;
 
 use virtax_host_module::{Memory, PAGE};
 
@@ -97,13 +96,6 @@ impl Address {
         let offset = usize::try_from(index * PAGE).expect("the test machine can do this");
         // SAFETY: the page lies inside the live mapping.
         unsafe { self.0.add(offset).read_volatile() }
-    }
-
-    /// A word of the page, for threads that write the same page.
-    pub(crate) fn word(&self, index: u64, word: usize) -> &AtomicU64 {
-        let offset = usize::try_from(index * PAGE).expect("the test machine can do this");
-        // SAFETY: an aligned word inside the live, writable mapping, which the threads reach through atomics only.
-        unsafe { AtomicU64::from_ptr(self.0.add(offset).cast::<u64>().add(word)) }
     }
 
     pub(crate) fn write(&self, index: u64, byte: u8) {

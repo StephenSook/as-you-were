@@ -3,18 +3,13 @@ const abi = @import("abi.zig");
 const kernel = @import("kernel.zig");
 const list = @import("list.zig");
 const names = @import("names.zig");
-const tables = @import("tables.zig");
 const Chain = @import("Chain.zig");
 const Layer = @import("Layer.zig");
 const Memory = @import("Memory.zig");
 
 const Region = @This();
 
-const numbers = kernel.keep.table;
-
 name: abi.Name,
-/// Which entry of the kept region's tables is its own, 0 without one.
-number: u32,
 pages: u64,
 chain: *Chain,
 written: [*]u64,
@@ -45,20 +40,6 @@ pub fn find(wanted: *const abi.Name) ?*Region {
 }
 
 pub fn create(under: []const *Layer, name: abi.Name, pages: u64) error{OutOfMemory}!*Region {
-    const number = numbers.number(numbers.regions) orelse return error.OutOfMemory;
-    errdefer numbers.put(numbers.regions, number);
-    const own = Layer.create(name, .own, .kept, pages) orelse return error.OutOfMemory;
-    errdefer own.unlistLater();
-    tables.writeLayer(own, .tied);
-    const region = try make(under, own, names.freshRegion(), number);
-    tables.writeRegion(region, region.chain);
-    return region;
-}
-
-/// The region that has the number, which is then its own to put: `own` over
-/// the layers `under`.
-pub fn make(under: []const *Layer, own: *Layer, name: abi.Name, number: u32) error{OutOfMemory}!*Region {
-    const pages = own.pages;
     const words = (pages + 63) / 64;
     const chain = kernel.heap.make(Chain) orelse return error.OutOfMemory;
     errdefer kernel.heap.free(chain);
@@ -67,6 +48,8 @@ pub fn make(under: []const *Layer, own: *Layer, name: abi.Name, number: u32) err
     const table = kernel.lock.newBuckets(buckets) orelse return error.OutOfMemory;
     errdefer kernel.lock.freeBuckets(table);
     const region = kernel.heap.make(Region) orelse return error.OutOfMemory;
+    errdefer kernel.heap.free(region);
+    const own = Layer.create(name, .own, .kept, pages) orelse return error.OutOfMemory;
     chain.depth = @intCast(under.len + 1);
     @memcpy(chain.layers[0..under.len], under);
     chain.layers[under.len] = own;
@@ -75,8 +58,7 @@ pub fn make(under: []const *Layer, own: *Layer, name: abi.Name, number: u32) err
         layer.hold();
     }
     region.* = .{
-        .name = name,
-        .number = number,
+        .name = names.freshRegion(),
         .pages = pages,
         .chain = chain,
         .written = written,
@@ -96,8 +78,6 @@ pub fn make(under: []const *Layer, own: *Layer, name: abi.Name, number: u32) err
 pub fn destroy(region: *Region) void {
     const chain = region.chain;
     const own = chain.top();
-    // First of all: from here on a second kernel has no use for its layers.
-    numbers.put(numbers.regions, region.number);
     for (chain.layers[0..chain.depth]) |layer| {
         layer.under -= 1;
         layer.putLater();
@@ -158,12 +138,6 @@ pub fn markReleased(region: *Region, index: u64) void {
     const bit = @as(u64, 1) << @intCast(index % 64);
     _ = @atomicRmw(u64, &region.written[index / 64], .Or, bit, .monotonic);
     _ = @atomicRmw(u64, &region.writable[index / 64], .And, ~bit, .monotonic);
-}
-
-/// No page of the region is mapped yet.
-pub fn markAllWritten(region: *Region) void {
-    @memset(region.written[0..region.words], ~@as(u64, 0));
-    if (region.pages % 64 != 0) region.written[region.words - 1] = (@as(u64, 1) << @intCast(region.pages % 64)) - 1;
 }
 
 pub fn markWritten(region: *Region, index: u64) void {

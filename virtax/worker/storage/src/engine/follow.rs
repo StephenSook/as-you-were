@@ -8,9 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::super::EngineError;
-use super::super::cluster::{
-    AnyLayer, LayerName, NodeName, PoolName, Segment, Use, Volume, VolumeName,
-};
+use super::super::cluster::{AnyLayer, LayerName, NodeName, PoolName, Segment, Use, VolumeName};
 use super::super::disk::{Chain, Disk};
 use super::super::extents::ExtentMap;
 use super::super::format::{BLOCK_U64, tag};
@@ -321,7 +319,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), _, opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), opening) = self.volume_then_opening(volume)?;
         if record.open.as_ref() == Some(&self.shared.pools.node) {
             return Err(EngineError::Invalid(format!(
                 "volume {volume} is open here already, and is not followed"
@@ -502,7 +500,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), by, _opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), _opening) = self.volume_then_opening(volume)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {
@@ -610,16 +608,6 @@ impl Engine {
             following.size,
             Chain::new(Some(live), frozen),
         ));
-        if let Some(keep) = self.kept() {
-            let found = Volume {
-                size: following.size,
-                ..record
-            };
-            if let Err(refused) = keep.opened(&found, by, until_resumed) {
-                self.put_down(volume, &disk);
-                return Err(refused);
-            }
-        }
         drop(guard);
         self.followers().remove(volume);
         *slot = Some(Arc::clone(&disk));
@@ -663,15 +651,6 @@ impl Engine {
                 within.as_millis()
             ))
         })?;
-        if let Some(keep) = self.kept()
-            && let Err(error) = keep.released(volume)
-        {
-            live.resume();
-            return Err(error);
-        }
-        // Strays the worker's word is giving back this moment are told of
-        // before the next writer has the layer.
-        drop(self.held_strays.lock());
         tracing::info!(%volume, live = %live.name, end, seq, unpushed, ?newest, took = ?started.elapsed(), "a volume's live layer is let go for a switch, still live and all of it in the pool");
         // Another worker writes it from here: what this worker keeps of its
         // places is let go of, so that if the layer comes back it reads them
@@ -702,9 +681,6 @@ impl Engine {
             tracing::info!(%volume, "a volume not open here is taken back: nothing of it was let go here");
             return Ok(());
         };
-        if let Some(keep) = self.kept() {
-            keep.resumed(volume)?;
-        }
         if let Some(live) = disk.chain().live.clone() {
             // Taken back by the worker it came from, with no one having
             // written it since: what lies past its end is no one's.
@@ -737,7 +713,6 @@ impl Engine {
         {
             return Err(EngineError::TakesWrites(volume.clone()));
         }
-        self.closing(volume);
         let slot = self
             .volumes
             .lock()
@@ -1033,7 +1008,6 @@ impl Engine {
                 self.shared.writer()?,
             )?
             .ok_or(EngineError::Stopped)?;
-            self.write_through_if_kept(&store);
             for (ordinal, place) in &following.log {
                 store.set_place(*ordinal, place.clone());
             }
@@ -1060,7 +1034,6 @@ impl Engine {
         if until_resumed {
             layer.hold_released();
         }
-        self.keeps_answers_of(&layer)?;
         self.remember(&layer);
         // Told as a push would tell it, so that what this worker tells of the
         // layer is where it is, not where it was when it last wrote it.

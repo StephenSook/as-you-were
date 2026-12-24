@@ -9,20 +9,13 @@
 //! last_batch_head: u16, used_idx: u16) and `desc_num` entries of 16 bytes
 //! (inflight: u8, padding: [u8; 5], next: u16, counter: u64).
 
-use std::collections::BTreeSet;
-use std::fs::{self, File};
-use std::io::Write as _;
+use std::fs::File;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::fs::OpenOptionsExt as _;
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU64, Ordering};
 
 use vhost::vhost_user::message::VhostUserInflight;
-
-use super::Owed;
-use super::queue::locked;
 
 const HEADER: usize = 16;
 const ENTRY: usize = 16;
@@ -51,8 +44,6 @@ pub enum Refused {
         "the region's file can still be shrunk (it has no shrink seal): a vmm could take it from under the storage server"
     )]
     Unsealed,
-    #[error("this is not the disk's kept request table")]
-    Foreign,
     #[error("the region cannot be made or mapped: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -101,46 +92,6 @@ pub fn make(queues: u16, size: u16, most: u16) -> Result<(VhostUserInflight, Fil
     ))
 }
 
-/// A new table in `dir`, a disk's folder, in place of the one there: an inode
-/// of its own, so that a ring that still has the one before harms nothing.
-pub fn create(
-    dir: &Path,
-    queues: u16,
-    size: u16,
-    most: u16,
-) -> Result<(VhostUserInflight, File), Refused> {
-    if queues == 0 || queues > most || !size.is_power_of_two() || size > super::QUEUE_SIZE {
-        return Err(Refused::Shape(queues, size));
-    }
-    if !dir.exists() {
-        fs::create_dir(dir)?;
-        File::open(dir.parent().ok_or(Refused::Foreign)?)?.sync_all()?;
-    }
-    let aside = dir.join("inflight.next");
-    match fs::remove_file(&aside) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
-        _ => {}
-    }
-    let mut file = File::options()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&aside)?;
-    let stride = queue_bytes(size);
-    let mut row = vec![0; stride];
-    row[8..10].copy_from_slice(&VERSION.to_le_bytes());
-    row[10..12].copy_from_slice(&size.to_le_bytes());
-    for _ in 0..queues {
-        file.write_all(&row)?;
-    }
-    file.sync_all()?;
-    fs::rename(&aside, dir.join("inflight"))?;
-    File::open(dir)?.sync_all()?;
-    let bytes = u64::from(queues) * stride as u64;
-    Ok((VhostUserInflight::new(bytes, 0, queues, size), file))
-}
-
 /// A region taken for a session: mapped while the session holds it.
 pub struct Region {
     base: *mut u8,
@@ -151,16 +102,6 @@ pub struct Region {
     /// taken as nothing.
     identity: (u64, u64),
     _file: File,
-    left: Option<Left>,
-}
-
-/// The requests that were open in a kept table when it was taken, and are not
-/// answered yet. No new table takes its place before they are: another crash
-/// has to find them.
-struct Left {
-    heads: Mutex<BTreeSet<(u16, u16)>>,
-    done: AtomicBool,
-    owed: Arc<Mutex<Owed>>,
 }
 
 // SAFETY: the mapping is shared memory the region owns until dropped; every
@@ -187,15 +128,6 @@ impl Region {
     /// are of version 0 (never used) is made version 1 and cleared; one of
     /// version 1 is taken as it is, its descriptors as many as `size` says.
     pub fn take(given: &VhostUserInflight, file: File, most: u16) -> Result<Self, Refused> {
-        Self::take_for(given, file, most, None)
-    }
-
-    pub fn take_for(
-        given: &VhostUserInflight,
-        file: File,
-        most: u16,
-        kept: Option<&super::Table>,
-    ) -> Result<Self, Refused> {
         let (queues, size) = (given.num_queues, given.queue_size);
         if queues == 0 || queues > most || size == 0 || !size.is_power_of_two() {
             return Err(Refused::Shape(queues, size));
@@ -210,22 +142,12 @@ impl Region {
                 wanted: bytes as u64,
             });
         }
-        let identity = identity(&file)?;
-        if let Some(table) = kept {
-            let expected = fs::symlink_metadata(table.dir.join("inflight"))?;
-            if !expected.is_file()
-                || expected.len() != bytes as u64
-                || identity != (expected.dev(), expected.ino())
-            {
-                return Err(Refused::Foreign);
-            }
-        } else {
-            // SAFETY: fcntl on the supplied file, asking its seals.
-            let seals = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GET_SEALS) };
-            if seals < 0 || seals & libc::F_SEAL_SHRINK == 0 {
-                return Err(Refused::Unsealed);
-            }
+        // SAFETY: fcntl on a descriptor the caller gave, asking its seals.
+        let seals = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GET_SEALS) };
+        if seals < 0 || seals & libc::F_SEAL_SHRINK == 0 {
+            return Err(Refused::Unsealed);
         }
+        let identity = identity(&file)?;
         // SAFETY: a shared mapping of `bytes` of a file at least that long, kept until drop.
         let base = unsafe {
             libc::mmap(
@@ -240,19 +162,18 @@ impl Region {
         if base == libc::MAP_FAILED {
             return Err(std::io::Error::last_os_error().into());
         }
-        let mut region = Self {
+        let region = Self {
             base: base.cast(),
             bytes,
             queues,
             size,
             identity,
             _file: file,
-            left: None,
         };
         for queue in 0..queues {
             let at = region.queue_at(queue);
             match at.version().load(Ordering::Acquire) {
-                0 if kept.is_none() => at.clear(size),
+                0 => at.clear(size),
                 VERSION => {
                     let given = at.desc_num().load(Ordering::Acquire);
                     if given != size {
@@ -266,57 +187,11 @@ impl Region {
                 version => return Err(Refused::Version { queue, version }),
             }
         }
-        if let Some(table) = kept
-            && let mut owed = locked(&table.owed)
-            && *owed != Owed::Nothing
-        {
-            let heads: BTreeSet<_> = (0..queues)
-                .flat_map(|queue| (0..size).map(move |head| (queue, head)))
-                .filter(|(queue, head)| region.marks(*queue, *head))
-                .collect();
-            if heads.is_empty() {
-                *owed = Owed::Nothing;
-            } else {
-                *owed = Owed::Open;
-                region.left = Some(Left {
-                    heads: Mutex::new(heads),
-                    done: AtomicBool::new(false),
-                    owed: table.owed.clone(),
-                });
-            }
-        }
         Ok(region)
     }
 
-    fn marks(&self, queue: u16, head: u16) -> bool {
-        self.queue_at(queue).inflight(head).load(Ordering::Acquire) != 0
-    }
-
-    /// Request `head` of `queue` is in the used ring.
-    fn answered(&self, queue: u16, head: u16) {
-        if let Some(left) = &self.left
-            && !left.done.load(Ordering::Relaxed)
-        {
-            let mut heads = locked(&left.heads);
-            if heads.remove(&(queue, head)) && heads.is_empty() {
-                *locked(&left.owed) = Owed::Nothing;
-                left.done.store(true, Ordering::Relaxed);
-            }
-        }
-    }
-
-    /// What it was given as.
-    #[cfg(test)]
-    pub fn given(&self) -> VhostUserInflight {
-        VhostUserInflight::new(self.bytes as u64, 0, self.queues, self.size)
-    }
-
-    pub fn matches(&self, given: &VhostUserInflight, file: &File) -> bool {
-        given.num_queues == self.queues
-            && given.queue_size == self.size
-            && given.mmap_size == self.bytes as u64
-            && given.mmap_offset == 0
-            && identity(file).is_ok_and(|id| id == self.identity)
+    pub fn identity(&self) -> (u64, u64) {
+        self.identity
     }
 
     fn queue_at(&self, queue: u16) -> QueueAt {
@@ -327,38 +202,13 @@ impl Region {
         }
     }
 
-    /// The queues with requests marked in flight.
-    pub fn left_open(&self) -> impl Iterator<Item = usize> {
-        (0..self.queues)
-            .filter(|queue| (0..self.size).any(|head| self.marks(*queue, head)))
-            .map(usize::from)
-    }
-
-    /// The last turn of the disk that a request marked in flight was taken in.
-    pub fn last_taken(&self) -> u64 {
-        (0..self.queues)
-            .flat_map(|queue| (0..self.size).map(move |head| (queue, head)))
-            .filter(|(queue, head)| self.marks(*queue, *head))
-            .map(|(queue, head)| self.queue_at(queue).counter(head).load(Ordering::Acquire))
-            .max()
-            .unwrap_or(0)
-    }
-
     /// Queue `index`'s part of the region, for a ring of `size` descriptors:
     /// none when the region does not track such a ring.
     pub fn queue(self: &Arc<Self>, index: usize, size: u16) -> Option<Tracked> {
         let queue = u16::try_from(index).ok()?;
-        if queue >= self.queues || !size.is_power_of_two() || size > self.size {
-            return None;
-        }
-        let at = self.queue_at(queue);
-        if (size..self.size).any(|head| self.marks(queue, head)) {
-            return None;
-        }
-        Some(Tracked {
-            region: Arc::clone(self),
-            queue,
-            at,
+        (queue < self.queues && size == self.size).then(|| Tracked {
+            _region: Arc::clone(self),
+            at: self.queue_at(queue),
             size,
         })
     }
@@ -434,8 +284,7 @@ impl QueueAt {
 /// One queue's part of a region a session holds.
 pub struct Tracked {
     /// Keeps the region mapped while the ring uses it.
-    region: Arc<Region>,
-    queue: u16,
+    _region: Arc<Region>,
     at: QueueAt,
     size: u16,
 }
@@ -462,7 +311,6 @@ impl Tracked {
             let head = at.last_batch_head().load(Ordering::Acquire);
             if head < self.size {
                 at.inflight(head).store(0, Ordering::Release);
-                self.region.answered(self.queue, head);
             }
             at.used_idx().store(ring_used, Ordering::Release);
         }
@@ -489,14 +337,6 @@ impl Tracked {
         self.at.inflight(head).store(1, Ordering::Release);
     }
 
-    /// As which of the disk's requests `head` was taken.
-    pub fn when(&self, head: u16) -> u64 {
-        match head < self.size {
-            true => self.at.counter(head).load(Ordering::Acquire),
-            false => u64::MAX,
-        }
-    }
-
     /// Before `head`'s answer goes into the used ring.
     pub fn answering(&self, head: u16) {
         self.at.last_batch_head().store(head, Ordering::Release);
@@ -508,72 +348,12 @@ impl Tracked {
             self.at.inflight(head).store(0, Ordering::Release);
         }
         self.at.used_idx().store(used, Ordering::Release);
-        self.region.answered(self.queue, head);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn mixed_queue_sizes_recover_an_out_of_order_completion() {
-        let (region, ..) = region(2, 256);
-        let wide = region.queue(0, 256).unwrap();
-        let narrow = region.queue(1, 128).expect("smaller queue covered");
-        assert!(region.queue(2, 128).is_none());
-        assert!(region.queue(1, 512).is_none());
-        for i in 0..128 {
-            narrow.taken(i, u64::from(i));
-            wide.taken(255 - i, u64::from(i));
-        }
-        for i in (0..64).rev() {
-            narrow.answering(2 * i + 1);
-            narrow.answered(2 * i + 1, 64 - i);
-        }
-        // Using only used.idx as the next head would skip open head 0
-        // and repeat already answered head 127.
-        let recovered = narrow.recover(64);
-        assert_eq!(recovered.heads, (0..128).step_by(2).collect::<Vec<_>>());
-        assert_eq!(recovered.next_avail, 128);
-        assert_ne!(recovered.next_avail, 64);
-        assert_eq!(wide.recover(0).heads.len(), 128);
-    }
-
-    #[test]
-    fn only_the_kept_inode_can_resume_a_protected_disk() {
-        let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("volume");
-        let (given, file) = create(&dir, 2, 256, 2).unwrap();
-        let table = super::super::Table {
-            dir: dir.clone(),
-            owed: Arc::new(Mutex::new(Owed::Nothing)),
-        };
-        let region = Arc::new(Region::take_for(&given, file, 2, Some(&table)).unwrap());
-        let queue = region.queue(1, 128).unwrap();
-        queue.taken(5, 1);
-        queue.taken(6, 2);
-        queue.answering(6);
-        drop(queue);
-        drop(region);
-        let reopened = File::options()
-            .read(true)
-            .write(true)
-            .open(dir.join("inflight"))
-            .unwrap();
-        let again = Arc::new(Region::take_for(&given, reopened, 2, Some(&table)).unwrap());
-        assert_eq!(again.queue(1, 128).unwrap().recover(1).heads, [5]);
-        let (_, other) = make(2, 256, 2).unwrap();
-        assert!(matches!(
-            Region::take_for(&given, other, 2, Some(&table)),
-            Err(Refused::Foreign)
-        ));
-        let (_, other) = create(&root.path().join("other"), 2, 256, 2).unwrap();
-        assert!(matches!(
-            Region::take_for(&given, other, 2, Some(&table)),
-            Err(Refused::Foreign)
-        ));
-    }
 
     fn region(queues: u16, size: u16) -> (Arc<Region>, VhostUserInflight, File) {
         let (given, file) = make(queues, size, 4).unwrap();

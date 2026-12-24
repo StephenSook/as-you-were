@@ -7,10 +7,6 @@ set -euo pipefail
 # stock kernel builds in what the VM needs (virtio-blk, ext4, the serial
 # console), so no modules are taken. Needs an Ubuntu machine whose apt sources
 # carry the series. Prints the directory, for in-vm.
-#
-# What is unpacked is hashed at every use, and must be what stock-kernels.sha256
-# has for the release. For a release that is not in it, apt has checked the
-# packages as they came, and from then on the hash must stay what it was then.
 # Takes a series (6.17, 7.0: its newest generic kernel in the archive) or an
 # exact release (6.17.0-42-generic).
 given=${1:-6.17}
@@ -30,20 +26,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 repository=$(cd "$here/../../.." && pwd)
 cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
 tree=$cache/stock/$release
-mkdir -p "$cache/stock"
-[ -O "$cache/stock" ] || { echo "$cache/stock belongs to another user" >&2; exit 1; }
-chmod 700 "$cache/stock"
 
-# One hash over every file unpacked, by its name, and every link.
-hashed() {
-    (
-        cd "$tree/root"
-        find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
-        find . -type l -printf '%p %l\n' | LC_ALL=C sort
-    ) | sha256sum | cut -d' ' -f1
-}
-
-if [ ! -f "$tree/unpacked" ]; then
+if [ ! -f "$tree/vmlinuz" ]; then
     rm -rf "$tree"
     mkdir -p "$tree/debs" "$tree/root"
     (
@@ -58,22 +42,7 @@ if [ ! -f "$tree/unpacked" ]; then
     done
     ln -s "root/usr/src/linux-headers-$release" "$tree/linux"
     ln -s "root/boot/vmlinuz-$release" "$tree/vmlinuz"
-    hashed >"$tree/unpacked"
 fi
-pinned=$(sed -n "s/^\([0-9a-f]\{64\}\)  $release\( .*\)\{0,1\}\$/\1/p" "$here/stock-kernels.sha256")
-[ -n "$pinned" ] || {
-    echo "stock-kernel: no hash is pinned for $release; it is held to that of the day it was unpacked" >&2
-    pinned=$(cat "$tree/unpacked")
-}
-is=$(hashed)
-grep -qx "$is" <<<"$pinned" || {
-    echo "the kernel unpacked in $tree is not the one pinned for $release: its hash is $is" >&2
-    exit 1
-}
-[ "$(readlink "$tree/linux") $(readlink "$tree/vmlinuz")" = "root/usr/src/linux-headers-$release root/boot/vmlinuz-$release" ] || {
-    echo "the links in $tree lead elsewhere" >&2
-    exit 1
-}
 test "$(cat "$tree/linux/include/config/kernel.release")" = "$release" || {
     echo "the headers unpacked in $tree are not those of $release" >&2
     exit 1

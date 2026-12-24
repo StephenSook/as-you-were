@@ -1,7 +1,7 @@
 name: timed
 on:
   push:
-    branches: ['timed/worker-ab']
+    branches: ['timed/worker-lock']
 permissions:
   contents: read
 jobs:
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [six, undone, rules, destination]
-        waits: [waits, as-before]
+        test: [rules]
+        waits: [as-before]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

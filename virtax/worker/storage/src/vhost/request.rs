@@ -143,28 +143,6 @@ pub enum Order {
 pub struct Asked(Result<(Kind, u64), Status>);
 
 impl Asked {
-    /// Discard and zero can name several disjoint ranges in mutable guest
-    /// memory. Fence the disk for them instead of parsing that list twice.
-    pub fn span(self, descriptors: &[Descriptor]) -> std::ops::Range<u64> {
-        let Ok((kind, sector)) = self.0 else {
-            return 0..0;
-        };
-        let (write_only, skip) = match kind {
-            Kind::In => (true, 1),
-            Kind::Out => (false, HEADER),
-            Kind::Flush | Kind::Discard | Kind::WriteZeroes => return 0..u64::MAX,
-            _ => return 0..0,
-        };
-        let len = descriptors
-            .iter()
-            .filter(|d| d.is_write_only() == write_only)
-            .map(|d| u64::from(d.len()))
-            .sum::<u64>()
-            .saturating_sub(skip);
-        let start = sector.saturating_mul(SECTOR);
-        start..start.saturating_add(len)
-    }
-
     /// Whether the request may wait for room: one that changes the disk, a
     /// flush among them, may; a read never does.
     pub fn order(self) -> Order {

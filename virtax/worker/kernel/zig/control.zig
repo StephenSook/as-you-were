@@ -1,12 +1,10 @@
 const std = @import("std");
 const abi = @import("abi.zig");
 const Away = @import("Away.zig");
-const Keep = @import("Keep.zig");
 const freeze = @import("freeze.zig");
 const merge = @import("merge.zig");
 const kernel = @import("kernel.zig");
 const names = @import("names.zig");
-const tables = @import("tables.zig");
 const runs = @import("runs.zig");
 const written = @import("written.zig");
 const read = @import("read.zig");
@@ -38,15 +36,13 @@ fn importLayer(argument: *abi.Import) c_int {
         return -E.NOMEM;
     };
     layer.file = file;
-    tables.writeLayer(layer, .listed);
     return done(argument);
 }
 
 fn receiveLayer(argument: *abi.Receive) c_int {
     if (!names.isValid(&argument.layer) or argument.size == 0 or argument.size % page_size != 0) return -E.INVAL;
     if (Layer.find(&argument.layer) != null) return failed(argument, .layer_exists);
-    const layer = Layer.create(argument.layer, .provided, .received, argument.size / page_size) orelse return -E.NOMEM;
-    tables.writeLayer(layer, .listed);
+    _ = Layer.create(argument.layer, .provided, .received, argument.size / page_size) orelse return -E.NOMEM;
     return done(argument);
 }
 
@@ -66,10 +62,6 @@ fn createRegion(argument: *abi.Create) c_int {
             return failed(argument, .layer_incomplete);
         }
         under[index] = layer;
-    }
-    if (Keep.tooSmallFor(argument.size)) |free| {
-        argument.region.size = free;
-        return failed(argument, .keep_full);
     }
     const region = Region.create(under[0..argument.depth], argument.own, argument.size / page_size) catch return -E.NOMEM;
     region.describe(&argument.region);
@@ -98,7 +90,6 @@ fn mapRegion(argument: *abi.Map) c_int {
     }
     const memory = existing orelse Memory.create(argument.into) orelse return -E.NOMEM;
     memory.add(region, argument.at);
-    tables.writeRegion(region, region.chain);
     return done(argument);
 }
 
@@ -132,7 +123,6 @@ fn mergeLayers(argument: *abi.Merge) c_int {
     merge.region(region, at, argument.count, argument.as) catch |failure| return switch (failure) {
         error.OutOfMemory => -E.NOMEM,
         error.Unreadable => -E.IO,
-        error.TooMany => -E.NOSPC,
     };
     region.describe(&argument.region);
     return done(argument);
@@ -225,9 +215,6 @@ fn removeRegion(argument: *abi.Remove) c_int {
 
 fn putAway(argument: *abi.PutAway) c_int {
     if (argument.into[0] != 0 and !names.isValidPath(&argument.into)) return -E.INVAL;
-    // A page put away is not in the kept region, where a second kernel looks
-    // for it: only the order to put nothing away, as it is already, is taken.
-    if (Keep.armed() and (argument.into[0] != 0 or argument.keep != Away.no_limit)) return -E.PERM;
     const answer = Away.order(argument);
     if (answer != 0) return answer;
     return done(argument);
@@ -292,7 +279,6 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
     if (command == abi.control.written) return writtenPages(@ptrCast(@alignCast(argument)));
     if (command == abi.control.holds) return holdsLayer(@ptrCast(@alignCast(argument)));
     if (command == abi.control.regions) return listRegions(@ptrCast(@alignCast(argument)));
-    if (command == abi.control.refused) return Keep.listRefused(@ptrCast(@alignCast(argument)));
     kernel.lock.hold();
     const answer = switch (command) {
         abi.control.import => importLayer(@ptrCast(@alignCast(argument))),
@@ -305,7 +291,6 @@ export fn virtax_control_ioctl(command: u32, argument: [*]u8) callconv(.c) c_int
         abi.control.forget => forgetLayer(@ptrCast(@alignCast(argument))),
         abi.control.put_away => putAway(@ptrCast(@alignCast(argument))),
         abi.control.held => Away.held(@ptrCast(@alignCast(argument))),
-        abi.control.keep_status => Keep.status(@ptrCast(@alignCast(argument))),
         abi.control.merge => mergeLayers(@ptrCast(@alignCast(argument))),
         else => -E.NOTTY,
     };

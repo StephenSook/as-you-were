@@ -114,20 +114,7 @@ pub struct Config {
     /// written into the pool before it stops; under the time its unit is
     /// given to stop.
     pub push_before_stop: Duration,
-    /// The folder whose bytes outlive a crash of this server's Linux; none
-    /// where nothing is kept through one. From [`KEEP`], as this file is
-    /// written anew at every installation.
-    pub keep: Option<PathBuf>,
-    /// Whether this server takes over from one that has the store, as the one
-    /// that brought the machines back after a crash. From [`TAKES_OVER`], and
-    /// only with a folder that is kept.
-    pub takes_over: bool,
 }
-
-/// The variable of the unit that names [`Config::keep`].
-pub const KEEP: &str = "VIRTAX_KEEP_STORAGE";
-/// The variable of the unit that has [`Config::takes_over`], at 1.
-pub const TAKES_OVER: &str = "VIRTAX_STORAGE_TAKES_OVER";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -245,16 +232,13 @@ impl Config {
             path: path.to_owned(),
             source,
         })?;
-        let mut config = Self::parse(&text).map_err(|error| match error {
+        Self::parse(&text).map_err(|error| match error {
             Parsed::Toml(source) => ConfigError::Parse {
                 path: path.to_owned(),
                 source,
             },
             Parsed::Config(error) => error,
-        })?;
-        config.keep = std::env::var_os(KEEP).map(PathBuf::from);
-        config.takes_over = std::env::var_os(TAKES_OVER).is_some_and(|value| value == "1");
-        Ok(config)
+        })
     }
 
     fn parse(text: &str) -> Result<Self, Parsed> {
@@ -382,8 +366,6 @@ impl Config {
             pools,
             telemetry: written.telemetry,
             push_before_stop,
-            keep: None,
-            takes_over: false,
         })
     }
 

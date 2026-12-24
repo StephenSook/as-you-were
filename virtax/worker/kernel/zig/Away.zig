@@ -7,7 +7,7 @@ const Region = @import("Region.zig");
 
 const E = kernel.E;
 const page_size = kernel.page_size;
-pub const no_limit = std.math.maxInt(u64);
+const no_limit = std.math.maxInt(u64);
 
 var file: ?*kernel.File = null;
 var reader: ?*kernel.File = null;

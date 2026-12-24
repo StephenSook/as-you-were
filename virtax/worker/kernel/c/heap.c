@@ -5,7 +5,7 @@
 
 void *virtax_alloc(size_t size)
 {
-	return virtax_refuse_memory() ? NULL : kvzalloc(size, GFP_KERNEL);
+	return kvzalloc(size, GFP_KERNEL);
 }
 
 void virtax_free(void *pointer)

@@ -390,6 +390,13 @@ impl Bench {
         );
         serving.stop.cancel();
         let _ = serving.served.await;
+        for store in ["log", "state.rows"] {
+            let lock = std::fs::File::open(self.control_keep.join(store).join("lock")).unwrap();
+            let held = lock.try_lock().is_err();
+            let began = std::time::Instant::now();
+            lock.lock().unwrap();
+            println!("PROBE {store} held={held} for {} ms", began.elapsed().as_millis());
+        }
         let (control, serving) = start_control(
             &self.common,
             &self.control_keep,
@@ -1381,10 +1388,6 @@ mod slowed {
 
         fn own_report_pending(&self, thing: &AnyLayer) -> bool {
             self.0.own_report_pending(thing)
-        }
-
-        fn kept_strictly(&self, machine: &MachineId) -> bool {
-            self.0.kept_strictly(machine)
         }
 
         fn follows_now(&self) -> bool {

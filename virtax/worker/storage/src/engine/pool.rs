@@ -1,5 +1,5 @@
 use std::fs::{File, OpenOptions};
-use std::os::unix::fs::{FileExt, MetadataExt as _};
+use std::os::unix::fs::FileExt;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -283,24 +283,6 @@ impl FilePool {
             file.set_len(size)?;
         }
         Ok(Self::with(file, size, block, 8))
-    }
-
-    /// The file at `path` with the size it has: nothing is made or sized.
-    pub fn open_as_it_is(path: &Path, block: u32) -> std::io::Result<Self> {
-        let file = OpenOptions::new().read(true).write(true).open(path)?;
-        let size = file.metadata()?.len();
-        Ok(Self::with(file, size, block, 8))
-    }
-
-    /// Which file it is: its inode, and when that was made in nanoseconds
-    /// since 1970, 0 where the file system does not say.
-    pub fn which(&self) -> std::io::Result<(u64, u128)> {
-        let is = self.shared.file.metadata()?;
-        let made = is
-            .created()
-            .ok()
-            .and_then(|made| made.duration_since(std::time::UNIX_EPOCH).ok());
-        Ok((is.ino(), made.map_or(0, |made| made.as_nanos())))
     }
 
     /// The file at `path` as it is, opened for reading only: nothing is

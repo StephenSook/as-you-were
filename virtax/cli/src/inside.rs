@@ -13,7 +13,6 @@ use virtax_client::api::inside as api;
 use virtax_client::api::inside::inside_client::InsideClient;
 
 use crate::Ran;
-use crate::again;
 use crate::completion::{self, Thing};
 use crate::cx::Cx;
 use crate::failure::Failure;
@@ -29,17 +28,6 @@ const CHUNK: usize = 64 * 1024;
 
 pub fn lost() -> Failure {
     Failure::unavailable("the connection to the machine was lost")
-}
-
-/// Why an answer that had begun broke off. A connection that breaks says nothing of the machine, nor of what was
-/// begun in it.
-pub fn broken(status: tonic::Status) -> Failure {
-    if again::broke(&status) && status.details().is_empty() {
-        return Failure::unavailable(
-            "the connection to the machine was lost: the machine may run on, and so may what was begun in it",
-        );
-    }
-    status.into()
 }
 
 pub fn listen_for(kind: SignalKind) -> Result<Signal, Failure> {
@@ -283,7 +271,7 @@ impl Exec {
                     let written = match answer {
                         Ok(Some(written)) => written,
                         Ok(None) => return Err(lost()),
-                        Err(status) => return Err(broken(status)),
+                        Err(status) => return Err(status.into()),
                     };
                     if cx.out.json {
                         cx.out.item(json::of(&written, "virtax.control.inside.Written"), View::Nothing);

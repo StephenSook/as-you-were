@@ -1,18 +1,12 @@
 #include <linux/sched/task_stack.h>
 
-#include "keep.h"
 #include "virtax.h"
 
 static vm_fault_t virtax_answer(int answer)
 {
 	if (answer >= 0)
 		return answer;
-	/*
-	 * A lack of memory in the kept region is none of the kernel's: told of
-	 * one, it would find nothing to give back and let the fault come again
-	 * and again.
-	 */
-	return answer == -ENOMEM && !virtax_keeps() ? VM_FAULT_OOM : VM_FAULT_SIGBUS;
+	return answer == -ENOMEM ? VM_FAULT_OOM : VM_FAULT_SIGBUS;
 }
 
 /*

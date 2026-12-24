@@ -62,11 +62,6 @@ message Chips {
   // arm64: which GIC the registers are of; a state is set back only into a
   // machine with the same. Unset in a state of a build before: gic-v3.
   InterruptController interrupt_controller = 4;
-  // x86-64: the host's time counter (TSC) at the one moment that the whole
-  // state is of, when the host module wrote it down in a crash of the host's
-  // kernel: the machine's time goes on over the pause. 0 in a state that a vmm
-  // saved, in which the machine's time stands still.
-  uint64 crashed_at = 5;
 }
 
 // An arm64 machine's interrupt controller, fixed for its life: a GICv3 with

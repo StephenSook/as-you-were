@@ -33,7 +33,7 @@ mod machine {
 
     use kvm_bindings::{
         KVM_ARM_IRQ_TYPE_SHIFT, KVM_ARM_IRQ_TYPE_SPI, KVM_IRQ_ROUTING_IRQCHIP, KVM_IRQ_ROUTING_MSI,
-        KVM_MSI_VALID_DEVID, kvm_irq_routing_entry, kvm_run,
+        KVM_MSI_VALID_DEVID, kvm_irq_routing_entry,
     };
     use kvm_ioctls::{Kvm, VcpuFd, VmFd};
     use tokio::sync::mpsc::UnboundedSender;
@@ -43,8 +43,8 @@ mod machine {
     pub use super::psci::Psci;
     pub use super::shown::{NotShown, Shown};
     pub use super::state::{
-        Crash, Host, msrs_carried, msrs_here, processor_as, restore_chips, restore_processor,
-        save_chips, save_processor, shown_here, shown_saved,
+        Host, msrs_carried, msrs_here, processor_as, restore_chips, restore_processor, save_chips,
+        save_processor, shown_here, shown_saved,
     };
     use super::{boot as loading, cpu, gic, gic_v2, layout, psci, v2m};
     use crate::fitting::{Boot, InterruptController};
@@ -57,24 +57,6 @@ mod machine {
         crate::proto::saved::Architecture::Arm64;
 
     pub const PINS: u32 = gic::LINES;
-
-    /// What keeps a machine of this architecture from being kept while it
-    /// runs.
-    pub const NOT_KEPT: Option<&str> = Some("an arm64 machine is not kept while it runs yet");
-
-    pub fn watched(_vcpu: &mut VcpuFd) {}
-
-    pub fn instruction(_run: &kvm_run) -> u64 {
-        0
-    }
-
-    pub fn step(_vcpu: &VcpuFd, _one: bool) -> Result<(), kvm_ioctls::Error> {
-        Err(kvm_ioctls::Error::new(libc::ENOTSUP))
-    }
-
-    pub fn asks_to_end(_place: u64, _data: &[u8]) -> Option<Ending> {
-        None
-    }
 
     /// A machine with nothing but its interrupt controller and one
     /// processor (KVM takes no irqfd before its GIC is set up), for tests

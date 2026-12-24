@@ -2,71 +2,16 @@
 //! what it frees is freed with the module's lock released.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use virtax_host_module::{Control, PAGE, Pages, Storage};
 use virtax_machine::Bytes;
 
 use crate::away::{File, put_away, stop_putting_away};
-use crate::common::{Base, PAGES, base_page, free_for_pages, free_memory, layer, own};
+use crate::common::{Base, PAGES, Slowing, base_page, free_memory, layer, own, tid};
 
 const MIB: u64 = 1 << 20;
-
-/// A thread that takes the last processor for nine tenths of each
-/// millisecond, before every other thread. One that is there too gets the
-/// rest, so that a give-up the kernel does for it goes on ten times as long:
-/// what other threads do then is placed inside it. A quota (cpu.max) does not
-/// do that everywhere: since 6.18 a thread that has used it up stops only on
-/// its way back to user space, when the give-up is over.
-struct Busy {
-    rest: Arc<AtomicBool>,
-}
-
-impl Busy {
-    fn made() -> Self {
-        let rest = Arc::new(AtomicBool::new(false));
-        let until = Arc::clone(&rest);
-        std::thread::spawn(move || {
-            on_the_last_processor();
-            let first = libc::sched_param { sched_priority: 1 };
-            // SAFETY: the parameters live through the call.
-            let set = unsafe { libc::sched_setscheduler(0, libc::SCHED_FIFO, &first) };
-            assert_eq!(set, 0, "{}", std::io::Error::last_os_error());
-            while !until.load(Ordering::Relaxed) {
-                let began = Instant::now();
-                while began.elapsed() < Duration::from_micros(900) {
-                    std::hint::spin_loop();
-                }
-                std::thread::sleep(Duration::from_micros(100));
-            }
-        });
-        Self { rest }
-    }
-
-    /// The calling thread is there too from here on.
-    fn shared(&self) {
-        on_the_last_processor();
-    }
-}
-
-impl Drop for Busy {
-    fn drop(&mut self) {
-        self.rest.store(true, Ordering::Relaxed);
-    }
-}
-
-fn on_the_last_processor() {
-    // SAFETY: a set of processors is made of integers, all zeroes is an empty
-    // one, and it lives through the call.
-    let set = unsafe {
-        let last = libc::sysconf(libc::_SC_NPROCESSORS_ONLN) - 1;
-        let mut processors: libc::cpu_set_t = std::mem::zeroed();
-        libc::CPU_SET(last as usize, &mut processors);
-        libc::sched_setaffinity(0, size_of_val(&processors), &processors)
-    };
-    assert_eq!(set, 0, "{}", std::io::Error::last_os_error());
-}
 
 /// Pages to hand in, made once: making them is slow in a test built without
 /// optimisation, and would be counted as the hand-in's own time.
@@ -267,7 +212,7 @@ fn beside_a_give_up(
             std::thread::sleep(Duration::from_millis(10));
         }
     }
-    let busy = Busy::made();
+    let slowing = Slowing::made(1000, 10_000);
     let forgot = AtomicBool::new(false);
     let mut took = Duration::ZERO;
     let mut slowest: Vec<(String, Duration, u32)> = beside
@@ -276,9 +221,9 @@ fn beside_a_give_up(
         .collect();
     let (go, gone) = mpsc::channel::<()>();
     std::thread::scope(|scope| {
-        let (control, forgot, took, busy) = (&control, &forgot, &mut took, &busy);
+        let (control, forgot, took, slowing) = (&control, &forgot, &mut took, &slowing);
         scope.spawn(move || {
-            busy.shared();
+            slowing.slow(tid());
             gone.recv().expect("the test goes on");
             let started = Instant::now();
             given_up(control);
@@ -288,7 +233,8 @@ fn beside_a_give_up(
         for (_, operation) in beside.iter_mut() {
             operation();
         }
-        // The thread is on its processor before the give-up begins.
+        // Moving a thread into a cgroup waits for a grace period: done
+        // before the give-up begins.
         std::thread::sleep(Duration::from_millis(100));
         go.send(()).expect("the give-up waits");
         std::thread::sleep(Duration::from_millis(2));
@@ -321,7 +267,7 @@ fn keep(control: &Control, file: &File, bytes: u64) {
 fn holds_up_no_other_machines_work(away: bool) {
     let control = crate::common::open().expect("the test machine can do this");
     let storage = Storage::open().expect("the test machine can do this");
-    let bytes = (free_for_pages(&control) / 3).min(512 * MIB) / MIB * MIB;
+    let bytes = (free_memory() / 3).min(512 * MIB) / MIB * MIB;
     let _ = chunk();
     let file = away.then(|| File::made("giving-up", bytes + 512 * MIB));
     let putting_away = file
@@ -497,7 +443,7 @@ fn giving_up_a_large_layer_mostly_put_away_holds_up_no_other_machines_work_in_th
 fn held_counts_a_given_up_layers_pages_as_they_go() {
     let control = crate::common::open().expect("the test machine can do this");
     let storage = Storage::open().expect("the test machine can do this");
-    let bytes = (free_for_pages(&control) / 3).min(512 * MIB) / MIB * MIB;
+    let bytes = (free_memory() / 3).min(512 * MIB) / MIB * MIB;
     let run = std::process::id();
     let layer = received(&control, &storage, &format!("counted-{run}"), bytes);
     let before = control
@@ -505,13 +451,13 @@ fn held_counts_a_given_up_layers_pages_as_they_go() {
         .expect("the test machine can do this")
         .in_memory
         .0;
-    let busy = Busy::made();
+    let slowing = Slowing::made(1000, 10_000);
     let forgot = AtomicBool::new(false);
     let seen = std::thread::scope(|scope| {
-        let (control, forgot, busy, layer) = (&control, &forgot, &busy, &layer);
+        let (control, forgot, slowing, layer) = (&control, &forgot, &slowing, &layer);
         let (go, gone) = mpsc::channel::<()>();
         scope.spawn(move || {
-            busy.shared();
+            slowing.slow(tid());
             gone.recv().expect("the test goes on");
             assert!(
                 control
@@ -598,13 +544,13 @@ fn held_never_says_more_put_away_and_room_than_the_file_while_a_layer_is_given_u
         .expect("the test machine can do this")
         .put_away
         .0;
-    let busy = Busy::made();
+    let slowing = Slowing::made(1000, 10_000);
     let forgot = AtomicBool::new(false);
     let (asked, between, over) = std::thread::scope(|scope| {
-        let (control, forgot, busy, layer) = (&control, &forgot, &busy, &layer);
+        let (control, forgot, slowing, layer) = (&control, &forgot, &slowing, &layer);
         let (go, gone) = mpsc::channel::<()>();
         scope.spawn(move || {
-            busy.shared();
+            slowing.slow(tid());
             gone.recv().expect("the test goes on");
             assert!(
                 control

@@ -6,9 +6,6 @@ const Away = @import("Away.zig");
 const Chain = @import("Chain.zig");
 const Layer = @import("Layer.zig");
 const Region = @import("Region.zig");
-const tables = @import("tables.zig");
-
-pub const Error = Layer.Error || error{TooMany};
 
 /// Where the layers named lie one on the other in `chain`, bottom to top,
 /// below its own layer; null when they do not.
@@ -29,11 +26,10 @@ pub fn find(chain: *const Chain, names: []const abi.Name) ?u32 {
 /// them has put away is brought back first. The machine runs on: faults go
 /// on through the old chain until the new one is in place, and both give
 /// the same bytes.
-pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Error!void {
+pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Layer.Error!void {
     const old = merging.chain;
     const merged = Layer.create(name, .shared, .kept, merging.pages) orelse return error.OutOfMemory;
     errdefer merged.unlistLater();
-    try merged.takeParts(old.layers[at .. at + count]);
     var level = at + count;
     while (level > at) {
         level -= 1;
@@ -46,11 +42,7 @@ pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Error!void 
     @memcpy(chain.layers[at + 1 .. chain.depth], old.layers[at + count .. old.depth]);
     merged.under += 1;
     merged.hold();
-    tables.writeLayer(merged, .tied);
-    tables.writeRegion(merging, chain);
-    tables.writeLayer(merged, .listed);
     @atomicStore(*Chain, &merging.chain, chain, .release);
-    kernel.hooks.step("merged");
     freeze.waitForFaults(merging);
     for (old.layers[at .. at + count]) |layer| {
         layer.under -= 1;
@@ -59,8 +51,7 @@ pub fn region(merging: *Region, at: u32, count: u32, name: abi.Name) Error!void 
     freeze.retire(old);
 }
 
-/// Every page of `from` where `into` has none yet, the very page.
-pub fn gather(into: *Layer, from: *Layer) Layer.Error!void {
+fn gather(into: *Layer, from: *Layer) Layer.Error!void {
     var index: u64 = 0;
     while (kernel.store.next(from.store, &index)) : (index += 1) {
         if (kernel.store.get(into.store, index) != null) continue;

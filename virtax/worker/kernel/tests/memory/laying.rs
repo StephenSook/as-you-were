@@ -1,7 +1,7 @@
 use virtax_host_module::{Control, Memory, MemoryLayerName, PAGE, Pages, WriteFailure};
 use virtax_machine::Bytes;
 
-use crate::common::{forgotten, freeze, frozen_layer, kept, mapped, memory, own, removed};
+use crate::common::{forgotten, freeze, frozen_layer, mapped, memory, own, removed};
 use crate::mapping::Mapping;
 
 const MIB: u64 = 1 << 20;
@@ -163,12 +163,9 @@ fn write_lays_bytes_and_zeros_in_the_own_layer_before_any_vmm_runs_it() {
     });
     let laid_bytes = (0..PAGES).filter(|page| laid(*page) == Laid::Bytes).count() as u64;
     let after = control.held().unwrap();
-    // A kept region has a page of zeros for each of those laid over a page of the layer below, which has them all.
-    let laid_zeros = (0..PAGES).filter(|page| laid(*page) == Laid::Zeros).count() as u64;
-    let held_zeros = kept(&control).map_or(0, |_| laid_zeros);
     assert_eq!(
         after.in_memory.0 - before.in_memory.0,
-        (laid_bytes + held_zeros) * PAGE,
+        laid_bytes * PAGE,
         "each page laid as bytes holds one page, a page laid twice holds only its last copy, and a run laid as zeros holds nothing"
     );
     let vmm = Mapping::of(Memory::take(&memory(&name)).unwrap().unwrap());

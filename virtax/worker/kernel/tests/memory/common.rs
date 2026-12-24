@@ -3,8 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use virtax_host_module::{
-    Control, KeepStatus, Memory, MemoryLayerName, MemoryName, PAGE, Pages, Region, RegionName,
-    Storage, Under,
+    Control, Memory, MemoryLayerName, MemoryName, PAGE, Pages, Region, RegionName, Storage, Under,
 };
 use virtax_machine::{Bytes, HostFile};
 
@@ -147,23 +146,6 @@ impl Drop for Opened {
         let Ok(now) = self.control.held() else {
             return;
         };
-        match std::fs::read_to_string("/sys/module/virtax_host/parameters/keep_check") {
-            Ok(differences) => {
-                assert_eq!(
-                    differences.trim(),
-                    "0",
-                    "the kept region's notes and tables say what its layers and regions have"
-                );
-                println!(
-                    "virtax-try: the kept region's notes and tables agree with its layers and regions"
-                );
-            }
-            // Without the module's test hooks nobody answers, and without a kept region there is nothing to say.
-            Err(error)
-                if error.kind() == std::io::ErrorKind::NotFound
-                    || error.raw_os_error() == Some(libc::ENXIO) => {}
-            Err(error) => panic!("the kept region was not checked: {error}"),
-        }
         let was = before.held;
         if (now.regions, now.layers, now.put_away, now.room)
             != (was.regions, was.layers, was.put_away, was.room)
@@ -358,21 +340,6 @@ pub(crate) fn free_memory() -> u64 {
         })
         .expect("the test machine can do this")
         * 1024
-}
-
-/// What the kept region has, when the module was loaded with one: the few
-/// tests whose expectation it changes ask here.
-pub(crate) fn kept(control: &Control) -> Option<KeepStatus> {
-    let status = control
-        .keep_status()
-        .expect("the module says what it keeps");
-    status.armed.then_some(status)
-}
-
-/// The memory that a machine's pages can come from: the kept region's, where
-/// there is one.
-pub(crate) fn free_for_pages(control: &Control) -> u64 {
-    kept(control).map_or_else(free_memory, |status| status.free.0)
 }
 
 pub(crate) fn timed(what: &str, pages: u64, work: impl FnOnce()) {

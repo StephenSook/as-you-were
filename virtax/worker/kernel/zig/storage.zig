@@ -2,7 +2,6 @@ const abi = @import("abi.zig");
 const kernel = @import("kernel.zig");
 const names = @import("names.zig");
 const runs = @import("runs.zig");
-const tables = @import("tables.zig");
 const Away = @import("Away.zig");
 const Layer = @import("Layer.zig");
 
@@ -134,8 +133,5 @@ export fn virtax_storage_lay(layer: *Layer, first: u64, count: u64, pages: [*]*k
 }
 
 export fn virtax_storage_finish(layer: *Layer) callconv(.c) void {
-    kernel.lock.hold();
-    defer kernel.lock.release();
     layer.markWhole();
-    if (layer.isListed()) tables.writeLayer(layer, .listed);
 }

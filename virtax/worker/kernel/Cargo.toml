@@ -13,9 +13,5 @@ virtax-machine.workspace = true
 [dev-dependencies]
 libc.workspace = true
 
-[target.'cfg(target_arch = "x86_64")'.dev-dependencies]
-kvm-bindings.workspace = true
-kvm-ioctls.workspace = true
-
 [lints]
 workspace = true

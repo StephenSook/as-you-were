@@ -25,7 +25,7 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 use super::bus::{read_le, write_le};
 use super::interrupts::{Msix, Routes};
 use super::pci::{self, Config, Function, Identity};
-use crate::proto::{kept, saved};
+use crate::proto::saved;
 
 pub const VERSION_1: u64 = 1 << 32;
 pub const RING_EVENT_IDX: u64 = 1 << 29;
@@ -190,38 +190,6 @@ pub trait Backend: Send {
         false
     }
     fn save_more(&self, _device: &mut saved::Device) {}
-    /// The machine is kept, on the file system `beside`: what the backend
-    /// goes on from has to be there too.
-    fn keep(&mut self, _beside: u64) {}
-    /// What of the backend is kept beside the device's state.
-    fn disk(&self) -> Option<kept::Disk> {
-        None
-    }
-    /// The device is kept, and its driver has started it: before it is
-    /// activated, on queues of up to `largest` places, [`Backend::disk`] is
-    /// to say what it will go on from.
-    fn before_start(&mut self, _largest: u16) {}
-    /// The same for a device that its driver started while nothing served it,
-    /// before [`Transport::repair`] or a thaw starts it. Whether
-    /// [`Backend::disk`] may say something new.
-    fn before_repair(&mut self) -> bool {
-        false
-    }
-    /// The device comes back as `was`, with what was kept beside it. What
-    /// serves it is not asked for yet: until it is there the backend answers
-    /// as it did, and is [`Backend::away`].
-    fn recall(&mut self, _was: &saved::Device, _disk: &kept::Disk) -> anyhow::Result<()> {
-        Ok(())
-    }
-    /// Whether what serves the device was not there yet since it came back.
-    fn away(&self) -> bool {
-        false
-    }
-    /// Why what serves the device says that it must not be used here any
-    /// more, if it does.
-    fn refused(&self) -> Option<String> {
-        None
-    }
     fn restore_more(&mut self, _device: &saved::Device) -> anyhow::Result<()> {
         Ok(())
     }
@@ -343,10 +311,6 @@ pub struct Transport {
     /// Whether the device needs a reset because its driver set DRIVER_OK
     /// again without one: its status is restored as it is.
     started_again: bool,
-    /// Whether a start by the driver waits for [`Function::start_due`], and
-    /// one that does.
-    holds_starts: bool,
-    due: bool,
 }
 
 /// Whether a driver's `queue` can be handed to its device: inside the
@@ -484,8 +448,6 @@ impl Transport {
             ending: Ending::default(),
             begun: false,
             started_again: false,
-            holds_starts: false,
-            due: false,
         })
     }
 
@@ -653,18 +615,6 @@ impl Transport {
             self.config_changed();
             return;
         }
-        if self.holds_starts {
-            self.due = true;
-            return;
-        }
-        self.start_by_driver();
-    }
-
-    fn start_by_driver(&mut self) {
-        if self.backend.away() {
-            self.lost = true;
-            return;
-        }
         match self.start(Activated::ByDriver, &[]) {
             Ok(()) => {}
             Err(Unstarted::Queues(error)) => {
@@ -780,7 +730,6 @@ impl Transport {
         self.status = 0;
         self.begun = false;
         self.started_again = false;
-        self.due = false;
         self.driver_features = 0;
         self.device_feature_select = 0;
         self.driver_feature_select = 0;
@@ -852,16 +801,6 @@ impl Transport {
     /// request the machine was answered, so what was asked and not answered
     /// is carried out.
     pub fn repair(&mut self) {
-        if self.backend.away() {
-            if let Err(error) = self.backend.join() {
-                tracing::error!(error = format!("{error:#}"), device = %self.label.name, "what serves a device that came back cannot be had; the device is lost until it can");
-                self.lost = true;
-                return;
-            }
-            if !self.running() {
-                self.lost = false;
-            }
-        }
         if !self.running() {
             return;
         }
@@ -922,11 +861,7 @@ impl Transport {
 
     pub fn save(&mut self) -> anyhow::Result<saved::Device> {
         self.quiesce()?;
-        Ok(self.described(self.held.as_deref().unwrap_or_default()))
-    }
-
-    /// The device as it is, its queues standing at `held`.
-    fn described(&self, held: &[Option<Position>]) -> saved::Device {
+        let held = self.held.as_deref().unwrap_or_default();
         let queues = self
             .settings
             .iter()
@@ -974,7 +909,7 @@ impl Transport {
             next_port: 0,
         };
         self.backend.save_more(&mut device);
-        device
+        Ok(device)
     }
 
     pub fn config_changed(&mut self) {
@@ -1061,9 +996,7 @@ impl Transport {
         }
         self.unusable = self.status & (DRIVER_OK | NEEDS_RESET) == DRIVER_OK | NEEDS_RESET
             && self.queues_from(Activated::FromState, &positions).is_err();
-        if self.backend.away() {
-            self.lost = true;
-        } else if self.running() {
+        if self.running() {
             match self.start(Activated::FromState, &positions) {
                 Ok(()) => {}
                 // Queues the driver set that cannot be taken up (as a driver
@@ -1211,58 +1144,6 @@ impl Function for Transport {
 
     fn save(&mut self) -> anyhow::Result<saved::Device> {
         Self::save(self)
-    }
-
-    fn describe(&self) -> Option<saved::Device> {
-        Some(self.described(&[]))
-    }
-
-    fn disk(&self) -> Option<kept::Disk> {
-        self.backend.disk()
-    }
-
-    fn recall(&mut self, was: &saved::Device, disk: &kept::Disk) -> anyhow::Result<()> {
-        self.backend
-            .recall(was, disk)
-            .with_context(|| format!("the {} cannot come back", self.label.shown()))
-    }
-
-    fn away(&self) -> bool {
-        self.backend.away()
-    }
-
-    fn refused(&self) -> Option<String> {
-        self.backend.refused()
-    }
-
-    fn rejoiner(&self) -> Option<Rejoin> {
-        self.backend.rejoiner()
-    }
-
-    fn keep(&mut self, beside: u64) {
-        self.backend.keep(beside);
-        self.holds_starts = true;
-    }
-
-    fn before_start(&mut self) -> bool {
-        if self.due {
-            let enabled = self.settings.iter().filter(|setting| setting.enabled);
-            let largest = enabled.map(|setting| setting.size).max().unwrap_or(0);
-            self.backend.before_start(largest);
-        }
-        self.due
-    }
-
-    fn before_repair(&mut self) -> bool {
-        self.running() && self.backend.before_repair()
-    }
-
-    fn start_due(&mut self) -> bool {
-        let due = std::mem::take(&mut self.due);
-        if due {
-            self.start_by_driver();
-        }
-        due
     }
 
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()> {

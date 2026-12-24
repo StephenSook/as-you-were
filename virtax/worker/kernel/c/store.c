@@ -2,12 +2,9 @@
 #include <linux/spinlock.h>
 #include <linux/refcount.h>
 #include <linux/highmem.h>
-#include <linux/list.h>
-#include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/xarray.h>
 
-#include "keep.h"
 #include "virtax.h"
 
 static atomic64_t virtax_held = ATOMIC64_INIT(0);
@@ -21,12 +18,6 @@ struct virtax_store {
 	struct xarray pages;
 	atomic64_t held;
 	atomic64_t away;
-	/* What its layer is called in the notes of its pages; 0 when they have none. */
-	u32 layer;
-#ifdef VIRTAX_TEST_HOOKS
-	/* Among all that are not emptied yet. */
-	struct list_head among;
-#endif
 	/* Its layer's, and one for each slot of a batch not yet written back. */
 	refcount_t refs;
 	/* Set once the store is emptied: nothing is put back in it after. */
@@ -38,46 +29,6 @@ static struct virtax_store *virtax_store_of(struct xarray *store)
 {
 	return container_of(store, struct virtax_store, pages);
 }
-
-#ifdef VIRTAX_TEST_HOOKS
-static LIST_HEAD(virtax_stores);
-static DEFINE_MUTEX(virtax_stores_change);
-
-static void virtax_store_known(struct virtax_store *store, bool known)
-{
-	mutex_lock(&virtax_stores_change);
-	if (known)
-		list_add_tail(&store->among, &virtax_stores);
-	else
-		list_del(&store->among);
-	mutex_unlock(&virtax_stores_change);
-}
-
-/* For keep_check: every store and every page in it, by the number of its layer. */
-void virtax_stores_look(void (*store_is)(void *context, u32 layer),
-			void (*page_is)(void *context, u32 layer, u64 index, struct page *page), void *context)
-{
-	struct virtax_store *store;
-
-	mutex_lock(&virtax_stores_change);
-	list_for_each_entry(store, &virtax_stores, among) {
-		unsigned long index;
-		void *entry;
-
-		store_is(context, store->layer);
-		xa_for_each(&store->pages, index, entry) {
-			if (!xa_is_value(entry))
-				page_is(context, store->layer, index, entry);
-			cond_resched();
-		}
-	}
-	mutex_unlock(&virtax_stores_change);
-}
-#else
-static void virtax_store_known(struct virtax_store *store, bool known)
-{
-}
-#endif
 
 u64 virtax_held_pages(void)
 {
@@ -123,17 +74,15 @@ static u64 virtax_slot_of(void *entry)
 	return xa_is_value(entry) ? xa_to_value(entry) : 0;
 }
 
-void *virtax_store_new(u32 layer)
+void *virtax_store_new(void)
 {
-	struct virtax_store *store = virtax_refuse_memory() ? NULL : kzalloc(sizeof(*store), GFP_KERNEL);
+	struct virtax_store *store = kzalloc(sizeof(*store), GFP_KERNEL);
 
 	if (!store)
 		return NULL;
 	xa_init(&store->pages);
-	store->layer = layer;
 	refcount_set(&store->refs, 1);
 	spin_lock_init(&store->emptying);
-	virtax_store_known(store, true);
 	return &store->pages;
 }
 
@@ -147,102 +96,6 @@ void virtax_store_put(struct xarray *store)
 {
 	if (refcount_dec_and_test(&virtax_store_of(store)->refs))
 		kfree(virtax_store_of(store));
-}
-
-#ifdef VIRTAX_TEST_HOOKS
-static bool lay_twice;
-module_param(lay_twice, bool, 0600);
-MODULE_PARM_DESC(lay_twice, "for tests: a page finds no memory for its place in a layer until some was made ahead for it");
-
-static bool virtax_no_node(const struct xa_state *xas)
-{
-	return virtax_refuse_memory() || (READ_ONCE(lay_twice) && !xas->xa_alloc);
-}
-#else
-#define virtax_no_node(xas) false
-#endif
-
-/*
- * Puts the page into the store, at the place `xas` is at and under its lock.
- * A page of the kept region gets its note before anyone can find it there: a
- * page that a machine can write to always has one.
- */
-static bool virtax_store_lay_one(struct xarray *store, struct xa_state *xas, u64 index, struct page *page)
-{
-	u32 layer = virtax_store_of(store)->layer;
-
-	if (layer)
-		virtax_keep_place(page, layer, index);
-	if (virtax_no_node(xas))
-		xas_set_err(xas, -ENOMEM);
-	else
-		xas_store(xas, page);
-	if (!xas_error(xas))
-		return true;
-	if (layer)
-		virtax_keep_unplace(page);
-	return false;
-}
-
-/* As xa_cmpxchg, for a page that takes the place of `was`, which is no page of the store's own. */
-static void *virtax_store_swap(struct xarray *store, u64 index, void *was, struct page *page)
-{
-	XA_STATE(xas, store, index);
-	void *old;
-
-	if (!virtax_store_of(store)->layer)
-		return xa_cmpxchg(store, index, was, page, GFP_KERNEL);
-	do {
-		xas_lock(&xas);
-		old = xas_load(&xas);
-		if (old == was)
-			virtax_store_lay_one(store, &xas, index, page);
-		xas_unlock(&xas);
-		if (xas_error(&xas) && virtax_refuse_memory())
-			break;
-	} while (xas_nomem(&xas, GFP_KERNEL));
-	return xas_error(&xas) ? xas.xa_node : old;
-}
-
-/* As xa_erase. A page of the kept region loses its note before another can have its place. */
-static void *virtax_store_erase(struct xarray *store, u64 index)
-{
-	void *entry;
-
-	xa_lock(store);
-	entry = __xa_erase(store, index);
-	if (virtax_store_of(store)->layer && entry && !xa_is_value(entry))
-		virtax_keep_unplace(entry);
-	xa_unlock(store);
-	return entry;
-}
-
-/*
- * Every page that no other layer has gets this one's own number in its note.
- * `named` has a bit for each number afterwards that is in a note of a page
- * here. No page comes or goes meanwhile but those of other layers.
- */
-void virtax_store_own(struct xarray *store, u64 *named)
-{
-	u32 layer = virtax_store_of(store)->layer;
-	XA_STATE(xas, store, 0);
-	unsigned long seen = 0;
-	void *entry;
-
-	xas_lock(&xas);
-	xas_for_each(&xas, entry, ULONG_MAX) {
-		u32 is = xa_is_value(entry) ? 0 : virtax_keep_own(entry, layer, xas.xa_index);
-
-		if (is)
-			named[is / 64] |= 1ULL << is % 64;
-		if (++seen % XA_CHECK_SCHED)
-			continue;
-		xas_pause(&xas);
-		xas_unlock(&xas);
-		cond_resched();
-		xas_lock(&xas);
-	}
-	xas_unlock(&xas);
 }
 
 /* How many entries an emptying walks before it says what it gave back. */
@@ -268,7 +121,6 @@ static void virtax_store_freed(struct xarray *store, u64 *pages, u64 *slots)
 
 void virtax_store_free(struct xarray *store)
 {
-	u32 layer = virtax_store_of(store)->layer;
 	unsigned long index;
 	u64 pages = 0;
 	u64 slots = 0;
@@ -278,7 +130,6 @@ void virtax_store_free(struct xarray *store)
 	spin_lock(&virtax_store_of(store)->emptying);
 	virtax_store_of(store)->empty = true;
 	spin_unlock(&virtax_store_of(store)->emptying);
-	virtax_store_known(virtax_store_of(store), false);
 
 	xa_for_each(store, index, entry) {
 		u64 slot = virtax_slot_of(entry);
@@ -286,9 +137,7 @@ void virtax_store_free(struct xarray *store)
 		if (!xa_is_value(entry)) {
 			if (virtax_counted(entry))
 				pages++;
-			if (layer)
-				virtax_keep_unplace(entry);
-			virtax_page_put(entry);
+			put_page(entry);
 		} else if (slot) {
 			virtax_away_free_slot(slot - 1);
 			slots++;
@@ -354,7 +203,7 @@ bool virtax_store_absent(struct xarray *store, u64 index)
 
 struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *page, int *failed)
 {
-	void *old = virtax_store_swap(store, index, NULL, page);
+	void *old = xa_cmpxchg(store, index, NULL, page, GFP_KERNEL);
 
 	if (xa_is_err(old)) {
 		*failed = xa_err(old);
@@ -408,7 +257,8 @@ int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **p
 
 				if (slot && from == 0 && to == PAGE_SIZE) {
 					/* Replacing an entry that is there needs no node. */
-					if (!virtax_store_lay_one(store, &xas, first + at, pages[at]))
+					xas_store(&xas, pages[at]);
+					if (xas_error(&xas))
 						break;
 					fresh[at] = false;
 					counted++;
@@ -427,7 +277,8 @@ int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **p
 				kunmap_local(into);
 				continue;
 			}
-			if (!virtax_store_lay_one(store, &xas, first + at, pages[at]))
+			xas_store(&xas, pages[at]);
+			if (xas_error(&xas))
 				break;
 			fresh[at] = false;
 			counted++;
@@ -509,7 +360,7 @@ struct page *virtax_store_bring(struct xarray *store, u64 index, u64 slot, struc
 
 struct page *virtax_store_take(struct xarray *store, u64 index)
 {
-	void *entry = virtax_store_erase(store, index);
+	void *entry = xa_erase(store, index);
 	u64 slot = virtax_slot_of(entry);
 
 	if (slot) {
@@ -524,42 +375,13 @@ struct page *virtax_store_take(struct xarray *store, u64 index)
 
 bool virtax_store_drop(struct xarray *store, u64 index, struct page *page)
 {
-	void *old;
+	void *old = xa_cmpxchg(store, index, page, NULL, GFP_KERNEL);
 
-	xa_lock(store);
-	old = __xa_cmpxchg(store, index, page, NULL, GFP_KERNEL);
-	if (old == page && virtax_store_of(store)->layer)
-		virtax_keep_unplace(page);
-	xa_unlock(store);
 	if (old != page)
 		return false;
-	virtax_page_put(page);
+	put_page(page);
 	virtax_gone(store, virtax_counted(page));
 	return true;
-}
-
-/*
- * As xa_store. Where a page of the kept region takes another's place, the
- * other keeps its note until this one has the place too: whenever the kernel
- * stops, the place has one of the two. With both, either is right: whoever
- * wrote is not told yet that the bytes are there.
- */
-static void *virtax_store_replace(struct xarray *store, u64 index, struct page *page)
-{
-	u32 layer = virtax_store_of(store)->layer;
-	XA_STATE(xas, store, index);
-	void *old;
-
-	if (!layer)
-		return xa_store(store, index, page, GFP_KERNEL);
-	do {
-		xas_lock(&xas);
-		old = xas_load(&xas);
-		if (virtax_store_lay_one(store, &xas, index, page) && old && !xa_is_value(old))
-			virtax_keep_unplace(old);
-		xas_unlock(&xas);
-	} while (xas_nomem(&xas, GFP_KERNEL));
-	return xas_error(&xas) ? xas.xa_node : old;
 }
 
 int virtax_store_set(struct xarray *store, u64 index, struct page *page)
@@ -568,7 +390,7 @@ int virtax_store_set(struct xarray *store, u64 index, struct page *page)
 
 	if (page == virtax_zero_page())
 		get_page(page);
-	old = virtax_store_replace(store, index, page);
+	old = xa_store(store, index, page, GFP_KERNEL);
 	if (xa_is_err(old)) {
 		if (page == virtax_zero_page())
 			put_page(page);
@@ -578,7 +400,7 @@ int virtax_store_set(struct xarray *store, u64 index, struct page *page)
 	if (old && !xa_is_value(old)) {
 		bool counted = virtax_counted(old);
 
-		virtax_page_put(old);
+		put_page(old);
 		virtax_gone(store, counted);
 	} else if (virtax_slot_of(old)) {
 		virtax_away_free_slot(virtax_slot_of(old) - 1);
@@ -589,7 +411,7 @@ int virtax_store_set(struct xarray *store, u64 index, struct page *page)
 
 struct page *virtax_store_unzero(struct xarray *store, u64 index, struct page *page)
 {
-	void *old = virtax_store_swap(store, index, virtax_zero_page(), page);
+	void *old = xa_cmpxchg(store, index, virtax_zero_page(), page, GFP_KERNEL);
 
 	if (old != virtax_zero_page())
 		return xa_is_err(old) || xa_is_value(old) ? NULL : old;

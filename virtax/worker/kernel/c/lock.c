@@ -18,7 +18,7 @@ void virtax_unlock(void)
 
 struct mutex *virtax_buckets_new(u32 count)
 {
-	struct mutex *table = virtax_refuse_memory() ? NULL : kvmalloc_array(count, sizeof(*table), GFP_KERNEL);
+	struct mutex *table = kvmalloc_array(count, sizeof(*table), GFP_KERNEL);
 	u32 bucket;
 
 	if (!table)

@@ -20,8 +20,6 @@ repository=$(cd "$here/../../.." && pwd)
 cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
 passes=$repository/release/module-passed
 hooked_list=$repository/worker/kernel/tests/memory/hooked
-# The gate's VM has no kept region: the tests that need one are left out of both runs, and said so (gate-module).
-keeps_list=$repository/worker/kernel/tests/memory/keeps
 
 tree=$("$here/stock-kernel" "${1:-6.17}")
 release=$(cat "$tree/linux/include/config/kernel.release")
@@ -89,9 +87,6 @@ echo "virtax-gate: the package's $architecture source is sha256 $source (package
 
 hooked=$(grep -cv -e '^$' -e '^#' "$hooked_list" || true)
 [ "$hooked" -gt 0 ] || { echo "$hooked_list names no test: the gate needs there the tests that need the test hooks" >&2; exit 1; }
-keeps=$(grep -cv -e '^$' -e '^#' "$keeps_list" || true)
-# The tests that each run leaves out: one that needs both the hooks and a kept region counts once.
-left_out=$(grep -hv -e '^$' -e '^#' "$hooked_list" "$keeps_list" | sort -u | wc -l)
 
 # The tests a run's log ran, passed and left out: the suite's own summary, its last.
 counts() {
@@ -103,7 +98,6 @@ run() {
     local log=$1
     shift
     env -u VIRTAX_TRY_FILTER -u VIRTAX_TRY_TEST -u VIRTAX_TRY_ROUNDS -u VIRTAX_TRY_MODULE \
-        -u VIRTAX_TRY_KEEP_MIB -u VIRTAX_TRY_KEEP_EVERY \
         VIRTAX_TRY_ROUNDS=1 VIRTAX_TRY_FREEZE_MIB="${VIRTAX_TRY_FREEZE_MIB:-512}" "$@" \
         "$here/in-vm" "$tree" >"$log" 2>&1 || { tail -n 30 "$log" >&2; exit 1; }
 }
@@ -114,16 +108,16 @@ hooks_source=$(sed -n 's/^virtax-try: the module.s source is sha256 \([0-9a-f]*\
 [ "$hooks_source" = "$source" ] ||
     { echo "the run with the test hooks built the module from source ${hooks_source:-unknown}, not the package's $source" >&2; exit 1; }
 read -r hooks_ran hooks_out < <(counts "$scratch/hooks.out") || true
-if [ -z "${hooks_ran:-}" ] || [ "$hooks_out" -ne "$keeps" ] || [ "$hooks_ran" -le "$hooked" ]; then
-    echo "the run with the test hooks did not run the whole suite but the $keeps that need a kept region (${hooks_ran:-no} passed, ${hooks_out:-?} left out)" >&2
+if [ -z "${hooks_ran:-}" ] || [ "$hooks_out" -ne 0 ] || [ "$hooks_ran" -le "$hooked" ]; then
+    echo "the run with the test hooks did not run the whole suite (${hooks_ran:-no} passed, ${hooks_out:-?} left out)" >&2
     exit 1
 fi
 
 echo "virtax-gate: the suite on $release with the package's build of the module"
 run "$scratch/shipped.out" VIRTAX_TRY_MODULE="$module"
 read -r shipped_ran shipped_out < <(counts "$scratch/shipped.out") || true
-if [ "${shipped_ran:-}" != $((hooks_ran + keeps - left_out)) ] || [ "${shipped_out:-}" != "$left_out" ]; then
-    echo "the run on the package's build ran ${shipped_ran:-no} tests and left out ${shipped_out:-?}, not $((hooks_ran + keeps - left_out)) and the $left_out that need the test hooks or a kept region" >&2
+if [ "${shipped_ran:-}" != $((hooks_ran - hooked)) ] || [ "${shipped_out:-}" != "$hooked" ]; then
+    echo "the run on the package's build ran ${shipped_ran:-no} tests and left out ${shipped_out:-?}, not $((hooks_ran - hooked)) and the $hooked that need the test hooks" >&2
     exit 1
 fi
 

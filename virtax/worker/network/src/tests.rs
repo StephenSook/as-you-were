@@ -2,7 +2,6 @@ mod boundary;
 mod edge;
 mod flows_cost;
 mod geneve;
-mod haste;
 mod naming;
 
 use std::collections::BTreeSet;

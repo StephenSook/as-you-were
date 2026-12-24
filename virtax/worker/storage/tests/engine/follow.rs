@@ -440,7 +440,7 @@ fn a_disk_refused_for_less_than_was_left_leaves_nothing_behind_and_stays_refused
 
 /// A free segment of the pool held by `node` for `live` whose header was
 /// never written, as a grant whose write did not happen.
-pub(super) fn held_stray(place: &Place, node: &str, live: &str) -> (PoolName, u64) {
+fn held_stray(place: &Place, node: &str, live: &str) -> (PoolName, u64) {
     let mut state = place.record.state.lock().expect("record");
     let free = state
         .segments

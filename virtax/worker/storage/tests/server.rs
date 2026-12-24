@@ -48,12 +48,6 @@ mod attach_again;
 mod carry;
 #[path = "server/deleted.rs"]
 mod deleted;
-#[cfg(test)]
-#[path = "server/durability.rs"]
-mod durability;
-#[cfg(test)]
-#[path = "server/handover.rs"]
-mod handover;
 #[path = "server/known_store.rs"]
 mod known_store;
 #[path = "server/pin.rs"]

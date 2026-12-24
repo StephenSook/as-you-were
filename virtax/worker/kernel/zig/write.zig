@@ -1,29 +1,12 @@
 const kernel = @import("kernel.zig");
 const Away = @import("Away.zig");
 const Chain = @import("Chain.zig");
-const Keep = @import("Keep.zig");
 const Region = @import("Region.zig");
 
 const E = kernel.E;
 const page_size = kernel.page_size;
 
 const group = 64;
-
-/// Lays zeros at `index` where pages are kept: a second kernel finds a page by
-/// its note, and the zero page has none. Over a page of a layer below they
-/// are a page of their own; over nothing they are nothing, and the page the
-/// own layer had there goes. Under the index's bucket lock.
-fn layKeptZeros(chain: *const Chain, index: u64) c_int {
-    const own = chain.top();
-    if (!chain.mayHaveBelow(index, chain.depth - 1)) {
-        if (kernel.store.take(own.store, index)) |page| kernel.page.put(page);
-        return 0;
-    }
-    const page = kernel.page.new() orelse return -E.NOMEM;
-    const set = kernel.store.set(own.store, index, page);
-    if (set != 0) kernel.page.put(page);
-    return set;
-}
 
 /// Puts the pages from `first` on, `count` of them, into the region's own
 /// layer in place of whatever it had there: each one copied from `buffer`,
@@ -71,11 +54,10 @@ pub fn pages(region: *Region, first: u64, count: u64, buffer: u64, written: *u64
         var laid: u64 = 0;
         const bucket = Region.bucketOf(index);
         kernel.lock.holdBucket(region.table, bucket);
-        const chain = @atomicLoad(*Chain, &region.chain, .acquire);
-        const own = chain.top();
+        const own = @atomicLoad(*Chain, &region.chain, .acquire).top();
         while (laid < copied) : (laid += 1) {
             const page = if (buffer == 0) kernel.page.zero() else fresh[laid];
-            const set = if (buffer == 0 and Keep.armed()) layKeptZeros(chain, index + laid) else kernel.store.set(own.store, index + laid, page);
+            const set = kernel.store.set(own.store, index + laid, page);
             if (set != 0) {
                 if (failed == 0) failed = set;
                 break;

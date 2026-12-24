@@ -61,9 +61,6 @@ pub enum LetGo {
     /// Given up: it was released at a move's switch and another worker has
     /// it now; the vmm here is the one of a machine that left.
     GivenUp,
-    /// Not this server's any more by the record: it was served here since a
-    /// crash of this server's Linux, before the worker could be asked.
-    Elsewhere,
 }
 
 impl LetGo {
@@ -79,10 +76,6 @@ impl LetGo {
             Self::GivenUp => (
                 tracing::Level::INFO,
                 "the volume another worker has now is given up while the vmm of the machine that moved from here still has it; it is no longer served here",
-            ),
-            Self::Elsewhere => (
-                tracing::Level::WARN,
-                "the volume became another server's, or none's, while this one had crashed; it is no longer served here",
             ),
         }
     }
@@ -198,9 +191,6 @@ enum Refused {
     NoSuchVolume,
     #[error("the volume cannot be served now")]
     CannotServe(#[source] Cause),
-    /// Trying again changes nothing.
-    #[error(transparent)]
-    NotServed(EngineError),
     #[error("the caller cannot be told apart from other programs on the worker")]
     UnknownCaller,
 }
@@ -231,15 +221,6 @@ impl Refused {
                     tonic::Code::Unavailable,
                     self,
                     "virtax.storage.CannotServe",
-                    &crate::CannotServe { volume },
-                )
-            }
-            Self::NotServed(why) => {
-                tracing::error!(%why, "a volume is refused");
-                virtax_program::failure(
-                    tonic::Code::FailedPrecondition,
-                    self,
-                    "virtax.storage.NotServed",
                     &crate::CannotServe { volume },
                 )
             }
@@ -372,23 +353,16 @@ impl Blocks {
     /// keeps its link and gets a new number, so that a Detach of the number it
     /// had, still on its way, lets go of nothing.
     async fn attach(&self, pid: Pid, volume: VolumeName, block: BlockName) -> Result<u64, Refused> {
-        let served = |error: EngineError| match error {
-            EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
-            EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
-            refused @ (EngineError::Refused { .. } | EngineError::NotAsAnswered { .. }) => {
-                Refused::NotServed(refused)
-            }
-            other => Cause::Engine(other).into(),
-        };
         let engine = self.inner.engine.clone();
         let warming = volume.clone();
         let disk = tokio::task::spawn_blocking(move || engine.warm(&warming))
             .await
             .map_err(|_| Cause::Stopping)?
-            .map_err(served)?;
-        if let Some(keep) = self.inner.engine.kept() {
-            keep.has_table(&volume).map_err(served)?;
-        }
+            .map_err(|error| match error {
+                EngineError::NoSuchVolume(_) => Refused::NoSuchVolume,
+                EngineError::Unanswered(_) | EngineError::Stopped => Cause::Stopping.into(),
+                other => Cause::Engine(other).into(),
+            })?;
         let _changing = self.inner.changing.lock().await;
         let earlier = {
             let mut attached = locked(&self.inner.attached);
@@ -458,11 +432,6 @@ impl Blocks {
                 watcher: Some(watcher),
             },
         );
-        // The worker's word can have come since the disk was warmed.
-        if let Err(refused) = self.inner.engine.still_ours(&volume) {
-            self.let_go(&volume, LetGo::Elsewhere);
-            return Err(Refused::NotServed(refused));
-        }
         tracing::info!(%volume, %pid, attachment = generation + 1, "attached");
         self.inner
             .link
@@ -558,8 +527,7 @@ impl Serving {
         if let Some(stream) = self.accept() {
             tracing::info!(volume = %self.volume, pid = %self.pid, "the vmm connected");
             let id = vhost::id(self.block.as_str());
-            let table = self.inner.engine.kept();
-            match vhost::serve_kept(
+            match vhost::serve(
                 stream,
                 self.disk.clone(),
                 id,
@@ -570,7 +538,6 @@ impl Serving {
                     volume: self.volume.as_str(),
                     mapped: &self.ending.mapped,
                 },
-                table.map(|keep| keep.table(&self.volume, self.pid.0)),
             ) {
                 Ok(()) => tracing::info!(volume = %self.volume, "the vmm disconnected"),
                 Err(error) => {

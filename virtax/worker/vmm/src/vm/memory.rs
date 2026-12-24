@@ -22,16 +22,13 @@ pub enum Backing {
     Plain,
     Module(MemoryName),
     File(Arc<File>),
-    /// A file of memory that outlives this vmm: nothing in it is given back,
-    /// for a hole made in it would be lost with what is around it.
-    Kept(Arc<File>),
 }
 
 impl Backing {
     pub fn keeps_contents(&self) -> bool {
         match self {
             Self::Plain => false,
-            Self::Module(_) | Self::File(_) | Self::Kept(_) => true,
+            Self::Module(_) | Self::File(_) => true,
         }
     }
 }
@@ -54,7 +51,6 @@ const PAGE: u64 = 4096;
 pub enum Giver {
     Punch(Arc<File>),
     Release(Arc<Memory>),
-    Nothing,
 }
 
 impl Giver {
@@ -107,7 +103,6 @@ impl Giver {
                     }
                 }
             }
-            Self::Nothing => 0,
         }
     }
 }
@@ -152,17 +147,13 @@ pub fn make(backing: &Backing, size: u64, more: u64) -> anyhow::Result<Made> {
             more = more.min((held - size) / BLOCK * BLOCK);
             (Arc::new(file), Giver::Release(Arc::new(memory)))
         }
-        Backing::File(file) | Backing::Kept(file) => {
+        Backing::File(file) => {
             let length = file.metadata()?.len();
             anyhow::ensure!(
                 length >= whole,
                 "the memory's file holds {length} bytes, less than the machine's {whole}"
             );
-            let giver = match backing {
-                Backing::Kept(_) => Giver::Nothing,
-                _ => Giver::Punch(file.clone()),
-            };
-            (file.clone(), giver)
+            (file.clone(), Giver::Punch(file.clone()))
         }
     };
     let giver = Arc::new(giver);

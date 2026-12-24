@@ -835,7 +835,6 @@ impl crate::storage_link_server::StorageLink for LinkService {
         let (out, said) = unbounded_channel();
         let id = self.link.open(out);
         tracing::info!("the worker opened the link");
-        self.orders.worker_is_back();
         self.orders.order(wire::Order::Local);
         let link = self.link.clone();
         let orders = self.orders.clone();

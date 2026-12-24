@@ -21,18 +21,6 @@ impl Power {
     pub fn new(endings: UnboundedSender<Ending>) -> Self {
         Self { endings }
     }
-
-    /// The end a write of `data` asks for.
-    pub fn asks(offset: u64, data: &[u8]) -> Option<Ending> {
-        let value = *data.first()?;
-        match offset {
-            0 if value & SLEEP_ENABLE != 0 && (value >> 2) & 0x7 == SLEEP_TYPE_OFF => {
-                Some(Ending::PowerOff)
-            }
-            2 if value == RESET_VALUE => Some(Ending::Reset),
-            _ => None,
-        }
-    }
 }
 
 impl Device for Power {
@@ -41,8 +29,15 @@ impl Device for Power {
     }
 
     fn write(&mut self, offset: u64, data: &[u8]) {
-        let Some(ending) = Self::asks(offset, data) else {
+        let Some(&value) = data.first() else {
             return;
+        };
+        let ending = match offset {
+            0 if value & SLEEP_ENABLE != 0 && (value >> 2) & 0x7 == SLEEP_TYPE_OFF => {
+                Ending::PowerOff
+            }
+            2 if value == RESET_VALUE => Ending::Reset,
+            _ => return,
         };
         tracing::info!(?ending, "the machine asks to end");
         let _ = self.endings.send(ending);
@@ -57,11 +52,6 @@ impl Keyboard {
     pub fn new(endings: UnboundedSender<Ending>) -> Self {
         Self { endings }
     }
-
-    /// The end a write of `data` asks for.
-    pub fn asks(offset: u64, data: &[u8]) -> Option<Ending> {
-        (offset == 4 && data.first() == Some(&KEYBOARD_RESET)).then_some(Ending::Reset)
-    }
 }
 
 impl Device for Keyboard {
@@ -70,7 +60,7 @@ impl Device for Keyboard {
     }
 
     fn write(&mut self, offset: u64, data: &[u8]) {
-        if Self::asks(offset, data).is_some() {
+        if offset == 4 && data.first() == Some(&KEYBOARD_RESET) {
             tracing::debug!("the machine resets itself through the keyboard controller");
             let _ = self.endings.send(Ending::Reset);
         }
@@ -118,7 +108,6 @@ impl Device for AcpiTimer {
 #[derive(Default)]
 pub struct Clock {
     index: u8,
-    kept: Option<crate::keep::KeptWord>,
 }
 
 fn bcd(value: u64) -> u8 {
@@ -150,12 +139,6 @@ impl Clock {
 
     pub fn set_index(&mut self, index: u8) {
         self.index = index;
-    }
-
-    /// Writes the index to `word`, and each change of it from now on.
-    pub fn keep(&mut self, word: crate::keep::KeptWord) {
-        word.set(u32::from(self.index));
-        self.kept = Some(word);
     }
 
     fn register(&self) -> u8 {
@@ -195,9 +178,6 @@ impl Device for Clock {
     fn write(&mut self, offset: u64, data: &[u8]) {
         if let (0, Some(&index)) = (offset, data.first()) {
             self.index = index;
-            if let Some(kept) = &self.kept {
-                kept.set(u32::from(index));
-            }
         }
     }
 }

@@ -1,7 +1,6 @@
 mod acpi;
 mod boot;
 mod cpu;
-mod crashed;
 mod firmware;
 mod layout;
 mod legacy;
@@ -12,15 +11,13 @@ mod state;
 use std::sync::{Arc, Mutex};
 
 use kvm_bindings::{
-    KVM_GUESTDBG_BLOCKIRQ, KVM_GUESTDBG_ENABLE, KVM_GUESTDBG_SINGLESTEP, KVM_IRQ_ROUTING_IRQCHIP,
-    KVM_IRQ_ROUTING_MSI, KVM_IRQCHIP_IOAPIC, kvm_guest_debug, kvm_irq_routing_entry, kvm_msi,
-    kvm_run,
+    KVM_IRQ_ROUTING_IRQCHIP, KVM_IRQ_ROUTING_MSI, KVM_IRQCHIP_IOAPIC, kvm_irq_routing_entry,
+    kvm_msi,
 };
-use kvm_ioctls::{Kvm, SyncReg, VcpuFd, VmFd};
+use kvm_ioctls::{Kvm, VcpuFd, VmFd};
 use tokio::sync::mpsc::UnboundedSender;
 use vm_memory::GuestMemoryMmap;
 
-pub use crashed::Crash;
 pub use layout::{COMEBACK, GENERATION, Stretch, ram};
 pub use legacy::Clock;
 pub use shown::{NotShown, Shown};
@@ -52,40 +49,6 @@ pub fn machine_for_tests() -> VmFd {
     let vm = Kvm::new().expect("KVM").create_vm().expect("a VM");
     vm.create_irq_chip().expect("an interrupt chip");
     vm
-}
-
-/// What keeps a machine of this architecture from being kept while it runs.
-pub const NOT_KEPT: Option<&str> = None;
-
-/// Has KVM say with each exit where the processor stands.
-pub fn watched(vcpu: &mut VcpuFd) {
-    vcpu.set_sync_valid_reg(SyncReg::Register);
-}
-
-/// Where the processor stood at the exit in `run`, once it is [`watched`].
-pub fn instruction(run: &kvm_run) -> u64 {
-    // SAFETY: KVM filled the registers, which were asked for; any bytes are a valid kvm_regs.
-    unsafe { run.s.regs.regs.rip }
-}
-
-/// Has the processor run one instruction at a time, with no interrupt taken,
-/// or run freely again.
-pub fn step(vcpu: &VcpuFd, one: bool) -> Result<(), kvm_ioctls::Error> {
-    vcpu.set_guest_debug(&kvm_guest_debug {
-        control: match one {
-            true => KVM_GUESTDBG_ENABLE | KVM_GUESTDBG_SINGLESTEP | KVM_GUESTDBG_BLOCKIRQ,
-            false => 0,
-        },
-        ..Default::default()
-    })
-}
-
-/// The end of the machine a write of `data` to the port `place` asks for.
-pub fn asks_to_end(place: u64, data: &[u8]) -> Option<Ending> {
-    let at = |base: u16| place.checked_sub(u64::from(base));
-    at(layout::I8042)
-        .and_then(|offset| legacy::Keyboard::asks(offset, data))
-        .or_else(|| at(layout::POWER).and_then(|offset| legacy::Power::asks(offset, data)))
 }
 
 pub struct Psci;

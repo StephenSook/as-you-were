@@ -26,7 +26,7 @@ where
     }
 }
 
-pub fn broke(status: &tonic::Status) -> bool {
+fn broke(status: &tonic::Status) -> bool {
     matches!(
         status.code(),
         tonic::Code::Unavailable | tonic::Code::Cancelled | tonic::Code::Unknown
