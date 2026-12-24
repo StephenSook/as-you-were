@@ -1063,6 +1063,9 @@ struct Shared<C, P> {
     /// the cluster, and what is known of the vmms here: see [`known`].
     follows_since: Mutex<Option<u64>>,
     vmms: Mutex<known::Vmms>,
+    /// The machines whose strict start was refused because what the worker
+    /// after this one has to know of it was not written.
+    start_unwritten: Mutex<BTreeSet<MachineId>>,
     spares: Mutex<Vec<PathBuf>>,
     stocking: AtomicBool,
     saving: Mutex<BTreeSet<MemoryLayerName>>,
@@ -2882,6 +2885,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 held: Mutex::new(held),
                 follows_since: Mutex::default(),
                 vmms: Mutex::default(),
+                start_unwritten: Mutex::default(),
                 spares: Mutex::default(),
                 stocking: AtomicBool::new(false),
                 saving: Mutex::default(),
@@ -9642,7 +9646,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             }),
             Err(error) => {
                 let known = Known::at_its_start(id, socket.vmm());
+                let log = socket.socket().with_extension("log");
                 socket.end().await?;
+                if self.shared.waits_for_its_host(id) {
+                    // Each try has a vmm of its own, for as long as it takes.
+                    let _ = std::fs::remove_file(log);
+                }
                 if self.shared.over_for_good(id).is_none() {
                     // It never ran, and nothing is left that could.
                     self.shared.strict_start_ends(id, &known);
