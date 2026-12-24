@@ -3,8 +3,9 @@
 # each machine. One command from nothing to the verdict, on Linux with KVM, as root:
 #
 #   three.sh plain <new folder> [options]    virtax as its makers publish it. Every machine is lost: the control
+#   three.sh behind <new folder> [options]   one worker crashes again and again: when does it follow the cluster again?
 #
-# The options are those of: cluster.py run. What the files in the folder mean is in README.md.
+# The options are those of: cluster.py run, and behind.py. What the files in the folder mean is in README.md.
 #
 # It takes 14 GiB of memory and 8 processors. The servers and the caller have a network of their own, without a way to
 # this computer's network. Only when they are made, which happens once, they load packages and the machines' image.
@@ -25,13 +26,14 @@ round() { # in a network without anything
   trap '"$cluster" down' EXIT
   "$cluster" up 3
   local said=0
-  python3 -I "$here/cluster.py" run "$@" || said=$?
+  python3 -I "$here/$1" "${@:2}" || said=$?
   if [ -n "${THEN:-}" ]; then "$THEN"; fi
   return "$said"
 }
 
 case ${1:-} in
-  plain)
+  plain | behind)
+    if [ "$1" = plain ]; then program=(cluster.py run); else program=(behind.py); fi
     shift
     [ $# -ge 1 ] && [ ! -e "$1" ] || usage
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
@@ -44,7 +46,7 @@ case ${1:-} in
       )
       touch "$made"
     fi
-    exec unshare --net --mount --propagation private bash "$here/three.sh" round "$@" ;;
+    exec unshare --net --mount --propagation private bash "$here/three.sh" round "${program[@]}" "$@" ;;
   round) shift; round "$@" ;;
   *) usage ;;
 esac
