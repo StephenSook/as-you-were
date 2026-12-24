@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The first start with kept memory is only tried (menu.sh). This says that it came up, or why it is not there.
+# The first start with kept memory is only tried (menu.sh, start.sh). This says that it came up, or why it is not there.
 # Usage: came-up.sh done | check
 #   done    from now on every start is with kept memory
 #   check   says NOT PROTECTED with the reason and ends with 1 when this start is without it
@@ -24,6 +24,7 @@ case ${1:-} in
     ! active || exit 0
     if [ -e "$lib/came-up" ]; then echo 'NOT PROTECTED: this start is without kept memory: restart the server'
     elif [ "$(state)" = try ]; then echo 'NOT PROTECTED: the server was not restarted since the installation'
+    elif [ "$(state)" = start ]; then echo "NOT PROTECTED: the first start with kept memory was not made: $lib/start.sh"
     else echo 'NOT PROTECTED: the start with kept memory did not come up, and this one is without it: install.sh tries once more'; fi
     exit 1
     ;;

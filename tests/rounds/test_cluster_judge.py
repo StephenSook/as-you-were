@@ -77,13 +77,14 @@ def play_all(folder, servers=(1, 2, 3), **kind):
         crash = Together(root, dying, servers, 8 - len(dying))
         live, panics = cluster.plan(rigs, rigs[0].takeover)
         save(root / "cases.json", live + panics, "x")
-        with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(8) as pool:
-            patch.setattr(run, "target", lambda rig: (folder, 1, 1))
+        bound = folder, dict(qemu_pid=1, start_ticks=1)
+        with pytest.MonkeyPatch.context() as patch, rigs[0].keys(folder / "0") as keys, ThreadPoolExecutor(8) as pool:
+            patch.setattr(run, "target", lambda rig: bound)
             patch.setenv("AYW_COMMIT", "0" * 40)
             for half in (live, panics):
                 Member.crash = crash if half is panics else None
                 for row, error in pool.map(lambda rig, trial: run.counted(
-                        rig, (folder, 1, 1), trial, root / f"{trial['round']}-{trial['case']}", nullcontext), rigs, half):
+                        rig, bound, trial, root / f"{trial['round']}-{trial['case']}", keys, nullcontext), rigs, half):
                     assert error is None and row["hits"] == 1
     finally:
         for rig in rigs:

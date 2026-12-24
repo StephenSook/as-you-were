@@ -321,7 +321,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), _, opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), _, opening) = self.volume_then_opening(volume, false)?;
         if record.open.as_ref() == Some(&self.shared.pools.node) {
             return Err(EngineError::Invalid(format!(
                 "volume {volume} is open here already, and is not followed"
@@ -502,7 +502,7 @@ impl Engine {
             return Err(EngineError::Stopped);
         }
         let started = Instant::now();
-        let ((record, segments), by, _opening) = self.volume_then_opening(volume)?;
+        let ((record, segments), by, _opening) = self.volume_then_opening(volume, false)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
         if let Some(disk) = slot.as_ref() {

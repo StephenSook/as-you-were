@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE))
 import cluster_judge
 from faults import boot, catalog, new_seeds, schedule
 from judge import totals
-from run import counted, locked_server
+from run import counted, key_scan, locked_server
 from virtax import Rig, session, startup
 from witness import Missing, clock, inspect, save
 
@@ -122,6 +122,10 @@ class Machine(Rig):
     def desk(self, command, timeout=120):
         self.helper.deadline = self.deadline
         return self.helper.call("ssh", command, timeout=timeout)
+
+    def key_files(self, folder):
+        """All servers of the cluster have one key for the login, and each has one of its own."""
+        return [folder.parent / "key", *sorted(folder.parent.glob("ayw*/ssh_host_ed25519_key"))]
 
     def ear(self):
         self.helper.machine = self.machine
@@ -307,6 +311,7 @@ def crash_all(root, args, stack):
     live, then = plan(rigs, args.takeover)
     save(root / "cases.json", live + then, "x")
     bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in (*SERVERS, DESK)}
+    keys = stack.enter_context(rigs[0].keys(bounds[DESK][0]))
     if args.write_out:
         for n in WORKERS.values():
             Rig(n).call("ssh", "sysctl -qw vm.dirty_expire_centisecs=100 vm.dirty_writeback_centisecs=100")
@@ -333,7 +338,7 @@ def crash_all(root, args, stack):
 
     def one(rig, trial):
         out = root / f"{trial['round']}-{trial['case']}"
-        row, error = counted(rig, bounds[int(rig.number)], trial, out, nullcontext)
+        row, error = counted(rig, bounds[int(rig.number)], trial, out, keys, nullcontext)
         if error:
             crash.all.abort()  # Nobody waits for one that does not come any more.
             crash.beside.abort()
@@ -365,6 +370,8 @@ def crash_all(root, args, stack):
     save(root / "faults.json", {n - 59: subprocess.run(
         [CLUSTER.with_name("server.sh"), "faults", str(n)], stdout=subprocess.DEVNULL).returncode
         for n in (*SERVERS, DESK)}, "x")
+    if (secret := key_scan(keys, root)) != "checked":
+        raise ValueError(f"the search for keys of these servers in the files of this run: {secret}. Keep them private.")
 
 
 def move(root, stack):

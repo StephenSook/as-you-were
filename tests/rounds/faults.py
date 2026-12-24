@@ -6,6 +6,7 @@ from pathlib import Path
 import random
 import re
 import secrets
+import time
 
 if __package__:
     from .witness import BOOT, Missing, clock, unique_fields
@@ -13,6 +14,7 @@ else:
     from witness import BOOT, Missing, clock, unique_fields
 
 HERE = Path(__file__).resolve().parent
+HEARD = 10  # seconds. In that time the server's console shows what is said to it, also over a network.
 
 
 def catalog():
@@ -69,19 +71,24 @@ def schedule(cases, seeds, takeover=False, suite="A", start=1):
                        round=number, delay_ms=rng.randint(10, 100))
 
 
-def boot(rig):
+def started(rig):
+    """The boot ID of the server, and how long its Linux runs already, in ms."""
     lines = rig.call("ssh", "cat /proc/sys/kernel/random/boot_id "
-                     "/sys/module/kernel/parameters/crash_kexec_post_notifiers",
+                     "/sys/module/kernel/parameters/crash_kexec_post_notifiers /proc/uptime",
                      timeout=10).splitlines()
-    if len(lines) != 2 or lines[1] not in ("N", "0"):
+    if len(lines) != 3 or lines[1] not in ("N", "0"):
         raise ValueError("missing or enabled crash post notifiers")
-    value = lines[0]
-    if not BOOT.fullmatch(value):
+    if not BOOT.fullmatch(lines[0]):
         raise ValueError("server boot ID")
-    return value
+    return lines[0], int(float(lines[2].split()[0]) * 1000)
+
+
+def boot(rig):
+    return started(rig)[0]
 
 
 PREFIX = r"^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?"
+MARK = re.compile(PREFIX + r"as-you-were round ([0-9a-f]{32})$")
 PANIC = re.compile(PREFIX + r"Kernel panic - not syncing: sysrq triggered crash$")
 DIRECT = re.compile(PREFIX + r"(?:Oops\b|BUG:)")
 LOCKUP = re.compile(PREFIX + r"(?:NMI )?watchdog: (?:BUG: soft lockup|(?:CPU\d+: )?Watchdog detected hard LOCKUP)")
@@ -99,6 +106,7 @@ class Life:
         self.release = release
         self.lines = [start] if start else []
         self.crashes = []
+        self.marks = {}  # The names of rounds that it said before it crashed, each with its line.
         self.record = False  # Was it started by a crash, with the record of it?
 
 
@@ -114,6 +122,9 @@ def lives(console):
             tokens = CORE.findall(s)
             life.record |= len(tokens) == 1
             life.lines.append(m[0] + " ".join(tokens))
+        elif m := MARK.match(s):
+            if not life.crashes:
+                life.marks[m[1]] = m[0]
         elif m := ANY.match(s) or LOCKUP.match(s) or DIRECT.match(s):
             life.crashes.append(m[0])
             life.lines.append(m[0])
@@ -134,10 +145,11 @@ def planted_line(ran):
 
 
 def crash_lines(console):
-    """The excerpt that goes into the record, the planted crash first."""
+    """The excerpt that goes into the record: the name of the round, the planted crash, and what came
+    after it."""
     ran = lives(console)
     line = planted_line(ran)
-    return [line] + [s for life in ran[1:] for s in life.lines]
+    return [*ran[0].marks.values(), line] + [s for life in ran[1:] for s in life.lines]
 
 
 def second_look(rig, w, talk):
@@ -153,10 +165,22 @@ def second_look(rig, w, talk):
     return None
 
 
+def say(rig, offset, ident):
+    """The server says the random name of this round on its own console. So what is read there comes
+    from this server, and a crash of it would be heard."""
+    rig.call("ssh", f"echo '<1>as-you-were round {ident}' > /dev/kmsg", timeout=10)
+    end = time.monotonic() + HEARD
+    while ident not in lives(rig.call("console", "--from", str(offset), timeout=10))[0].marks:
+        if time.monotonic() > end:
+            raise RuntimeError("the server's console does not show what the server says")
+        time.sleep(0.1)
+
+
 def random_panic(rig, w, prior, ident):
     """Crash the server while numbered requests run. Returns the look that showed a new start."""
-    print("planted crash on the isolated QEMU server", flush=True)
+    print(f"planted crash on server {rig.number}, {rig.kind}", flush=True)
     offset = int(rig.call("console", "--size", timeout=5))
+    say(rig, offset, ident)
     w.mark("dispatch", dict(event_id=ident, offset=offset, server=int(rig.number)))
     at = clock()
     # The control connection is another one. No unanswered message is sent again and no
@@ -165,20 +189,22 @@ def random_panic(rig, w, prior, ident):
         try:
             reply = rig.call("crash", "--restart", "2", timeout=30)
         except RuntimeError:
-            # Older drivers wait for a panic banner even after a direct jump.
+            # A direct jump has no panic for the driver, and of a line that is just being printed it can
+            # have read a part only.
             fresh = rig.call("console", "--from", str(offset), timeout=10)
             if not re.search(PREFIX + r"sysrq: Trigger a crash", fresh, re.M):
                 raise
-            planted_line(lives(fresh))
-            reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\n"
+            line = planted_line(lives(fresh))
+            reply = (f"console_from={offset}\nasked_ns={at}\nboot_before={prior}\npanic={line}\n"
                      "planted=sysrq\nclock_source=dispatch\nseen_by=search\n")
         crashed(rig, w, prior, ident, offset, at, w.elapsed(), reply)
         w.enough.set()
         return second_look(rig, w, talk)
 
 
-def excerpt(rig, w, start):
-    lines = crash_lines(rig.call("console", "--from", str(start), timeout=10))
+def excerpt(rig, w, offset):
+    console = rig.call("console", "--from", str(offset), timeout=10)
+    lines = crash_lines(console)
     log = w.path / f"console-{rig.number}.log"
     fresh = log.with_suffix(".new")
     with fresh.open("w") as f:
@@ -186,7 +212,7 @@ def excerpt(rig, w, start):
         f.flush()
         os.fsync(f.fileno())
     fresh.replace(log)
-    return lines[0]
+    return planted_line(lives(console))
 
 
 def crashed(rig, w, prior, ident, offset, at, seen, reply):
@@ -201,7 +227,7 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
             or not at <= asked <= clock()):
         raise ValueError("unmatched dispatch")
     about = dict(server=int(rig.number), event_id=ident)
-    line = excerpt(rig, w, start)
+    line = excerpt(rig, w, offset)
     if PANIC.fullmatch(line) and fields.get("panic") != line:
         raise ValueError("missing fresh panic")
     # The line was there at seen_ms, the order to crash went out at asked_ms. The line is not the end:
@@ -213,14 +239,14 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
            clock_source=fields.get("clock_source", "server driver"),
            line=line, console=f"console-{rig.number}.log", planted="sysrq"))
     rig.call("wait", timeout=120)
-    excerpt(rig, w, start)
+    excerpt(rig, w, offset)
     second = rig.second()
     if second:
         w.mark("second_linux", dict(**about, **second))
-    after = boot(rig)
+    after, up = started(rig)
     if after == prior:
         raise ValueError("kernel did not change")
-    w.mark("kernel_changed", dict(**about, before=prior, after=after))
+    w.mark("kernel_changed", dict(**about, before=prior, after=after, up_ms=up))
 
 
 BARRIERS = {"random_panic": random_panic}

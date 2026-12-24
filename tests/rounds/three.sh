@@ -10,7 +10,8 @@
 # The options are those of: cluster.py run (--only N: that server alone crashes), ways.py and behind.py. What the files in
 # the folder mean is in README.md.
 #
-# <our release> is the unpacked archive with the programs that tests/qemu/release.sh made.
+# <our release> is the unpacked archive with the programs that tests/qemu/release.sh made. The release.txt that it wrote
+# lies beside this folder, or AYW_BUILD names it: a round counts only with a build of the commit in that list.
 #
 # It takes 14 GiB of memory, 23 with our release, and 8 processors. The servers and the caller have a network of their
 # own, without a way to this computer's network. Only when they are made, which happens once, they load packages and the
@@ -96,6 +97,10 @@ case ${1:-} in
           set -- --takeover "${@:2}"
         fi ;;
     esac
+    if [ -n "$OURS" ]; then
+      export AYW_BUILD=${AYW_BUILD:-${OURS%/*}/release.txt}
+      [ -s "$AYW_BUILD" ] || { echo "no list of this release: $AYW_BUILD" >&2; exit 2; }
+    fi
     [ "$(id -u)" = 0 ] || { echo 'this needs root: it makes a network of its own' >&2; exit 2; }
     export OURS
     made=$AYW_STATE/cluster-$AYW_NET/prepared
