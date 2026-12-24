@@ -200,6 +200,8 @@ impl Keeper {
             }
             files.push(f);
         }
+        // Restarting the keeper needs a new generation, even if the old process died.
+        cfg.save("served", Lane { writer: 0, boot: 0 }, &[])?;
         let mut grants = BTreeMap::new();
         for &lane in &cfg.lanes {
             grants.insert(
@@ -211,8 +213,6 @@ impl Keeper {
                 },
             );
         }
-        // Restarting the keeper needs a new generation, even if the old process died.
-        cfg.save("served", Lane { writer: 0, boot: 0 }, &[])?;
         Ok(Self {
             layout: cfg.layout(),
             cfg: cfg.clone(),

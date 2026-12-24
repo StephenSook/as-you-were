@@ -122,3 +122,25 @@ fn two_readers_cannot_take_the_same_spare() {
     });
     assert!(f.0.consume(LANE).is_err());
 }
+
+#[test]
+fn old_ticket_cannot_reopen_or_cross_a_restart() {
+    let mut f = Fixture::new();
+    let k = Keeper::new(&f.0).unwrap();
+    let old = ask(&k, Action::Prepare, &[], 0).unwrap();
+    ask(&k, Action::Attach, &old.ticket, 1).unwrap();
+    ask(&k, Action::Close, &old.ticket, 0).unwrap();
+    assert!(ask(&k, Action::Attach, &old.ticket, 1).is_err());
+    drop(k);
+    let before = MADE.get();
+    assert!(Keeper::new(&f.0).is_err());
+    let registered = MADE.get() - before;
+    f.0.generation += 1;
+    let k = Keeper::new(&f.0).unwrap();
+    let fresh = ask(&k, Action::Prepare, &[], 0).unwrap();
+    assert!(fresh.endpoint != old.endpoint && fresh.ticket != old.ticket);
+    assert!(ask(&k, Action::Attach, &old.ticket, 1).is_err());
+    assert!(ask(&k, Action::Close, &old.ticket, 0).is_err());
+    ask(&k, Action::Attach, &fresh.ticket, 1).unwrap();
+    assert_eq!(registered, 0, "spent generation touched the card");
+}
