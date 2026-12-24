@@ -4,6 +4,7 @@
 use super::follow::{held_stray, left_at, switched};
 use super::kept::{HERE, SIZE, Server, opened_by};
 use super::*;
+use virtax_storage::engine::{SegmentHeader, SegmentKind};
 
 const THERE: &str = "worker-1";
 const IN_TIME: Duration = Duration::from_secs(30);
@@ -14,7 +15,11 @@ fn v() -> VolumeName {
 
 /// The disk of a server that crashed, open there since, by whose word it is
 /// this server's: with `held` between it and the pool.
-fn back(place: &Place, held: &Arc<WritesHeld>, model: &mut Model) -> (Server, Arc<Disk>) {
+fn back(
+    place: &Place,
+    held: &Arc<impl PoolIo + 'static>,
+    model: &mut Model,
+) -> (Server, Arc<Disk>) {
     opened_by(place, Some(HERE));
     let first = Server::boots(place, "a", None);
     let disk = first.engine.warm(&v()).expect("a volume warms");
@@ -27,6 +32,27 @@ fn back(place: &Place, held: &Arc<WritesHeld>, model: &mut Model) -> (Server, Ar
     second.keep.worker_is_back().expect("the worker is back");
     assert!(second.engine.agree(&v()).expect("a word"));
     (second, disk)
+}
+
+fn until(what: &str, is: impl Fn() -> bool) {
+    let began = Instant::now();
+    while !is() {
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "not seen: {what}"
+        );
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Whether `held` has a batch of layer `layer` for the pool.
+fn on_its_way(place: &Place, held: &WritesHeld, layer: &LayerName) -> bool {
+    let places = place.record.places_of(&AnyLayer::Disk(layer.clone()));
+    let writes = held.held.lock().expect("held");
+    writes.iter().flatten().any(|(at, _, _)| {
+        let first = at / place.segment * place.segment;
+        *at > first && places.iter().any(|(_, from)| *from == first)
+    })
 }
 
 fn dropped(place: &Place) -> bool {
@@ -141,6 +167,31 @@ fn a_disk_of_another_worker_is_let_go_once_its_last_write_to_the_pool_ended() {
     second.ends();
 }
 
+/// The blocks of `disk` that are not as `model` has them: each with what the
+/// disk has there, and what it should have. A write is called by its seed.
+fn differ(model: &Model, disk: &Disk) -> Vec<String> {
+    let mut whole = vec![0; model.bytes.len()];
+    disk.read(0, &mut whole).expect("a read of the whole disk");
+    let what = |block: &[u8]| {
+        // Two seeds that follow each other can mean the same bytes.
+        let seed = (1..100)
+            .step_by(2)
+            .find(|seed| block == pattern(*seed, 4096));
+        match seed {
+            Some(seed) => format!("write {} or {seed}", seed - 1),
+            None if block.iter().all(|byte| *byte == 0) => String::from("nothing"),
+            None => format!("{:?}...", &block[..8]),
+        }
+    };
+    let blocks = whole.chunks(4096).zip(model.bytes.chunks(4096)).enumerate();
+    let not_equal = blocks.filter(|(_, (has, wants))| has != wants);
+    not_equal
+        .map(|(block, (has, wants))| {
+            format!("block {block} has {} and not {}", what(has), what(wants))
+        })
+        .collect()
+}
+
 /// A layer frozen here is this server's to bring to the pool, whoever has the
 /// disk now: the other worker cannot read the disk before.
 #[test]
@@ -154,8 +205,13 @@ fn a_disk_of_another_worker_goes_once_what_was_frozen_here_is_whole() {
     model.write(&disk, 4096, &pattern(2, 4096));
     disk.flush().expect("a flush");
     let next = LayerName::from("v-1");
-    second.engine.freeze(&v(), next).expect("a freeze");
-    disk.write(8192, &pattern(3, 4096)).expect("a write");
+    second.engine.freeze(&v(), next.clone()).expect("a freeze");
+    // This one is in the next layer. It is on its way before the disk is the
+    // other worker's, so that one has it too.
+    model.write(&disk, 8192, &pattern(5, 4096));
+    until("a write of the next layer is on its way", || {
+        on_its_way(&place, &held, &next)
+    });
     drop(disk);
     let on = |node| {
         place
@@ -175,8 +231,128 @@ fn a_disk_of_another_worker_goes_once_what_was_frozen_here_is_whole() {
     });
     second.ends();
     let there = place.worker(THERE);
-    model.check(&there.warm(&v()).expect("open there"));
+    let differ = differ(&model, &there.warm(&v()).expect("open there"));
+    assert!(differ.is_empty(), "{differ:?}");
     assert!(there.stop());
+}
+
+/// This server asks for a place for the layer's log, and is given one only
+/// when the disk is another worker's and that one writes. Nothing is begun in
+/// it: the pool would have two segments with one number.
+#[test]
+fn a_place_asked_for_before_the_disk_went_is_not_begun_after() {
+    let place = Place::small();
+    let mut model = Model::new(SIZE);
+    let held = Arc::new(WritesHeld::new(place.base()));
+    held.let_go();
+    let (second, disk) = back(&place, &held, &mut model);
+    let record = || place.record.state.lock().expect("record");
+    record().grants_held = true;
+    let asks = record().segment_asks;
+    more_than_a_segment(&mut Model::new(SIZE), &disk, 50);
+    drop(disk);
+    until("the push asks for a place", || record().segment_asks > asks);
+
+    opened_by(&place, Some(THERE));
+    second.engine.mark_elsewhere(&v());
+    let there = place.worker(THERE);
+    let theirs = there.warm(&v()).expect("open there");
+    more_than_a_segment(&mut model, &theirs, 90);
+    record().grants_held = false;
+    second
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    settle(&there);
+    drop(theirs);
+    assert!(there.stop());
+    second.ends();
+
+    opened_by(&place, Some("worker-2"));
+    let last = place.worker("worker-2");
+    let differ = differ(&model, &last.warm(&v()).expect("open after both"));
+    assert!(differ.is_empty(), "{differ:?}");
+    assert!(last.stop());
+}
+
+/// A pool that gives the disk to another worker while the next header of a
+/// segment of `kind` is written, and keeps where it is written after that.
+struct GoesAtAHeader {
+    pool: Arc<dyn PoolIo>,
+    kind: SegmentKind,
+    goes: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    after: Mutex<Option<Vec<u64>>>,
+}
+
+impl GoesAtAHeader {
+    fn written(&self, at: u64) {
+        if let Some(after) = self.after.lock().expect("after").as_mut() {
+            after.push(at);
+        }
+    }
+}
+
+impl Through for GoesAtAHeader {
+    fn inner(&self) -> &dyn PoolIo {
+        &*self.pool
+    }
+
+    fn write(&self, at: u64, data: &[u8]) -> Result<(), PoolFailure> {
+        self.written(at);
+        let is_it = SegmentHeader::decode(data).is_ok_and(|header| header.kind == self.kind);
+        let goes = is_it.then(|| self.goes.lock().expect("goes").take());
+        if let Some(goes) = goes.flatten() {
+            goes();
+            *self.after.lock().expect("after") = Some(Vec::new());
+        }
+        self.pool.write(at, data)
+    }
+
+    fn write_zeroes(&self, at: u64, len: u64) -> Result<(), PoolFailure> {
+        self.written(at);
+        self.pool.write_zeroes(at, len)
+    }
+
+    fn write_then(&self, at: u64, data: Arc<[u8]>, done: WriteDone) {
+        self.written(at);
+        self.pool.write_then(at, data, done);
+    }
+}
+
+through!(GoesAtAHeader);
+
+/// The disk goes while the push writes the header of a place, for the log or
+/// for a checkpoint. It writes nothing more to the pool, though it has the
+/// place: the other worker writes the same ones.
+#[test]
+fn a_push_writes_nothing_more_once_the_disk_is_another_workers() {
+    for kind in [SegmentKind::Log, SegmentKind::Checkpoint] {
+        let place = Place::small();
+        let pool = Arc::new(GoesAtAHeader {
+            pool: place.base(),
+            kind,
+            goes: Mutex::new(None),
+            after: Mutex::new(None),
+        });
+        let (second, disk) = back(&place, &pool, &mut Model::new(SIZE));
+        let engine = second.engine.clone();
+        *pool.goes.lock().expect("goes") = Some(Box::new(move || engine.mark_elsewhere(&v())));
+        // More than a segment, till the disk goes.
+        for at in 0..6 {
+            let _ = disk.write((8 + at) * MIB, &pattern(50 + at, MIB as usize));
+        }
+        drop(disk);
+        until("the disk goes", || {
+            pool.after.lock().expect("after").is_some()
+        });
+        second
+            .engine
+            .give_up_elsewhere(&v(), IN_TIME)
+            .expect("given up");
+        second.ends();
+        let after = pool.after.lock().expect("after").take();
+        assert_eq!(after, Some(Vec::new()), "written after a {kind:?} header");
+    }
 }
 
 /// The machine ran at another worker while this server was away, and is here

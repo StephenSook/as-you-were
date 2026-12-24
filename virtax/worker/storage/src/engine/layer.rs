@@ -2219,6 +2219,15 @@ impl Layer {
         self.removed.load(std::sync::atomic::Ordering::Acquire)
     }
 
+    /// Asked again right before each thing the push writes to the pool: since
+    /// it began, it may have waited long for a place or for the pool.
+    fn still_written_here(&self) -> Result<(), EngineError> {
+        match self.is_removed() {
+            true => Err(EngineError::Stopped),
+            false => Ok(()),
+        }
+    }
+
     /// Waits at most `within` for the layer to change.
     pub fn wait_changed(&self, within: Duration) {
         let log = self.log();
@@ -3086,7 +3095,7 @@ fn write_checkpoint(
         let segment = checkpoint_segment(shared, layer, &any)?;
         let place = taken(
             shared,
-            &layer.name,
+            layer,
             segment,
             SegmentKind::Checkpoint,
             index * 2 + u32::from(slot),
@@ -3101,7 +3110,7 @@ fn write_checkpoint(
         && let Ok(segment) = shared.segment(any.clone())
         && let Ok(place) = taken(
             shared,
-            &layer.name,
+            layer,
             segment,
             SegmentKind::Checkpoint,
             u32::from(other),
@@ -3110,6 +3119,8 @@ fn write_checkpoint(
         layer.checkpoints().places[usize::from(other)].insert(0, place);
     }
     let places = layer.checkpoints().places[usize::from(slot)].clone();
+    // Another worker writes this slot by now: it is not written over.
+    layer.still_written_here()?;
     layout.write(&places, 0, &stream, SegmentKind::Checkpoint)?;
     let all: Vec<&PoolPlace> = places.values().collect();
     flush_all(&all, mark)?;
@@ -3416,19 +3427,25 @@ fn segment_for(
 /// A place granted to disk layer `layer` made its `kind` segment `ordinal`:
 /// its header written. A grant whose header is not written is given back at
 /// once, so that it is never sealed for the layer while holding another's.
+/// So is one of a layer that is not written here any more: the worker that has
+/// it now begins a segment of the same number. Not once the header is written:
+/// that worker takes a place that has it.
 fn taken(
     shared: &Shared,
-    layer: &LayerName,
+    layer: &Layer,
     segment: Segment,
     kind: SegmentKind,
     ordinal: u32,
 ) -> Result<PoolPlace, EngineError> {
+    let any = AnyLayer::Disk(layer.name.clone());
     let (on, at) = (segment.on.clone(), segment.at);
-    let made = shared.take(segment, kind, ordinal, &AnyLayer::Disk(layer.clone()));
+    let made = layer
+        .still_written_here()
+        .and_then(|()| shared.take(segment, kind, ordinal, &any));
     if let Err(error) = &made {
-        tracing::warn!(%layer, %on, at, %error, "a place granted to the layer was not made its own; it is given back");
+        tracing::warn!(layer = %layer.name, %on, at, %error, "a place granted to the layer was not made its own; it is given back");
         shared.tell(Told::GivenBack {
-            layer: AnyLayer::Disk(layer.clone()),
+            layer: any,
             segments: vec![(on, at)],
         });
     }
@@ -4041,7 +4058,7 @@ fn log_place(
     layer
         .short
         .store(false, std::sync::atomic::Ordering::Release);
-    let place = taken(shared, &layer.name, segment, SegmentKind::Log, ordinal)?;
+    let place = taken(shared, layer, segment, SegmentKind::Log, ordinal)?;
     layer.store.set_place(ordinal, place.clone());
     layer.changed.notify_all();
     Ok(place)
@@ -4116,7 +4133,7 @@ pub(super) fn checkpoint_slot_twice(
         .map_err(|_| EngineError::Invalid(String::from("no segment for a second place")))?;
     let place = taken(
         shared,
-        &layer.name,
+        layer,
         segment,
         SegmentKind::Checkpoint,
         u32::from(slot),
@@ -4286,7 +4303,7 @@ fn borrow(shared: &Shared, layer: &Layer, ordinal: u32) -> Result<Option<PoolPla
         return Ok(None);
     }
     for (at, segment) in wanted.iter().zip(lent) {
-        let place = taken(shared, &layer.name, segment, SegmentKind::Log, *at)?;
+        let place = taken(shared, layer, segment, SegmentKind::Log, *at)?;
         layer.store.set_place(*at, place);
     }
     layer
@@ -4379,7 +4396,7 @@ fn room_for_waiting(shared: &Shared, layer: &Layer) {
         });
         // Granted: the writes that wait have their room, being taken.
         let taking = Taking::new(layer);
-        let Ok(place) = taken(shared, &layer.name, segment, SegmentKind::Log, ordinal) else {
+        let Ok(place) = taken(shared, layer, segment, SegmentKind::Log, ordinal) else {
             return;
         };
         layer.store.set_place(ordinal, place);
@@ -4437,7 +4454,14 @@ fn push_range(
     let (sender, receiver) = std::sync::mpsc::channel();
     let pieces = data.chunks(super::format::PIECE as usize).count();
     let base = place.at + from % shared.segment;
+    let mut begun = 0;
     for (index, piece) in data.chunks(super::format::PIECE as usize).enumerate() {
+        // Another worker writes the layer by now: no more is begun, and what
+        // is on its way is waited for.
+        if layer.is_removed() {
+            break;
+        }
+        begun += 1;
         let sender = sender.clone();
         place.pool.write_then(
             base + (index as u64) * super::format::PIECE,
@@ -4448,9 +4472,12 @@ fn push_range(
         );
     }
     drop(sender);
-    super::place::every_answer(&receiver, pieces)?;
+    super::place::every_answer(&receiver, begun)?;
     flush_all(&[&place], mark)?;
-    Ok(())
+    match begun == pieces {
+        true => Ok(()),
+        false => Err(EngineError::Stopped),
+    }
 }
 
 /// Every place a frozen layer this storage server wrote from its first is
@@ -4496,13 +4523,7 @@ fn finish(shared: &Arc<Shared>, layer: &Arc<Layer>) -> Result<(), EngineError> {
     for ordinal in 0..layout.segments_for(stream.len() as u64) {
         if let std::collections::btree_map::Entry::Vacant(vacant) = places.entry(ordinal) {
             let segment = segment_for(shared, layer, &any)?;
-            vacant.insert(taken(
-                shared,
-                &layer.name,
-                segment,
-                SegmentKind::Map,
-                ordinal,
-            )?);
+            vacant.insert(taken(shared, layer, segment, SegmentKind::Map, ordinal)?);
             layer.set_map_places(places.clone());
         }
     }
