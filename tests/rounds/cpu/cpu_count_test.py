@@ -420,6 +420,53 @@ def _(this):
     pass
 
 
+AT_WORK = PANIC.replace("sysrq triggered crash", 'planted: processor 1 has a machine\'s at "interrupt", '
+                        "vcpu_enter_guest+0x59d/0x1100 [kvm], for the 7th time")
+
+
+def panicked(this, on=1, registers="saved as it panicked"):
+    """A round in which the server's processor 1 panicked while it was at work on the machine's."""
+    this.about["kind"], this.panic = "1-busy-at-interrupt", AT_WORK
+    said = {"on": on, "processor": 0, "registers": registers}
+    this.second.insert(0, f"round: panicked {json.dumps(said)}")
+
+
+@case("a server's processor that panicked at work on the machine's", 0, '"registers": "saved as it panicked"')
+def _(this):
+    panicked(this)
+
+
+@case("one of which nothing says so", 2, "the record does not say that the processor that panicked was at work on the machine's")
+def _(this):
+    panicked(this)
+    del this.second[0]
+
+
+@case("one whose registers the server's Linux had put away before", 2, "the record does not say that the processor that")
+def _(this):
+    panicked(this, registers="in memory")
+
+
+@case("another processor of the server than the one that was to panic", 2, "the record does not say that the processor that")
+def _(this):
+    panicked(this, on=2)
+
+
+@case("a control without what was saved as the processor panicked", 0, "registers: 4 wrong")
+def _(this):
+    panicked(this)
+    this.about["kind"] = "CONTROL-panicked-at-interrupt"
+    this.second.append("round: planted by this test: Panicked")
+    this.heard = put("bad_registers", 4)
+
+
+@case("such a control that does not show it", 1, "RIGHT")
+def _(this):
+    panicked(this)
+    this.about["kind"] = "CONTROL-panicked-at-interrupt"
+    this.second.append("round: planted by this test: Panicked")
+
+
 PLANTED = "round: planted by this test: Registers"
 
 

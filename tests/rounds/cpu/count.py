@@ -20,6 +20,7 @@ import sys
 CONTROLS = {
     "CONTROL-timer": "the timer of processor 1",
     "CONTROL-registers": "registers: ",
+    "CONTROL-panicked": "registers: ",
     "CONTROL-clock": "the machine's date is -",
     "CONTROL-notes": " stands still",
     "CONTROL-address": "the connection says nothing that was made after the crash",
@@ -28,6 +29,8 @@ TROUBLE = re.compile(r"BUG:|Oops|WARNING:|rcu: INFO|rcu_sched|soft lockup|clocks
                      r"Marking clocksource|hung task|Call Trace|general protection|Kernel panic")
 PLANTED = "Kernel panic - not syncing: "
 LISTS = ("work", "tick", "late", "struck", "ran")
+# The registers of a machine's processor were in the server's processor that panicked, and only its hook has them.
+AS_IT_PANICKED = "saved as it panicked"
 # The machine knows its neighbour by this address (cpu/src/network.rs), and the second Linux has it too.
 NEIGHBOUR = "02:00:00:00:00:91"
 # So long may something of the machine stand still, in ns. On a slow computer a program does so without a crash too.
@@ -138,6 +141,13 @@ class Round:
             self.missing.append("nothing was planted")
         if self.at and not re.search(rf"{PLANTED}planted: .* has a machine's at \"{self.at}\",", console):
             self.missing.append(f"no processor stood at {self.at!r}")
+        # What the server's processor that panicked had to save of a machine, by the second Linux's own reading of it.
+        panicked = re.search(r"^round: panicked (.*)$", console, re.M)
+        panicked = json.loads(panicked[1]) if panicked else {}
+        if panicked:
+            self.facts["panicked"] = panicked
+        if self.at == "interrupt" and (panicked.get("on"), panicked.get("registers")) != (about["crash"], AS_IT_PANICKED):
+            self.missing.append("the record does not say that the processor that panicked was at work on the machine's")
         # For so long nothing of the machine ran, by the time that both Linuxes count.
         stopped = re.findall(r"^raise-first: all \d+ processors of the dead Linux stopped, (\d+) ms ago", console, re.M)
         if went and not stopped:
