@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 import zlib
 
 import pytest
@@ -584,3 +585,63 @@ def test_the_calls_are_dropped_before_the_move_is_asked_for(tmp_path):
 
 def test_calls_that_were_not_dropped_are_said(tmp_path):
     assert mutes(tmp_path, "cat > /dev/null; exit 1")[0] == dict(listens=True, dropped=False)
+
+
+def asked_for(folder, monkeypatch, *words, rig=None):
+    """What `elsewhere.py run` would begin a round with."""
+    begun = []
+    monkeypatch.setattr(elsewhere, "run", lambda folder, args: begun.append(args) or 0)
+    monkeypatch.setattr(sys, "argv", ["elsewhere.py", "run", str(folder), *words])
+    if rig:
+        monkeypatch.setenv("AYW_RIG", rig)
+    else:
+        monkeypatch.delenv("AYW_RIG", raising=False)
+    elsewhere.main()
+    return begun.pop()
+
+
+@pytest.mark.parametrize("rig, words", [
+    (None, ["--from", "one.example", "--to", "62"]),
+    (None, ["--from", "61", "--to", "192.0.2.3"]),
+    (None, ["--from", "61", "--to", "62", "--desk", "192.0.2.4"]),
+    ("metal", ["--from", "61", "--to", "62"]),
+    ("metal", ["--from", "61", "--to", "62", "--caller", "0.0.0.0"]),
+    ("metal", ["--from", "61", "--to", "62", "--caller", "192.0.2.0/24"]),
+    ("metal", ["--from", "61", "--to", "62", "--caller", "all"]),
+])
+def test_no_round_on_a_real_server_without_the_callers_address(rig, words, monkeypatch, tmp_path):
+    with pytest.raises(SystemExit) as refused:
+        asked_for(tmp_path, monkeypatch, *words, rig=rig)
+    assert refused.value.code == 2
+
+
+@pytest.mark.parametrize("rig, words, stands, more", [
+    (None, [], [], []),
+    ("metal", ["--caller", "192.0.2.7"], ["192.0.2.7/32"], ["--from", "192.0.2.7/32"]),
+])
+def test_only_the_caller_reaches_the_port_of_a_real_server(rig, words, stands, more, monkeypatch, tmp_path):
+    one, port = made_with(rig, words, stands, monkeypatch, tmp_path)
+    one.make("worker-2")
+    assert port[port.index("--to") + 2:] == more
+
+
+def test_a_port_that_virtax_opened_to_all_is_not_used(monkeypatch, tmp_path):
+    one, _ = made_with("metal", ["--caller", "192.0.2.7"], [], monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match="open to others"):
+        one.make("worker-2")
+    assert ("port", "release", "port-1") in one.made and one.caller is None
+
+
+def made_with(rig, words, stands, monkeypatch, tmp_path):
+    """A round whose vx answers at once. Its second part is what was said to `vx port`."""
+    one, port = elsewhere.Round(tmp_path, asked_for(tmp_path, monkeypatch, "--from", "61", "--to", "62", *words, rig=rig)), []
+
+    def vx(*said, **_):
+        if said[0] == "port":
+            port.extend(said)
+        return dict(id=f"{said[0]}-1", ready=True, address="192.0.2.1", port=10000, **{"from": stands})
+
+    monkeypatch.setattr(elsewhere, "on", lambda *_: "dsk_1")
+    monkeypatch.setattr(elsewhere, "Caller", lambda *_: SimpleNamespace(start=lambda: None, last=dict(line=10)))
+    one.vx, one.on_worker = vx, lambda _: True
+    return one, port
