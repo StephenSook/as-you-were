@@ -43,7 +43,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cache=${AYW_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/as-you-were}
 umask 022
 
-say() { printf 'image: %s\n' "$*" >&2 || true; }
+say() { printf 'image: %s\n' "$*" >&2 || true; }  # ignored: whoever read the progress may be gone, and the work goes on
 # shellcheck source=/dev/null
 . "$here/common.sh"
 cache=$(whole "$cache")
@@ -51,7 +51,7 @@ virtax=$(of_virtax version)
 virtax_sums_sha=$(of_virtax sums)
 
 web='' making=''
-reap() { [ -z "$web" ] || kill "$web" 2> /dev/null || true; }
+reap() { [ -z "$web" ] || kill "$web" 2> /dev/null || true; }  # ignored: the web server may have ended by itself
 trap reap EXIT
 # What fails is kept to look at. What somebody stopped is not.
 trap 'reap; [ -z "$making" ] || rm -r -- "$making"; exit 130' INT TERM
@@ -258,7 +258,7 @@ base() {
       -drive "file=$work/disk.qcow2,if=virtio,discard=unmap" -nic user,model=virtio-net-pci || code=$?
     kill "$web"
     web=''
-    log=$(tr -d '\r' < "$work/console.txt" | grep -aoE 'AYW-IMAGE-OK [0-9a-f]{64}' || true)
+    log=$(tr -d '\r' < "$work/console.txt" | grep -aoE 'AYW-IMAGE-OK [0-9a-f]{64}' || true)  # ignored: with no such line the next line stops and says why
     [ -n "$log" ] || die "$(unfinished "$work/console.txt" "$code" $((SECONDS - began)))"
     [ "${log#* }" = "$packages_sha" ] || die "the packages on the disk are ${log#* }, this file wants $packages_sha"
     qemu-img convert -O qcow2 "$work/disk.qcow2" "$out.part"
