@@ -58,15 +58,20 @@ impl Keeps {
     }
 }
 
-/// Why a machine kept strictly is not started, or was ended at its start.
+/// Why a machine kept strictly is not let run, or was ended at its start.
 fn not_started(why: &str) -> anyhow::Error {
     anyhow::anyhow!(
-        "it has the label recovery=strict, so it is not started without protection, and it would not be protected: {why}"
+        "it has the label recovery=strict, so it is not let run without protection, and it would not be protected: {why}"
     )
 }
 
+/// What is told of a machine whose vmm ended it for good.
+pub(super) fn ended_it(why: &str) -> String {
+    format!("it came back, and its vmm ended it, since it must not run here: {why}")
+}
+
 /// Asks the vmm at `socket` how it keeps its machine.
-async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Status> {
+pub(super) async fn asked(socket: &Path) -> Result<kept::Protection, tonic::Status> {
     let mut keeping = KeepingClient::new(virtax_program::unix_channel(socket));
     let asked = keeping.protection(kept::ProtectionRequest {});
     match tokio::time::timeout(ASKING, asked).await {
@@ -83,27 +88,35 @@ async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// Waits until the machine at `socket` has lacked nothing for `steady`, or
-/// `until`: then why it is not so.
-async fn protected(socket: &Path, steady: Duration, until: Instant) -> Result<(), String> {
-    let mut since = None;
-    loop {
-        match lacks(socket).await {
-            Ok(lacks) if lacks.is_empty() => {
-                let since: &Instant = since.get_or_insert_with(Instant::now);
-                if since.elapsed() >= steady {
-                    return Ok(());
+/// Waits until the machine at `socket` has lacked nothing for `steady`, and
+/// no longer than `until`: then why it is not so.
+pub(super) async fn protected(
+    socket: &Path,
+    steady: Duration,
+    until: Instant,
+) -> Result<(), String> {
+    let mut last = String::from("its vmm does not say in time");
+    let looks = async {
+        let mut since = None;
+        loop {
+            last = match lacks(socket).await {
+                Ok(lacks) if lacks.is_empty() => {
+                    let since: &Instant = since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= steady {
+                        return;
+                    }
+                    format!("it was not seen protected for {steady:?} in the time its start has")
                 }
-            }
-            lacks => {
-                since = None;
-                if Instant::now() >= until {
-                    return Err(lacks.map_or_else(|why| why, |lacks| lacks.join("; ")));
+                lacks => {
+                    since = None;
+                    lacks.map_or_else(|why| why, |lacks| lacks.join("; "))
                 }
-            }
+            };
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    };
+    let looked = tokio::time::timeout_at(until.into(), looks).await;
+    looked.map_err(|_| last)
 }
 
 impl<C: Cluster, P: Processes> Hand<C, P> {
@@ -157,21 +170,53 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// An error for a machine that is to run here and that its vmm ended for
     /// good: what it had in its memory is lost, so it is not started from its
     /// disks before a person stopped it.
-    pub(super) async fn ended_for_good(&self, wanted: &Machine) -> anyhow::Result<()> {
+    pub(super) async fn ended_for_good(
+        &self,
+        id: &MachineId,
+        wanted: &Machine,
+    ) -> anyhow::Result<()> {
         let ended = |running: &super::Running| running.phase == Phase::Stopped;
         if wanted.wanted == Phase::Stopped || !self.running.as_ref().is_some_and(ended) {
             return Ok(());
         }
         match self.ended().await {
             Ok(None) => Ok(()),
-            Ok(Some(why)) => bail!(
-                "it came back, and its vmm ended it, since it must not run here: {why}. It is not started from its disks by itself; to give up what it had in its memory, stop it: after that it can be started from its disks"
-            ),
+            Ok(Some(why)) => bail!("{}", self.shared.stands_for_good(id, ended_it(&why))),
             Err(status) => bail!(
                 "the machine ended, and its vmm does not say why: it is looked at again later ({})",
                 status.message()
             ),
         }
+    }
+
+    /// How the machine `id` is looked at before it runs here, if it is one
+    /// kept strictly that does not come here with its memory.
+    fn strictly(&self, id: &MachineId, wanted: &Machine) -> anyhow::Result<Option<Keeps>> {
+        let none_here = self.shared.keeps.is_none() && self.shared.raised.is_none();
+        if none_here || wanted.arriving.is_some() || !self.parts.cluster.kept_strictly(id) {
+            return Ok(None);
+        }
+        match &self.shared.keeps {
+            Some(keeps) => Ok(Some(keeps.clone())),
+            None => Err(not_started("this server keeps no machine")),
+        }
+    }
+
+    /// Waits until the machine `id`, which stands still in its vmm, is
+    /// protected, if it is one kept strictly. A worker that ended while it
+    /// looked at a start leaves the machine so, never run. It is not ended: it
+    /// may as well be one that ran, with what it has in its memory.
+    pub(super) async fn protected_before_it_runs(
+        &self,
+        id: &MachineId,
+        wanted: &Machine,
+    ) -> anyhow::Result<()> {
+        let (Some(running), Some(keeps)) = (&self.running, self.strictly(id, wanted)?) else {
+            return Ok(());
+        };
+        let until = Instant::now() + keeps.within;
+        let looked = protected(&running.socket, Duration::ZERO, until).await;
+        looked.map_err(|why| not_started(&why))
     }
 
     /// Has the vmm at `socket` refuse the start of `id` when it cannot keep
@@ -183,13 +228,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         wanted: &Machine,
         socket: &Path,
     ) -> anyhow::Result<Option<Keeps>> {
-        let none_here = self.shared.keeps.is_none() && self.shared.raised.is_none();
-        if none_here || wanted.arriving.is_some() || !self.parts.cluster.kept_strictly(id) {
+        let Some(keeps) = self.strictly(id, wanted)? else {
             return Ok(None);
-        }
-        let Some(keeps) = self.shared.keeps.clone() else {
-            return Err(not_started("this server keeps no machine"));
         };
+        if let Some(why) = self.shared.would_not_be_known(id) {
+            return Err(not_started(&why));
+        }
         let request = kept::KeepRequest {
             directory: keeps.folder.join(&id.0).display().to_string(),
             back: None,
@@ -206,10 +250,12 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// Lets the machine `id`, started held in the vmm at `socket`, run as it
     /// is wanted once it is protected. One that carries on from what it was,
     /// `carried_on`, is not looked at once it runs: ended then, it would lose
-    /// that.
+    /// that. One that is ended after it began to run is not tried again by
+    /// itself.
     pub(super) async fn run_protected(
         &self,
         keeps: &Keeps,
+        id: &MachineId,
         wanted: &Machine,
         carried_on: bool,
         socket: &Path,
@@ -221,27 +267,39 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if wanted.wanted == Phase::Paused {
             return Ok(None);
         }
-        let busy = orders
-            .resume(vmm::ResumeRequest {})
-            .await
-            .map_err(refused("run the machine"))?
-            .into_inner();
-        if phase(busy.phase)? != Phase::Running {
-            bail!("the vmm does not run the machine");
-        }
-        if !carried_on {
-            let looked = protected(socket, keeps.steady, until).await;
-            looked.map_err(|why| not_started(&why))?;
-        }
-        Ok(Some(busy))
+        let resumed = orders.resume(vmm::ResumeRequest {});
+        let ran = match tokio::time::timeout_at(until.into(), resumed).await {
+            Ok(resumed) => {
+                let busy = resumed.map_err(refused("run the machine"))?.into_inner();
+                if phase(busy.phase)? != Phase::Running {
+                    bail!("the vmm does not run the machine");
+                }
+                match carried_on {
+                    true => return Ok(Some(busy)),
+                    false => protected(socket, keeps.steady, until).await.map(|()| busy),
+                }
+            }
+            Err(_) => Err(String::from("its vmm does not say in time that it runs")),
+        };
+        // What it did while it ran is not to be done again by itself.
+        ran.map(Some).map_err(|why| {
+            let why = format!("{}. It had begun to run and was ended", not_started(&why));
+            anyhow::anyhow!("{}", self.shared.stands_for_good(id, why))
+        })
     }
 }
 
 /// The error of a start refused by a vmm that cannot keep the machine; none
-/// when it was refused for anything else.
-pub(super) fn not_kept(status: &tonic::Status) -> Option<anyhow::Error> {
-    virtax_program::failure_detail::<kept::NotKept>(status, NOT_KEPT)
-        .map(|not_kept| not_started(&not_kept.why))
+/// when it was refused for anything else. One that is not kept `strictly` is
+/// refused only when another vmm that lives keeps it: it runs there.
+pub(super) fn not_kept(status: &tonic::Status, strictly: bool) -> Option<anyhow::Error> {
+    let why = virtax_program::failure_detail::<kept::NotKept>(status, NOT_KEPT)?.why;
+    Some(match strictly {
+        true => not_started(&why),
+        false => {
+            anyhow::anyhow!("it is not started a second time, since it may run already: {why}")
+        }
+    })
 }
 
 impl<C: Cluster, P: Processes> Worker<C, P> {
