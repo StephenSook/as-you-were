@@ -40,7 +40,7 @@ state() {
 }
 
 now() {
-  local work said drivers driver words=() end=$((SECONDS + 120)) since
+  local work said live drivers driver words=() end=$((SECONDS + 120)) since
   ! comeback || { echo 'this is a second Linux already, and none waits behind it'; return 0; }
   # Not two at a time: this one waits, and then finds that nothing has changed.
   exec 9> /run/raise/arm.lock
@@ -84,7 +84,17 @@ now() {
     find "$lib" -maxdepth 1 -name 'second-*.img' ! -path "$image" -delete
   fi
   doing 'it is loaded'
-  said=$("$lib/raise" arm) || fail image "$(sed -n 's/^NOT PROTECTED: //p' <<< "$said")"
+  if ! said=$("$lib/raise" arm); then
+    said=$(sed -n '/^NOT PROTECTED: /p' <<< "$said")
+    [ -n "$said" ] || fail image 'raise arm failed and does not say why'
+    # What raise loaded finds by itself is not written down as well: it would go on saying it after a person has put it
+    # right.
+    rm -f "$unready/image"
+    # ignored: it ends with 1 as long as there is a reason.
+    live=$("$lib/raise" loaded) || true
+    said=$(grep -vxF -- "$live" <<< "$said") || { echo "$live"; return 1; }
+    fail image "$said"
+  fi
   rm -f "$unready/image" "$early"
   echo "$said"
 }

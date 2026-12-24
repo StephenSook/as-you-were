@@ -529,8 +529,14 @@ out=$(install "$sizes"); rc=$?
 check 'a further installation says so too' '1 1' "$rc $(grep -c '^NOT PROTECTED: virtax-storage.service' <<< "$out")"
 check 'and puts the file back' "$(sha256sum < virtax/worker/storage/systemd/keep.conf)" \
   "$(on 'sha256sum < /run/systemd/generator/virtax-storage.service.d/keep.conf')"
+# Another image than the one that is loaded, so that arm.sh has to load it, and cannot.
+on 'echo more | tee -a /usr/lib/raise/second-*.img > /dev/null'
+out=$(on 'bash /usr/lib/raise/arm.sh now'); rc=$?
+check 'nothing is loaded while it is so' '1 1' "$rc $(grep -c '^NOT PROTECTED: virtax-storage.service' <<< "$out")"
 on 'systemctl restart virtax-storage'
 check 'after a restart of it all is as it was' '0 yes' "$(on 'bash /usr/lib/raise/kept.sh check' > /dev/null; echo $?) $(alive)"
+check 'and what is loaded is no longer refused because of it' 0 "$(on 'raise loaded' | grep -c virtax-storage)"
+on 'bash /usr/lib/raise/arm.sh now' > /dev/null
 
 on 'chmod 755 /keep'
 out=$(on 'bash /usr/lib/raise/kept.sh check'); rc=$?
