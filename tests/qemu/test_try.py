@@ -3,6 +3,7 @@
 
 Everything that is said to be missing really is missing in them. The whole round is not in here: that is ./try itself.
 """
+import ast
 import contextlib
 import fcntl
 import importlib
@@ -520,6 +521,12 @@ set -- "$AYW_STATE/try-20260102T000000Z" {recorded} "$AYW_STATE/ours-20260102T00
                 self.assertEqual(code, end, said)
                 self.assertIn(word, said)
 
+    def test_every_class_but_the_real_round_runs_for_each_change(self):
+        """A round takes minutes and has a workflow of its own."""
+        line = re.search(r"tests/qemu/test_try\.py ([A-Z][A-Za-z ]+)", (HERE.parent.parent / ".github/workflows/ci.yml").read_text())
+        here = re.findall(r"(?m)^class (\w+)\(unittest", pathlib.Path(__file__).read_text(encoding="utf-8"))
+        self.assertEqual(sorted(line[1].split()), sorted(set(here) - {"Round"}))
+
     def test_no_key_of_a_server_is_given_out(self):
         whole = 'cp -R "$2" "$1"; as_of "$1" "$tree"; ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/key"; mkdir "$AYW_STATE/aywt88-1"; ' \
                 'ssh-keygen -q -t ed25519 -N "" -f "$AYW_STATE/aywt88-1/ssh_host_ed25519_key"; '
@@ -686,6 +693,17 @@ class Follow(unittest.TestCase):
                 screen.begin("a part", "0:01")
                 code, stopped = try_py.follow(command, log, screen, lambda line: None, detail)
             self.assertEqual((code, stopped, log.read_text()), (5, "Ctrl+C", "runs\ncleaned up\n"))
+
+
+    def test_no_name_is_used_twice(self):
+        """What stands below `if __name__` runs only when ./try is called. A name that it sets is gone for the functions, and the
+        tests here, which load the file, would not see that."""
+        parts = ast.parse(pathlib.Path(try_py.__file__).read_text(encoding="utf-8")).body
+        made = {part.name for part in parts if isinstance(part, (ast.FunctionDef, ast.ClassDef))}
+        rest = ast.Module([part for part in parts if not isinstance(part, (ast.FunctionDef, ast.ClassDef))], [])
+        written = {name.id for name in ast.walk(rest) if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)}
+        self.assertGreater(min(len(made), len(written)), 10)
+        self.assertEqual(made & written, set())
 
 
 class Growing(unittest.TestCase):

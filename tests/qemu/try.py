@@ -458,7 +458,7 @@ def running(group):
     return found
 
 
-def end(group):
+def clear(group):
     """Ends what a script has left in the background: it holds the server, too, and the next step would find it in use. The
     server itself is not in the group, it has a session of its own."""
     for what in (signal.SIGTERM, signal.SIGKILL):
@@ -520,7 +520,7 @@ def follow(command, log, screen, react, detail, **more):
                 # It has ended when its process has, and all that it said was read. Something that it left behind may keep the
                 # pipe open for ever, and it may close the pipe and run on: neither is waited for without an end.
                 if run.poll() is not None and silent and time.monotonic() > silent:
-                    end(run.pid)
+                    clear(run.pid)
                     return run.returncode, stopped
                 try:
                     line = said.get(timeout=0.12)
