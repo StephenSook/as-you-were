@@ -87,7 +87,7 @@ impl Keeps {
     /// fault of the machine, and a person has to know what each way costs.
     fn unprotected(&self, lacks: &[String]) -> String {
         let why = lacks.join("; ");
-        let until_restarted = self.after_a_crash
+        let until_restarted = false && self.after_a_crash
             && lacks
                 .iter()
                 .any(|lack| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN));
