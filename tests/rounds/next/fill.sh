@@ -22,15 +22,17 @@ known=$(ended | wc -l)
 for one in $before; do echo "monitor $one: oom_score_adj $(cat "/proc/$one/oom_score_adj")"; done
 place=$(mktemp -d)
 mount -t tmpfs -o size=100% fill "$place"
-trap 'umount "$place"; rmdir "$place"' EXIT
-end=$((SECONDS + 60)) piece=0
-while [ "$(ended | wc -l)" -lt $((known + $1)) ] && [ "$SECONDS" -lt "$end" ]; do
-  piece=$((piece + 1))
-  dd if=/dev/zero of="$place/$piece" bs=1M count=4 status=none || sleep 0.2
-done
+# One program that never lets go: with a new one for each piece the kernel finds pages of old programs again and again.
+dd if=/dev/zero of="$place/all" bs=1M status=none 2> /dev/null &
+filling=$!
+trap 'kill -KILL "$filling" 2> /dev/null || true; wait "$filling" || true; umount "$place"; rmdir "$place"' EXIT
+end=$((SECONDS + 120))
+while [ "$(ended | wc -l)" -lt $((known + $1)) ] && [ "$SECONDS" -lt "$end" ]; do sleep 0.2; done
+# From here on it holds what it has.
+kill -STOP "$filling" 2> /dev/null || true
 sleep "$2"
 after=$(raised)
-echo "taken: $((piece * 4)) MiB, available at the end: $(available) MiB"
+echo "taken: $(($(stat -c %b "$place/all") / 2048)) MiB, available at the end: $(available) MiB"
 echo "ended by the kernel: $(ended | tail -n +$((known + 1)) | sort | uniq -c | sort -rn | awk '{ printf "%s%s x%s", sep, $2, $1; sep = ", " }')"
 echo "monitors before: $before; after: ${after:-none}"
 [ "$before" = "$after" ] || exit 1
