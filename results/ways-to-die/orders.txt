@@ -1,0 +1,72 @@
+How the runs of these two folders were ordered, in which server 3 dies of something else than a panic. 24 December 2026, times
+in UTC, by the clock of the computer that ran them. The folders of the runs and the folder of the release are written without
+the path before them.
+
+The first list, written at 06:43:17.749 with the tests of commit 2234d4158, before its first run began:
+
+  ours-00354-died/reset-1 ways NEW reset release
+  ours-00354-died/hang-1 ways NEW hang release
+
+Four more stood on it, and did not begin, because the one before them was stopped: off with our build, and all three with
+plain virtax. They are in the next list, except for the hang.
+
+  06:43:17 ours-00354-died/reset-1 begins, load 0.38 0.97 0.78
+  06:46:17 ours-00354-died/reset-1 ended with 0
+  06:46:28 ours-00354-died/hang-1 begins, load 0.94 1.06 0.86
+  07:01:53 ours-00354-died/hang-1 ended with 137
+  ours-00354-died/hang-1 is not here: the server did not hang, because Linux leaves its watchdog for that off in a virtual server and the test had not looked; it waited without end and was stopped by hand
+
+The second list, written at 07:03:00.187 with the tests of commit 2234d4158, before its first run began:
+
+  ours-00354-died/off-1 ways NEW off release
+  plain-19-died/reset-1 ways NEW reset
+  plain-19-died/off-1 ways NEW off
+
+  07:03:00 ours-00354-died/off-1 begins, load 0.41 1.21 1.17
+  07:06:28 ours-00354-died/off-1 ended with 0
+  07:06:39 plain-19-died/reset-1 begins, load 0.69 1.00 1.10
+  07:09:38 plain-19-died/reset-1 ended with 0
+  07:09:49 plain-19-died/off-1 begins, load 0.84 1.03 1.10
+  07:13:17 plain-19-died/off-1 ended with 0
+
+The third list, written at 07:12:53.922 with the tests of commit a6310cea5, before its first run began:
+
+  ours-00354-died/hang-2 ways NEW hang release
+  plain-19-died/hang-2 ways NEW hang
+
+  07:13:28 ours-00354-died/hang-2 begins, load 0.84 0.95 1.05
+  07:20:47 ours-00354-died/hang-2 ended with 1
+  07:20:58 plain-19-died/hang-2 begins, load 0.29 0.66 0.92
+  07:30:15 plain-19-died/hang-2 ended with 1
+  plain-19-died/hang-2 broke off: the server hung, and the test gave up on its own order to it after 20 seconds
+
+The fourth list, written at 07:20:44.661 with the tests of commit 5441533a2, before its run began. From here on the servers
+have Ubuntu's own setting for an NMI that Linux does not know (kernel.unknown_nmi_panic=0). Our test servers had 1, and that
+ended hang-2:
+
+  ours-00354-died/hang-3 ways NEW hang release
+
+  07:30:29 ours-00354-died/hang-3 begins, load 1.75 1.81 1.42
+  07:37:10 ours-00354-died/hang-3 ended with 1
+  ours-00354-died/hang-3 broke off: the server hung, and the test gave up on its own order to it after 20 seconds, as in plain hang-2
+
+A fifth list was written at 07:29 with the tests of commit cd41ab433 and withdrawn before its run began, because the cause that
+it named for plain hang-2 was wrong.
+
+The sixth list, written at 07:37:08.222 with the tests of commit d3a97c3d4, before its first run began:
+
+  ours-00354-died/hang-4 ways NEW hang release
+  plain-19-died/hang-3 ways NEW hang
+
+  07:37:23 ours-00354-died/hang-4 begins, load 0.11 0.75 1.09
+  07:40:32 ours-00354-died/hang-4 ended with 0
+  07:40:43 plain-19-died/hang-3 begins, load 1.26 1.10 1.16
+  07:50:04 plain-19-died/hang-3 ended with 1
+
+The seventh list, written at 07:50:00.286 with the tests of commit aa5871d49, before its run began. In plain hang-3 the reset by
+hand came after 180 seconds, and the program in each machine ends a connection by itself after 150 seconds without a question:
+
+  plain-19-died/hang-4 ways NEW hang
+
+  07:50:20 plain-19-died/hang-4 begins, load 0.04 0.80 1.12
+  07:54:34 plain-19-died/hang-4 ended with 0

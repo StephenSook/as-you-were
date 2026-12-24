@@ -38,7 +38,7 @@ def play(folder, create, port=1, up=1, crash=""):
         path.chmod(0o755)
     (folder / "rounds").mkdir()
     shutil.copy(HERE.parent / "qemu/common.sh", folder / "qemu")
-    for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "any-owner.gitconfig", "packed-tree.txt"):
+    for name in ("plain.sh", "plain.py", "plain_guest.py", "which-tree.sh", "packed-tree.txt"):
         shutil.copy(HERE / name, folder / "rounds")
     child = subprocess.Popen(
         ["bash", folder / "rounds/plain.sh", "run", "1", folder / "round"], stdout=subprocess.PIPE,

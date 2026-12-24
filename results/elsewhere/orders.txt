@@ -1,0 +1,66 @@
+A machine is given to another server while its own server is down, and comes back there too. What was ordered, and what was
+expected of it, written down and committed before the first of these runs began.
+
+The build is ours of commit 00354d0e3 with virtax v0.1.19, on three virtual servers on one computer. The test is
+tests/rounds/three.sh elsewhere, with tests/rounds/elsewhere.py in it.
+
+  cut-1 elsewhere NEW release --cut
+  straight-1 elsewhere NEW release
+
+What happens in both: a machine runs on server A and is moved to server B. The control nodes do not hear that it arrived.
+Server B's Linux crashes. An operator takes B for lost and has virtax give the machine back to A, with `vx machine back
+--silent`. By that word the operator says that the machine does not run on B. That is wrong here: B's second Linux brings
+the machine back as well.
+
+cut-1: server B has no network from the crash until the machine has answered on A for 10 seconds.
+Expected: virtax hears nothing of B for 5 seconds and gives the machine to A. A goes on with it as it was when it moved.
+From then on there are two of it, and nothing on B can know of that: B's machine runs, and writes on B's own drive alone.
+Once B has its network again, B's storage server or B's worker hears that the machine is A's. Then B's machine has to end,
+within 30 seconds, for good, with the reason in the worker's log. That is what commits 01bc43fac (the monitor ends a machine
+that came back when its disk is refused for good) and 8bc9adde3 (the worker ends one that is another worker's since) are for.
+Nothing that it wrote may be on the machine's disk, no two may answer callers in turn, and A's machine may lose nothing that
+it confirmed.
+Lost by the operator's word, with virtax alone as well: what the machine did on B after its move.
+
+straight-1: B keeps its network.
+Expected: one of two, and this list does not say which. B's worker ran again 5 to 8 seconds after the order to crash in the runs
+of cluster-ours and one-of-three, and virtax asks it for 5 seconds before it believes the operator. If the worker answers in
+time, virtax refuses to give the machine back, and there is only one, on B. If it does not, all is as in cut-1 without the
+wait.
+
+A later build of ours changes only what becomes of a machine that did not come back. This is about one that did.
+
+The second list. Written after cut-1 and before the first of the runs below began, on 24 December 2026.
+
+cut-1 broke off at its last step and shows a fault of ours that nothing above expected. All went as written until B had its
+network again: B's worker ended its machine, with the reason in its log. Then it told its storage server to drop the disk. That
+one first wrote what it had into the shared storage, as pieces of the very disk that A has. A's machine ran on. When it was
+stopped and started again, A's storage server refused its disk: "two segments are its Log segment 1". straight-1 was held back.
+
+A round with our build says nothing about virtax alone, so there are two others beside it, and the same round once more:
+
+  plain-crash-1 elsewhere NEW --cut
+  plain-alive-1 elsewhere NEW --alive
+  alive-1 elsewhere NEW release --alive
+  cut-2 elsewhere NEW release --cut
+
+And then straight-1, as ordered above. Each runs on a fresh copy of servers that no earlier round was played on, except those
+of virtax alone: other rounds ran on them, and ended as planned. elsewhere.py has a name now for a disk that does not start.
+None of these runs counts. They are there to tell where the fault lies, one of each.
+
+plain-crash-1: virtax v0.1.19 as its makers publish it. B crashes, and comes back without the machine.
+Here the operator's word is true: vx asks with `--silent` that "you have made sure it does not run the machine", and it does not.
+Expected: there is one machine, on A, as it was when it moved. B starts none. A stop and a start from its disk work, and
+each line that it confirmed is there. This is the run to set beside cut-1.
+
+plain-alive-1: virtax v0.1.19 again, and B does not crash. It only has no network, for as long as in cut-1.
+Here the operator's word is wrong from the start. So whatever comes out is no fault of virtax. The run shows what two copies
+of one machine do to its disk.
+Expected, from reading virtax' worker: B's machine is not ended ("it is kept running here"), so there are two until A's is
+stopped. Both write to one disk, and then it does not start any more, as in cut-1.
+
+alive-1: the same with our build. Nothing crashes, so our second Linux has no part in it.
+Expected: the same as plain-alive-1.
+
+cut-2: cut-1 once more, to see whether it comes again.
+Expected: B's machine ends within 30 seconds after its worker runs, and A's disk does not start again, for the same reason.
