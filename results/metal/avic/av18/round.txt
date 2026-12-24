@@ -1,0 +1,161 @@
+ROUND av18 in place, mode=one server=server-a cpus=2 kind=irqpanic 3 control=none watchdog=10 drive=none load=none quiet=0 mark=1 dummy=0 gov=asis omit=none avic=1 avic_small_kernel=1 ipi=2 gx2= rx=--nopvipi post_notifiers=0 stock_switches=0 board_watchdog=300 fed_in_small_kernel=0 old_hook=0 halt_poll=200000 load_after=0 chain=10 kinds=oops,irqpanic_2,sysrq,irqpanic_3,oops,irqpanic_2,sysrq,irqpanic_3,oops utc=2026-12-23T19:42:01Z
+server-a: AVIC wanted=1, parameter now Y, kernel lines since the last load: kvm_amd: Virtual VMLOAD VMSAVE supported;kvm_amd: Virtual GIF supported;kvm_amd: Virtual NMI enabled;kvm_amd: PMU virtualization is disabled;
+server-a: MODULES of mine loaded: khsave=1 kdie=0, kprobes in the kernel: 5
+server-a: PREP kernel=7.0.0-56-generic boot=e48b9360 up=35.98 crash_kernel_loaded=0 post_notifiers=N panic=25 huge=HugePages_Free: 300 fence_ms=0 watchdog=10s hardlockup_panic=1 printk=4 no_auto_verbose=N avic=Y card=rocep1s0f0 dev=enp1s0f0np0 synced=yes
+server-a: OWN memory at physical address 0x400000000, 274 MiB, number of this run 0x6c7483d2871c6637
+server-a: GT line=3 fires=3 late=0.0ms up=3.130 date=1798054931.076 boot=80ccb546 ctr=583899985 fp=0 ram=99/0 disk=53544/0 tcp=0/0/0 conn=0 sleeps=2847 gaps=0 cpu=2790,2855 ping=64398,64397 ask=16968
+server-a: log partition nvme1n1p1 marked: MINLOG-FREE-SPACE!
+server-a: sizes: kernel 17095048 bytes, file system 8581506 bytes | speed control amd-pstate-epp  12 powersave, now MHz: 5401 5401 5406 5407 5407 5407 5405 5406 5405 5399 5360 5404 
+server-a: kernel and file system for the chain are in the kept memory
+server-a: XH=0x7fd000000 XL=0x5c000000 YH=0x480000000 YL=0x4c000000
+server-a: second kernel loaded: 1, reserved 1342177280 bytes, number of this run known: yes, post_notifiers N, saving module 1
+server-a: board watchdog 300 s
+server-a: e48b9360
+server-a: GT line=6 fires=6 late=0.0ms up=6.130 date=1798054934.076 boot=80ccb546 ctr=1194906716 fp=0 ram=201/0 disk=107741/0 tcp=0/0/0 conn=0 sleeps=5703 gaps=0 cpu=5562,5714 ping=118004,118004 ask=33005
+server-a: dying: irqpanic 3 at 19:42:15
+server-a: waits 2985 ms
+[19:42:12] death at 19:42:18 by each server's own clock
+[19:42:24] server-a: its ordinary system does not answer
+[19:44:23] server-a is back in its ordinary system to give the log: boot e48b9360 -> acf7014f
+--- server-a
+STEPS seconds after the last tick of the dying kernel | clock of the second kernel | what
+-- gen1
+0.660 0.37 small kernel 1: its first program runs, memory 1146272 KiB
+0.784 0.49 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.798 0.51 RESULT last count before the crash 143898, first count after it 143899, the next one | OWN pause by the processor's coun
+0.799 0.51 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+0.930 0.64 network device eth0 is on
+0.933 0.64 the guest is on the network again
+1.209 0.92 small kernel 2 is loaded: 1, reserved 1073741824
+4.567 4.28 small kernel 1 dies now: oops
+RESULT last count before the crash 143898, first count after it 143899, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 791.667 ms, to the first count 796.507 ms
+SOFAR last 194880, values 194880, again 0, wrong 0
+[   47.432382] Kernel panic - not syncing: khsave: panic from an interrupt on the vCPU's own CPU
+post_notifiers=N
+-- gen2
+0.678 0.38 small kernel 2: its first program runs, memory 1160592 KiB
+0.802 0.50 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.814 0.51 RESULT last count before the crash 198590, first count after it 198591, the next one | OWN pause by the processor's coun
+0.815 0.51 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.944 0.64 network device eth0 is on
+0.947 0.65 the guest is on the network again
+1.228 0.93 small kernel 3 is loaded: 1, reserved 1073741824
+4.585 4.28 small kernel 2 dies now: irqpanic 2
+RESULT last count before the crash 198590, first count after it 198591, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 811.410 ms, to the first count 812.519 ms
+SOFAR last 249973, values 249973, again 0, wrong 0
+post_notifiers=N
+-- gen3
+0.684 0.37 small kernel 3: its first program runs, memory 1146272 KiB
+0.809 0.50 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.823 0.51 RESULT last count before the crash 253710, first count after it 253711, the next one | OWN pause by the processor's coun
+0.824 0.51 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.954 0.64 network device eth0 is on
+0.956 0.65 the guest is on the network again
+1.235 0.93 small kernel 4 is loaded: 1, reserved 1073741824
+4.592 4.28 small kernel 3 dies now: sysrq
+RESULT last count before the crash 253710, first count after it 253711, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 817.800 ms, to the first count 821.194 ms
+SOFAR last 304789, values 304789, again 0, wrong 0
+[    4.292511] Kernel panic - not syncing: khsave: panic from an interrupt on the vCPU's own CPU
+post_notifiers=N
+-- gen4
+0.698 0.39 small kernel 4: its first program runs, memory 1160592 KiB
+0.825 0.52 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.840 0.53 RESULT last count before the crash 308543, first count after it 308544, the next one | OWN pause by the processor's coun
+0.840 0.53 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.950 0.64 network device eth0 is on
+0.957 0.65 the guest is on the network again
+1.252 0.94 small kernel 5 is loaded: 1, reserved 1073741824
+4.609 4.30 small kernel 4 dies now: irqpanic 3
+RESULT last count before the crash 308543, first count after it 308544, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 836.189 ms, to the first count 839.054 ms
+SOFAR last 359597, values 359597, again 0, wrong 0
+[    4.291921] Kernel panic - not syncing: sysrq triggered crash
+post_notifiers=N
+-- gen5
+0.676 0.38 small kernel 5: its first program runs, memory 1146272 KiB
+0.805 0.51 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.819 0.52 RESULT last count before the crash 363281, first count after it 363282, the next one | OWN pause by the processor's coun
+0.820 0.52 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.932 0.64 network device eth0 is on
+0.934 0.64 the guest is on the network again
+1.232 0.94 small kernel 6 is loaded: 1, reserved 1073741824
+4.589 4.29 small kernel 5 dies now: oops
+RESULT last count before the crash 363281, first count after it 363282, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 813.114 ms, to the first count 815.919 ms
+SOFAR last 414390, values 414390, again 0, wrong 0
+[    4.309052] Kernel panic - not syncing: khsave: panic from an interrupt on the vCPU's own CPU
+post_notifiers=N
+-- gen6
+0.673 0.38 small kernel 6: its first program runs, memory 1160592 KiB
+0.801 0.50 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.813 0.52 RESULT last count before the crash 418142, first count after it 418143, the next one | OWN pause by the processor's coun
+0.813 0.52 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.932 0.63 network device eth0 is on
+0.934 0.64 the guest is on the network again
+1.225 0.93 small kernel 7 is loaded: 1, reserved 1073741824
+4.582 4.28 small kernel 6 dies now: irqpanic 2
+RESULT last count before the crash 418142, first count after it 418143, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 810.285 ms, to the first count 811.545 ms
+SOFAR last 469286, values 469286, again 0, wrong 0
+post_notifiers=N
+-- gen7
+0.670 0.36 small kernel 7: its first program runs, memory 1146272 KiB
+0.796 0.49 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.808 0.50 RESULT last count before the crash 473020, first count after it 473021, the next one | OWN pause by the processor's coun
+0.808 0.50 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.932 0.62 network device eth0 is on
+0.935 0.63 the guest is on the network again
+1.221 0.91 small kernel 8 is loaded: 1, reserved 1073741824
+4.578 4.27 small kernel 7 dies now: sysrq
+RESULT last count before the crash 473020, first count after it 473021, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 803.138 ms, to the first count 805.436 ms
+SOFAR last 524245, values 524245, again 0, wrong 0
+[    4.293896] Kernel panic - not syncing: khsave: panic from an interrupt on the vCPU's own CPU
+post_notifiers=N
+-- gen8
+0.711 0.38 small kernel 8: its first program runs, memory 1160592 KiB
+0.838 0.51 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.850 0.52 RESULT last count before the crash 527957, first count after it 527958, the next one | OWN pause by the processor's coun
+0.851 0.52 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.978 0.65 network device eth0 is on
+0.981 0.65 the guest is on the network again
+1.263 0.93 small kernel 9 is loaded: 1, reserved 1073741824
+4.620 4.29 small kernel 8 dies now: irqpanic 3
+RESULT last count before the crash 527957, first count after it 527958, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 847.780 ms, to the first count 848.799 ms
+SOFAR last 579224, values 579224, again 0, wrong 0
+[    4.279585] Kernel panic - not syncing: sysrq triggered crash
+post_notifiers=N
+-- gen9
+0.730 0.40 small kernel 9: its first program runs, memory 1146272 KiB
+0.859 0.53 KVM is loaded: /dev/kvm avic=Y /dev/khsave
+0.871 0.55 RESULT last count before the crash 582965, first count after it 582966, the next one | OWN pause by the processor's coun
+0.871 0.55 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.997 0.67 network device eth0 is on
+0.999 0.67 the guest is on the network again
+1.283 0.96 small kernel 10 is loaded: 1, reserved 1073741824
+4.640 4.31 small kernel 9 dies now: oops
+RESULT last count before the crash 582965, first count after it 582966, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 867.001 ms, to the first count 869.195 ms
+SOFAR last 634070, values 634070, again 0, wrong 0
+[    4.299265] Kernel panic - not syncing: khsave: panic from an interrupt on the vCPU's own CPU
+post_notifiers=N
+-- last small kernel
+0.653 0.36 small kernel 10: its first program runs, memory 1160592 KiB
+0.689 0.39 KVM is loaded: /dev/kvm avic=Y 
+0.704 0.41 RESULT last count before the crash 637745, first count after it 637746, the next one | OWN pause by the processor's coun
+0.704 0.41 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+0.923 0.63 network device eth0 is on
+0.925 0.63 the guest is on the network again
+14.333 14.04 end of the round
+      1 PROCESSORS of the dead kernel that stopped and left their registers: 12 of 12, all
+      9 PROCESSORS of the dead kernel that stopped and left their registers: 6 of 6, all
+SEAL from the crash path: "closed in the crash path, no panic notifier has run" | cpu 5 nmi=0 | saved 2 of 2 vCPUs, missing mask 0
+SEAL time of the panic by this server's clock 1798054980.486373
+SAVE of guest processor 0: 1.006 ms before the seal was closed
+SAVE of guest processor 1: 1.006 ms before the seal was closed
+SAVE panic path entered 0.009 ms before the seal was closed, this program runs 688.862 ms after it
+CHECK number of this run right, seal checksum right, state checksum right, vCPU tables right, all vCPUs yes
+OWN guest of 256 MiB, 2 vCPUs, memory disk 16 MiB, still at its old place, nothing is copied
+SETTLE clock: from the guest's kvmclock page: 52.011448 s (version 36, flags 0x1, page is 3.775 s old)
+SETTLE clock: flags 0xe, guest clock moved forward 0.698 s for the time that was lost
+OWN number of the next run 0xe3ae79109bf4e657
+RESULT last count before the crash 637745, first count after it 637746, the next one | OWN pause by the processor's counter, which ran on: from the save of the processors to the first run 698.550 ms, to the first count 701.027 ms
+DUMP 4096 bytes of the guest's own disk
+COUNT last 836124, values 836124, again 0, wrong 0 (first wrong: got 0, want 0)
+[    4.323212] BUG: kernel NULL pointer dereference, address: 0000000000000000
+GT line=64 fires=65 late=0.0ms up=65.130 date=1798054993.076 boot=80ccb546 ctr=13594638792 fp=0 ram=1827/0 disk=1068958/0 tcp=0/0/0 conn=0 sleeps=53633 gaps=10 cpu=51390,53854 ping=1109663,1109662 ask=308780

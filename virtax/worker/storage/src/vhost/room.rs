@@ -1,9 +1,12 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
+
+use vmm_sys_util::eventfd::EventFd;
 
 /// How much of a live layer's log may wait to be pushed to the pool before its
 /// disk's writes wait.
@@ -91,9 +94,20 @@ impl std::fmt::Display for Short {
     }
 }
 
-/// A request of a disk that changes it: it may wait for room.
+/// A request of a disk, of any of its queues: it may wait for room, or for a
+/// request before it.
 pub trait Waiting: Send {
     fn flush(&self) -> bool;
+    /// The bytes of the disk it touches.
+    fn span(&self) -> std::ops::Range<u64> {
+        0..u64::MAX
+    }
+    /// Whether it changes the disk: one that does may wait for room.
+    fn changes(&self) -> bool {
+        true
+    }
+    /// It is the `turn`th request the disk takes, where the order is kept.
+    fn taken(&self, _turn: u64) {}
     /// Carries the request out and answers it, then calls `done`.
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>);
     /// Lets the request go without answering it or touching the machine's memory.
@@ -126,15 +140,80 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// What a request does, and its turn among the disk's requests.
+struct Work {
+    turn: u64,
+    /// The turn it was first taken in, which is one of a former session if
+    /// that left it open.
+    first: u64,
+    span: std::ops::Range<u64>,
+    changes: bool,
+    flush: bool,
+}
+
+impl Work {
+    /// Whether `later`, still held, waits until the answer of this one, held
+    /// before it or on its way, is in the used ring. A crash leaves this one
+    /// open and it is done again: a later change of the same place that was
+    /// answered by then would be undone. A flush waits for every change
+    /// before it, and doing it again harms nothing.
+    fn holds(&self, later: &Work) -> bool {
+        if self.flush {
+            return false;
+        }
+        if later.flush {
+            return self.changes && (self.first, self.turn) < (later.first, later.turn);
+        }
+        (self.changes || later.changes)
+            && self.span.start < later.span.end
+            && later.span.start < self.span.end
+    }
+}
+
 #[derive(Default)]
 struct Holding {
     short: Option<Short>,
-    held: VecDeque<Box<dyn Waiting>>,
-    going: usize,
+    held: VecDeque<(Work, Box<dyn Waiting>)>,
+    going: Vec<Work>,
+    turns: u64,
     forced: bool,
+    /// Whether it was said that the disk's writes wait for room.
+    said: bool,
     /// The session ended: the machine's memory is no longer mapped, so
     /// nothing held or held from now on is carried out.
     abandoned: bool,
+    /// The rings with requests of a former session that are not all taken
+    /// again yet, and what wakes the rings that wait for them.
+    behind: BTreeSet<usize>,
+    wakes: BTreeMap<usize, EventFd>,
+}
+
+impl Holding {
+    fn waits_for_room(&self, work: &Work) -> bool {
+        work.changes && self.short.is_some() && !self.forced
+    }
+
+    /// The next held request where only room is waited for: a flush goes once
+    /// all that was sent before it is done.
+    fn next(&self) -> Option<usize> {
+        let (work, _) = self.held.front()?;
+        (!self.waits_for_room(work) && (!work.flush || self.going.is_empty())).then_some(0)
+    }
+
+    /// The first held request that need not wait any more. What a former
+    /// session left open goes once each ring's is here, unless a ring is
+    /// stopped before that.
+    fn ready(&self) -> Option<usize> {
+        if !self.behind.is_empty() && !self.forced {
+            return None;
+        }
+        (0..self.held.len()).find(|at| {
+            let (work, _) = &self.held[*at];
+            !self.waits_for_room(work)
+                && !self.going.iter().any(|before| before.holds(work))
+                && !self.held.range(..at).any(|(before, _)| before.holds(work))
+        })
+    }
 }
 
 /// One disk's writes: they go on while there is room, and wait in order, one
@@ -143,62 +222,174 @@ pub struct Gate {
     name: String,
     unpushed: Box<dyn Fn() -> u64 + Send + Sync>,
     holding: Mutex<Holding>,
+    /// A ring has taken again what was left open in it.
+    again: Condvar,
+    /// Whether a request waits for the answers of those before it, as one of
+    /// a disk that goes on after a crash of the server's Linux has to.
+    ordered: AtomicBool,
 }
 
 impl Gate {
-    /// Takes a request that changes the disk: gives it back to be carried out
-    /// at once, or keeps it while the disk's writes wait.
-    pub fn admit(&self, request: Box<dyn Waiting>) -> Option<Box<dyn Waiting>> {
+    /// The disk's open requests are done again after a crash: from here on
+    /// one waits for those it must not overtake.
+    pub fn keep_order(&self) {
+        self.ordered.store(true, Ordering::Relaxed);
+    }
+
+    pub fn keeps_order(&self) -> bool {
+        self.ordered.load(Ordering::Relaxed)
+    }
+
+    /// Rings `rings` have requests a former session left open, the last of
+    /// them taken in turn `last`.
+    pub fn left_open(&self, rings: impl Iterator<Item = usize>, last: u64) {
         let mut holding = locked(&self.holding);
-        if holding.abandoned {
-            drop(holding);
-            request.drop_unanswered();
-            return None;
+        holding.behind = rings.collect();
+        holding.wakes.clear();
+        holding.turns = holding.turns.max(last);
+    }
+
+    /// Ring `ring` has taken again all that was left open in it.
+    pub fn taken_again(self: &Arc<Self>, ring: usize) {
+        let wakes = {
+            let mut holding = locked(&self.holding);
+            holding.behind.remove(&ring);
+            self.again.notify_all();
+            match holding.behind.is_empty() {
+                true => std::mem::take(&mut holding.wakes),
+                false => return,
+            }
+        };
+        self.release();
+        for wake in wakes.into_values() {
+            if let Err(error) = wake.write(1) {
+                tracing::error!(volume = %self.name, %error, "a ring that waited for another cannot be woken");
+            }
         }
-        if holding.short.is_none() && holding.held.is_empty() {
-            return Some(request);
+    }
+
+    /// Waits until each ring that `runs` has taken again what was left open in
+    /// it, which it does before anything else: what a stop sends on would
+    /// overtake it. One that does not run is not waited for, as the caller is
+    /// who starts it.
+    pub fn wait_taken_again(&self, runs: impl Fn(usize) -> bool) {
+        let holding = locked(&self.holding);
+        let (holding, _) = self
+            .again
+            .wait_timeout_while(holding, crate::blocks::SERVED, |holding| {
+                holding.behind.iter().any(|ring| runs(*ring))
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if !holding.behind.is_empty() {
+            tracing::warn!(volume = %self.name, behind = ?holding.behind, "a queue is stopped before those behind are there again: what they left open is done after what this one has");
         }
-        if holding.held.is_empty() {
-            tracing::info!(volume = %self.name, why = %holding.short.map(|short| short.to_string()).unwrap_or_default(), "the disk's writes wait for room");
+    }
+
+    /// Whether ring `ring` may take new requests: once every ring has taken again
+    /// what was left open. One of those can have reached the disk before, so
+    /// a new request may see it, and a change after that would be undone.
+    /// If not, `wake` is written to once it may.
+    pub fn takes_new(&self, ring: usize, wake: &EventFd) -> std::io::Result<bool> {
+        let mut holding = locked(&self.holding);
+        if holding.behind.is_empty() {
+            return Ok(true);
         }
-        holding.held.push_back(request);
+        // Each time: a ring that was stopped since can have another one now.
+        if holding.wakes.insert(ring, wake.try_clone()?).is_none() {
+            tracing::info!(volume = %self.name, ring, behind = ?holding.behind, "the ring's new requests wait until those behind have taken again what a former session left open");
+        }
+        Ok(false)
+    }
+
+    /// Takes a request, and carries it out once no request before it holds it
+    /// back and, if it changes the disk, there is room. Where the order is
+    /// kept it is never given back, as the gate has to know when its answer is
+    /// in the used ring; else it is, to be carried out at once, unless it waits
+    /// for room.
+    pub fn admit(self: &Arc<Self>, request: Box<dyn Waiting>) -> Option<Box<dyn Waiting>> {
+        self.admit_as(request, None)
+    }
+
+    /// Takes a request again that a former session took in turn `first` and
+    /// left open: all of those go in the order they had, whichever ring is
+    /// there again before the others. For a disk whose order is kept.
+    pub fn admit_again(self: &Arc<Self>, request: Box<dyn Waiting>, first: u64) {
+        self.admit_as(request, Some(first));
+    }
+
+    fn admit_as(
+        self: &Arc<Self>,
+        request: Box<dyn Waiting>,
+        first: Option<u64>,
+    ) -> Option<Box<dyn Waiting>> {
+        {
+            let mut holding = locked(&self.holding);
+            if holding.abandoned {
+                drop(holding);
+                request.drop_unanswered();
+                return None;
+            }
+            if !self.keeps_order() && holding.short.is_none() && holding.held.is_empty() {
+                return Some(request);
+            }
+            holding.turns += 1;
+            let turn = holding.turns;
+            if first.is_none() && self.keeps_order() {
+                request.taken(turn);
+            }
+            let work = Work {
+                turn,
+                first: first.unwrap_or(turn),
+                span: request.span(),
+                changes: request.changes(),
+                flush: request.flush(),
+            };
+            if holding.waits_for_room(&work) && !holding.said {
+                holding.said = true;
+                tracing::info!(volume = %self.name, why = %holding.short.map(|short| short.to_string()).unwrap_or_default(), "the disk's writes wait for room");
+            }
+            let at = match first {
+                Some(first) => holding
+                    .held
+                    .partition_point(|(held, _)| held.first <= first),
+                None => holding.held.len(),
+            };
+            holding.held.insert(at, (work, request));
+        }
+        self.release();
         None
     }
 
-    /// Sends what waits on as room allows; a flush goes only once everything
-    /// sent before it is done.
+    /// Sends what need not wait any more.
     fn release(self: &Arc<Self>) {
         loop {
-            let next = {
+            let (turn, request) = {
                 let mut holding = locked(&self.holding);
-                if holding.short.is_some() && !holding.forced {
-                    return;
-                }
-                let Some(front) = holding.held.front() else {
-                    if holding.forced && holding.going == 0 {
+                let ready = match self.keeps_order() {
+                    true => holding.ready(),
+                    false => holding.next(),
+                };
+                let Some((work, request)) = ready.and_then(|at| holding.held.remove(at)) else {
+                    if holding.forced && holding.held.is_empty() && holding.going.is_empty() {
                         holding.forced = false;
                     }
                     return;
                 };
-                if front.flush() && holding.going > 0 {
-                    return;
-                }
-                holding.going += 1;
-                let next = holding.held.pop_front();
-                if holding.held.is_empty() {
+                let turn = work.turn;
+                holding.going.push(work);
+                if holding.said && !holding.held.iter().any(|(work, _)| work.changes) {
+                    holding.said = false;
                     tracing::info!(volume = %self.name, "the disk's writes go on");
                 }
-                next
+                (turn, request)
             };
-            if let Some(request) = next {
-                let gate = Arc::downgrade(self);
-                request.go(Box::new(move || {
-                    if let Some(gate) = gate.upgrade() {
-                        locked(&gate.holding).going -= 1;
-                        gate.release();
-                    }
-                }));
-            }
+            let gate = Arc::downgrade(self);
+            request.go(Box::new(move || {
+                if let Some(gate) = gate.upgrade() {
+                    locked(&gate.holding).going.retain(|work| work.turn != turn);
+                    gate.release();
+                }
+            }));
         }
     }
 
@@ -229,7 +420,7 @@ impl Gate {
         let held: Vec<Box<dyn Waiting>> = {
             let mut holding = locked(&self.holding);
             holding.abandoned = true;
-            holding.held.drain(..).collect()
+            holding.held.drain(..).map(|(_, request)| request).collect()
         };
         if !held.is_empty() {
             tracing::info!(volume = %self.name, dropped = held.len(), "the vmm is gone; what waited is dropped unanswered");
@@ -303,10 +494,20 @@ impl Watcher {
             name,
             unpushed: Box::new(unpushed),
             holding: Mutex::new(Holding::default()),
+            again: Condvar::new(),
+            ordered: AtomicBool::new(false),
         });
         locked(&self.gates).push(Arc::downgrade(&gate));
         self.signal.notify();
         gate
+    }
+
+    /// Has each disk served now keep the order of its requests.
+    #[cfg(test)]
+    pub fn keep_order(&self) {
+        for gate in locked(&self.gates).iter().filter_map(Weak::upgrade) {
+            gate.keep_order();
+        }
     }
 
     /// Has `seen` told what the disk has free and the reserve, every time the
@@ -325,7 +526,8 @@ impl Watcher {
         let mut volumes_waiting = 0u64;
         for gate in gates {
             let holding = locked(&gate.holding);
-            let held = holding.held.len() as u64;
+            let waits = |(work, _): &&(Work, _)| holding.waits_for_room(work);
+            let held = holding.held.iter().filter(waits).count() as u64;
             writes_waiting = writes_waiting.saturating_add(held);
             if holding.short.is_some() || held > 0 {
                 volumes_waiting += 1;

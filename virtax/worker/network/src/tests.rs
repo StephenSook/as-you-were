@@ -2,6 +2,7 @@ mod boundary;
 mod edge;
 mod flows_cost;
 mod geneve;
+mod haste;
 mod naming;
 
 use std::collections::BTreeSet;
@@ -1412,6 +1413,39 @@ fn a_reopened_network_puts_its_own_program_on_a_running_machines_tap_dropping_no
         assert_eq!(
             across.answered, across.sent,
             "every question across the change is answered: {}",
+            across.unanswered
+        );
+    });
+}
+
+/// Without the pins nothing holds the program any more, as when the host's
+/// Linux ended.
+#[test]
+#[ignore = "needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo"]
+fn a_running_machines_tap_that_was_never_set_up_is_set_up_and_answers() {
+    isolated("retake-bare", |settings| {
+        let across = across_the_restart(
+            &settings,
+            "vx-bare",
+            |settings| std::fs::remove_dir_all(&settings.pins).expect("the pins removed"),
+            |network| {
+                assert!(!network.is_tapped(&tap("vx-bare")), "nobody set it up yet");
+                network.take_the_taps(&[]);
+                let index = system::index("vx-bare").expect("the tap");
+                let none: [String; 0] = [];
+                assert_eq!(attached(index, TcAttachType::Ingress), none);
+                network.take_the_taps(&[crate::FoundTap {
+                    tap: tap("vx-gone"),
+                    scope: crate::Scope::Cluster,
+                    address: Ipv4Addr::new(10, 1, 2, 4),
+                }]);
+                assert_eq!(system::index("vx-gone"), None, "no device is made");
+            },
+        );
+        assert!(settings.pins.join(TAPS).join("vx-bare").exists());
+        assert!(
+            across.sent - across.answered <= across.during,
+            "what is asked once the tap is set up is answered: {}",
             across.unanswered
         );
     });

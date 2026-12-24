@@ -1,0 +1,11 @@
+still: 5.0 s, longest silence 95 ms, nothing lost
+plain-62: 13.8 s, longest silence 98 ms, nothing lost
+plain-60: 20.9 s, longest silence 118 ms, nothing lost
+put-62: 7.6 s, longest silence 1710 ms, tcp_opened_by_the_caller: lost: 3; tcp_opened_by_the_caller: sent again: 4; tcp_opened_by_the_caller: ended: let go; tcp_opened_by_the_machine: sent again: 6; tcp_opened_by_the_machine: ended: let go; udp_begun_by_the_caller: lost: 85; udp_begun_by_the_caller: ended: let go; udp_begun_by_the_machine: lost: 469; udp_begun_by_the_machine: ended: let go; new_ones_by_the_caller: late: 21; new_ones_by_the_caller: sent again: 25; new_ones_by_the_machine: late: 1; new_ones_by_the_machine: sent again: 2
+cards-62: 3.7 s, longest silence 53 ms, nothing lost
+again-62: 12.4 s, longest silence 109 ms, nothing lost
+put-60: 9.9 s, longest silence 3622 ms, tcp_opened_by_the_caller: lost: 1; tcp_opened_by_the_caller: sent again: 9; tcp_opened_by_the_caller: ended: let go; tcp_opened_by_the_machine: lost: 1; tcp_opened_by_the_machine: ended: let go; udp_begun_by_the_caller: lost: 520; udp_begun_by_the_caller: ended: let go; udp_begun_by_the_machine: lost: 1; udp_begun_by_the_machine: ended: let go; new_ones_by_the_caller: late: 84; new_ones_by_the_caller: sent again: 134
+cards-60: 4.4 s, longest silence 96 ms, nothing lost
+again-60: 16.8 s, longest silence 87 ms, nothing lost
+planted: 3.9 s, longest silence 143 ms, tcp_opened_by_the_caller: sent again: 2; tcp_opened_by_the_machine: sent again: 2; udp_begun_by_the_caller: lost: 32; udp_begun_by_the_machine: lost: 31; new_ones_by_the_caller: late: 4; new_ones_by_the_caller: sent again: 5; new_ones_by_the_machine: late: 1
+PASS

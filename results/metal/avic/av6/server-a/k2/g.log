@@ -1,0 +1,1077 @@
+GT GAP 1047.9 ms at up=8.200
+GT line=9 fires=9 late=111.0ms up=9.249 date=1798051281.574 boot=ae1dd8d0 ctr=20860169500 fp=0 ram=230/0 disk=122519/0 tcp=0/0/0 conn=0 sleeps=7605 gaps=1 cpu=7436,7605 ping=118572,118572 ask=40662
+[    8.214599] sysrq: Show backtrace of all active CPUs
+[    8.214604] NMI backtrace for cpu 1
+[    8.214607] CPU: 1 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    8.214609] Call Trace:
+[    8.214611]  <TASK>
+[    8.214613]  dump_stack_lvl+0x76/0xa0
+[    8.214617]  dump_stack+0x10/0x20
+[    8.214618]  nmi_cpu_backtrace+0xe7/0x120
+[    8.214620]  ? vprintk_default+0x1d/0x30
+[    8.214623]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[    8.214625]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[    8.214626]  arch_trigger_cpumask_backtrace+0x15/0x30
+[    8.214627]  sysrq_handle_showallcpus+0x1a/0x30
+[    8.214630]  __handle_sysrq+0xe5/0x260
+[    8.214630]  write_sysrq_trigger+0x62/0x90
+[    8.214632]  proc_reg_write+0x69/0xa0
+[    8.214635]  vfs_write+0x10d/0x480
+[    8.214637]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    8.214638]  ? do_syscall_64+0x116/0x5a0
+[    8.214640]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    8.214640]  ? do_syscall_64+0x116/0x5a0
+[    8.214641]  ksys_write+0x71/0xf0
+[    8.214642]  __x64_sys_write+0x19/0x30
+[    8.214642]  x64_sys_call+0x259/0x26e0
+[    8.214643]  do_syscall_64+0xd9/0x5a0
+[    8.214644]  ? filp_flush+0x8f/0xb0
+[    8.214645]  ? __x64_sys_close+0x3e/0x90
+[    8.214647]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    8.214647]  ? do_syscall_64+0x116/0x5a0
+[    8.214648]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    8.214648]  ? do_syscall_64+0x116/0x5a0
+[    8.214649]  ? do_syscall_64+0x116/0x5a0
+[    8.214650]  ? exit_to_user_mode_loop+0xd5/0x540
+[    8.214651]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    8.214652]  ? do_syscall_64+0x116/0x5a0
+[    8.214653]  ? exc_page_fault+0x92/0x1c0
+[    8.214654]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    8.214655] RIP: 0033:0x464314
+[    8.214657] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[    8.214658] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[    8.214659] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[    8.214660] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[    8.214660] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[    8.214661] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[    8.214661] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[    8.214662]  </TASK>
+[    9.189716] NMI backtrace for cpu 0
+[    9.189864] CPU: 0 UID: 0 PID: 111 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[    9.189893] RIP: 0010:vm_interrupt+0x1d/0x90
+[    9.189986] Code: 90 90 90 90 90 90 90 90 90 90 90 90 90 0f 1f 44 00 00 55 48 89 e5 41 56 41 89 fe 41 55 49 89 f5 41 54 53 48 8b 86 90 03 00 00 <8b> 58 60 48 8b 86 90 03 00 00 89 58 64 41 89 dc 41 83 e4 02 75 42
+[    9.189988] RSP: 0018:ffffc8e940003f00 EFLAGS: 00000082
+[    9.190007] RAX: ffffc8e940025000 RBX: ffff88b981f50280 RCX: 0000000000000000
+[    9.190013] RDX: 0000000000000000 RSI: ffff88b9827aa000 RDI: 0000000000000005
+[    9.190013] RBP: ffffc8e940003f20 R08: 0000000000000000 R09: 0000000000000000
+[    9.190014] R10: 0000000000000000 R11: 0000000000000000 R12: ffff88b9812eb4a4
+[    9.190014] R13: ffff88b9827aa000 R14: 0000000000000005 R15: 0000000000000000
+[    9.190016] FS:  00007f5c78a436c0(0000) GS:ffff88b9f9bda000(0000) knlGS:0000000000000000
+[    9.190018] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[    9.190019] CR2: 000000000057bd67 CR3: 00000000011d1000 CR4: 0000000000350ef0
+[    9.190022] Call Trace:
+[    9.190035]  <IRQ>
+[    9.190082]  __handle_irq_event_percpu+0x58/0x280
+[    9.190133]  handle_irq_event+0x39/0x80
+[    9.190134]  handle_edge_irq+0xb2/0x1b0
+[    9.190143]  __common_interrupt+0x53/0x150
+[    9.190166]  common_interrupt+0xb1/0xe0
+[    9.190204]  </IRQ>
+[    9.190209]  <TASK>
+[    9.190210]  asm_common_interrupt+0x27/0x40
+[    9.190221] RIP: 0010:vm_notify+0x1a/0x30
+[    9.190226] Code: 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 0f 1f 44 00 00 48 8b 47 20 8b 57 28 55 48 8b 80 90 03 00 00 48 89 e5 89 50 50 <b8> 01 00 00 00 5d 31 d2 31 ff c3 cc cc cc cc 0f 1f 80 00 00 00 00
+[    9.190228] RSP: 0018:ffffc8e940303788 EFLAGS: 00000246
+[    9.190229] RAX: ffffc8e940025000 RBX: ffff88b981ef6600 RCX: 0000000000000000
+[    9.190235] RDX: 0000000000000000 RSI: 0000000000000000 RDI: ffff88b981ef6600
+[    9.190236] RBP: ffffc8e940303788 R08: 0000000000000000 R09: 0000000000000000
+[    9.190236] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000000
+[    9.190236] R13: 0000000000000001 R14: ffff88b9819a4000 R15: ffff88b9828fbec0
+[    9.190237]  virtqueue_notify+0x33/0x60
+[    9.190245]  virtio_queue_rq+0x108/0x1f0
+[    9.190272]  blk_mq_dispatch_rq_list+0x136/0x540
+[    9.190303]  __blk_mq_do_dispatch_sched+0xba/0x330
+[    9.190305]  __blk_mq_sched_dispatch_requests+0x159/0x1a0
+[    9.190306]  blk_mq_sched_dispatch_requests+0x2d/0x70
+[    9.190307]  blk_mq_run_hw_queue+0x250/0x340
+[    9.190308]  blk_mq_dispatch_list+0x15f/0x350
+[    9.190309]  blk_mq_flush_plug_list+0x62/0x1e0
+[    9.190310]  __blk_flush_plug+0xf1/0x160
+[    9.190322]  __submit_bio+0x196/0x250
+[    9.190324]  submit_bio_noacct_nocheck+0xf5/0x1b0
+[    9.190325]  submit_bio_noacct+0x1fd/0x460
+[    9.190326]  submit_bio+0xb1/0x110
+[    9.190327]  submit_bio_wait+0x5b/0xc0
+[    9.190334]  __blkdev_direct_IO_simple+0x178/0x2a0
+[    9.190342]  ? __pfx_submit_bio_wait_endio+0x10/0x10
+[    9.190349]  blkdev_direct_IO+0x108/0x190
+[    9.190350]  blkdev_write_iter+0x228/0x360
+[    9.190351]  ? rw_verify_area+0x57/0x190
+[    9.190378]  vfs_write+0x29e/0x480
+[    9.190380]  __x64_sys_pwrite64+0x98/0xd0
+[    9.190381]  x64_sys_call+0x259f/0x26e0
+[    9.190392]  do_syscall_64+0xd9/0x5a0
+[    9.190399]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    9.190401]  ? do_syscall_64+0x116/0x5a0
+[    9.190407]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[    9.190408]  ? do_syscall_64+0x116/0x5a0
+[    9.190409]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[    9.190410] RIP: 0033:0x428365
+[    9.190447] Code: e8 48 89 75 f0 89 7d f8 48 89 4d e0 e8 64 10 03 00 4c 8b 55 e0 48 8b 55 e8 41 89 c0 48 8b 75 f0 8b 7d f8 b8 12 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 2b 44 89 c7 48 89 45 f8 e8 b7 10 03 00 48 8b
+[    9.190449] RSP: 002b:00007f5c78a42980 EFLAGS: 00000293 ORIG_RAX: 0000000000000012
+[    9.190450] RAX: ffffffffffffffda RBX: c4ceb9fe1a85ec53 RCX: 0000000000428365
+[    9.190450] RDX: 0000000000001000 RSI: 00007f5c70001000 RDI: 0000000000000006
+[    9.190451] RBP: 00007f5c78a429a0 R08: 0000000000000000 R09: 00007f5c70003000
+[    9.190451] R10: 0000000000349000 R11: 0000000000000293 R12: 0000000000000003
+[    9.190452] R13: 0000000000f65c00 R14: 0000000000007b2d R15: 00007f5c70003000
+[    9.190453]  </TASK>
+GT line=10 fires=10 late=0.0ms up=10.138 date=1798051282.463 boot=ae1dd8d0 ctr=22903962539 fp=0 ram=255/0 disk=135988/0 tcp=0/0/0 conn=0 sleeps=8247 gaps=1 cpu=7969,8283 ping=127907,127906 ask=43690
+[   10.397379] sysrq: Show backtrace of all active CPUs
+[   10.397391] NMI backtrace for cpu 0
+[   10.397394] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   10.397397] Call Trace:
+[   10.397399]  <TASK>
+[   10.397401]  dump_stack_lvl+0x76/0xa0
+[   10.397432]  dump_stack+0x10/0x20
+[   10.397433]  nmi_cpu_backtrace+0xe7/0x120
+[   10.397440]  ? vprintk_default+0x1d/0x30
+[   10.397452]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   10.397468]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   10.397470]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   10.397471]  sysrq_handle_showallcpus+0x1a/0x30
+[   10.397491]  __handle_sysrq+0xe5/0x260
+[   10.397492]  write_sysrq_trigger+0x62/0x90
+[   10.397493]  proc_reg_write+0x69/0xa0
+[   10.397512]  vfs_write+0x10d/0x480
+[   10.397515]  ? do_syscall_64+0x116/0x5a0
+[   10.397517]  ? pick_next_task_fair+0x165/0x280
+[   10.397542]  ? psi_group_change+0x201/0x4e0
+[   10.397550]  ksys_write+0x71/0xf0
+[   10.397551]  __x64_sys_write+0x19/0x30
+[   10.397551]  x64_sys_call+0x259/0x26e0
+[   10.397553]  do_syscall_64+0xd9/0x5a0
+[   10.397554]  ? __schedule+0x2bd/0x640
+[   10.397566]  ? filp_flush+0x8f/0xb0
+[   10.397568]  ? filp_close+0x1f/0x30
+[   10.397569]  ? do_dup2+0xbd/0x140
+[   10.397585]  ? ksys_dup3+0x9d/0x120
+[   10.397586]  ? __x64_sys_dup2+0x2e/0xd0
+[   10.397586]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   10.397587]  ? do_syscall_64+0x116/0x5a0
+[   10.397588]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   10.397590] RIP: 0033:0x464314
+[   10.397592] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   10.397598] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   10.397600] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   10.397601] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   10.397601] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   10.397601] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   10.397602] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   10.397603]  </TASK>
+[   10.397624] NMI backtrace for cpu 1
+[   10.397630] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   10.397632] RIP: 0033:0x40496c
+[   10.397634] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   10.397635] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   10.397636] RAX: 00007f5c7a248000 RBX: 00000000041ca441 RCX: 0000000000003590
+[   10.397637] RDX: 00000000041ca441 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   10.397637] RBP: ffffffffdf6bcfc0 R08: 00000000004cd840 R09: 0000000000000200
+[   10.397637] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   10.397638] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   10.397638] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=11 fires=11 late=0.0ms up=11.138 date=1798051283.463 boot=ae1dd8d0 ctr=24764271916 fp=0 ram=280/0 disk=155222/0 tcp=0/0/0 conn=0 sleeps=9172 gaps=1 cpu=8855,9208 ping=140537,140536 ask=48538
+[   11.398791] sysrq: Show backtrace of all active CPUs
+[   11.398795] NMI backtrace for cpu 0
+[   11.398798] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   11.398801] Call Trace:
+[   11.398802]  <TASK>
+[   11.398804]  dump_stack_lvl+0x76/0xa0
+[   11.398808]  dump_stack+0x10/0x20
+[   11.398821]  nmi_cpu_backtrace+0xe7/0x120
+[   11.398824]  ? vprintk_default+0x1d/0x30
+[   11.398827]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   11.398829]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   11.398830]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   11.398832]  sysrq_handle_showallcpus+0x1a/0x30
+[   11.398834]  __handle_sysrq+0xe5/0x260
+[   11.398835]  write_sysrq_trigger+0x62/0x90
+[   11.398837]  proc_reg_write+0x69/0xa0
+[   11.398839]  vfs_write+0x10d/0x480
+[   11.398841]  ? __x64_sys_close+0x3e/0x90
+[   11.398843]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   11.398845]  ? do_syscall_64+0x116/0x5a0
+[   11.398847]  ksys_write+0x71/0xf0
+[   11.398847]  __x64_sys_write+0x19/0x30
+[   11.398848]  x64_sys_call+0x259/0x26e0
+[   11.398848]  do_syscall_64+0xd9/0x5a0
+[   11.398850]  ? filp_flush+0x8f/0xb0
+[   11.398851]  ? filp_close+0x1f/0x30
+[   11.398852]  ? do_dup2+0xbd/0x140
+[   11.398854]  ? do_dup2+0xbd/0x140
+[   11.398855]  ? ksys_dup3+0x9d/0x120
+[   11.398856]  ? __x64_sys_dup2+0x2e/0xd0
+[   11.398856]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   11.398857]  ? do_syscall_64+0x116/0x5a0
+[   11.398858]  ? do_syscall_64+0x116/0x5a0
+[   11.398859]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   11.398860] RIP: 0033:0x464314
+[   11.398862] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   11.398863] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   11.398864] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   11.398865] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   11.398866] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   11.398866] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   11.398866] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   11.398867]  </TASK>
+[   11.398879] NMI backtrace for cpu 1
+[   11.398881] CPU: 1 UID: 0 PID: 103 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   11.398883] RIP: 0033:0x4021e1
+[   11.398885] Code: 45 86 02 00 bf f1 ff ff ff 48 8d 9c 24 a0 00 00 00 41 bc 10 05 00 00 e8 8d 78 02 00 66 0f 6f 05 a5 24 0a 00 89 e8 44 89 e2 ef <31> f6 48 89 df 0f 29 84 24 a0 00 00 00 83 c5 01 e8 ba 5f 02 00 66
+[   11.398892] RSP: 002b:00007fff05aa7860 EFLAGS: 00000246
+[   11.398893] RAX: 00000000000212fb RBX: 00007fff05aa7900 RCX: 000000000046ac2a
+[   11.398894] RDX: 0000000000000510 RSI: 0000000000000000 RDI: 0000000000000000
+[   11.398894] RBP: 00000000000212fb R08: 0000000000000001 R09: 0000000000516920
+[   11.398895] R10: 0000000000000000 R11: 0000000000000202 R12: 0000000000000510
+[   11.398895] R13: 0000000000000001 R14: 0000000000000002 R15: 0000000000000002
+[   11.398895] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=12 fires=12 late=0.0ms up=12.138 date=1798051284.463 boot=ae1dd8d0 ctr=26434602163 fp=0 ram=308/0 disk=175142/0 tcp=0/0/0 conn=0 sleeps=10092 gaps=1 cpu=9749,10128 ping=151463,151462 ask=53534
+[   12.401206] sysrq: Show backtrace of all active CPUs
+[   12.401302] NMI backtrace for cpu 0
+[   12.401305] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   12.401307] Call Trace:
+[   12.401309]  <TASK>
+[   12.401311]  dump_stack_lvl+0x76/0xa0
+[   12.401315]  dump_stack+0x10/0x20
+[   12.401316]  nmi_cpu_backtrace+0xe7/0x120
+[   12.401318]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   12.401321]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   12.401322]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   12.401323]  sysrq_handle_showallcpus+0x1a/0x30
+[   12.401326]  __handle_sysrq+0xe5/0x260
+[   12.401332]  write_sysrq_trigger+0x62/0x90
+[   12.401334]  proc_reg_write+0x69/0xa0
+[   12.401336]  vfs_write+0x10d/0x480
+[   12.401339]  ? __schedule+0x2bd/0x640
+[   12.401341]  ksys_write+0x71/0xf0
+[   12.401341]  __x64_sys_write+0x19/0x30
+[   12.401342]  x64_sys_call+0x259/0x26e0
+[   12.401343]  do_syscall_64+0xd9/0x5a0
+[   12.401345]  ? filp_flush+0x8f/0xb0
+[   12.401347]  ? __x64_sys_close+0x3e/0x90
+[   12.401349]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   12.401349]  ? do_syscall_64+0x116/0x5a0
+[   12.401350]  ? _raw_spin_unlock+0xe/0x40
+[   12.401368]  ? raw_spin_rq_unlock+0x14/0x50
+[   12.401376]  ? finish_task_switch.isra.0+0x95/0x2f0
+[   12.401377]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   12.401389]  ? switch_fpu_return+0x62/0x110
+[   12.401391]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0x100
+[   12.401406]  ? irqentry_exit+0x9d/0x640
+[   12.401407]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   12.401409] RIP: 0033:0x464314
+[   12.401411] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   12.401412] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   12.401413] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   12.401414] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   12.401414] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   12.401419] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   12.401421] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   12.401422]  </TASK>
+[   12.401451] NMI backtrace for cpu 1
+[   12.401453] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   12.401455] RIP: 0033:0x40496c
+[   12.401456] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   12.401457] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   12.401458] RAX: 00007f5c7a248000 RBX: 00000000049d55c1 RCX: 00000000000016e6
+[   12.401458] RDX: 00000000049d55c1 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   12.401459] RBP: ffffffffdb6643c0 R08: 00000000004cd840 R09: 0000000000000200
+[   12.401459] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   12.401460] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   12.401460] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=13 fires=13 late=0.0ms up=13.138 date=1798051285.463 boot=ae1dd8d0 ctr=28362538034 fp=0 ram=331/0 disk=195159/0 tcp=0/0/0 conn=0 sleeps=11022 gaps=1 cpu=10630,11057 ping=160759,160759 ask=58477
+[   13.402641] sysrq: Show backtrace of all active CPUs
+[   13.402654] NMI backtrace for cpu 0
+[   13.402657] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   13.402659] Call Trace:
+[   13.402660]  <TASK>
+[   13.402662]  dump_stack_lvl+0x76/0xa0
+[   13.402678]  dump_stack+0x10/0x20
+[   13.402679]  nmi_cpu_backtrace+0xe7/0x120
+[   13.402687]  ? vprintk_default+0x1d/0x30
+[   13.402690]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   13.402693]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   13.402695]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   13.402696]  sysrq_handle_showallcpus+0x1a/0x30
+[   13.402698]  __handle_sysrq+0xe5/0x260
+[   13.402699]  write_sysrq_trigger+0x62/0x90
+[   13.402700]  proc_reg_write+0x69/0xa0
+[   13.402702]  vfs_write+0x10d/0x480
+[   13.402705]  ? ksys_dup3+0x9d/0x120
+[   13.402706]  ? dput.part.0+0x39/0x110
+[   13.402716]  ksys_write+0x71/0xf0
+[   13.402717]  __x64_sys_write+0x19/0x30
+[   13.402717]  x64_sys_call+0x259/0x26e0
+[   13.402718]  do_syscall_64+0xd9/0x5a0
+[   13.402720]  ? do_file_open+0xe0/0x1b0
+[   13.402728]  ? filp_flush+0x8f/0xb0
+[   13.402730]  ? __x64_sys_close+0x3e/0x90
+[   13.402731]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   13.402732]  ? do_syscall_64+0x116/0x5a0
+[   13.402733]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   13.402734]  ? do_syscall_64+0x116/0x5a0
+[   13.402734]  ? do_syscall_64+0x116/0x5a0
+[   13.402735]  ? filp_flush+0x8f/0xb0
+[   13.402736]  ? __x64_sys_close+0x3e/0x90
+[   13.402737]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   13.402738]  ? do_syscall_64+0x116/0x5a0
+[   13.402739]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   13.402740] RIP: 0033:0x464314
+[   13.402742] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   13.402744] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   13.402745] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   13.402746] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   13.402746] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   13.402746] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   13.402747] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   13.402747]  </TASK>
+[   13.402783] NMI backtrace for cpu 1
+[   13.402786] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   13.402787] RIP: 0033:0x40496c
+[   13.402789] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   13.402790] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   13.402791] RAX: 00007f5c7a248000 RBX: 0000000004fbf1c1 RCX: 0000000000000105
+[   13.402791] RDX: 0000000004fbf1c1 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   13.402791] RBP: ffffffffd87163c0 R08: 00000000004cd840 R09: 0000000000000200
+[   13.402792] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   13.402792] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   13.402792] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=14 fires=14 late=0.0ms up=14.138 date=1798051286.463 boot=ae1dd8d0 ctr=29965861582 fp=0 ram=346/0 disk=217210/0 tcp=0/0/0 conn=0 sleeps=11955 gaps=1 cpu=11529,11990 ping=170127,170127 ask=63682
+[   14.403997] sysrq: Show backtrace of all active CPUs
+[   14.404001] NMI backtrace for cpu 0
+[   14.404004] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   14.404006] Call Trace:
+[   14.404008]  <TASK>
+[   14.404010]  dump_stack_lvl+0x76/0xa0
+[   14.404014]  dump_stack+0x10/0x20
+[   14.404014]  nmi_cpu_backtrace+0xe7/0x120
+[   14.404017]  ? vprintk_default+0x1d/0x30
+[   14.404019]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   14.404022]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   14.404023]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   14.404024]  sysrq_handle_showallcpus+0x1a/0x30
+[   14.404026]  __handle_sysrq+0xe5/0x260
+[   14.404027]  write_sysrq_trigger+0x62/0x90
+[   14.404028]  proc_reg_write+0x69/0xa0
+[   14.404031]  vfs_write+0x10d/0x480
+[   14.404033]  ? __x64_sys_close+0x3e/0x90
+[   14.404035]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   14.404036]  ? do_syscall_64+0x116/0x5a0
+[   14.404038]  ksys_write+0x71/0xf0
+[   14.404039]  __x64_sys_write+0x19/0x30
+[   14.404039]  x64_sys_call+0x259/0x26e0
+[   14.404051]  do_syscall_64+0xd9/0x5a0
+[   14.404059]  ? __x64_sys_close+0x3e/0x90
+[   14.404060]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   14.404061]  ? do_syscall_64+0x116/0x5a0
+[   14.404062]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   14.404064] RIP: 0033:0x464314
+[   14.404066] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   14.404067] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   14.404068] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   14.404069] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   14.404069] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   14.404069] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   14.404070] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   14.404070]  </TASK>
+[   14.404095] NMI backtrace for cpu 1
+[   14.404097] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   14.404099] RIP: 0033:0x40496c
+[   14.404101] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   14.404101] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   14.404102] RAX: 00007f5c7a248000 RBX: 00000000052fe2c1 RCX: 0000000000003682
+[   14.404103] RDX: 00000000052fe2c1 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   14.404103] RBP: ffffffffd6d1dbc0 R08: 00000000004cd840 R09: 0000000000000200
+[   14.404104] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   14.404104] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   14.404104] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=15 fires=15 late=0.0ms up=15.138 date=1798051287.463 boot=ae1dd8d0 ctr=31304363236 fp=0 ram=369/0 disk=239431/0 tcp=0/0/0 conn=0 sleeps=12888 gaps=1 cpu=12416,12923 ping=180388,180387 ask=68673
+[   15.407489] sysrq: Show backtrace of all active CPUs
+[   15.407493] NMI backtrace for cpu 0
+[   15.407496] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   15.407499] Call Trace:
+[   15.407500]  <TASK>
+[   15.407502]  dump_stack_lvl+0x76/0xa0
+[   15.407506]  dump_stack+0x10/0x20
+[   15.407507]  nmi_cpu_backtrace+0xe7/0x120
+[   15.407509]  ? vprintk_default+0x1d/0x30
+[   15.407511]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   15.407514]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   15.407515]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   15.407527]  sysrq_handle_showallcpus+0x1a/0x30
+[   15.407531]  __handle_sysrq+0xe5/0x260
+[   15.407532]  write_sysrq_trigger+0x62/0x90
+[   15.407533]  proc_reg_write+0x69/0xa0
+[   15.407535]  vfs_write+0x10d/0x480
+[   15.407538]  ? __x64_sys_fcntl+0x97/0x130
+[   15.407540]  ksys_write+0x71/0xf0
+[   15.407540]  __x64_sys_write+0x19/0x30
+[   15.407541]  x64_sys_call+0x259/0x26e0
+[   15.407542]  do_syscall_64+0xd9/0x5a0
+[   15.407544]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.407545] RIP: 0033:0x464314
+[   15.407547] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   15.407548] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   15.407549] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   15.407550] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   15.407550] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   15.407551] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   15.407551] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   15.407552]  </TASK>
+[   15.407560] NMI backtrace for cpu 1
+[   15.407563] CPU: 1 UID: 0 PID: 104 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   15.407564] RIP: 0010:_copy_to_iter+0x94/0x690
+[   15.407589] Code: 89 de 31 c9 48 01 d7 48 01 fe 0f 92 c1 49 b9 00 f0 ff ff ff 7f 00 00 48 85 c9 75 71 49 39 f1 72 6c 0f 01 cb 48 89 d9 4c 89 d6 <f3> a4 0f 1f 00 0f 01 ca 49 8b 50 08 49 89 d9 49 8b 40 18 49 29 c9
+[   15.407595] RSP: 0018:ffffc8e9402dbbd8 EFLAGS: 00040206
+[   15.407596] RAX: 0000000000035000 RBX: 0000000000001000 RCX: 0000000000000860
+[   15.407597] RDX: 000000000000b000 RSI: ffff88b9835877a0 RDI: 00000000004da340
+[   15.407597] RBP: ffffc8e9402dbc60 R08: ffffc8e9402dbd28 R09: 00007ffffffff000
+[   15.407598] R10: ffff88b983587000 R11: 0000000000000000 R12: 0000000000000000
+[   15.407598] R13: ffffc8e9402dbd28 R14: 0000000000000000 R15: 0000000000001000
+[   15.407601] FS:  00000000381e73c0(0000) GS:ffff88b9f9cda000(0000) knlGS:0000000000000000
+[   15.407603] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   15.407603] CR2: 00000000381e9948 CR3: 0000000003212000 CR4: 0000000000350ef0
+[   15.407606] Call Trace:
+[   15.407608]  <TASK>
+[   15.407614]  ? shmem_get_folio_gfp+0x16c/0x5f0
+[   15.407636]  copy_page_to_iter+0x89/0xd0
+[   15.407643]  shmem_file_read_iter+0x182/0x3f0
+[   15.407644]  vfs_read+0x261/0x390
+[   15.407646]  __x64_sys_pread64+0x98/0xd0
+[   15.407648]  x64_sys_call+0x196f/0x26e0
+[   15.407649]  do_syscall_64+0xd9/0x5a0
+[   15.407650]  ? __x64_sys_pread64+0x98/0xd0
+[   15.407651]  ? do_syscall_64+0x116/0x5a0
+[   15.407652]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   15.407653]  ? do_syscall_64+0x116/0x5a0
+[   15.407654]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   15.407654]  ? do_syscall_64+0x116/0x5a0
+[   15.407655]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   15.407656] RIP: 0033:0x428287
+[   15.407657] Code: ff ff f7 d8 64 89 02 b8 ff ff ff ff eb c3 0f 1f 44 00 00 f3 0f 1e fa 80 3d fd 5d 0a 00 00 49 89 ca 74 10 b8 11 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 55 48 89 e5 48 83 ec 20 48 89 55 e8 48
+[   15.407658] RSP: 002b:00007fff05aa7858 EFLAGS: 00000202 ORIG_RAX: 0000000000000011
+[   15.407659] RAX: ffffffffffffffda RBX: 0000000001080000 RCX: 0000000000428287
+[   15.407659] RDX: 0000000000040000 RSI: 00000000004ceba0 RDI: 0000000000000004
+[   15.407660] RBP: 0000000002000000 R08: 0000000000400000 R09: ff51afd7ed558ccd
+[   15.407660] R10: 0000000001080000 R11: 0000000000000202 R12: 0000000000000004
+[   15.407660] R13: e6e08f78cce5b233 R14: 000000000050eba0 R15: 00000100000001b3
+[   15.407661]  </TASK>
+GT line=16 fires=16 late=0.0ms up=16.138 date=1798051288.463 boot=ae1dd8d0 ctr=33256418412 fp=0 ram=397/0 disk=258648/0 tcp=0/0/0 conn=0 sleeps=13803 gaps=1 cpu=13317,13841 ping=190242,190241 ask=73716
+[   16.410075] sysrq: Show backtrace of all active CPUs
+[   16.410080] NMI backtrace for cpu 0
+[   16.410083] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   16.410085] Call Trace:
+[   16.410086]  <TASK>
+[   16.410088]  dump_stack_lvl+0x76/0xa0
+[   16.410092]  dump_stack+0x10/0x20
+[   16.410093]  nmi_cpu_backtrace+0xe7/0x120
+[   16.410095]  ? vprintk_default+0x1d/0x30
+[   16.410098]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   16.410100]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   16.410101]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   16.410102]  sysrq_handle_showallcpus+0x1a/0x30
+[   16.410104]  __handle_sysrq+0xe5/0x260
+[   16.410118]  write_sysrq_trigger+0x62/0x90
+[   16.410119]  proc_reg_write+0x69/0xa0
+[   16.410122]  vfs_write+0x10d/0x480
+[   16.410124]  ? __x64_sys_fcntl+0x97/0x130
+[   16.410126]  ksys_write+0x71/0xf0
+[   16.410127]  __x64_sys_write+0x19/0x30
+[   16.410127]  x64_sys_call+0x259/0x26e0
+[   16.410129]  do_syscall_64+0xd9/0x5a0
+[   16.410130]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   16.410132] RIP: 0033:0x464314
+[   16.410134] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   16.410134] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   16.410136] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   16.410137] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   16.410137] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   16.410137] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   16.410138] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   16.410139]  </TASK>
+[   16.410145] NMI backtrace for cpu 1
+[   16.410153] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   16.410155] RIP: 0010:native_write_msr+0xd/0x40
+[   16.410171] Code: c9 5f fb ff eb cc e8 82 28 35 01 66 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 48 89 f2 89 f9 89 f0 48 c1 ea 20 0f 30 <66> 90 31 c0 31 d2 31 c9 31 f6 31 ff c3 cc cc cc cc 55 31 d2 48 89
+[   16.410172] RSP: 0000:ffffc8e9402cbe28 EFLAGS: 00000016
+[   16.410173] RAX: 00000000162fd371 RBX: ffff88b98f91cac0 RCX: 00000000000006e0
+[   16.410174] RDX: 000000000000000f RSI: 0000000f162fd371 RDI: 00000000000006e0
+[   16.410174] RBP: ffffc8e9402cbe30 R08: 0000000000000000 R09: 0000000000000000
+[   16.410174] R10: 0000000000000000 R11: 0000000000000000 R12: 0000050f95389ed9
+[   16.410175] R13: 0000000000000000 R14: 00000003d15027bb R15: ffff88b98f921a80
+[   16.410178] FS:  00000000381e73c0(0000) GS:ffff88b9f9cda000(0000) knlGS:0000000000000000
+[   16.410179] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   16.410180] CR2: 00000000381e9948 CR3: 000000000320c000 CR4: 0000000000350ef0
+[   16.410183] Call Trace:
+[   16.410184]  <TASK>
+[   16.410185]  ? lapic_next_deadline+0x26/0x50
+[   16.410187]  clockevents_program_event+0xba/0x220
+[   16.410199]  tick_program_event+0x43/0xa0
+[   16.410211]  hrtimer_interrupt+0x12d/0x260
+[   16.410223]  __sysvec_apic_timer_interrupt+0x56/0x160
+[   16.410224]  sysvec_apic_timer_interrupt+0x47/0xc0
+[   16.410226]  asm_sysvec_apic_timer_interrupt+0x1b/0x20
+[   16.410227] RIP: 0033:0x40496c
+[   16.410228] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   16.410229] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   16.410230] RAX: 00007f5c7a248000 RBX: 0000000005b7c401 RCX: 0000000000002f33
+[   16.410230] RDX: 0000000005b7c401 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   16.410231] RBP: ffffffffd292d1c0 R08: 00000000004cd840 R09: 0000000000000200
+[   16.410231] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   16.410231] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   16.410232]  </TASK>
+GT line=17 fires=17 late=0.0ms up=17.138 date=1798051289.463 boot=ae1dd8d0 ctr=35198210619 fp=0 ram=429/0 disk=275871/0 tcp=0/0/0 conn=0 sleeps=14723 gaps=1 cpu=14238,14763 ping=204584,204583 ask=78907
+[   17.414411] sysrq: Show backtrace of all active CPUs
+[   17.414416] NMI backtrace for cpu 0
+[   17.414419] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   17.414421] Call Trace:
+[   17.414423]  <TASK>
+[   17.414425]  dump_stack_lvl+0x76/0xa0
+[   17.414429]  dump_stack+0x10/0x20
+[   17.414429]  nmi_cpu_backtrace+0xe7/0x120
+[   17.414431]  ? vprintk_default+0x1d/0x30
+[   17.414434]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   17.414436]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   17.414437]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   17.414438]  sysrq_handle_showallcpus+0x1a/0x30
+[   17.414440]  __handle_sysrq+0xe5/0x260
+[   17.414441]  write_sysrq_trigger+0x62/0x90
+[   17.414442]  proc_reg_write+0x69/0xa0
+[   17.414444]  vfs_write+0x10d/0x480
+[   17.414452]  ksys_write+0x71/0xf0
+[   17.414453]  __x64_sys_write+0x19/0x30
+[   17.414454]  x64_sys_call+0x259/0x26e0
+[   17.414455]  do_syscall_64+0xd9/0x5a0
+[   17.414457]  ? write_sysrq_trigger+0x62/0x90
+[   17.414458]  ? proc_reg_write+0x69/0xa0
+[   17.414471]  ? vfs_write+0x10d/0x480
+[   17.414472]  ? __x64_sys_fcntl+0x97/0x130
+[   17.414474]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   17.414477]  ? switch_fpu_return+0x62/0x110
+[   17.414478]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   17.414478]  ? do_syscall_64+0x116/0x5a0
+[   17.414479]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   17.414481] RIP: 0033:0x464314
+[   17.414482] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   17.414483] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   17.414485] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   17.414485] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   17.414486] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   17.414491] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   17.414492] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   17.414493]  </TASK>
+[   17.414506] NMI backtrace for cpu 1
+[   17.414508] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   17.414510] RIP: 0033:0x40496c
+[   17.414512] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   17.414512] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   17.414513] RAX: 00007f5c7a248000 RBX: 00000000061ec241 RCX: 000000000000431c
+[   17.414514] RDX: 00000000061ec241 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   17.414514] RBP: ffffffffcf5adfc0 R08: 00000000004cd840 R09: 0000000000000200
+[   17.414515] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   17.414515] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   17.414515] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=18 fires=18 late=0.0ms up=18.138 date=1798051290.463 boot=ae1dd8d0 ctr=37468094318 fp=0 ram=464/0 disk=291127/0 tcp=0/0/0 conn=0 sleeps=15640 gaps=1 cpu=15167,15681 ping=220373,220372 ask=84165
+[   18.419083] sysrq: Show backtrace of all active CPUs
+[   18.419096] NMI backtrace for cpu 0
+[   18.419099] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   18.419101] Call Trace:
+[   18.419103]  <TASK>
+[   18.419105]  dump_stack_lvl+0x76/0xa0
+[   18.419108]  dump_stack+0x10/0x20
+[   18.419109]  nmi_cpu_backtrace+0xe7/0x120
+[   18.419111]  ? vprintk_default+0x1d/0x30
+[   18.419125]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   18.419128]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   18.419130]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   18.419131]  sysrq_handle_showallcpus+0x1a/0x30
+[   18.419133]  __handle_sysrq+0xe5/0x260
+[   18.419134]  write_sysrq_trigger+0x62/0x90
+[   18.419135]  proc_reg_write+0x69/0xa0
+[   18.419138]  vfs_write+0x10d/0x480
+[   18.419140]  ksys_write+0x71/0xf0
+[   18.419141]  __x64_sys_write+0x19/0x30
+[   18.419141]  x64_sys_call+0x259/0x26e0
+[   18.419143]  do_syscall_64+0xd9/0x5a0
+[   18.419145]  ? __x64_sys_close+0x3e/0x90
+[   18.419146]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   18.419147]  ? do_syscall_64+0x116/0x5a0
+[   18.419148]  ? filp_flush+0x8f/0xb0
+[   18.419149]  ? filp_close+0x1f/0x30
+[   18.419150]  ? do_dup2+0xbd/0x140
+[   18.419153]  ? putname+0x41/0x90
+[   18.419160]  ? ksys_dup3+0x9d/0x120
+[   18.419161]  ? __x64_sys_dup2+0x2e/0xd0
+[   18.419162]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   18.419162]  ? do_syscall_64+0x116/0x5a0
+[   18.419163]  ? __x64_sys_fcntl+0x97/0x130
+[   18.419165]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   18.419165]  ? do_syscall_64+0x116/0x5a0
+[   18.419172]  ? write_sysrq_trigger+0x62/0x90
+[   18.419174]  ? filp_flush+0x8f/0xb0
+[   18.419175]  ? __x64_sys_close+0x3e/0x90
+[   18.419176]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   18.419176]  ? do_syscall_64+0x116/0x5a0
+[   18.419177]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   18.419179] RIP: 0033:0x464314
+[   18.419186] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   18.419187] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   18.419188] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   18.419194] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   18.419195] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   18.419195] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   18.419196] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   18.419197]  </TASK>
+[   18.419204] NMI backtrace for cpu 1
+[   18.419207] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   18.419209] RIP: 0033:0x40496c
+[   18.419210] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   18.419217] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   18.419218] RAX: 00007f5c7a248000 RBX: 000000000686a441 RCX: 0000000000002092
+[   18.419219] RDX: 000000000686a441 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   18.419219] RBP: ffffffffcc1bcfc0 R08: 00000000004cd840 R09: 0000000000000200
+[   18.419220] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   18.419220] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   18.419220] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=19 fires=19 late=0.0ms up=19.138 date=1798051291.463 boot=ae1dd8d0 ctr=39578975211 fp=0 ram=482/0 disk=310059/0 tcp=0/0/0 conn=0 sleeps=16576 gaps=1 cpu=16052,16617 ping=234106,234106 ask=89000
+[   19.425408] sysrq: Show backtrace of all active CPUs
+[   19.425412] NMI backtrace for cpu 0
+[   19.425415] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   19.425417] Call Trace:
+[   19.425418]  <TASK>
+[   19.425420]  dump_stack_lvl+0x76/0xa0
+[   19.425424]  dump_stack+0x10/0x20
+[   19.425425]  nmi_cpu_backtrace+0xe7/0x120
+[   19.425427]  ? vprintk_default+0x1d/0x30
+[   19.425429]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   19.425432]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   19.425433]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   19.425434]  sysrq_handle_showallcpus+0x1a/0x30
+[   19.425436]  __handle_sysrq+0xe5/0x260
+[   19.425437]  write_sysrq_trigger+0x62/0x90
+[   19.425438]  proc_reg_write+0x69/0xa0
+[   19.425441]  vfs_write+0x10d/0x480
+[   19.425443]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   19.425446]  ksys_write+0x71/0xf0
+[   19.425446]  __x64_sys_write+0x19/0x30
+[   19.425459]  x64_sys_call+0x259/0x26e0
+[   19.425461]  do_syscall_64+0xd9/0x5a0
+[   19.425463]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   19.425464]  ? do_syscall_64+0x116/0x5a0
+[   19.425465]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   19.425466] RIP: 0033:0x464314
+[   19.425468] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   19.425469] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   19.425470] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   19.425471] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   19.425471] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   19.425472] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   19.425472] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   19.425473]  </TASK>
+[   19.425481] NMI backtrace for cpu 1
+[   19.425483] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   19.425485] RIP: 0033:0x40496c
+[   19.425486] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   19.425487] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   19.425488] RAX: 00007f5c7a248000 RBX: 0000000006f45541 RCX: 0000000000002b2b
+[   19.425488] RDX: 0000000006f45541 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   19.425489] RBP: ffffffffc8ae47c0 R08: 00000000004cd840 R09: 0000000000000200
+[   19.425489] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   19.425490] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   19.425490] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=20 fires=20 late=0.0ms up=20.138 date=1798051292.463 boot=ae1dd8d0 ctr=42631888659 fp=0 ram=500/0 disk=323327/0 tcp=0/0/0 conn=0 sleeps=17546 gaps=1 cpu=16982,17587 ping=251496,251496 ask=93994
+[   20.431422] sysrq: Show backtrace of all active CPUs
+[   20.431427] NMI backtrace for cpu 0
+[   20.431429] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   20.431431] Call Trace:
+[   20.431433]  <TASK>
+[   20.431435]  dump_stack_lvl+0x76/0xa0
+[   20.431439]  dump_stack+0x10/0x20
+[   20.431439]  nmi_cpu_backtrace+0xe7/0x120
+[   20.431441]  ? vprintk_default+0x1d/0x30
+[   20.431444]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   20.431458]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   20.431460]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   20.431461]  sysrq_handle_showallcpus+0x1a/0x30
+[   20.431464]  __handle_sysrq+0xe5/0x260
+[   20.431470]  write_sysrq_trigger+0x62/0x90
+[   20.431472]  proc_reg_write+0x69/0xa0
+[   20.431475]  vfs_write+0x10d/0x480
+[   20.431477]  ? filp_flush+0x8f/0xb0
+[   20.431479]  ? filp_close+0x1f/0x30
+[   20.431480]  ksys_write+0x71/0xf0
+[   20.431481]  __x64_sys_write+0x19/0x30
+[   20.431481]  x64_sys_call+0x259/0x26e0
+[   20.431482]  do_syscall_64+0xd9/0x5a0
+[   20.431484]  ? __x64_sys_dup2+0x2e/0xd0
+[   20.431486]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   20.431486]  ? do_syscall_64+0x116/0x5a0
+[   20.431487]  ? terminate_walk+0xd0/0x120
+[   20.431489]  ? path_openat+0x124/0x2c0
+[   20.431490]  ? hrtimer_setup_sleeper_on_stack+0x2e/0xb0
+[   20.431492]  ? do_file_open+0xe0/0x1b0
+[   20.431493]  ? filp_flush+0x8f/0xb0
+[   20.431494]  ? __x64_sys_close+0x3e/0x90
+[   20.431495]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   20.431496]  ? do_syscall_64+0x116/0x5a0
+[   20.431496]  ? do_fcntl+0x53a/0x6c0
+[   20.431498]  ? do_syscall_64+0x116/0x5a0
+[   20.431498]  ? __x64_sys_fcntl+0x97/0x130
+[   20.431499]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   20.431500]  ? do_syscall_64+0x116/0x5a0
+[   20.431501]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   20.431501]  ? do_syscall_64+0x116/0x5a0
+[   20.431502]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   20.431502]  ? do_syscall_64+0x116/0x5a0
+[   20.431503]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   20.431503]  ? do_syscall_64+0x116/0x5a0
+[   20.431504]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   20.431506] RIP: 0033:0x464314
+[   20.431513] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   20.431514] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   20.431515] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   20.431516] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   20.431516] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   20.431517] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   20.431517] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   20.431518]  </TASK>
+[   20.431526] NMI backtrace for cpu 1
+[   20.431528] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   20.431529] RIP: 0033:0x40496c
+[   20.431535] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   20.431536] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   20.431537] RAX: 00007f5c7a248000 RBX: 00000000078670c1 RCX: 0000000000002c97
+[   20.431537] RDX: 00000000078670c1 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   20.431538] RBP: ffffffffc41d6bc0 R08: 00000000004cd840 R09: 0000000000000200
+[   20.431538] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   20.431538] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   20.431539] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=21 fires=21 late=0.0ms up=21.138 date=1798051293.463 boot=ae1dd8d0 ctr=45493552624 fp=0 ram=522/0 disk=337247/0 tcp=0/0/0 conn=0 sleeps=18497 gaps=1 cpu=17875,18537 ping=267270,267269 ask=98866
+[   21.435489] sysrq: Show backtrace of all active CPUs
+[   21.435494] NMI backtrace for cpu 0
+[   21.435496] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   21.435498] Call Trace:
+[   21.435500]  <TASK>
+[   21.435502]  dump_stack_lvl+0x76/0xa0
+[   21.435505]  dump_stack+0x10/0x20
+[   21.435506]  nmi_cpu_backtrace+0xe7/0x120
+[   21.435508]  ? vprintk_default+0x1d/0x30
+[   21.435511]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   21.435513]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   21.435514]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   21.435515]  sysrq_handle_showallcpus+0x1a/0x30
+[   21.435518]  __handle_sysrq+0xe5/0x260
+[   21.435519]  write_sysrq_trigger+0x62/0x90
+[   21.435520]  proc_reg_write+0x69/0xa0
+[   21.435522]  vfs_write+0x10d/0x480
+[   21.435537]  ? terminate_walk+0xd0/0x120
+[   21.435539]  ? path_openat+0x124/0x2c0
+[   21.435540]  ksys_write+0x71/0xf0
+[   21.435541]  __x64_sys_write+0x19/0x30
+[   21.435546]  x64_sys_call+0x259/0x26e0
+[   21.435549]  do_syscall_64+0xd9/0x5a0
+[   21.435551]  ? filp_flush+0x8f/0xb0
+[   21.435553]  ? __x64_sys_close+0x3e/0x90
+[   21.435555]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   21.435555]  ? do_syscall_64+0x116/0x5a0
+[   21.435556]  ? ksys_dup3+0x9d/0x120
+[   21.435557]  ? __x64_sys_dup2+0x2e/0xd0
+[   21.435558]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   21.435563]  ? do_syscall_64+0x116/0x5a0
+[   21.435565]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   21.435566]  ? do_syscall_64+0x116/0x5a0
+[   21.435567]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   21.435567]  ? do_syscall_64+0x116/0x5a0
+[   21.435568]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   21.435569]  ? do_syscall_64+0x116/0x5a0
+[   21.435569]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   21.435571] RIP: 0033:0x464314
+[   21.435573] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   21.435574] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   21.435575] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   21.435576] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   21.435576] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   21.435577] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   21.435577] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   21.435578]  </TASK>
+[   21.435585] NMI backtrace for cpu 1
+[   21.435588] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   21.435589] RIP: 0033:0x40496c
+[   21.435596] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   21.435597] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   21.435604] RAX: 00007f5c7a248000 RBX: 00000000080134c1 RCX: 0000000000000d71
+[   21.435605] RDX: 00000000080134c1 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   21.435605] RBP: ffffffffc0474bc0 R08: 00000000004cd840 R09: 0000000000000200
+[   21.435606] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   21.435606] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   21.435607] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=22 fires=22 late=0.0ms up=22.138 date=1798051294.463 boot=ae1dd8d0 ctr=48503512520 fp=0 ram=544/0 disk=351517/0 tcp=0/0/0 conn=0 sleeps=19442 gaps=1 cpu=18767,19480 ping=281933,281932 ask=103767
+[   22.441898] sysrq: Show backtrace of all active CPUs
+[   22.441902] NMI backtrace for cpu 0
+[   22.441905] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   22.441907] Call Trace:
+[   22.441908]  <TASK>
+[   22.441916]  dump_stack_lvl+0x76/0xa0
+[   22.441920]  dump_stack+0x10/0x20
+[   22.441921]  nmi_cpu_backtrace+0xe7/0x120
+[   22.441928]  ? vprintk_default+0x1d/0x30
+[   22.441931]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   22.441934]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   22.441935]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   22.441936]  sysrq_handle_showallcpus+0x1a/0x30
+[   22.441938]  __handle_sysrq+0xe5/0x260
+[   22.441939]  write_sysrq_trigger+0x62/0x90
+[   22.441941]  proc_reg_write+0x69/0xa0
+[   22.441943]  vfs_write+0x10d/0x480
+[   22.441945]  ? switch_fpu_return+0x62/0x110
+[   22.441948]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0xe0
+[   22.441949]  ? do_syscall_64+0x116/0x5a0
+[   22.441951]  ksys_write+0x71/0xf0
+[   22.441952]  __x64_sys_write+0x19/0x30
+[   22.441952]  x64_sys_call+0x259/0x26e0
+[   22.441952]  do_syscall_64+0xd9/0x5a0
+[   22.441953]  ? __x64_sys_fcntl+0x97/0x130
+[   22.441955]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   22.441956]  ? do_syscall_64+0x116/0x5a0
+[   22.441957]  ? restore_fpregs_from_fpstate+0x3d/0xc0
+[   22.441958]  ? switch_fpu_return+0x62/0x110
+[   22.441959]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0x100
+[   22.441960]  ? irqentry_exit+0x9d/0x640
+[   22.441974]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   22.441976] RIP: 0033:0x464314
+[   22.441978] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   22.441984] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   22.441986] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   22.441986] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   22.441987] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   22.441987] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   22.441987] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   22.441988]  </TASK>
+[   22.442002] NMI backtrace for cpu 1
+[   22.442004] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   22.442005] RIP: 0033:0x40496c
+[   22.442007] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   22.442008] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   22.442009] RAX: 00007f5c7a248000 RBX: 00000000089c2b41 RCX: 0000000000002692
+[   22.442009] RDX: 00000000089c2b41 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   22.442009] RBP: ffffffffbb6f97c0 R08: 00000000004cd840 R09: 0000000000000200
+[   22.442010] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   22.442010] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   22.442010] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=23 fires=23 late=0.0ms up=23.138 date=1798051295.463 boot=ae1dd8d0 ctr=51573007358 fp=0 ram=561/0 disk=364912/0 tcp=0/0/0 conn=0 sleeps=20412 gaps=1 cpu=19664,20451 ping=298219,298219 ask=108572
+[   23.446428] sysrq: Show backtrace of all active CPUs
+[   23.446433] NMI backtrace for cpu 0
+[   23.446435] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   23.446437] Call Trace:
+[   23.446438]  <TASK>
+[   23.446440]  dump_stack_lvl+0x76/0xa0
+[   23.446444]  dump_stack+0x10/0x20
+[   23.446444]  nmi_cpu_backtrace+0xe7/0x120
+[   23.446446]  ? vprintk_default+0x1d/0x30
+[   23.446449]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   23.446451]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   23.446452]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   23.446453]  sysrq_handle_showallcpus+0x1a/0x30
+[   23.446455]  __handle_sysrq+0xe5/0x260
+[   23.446469]  write_sysrq_trigger+0x62/0x90
+[   23.446470]  proc_reg_write+0x69/0xa0
+[   23.446473]  vfs_write+0x10d/0x480
+[   23.446475]  ksys_write+0x71/0xf0
+[   23.446476]  __x64_sys_write+0x19/0x30
+[   23.446476]  x64_sys_call+0x259/0x26e0
+[   23.446478]  do_syscall_64+0xd9/0x5a0
+[   23.446480]  ? switch_fpu_return+0x62/0x110
+[   23.446482]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0x100
+[   23.446484]  ? irqentry_exit+0x9d/0x640
+[   23.446485]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   23.446487] RIP: 0033:0x464314
+[   23.446489] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   23.446490] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   23.446491] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   23.446491] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   23.446492] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   23.446492] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   23.446492] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   23.446493]  </TASK>
+[   23.446500] NMI backtrace for cpu 1
+[   23.446502] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   23.446504] RIP: 0010:native_write_msr+0xd/0x40
+[   23.446507] Code: c9 5f fb ff eb cc e8 82 28 35 01 66 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 48 89 f2 89 f9 89 f0 48 c1 ea 20 0f 30 <66> 90 31 c0 31 d2 31 c9 31 f6 31 ff c3 cc cc cc cc 55 31 d2 48 89
+[   23.446507] RSP: 0000:ffffc8e9402cbe28 EFLAGS: 00000012
+[   23.446509] RAX: 0000000076c23412 RBX: ffff88b98f91cac0 RCX: 00000000000006e0
+[   23.446515] RDX: 0000000000000015 RSI: 0000001576c23412 RDI: 00000000000006e0
+[   23.446516] RBP: ffffc8e9402cbe30 R08: 0000000000000000 R09: 0000000000000000
+[   23.446516] R10: 0000000000000000 R11: 0000000000000000 R12: 00000ab7cdef8471
+[   23.446517] R13: 0000000000000000 R14: 0000000574b5e9ed R15: ffff88b98f921a80
+[   23.446520] FS:  00000000381e73c0(0000) GS:ffff88b9f9cda000(0000) knlGS:0000000000000000
+[   23.446522] CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+[   23.446522] CR2: 00000000381e9948 CR3: 000000000320c000 CR4: 0000000000350ef0
+[   23.446525] Call Trace:
+[   23.446526]  <TASK>
+[   23.446527]  ? lapic_next_deadline+0x26/0x50
+[   23.446535]  clockevents_program_event+0xba/0x220
+[   23.446538]  tick_program_event+0x43/0xa0
+[   23.446539]  hrtimer_interrupt+0x12d/0x260
+[   23.446541]  __sysvec_apic_timer_interrupt+0x56/0x160
+[   23.446542]  sysvec_apic_timer_interrupt+0x47/0xc0
+[   23.446543]  asm_sysvec_apic_timer_interrupt+0x1b/0x20
+[   23.446544] RIP: 0033:0x40496c
+[   23.446545] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   23.446546] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   23.446546] RAX: 00007f5c7a248000 RBX: 00000000092e3b41 RCX: 0000000000002b37
+[   23.446547] RDX: 00000000092e3b41 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   23.446547] RBP: ffffffffb6df17c0 R08: 00000000004cd840 R09: 0000000000000200
+[   23.446548] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   23.446548] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   23.446549]  </TASK>
+GT line=24 fires=24 late=0.0ms up=24.138 date=1798051296.463 boot=ae1dd8d0 ctr=54608679688 fp=0 ram=579/0 disk=378334/0 tcp=0/0/0 conn=0 sleeps=21379 gaps=1 cpu=20574,21417 ping=314582,314582 ask=113472
+[   24.453117] sysrq: Show backtrace of all active CPUs
+[   24.453121] NMI backtrace for cpu 0
+[   24.453124] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   24.453126] Call Trace:
+[   24.453128]  <TASK>
+[   24.453129]  dump_stack_lvl+0x76/0xa0
+[   24.453133]  dump_stack+0x10/0x20
+[   24.453134]  nmi_cpu_backtrace+0xe7/0x120
+[   24.453136]  ? vprintk_default+0x1d/0x30
+[   24.453139]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   24.453141]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   24.453142]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   24.453143]  sysrq_handle_showallcpus+0x1a/0x30
+[   24.453145]  __handle_sysrq+0xe5/0x260
+[   24.453146]  write_sysrq_trigger+0x62/0x90
+[   24.453148]  proc_reg_write+0x69/0xa0
+[   24.453150]  vfs_write+0x10d/0x480
+[   24.453152]  ? filp_flush+0x8f/0xb0
+[   24.453154]  ? __x64_sys_close+0x3e/0x90
+[   24.453155]  ksys_write+0x71/0xf0
+[   24.453156]  __x64_sys_write+0x19/0x30
+[   24.453169]  x64_sys_call+0x259/0x26e0
+[   24.453171]  do_syscall_64+0xd9/0x5a0
+[   24.453178]  ? switch_fpu_return+0x62/0x110
+[   24.453181]  ? arch_exit_to_user_mode_prepare.isra.0+0xc3/0x100
+[   24.453183]  ? irqentry_exit+0x9d/0x640
+[   24.453185]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   24.453186] RIP: 0033:0x464314
+[   24.453188] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   24.453189] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   24.453190] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   24.453191] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   24.453191] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   24.453191] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   24.453192] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   24.453193]  </TASK>
+[   24.453206] NMI backtrace for cpu 1
+[   24.453208] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   24.453209] RIP: 0033:0x40496c
+[   24.453211] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   24.453217] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   24.453219] RAX: 00007f5c7a248000 RBX: 0000000009bfafc1 RCX: 00000000000045da
+[   24.453219] RDX: 0000000009bfafc1 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   24.453220] RBP: ffffffffb25373c0 R08: 00000000004cd840 R09: 0000000000000200
+[   24.453220] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   24.453221] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   24.453221] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=25 fires=25 late=0.0ms up=25.138 date=1798051297.463 boot=ae1dd8d0 ctr=57679166732 fp=0 ram=596/0 disk=391715/0 tcp=0/0/0 conn=0 sleeps=22346 gaps=1 cpu=21476,22385 ping=330895,330895 ask=118292
+[   25.458368] sysrq: Show backtrace of all active CPUs
+[   25.458373] NMI backtrace for cpu 0
+[   25.458376] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   25.458378] Call Trace:
+[   25.458379]  <TASK>
+[   25.458381]  dump_stack_lvl+0x76/0xa0
+[   25.458385]  dump_stack+0x10/0x20
+[   25.458386]  nmi_cpu_backtrace+0xe7/0x120
+[   25.458388]  ? vprintk_default+0x1d/0x30
+[   25.458391]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   25.458405]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   25.458406]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   25.458407]  sysrq_handle_showallcpus+0x1a/0x30
+[   25.458410]  __handle_sysrq+0xe5/0x260
+[   25.458411]  write_sysrq_trigger+0x62/0x90
+[   25.458412]  proc_reg_write+0x69/0xa0
+[   25.458415]  vfs_write+0x10d/0x480
+[   25.458417]  ? inode_set_ctime_to_ts+0x34/0xc0
+[   25.458424]  ? setattr_copy+0x1e0/0x250
+[   25.458426]  ksys_write+0x71/0xf0
+[   25.458427]  __x64_sys_write+0x19/0x30
+[   25.458427]  x64_sys_call+0x259/0x26e0
+[   25.458429]  do_syscall_64+0xd9/0x5a0
+[   25.458431]  ? do_fcntl+0x53a/0x6c0
+[   25.458432]  ? __x64_sys_fcntl+0x97/0x130
+[   25.458433]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   25.458434]  ? do_syscall_64+0x116/0x5a0
+[   25.458435]  ? terminate_walk+0xd0/0x120
+[   25.458436]  ? path_openat+0x124/0x2c0
+[   25.458437]  ? hrtimer_nanosleep+0x8b/0x110
+[   25.458439]  ? do_file_open+0xe0/0x1b0
+[   25.458440]  ? filp_flush+0x8f/0xb0
+[   25.458442]  ? __x64_sys_close+0x3e/0x90
+[   25.458443]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   25.458444]  ? do_syscall_64+0x116/0x5a0
+[   25.458445]  ? __x64_sys_dup2+0x2e/0xd0
+[   25.458446]  ? arch_exit_to_user_mode_prepare.isra.0+0xd/0xe0
+[   25.458446]  ? do_syscall_64+0x116/0x5a0
+[   25.458447]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   25.458449] RIP: 0033:0x464314
+[   25.458451] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   25.458451] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   25.458453] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   25.458453] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   25.458454] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   25.458454] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   25.458454] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   25.458460]  </TASK>
+[   25.458477] NMI backtrace for cpu 1
+[   25.458479] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   25.458481] RIP: 0033:0x40496c
+[   25.458483] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   25.458483] RSP: 002b:00007fff05aa7810 EFLAGS: 00000206
+[   25.458484] RAX: 00007f5c7a248000 RBX: 000000000a529481 RCX: 0000000000003183
+[   25.458485] RDX: 000000000a529481 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   25.458485] RBP: ffffffffadbc4dc0 R08: 00000000004cd840 R09: 0000000000000200
+[   25.458485] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   25.458486] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   25.458486] FS:  00000000381e73c0 GS:  0000000000000000
+GT line=26 fires=26 late=0.0ms up=26.138 date=1798051298.463 boot=ae1dd8d0 ctr=60738854013 fp=0 ram=614/0 disk=405153/0 tcp=0/0/0 conn=0 sleeps=23315 gaps=1 cpu=22383,23354 ping=347256,347256 ask=123132
+[   26.465626] sysrq: Show backtrace of all active CPUs
+[   26.465630] NMI backtrace for cpu 0
+[   26.465633] CPU: 0 UID: 0 PID: 84 Comm: init Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   26.465647] Call Trace:
+[   26.465649]  <TASK>
+[   26.465651]  dump_stack_lvl+0x76/0xa0
+[   26.465655]  dump_stack+0x10/0x20
+[   26.465655]  nmi_cpu_backtrace+0xe7/0x120
+[   26.465657]  ? vprintk_default+0x1d/0x30
+[   26.465660]  ? __pfx_nmi_raise_cpu_backtrace+0x10/0x10
+[   26.465662]  nmi_trigger_cpumask_backtrace+0x144/0x160
+[   26.465663]  arch_trigger_cpumask_backtrace+0x15/0x30
+[   26.465669]  sysrq_handle_showallcpus+0x1a/0x30
+[   26.465672]  __handle_sysrq+0xe5/0x260
+[   26.465673]  write_sysrq_trigger+0x62/0x90
+[   26.465675]  proc_reg_write+0x69/0xa0
+[   26.465677]  vfs_write+0x10d/0x480
+[   26.465679]  ? ksys_dup3+0x9d/0x120
+[   26.465681]  ksys_write+0x71/0xf0
+[   26.465681]  __x64_sys_write+0x19/0x30
+[   26.465682]  x64_sys_call+0x259/0x26e0
+[   26.465683]  do_syscall_64+0xd9/0x5a0
+[   26.465685]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[   26.465692] RIP: 0033:0x464314
+[   26.465694] Code: c7 00 16 00 00 00 b8 ff ff ff ff c3 66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa 80 3d 7c 1a 1a 00 00 74 13 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 54 c3 0f 1f 00 55 48 89 e5 48 83 ec 20 48 89
+[   26.465695] RSP: 002b:00007ffc9684ed78 EFLAGS: 00000202 ORIG_RAX: 0000000000000001
+[   26.465697] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 0000000000464314
+[   26.465697] RDX: 0000000000000002 RSI: 000000001f406400 RDI: 0000000000000001
+[   26.465698] RBP: 00007ffc9684eda0 R08: 0000000000000001 R09: 0000000000000007
+[   26.465698] R10: 00000000000001b6 R11: 0000000000000202 R12: 000000001f406400
+[   26.465698] R13: 0000000000000002 R14: 0000000000000000 R15: 000000001f405c00
+[   26.465699]  </TASK>
+[   26.465712] NMI backtrace for cpu 1
+[   26.465715] CPU: 1 UID: 0 PID: 102 Comm: gt Not tainted 7.0.0-56-generic #56~24.04.1-Ubuntu PREEMPT(lazy) 
+[   26.465716] RIP: 0033:0x40496c
+[   26.465717] Code: a6 80 01 00 00 c4 41 7e 6f ae a0 01 00 00 c4 41 7e 6f b6 c0 01 00 00 c4 41 7e 6f be e0 01 00 00 48 c7 c1 20 4e 00 00 48 ff 00 <48> ff c9 75 f8 c4 c1 7e 7f 07 c4 c1 7e 7f 4f 20 c4 c1 7e 7f 57 40
+[   26.465718] RSP: 002b:00007fff05aa7810 EFLAGS: 00000202
+[   26.465719] RAX: 00007f5c7a248000 RBX: 000000000ae1bc01 RCX: 0000000000002572
+[   26.465720] RDX: 000000000ae1bc01 RSI: 0000000000000000 RDI: 00007fff05aa7630
+[   26.465720] RBP: ffffffffa94311c0 R08: 00000000004cd840 R09: 0000000000000200
+[   26.465720] R10: 0000000000000001 R11: 0000000000000202 R12: c4ceb9fe1a85ec53
+[   26.465721] R13: ff51afd7ed558ccd R14: 000000000050edc0 R15: 000000000050ebc0
+[   26.465721] FS:  00000000381e73c0 GS:  0000000000000000

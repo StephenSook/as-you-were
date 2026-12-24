@@ -1206,25 +1206,29 @@ async fn serve<C: cluster::Cluster>(
             at_most.as_secs_f64()
         );
     }
-    let worker = work::Worker::new(work::Parts {
-        cluster: cluster.clone(),
-        link,
-        memory: Arc::new(memory::Module::new(
-            move_reader,
-            move_self_check,
-            putting_away,
-        )),
-        processes,
-        paths,
-        spare: usize::try_from(own.worker().spare)?,
-        sockets: sockets.clone(),
-        maker: made,
-        network,
-        nets: inside::Nets {
-            gateway,
-            largest: net::MTU,
+    let raised = work::raised::Records::from_environment()?;
+    let worker = work::Worker::taking_back(
+        raised,
+        work::Parts {
+            cluster: cluster.clone(),
+            link,
+            memory: Arc::new(memory::Module::new(
+                move_reader,
+                move_self_check,
+                putting_away,
+            )),
+            processes,
+            paths,
+            spare: usize::try_from(own.worker().spare)?,
+            sockets: sockets.clone(),
+            maker: made,
+            network,
+            nets: inside::Nets {
+                gateway,
+                largest: net::MTU,
+            },
         },
-    })?
+    )?
     .with_guests(guests)
     .with_longest(usize::try_from(own.longest())?)
     .with_move_way(own.move_way)
@@ -1232,6 +1236,7 @@ async fn serve<C: cluster::Cluster>(
     .with_landing(landing)
     .with_held_by_deletes(held_by_deletes)
     .with_runs(runs)
+    .with_keeps(work::protection::Keeps::from_environment()?)
     .with_move_connections(own.move_connections)
     .with_library(
         flags

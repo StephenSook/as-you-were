@@ -2,7 +2,9 @@
 #include <linux/module.h>
 
 #include "abi.h"
+#include "crash.h"
 #include "keep.h"
+#include "still.h"
 #include "virtax.h"
 
 /*
@@ -82,6 +84,9 @@ static int __init virtax_host_init(void)
 		goto storage;
 	virtax_keep_take_over();
 	virtax_unlock();
+	/* Neither can fail the start. Both write into the room, so not before what was found counts. */
+	virtax_crash_start();
+	virtax_still_start();
 	return 0;
 storage:
 	misc_deregister(&virtax_storage_device);
@@ -101,6 +106,8 @@ pages:
 
 static void __exit virtax_host_exit(void)
 {
+	virtax_still_end();
+	virtax_crash_end();
 	virtax_away_stop();
 	misc_deregister(&virtax_storage_device);
 	misc_deregister(&virtax_memory_device);

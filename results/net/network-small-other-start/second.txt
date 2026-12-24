@@ -1,0 +1,4 @@
+in the image: MemAvailable:     918376 kB
+raise-net: the right list: the list is of start 0feabe03-72e2-44d3-ac05-28acae4c3e6e of this server, and start 53875abc-3cc3-426d-a1eb-60ee695e28b6 crashed
+exit 1
+the round left the card down; it is brought up only to fetch the results

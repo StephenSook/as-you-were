@@ -1,17 +1,37 @@
 # One round, and who decides about it
 
-A caller outside the test server opens two TCP connections to a guest and numbers its requests. Then
+To ask both judges about one folder yourself, from the root of the repository:
+
+    python3 tests/rounds/record.py results/witness-checks/1-panic
+
+It needs Python 3.12 and Go, and no server. Each judge answers with one line: its verdict and its
+reasons. The folder can be one that was recorded (like this one) or a packed one (results/run-plain).
+It is only read.
+
+The judges change with time, and a round of an older form counts for nothing today. Each round names the
+commit it was made with and the hash of each program that it used. To ask the judges of that commit:
+
+    python3 tests/rounds/record.py --then results/witness-checks/1-panic
+
+Only a commit of this repository's own history is taken, so a round that somebody sends cannot bring a
+program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
+from before form 5 do not name all of them and are refused.
+
+A caller outside the test server opens two TCP connections to a guest and numbers its requests. (The
+guest opens the second one itself, so it has to be able to reach the caller: one behind a home router gets
+INCOMPLETE `guest_error`.) Then
 something happens to the server: nothing (`live`), a restart of the guest (`restart`) or a crash of
 the whole server (`panic`). Two more rounds have no crash and a guest that does not answer: all its
-processors stand still (`stopped`), or its old connections bring nothing more (`cut`). The caller goes on with the numbers on the same two connections and
-writes down everything it asked and heard.
+processors stand still (`stopped`), or its old connections bring nothing more (`cut`). The caller goes
+on with the numbers on the same two connections and writes down everything it asked and heard.
 
 Two judges read these files afterwards: `judge.py` and `recheck.go`. They hold the same checks under
 the same names and were written one after the other in two languages, so that a mistake in one of them
 shows as a disagreement. The verdict that the caller itself wrote down is no input for them.
 
-The form below is schema 4. It is fixed: a later need gets a new field, never a new meaning of an old
-one. A round in an older form is INCOMPLETE. `test_form.py` compares the tables here with real files,
+The form below is schema 5. It is fixed: a later need gets a new field, never a new meaning of an old
+one. A round in an older form is INCOMPLETE, and its reason `recorded_before_form_5` says that this is
+no fault of the round. `test_form.py` compares the tables here with real files,
 in both directions.
 
 ## When a crash round passes
@@ -19,24 +39,61 @@ in both directions.
 Every point has to be shown by files of the round. One point violated: FAIL with its name. One point
 not measured, or its file missing or empty: INCOMPLETE with its name. No switch turns a point off.
 
-| | What has to be shown | Checks | Names of a violation | Names of a gap |
-|---|---|---|---|---|
-| 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was. | `crash` `taken_over` | `server_crashed_again` `same_kernel` | `missing_crash` `missing_crash_record` `missing_second_linux` |
-| 2 | Requests of the caller lay between the order to crash and the sight of it. | `requests` | | `no_request_in_crash` `missing_crash_times` |
-| 3 | The old connections carry replies after the crash. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. | `numbers` `replies` `proofs` `word` `stream` `carried` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` | `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
-| 4 | The guest spoke by itself on the old connection, with a line made after the crash. | `spoke` | `wrong_pulse` | `unproven_pulse` |
+The bars stand in `bars.json`: what has to be shown, the four limits, what counts as caught for each
+planted fault, and what is only measured. Both judges read their limits from there and hold none of
+their own. `plan.sha256` has its hash, so none of them moves by accident, and `test_bars.py` moves each
+one and looks whether both judges follow.
+
+<!-- made by tests/rounds/bars.py readme -->
+
+|  | What has to be shown | Checks | FAIL | INCOMPLETE |
+| --- | --- | --- | --- | --- |
+| 1 | The planted crash is on this server's console. A second kernel started after it with the record of the crash, and the server has another boot ID. It is known which kernel that was, and it runs for less time than has passed since the order to crash. Just before it this server said the random name of the round on the same console. | `crash` `taken_over` | `server_crashed_again` `same_kernel` `started_before_the_crash` | `missing_crash` `missing_planted_line` `missing_crash_record` `missing_second_linux` `missing_uptime` |
+| 2 | When the server stopped, a request of the caller was on its way, or a line that the guest had been asked for, and it came through when the machine went on. `met_by` says which of the two. The caller asked without a pause from the order to crash until another Linux was there. | `requests` |  | `no_request_met_the_crash` `answer_read_late` `missing_crash_times` |
+| 3 | The old connections carry replies to what was asked when another Linux was there. No number is missing, doubled or wrong. Each reply is signed with a secret that lies only in the guest's memory. For the caller's own Linux it was one and the same connection all the time, each of the two: open, between the same ends, and with every byte counted once. | `numbers` `replies` `proofs` `word` `stream` `carried` `one_connection` | `out_of_order` `chain_or_challenge` `reverse_sequence` `clock_not_advancing` `times_disagree` `guest_fields` `wrong_word` `guest_silent` `connection_silent` `connection_reset` `connection_closed` `other_connection` `counters_went_back` `bytes_unaccounted` `guest_error` `oversized_reply` `extra_reply` `reconnected` `reconnect` `shell_challenge` `malformed_reply` `original_connection_lost` | `missing_tcp` `missing_one_connection` `missing_numbers` `missing_replies` `missing_proofs` `missing_verifier` `missing_word` `missing_stream` `no_reply_after_crash` |
+| 4 | The guest spoke by itself on the old connection, with a line made when another Linux was there. | `spoke` | `wrong_pulse` | `unproven_pulse` |
 | 5 | It is the same life of the guest: same boot ID, same secret, same count of starts. virtax has the same record of the machine. | `same_guest` `starts` | `guest_restarted` `identity_changed` `machine_started_again` `machine_changed` | `missing_same_guest` `missing_starts` `missing_machine` |
 | 6 | A new connection finds the same guest, and the checks of 5, 7, 8 and 9 find it well there too. | `new_connection` | `guest_restarted` `identity_changed` | `missing_inspection` `missing_new_connection` |
 | 7 | Every processor of the guest ran again, and a timer that was bound to it started and fired. There are as many as the machine was made with. | `processors` | `processor_stalled` `timer_stalled` `processors_changed` `guest_kernel` | `missing_processors` `missing_timers` `missing_kernel` `missing_devices` |
 | 8 | Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
-| 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. | before all others | `server_fault`, and the verdict is INVALID | `unchecked_server` |
+| 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
+|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` |
 
-`files` `events` `server` `questions` `order` and `closing` look at the files themselves: are they
-whole, of this form, from one server and one planned round, and in order? Their names: `step_twice`
-`server_replaced` `server_restarted` `missing_meta` `missing_server` `missing_trial`
-`missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` and
-`missing_` with the name of a file or check. A folder whose checksums do not fit is `wrong_checksum`.
+| Limit |  | What it means |
+| --- | --- | --- |
+| `recovery_ms` | 120,000 | What a request gets that is on its way when the server dies. One that waited for longer counts as never answered, and the round is FAIL `guest_silent` or `connection_silent`. |
+| `rest_ms` | 500 | The caller sends its next request sooner than this after an answer. If it rested for longer around the crash, nothing was on its way, and the round is INCOMPLETE. |
+| `timer_ms` | 10 | A timer that was bound to a processor of the guest fired this long after its start, or later. One that shows less did not run. |
+| `connections` | 2 | One was opened by the caller, one by the guest. Both have to live on. |
+
+| Case | What is done | Caught if the round is | with one of | and never with |
+| --- | --- | --- | --- | --- |
+| `live` | Nothing happens to the server. A judge that finds a crash here is wrong. | PASS `no_crash_continuous` |  |  |
+| `restart` | virtax restarts the machine in good order. Its memory and its connections are gone, its disk stays. | FAIL `guest_restarted` | `connection_reset` `connection_closed` | `disk_lost_writes` |
+| `panic` | The server's Linux crashes, with virtax alone on it. | FAIL `guest_restarted` | `connection_reset` `connection_closed` |  |
+| `panic` | The server's Linux crashes, with our second Linux asleep on it. | PASS `crash_survived` |  |  |
+| `stopped` | The program in the guest is stopped. The server is well. | FAIL `guest_silent` |  |  |
+| `cut` | The old connections bring nothing more. The guest is well, and a new connection finds it. | FAIL `connection_silent` |  |  |
+
+| Only measured | What it says |
+| --- | --- |
+| `silence_ms` | For how long the caller heard nothing around the crash. No round fails because this is long, as long as the answer comes within `recovery_ms`. |
+| `waited_ms` | For how long the request waited that met the crash. |
+| `met_by` | Which of the two it was: a request, or a line that the guest was asked for. |
+| `next_wait_ms` | The second longest wait after the order to crash. |
+| `next_wait_at_ms` | When it began, counted from the order to crash. |
+| `next_wait_by` | Which of the two it was. |
+| `resent` | How many segments the caller's Linux sent once more. |
+| `confirmed` | How many numbers the guest had confirmed. |
+| `on_disk` | How many of those are on the disk. That one is missing is judged by point 8. This says how many. |
+
+<!-- end of what bars.py made -->
+
+A check that cannot read what it needs says `missing_` and its own name, and a file that is not there
+`missing_` and the name of the file. A folder whose checksums do not fit is `wrong_checksum`.
+`recheck.go` alone reads packed folders only, and calls one without checksums `not_packed`. That is no
+sign of a change: `record.py` packs it.
 
 All checks run, in the order of the list `CHECKS`, and every violation is named: after a crash of a
 plain server `guest_restarted` and `disk_lost_writes` stand side by side. The one that is found
@@ -46,7 +103,7 @@ A PASS has two names, so that one is not taken for the other. `crash_survived`: 
 shown. `no_crash_continuous`: a `live` round, where nothing happened to the server and nothing is
 shown about a crash. `restart`, `stopped` and `cut` can never be PASS.
 
-Four things need a word more:
+These things need a word more:
 
 - **Memory does not vouch for the disk.** After a takeover the guest's memory lives, and with it the
   copy that Linux keeps of each file. So the guest reads its file of numbers and its count of starts
@@ -55,6 +112,32 @@ Four things need a word more:
   asked and what was answered to it, not from what the guest says. A number that was on its way and
   not confirmed may be there or not, and after an `arm` also the word of the guest that follows it.
   What is there has to be whole and in order, with nothing after the last one.
+- **The crash has to meet a request.** The last line of a crashed server is not its end: the processor
+  that prints it stops the others afterwards, and the guest answers until then. So the caller asks on
+  until another Linux is there, and never waits more than 500 ms with its next number: no server
+  crashes and comes back in so short a time. So the stop lies in the wait of a request, or of a line
+  that the guest was asked for before (`arm`) and sends by itself. That wait is `waited_ms`, and
+  `silence_ms` is the whole time in which the caller heard nothing. A pause of the caller counts for
+  nothing once a request has waited longer than 500 ms and past the last line of the old Linux.
+  tests/rounds/recorded holds three real rounds of a caller that stopped at that line: one met no
+  request and has to be INCOMPLETE, though all was well afterwards. The other two met one.
+- **The guest's own word has to be new.** The caller asks for it (`arm`) and the guest sends it 200 ms
+  later, 20 ms while the server crashes. In a round in which the guest speaks first one was asked for
+  before the event. A slow caller can begin to listen after that one was sent, and then it shows
+  nothing about the time after the event. So the caller always asks for one more afterwards.
+- **The caller's own Linux is a witness too.** The numbers on a connection could be right on another
+  one that took its place. So after every answer the caller asks its Linux (TCP_INFO, no rights are
+  needed) for the state of both connections and for what TCP counted. Both judges work out how many
+  bytes each question and each answer has, and exactly these have to be sent and acknowledged. When a
+  plain server is back, the new guest does not know the old connections and resets them. The caller
+  waits for that, up to 60 s, and a crash of a plain server counts as a control only with it. How
+  often Linux had to send something again (`resent`) is measured and told and never judged.
+- **A real server is heard by another one.** A virtual server (`rig` is `qemu`) has the computer under it,
+  which keeps its console and knows its process. A real one (`metal`) has no such computer. So another
+  server takes its console over the network, and it has to be another one with a life of its own: another
+  address, another host key, another boot ID, and the same boot ID all the time. The server itself is
+  known by its address and its host key. Of both only a hash is written down. A line can get lost on the
+  way, and then the round is INCOMPLETE, never more. All other points are the same for both kinds.
 - **What a plain server loses is counted.** `confirmed` is how many numbers were answered to the caller
   in this round, and `on_disk` how many of them a new connection found on the guest's disk after the
   event. An orderly restart has to keep them all, or the round does not count (`hits` 0).
@@ -94,7 +177,7 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `dispatch.offset` | The length of the server's console by then. Older lines count for nothing. |
 | `panic` | The crash was seen on the console. |
 | `panic.asked_ns` `panic.asked_ms` | When the order to crash went out, on the computer's clock and as `t_ms`. |
-| `panic.seen_ms` | When the caller knew of the crash. The server died at some point between `asked_ms` and this, so answers can lie between the two. |
+| `panic.seen_ms` | When the caller knew of the crash. This is not the moment in which the server died: it answers after `asked_ms`, and even a while after its last line. |
 | `panic.seen_by` | `driver`: the server driver waited for the line and told at once, within about 0.1 s. `search`: it did not, the caller found the line later, and `seen_ms` is only a latest time. |
 | `panic.line` `panic.console` | The line that shows it, and the file that has it. |
 | `panic.console_from` | Where on the console the search began. |
@@ -107,13 +190,17 @@ One line for each step, in the order in which they happened. In a run folder it 
 | `silenced.server` `silenced.event_id` | The server and the round. |
 | `second_linux` | A Linux runs that has the memory of a crashed one (/proc/vmcore). |
 | `second_linux.release` `second_linux.build` `second_linux.boot` | Which one: `uname -r`, `uname -v` and its boot ID. |
+| `second_linux.up_ms` | How long it ran by then, by its own /proc/uptime. |
 | `second_linux.server` `second_linux.event_id` | The server and the round. |
 | `kernel_changed` | The server answers with another boot ID. |
 | `kernel_changed.before` `kernel_changed.after` | Both boot IDs. |
+| `kernel_changed.up_ms` | How long the Linux that answers now ran by then, by its own /proc/uptime. |
 | `kernel_changed.server` `kernel_changed.event_id` | The server and the round. |
-| `traffic_stopped` | The numbered requests around the crash ended. |
+| `unfinished` | A request got only a part of its answer, or one that is wrong in its form. Without this step nothing came, or the whole answer is in guest.jsonl. |
+| `unfinished.count` | The number of the request. |
+| `unfinished.from_caller` `unfinished.from_guest` | What was heard on the connection that the caller opened, and on the one that the guest opened. null: nothing. Of a line that broke off only its length is given. The guest's answer about the word is left out. |
+| `traffic_stopped` | The numbered requests around the crash ended: another Linux was there and answered one more of them, or the connections were lost. |
 | `traffic_stopped.reason` | `answered`, `new_start` if another start of the guest was found, or the kind of error. |
-| `traffic_stopped.silence_ms` | The longest time in which the caller heard nothing. |
 | `stream` | How the two connections ended. |
 | `stream.result` | `continuous` or a name from the list above. |
 | `stream.count` | The last number that was answered. |
@@ -176,38 +263,61 @@ One line for each answer that came. Every number is on the guest's disk before i
 | `devices.console` | The line that the guest wrote to its serial port: `witness-` and the chain. |
 | `devices.kernel` | The guest's kernel, `uname -r`. |
 
+## tcp.jsonl
+
+What the Linux of the caller counted on the two connections: one line after the opening, one after each
+answer but the last, and after a failure one or two more.
+
+| Field | Meaning |
+|---|---|
+| `count` | How many numbers were answered by then. |
+| `t_ms` | When Linux was asked. |
+| `from_caller` `from_guest` | The connection that the caller opened, and the one that the guest opened. |
+| `from_caller.state` `from_guest.state` | As Linux calls it: 1 is open, 7 closed (after a reset too), 8 closed by the other side. |
+| `from_caller.socket` `from_guest.socket` | The number of the socket in the caller's Linux. |
+| `from_caller.ends` `from_guest.ends` | A hash of both addresses and ports, with a random number in it that is thrown away: it shows only whether they are still the same. Null when the connection is gone. |
+| `from_caller.sent` `from_guest.sent` `from_caller.read` `from_guest.read` | The bytes that the caller wrote and read since the opening, by its own count. |
+| `from_caller.acked` `from_guest.acked` `from_caller.received` `from_guest.received` | The bytes that the other side acknowledged and that came in, as TCP counts them from the start of the connection. |
+| `from_caller.resent` `from_guest.resent` | Segments that were sent again. |
+| `from_caller.unread_ms` `from_guest.unread_ms` | How long ago the last bytes came in on this connection. So a caller that slept cannot take its own sleep for a wait. |
+| `from_caller.segs_out` `from_guest.segs_out` `from_caller.segs_in` `from_guest.segs_in` | All segments that went out and came in. |
+
 ## meta.json
 
 One line about the server and the plan. In a run folder it is `server.json`.
 
 | Field | Meaning |
 |---|---|
-| `schema` | 4 |
+| `schema` | 5 |
 | `case` `first` | As in the plan. |
-| `trial` | One line of the plan, from cases.json and seeds.json. |
+| `trial` | One line of the plan. It follows from cases.json, the number of the round and its seed, and `judge.py` works it out again. Each round gets a new seed, `run.py --seed` plays given ones again. |
 | `trial.case` `trial.round` `trial.seed` `trial.first` `trial.delay_ms` | What happens, the number of the round, its seed, who speaks next after the event, and the pause before it. |
 | `trial.expected` `trial.reason` | What has to come out. |
 | `trial.takeover` | The server holds a second Linux of ours. Then a crash has to be survived, and the version of virtax may be ours. |
 | `event_id` | The round's own random name. |
 | `server` | The number of the test server. |
 | `start_ns` | `t_ms` 0 on the computer's clock. |
-| `qemu_pid` `start_ticks` `end_ticks` | The process of the test server and its start time, before and after. It has to be the same one. |
+| `rig` | What kind of server it was: `qemu` for a virtual one, `metal` for a real one. Rounds of both are never one number. |
+| `qemu_pid` `start_ticks` `end_ticks` | Only with `qemu`: the process of the test server and its start time, before and after. It has to be the same one. |
+| `server_id_before` `server_id_after` | Only with `metal`: a hash of the server's address and host key, with a random number in it that is thrown away. It has to be the same one. |
+| `listener_id_before` `listener_id_after` | Only with `metal`: the same of the other server, which heard the console. |
+| `listener_boot_before` `listener_boot_after` | Only with `metal`: its boot ID. It has to live on. |
 | `server_boot_before` `server_boot_after` | The server's boot IDs. |
 | `post_notifiers` | false: `crash_kexec_post_notifiers` is off, a crash goes to the second kernel at once. |
 | `before` `after` | virtax' own record of the machine, before and after. |
 | `before.id` `before.phase` `before.on` `before.made` `before.cpus` | Its ID, `running`, its server, when it was made, and with how many processors. |
 | `after.id` `after.phase` `after.on` `after.made` `after.cpus` | The same. Only `after.phase` with `unknown` if virtax gave no answer. |
-| `virtax` | The version line of `vx`. Of a plain server the one of the makers' release. A build of ours says 0.1.18 or 0.1.18+ayw.(hash), and its commit. |
+| `virtax` | The version line of `vx`. Its release has to be in the table of both judges (`VIRTAX`), with the commit that belongs to it. A build of ours has `+ayw.` and the beginning of our commit after the release and then our whole commit, which has to be `provenance.build`, and it is no control. New rounds are made with the release that `tests/qemu/virtax.txt` names. Rounds of two releases are never one number. |
 | `stage` | How far the server came: `second_linux`, or `full_server` if it is a whole one again. |
 | `by_hand` | What was done by hand to help, one line each. Empty for a round that counts. |
-| `silence_ms` | As in `traffic_stopped`, null without a crash. |
 | `disk_survived` | The marker on the guest's disk was the same in the end. |
 | `provenance` | What ran. |
 | `provenance.commit` `provenance.source_sha256` | The commit, and the hash of each program here. |
+| `provenance.build` | The commit of our build of virtax, as the list says that was written when it was made. Null: virtax' own build ran. |
 | `provenance.release_sha256` `provenance.guest_image` | The hash of virtax' release list, and the guest's image. |
 | `provenance.kernel` `provenance.cpu` `provenance.nousershstk` `provenance.date_utc` | The server's kernel, its processor, that it runs without shadow stacks, and the date. |
 
-`stage`, `by_hand` and `silence_ms` stand beside the verdict. No verdict becomes better by them.
+`stage` and `by_hand` stand beside the verdict. No verdict becomes better by them.
 
 ## verdict.json
 
@@ -225,7 +335,8 @@ there holds what the two judges say, see below.
 ## rounds.jsonl
 
 One line for each round of a series, written by `run.py`. The verdict.json of a run folder has the
-fields `reasons`, `confirmed` and `on_disk` too, and in place of `verdict` what each judge says:
+fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `next_wait_ms`,
+`next_wait_at_ms`, `next_wait_by`, `resent` and `rig` too, and in place of `verdict` what each judge says:
 `python` and `go`.
 
 | Field | Meaning |
@@ -238,15 +349,22 @@ fields `reasons`, `confirmed` and `on_disk` too, and in place of `verdict` what 
 | `on_disk` | How many of them a new connection found on the guest's disk. Null: it did not come to that, or what lies there is not the beginning of them. |
 | `hits` | 1: the event reached the guest, and the round counts. |
 | `stream` | How the two old connections ended. |
-| `silence_ms` `stage` `by_hand` | As in meta.json. |
+| `waited_ms` | How long the request waited that met the crash, worked out by both judges from the times when it was sent and answered. Without an answer it waited until the connections were given up. Null: no crash, or nothing shows that one met it. |
+| `met_by` | What it was. `request`: numbers of the caller were on their way. `guest_line`: a line that the guest had been asked for before and sent by itself, and nothing of the caller was under way. The two are never counted as one. |
+| `silence_ms` | The same from the last answer before it: the whole time in which the caller heard nothing. The stop of the machine lies in it. |
+| `next_wait_ms` `next_wait_at_ms` `next_wait_by` | The longest wait after the order to crash beside that one, when it began, counted from the order (less than 0: before it), and what waited, as in `met_by`. Only measured: it shows whether the machine ran on at once or stopped once more. Null where `met_by` is. |
+| `rig` | As in meta.json. Null: the record does not fit that kind of server. |
+| `resent` | How many segments the caller's Linux sent again on the two connections. Only measured. |
+| `stage` `by_hand` | As in meta.json. |
 | `console_scan` | `checked`, or what the search for a server that died by itself said. |
+| `key_scan` | `checked`: no file of the round holds a key of the server, not of its login, not its own and not the one of virtax. The search (tests/ci/keys.sh) found first what it had planted. `FOUND` or `unchecked`: the round does not count, and nothing follows it. |
 
 ## files
 
 | File | Meaning |
 |---|---|
 | `guest-console.log` | The lines of the guest that the host's end of its serial port showed, written when they were heard. |
-| `console-N.log` | From the console of server N: the planted crash, each later start of a kernel with its crash record, and each later crash. Nothing else of the console is kept. |
+| `console-N.log` | From the console of server N: the line with the name of the round, the planted crash, each later start of a kernel with its crash record, and each later crash. Nothing else of the console is kept. |
 | `console-scan.log` | Written after the round: `checked`, or the lines of a server that died by itself. |
 
 The names that the caller can write besides those above: `guest_error` `oversized_reply`
@@ -260,9 +378,32 @@ makes ten machines that share layers, crashes the server, and compares a SHA-256
 whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
 judges here do not read them.
 
+## The network alone
+
+These have their own form and no judge of the list above. Only `port.sh`, `opened.sh` and `late.sh` have a machine
+that goes on after a crash.
+
+| Program | What it does | What it shows, and what it does not |
+|---|---|---|
+| `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
+| `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
+| `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`), a machine did (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. |
+| `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
+| `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
+
+Whether connections go on through a crash is shown by the rounds with a caller above, which count what a real machine
+answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are
+better than none. So a round that looks at `put` alone has to read its answer, as `network.sh` does.
+
 ## Tests
 
 `stand.py` plays a server on Linux loopback. The guest's program, both connections and all files are
 the real ones. `test_accept.py` holds one played case for each way in which a crash round must not
 pass, and shows for both judges that the case gets another answer without its check. Played rounds are
 made anew in each run and are never saved: a record under results/ comes from a real server only.
+
+When played crashes say `no_request_met_the_crash`, look at two times in the files of the round. A pause of more
+than 500 ms between an answer and the next request means that the caller did not get to run. It does not wait for
+its own disk since form 5. A `kernel_changed` before the last request means that the played server came back
+sooner than the caller could ask: `boots` in `stand.py` is that time. The guest has each number on its disk
+before it answers, so a slow disk makes slow answers. That is why the files of these tests lie in memory.

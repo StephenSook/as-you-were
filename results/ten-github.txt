@@ -1,0 +1,10 @@
+# try-github-1 to try-github-10: ten jobs of GitHub Actions, each on a new computer of GitHub's, all with ./try --yes from nothing.
+# These are all ten of that run and all files of each round, as they came:
+# https://github.com/StephenSook/as-you-were/actions/runs/51464160159
+# report.txt of 5, 6, 7 and 10 says INCOMPLETE. The check of that time took only a reset for the end of a connection, and in these
+# four the caller heard neither a reset nor an answer. What counts as such a silence now: SILENCE in tests/rounds/plain.py.
+
+# try-github-11: a later run of ten such jobs, with commit 7423e51e7: https://github.com/StephenSook/as-you-were/actions/runs/51479976578
+# This is the only one of them that came to its end. In the other nine the server's disk was not finished
+# after 20 minutes. At that time its packages were loaded while it was made, and from one address. Now that is done before,
+# and there are three.

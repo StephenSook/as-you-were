@@ -1,0 +1,21 @@
+# Ten more jobs of GitHub Actions, each on a new computer of GitHub's, all with ./try --yes from nothing:
+# https://github.com/StephenSook/as-you-were/actions/runs/51489451641
+# It ran commit 5f33a8f66 with one thing added: a recording of the packets and of the console, to see why some old connections
+# get no word any more after the crash (results/silent). So these rounds do not count in the table of README.md.
+# Each line was made from the files of its job. "steps" are the lines "done" of ./try added up, with what apt-get
+# installed. "job" is the whole job, with loading this repository. "usual answer" is the median of how long the machine took for an
+# answer before the crash.
+# job | processor | what the old connection, the machine and the value came to | steps, s | job, s | new connection answered, s after the crash | usual answer, ms
+1 | AMD EPYC 9V74 80-Core Processor | connection reset, boot id different, value gone | 542 | 621 | 76.8 | 11.6
+2 | AMD EPYC 9V45 96-Core Processor | connection reset, boot id different, value gone | 236 | 254 | 34.0 | 8.7
+3 | AMD EPYC 9V45 96-Core Processor | connection reset, boot id different, value gone | 307 | 324 | 43.2 | 11.3
+4 | AMD EPYC 7763 64-Core Processor | connection reset, boot id different, value gone | 561 | 584 | 175.7 | 30.7
+5 | AMD EPYC 9V74 80-Core Processor | connection reset, boot id different, value gone | 344 | 367 | 42.1 | 13.0
+6 | AMD EPYC 9V74 80-Core Processor | connection reset, boot id different, value gone | 346 | 365 | 64.0 | 9.9
+7 | AMD EPYC 9V74 80-Core Processor | connection reset, boot id different, value gone | 304 | 325 | 53.2 | 7.0
+8 | AMD EPYC 7763 64-Core Processor | connection reset, boot id different, value gone | 520 | 542 | 121.8 | 67.9
+9 | AMD EPYC 9V74 80-Core Processor | connection reset, boot id different, value gone | 417 | 436 | 94.0 | 30.9
+10 | AMD EPYC 7763 64-Core Processor | connection silent, boot id different, value gone | 776 | 798 | 162.4 | 293.9
+FACT {"id": "try-public-shortest", "value": 4.2, "unit": "minutes of the whole job on a new public computer", "n": 10, "worst": 4.2, "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5", "run": "./try --yes"}
+FACT {"id": "try-public-longest", "value": 13.3, "unit": "minutes of the whole job on a new public computer", "n": 10, "worst": 13.3, "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5", "run": "./try --yes"}
+FACT {"id": "try-public-ended", "value": 10, "unit": "jobs that ended with a round that counts", "n": 10, "worst": 10, "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5", "run": "./try --yes"}

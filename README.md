@@ -1,13 +1,64 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
+When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026. Nothing here runs yet.** Results appear on this page only when a file in `results/` shows them.
+**State: in work since 23 December 2026.** The parts are here. A second Linux waits in the same server and starts at the crash. A memory module finds the machines' memory again, the crash path writes their processors down, and the network, the storage server and the monitors go on from what was kept. Whether a whole machine goes on after a crash of its server is being judged anew: the two judges of a crash round now ask for more than the crashes recorded so far have in their files. Those are set aside, `results/superseded/README.md` says why, and no sentence here rests on them. <!-- the judged crashes of results/vx/again.txt go here -->
+
+Not shown yet: a machine of virtax that goes on after a crash of its server, a virtual or a real one. `./try` shows only what is lost today, so the right column below is still empty. Results appear on this page only when a file in `results/` shows them.
+
+## What a crash does
+
+<!-- made by tests/rounds/arms.py readme -->
+
+| When the server's Linux crashes                    | with virtax v0.1.19 alone | with As You Were        |
+|----------------------------------------------------|---------------------------|-------------------------|
+| The open connection is                             | reset                     | not in this release yet |
+| The machine                                        | starts anew               | not in this release yet |
+| A value that was only in its memory is             | gone                      | not in this release yet |
+| Longest silence on the open connection, in seconds | for good                  | not in this release yet |
+| Seconds until it answers a new connection          | 12.7 to 13.5              | not in this release yet |
+| Rounds counted                                     | 3                         | not in this release yet |
+
+With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
+
+<!-- end of what arms.py made -->
+
+Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
+
+Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them.
+
+## Try it
+
+On an x86-64 Linux computer with KVM:
+
+```
+git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
+```
+
+1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it.
+3. It starts a machine there, and a caller outside talks to it over one connection.
+4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+
+It asks for 5 GB of free memory and 8 GB of disk. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
+On a boxd machine its steps took 393 seconds together, from nothing. <!-- fact: try-from-nothing-3 -->
+Most of that is making the server, which is done once; after that a round takes about a minute. `time.txt` in `results/try-boxd-3` says of which commit that is, `screen.txt` shows each step.
+
+`./try forget` takes the server away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
+
+### Without a computer of your own
+
+1. Fork this repository on GitHub, and allow its workflows under **Actions**.
+2. Choose **try** on the left, then **Run workflow**.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, the control ran", or why there is no result.
+
+Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
+All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. So far that is the repository and its checks.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
 
 ## Limits
 
-Nothing runs yet, so there is nothing to measure. Known limits are written into `docs/LIMITS.md` as each part comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.

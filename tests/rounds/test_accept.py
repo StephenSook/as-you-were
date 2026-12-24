@@ -13,6 +13,7 @@ import pytest
 from conftest import change, play
 import judge
 import record
+import virtax
 from witness import Witness
 from work import BLOCK, advance, ledger, record as block, sha
 
@@ -60,30 +61,29 @@ def console(edit):
     return alter
 
 
-def silent_crash(path):
-    """The connection was quiet from the order to crash until the sight of it."""
-    start = record.rows(path / "meta.json")[0]["start_ns"]
-    step("panic", lambda d: d.update(asked_ms=d["seen_ms"], asked_ns=start + d["seen_ms"] * 1_000_000))(path)
+def quiet_crash(path):
+    """The request that waited longest was sent only when the machine was back."""
+    answers = [a["t_ms"] for a in record.rows(path / "guest.jsonl")]
+    n = max(range(3, len(answers)), key=lambda n: answers[n] - answers[n-1])
+    change(path, "caller.jsonl", lambda rows: rows[n].update(t_ms=answers[n] - 1))
 
 
-def seen(path, t_ms):
+def back(path, t_ms):
     def later(rows):
         for row in rows:
-            if row["step"] == "panic":
-                row["data"]["seen_ms"] = t_ms
-            if row["step"] in ("panic", "second_linux", "kernel_changed", "traffic_stopped"):
+            if row["step"] in ("second_linux", "kernel_changed", "traffic_stopped"):
                 row["t_ms"] = t_ms
     change(path, "events.jsonl", later)
 
 
-def seen_late(path):
-    """All answers on the old connection were there before anybody saw the crash."""
-    seen(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
+def back_late(path):
+    """All answers on the old connection were there before the next Linux was."""
+    back(path, record.rows(path / "guest.jsonl")[-1]["t_ms"])
 
 
 def buffered(path):
-    """What the guest said by itself was made before anybody saw the crash."""
-    seen(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
+    """What the guest said by itself was made before the next Linux was there."""
+    back(path, [m for m in record.rows(path / "caller.jsonl") if m["op"] == "pulse"][-1]["t_ms"])
     def early(rows):
         arm, pulse = [(a, b) for a, b in zip(rows, rows[1:]) if b["op"] == "pulse"][-1]
         arm["clock"] = pulse["clock"] - 1
@@ -152,14 +152,14 @@ CASES = {
                                         "INCOMPLETE", "missing_second_linux"),
     "another second Linux": (1, "taken_over", step("second_linux", lambda d: d.update(release="7.1")),
                              "INCOMPLETE", "missing_second_linux"),
-    "no request in the crash": (2, "requests", silent_crash, "INCOMPLETE", "no_request_in_crash"),
+    "no request in the crash": (2, "requests", quiet_crash, "INCOMPLETE", "no_request_met_the_crash"),
     "times that do not fit": (2, "requests", step("panic", lambda d: d.update(asked_ms=d["asked_ms"] - 1)),
                               "INCOMPLETE", "missing_crash_times"),
     "a number twice": (3, "numbers", answer(lambda r: r.update(count=r["count"] - 1), "finish"),
                        "FAIL", "out_of_order"),
     "a wrong signature": (3, "proofs", answer(lambda r: r.update(proof=one_more(r["proof"])), "finish"),
                           "FAIL", "chain_or_challenge"),
-    "no answer after the crash": (3, "carried", seen_late, "INCOMPLETE", "no_reply_after_crash"),
+    "no answer after the crash": (3, "carried", back_late, "INCOMPLETE", "no_reply_after_crash"),
     "a line that is not the guest's": (4, "spoke", other_pulse, "FAIL", "wrong_pulse"),
     "a line from before the crash": (4, "spoke", buffered, "INCOMPLETE", "unproven_pulse"),
     "one start more on the disk": (5, "starts", devices(lambda d: d.update(starts=d["starts"] + 1)),
@@ -213,6 +213,20 @@ def test_a_round_without_a_crash_says_so(played, replay):
     assert replay(played / "1-live") == ("PASS", "no_crash_continuous")
 
 
+def test_a_caller_that_asks_something_else(tmp_path, replay):
+    """Each answer is right. But the questions are not those of the plan, so it is not that round."""
+    with pytest.MonkeyPatch.context() as patch:
+        exchange = Witness.exchange
+
+        def one_more(self, op, timeout=None):
+            if op == "challenge":
+                exchange(self, "work", timeout)
+            return exchange(self, op, timeout)
+        patch.setattr(Witness, "exchange", one_more)
+        root = play(tmp_path, 1, "live")
+    assert replay(root / "1-live") == ("INCOMPLETE", "missing_questions")
+
+
 def test_what_is_wrong_stands_side_by_side(played, tmp_path, replay):
     """The guest is another one, and the disk has lost numbers. Both are said, in each order."""
     raw = shutil.copytree(played / "1-panic", tmp_path / "raw")
@@ -255,6 +269,7 @@ def weaker(tmp_path_factory):
     """The second judge without one of its checks."""
     folder, built = tmp_path_factory.mktemp("weaker"), {}
     source = SOURCE.read_text()
+    shutil.copy(SOURCE.with_name("bars.json"), folder)
     cut = {"platform_faults": ("fault.Match(b)", "len(b) < 0"),
            "scan": ('!ok || !bytes.HasPrefix(b, []byte("checked "))', "ok && b == nil")}
 
@@ -379,19 +394,77 @@ def test_what_helped_by_hand_does_not_count(survived, replay):
     assert not observed(survived, trial)
 
 
-COMMIT = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d"
+# virtax' own releases, each with the commit that its `vx` names, and a commit of ours.
+OLD, NEW = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d", "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"
+OURS = "0123456789abcdef0123456789abcdef01234567"
 
 
-@pytest.mark.parametrize("version,answer", [
-    (f"vx 0.1.18, built from {COMMIT}.", "PASS"),
-    # The test servers give each build of ours a version of its own, made from its bytes.
-    (f"vx 0.1.18+ayw.0123456789ab, built from {COMMIT}.", "PASS"),
-    (f"vx 0.1.19, built from {COMMIT}.", "INCOMPLETE"),
-    (f"vx 0.1.18+other.0123456789ab, built from {COMMIT}.", "INCOMPLETE"),
-    ("vx 0.0.0, built from unknown.", "INCOMPLETE")])
-def test_which_build_may_take_over(survived, replay, version, answer):
-    meta(lambda m: m.update(virtax=version))(survived)
-    assert replay(survived)[0] == answer
+@pytest.mark.parametrize("version,plain,ours", [
+    (f"vx 0.1.18, built from {OLD}.", True, True),
+    (f"vx 0.1.19, built from {NEW}.", True, True),
+    # A build of ours says the release that it was made from, and our commit twice: in short and whole.
+    (f"vx 0.1.18+ayw.0123456789ab, built from {OURS}.", False, True),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False, True),
+    # Another commit than the one in the list of our builds, or not the same one twice.
+    (f"vx 0.1.19+ayw.1123456789ab, built from 1{OURS[1:]}.", False, False),
+    (f"vx 0.1.19+ayw.1123456789ab, built from {OURS}.", False, False),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {NEW}.", False, False),
+    (f"vx 0.1.19+ayw.{NEW[:12]}, built from {NEW}.", False, False),
+    (f"vx 0.1.17+ayw.0123456789ab, built from {OURS}.", False, False),
+    (f"vx 0.1.19, built from {OURS}.", False, False),
+    (f"vx 0.1.19, built from {OLD}.", False, False),
+    (f"vx 0.1.18, built from {NEW}.", False, False),
+    (f"vx 0.1.18+other.0123456789ab, built from {OURS}.", False, False),
+    (f"vx 0x1.18, built from {OLD}.", False, False),
+    ("vx 0.0.0, built from unknown.", False, False)])
+def test_which_virtax_counts(survived, played, tmp_path, replay, version, plain, ours):
+    """Ours may take over. The control is a virtax as its makers publish it."""
+    control = shutil.copytree(played / "1-live", tmp_path / "control")
+    for path, right, name in ((survived, ours, "crash_survived"), (control, plain, "no_crash_continuous")):
+        meta(lambda m: (m.update(virtax=version), m["provenance"].update(build=OURS)))(path)
+        assert replay(path) == (("PASS", name) if right else ("INCOMPLETE", "other_virtax"))
+
+
+@pytest.mark.parametrize("build", [None, "0123456789ab", 7, ["0123456789ab"]])
+def test_a_build_of_ours_that_is_in_no_list(survived, replay, build):
+    meta(lambda m: (m.update(virtax=f"vx 0.1.19+ayw.0123456789ab, built from {OURS}."),
+                    m["provenance"].update(build=build)))(survived)
+    assert replay(survived) == ("INCOMPLETE", "other_virtax")
+    meta(lambda m: m.pop("provenance"))(survived)
+    assert replay(survived) == ("INCOMPLETE", "other_virtax")
+
+
+def test_the_list_of_our_build(tmp_path, monkeypatch):
+    """release.sh writes it. What the server says of itself is compared with that."""
+    made = tmp_path / "release.txt"
+    made.write_text(f"# Made by a script.\ncommit {OURS}\nvirtax {NEW}\nfrom https://server.example\n")
+    monkeypatch.setenv("AYW_BUILD", str(made))
+    assert virtax.Rig(7).build == OURS
+    made.write_text(f"commit {OURS[:12]}\n")
+    with pytest.raises(ValueError, match="commit"):
+        virtax.Rig(7)
+    monkeypatch.setenv("AYW_BUILD", str(tmp_path / "none"))
+    with pytest.raises(OSError):
+        virtax.Rig(7)
+
+
+def test_both_judges_know_the_release_of_today():
+    """tests/qemu/virtax.txt names the release that is loaded for new rounds, docs/VIRTAX-IMPORT.md its commit."""
+    root = Path(__file__).resolve().parents[2]
+    commit = judge.VIRTAX[virtax.TODAY]
+    assert f"version v{virtax.TODAY}, commit `{commit}`" in (root / "docs/VIRTAX-IMPORT.md").read_text()
+
+
+@pytest.mark.parametrize("line,right", [
+    (f"vx {virtax.TODAY}, built from {judge.VIRTAX[virtax.TODAY]}.", True),
+    (f"vx 0.1.18, built from {OLD}.", False), (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False)])
+def test_new_rounds_are_made_with_the_release_of_today(line, right):
+    rig = virtax.Rig(7)
+    rig.version = line
+    if right:
+        return rig.right_release()
+    with pytest.raises(ValueError, match="unexpected virtax build"):
+        rig.right_release()
 
 
 def test_a_plain_restart_is_no_takeover(survived, replay):

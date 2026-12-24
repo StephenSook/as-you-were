@@ -4,6 +4,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:273",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per answer",
     "value": 220695,
     "worst": 226306
@@ -13,6 +14,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:272",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per answer",
     "value": 173025,
     "worst": 185148
@@ -22,6 +24,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:271",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per answer",
     "value": 170210,
     "worst": 191500
@@ -31,6 +34,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:270",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "faults per round",
     "value": 4130,
     "worst": 4130
@@ -40,6 +44,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:269",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "faults per round",
     "value": 174,
     "worst": 174
@@ -49,6 +54,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:268",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "faults per round",
     "value": 174,
     "worst": 174
@@ -58,6 +64,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:267",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per round",
     "value": 214997729,
     "worst": 244989540
@@ -67,6 +74,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:266",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per round",
     "value": 10410848,
     "worst": 12353671
@@ -76,6 +84,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:265",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per round",
     "value": 10399086,
     "worst": 11080227
@@ -85,6 +94,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:264",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per round",
     "value": 62438,
     "worst": 65023
@@ -94,6 +104,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:263",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per round",
     "value": 58259,
     "worst": 62497
@@ -103,6 +114,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:262",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "ns per round",
     "value": 56216,
     "worst": 61155
@@ -112,6 +124,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:261",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "pages per answer",
     "value": 87,
     "worst": 87
@@ -121,6 +134,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:260",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "pages per answer",
     "value": 87,
     "worst": 87
@@ -130,6 +144,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:259",
+    "source_sha256": "1289a2a863b0cace3368464ed08ea7b233bcf418633fb42c8518eaf7ea2996b9",
     "unit": "pages per answer",
     "value": 87,
     "worst": 87
@@ -143,15 +158,16 @@
         ],
         "confirmed": [
           6,
-          5,
+          7,
           6
         ],
         "disk_lost_writes": 0,
         "lines": [
           1,
-          5,
-          7
+          4,
+          8
         ],
+        "met_by": {},
         "n": 3,
         "on_disk": [
           null,
@@ -171,16 +187,20 @@
           0.707598226
         ],
         "confirmed": [
-          62,
-          16,
-          62
+          69,
+          18,
+          33
         ],
         "disk_lost_writes": 3,
         "lines": [
-          3,
-          4,
-          8
+          2,
+          6,
+          7
         ],
+        "met_by": {
+          "guest_line": 1,
+          "request": 2
+        },
         "n": 3,
         "on_disk": [
           0,
@@ -206,10 +226,11 @@
         ],
         "disk_lost_writes": 0,
         "lines": [
-          2,
-          6,
+          3,
+          5,
           9
         ],
+        "met_by": {},
         "n": 3,
         "on_disk": [
           2,
@@ -224,15 +245,16 @@
         }
       }
     },
-    "commit": "4398be57e26839e6d411ddb831f3e6ded5bad7de",
+    "commit": "3014dffa418d4dca43f24a90ea0281ba4df513d4",
     "console_scan": "checked",
     "must_fail": true,
     "n": 3,
     "rig": "qemu",
     "run": "run-plain",
-    "source_line": "results/witness-checks/rounds.jsonl:3",
+    "source_line": "results/witness-checks/rounds.jsonl:2",
     "unit": "rounds continued",
     "value": 0,
+    "virtax": "0.1.19",
     "worst": null
   },
   "copy-up-before-before-the-crash": {
@@ -240,6 +262,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:232",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 1847.4,
     "worst": 2010.7
@@ -249,6 +272,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:233",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.979,
     "worst": 1.065
@@ -258,6 +282,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:230",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 2473.6,
     "worst": 4340.6
@@ -267,6 +292,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:231",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.311,
     "worst": 2.3
@@ -276,15 +302,97 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:229",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 1887.4,
     "worst": 1953.5
+  },
+  "dead-card-takes-data-at": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:371",
+    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "unit": "MB/s",
+    "value": 1782.0,
+    "worst": 2804.0
+  },
+  "dead-card-takes-data-for": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:370",
+    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "unit": "s",
+    "value": 12.77,
+    "worst": 12.83
+  },
+  "disk-away-at-takeover": {
+    "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
+    "n": 20,
+    "run": "bash tests/rounds/disk.sh handover",
+    "source_line": "results/disk-takeover/handover.txt:32",
+    "source_sha256": "545e16c39cf203d1c70a99bbbeadebdc2d326523bfd755c96627fda5d75d1b5e",
+    "unit": "milliseconds",
+    "value": 141.1,
+    "worst": 146.7
+  },
+  "disk-away-at-takeover-broken-waits-for-word": {
+    "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
+    "n": 20,
+    "run": "bash tests/rounds/disk.sh --broken waits-for-word handover",
+    "source_line": "results/disk-takeover-waits-for-word/handover.txt:32",
+    "source_sha256": "d4da9cb30d89dcc2ea57f99447b647c19f93c878f56002d7358dbf49adf609a4",
+    "unit": "milliseconds",
+    "value": 5052.2,
+    "worst": 5149.2
+  },
+  "disk-write-kept-median": {
+    "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
+    "n": 60000,
+    "run": "bash tests/rounds/disk.sh latency",
+    "source_line": "results/disk-write-time/latency.txt:13",
+    "source_sha256": "9fb476ffffb7a11b90864e99a319afd15c0ea042b4c796b2bd4ca488d0655fb0",
+    "unit": "microseconds",
+    "value": 23.3,
+    "worst": 23171.5
+  },
+  "disk-write-kept-p99": {
+    "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
+    "n": 60000,
+    "run": "bash tests/rounds/disk.sh latency",
+    "source_line": "results/disk-write-time/latency.txt:14",
+    "source_sha256": "9fb476ffffb7a11b90864e99a319afd15c0ea042b4c796b2bd4ca488d0655fb0",
+    "unit": "microseconds",
+    "value": 112.1,
+    "worst": 23171.5
+  },
+  "disk-write-plain-median": {
+    "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
+    "n": 60000,
+    "run": "bash tests/rounds/disk.sh latency",
+    "source_line": "results/disk-write-time/latency.txt:11",
+    "source_sha256": "9fb476ffffb7a11b90864e99a319afd15c0ea042b4c796b2bd4ca488d0655fb0",
+    "unit": "microseconds",
+    "value": 8.0,
+    "worst": 25649.7
+  },
+  "disk-write-plain-p99": {
+    "commit": "fbfccbe62b3e127547223045406fc6248fcbade2",
+    "n": 60000,
+    "run": "bash tests/rounds/disk.sh latency",
+    "source_line": "results/disk-write-time/latency.txt:12",
+    "source_sha256": "9fb476ffffb7a11b90864e99a319afd15c0ea042b4c796b2bd4ca488d0655fb0",
+    "unit": "microseconds",
+    "value": 88.0,
+    "worst": 25649.7
   },
   "first-touch-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:237",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 1057.8,
     "worst": 1375.2
@@ -294,6 +402,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:238",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.992,
     "worst": 1.251
@@ -303,6 +412,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:257",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 903.6,
     "worst": 1443.8
@@ -312,6 +422,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:258",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.54,
     "worst": 2.277
@@ -321,6 +432,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:255",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 901.8,
     "worst": 1981.4
@@ -330,6 +442,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:256",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.537,
     "worst": 3.859
@@ -339,6 +452,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:254",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 586.8,
     "worst": 778.5
@@ -348,6 +462,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:235",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 1181.4,
     "worst": 1414.7
@@ -357,6 +472,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:236",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.108,
     "worst": 1.287
@@ -366,6 +482,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:234",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 1066.4,
     "worst": 1132.8
@@ -375,6 +492,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:181",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, the module as it is delivered",
     "value": 6.8,
     "worst": 10.6
@@ -384,6 +502,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:186",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, its test build",
     "value": 12.8,
     "worst": 16.7
@@ -393,6 +512,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:185",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, the module as it is delivered",
     "value": 116.4,
     "worst": 197.6
@@ -402,6 +522,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:190",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, its test build",
     "value": 229.9,
     "worst": 269.7
@@ -411,6 +532,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:182",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, the module as it is delivered",
     "value": 14.9,
     "worst": 19.8
@@ -420,6 +542,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:187",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, its test build",
     "value": 17.5,
     "worst": 22.4
@@ -429,6 +552,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:183",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, the module as it is delivered",
     "value": 27.2,
     "worst": 28.8
@@ -438,6 +562,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:188",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, its test build",
     "value": 36.4,
     "worst": 42.9
@@ -447,6 +572,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:184",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, the module as it is delivered",
     "value": 54.3,
     "worst": 61.1
@@ -456,6 +582,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:189",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, its test build",
     "value": 84.9,
     "worst": 109.6
@@ -465,6 +592,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:202",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "GiB of the largest kept region in which the time to find machines again was measured",
     "value": 16,
     "worst": 16
@@ -474,6 +602,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:201",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "GiB of the smallest kept region in which the time to find machines again was measured",
     "value": 1,
     "worst": 1
@@ -483,6 +612,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:191",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, the module as it is delivered",
     "value": 2.6,
     "worst": 2.7
@@ -492,6 +622,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:196",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, its test build",
     "value": 3.2,
     "worst": 3.5
@@ -501,6 +632,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:195",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, the module as it is delivered",
     "value": 34.6,
     "worst": 35.3
@@ -510,6 +642,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:200",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, its test build",
     "value": 36.7,
     "worst": 37.6
@@ -519,6 +652,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:192",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, the module as it is delivered",
     "value": 4.7,
     "worst": 5.6
@@ -528,6 +662,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:197",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, its test build",
     "value": 5.4,
     "worst": 5.7
@@ -537,6 +672,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:193",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, the module as it is delivered",
     "value": 8.8,
     "worst": 9.6
@@ -546,6 +682,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:198",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, its test build",
     "value": 10.1,
     "worst": 10.4
@@ -555,6 +692,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:194",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, the module as it is delivered",
     "value": 17.7,
     "worst": 17.8
@@ -564,6 +702,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
     "source_line": "results/module/sizes.txt:199",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
     "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, its test build",
     "value": 19.6,
     "worst": 20.0
@@ -573,6 +712,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:242",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 52.1,
     "worst": 57.9
@@ -582,6 +722,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:243",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.981,
     "worst": 1.128
@@ -591,6 +732,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:240",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 53.8,
     "worst": 87.1
@@ -600,6 +742,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:241",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.013,
     "worst": 1.889
@@ -609,6 +752,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:239",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 53.1,
     "worst": 56.2
@@ -618,6 +762,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:247",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 216.6,
     "worst": 239.5
@@ -627,6 +772,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:248",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.059,
     "worst": 1.171
@@ -636,6 +782,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:245",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 132.4,
     "worst": 149.1
@@ -645,6 +792,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:246",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.647,
     "worst": 0.747
@@ -654,6 +802,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:244",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 204.5,
     "worst": 270.8
@@ -663,6 +812,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:287",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 13238.6,
     "worst": 12095.1
@@ -672,6 +822,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:288",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.934,
     "worst": 0.778
@@ -681,6 +832,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:272",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 13376.8,
     "worst": 12916.0
@@ -690,6 +842,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:273",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.048,
     "worst": 0.825
@@ -699,6 +852,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:285",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 15518.7,
     "worst": 11525.6
@@ -708,6 +862,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:286",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.094,
     "worst": 0.739
@@ -717,6 +872,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:270",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 11742.0,
     "worst": 9885.1
@@ -726,6 +882,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:271",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.92,
     "worst": 0.827
@@ -735,6 +892,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:284",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 14181.3,
     "worst": 11501.5
@@ -744,6 +902,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:269",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 12764.8,
     "worst": 10957.1
@@ -753,6 +912,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:282",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 18524.4,
     "worst": 17982.3
@@ -762,6 +922,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:283",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.03,
     "worst": 0.994
@@ -771,6 +932,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:267",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 17329.3,
     "worst": 16733.5
@@ -780,6 +942,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:268",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.02,
     "worst": 0.913
@@ -789,6 +952,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:280",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 18693.5,
     "worst": 15290.7
@@ -798,6 +962,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:281",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.039,
     "worst": 0.85
@@ -807,6 +972,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:265",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 18636.2,
     "worst": 14675.1
@@ -816,6 +982,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:266",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.097,
     "worst": 0.95
@@ -825,6 +992,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:279",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 17990.0,
     "worst": 17327.7
@@ -834,6 +1002,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:264",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "MiB/s",
     "value": 16982.7,
     "worst": 15385.3
@@ -843,6 +1012,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:277",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 43196.2,
     "worst": 43797.5
@@ -852,6 +1022,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:278",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.993,
     "worst": 1.034
@@ -861,6 +1032,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:262",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 42691.7,
     "worst": 43476.2
@@ -870,6 +1042,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:263",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.021,
     "worst": 1.058
@@ -879,6 +1052,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:275",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 42497.5,
     "worst": 45160.7
@@ -888,6 +1062,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:276",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.976,
     "worst": 1.001
@@ -897,6 +1072,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:260",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 42038.6,
     "worst": 44476.2
@@ -906,6 +1082,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:261",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.006,
     "worst": 1.065
@@ -915,6 +1092,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:274",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 43520.8,
     "worst": 47429.7
@@ -924,17 +1102,39 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:259",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 41798.4,
     "worst": 42533.6
   },
+  "idle-with-shadow-stacks": {
+    "commit": "46222b001c55f2c40e92127cd78466d0d8324805",
+    "n": 3,
+    "run": "tests/qemu/server.sh up, then 66 minutes of nothing",
+    "source_line": "results/idle/facts.txt:2",
+    "source_sha256": "9d37243697c131ad4fb58ab1312bb551c38c0dbf2cc87056a4dd4a4a06052017",
+    "unit": "servers in which init ran into faults",
+    "value": 3,
+    "worst": 3
+  },
+  "idle-without-shadow-stacks": {
+    "commit": "46222b001c55f2c40e92127cd78466d0d8324805",
+    "n": 3,
+    "run": "tests/qemu/server.sh up, then 66 minutes of nothing",
+    "source_line": "results/idle/facts.txt:3",
+    "source_sha256": "9d37243697c131ad4fb58ab1312bb551c38c0dbf2cc87056a4dd4a4a06052017",
+    "unit": "servers in which init ran into faults",
+    "value": 0,
+    "worst": 0
+  },
   "import-files": {
-    "commit": "8ea22b4aefb8b37d4a8b23d7d2342426e95d7624",
-    "n": 2395,
+    "commit": "a006df66d44a2b73fbdb4314fc333fed5eef8790",
+    "n": 2478,
     "run": "bash tests/import.sh",
     "source_line": "results/import.txt:4",
+    "source_sha256": "927f9e1a65a663828a6973fc776c6eed6d027043695b001b7efef9946b9bd0d5",
     "unit": "files of virtax compared",
-    "value": 2395,
+    "value": 2478,
     "worst": 0
   },
   "layers-found-again": {
@@ -942,6 +1142,7 @@
     "n": 2,
     "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
     "source_line": "results/module/layers.txt:17",
+    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
     "unit": "ms until the module had found 10 machines, 22 layers and 238179 pages again",
     "value": 22.7,
     "worst": 60.9
@@ -951,6 +1152,7 @@
     "n": 20,
     "run": "tests/rounds/layers.sh check results/module/layers/layers-1 results/module/layers/layers-3",
     "source_line": "results/module/layers.txt:16",
+    "source_sha256": "14097b5eb4e48a77ef8bb251fbe6e798094046a0800bbfc7c30e4782ec3d1e94",
     "unit": "of 20 machines with the same names and the same SHA-256 of their memory after the crash, in 2 rounds",
     "value": 20,
     "worst": 10
@@ -960,6 +1162,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:252",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 144.4,
     "worst": 147.6
@@ -969,6 +1172,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:253",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 1.003,
     "worst": 1.026
@@ -978,6 +1182,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:250",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 136.1,
     "worst": 147.0
@@ -987,6 +1192,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:251",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "times the kernel's own pages",
     "value": 0.946,
     "worst": 1.022
@@ -996,6 +1202,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/costs.txt:249",
+    "source_sha256": "045d50608ec3efbc202aa1849fd7476a15b648bd2e2018a0f716f9f5983b66a0",
     "unit": "ns/page",
     "value": 143.9,
     "worst": 151.7
@@ -1005,6 +1212,7 @@
     "n": 410,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic batch^batch-begun:all batch-with-a-twin^batch-begun:all batch-with-a-loss^batch-begun:all ...",
     "source_line": "results/module/crashes.txt:976",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
     "unit": "of 410 second crashes in and between the batches of pages came back as they must",
     "value": 410,
     "worst": 410
@@ -1014,6 +1222,7 @@
     "n": 1000,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic busy+1-1000",
     "source_line": "results/module/crash-busy.txt:1016",
+    "source_sha256": "3d5ad8031137375951739ac9e30e2c5f7c1a98fbcf406bbb216f6498d438cd0e",
     "unit": "of 1000 crashes at random moments came back as they must",
     "value": 1000,
     "worst": 1000
@@ -1023,6 +1232,7 @@
     "n": 37,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
     "source_line": "results/module/crashes.txt:977",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
     "unit": "of 37 crash cases came back as they must, kept region of 1 GiB",
     "value": 37,
     "worst": 37
@@ -1032,6 +1242,7 @@
     "n": 35,
     "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
     "source_line": "results/module/crashes.txt:978",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
     "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
     "value": 35,
     "worst": 35
@@ -1041,6 +1252,7 @@
     "n": 748,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic merges@N...",
     "source_line": "results/module/crash-merges.txt:764",
+    "source_sha256": "8e2e4fb04ec0d34b02929ef968ea66a11d8744c5487441bca9756071203423ba",
     "unit": "of 748 crashes in 80 merges came back as they must",
     "value": 748,
     "worst": 748
@@ -1050,6 +1262,7 @@
     "n": 390,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
     "source_line": "results/module/crash-steps.txt:407",
+    "source_sha256": "22a2e1855c2d95df03c9b4fad4a6ddf2a387f0a7928a01fb52f3bf6836cd1c65",
     "unit": "of 390 crashes, one at each step, came back as they must",
     "value": 390,
     "worst": 390
@@ -1059,6 +1272,7 @@
     "n": 400,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
     "source_line": "results/module/crashes.txt:979",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
     "unit": "of 400 second crashes, at each step of finding the machines again, came back as they must",
     "value": 400,
     "worst": 400
@@ -1068,6 +1282,7 @@
     "n": 7556608,
     "run": "VIRTAX_TRY_FILTER=kept::every_struct VIRTAX_TRY_KEEP_MIB=N virtax/worker/kernel/try/stock 7.0.0-56-generic, N 1024, 4096, 8192, 16384",
     "source_line": "results/module/struct-pages.txt:163",
+    "source_sha256": "a85d9ed651cf4ea2cf8ef3572a8788061969684541a1f34f8c4bf611c5cc4c25",
     "unit": "struct pages of the region not as the kernel made them, at 1, 4, 8 and 16 GiB together",
     "value": 0,
     "worst": 0
@@ -1077,6 +1292,7 @@
     "n": 89,
     "run": "VIRTAX_TRY_MODULE=virtax_host.ko virtax/worker/kernel/try/stock 7.0.0-56-generic",
     "source_line": "results/module/suite.txt:1974",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests passed on the build that is installed",
     "value": 89,
     "worst": 0
@@ -1086,6 +1302,7 @@
     "n": 260,
     "run": "VIRTAX_TRY_MODULE=virtax_host.ko VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
     "source_line": "results/module/suite.txt:1975",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "of 260 tests passed in 4 runs on the build that is installed, with a kept region of 8 GiB",
     "value": 259,
     "worst": 259
@@ -1095,6 +1312,7 @@
     "n": 70,
     "run": "VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
     "source_line": "results/module/suite.txt:1971",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests passed with a kept region of 8 GiB",
     "value": 70,
     "worst": 0
@@ -1104,6 +1322,7 @@
     "n": 39,
     "run": "VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
     "source_line": "results/module/suite.txt:1972",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests that need pages put away to a file, or a module that keeps nothing",
     "value": 39,
     "worst": 0
@@ -1113,8 +1332,589 @@
     "n": 99,
     "run": "VIRTAX_MODULE_TEST_HOOKS=1 virtax/worker/kernel/try/stock 7.0.0-56-generic",
     "source_line": "results/module/suite.txt:1973",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests passed without a kept region",
     "value": 99,
     "worst": 0
+  },
+  "network-late-port": {
+    "commit": "ddc08bb70bb2ad06ed24acb9c94abb00d982254d",
+    "n": 3,
+    "run": "tests/rounds/late.sh 2",
+    "source_line": "results/net/late-wait-3/fact.txt:1",
+    "source_sha256": "8e79ebebeff4516eb82d4247a3dd020f03973d953f1dfec39b20ac6571005509",
+    "unit": "s that callers of a port that was not in the list yet waited longer than those of one that was",
+    "value": 14.83,
+    "worst": 23.24
+  },
+  "network-list-idle": {
+    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
+    "n": 1,
+    "run": "tests/rounds/follow.sh 1 20",
+    "source_line": "results/net/follow-3/follow.txt:11",
+    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
+    "unit": "% of one processor while nothing changes",
+    "value": 0.94,
+    "worst": 0.94
+  },
+  "network-list-new": {
+    "commit": "2765772e23a978eb2c702f59e0459a4295e9ca15",
+    "n": 25,
+    "run": "tests/rounds/follow.sh 1 20",
+    "source_line": "results/net/follow-3/follow.txt:8",
+    "source_sha256": "b5317e981c95901804013e2fb824ca49beeccdefd5f02b52a7adf3e65b616b6c",
+    "unit": "ms until a new port or net is in the list",
+    "value": 203,
+    "worst": 220
+  },
+  "network-tables": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 68,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB of tables of virtax' packet programs",
+    "value": 537,
+    "worst": 537
+  },
+  "silence-1-resets": {
+    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
+    "n": 13,
+    "run": "bash tests/strict/silence.sh run 1 <out>",
+    "source_line": "results/silence-1/facts.txt:2",
+    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
+    "unit": "resets that a caller saw",
+    "value": 0,
+    "worst": 0
+  },
+  "silence-1-silence": {
+    "commit": "867e7b2e2006d673c055b358be13839fec52d261",
+    "n": 9,
+    "run": "bash tests/strict/silence.sh run 1 <out>",
+    "source_line": "results/silence-1/facts.txt:1",
+    "source_sha256": "9a26269cd1b24730c9af4a3cbb27330320b1179547e76bb31f869aa6d06d2ac6",
+    "unit": "s of silence each time before the caller gave up",
+    "value": 8,
+    "worst": 8
+  },
+  "silence-cluster-1-resets": {
+    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
+    "n": 25,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-1/facts.txt:2",
+    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
+    "unit": "resets that a caller saw",
+    "value": 0,
+    "worst": 0
+  },
+  "silence-cluster-1-silence": {
+    "commit": "503d629f484fe625635d975f59d8a93baa09a5e4",
+    "n": 20,
+    "run": "bash tests/strict/silence-cluster.sh run <out>",
+    "source_line": "results/silence-cluster-1/facts.txt:1",
+    "source_sha256": "f828d9a7c0eab1058a6b949c865484c8532f3b2ea6e11d94a3e62e1f247f917f",
+    "unit": "s of silence each time before the caller gave up",
+    "value": 8,
+    "worst": 8
+  },
+  "still-1-idle-differ": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:7",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-idle-go_on": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:5",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to let it go on, idle, middle",
+    "value": 701,
+    "worst": 2572
+  },
+  "still-1-idle-not-whole": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:6",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-idle-pause": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:2",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 46,
+    "worst": 86
+  },
+  "still-1-idle-state": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:3",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to take its state, idle, middle",
+    "value": 426,
+    "worst": 922
+  },
+  "still-1-idle-stood": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:1",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us the machine stood still for one instant, idle, middle",
+    "value": 1653,
+    "worst": 3558
+  },
+  "still-1-idle-written": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:4",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 131,
+    "worst": 266
+  },
+  "still-1-load-differ": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:14",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-load-frames": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:16",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "frames let go, each up to the place its state held",
+    "value": 5264,
+    "worst": 87
+  },
+  "still-1-load-go_on": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:12",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to let it go on, load, middle",
+    "value": 641,
+    "worst": 3717
+  },
+  "still-1-load-not-whole": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15007,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:13",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "instants that did not end as they began, load",
+    "value": 4,
+    "worst": 4
+  },
+  "still-1-load-pages": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:15",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages written between two instants, middle",
+    "value": 95,
+    "worst": 159
+  },
+  "still-1-load-pause": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:9",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us until its processors stood, load, middle",
+    "value": 44,
+    "worst": 1197
+  },
+  "still-1-load-state": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:10",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to take its state, load, middle",
+    "value": 403,
+    "worst": 2063
+  },
+  "still-1-load-stood": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:8",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us the machine stood still for one instant, load, middle",
+    "value": 1549,
+    "worst": 4715
+  },
+  "still-1-load-written": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 15003,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:11",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 207,
+    "worst": 392
+  },
+  "still-1-pages-not-told": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:19",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "still-1-pages-while-paused": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:18",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 80,
+    "worst": 96
+  },
+  "still-1-pages-while-still": {
+    "commit": "736f581903a3bf5a37011196d79d5e78244bd9d6",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-1/facts.txt:17",
+    "source_sha256": "dc03e4e0408af20df74efc74d057bff518e1238ed6761e70078a3d8a0a186c86",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-clock-moved": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:24",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms the machine's clock moved against the host's meanwhile, either way; worst is the way there and back",
+    "value": 3.5,
+    "worst": 11.0
+  },
+  "still-2-echoes-took": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 5000,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:20",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "s until 5,000 echoes sent at 500 a second were back",
+    "value": 54.65,
+    "worst": 54.65
+  },
+  "still-2-idle-differ": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:7",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "queues of which a state and the gate said different places, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-idle-go_on": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:5",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to let it go on, idle, middle",
+    "value": 854,
+    "worst": 5559
+  },
+  "still-2-idle-not-whole": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:6",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "instants that did not end as they began, idle",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-idle-pause": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:2",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us until its processors stood, idle, middle",
+    "value": 58,
+    "worst": 335
+  },
+  "still-2-idle-state": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:3",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to take its state, idle, middle",
+    "value": 613,
+    "worst": 8291
+  },
+  "still-2-idle-stood": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:1",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us the machine stood still for one instant, idle, middle",
+    "value": 2325,
+    "worst": 11533
+  },
+  "still-2-idle-written": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:4",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to ask the list of written pages, idle, middle",
+    "value": 199,
+    "worst": 869
+  },
+  "still-2-line-with-instants": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:21",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms for one line and its answer, middle",
+    "value": 44.59,
+    "worst": 131.95
+  },
+  "still-2-line-without-instants": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 200,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:22",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "ms for one line and its answer, middle",
+    "value": 3.17,
+    "worst": 7.47
+  },
+  "still-2-load-differ": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:14",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "queues of which a state and the gate said different places, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-load-frames": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:16",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "frames let go, each up to the place its state held",
+    "value": 5315,
+    "worst": 189
+  },
+  "still-2-load-go_on": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:12",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to let it go on, load, middle",
+    "value": 685,
+    "worst": 10755
+  },
+  "still-2-load-not-whole": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:13",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "instants that did not end as they began, load",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-load-pages": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:15",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages written between two instants, middle",
+    "value": 87,
+    "worst": 559
+  },
+  "still-2-load-pause": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:9",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us until its processors stood, load, middle",
+    "value": 50,
+    "worst": 7287
+  },
+  "still-2-load-state": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:10",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to take its state, load, middle",
+    "value": 459,
+    "worst": 5769
+  },
+  "still-2-load-stood": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:8",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us the machine stood still for one instant, load, middle",
+    "value": 1699,
+    "worst": 17289
+  },
+  "still-2-load-written": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:11",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "us to ask the list of written pages, load, middle",
+    "value": 221,
+    "worst": 8242
+  },
+  "still-2-pages-not-told": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 6,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:19",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "changed pages that were not in the list of written pages",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-pages-while-paused": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 2,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:18",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages that changed while only its processors were paused and frames came in",
+    "value": 88,
+    "worst": 97
+  },
+  "still-2-pages-while-still": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 3,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:17",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "pages that changed while the machine stood still for a save",
+    "value": 0,
+    "worst": 0
+  },
+  "still-2-stood-in-all": {
+    "commit": "33f3a9771ef2794c25ed9f64f3e647d400c9f813",
+    "n": 12063,
+    "run": "bash tests/strict/still.sh run 1 <folder of the monitor> <out>",
+    "source_line": "results/still-2/facts.txt:23",
+    "source_sha256": "af7ef5374186e8fb425363e276051b83baa5c3e47ae0a4c287b47a22477df9f8",
+    "unit": "s the machine stood still in all",
+    "value": 22.3,
+    "worst": 22.3
+  },
+  "stopped-card-takes-data-for": {
+    "commit": "none, the programs are in results/metal/rig",
+    "n": 3,
+    "run": "bash results/metal/check.sh",
+    "source_line": "results/metal/check.txt:372",
+    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
+    "unit": "s",
+    "value": 1.34,
+    "worst": 1.35
+  },
+  "try-from-nothing-1": {
+    "commit": "e99f9d93e288aa0129fbc7e07a5989a39bf799f7",
+    "n": 1,
+    "run": "./try --yes",
+    "source_line": "results/try-boxd/time.txt:2",
+    "source_sha256": "be0141b9585bf6fb9dd486aeb2c127b93792756f3752fb2bf4a94ec710d4f216",
+    "unit": "s of all steps of ./try from nothing",
+    "value": 274,
+    "worst": 274
+  },
+  "try-from-nothing-2": {
+    "commit": "7d29672550174f2d9062c302ff391a4777c80469",
+    "n": 1,
+    "run": "./try --yes",
+    "source_line": "results/try-boxd-2/time.txt:2",
+    "source_sha256": "374198db21aa0e2c0b34822b49c629887808b9934234fa3cdbb444c6a0486eb8",
+    "unit": "s of all steps of ./try from nothing",
+    "value": 533,
+    "worst": 533
+  },
+  "try-from-nothing-3": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 1,
+    "run": "./try --yes",
+    "source_line": "results/try-boxd-3/time.txt:2",
+    "source_sha256": "74257417532952aadc761ab6c7f6ea96794eda811e083c88e3a800e2fed017a6",
+    "unit": "s of all steps of ./try from nothing",
+    "value": 393,
+    "worst": 393
+  },
+  "try-public-ended": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 10,
+    "run": "./try --yes",
+    "source_line": "results/ten-github-2.txt:21",
+    "source_sha256": "f7efe630c542f22eda7276b34e466e2633bbf824ff264060a407c3dd27bbb842",
+    "unit": "jobs that ended with a round that counts",
+    "value": 10,
+    "worst": 10
+  },
+  "try-public-longest": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 10,
+    "run": "./try --yes",
+    "source_line": "results/ten-github-2.txt:20",
+    "source_sha256": "f7efe630c542f22eda7276b34e466e2633bbf824ff264060a407c3dd27bbb842",
+    "unit": "minutes of the whole job on a new public computer",
+    "value": 13.3,
+    "worst": 13.3
+  },
+  "try-public-shortest": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 10,
+    "run": "./try --yes",
+    "source_line": "results/ten-github-2.txt:19",
+    "source_sha256": "f7efe630c542f22eda7276b34e466e2633bbf824ff264060a407c3dd27bbb842",
+    "unit": "minutes of the whole job on a new public computer",
+    "value": 4.2,
+    "worst": 4.2
   }
 }
