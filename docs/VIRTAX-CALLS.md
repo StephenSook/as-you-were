@@ -12,10 +12,10 @@ In work. One line per virtax function that is called or changed on the path of a
 - `virtax/worker/kernel/zig/write.zig`, `pages`: zeros laid over a page of a layer below are a page of their own, since the shared page of zeros has no note.
 - `virtax/worker/kernel/c/fault.c`, `virtax_answer`: a page fault that finds the region full fails (SIGBUS). virtax's own answer would let the fault come again without end.
 - `virtax/worker/kernel/zig/control.zig`, `createRegion` and `putAway`: a machine larger than what is free is refused with both numbers, and putting pages away is not permitted.
-- The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs:505,619,859,809` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
-- Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:686,748` and `storage.rs:397,412,707,722`.
+- The controls use `virtax/cli/src/storage.rs:637,382` for the boot disk and network, `machine.rs:505,619,869,819` to create, inspect, stop and start the same guest, and `ports.rs:140` for a direct TCP connection.
+- Cleanup checks the label and ID before it releases a port or removes a machine, network or disk. See `virtax/cli/src/ports.rs:189,273`, `machine.rs:696,758` and `storage.rs:397,412,707,722`.
 - With the prepared guest disk, `virtax/cli/src/storage.rs:653` copies it before the witness writes its marker.
-- The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1242`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
+- The outside caller listens with `vx machine console`, `virtax/cli/src/machine.rs:1252`. Without it the round only knows what the guest says that it printed. The line has to hold the number that was just asked for.
 - The number of processors that the machine was made with is `shape.cpus` of `vx machine get`, `virtax/cli/src/machine.rs:619`. Without it a guest that lost a processor could leave it out of its answers.
 - The disposable PostgreSQL machine uses the image environment option in `virtax/cli/src/words.rs:134-136`. The Redis machine passes its memory-only settings as command arguments in `virtax/cli/src/machine.rs:453-473`.
 - The file test transfers a static binary over `vx machine exec --input` (`virtax/cli/src/inside.rs:130-154,221-228`). Its hash is checked in the guest before each execution.
@@ -36,7 +36,7 @@ In the storage server all of it is on only where `VIRTAX_KEEP_STORAGE` names a f
 - `worker/vmm/src/vm/mod.rs`, `Prepared::restore`: a machine that comes back is not told, its processors' open accesses are carried out before one of them runs, each queue is called once, and a disk whose storage server is missing does not stop it.
 - `worker/vmm/src/vm/arch/x86_64/state.rs`, `restore_processor`, `processor_as` and `restore_chips`: after a crash the machine's time counter goes on from the crash (`crashed.rs`, field `crashed_at` of the state) and does not start again where it stood. Without it the machine's date is behind by the pause.
 - `worker/vmm/src/vm/virtio/vhost_user.rs`, `VhostUserBlock::start`: the table of a kept machine's disk goes to the storage server with an answer asked for, before any queue. Without the answer a refusal would only be in the storage server's log, and requests could be made twice. The table is asked for in `VhostUserBlock::keep`, before the machine runs, and again in `before_start` or `before_repair` after a reset: the record has it before `activate` runs.
-- `worker/vmm/src/storage.rs`, `Storage::attach`: the refusal `virtax.storage.NotServed` is told apart from the ones that are tried again. `Joins::ends` in `worker/vmm/src/vm/mod.rs` ends a machine that came back on that word. virtax lets a machine run on without a disk that another server has (`worker/bin/src/work.rs`, `runs_elsewhere_by_mistake`), and any machine that did not come back still does. Without it a machine could run on two servers.
+- `worker/vmm/src/storage.rs`, `Storage::attach`: the refusal `virtax.storage.NotServed` is told apart from the ones that are tried again. `Joins::ends` in `worker/vmm/src/vm/mod.rs` ends a machine that came back on that word. virtax lets a machine run on without a disk that another server has (`worker/bin/src/work.rs`, `runs_elsewhere_by_mistake`), and any machine that did not come back still does. Without it a machine could run on two servers. <!-- not a result: what the changed code does -->
 - `worker/vmm/src/orders.rs`: the machine's order is written at its start and at each disk, card and size that is added or taken away.
 - `worker/vmm/src/vm/mod.rs`, `Built::finish`: the machine's processors are given to the host module's `/dev/virtax-crash` before the first of them runs. Without it nothing of them is left after a crash of the server's Linux.
 
@@ -63,14 +63,18 @@ Network after a crash (`raise/net`), changed:
 - `Network::take_the_taps`, `worker/network/src/network.rs:492`: virtax's worker calls it once after its start. A running
   machine's tap that has no program yet is set up by `Network::tap` now. Before, it was passed over without a word, and a
   machine that came back without its network stayed so.
+- `Network::tap`, `worker/network/src/network.rs:938`: puts the entry and the program at a tap before it changes anything else
+  there, and takes away the door that `raise-next` put at it (`DOORS` in `worker/network/maps/src/lib.rs`) as its last step.
+  Before, the server's own Linux heard a machine that already ran on the tap until the program was there, and for good when
+  the program was refused.
 
 Network after a crash (`raise/net`), called and not changed:
 
 - `virtax-ingress single-node up`, `ingress/bin/src/single_node.rs:255`: makes namespace, veth, addresses, forwarding, rules
   and the hand-over of public ports. Without it nothing from outside reaches the ingress node.
-- `Network::tap`, `worker/network/src/network.rs:925`: makes a machine's tap under its name, with its program and its entry.
+- `Network::tap`, `worker/network/src/network.rs:938`: makes a machine's tap under its name, with its program and its entry.
   Without it the monitor has no card to give the machine.
-- `Network::carry`, `worker/network/src/network.rs:1870`: puts the connections of machines back into the maps of the packet
+- `Network::carry`, `worker/network/src/network.rs:1887`: puts the connections of machines back into the maps of the packet
   programs, as virtax does when a machine moves to another server. It works out times again for the clock of this Linux.
 - `port_span` and `masquerade_span`, `worker/network/src/single_node.rs:344` and `:357`: the ports for connections to the
   outside, worked out as the worker does. With other ports an answer could arrive on a port that belongs to a caller.

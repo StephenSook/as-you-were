@@ -122,7 +122,7 @@ impl Shared {
             writer: Mutex::new(writer.chunks),
             pieces,
             stopped: AtomicBool::new(false),
-            threads: Mutex::new(Vec::new()),
+            threads: Mutex::new(writer.threads),
             whole: Mutex::new(std::collections::BTreeSet::new()),
             cleaning_held: AtomicBool::new(false),
             looks_held: AtomicBool::new(false),
@@ -185,6 +185,9 @@ impl Shared {
 
     pub fn halt(&self) {
         self.stopped.store(true, Ordering::Release);
+        if let Ok(writer) = self.writer.lock() {
+            writer.stop();
+        }
         let _held = self
             .droppable
             .0

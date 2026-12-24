@@ -17,6 +17,18 @@ Only a commit of this repository's own history is taken, so a round that somebod
 program of its own. The hashes say which programs the round used. They do not prove who made it. Rounds
 from before form 5 do not name all of them and are refused.
 
+To ask about all crashes of a series that are kept, and to count them:
+
+    python3 tests/rounds/again.py results/vx
+
+Every order to crash counts, from the moment the caller wrote it down (`dispatch`). If the server did not come
+back or the caller broke off, the machine did not go on. It went on only if both judges say PASS, `run.py`
+counted the round (`hits`, both searches of its files), and it went without help by hand. Crashes that were set aside
+count too, unless their files are of an older form and show no failure. One number is of one kind of server, one
+virtax, one build of ours and one commit, and has their beginnings in its name. The same crash in two folders is
+an error, and so is a folder that its run's plan does not know. A run that was never put into the folder cannot
+be seen there.
+
 A caller outside the test server opens two TCP connections to a guest and numbers its requests. (The
 guest opens the second one itself, so it has to be able to reach the caller: one behind a home router gets
 INCOMPLETE `guest_error`.) Then
@@ -414,9 +426,9 @@ that goes on after a crash.
 |---|---|---|
 | `network.sh` | A real crash, and `raise-net put` in the second Linux. | Every network object is there as before, and `put` calls no connection lost, broken, unfit, refused or without room: its answer stands in the line of the verdict. With `LATE` something of virtax changes between the last list and the crash. Whether a connection goes on is not looked at. |
 | `port.sh` `opened.sh` | A crash round of `run.py` with a second machine beside its own, which holds many connections with a caller outside: opened by the caller through a public port (`port.sh`), or by the machine (`opened.sh`). On each only one side speaks. | Each connection goes on with every number, whether the machine or the caller has to speak first after the crash, also those opened in the last 5 ms before it, and UDP answers that were under way arrive. A round without such a late one is INCOMPLETE. `LEAVE_OUT` plants a missing table, and the round then has to fail. |
-| `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`), a machine did (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. |
+| `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`) or was led to another machine (`moved`), a machine came after it (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). With `gone` both agree, and one of two machines cannot go on. | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. With a `raise-net` that believes the list alone `moved` fails: the callers of that port reach the other machine. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
-| `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. |
+| `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. Only a `raise-net` from before `b77af1822` can be used: a later one puts back nothing that a dead Linux does not confirm, and the script then ends with 2. |
 
 Whether connections go on through a crash is shown by the rounds with a caller above, which count what a real machine
 answers. `raise-net put` ends with 0 also when it had to leave connections out, because machines without some of them are

@@ -6,6 +6,8 @@
 #   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own
 #                               programs come from the folder TOOLS, or are built here.
+#   next.sh placed <n>          before each round: starts server n again until its Linux has found room for the second one,
+#                               waits until that one is loaded, and says how many starts had no room
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
 #
@@ -55,8 +57,32 @@ restarted() { # restarted <boot id>: wait until another Linux than this one can 
   exit 2
 }
 
+# Linux puts itself at a random place at each start, and then no free piece may be left that is large enough. Such a
+# server is not protected and says so. That is no round, but how often it was so is part of the result.
+placed() {
+  local boot size none=0
+  size=$(on cat /sys/kernel/kexec_crash_size)
+  while [ "$size" = 0 ]; do
+    none=$((none + 1))
+    [ "$none" -lt 10 ] || { echo 'ten starts, and none had room for the second Linux' >&2; exit 2; }
+    boot=$(on cat /proc/sys/kernel/random/boot_id)
+    on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
+    restarted "$boot"
+    server wait "$n" >&2
+    size=$(on cat /sys/kernel/kexec_crash_size)
+  done
+  echo "starts without room for the second Linux: $none"
+}
+
+# A server that has just started has no second Linux yet: its unit loads one when virtax has opened its network. Up to 38 s
+# after the start were seen. A crash before that hits a server that is not protected.
+loaded() {
+  # shellcheck disable=SC2016 # the server puts these in
+  on 'for _ in $(seq 180); do /root/raise/programs/raise loaded > /dev/null && break; sleep 1; done; /root/raise/programs/raise loaded' >&2
+}
+
 prepare() { # prepare <build>
-  local boot keeps sizes region=${REGION:-1}
+  local boot keeps sizes region=${REGION:-1} itself=''
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # this very folder
   trap "rm -r -- '$work'" EXIT
@@ -74,18 +100,28 @@ prepare() { # prepare <build>
     cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
     cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
   fi
+  # A build with this script makes the second Linux ready itself, at every start. Nothing here helps it: or a round would say
+  # nothing about a server on which somebody has only called the installer.
+  [ ! -f "$1/raise/install/arm.sh" ] || itself=1
   cp "$here/next/server.sh" "$work/"
   tar -C "$work" -c . | on 'mkdir -p /root/raise && tar -x --no-same-owner -C /root/raise'
   keeps=$(on 'bash /root/raise/tree/raise/install/role.sh')
   sizes='--keep 1'
   [ "$keeps" = connections ] || sizes+=" --region $region ${MACHINES:+--machines $MACHINES}"
   on "bash /root/raise/tree/raise/install/install.sh $sizes ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
-  on 'bash /root/raise/server.sh settings'
+  [ -n "$itself" ] || on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
-  on 'bash /root/raise/server.sh image'
+  placed
+  if [ -n "$itself" ]; then
+    say 'the server gets its second Linux ready by itself'
+    loaded
+    on '/usr/lib/raise/raise status' >&2
+  else
+    on 'bash /root/raise/server.sh image'
+  fi
   say "server $n is ready and keeps $keeps"
 }
 
@@ -100,6 +136,7 @@ ready() {
 
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
+  placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac

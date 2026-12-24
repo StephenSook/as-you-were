@@ -91,14 +91,24 @@ jobs:
               '.planted == 1 and .tree == $tree and (.ours != null) == ($half == "ours")' "${rounds[0]}/meta.json" ||
               { echo "::error::This round is not one with a crash, or not one of this checkout, or not one of $half"; exit 1; }
           done
+      # Everybody can load what is given out here, so the keys of the servers must not be in it. A start that broke off early
+      # has none yet, and then only its log is there.
+      - name: No key in what is given out
+        id: keys
+        if: always()
+        run: |
+          shopt -s nullglob
+          raw=$RUNNER_TEMP/new/raw
+          mkdir "$raw"
+          for left in "$AYW_STATE"/try-* "$AYW_STATE"/ours-* "$RUNNER_TEMP/new/try.cast"; do cp -R "$left" "$raw/"; done
+          for key in "$AYW_STATE/key" "$AYW_STATE"/*/ssh_host_ed25519_key; do
+            if [ -f "$key" ]; then bash tests/ci/keys.sh "$key" "$raw"; fi
+          done
       # What it left: the raw files of the rounds and the logs. It is the only thing that says why a round broke off.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.keys.outcome == 'success'
         with:
           name: try
-          path: |
-            ${{ env.AYW_STATE }}/try-*
-            ${{ env.AYW_STATE }}/ours-*
-            ${{ runner.temp }}/new/try.cast
+          path: ${{ runner.temp }}/new/raw
           if-no-files-found: warn
           retention-days: 14

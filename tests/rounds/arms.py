@@ -2,7 +2,8 @@
 """What a crash of the server takes from a machine on it, with virtax alone and with As You Were, side by side. Each word is
 counted from the raw files of rounds, by plain.py.
 
-arms.py show <folder>...     these rounds with virtax alone, all of one release of it
+arms.py show <folder>...     these rounds, all with one release of virtax. When none of them is with virtax alone, the recorded
+                             ones in results/ stand beside them, and it says so
 arms.py readme [--check]     all recorded ones in results/, written between the two marks in README.md: a table of those with the
                              release that tests/qemu/virtax.txt names, and a line for each earlier one. With --check it only
                              says whether that is what stands there
@@ -17,7 +18,8 @@ import plain  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 MARKS = "<!-- made by tests/rounds/arms.py readme -->", "<!-- end of what arms.py made -->"
-NOT_YET = "not in this release yet"
+# The second column without a round: our build is there to be loaded, or it is not.
+NOT_YET = "not run here" if (ROOT / "tests/qemu/release.txt").exists() else "not in this release yet"
 ROWS = [
     ("The open connection is", lambda x: x["connection"]),
     ("The machine", lambda x: {"different": "starts anew", "same": "goes on", "none": "does not answer"}[x["boot"]]),
@@ -70,10 +72,14 @@ def earlier(release, rounds):
             f"seconds until it answers a new connection: {seconds}; rounds counted: {count}.")
 
 
-def table(alone, ours, release):
+def recorded(kind):
+    return counted(sorted(x for name in kind for x in (ROOT / "results").glob(name)))
+
+
+def table(alone, ours, release, of=""):
     """Markdown that a terminal shows well, too."""
     names = [name for name, _ in ROWS] + ["Longest silence on the open connection, in seconds", "Seconds until it answers a new connection", "Rounds counted"]
-    lines = [["When the server's Linux crashes", f"with virtax v{release} alone", "with As You Were"], *zip(names, column(alone, "not recorded yet"), column(ours))]
+    lines = [["When the server's Linux crashes", f"with virtax v{release} alone{of}", "with As You Were"], *zip(names, column(alone, "not recorded yet"), column(ours))]
     wide = [max(len(line[i]) for line in lines) for i in range(3)]
     text = ["| " + " | ".join(cell.ljust(w) for cell, w in zip(line, wide)) + " |" for line in lines]
     return "\n".join([text[0], "|" + "|".join("-" * (w + 2) for w in wide) + "|", *text[1:]])
@@ -104,7 +110,10 @@ if __name__ == "__main__":
         found = list(releases(alone + [x for x in ours if x["virtax"]]))
         if len(found) != 1:
             sys.exit(f"these rounds have a crash with {len(found)} releases of virtax, and one table is for one: {', '.join(found)}")
-        print(table(alone, ours, found[0]))
+        before = [] if alone else releases(recorded(["plain-*", "try-*"])).get(found[0], [])
+        print(table(alone or before, ours, found[0], ", recorded" if before else ""))
+        if before:
+            print("\nRecorded: not a round of this computer. Its raw files are in results/, and ./try plain makes a new one here.")
     elif sys.argv[1:] in (["readme"], ["readme", "--check"]):
         readme(len(sys.argv) == 3)
     else:

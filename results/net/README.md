@@ -174,6 +174,33 @@ boot id, or silence. The other answers that are possible, a refusal among them, 
 
 The computer had much other work (`load.txt`). On a server by itself the times were not measured. `late-wait-3/fact.txt` is made from all three rounds.
 
+## When the list and the dead Linux' memory do not agree
+
+Made with `tests/rounds/late.sh`, one crash each, with virtax v0.1.19 on one server. What does not agree is planted: `LATE` is
+its name, and `round.txt` says it in words. The programs are trial builds, not a release: `programs.txt` has the hash of
+each. `raise-net` is that of commit ddc08bb70, except in the two folders with `list-alone`. `net.txt` is what it said, and
+`before.txt` and `after.txt` have the boot id of each machine. These rounds look at planted cases. They do not say how often
+it goes well.
+
+| Folder | `LATE` | First answer after the crash, port in the list | The other port | Verdict |
+|---|---|---|---|---|
+| `doubt-port` | `port` | 4.50 s | 12.58 s | PASS |
+| `doubt-moved` | `moved` | 5.15 s | 11.44 s | PASS |
+| `doubt-machine` | `machine` | 4.22 s | 8.99 s | PASS |
+| `doubt-damaged` | `damaged` | 5.21 s | 14.07 s | PASS |
+| `doubt-unread` | `unread`: no machine is sure | 16.75 s | 16.67 s | PASS |
+| `doubt-moved-list-alone` | `moved`, with the `raise-net` from before the rule that two witnesses have to say the same | 4.87 s | 4.89 s, from the wrong machine | FAIL, as it has to: 114 answers at that port came from the machine to which it did not lead any more, until virtax wrote the port |
+| `doubt-damaged-list-alone` | `damaged`, with the same old `raise-net` | 3.45 s | 3.40 s | FAIL, as it has to, but only because nothing named the damage: that program goes by the list alone, and here the list was right |
+| `doubt-machine-no-tap` | `machine`, with a starter that makes no tap for a machine without a network | not judged | not judged | FAIL, as it has to: the second machine did not go on (`steps.txt`). The script of that hour ended with 2 there, the one of now says FAIL |
+
+So in a planted case the program without the rule led callers to a wrong machine, and with the rule it stayed silent until it was
+sure. One crash each. The computer had much other work (`load.txt`). The machine that did not come back in
+`doubt-machine-no-tap` was still written down on the server's kept disk after `vx` had removed it, so `steps.txt` and
+`net.txt` of the later rounds name one more.
+
+`list-of-another-version` is no round. The image for a crash had a newer `raise-net` than the server, so it could not read the
+list. The machines went on, but callers were refused until virtax came back, 133 s after the crash (`docs/LIMITS.md`).
+
 ## Servers of a cluster
 
 Three virtual servers with virtax v0.1.18 as a cluster, as its makers install it: server 60 is the ingress node, 61 and 62

@@ -1,131 +1,151 @@
 {
-  "asked-answer-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-answer-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:221",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/answer",
-    "value": 215034.0,
-    "worst": 222348.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:275",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per answer",
+    "value": 220695,
+    "worst": 226306
   },
-  "asked-answer-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-answer-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:220",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/answer",
-    "value": 174718.0,
-    "worst": 225774.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:274",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per answer",
+    "value": 173025,
+    "worst": 185148
   },
-  "asked-answer-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-answer-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:219",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/answer",
-    "value": 177464.0,
-    "worst": 194296.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:273",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per answer",
+    "value": 170210,
+    "worst": 191500
   },
-  "asked-faults-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-faults-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:218",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "faults/round",
-    "value": 4130.0,
-    "worst": 4130.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:272",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "faults per round",
+    "value": 4130,
+    "worst": 4130
   },
-  "asked-faults-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-faults-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:217",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "faults/round",
-    "value": 174.0,
-    "worst": 174.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:271",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "faults per round",
+    "value": 174,
+    "worst": 174
   },
-  "asked-faults-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-faults-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:216",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "faults/round",
-    "value": 174.0,
-    "worst": 174.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:270",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "faults per round",
+    "value": 174,
+    "worst": 174
   },
-  "asked-for-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-for-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:215",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 197208556.0,
-    "worst": 206319500.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:269",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per round",
+    "value": 214997729,
+    "worst": 244989540
   },
-  "asked-for-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-for-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:214",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 10556983.0,
-    "worst": 13704201.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:268",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per round",
+    "value": 10410848,
+    "worst": 12353671
   },
-  "asked-for-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-for-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:213",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 7777406.0,
-    "worst": 10698258.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:267",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per round",
+    "value": 10399086,
+    "worst": 11080227
   },
-  "asked-not-before": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-not-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:212",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 61105.0,
-    "worst": 63018.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:266",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per round",
+    "value": 62438,
+    "worst": 65023
   },
-  "asked-not-kept": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-not-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:211",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 57398.0,
-    "worst": 63900.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:265",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per round",
+    "value": 58259,
+    "worst": 62497
   },
-  "asked-not-kernel": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+  "asked-not-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
     "n": 5,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:210",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "ns/round",
-    "value": 59653.0,
-    "worst": 63058.0
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:264",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "ns per round",
+    "value": 56216,
+    "worst": 61155
   },
-  "asked-told": {
-    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
-    "n": 1000,
-    "run": "VIRTAX_TRY_ONLY=asked bash virtax/worker/kernel/try/costs",
-    "source_line": "results/module/asked.txt:222",
-    "source_sha256": "d15ac2620caeef1e1d160693132cf345533e2c16c5b98daf16fb7d5a0ed28d70",
-    "unit": "pages told by each asking, which the measurement checks",
+  "asked-told-before-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:263",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "pages per answer",
+    "value": 87,
+    "worst": 87
+  },
+  "asked-told-kept-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:262",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "pages per answer",
+    "value": 87,
+    "worst": 87
+  },
+  "asked-told-kernel-before-the-crash": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 5,
+    "run": "bash virtax/worker/kernel/try/costs",
+    "source_line": "results/module/asked.txt:261",
+    "source_sha256": "f81709d1edf463d0057d6023dd1ec1c49fc28e87a067878c9b530bb00f9849cf",
+    "unit": "pages per answer",
     "value": 87,
     "worst": 87
   },
@@ -1007,6 +1027,166 @@
     "value": 1887.4,
     "worst": 1953.5
   },
+  "counted-busy-went-on": {
+    "commit": "tree 6a68cc43e2064300c9b30ba10aba499b6d1798f0",
+    "n": 6,
+    "run": "bash tests/rounds/cpu.sh check results/crash-busy-1",
+    "source_line": "results/crash-busy-1/2-busy-1/arm.txt:1",
+    "source_sha256": "cbc91976e479b76f89b0b08b3441219b72aa56e578f509ca8a0fdaa143fd5a52",
+    "unit": "of the rounds: a machine with two busy processors went on",
+    "value": 6,
+    "worst": 6
+  },
+  "counted-busy-went-on-bound": {
+    "commit": "tree 6a68cc43e2064300c9b30ba10aba499b6d1798f0",
+    "n": 6,
+    "run": "bash tests/rounds/cpu.sh check results/crash-busy-1",
+    "source_line": "results/crash-busy-1/2-busy-1/arm.txt:1",
+    "source_sha256": "cbc91976e479b76f89b0b08b3441219b72aa56e578f509ca8a0fdaa143fd5a52",
+    "unit": "%",
+    "value": 39,
+    "worst": 39
+  },
+  "counted-callers": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "results/net/README.md, Connections of callers from outside",
+    "source_line": "results/net/callers-1/ends.txt:1",
+    "source_sha256": "54b87dadfb0809b8a089b2107d0c0a2a6427fa1fd1c4deb8ff6679533741ff6e",
+    "unit": "of the rounds: callers' connections went on",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-callers-bound": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "results/net/README.md, Connections of callers from outside",
+    "source_line": "results/net/callers-1/ends.txt:1",
+    "source_sha256": "54b87dadfb0809b8a089b2107d0c0a2a6427fa1fd1c4deb8ff6679533741ff6e",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-late-wait-boot": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/late.sh",
+    "source_line": "results/net/late-wait-1/crash.txt:1",
+    "source_sha256": "b83e09d846a55bc7ed23584e785c31f34300fd86806c5d9f8517ef6fae1a2da1",
+    "unit": "of the rounds: new callers got the boot ID from before",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-late-wait-boot-bound": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/late.sh",
+    "source_line": "results/net/late-wait-1/crash.txt:1",
+    "source_sha256": "b83e09d846a55bc7ed23584e785c31f34300fd86806c5d9f8517ef6fae1a2da1",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-network-objects": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/network.sh",
+    "source_line": "results/net/network-1/after.txt:1",
+    "source_sha256": "defefb15ea9ca7c32a608a29a4148ff0c3dea57e1bef7c3aff77406ed54b664e",
+    "unit": "of the rounds: every network object was there again",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-network-objects-bound": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/network.sh",
+    "source_line": "results/net/network-1/after.txt:1",
+    "source_sha256": "defefb15ea9ca7c32a608a29a4148ff0c3dea57e1bef7c3aff77406ed54b664e",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-plain-0.1.19": {
+    "commit": "tree 0e1ac09c2c8d87093061fd89f1542eb248052533",
+    "n": 3,
+    "run": "bash tests/rounds/plain.sh check results/plain-0.1.19-1",
+    "source_line": "results/plain-0.1.19-1/SHA256SUMS:1",
+    "source_sha256": "e4a56f2f5f0593da5de084c7dfd60313a5bc70273941f18b19035feb7658bb98",
+    "unit": "of the rounds: unchanged virtax v0.1.19 lost the machine",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-plain-0.1.19-bound": {
+    "commit": "tree 0e1ac09c2c8d87093061fd89f1542eb248052533",
+    "n": 3,
+    "run": "bash tests/rounds/plain.sh check results/plain-0.1.19-1",
+    "source_line": "results/plain-0.1.19-1/SHA256SUMS:1",
+    "source_sha256": "e4a56f2f5f0593da5de084c7dfd60313a5bc70273941f18b19035feb7658bb98",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-quiet-machine": {
+    "commit": "tree d07d88864c8371a3e6191759bc29466b5ef77d60",
+    "n": 5,
+    "run": "bash tests/rounds/cpu.sh check results/crash-1",
+    "source_line": "results/crash-1/1-quiet-1/arm.txt:1",
+    "source_sha256": "009cb1290be9ed66803a046d1b598d353ac0d0cc64bb13fece6e7e33c5089556",
+    "unit": "of the rounds: a quiet machine with one processor went on",
+    "value": 5,
+    "worst": 5
+  },
+  "counted-quiet-machine-bound": {
+    "commit": "tree d07d88864c8371a3e6191759bc29466b5ef77d60",
+    "n": 5,
+    "run": "bash tests/rounds/cpu.sh check results/crash-1",
+    "source_line": "results/crash-1/1-quiet-1/arm.txt:1",
+    "source_sha256": "009cb1290be9ed66803a046d1b598d353ac0d0cc64bb13fece6e7e33c5089556",
+    "unit": "%",
+    "value": 45,
+    "worst": 45
+  },
+  "counted-state": {
+    "commit": "tree f7d24abf13b81c0e193e82a10be5a1d33726f8c0",
+    "n": 330,
+    "run": "bash tests/rounds/state.sh check results/state-4",
+    "source_line": "results/state-4/CONTROL.txt:1",
+    "source_sha256": "891d3a5da9fb3ca37557ae857b8ed511245e6a317cdf7b08a26ddefab2020f00",
+    "unit": "of the machines: our reading was what virtax saved",
+    "value": 330,
+    "worst": 330
+  },
+  "counted-state-bound": {
+    "commit": "tree f7d24abf13b81c0e193e82a10be5a1d33726f8c0",
+    "n": 330,
+    "run": "bash tests/rounds/state.sh check results/state-4",
+    "source_line": "results/state-4/CONTROL.txt:1",
+    "source_sha256": "891d3a5da9fb3ca37557ae857b8ed511245e6a317cdf7b08a26ddefab2020f00",
+    "unit": "%",
+    "value": 0.9,
+    "worst": 0.9
+  },
+  "counted-stops": {
+    "commit": "tree a64ffef5e2b366c67288ace658a88efffeb0001f",
+    "n": 200,
+    "run": "bash tests/rounds/stops.sh 20",
+    "source_line": "results/stops/SHA256SUMS:1",
+    "source_sha256": "8b747f90a211f0211525e4182befd02f1cbea0389558dbf28ce22b20d7df2efd",
+    "unit": "of the stops: the access was made once",
+    "value": 200,
+    "worst": 200
+  },
+  "counted-stops-bound": {
+    "commit": "tree a64ffef5e2b366c67288ace658a88efffeb0001f",
+    "n": 200,
+    "run": "bash tests/rounds/stops.sh 20",
+    "source_line": "results/stops/SHA256SUMS:1",
+    "source_sha256": "8b747f90a211f0211525e4182befd02f1cbea0389558dbf28ce22b20d7df2efd",
+    "unit": "%",
+    "value": 1.5,
+    "worst": 14
+  },
   "dead-card-takes-data-at": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
@@ -1188,124 +1368,224 @@
     "worst": 1132.8
   },
   "found-again-full-1-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:84",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, module with its test hooks",
-    "value": 10.6,
-    "worst": 10.8
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:181",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, the module as it is delivered",
+    "value": 6.8,
+    "worst": 10.6
+  },
+  "found-again-full-1-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:186",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 248832 pages of the region again, kept region of 1 GiB, its test build",
+    "value": 12.8,
+    "worst": 16.7
   },
   "found-again-full-16-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:88",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, module with its test hooks",
-    "value": 221.8,
-    "worst": 285.2
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:185",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, the module as it is delivered",
+    "value": 116.4,
+    "worst": 197.6
+  },
+  "found-again-full-16-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:190",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 4111872 pages of the region again, kept region of 16 GiB, its test build",
+    "value": 229.9,
+    "worst": 269.7
   },
   "found-again-full-2-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:85",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, module with its test hooks",
-    "value": 23.1,
-    "worst": 35.1
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:182",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, the module as it is delivered",
+    "value": 14.9,
+    "worst": 19.8
+  },
+  "found-again-full-2-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:187",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 506368 pages of the region again, kept region of 2 GiB, its test build",
+    "value": 17.5,
+    "worst": 22.4
   },
   "found-again-full-4-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:86",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, module with its test hooks",
-    "value": 49.7,
-    "worst": 85.7
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:183",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, the module as it is delivered",
+    "value": 27.2,
+    "worst": 28.8
+  },
+  "found-again-full-4-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:188",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 1021440 pages of the region again, kept region of 4 GiB, its test build",
+    "value": 36.4,
+    "worst": 42.9
   },
   "found-again-full-8-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:87",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, module with its test hooks",
-    "value": 139.2,
-    "worst": 187.6
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:184",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, the module as it is delivered",
+    "value": 54.3,
+    "worst": 61.1
+  },
+  "found-again-full-8-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
+    "source_line": "results/module/sizes.txt:189",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found a machine that has all 2051584 pages of the region again, kept region of 8 GiB, its test build",
+    "value": 84.9,
+    "worst": 109.6
   },
   "found-again-largest-region": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:95",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "GiB, the largest kept region in which the time to find machines again was measured",
+    "source_line": "results/module/sizes.txt:202",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "GiB of the largest kept region in which the time to find machines again was measured",
     "value": 16,
     "worst": 16
   },
   "found-again-smallest-region": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
-    "source_line": "results/module/sizes.txt:94",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
+    "source_line": "results/module/sizes.txt:201",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "GiB of the smallest kept region in which the time to find machines again was measured",
     "value": 1,
     "worst": 1
   },
   "found-again-unharmed-1-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:89",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, module with its test hooks",
-    "value": 3.3,
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:191",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, the module as it is delivered",
+    "value": 2.6,
+    "worst": 2.7
+  },
+  "found-again-unharmed-1-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:196",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 1 GiB, its test build",
+    "value": 3.2,
     "worst": 3.5
   },
   "found-again-unharmed-16-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:93",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, module with its test hooks",
-    "value": 37.7,
-    "worst": 41.0
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:195",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, the module as it is delivered",
+    "value": 34.6,
+    "worst": 35.3
+  },
+  "found-again-unharmed-16-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:200",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 16 GiB, its test build",
+    "value": 36.7,
+    "worst": 37.6
   },
   "found-again-unharmed-2-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:90",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, module with its test hooks",
-    "value": 5.5,
-    "worst": 6.1
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:192",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, the module as it is delivered",
+    "value": 4.7,
+    "worst": 5.6
+  },
+  "found-again-unharmed-2-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=2048 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:197",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 2 GiB, its test build",
+    "value": 5.4,
+    "worst": 5.7
   },
   "found-again-unharmed-4-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:91",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, module with its test hooks",
-    "value": 10.0,
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:193",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, the module as it is delivered",
+    "value": 8.8,
+    "worst": 9.6
+  },
+  "found-again-unharmed-4-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=4096 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:198",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 4 GiB, its test build",
+    "value": 10.1,
     "worst": 10.4
   },
   "found-again-unharmed-8-gib": {
-    "commit": "2b71e81072408f608bccfbb4ec9795e3765e529f",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 5,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
-    "source_line": "results/module/sizes.txt:92",
-    "source_sha256": "cc1d759c515a37dfad56f2674b617cf2e83bdedbd9fc6025a6c3163884254769",
-    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, module with its test hooks",
-    "value": 19.3,
-    "worst": 19.9
+    "run": "VIRTAX_TRY_DELIVERED=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:194",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, the module as it is delivered",
+    "value": 17.7,
+    "worst": 17.8
+  },
+  "found-again-unharmed-8-gib-test-build": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 5,
+    "run": "VIRTAX_TRY_DELIVERED=0 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic unharmed",
+    "source_line": "results/module/sizes.txt:199",
+    "source_sha256": "46cbe4301a3824921fd5370c3706b450a69602b3bb6c7d65f84359d586624d82",
+    "unit": "ms until one processor had found three small machines in a nearly empty region again, kept region of 8 GiB, its test build",
+    "value": 19.6,
+    "worst": 20.0
   },
   "freeze-before-before-the-crash": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
@@ -1807,6 +2087,16 @@
     "value": 143.9,
     "worst": 151.7
   },
+  "module-batch-crashes": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 410,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic batch^batch-begun:all batch-with-a-twin^batch-begun:all batch-with-a-loss^batch-begun:all ...",
+    "source_line": "results/module/crashes.txt:976",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
+    "unit": "of 410 second crashes in and between the batches of pages came back as they must",
+    "value": 410,
+    "worst": 410
+  },
   "module-crash-busy": {
     "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
     "n": 1000,
@@ -1817,22 +2107,32 @@
     "value": 1000,
     "worst": 1000
   },
-  "module-crash-cases": {
+  "module-crash-busy-bound": {
     "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 33,
+    "n": 1000,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic busy+1-1000",
+    "source_line": "results/module/crash-busy.txt:1016",
+    "source_sha256": "3d5ad8031137375951739ac9e30e2c5f7c1a98fbcf406bbb216f6498d438cd0e",
+    "unit": "%",
+    "value": 0.3,
+    "worst": 0.3
+  },
+  "module-crash-cases": {
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 37,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
-    "source_line": "results/module/crashes.txt:487",
-    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
-    "unit": "of 33 crash cases came back as they must, kept region of 1 GiB",
-    "value": 33,
-    "worst": 33
+    "source_line": "results/module/crashes.txt:977",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
+    "unit": "of 37 crash cases came back as they must, kept region of 1 GiB",
+    "value": 37,
+    "worst": 37
   },
   "module-crash-cases-8-gib": {
     "commit": "b6fadd4ddb52fa01a71e0f0430c2cc0464a1bcb0",
     "n": 35,
     "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
-    "source_line": "results/module/crashes.txt:488",
-    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
+    "source_line": "results/module/crashes.txt:978",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
     "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
     "value": 35,
     "worst": 35
@@ -1848,24 +2148,24 @@
     "worst": 748
   },
   "module-crash-steps": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 390,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
     "source_line": "results/module/crash-steps.txt:407",
-    "source_sha256": "aba5d9f606cdd1347f14b0c6e15555759a43154cdfcf101a5cc04d717d4358bd",
+    "source_sha256": "22a2e1855c2d95df03c9b4fad4a6ddf2a387f0a7928a01fb52f3bf6836cd1c65",
     "unit": "of 390 crashes, one at each step, came back as they must",
     "value": 390,
     "worst": 390
   },
   "module-second-crashes": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 365,
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 400,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
-    "source_line": "results/module/crashes.txt:489",
-    "source_sha256": "79e74608b137bd32aac32d392e57f95f7fd6d220d35486889aefd60310362a86",
-    "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must",
-    "value": 365,
-    "worst": 365
+    "source_line": "results/module/crashes.txt:979",
+    "source_sha256": "391177aa3fee8d2d508992bc4e2fc06de0c08a8b4539b98c5bd9f5c37748e5a4",
+    "unit": "of 400 second crashes, at each step of finding the machines again, came back as they must",
+    "value": 400,
+    "worst": 400
   },
   "module-struct-pages-wrong": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
@@ -1878,43 +2178,53 @@
     "worst": 0
   },
   "module-tests-installed-build": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 86,
-    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:237",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
+    "commit": "ef7f8f0b75697d74bfc05406fcc510f56bf0384a",
+    "n": 89,
+    "run": "VIRTAX_TRY_MODULE=virtax_host.ko virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1974",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests passed on the build that is installed",
-    "value": 86,
+    "value": 89,
     "worst": 0
   },
+  "module-tests-installed-build-with-region": {
+    "commit": "ef7f8f0b75697d74bfc05406fcc510f56bf0384a",
+    "n": 260,
+    "run": "VIRTAX_TRY_MODULE=virtax_host.ko VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1975",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
+    "unit": "of 260 tests passed in 4 runs on the build that is installed, with a kept region of 8 GiB",
+    "value": 259,
+    "worst": 259
+  },
   "module-tests-with-region": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 63,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:234",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
+    "commit": "7485ed8d9e73836aa893a41de1076e5560e7e658",
+    "n": 70,
+    "run": "VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1971",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests passed with a kept region of 8 GiB",
-    "value": 63,
+    "value": 70,
     "worst": 0
   },
   "module-tests-with-region-left-out": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
+    "commit": "7485ed8d9e73836aa893a41de1076e5560e7e658",
     "n": 39,
-    "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:235",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
+    "run": "VIRTAX_MODULE_TEST_HOOKS=1 VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1972",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests that need pages put away to a file, or a module that keeps nothing",
     "value": 39,
     "worst": 0
   },
   "module-tests-without-region": {
-    "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
-    "n": 94,
-    "run": "virtax/worker/kernel/try/gate 7.0.0-56-generic",
-    "source_line": "results/module/suite.txt:236",
-    "source_sha256": "0faf39502b696c12ad5db57f7fabb9d7e990fb12e8e3cf85d034a4e2e92feb48",
+    "commit": "7485ed8d9e73836aa893a41de1076e5560e7e658",
+    "n": 99,
+    "run": "VIRTAX_MODULE_TEST_HOOKS=1 virtax/worker/kernel/try/stock 7.0.0-56-generic",
+    "source_line": "results/module/suite.txt:1973",
+    "source_sha256": "636ffcee9850b28d46f5cc37d5c78d03a66955df5998d0e7d900a5e4e759b2de",
     "unit": "tests passed without a kept region",
-    "value": 94,
+    "value": 99,
     "worst": 0
   },
   "network-late-port": {
@@ -1946,6 +2256,46 @@
     "unit": "ms until a new port or net is in the list",
     "value": 203,
     "worst": 220
+  },
+  "network-table-connections": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 4,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for each of the kinds of connections",
+    "value": 23,
+    "worst": null
+  },
+  "network-table-nets": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 1,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for the nets",
+    "value": 25,
+    "worst": null
+  },
+  "network-table-nodes": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 1,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for the connections of nodes",
+    "value": 92,
+    "worst": null
+  },
+  "network-table-seen": {
+    "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
+    "n": 1,
+    "run": "tests/rounds/objects.py maps",
+    "source_line": "results/net/tables/tables.txt:69",
+    "source_sha256": "eeb2c04d8c8f8f29f870c6b48173fb58c02263c7376691bd0067daf03e141a87",
+    "unit": "MB for when a machine was last heard",
+    "value": 21,
+    "worst": null
   },
   "network-tables": {
     "commit": "c3b993bbf4544b3867390c6294fa2e28fd5cf866",
@@ -2506,5 +2856,75 @@
     "unit": "minutes of the whole job on a new public computer",
     "value": 4.2,
     "worst": 4.2
+  },
+  "vx-silence-h-1": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:27",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 1927,
+    "worst": null
+  },
+  "vx-silence-h-2": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:28",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2190,
+    "worst": null
+  },
+  "vx-silence-h-3": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:29",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2640,
+    "worst": null
+  },
+  "vx-silence-h-4": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:30",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2513,
+    "worst": null
+  },
+  "vx-silence-h-5": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:31",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "ms without an answer",
+    "value": 2485,
+    "worst": null
+  },
+  "vx-went-on-qemu-00354d0e-00354d0e": {
+    "commit": "00354d0e382012ab06546da6e6a9bf002b944e12",
+    "n": 5,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:32",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)",
+    "value": 5,
+    "worst": null
+  },
+  "vx-went-on-qemu-ea1f77ab-0eb31375": {
+    "commit": "0eb31375537c95d6dc4893db21b837eb4e6b495a",
+    "n": 1,
+    "run": "python3 tests/rounds/again.py results/vx",
+    "source_line": "results/vx/again.txt:33",
+    "source_sha256": "f331776b2b1e7da984cf4673a0c69c2e69f079a8ffb49c5dd168e5ba626683a3",
+    "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.ea1f77ab61c0)",
+    "value": 0,
+    "worst": null
   }
 }

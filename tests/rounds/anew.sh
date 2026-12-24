@@ -11,7 +11,8 @@
 # crash, with the server's own program for its cards stopped, as in the second Linux. Then that one starts (`cards`), and
 # then virtax (`again`). `plain` is a new start of virtax without all that, for comparison. `planted` takes the machine's
 # tap down for a moment: a run that sees nothing there is no test.
-# RAISE_NET   the program (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net)
+# RAISE_NET   the program, one from before b77af1822 (default: raise/net/target/x86_64-unknown-linux-gnu/release/raise-net).
+#             Since then it puts back only what a crashed Linux says too, and here is none.
 # SERVER      tests/qemu/server.sh
 # OUT         folder for the results
 set -euo pipefail
@@ -98,6 +99,8 @@ for n in "${servers[@]}"; do
     systemctl stop $(units "$n" | xargs) systemd-networkd.socket systemd-networkd
     rm -r \$(ls -d /sys/fs/bpf/virtax-net /sys/fs/bpf/virtax-ingress /sys/fs/bpf/virtax-single-node 2> /dev/null)
     RAISE_BOOT=\$(cat /proc/sys/kernel/random/boot_id) nohup /root/raise-net put /root/anew.json" > "$out/put-$n.txt" 2>&1
+  ! grep -Eq '"unread":[1-9]' "$out/put-$n.txt" ||
+    { echo "INCOMPLETE this raise-net wants a crashed Linux beside its list: take one from before b77af1822"; exit 2; }
   sleep 3
   # The connections of before are not put back here: that needs a dead Linux to read them from. So these are new ones.
   echo anew >&"${COPROC[1]}"
