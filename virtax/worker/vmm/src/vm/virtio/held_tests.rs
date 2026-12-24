@@ -125,7 +125,7 @@ fn an_opening_sends_the_copies_of_its_instant_in_order_and_none_of_a_later_one()
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert_eq!(way.places(), Vec::<u64>::new(), "nothing leaves by itself");
 
-    gate.open(3, now)
+    gate.open_own(3, now)
         .expect("the save of the instant is agreed");
     let took = pass(&mut queue, &memory, &stop, &lane, &way, None);
 
@@ -145,14 +145,14 @@ fn an_opening_sends_the_copies_of_its_instant_in_order_and_none_of_a_later_one()
     assert_eq!((lane.next(), lane.taken_to(), lane.open_to()), (5, 7, 5));
 
     let next = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(3, now).expect("the older word once more");
+    gate.open_own(3, now).expect("the older word once more");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert_eq!(
         way.places().len(),
         5,
         "an opening for an older instant reaches no later copy"
     );
-    gate.open(3, next).expect("opened");
+    gate.open_own(3, next).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert_eq!(way.places(), [0, 1, 2, 3, 4, 5, 6]);
 }
@@ -183,7 +183,7 @@ fn a_frame_of_several_parts_leaves_as_one() {
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
 
     pass(&mut queue, &memory, &stop, &lane, &way, None);
 
@@ -216,7 +216,7 @@ fn ends_the_queue(parts: &[RawDescriptor]) {
         "the frame stays the next one of the ring: both indexes stand before it"
     );
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     assert!(!pass(&mut queue, &memory, &stop, &lane, &way, None));
     assert_eq!(way.places(), Vec::<u64>::new(), "nothing of it left");
 }
@@ -275,7 +275,7 @@ fn a_frame_whose_parts_link_in_a_circle_is_cut_at_as_many_parts_as_the_queue_has
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
 
     pass(&mut queue, &memory, &stop, &lane, &way, None);
 
@@ -326,7 +326,7 @@ fn a_frame_the_way_does_not_take_is_counted_lost_and_the_next_one_follows() {
     let stop = Stop::new().expect("a stop");
     pass(&mut queue, &memory, &stop, &lane, &Refusing, None);
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
 
     pass(&mut queue, &memory, &stop, &lane, &Refusing, None);
 
@@ -369,7 +369,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
         "its gate is closed until it is opened"
     );
     let now = instant(&second, &mut queue, &memory, &lane);
-    second.open(2, now).expect("opened");
+    second.open_own(2, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert_eq!(
         way.places(),
@@ -396,7 +396,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
     let took = pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert!(took, "the frame is taken from the ring");
     let now = instant(&third, &mut queue, &memory, &lane);
-    third.open(3, now).expect("opened");
+    third.open_own(3, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert_eq!(way.places(), Vec::<u64>::new(), "and not sent a third time");
     assert_eq!((lane.next(), lane.skipped()), (1, 1));
@@ -432,7 +432,7 @@ fn what_leaves_is_what_the_machine_held_when_it_handed_the_frame_over() {
     memory
         .write_slice(&[0x66; 60], GuestAddress(BUFFER + 0x1000 + HEADER as u64))
         .expect("the frame's page");
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
 
     let left = way.0.lock().expect("unpoisoned");
@@ -463,7 +463,7 @@ fn a_monitor_that_ends_with_copies_has_sent_none_of_them_and_the_next_one_goes_o
         begin(&mut queue, &memory, &lane, Some(&sent));
         pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
         let now = instant(&gate, &mut queue, &memory, &lane);
-        gate.open(1, now).expect("opened");
+        gate.open_own(1, now).expect("opened");
         mock.add_desc_chains(&frames[2..], 2).expect("three more");
         pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
         assert_eq!(way.places(), [0, 1]);
@@ -483,7 +483,7 @@ fn a_monitor_that_ends_with_copies_has_sent_none_of_them_and_the_next_one_goes_o
     );
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     assert_eq!(
         way.places(),
@@ -495,7 +495,7 @@ fn a_monitor_that_ends_with_copies_has_sent_none_of_them_and_the_next_one_goes_o
         .expect("one more");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     assert_eq!(way.places(), [0, 1, 5]);
     assert_eq!(lane.skipped(), 0);
@@ -569,7 +569,7 @@ fn a_frame_whose_word_is_written_and_that_is_not_marked_used_is_taken_again_unde
     let took = pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     assert!(took, "it is taken from the ring like any other frame");
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
 
     // One number stays unused: the same distance can be a ring that the machine set up again, and then the
@@ -605,7 +605,7 @@ fn a_ring_that_the_machine_set_up_again_goes_on_counting_where_the_old_one_stood
     );
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     assert_eq!(way.places(), [5, 6]);
 }
@@ -662,7 +662,7 @@ fn a_full_buffer_leaves_frames_in_the_ring_until_copies_have_left() {
     // The save of an instant is agreed: the copies leave, and the queue takes the two frames in the same turn,
     // without another word of the machine.
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     let took = pass(&mut queue, &memory, &stop, &lane, &way, None);
     assert!(took);
     assert_eq!(way.places().len() as u64, full);
@@ -687,7 +687,7 @@ fn a_thread_stopped_for_good_sends_what_an_opening_reaches_and_one_stopped_for_a
     let now = instant(&gate, &mut queue, &memory, &lane);
     mock.add_desc_chains(&frames[2..], 2).expect("one more");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
-    gate.open(1, now).expect("the save is agreed");
+    gate.open_own(1, now).expect("the save is agreed");
 
     // Stopped for the next instant: sending is not this stop's work.
     stopping(&mut queue, &memory, &lane, &way, true);
@@ -726,7 +726,7 @@ fn a_ring_that_goes_keeps_the_copies_that_were_handed_over_before() {
         (2, 2),
         "what waited in the ring is gone"
     );
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     stopping(&mut queue, &memory, &lane, &way, false);
     assert_eq!(
         way.places(),
@@ -837,7 +837,7 @@ fn a_machine_that_sets_its_used_index_back_sends_its_own_frames_again_under_new_
     begin(&mut queue, &memory, &lane, Some(&sent));
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     assert_eq!(way.places(), [0, 1]);
 
@@ -848,7 +848,7 @@ fn a_machine_that_sets_its_used_index_back_sends_its_own_frames_again_under_new_
     begin(&mut queue, &memory, &lane, Some(&sent));
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
 
     // It harms the machine alone: the frames are its own, and it could hand them over again in any case.
@@ -891,7 +891,7 @@ fn every_byte_of_a_copy_is_one_that_the_machine_held_before_the_instant() {
             .write_slice(&[0xFF; 8], GuestAddress(part))
             .expect("the part");
     }
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, None);
 
     let left = way.0.lock().expect("unpoisoned");
@@ -943,7 +943,7 @@ fn a_ring_whose_index_goes_round_is_followed_by_the_monitor_after_as_by_the_one_
     begin(&mut queue, &memory, &lane, Some(&sent));
     assert!(pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent)));
     let now = instant(&gate, &mut queue, &memory, &lane);
-    gate.open(1, now).expect("opened");
+    gate.open_own(1, now).expect("opened");
     pass(&mut queue, &memory, &stop, &lane, &way, Some(&sent));
 
     assert_eq!(
@@ -1057,7 +1057,7 @@ fn an_instant_waits_for_a_thread_that_is_in_the_middle_of_a_frame() {
 
     // The frame carries the number that was read before the instant began: the word for this instant
     // lets it leave, with the bytes that the machine held.
-    gate.open(1, instant).expect("opened");
+    gate.open_own(1, instant).expect("opened");
     let stop = Stop::new().expect("a stop");
     pass(&mut queue, &memory, &stop, &lane, &*way, None);
     let left = way.0.lock().expect("unpoisoned");
@@ -1188,6 +1188,7 @@ fn a_queue_of_a_gate_without_a_life_takes_no_frame_until_the_life_begins() {
         .expect("a frame");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
     let gate = Gate::closed(1);
+    gate.given_a_machine("m");
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 

@@ -25,6 +25,7 @@ fn as_seen(gate: &hold::Gate) -> proto::Standing {
         instant: gate.instant(),
         stands: gate.stands().unwrap_or(0),
         stood_us: 0,
+        machine: gate.machine(),
         no_life: gate
             .no_life()
             .map(|why| why.to_string())
@@ -204,13 +205,17 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::OpenRequest>,
     ) -> Result<Response<proto::Standing>, Status> {
-        let proto::OpenRequest { owner, instant } = request.into_inner();
+        let proto::OpenRequest {
+            owner,
+            instant,
+            machine,
+        } = request.into_inner();
         self.blocking(move |shared| {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
             };
-            // Whose word this is, is asked before anything else.
-            if let Err(unopened) = gate.open(owner, instant) {
+            // Whose word this is, and for which machine, is asked before anything else.
+            if let Err(unopened) = gate.open(&machine, owner, instant) {
                 stand_still(shared, &gate);
                 return Err(Status::failed_precondition(unopened.to_string()));
             }
@@ -264,12 +269,12 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::StillRequest>,
     ) -> Result<Response<proto::Stilled>, Status> {
-        let owner = request.into_inner().owner;
+        let proto::StillRequest { owner, machine } = request.into_inner();
         self.blocking(move |shared| {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
             };
-            if let Err(unopened) = gate.word_of(owner) {
+            if let Err(unopened) = gate.is_for(&machine).and_then(|()| gate.word_of(owner)) {
                 stand_still(shared, &gate);
                 return Err(Status::failed_precondition(unopened.to_string()));
             }
@@ -371,12 +376,16 @@ impl proto::gate_server::Gate for Orders {
         &self,
         request: Request<proto::GoOnRequest>,
     ) -> Result<Response<proto::Standing>, Status> {
-        let proto::GoOnRequest { owner, instant } = request.into_inner();
+        let proto::GoOnRequest {
+            owner,
+            instant,
+            machine,
+        } = request.into_inner();
         self.blocking(move |shared| {
             let Some(gate) = lock(&shared.gate).clone() else {
                 return Err(not_strict());
             };
-            if let Err(unopened) = gate.word_of(owner) {
+            if let Err(unopened) = gate.is_for(&machine).and_then(|()| gate.word_of(owner)) {
                 // A word under a higher number refuses the gate: the machine is paused then, as it is
                 // when that word comes with any other order.
                 stand_still(shared, &gate);

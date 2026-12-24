@@ -1280,6 +1280,7 @@ fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_i
     );
     // Kept memory that is fresh gives a life only to a number that is said to be new.
     let first = Gate::closed(1);
+    first.given_a_machine("m");
     first.before_a_machine(Some(written(&keep)));
     assert!(first.begin_life().is_err());
     assert_eq!(keep.word(Word::GateLife).get(), 0);
@@ -1295,6 +1296,7 @@ fn the_life_of_a_gate_is_kept_with_the_machine_and_the_gate_after_begins_above_i
     // The vmm after it reads what stands there, and writes its own before it takes a frame.
     let after = taken_up(directory.path()).unwrap();
     let gate = Gate::closed(1);
+    gate.given_a_machine("m");
     gate.before_a_machine(Some(written(&after)));
     assert_eq!(
         after.word(Word::GateLife).get(),

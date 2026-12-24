@@ -281,15 +281,30 @@ pub fn open(gate: GateClient<Channel>, owner: u64) {
     let mut gate = gate.max_decoding_message_size(usize::MAX);
     tokio::spawn(async move {
         while let Ok(standing) = gate.look(LookRequest {}).await {
-            let lanes = standing.into_inner().lanes;
+            let standing = standing.into_inner();
+            // Each word names the machine that this vmm has.
+            let machine = standing.machine;
+            let lanes = standing.lanes;
             let waits = lanes.iter().any(|lane| lane.waiting_to > lane.open_to);
             if waits {
                 // A machine that does not run yet has no instant: asked again.
-                if let Ok(stilled) = gate.still(StillRequest { owner }).await {
+                let still = StillRequest {
+                    owner,
+                    machine: machine.clone(),
+                };
+                if let Ok(stilled) = gate.still(still).await {
                     let instant = stilled.into_inner().instant;
-                    if gate.go_on(GoOnRequest { owner, instant }).await.is_err()
-                        || gate.open(OpenRequest { owner, instant }).await.is_err()
-                    {
+                    let go_on = GoOnRequest {
+                        owner,
+                        instant,
+                        machine: machine.clone(),
+                    };
+                    let open = OpenRequest {
+                        owner,
+                        instant,
+                        machine,
+                    };
+                    if gate.go_on(go_on).await.is_err() || gate.open(open).await.is_err() {
                         return;
                     }
                 }

@@ -1591,7 +1591,7 @@ impl vmm_server::Vmm for Orders {
                 sink.set_machine(Some(held.machine.id.as_str().to_owned()));
             }
             if let Some(gate) = lock(&shared.gate).as_ref() {
-                gate.given_a_machine();
+                gate.given_a_machine(held.machine.id.as_str());
                 // A vmm whose setting says that its owner number is new says so at every start. The word is
                 // taken for this machine only when the number is above the last one written down for it,
                 // and it is written down, file and folder synced, before the gate is told.

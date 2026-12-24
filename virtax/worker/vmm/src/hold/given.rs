@@ -120,6 +120,7 @@ mod tests {
     /// given a machine.
     fn gate_for(given: &Given, machine: &str, owner: u64) -> std::sync::Arc<Gate> {
         let gate = Gate::closed(owner);
+        gate.given_a_machine(machine);
         match given.take_as_new(machine, owner) {
             Ok(()) => gate.owner_is_new(),
             Err(NotNew::Used { last, .. }) => gate.owner_is_not_new(last),

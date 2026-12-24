@@ -14,9 +14,12 @@ use virtax_vmm::*;
 
 const STRICT: &str = "the machine is strict";
 
+/// The id of the machine that these tests give a vmm: each word to its gate names it.
+const MACHINE: &str = "one";
+
 fn a_machine() -> machine::Machine {
     machine::Machine {
-        id: "one".into(),
+        id: MACHINE.into(),
         cpus: 1,
         memory: 256 << 20,
         most: Some(machine::Most {
@@ -229,12 +232,19 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
     let (_directory, _running, _vmm, mut gate) = with_a_machine(Some("3")).await;
 
     // The owner's own word is taken, and then only the machine's phase speaks: it does not run yet.
-    let early = refusal(gate.still(StillRequest { owner: 3 }).await);
+    let early = refusal(
+        gate.still(StillRequest {
+            owner: 3,
+            machine: MACHINE.into(),
+        })
+        .await,
+    );
     assert!(early.message().contains("phase"), "{early:?}");
     let not_still = refusal(
         gate.go_on(GoOnRequest {
             owner: 3,
             instant: 1,
+            machine: MACHINE.into(),
         })
         .await,
     );
@@ -245,13 +255,56 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
         "{not_still:?}"
     );
 
+    // A word for another machine, or for none, changes nothing here: it is no word of this machine's
+    // owner and none of a newer one, whatever number it carries, and the gate is not refused by it.
+    for (machine, owner) in [("another", 3), ("", 3), ("another", 9)] {
+        let still = StillRequest {
+            owner,
+            machine: machine.into(),
+        };
+        let go_on = GoOnRequest {
+            owner,
+            instant: 1,
+            machine: machine.into(),
+        };
+        let open = OpenRequest {
+            owner,
+            instant: 1,
+            machine: machine.into(),
+        };
+        for other in [
+            refusal(gate.still(still).await),
+            refusal(gate.go_on(go_on).await),
+            refusal(gate.open(open).await),
+        ] {
+            assert!(
+                other.message().contains("changes nothing here"),
+                "{machine:?} under {owner}: {other:?}"
+            );
+        }
+    }
+    let standing = gate.look(LookRequest {}).await.expect("a look");
+    let standing = standing.into_inner();
+    assert_eq!(
+        (standing.machine.as_str(), standing.is_refused),
+        (MACHINE, false),
+        "{standing:?}"
+    );
+
     // An old owner's word that arrives late changes nothing.
     for old in [
-        refusal(gate.still(StillRequest { owner: 2 }).await),
+        refusal(
+            gate.still(StillRequest {
+                owner: 2,
+                machine: MACHINE.into(),
+            })
+            .await,
+        ),
         refusal(
             gate.go_on(GoOnRequest {
                 owner: 2,
                 instant: 1,
+                machine: MACHINE.into(),
             })
             .await,
         ),
@@ -262,16 +315,29 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
     assert_eq!(standing.refused, "", "an old word does not refuse the gate");
 
     // A newer owner's word says that this monitor is not the owner any more: the gate is refused for good.
-    let newer = refusal(gate.still(StillRequest { owner: 4 }).await);
+    let newer = refusal(
+        gate.still(StillRequest {
+            owner: 4,
+            machine: MACHINE.into(),
+        })
+        .await,
+    );
     assert!(newer.message().contains("owner 4 was seen"), "{newer:?}");
     let standing = gate.look(LookRequest {}).await.unwrap().into_inner();
     assert!(standing.refused.contains("owner 4"), "{standing:?}");
     for after in [
-        refusal(gate.still(StillRequest { owner: 3 }).await),
+        refusal(
+            gate.still(StillRequest {
+                owner: 3,
+                machine: MACHINE.into(),
+            })
+            .await,
+        ),
         refusal(
             gate.go_on(GoOnRequest {
                 owner: 3,
                 instant: 1,
+                machine: MACHINE.into(),
             })
             .await,
         ),
@@ -287,7 +353,13 @@ async fn only_the_owner_makes_a_strict_machine_stand_still_and_a_newer_owners_wo
 async fn a_machine_whose_gate_is_refused_is_not_set_going_by_any_order() {
     let (_directory, _running, mut vmm, mut gate) = with_a_machine(Some("3")).await;
     // A word under a higher owner number: a newer owner has the machine.
-    refusal(gate.still(StillRequest { owner: 4 }).await);
+    refusal(
+        gate.still(StillRequest {
+            owner: 4,
+            machine: MACHINE.into(),
+        })
+        .await,
+    );
 
     // The machine was never started here. Its start would set it going.
     let start = refusal(vmm.start(StartRequest::default()).await);
@@ -445,24 +517,53 @@ async fn a_closed_gate_is_not_given_to_a_lower_owner_and_every_order_asks_whose_
         "{standing:?}"
     );
     for instant in [0, 1, u64::MAX] {
-        let lifeless = refusal(gate.open(OpenRequest { owner: 5, instant }).await);
-        assert!(lifeless.message().contains("has no life"), "{lifeless:?}");
+        let open = OpenRequest {
+            owner: 5,
+            instant,
+            machine: String::new(),
+        };
+        let lifeless = refusal(gate.open(open).await);
+        assert!(
+            lifeless.message().contains("changes nothing here"),
+            "a word that names no machine: {lifeless:?}"
+        );
     }
 
-    // An opening is somebody's word whatever it reaches: an old owner's changes nothing,
-    let old = refusal(
+    // A word that names a machine is for that machine. This vmm has none yet: such a word changes nothing
+    // here, also under a higher owner number, and the gate is not refused by it.
+    let other = refusal(
         gate.open(OpenRequest {
-            owner: 4,
+            owner: 6,
             instant: 0,
+            machine: MACHINE.into(),
+        })
+        .await,
+    );
+    assert!(
+        other.message().contains("changes nothing here"),
+        "{other:?}"
+    );
+    let standing = gate
+        .look(LookRequest {})
+        .await
+        .expect("a look")
+        .into_inner();
+    assert!(!standing.is_refused, "{standing:?}");
+    // A word about the owner number alone is somebody's word whatever it reaches: an old owner's changes
+    // nothing,
+    let old = refusal(
+        gate.wait(WaitRequest {
+            owner: 4,
+            why: "an old word".into(),
         })
         .await,
     );
     assert!(old.message().contains("belongs to owner 5"), "{old:?}");
-    // and a newer owner's refuses the gate, though it reaches no copy.
+    // and a newer owner's refuses the gate.
     let newer = refusal(
-        gate.open(OpenRequest {
+        gate.wait(WaitRequest {
             owner: 6,
-            instant: 0,
+            why: "a newer owner".into(),
         })
         .await,
     );
@@ -620,11 +721,18 @@ async fn a_strict_machine_s_state_is_not_given_out_for_a_move() {
 async fn a_machine_that_is_not_strict_stands_still_for_no_save() {
     let (_directory, _running, _vmm, mut gate) = with_a_machine(None).await;
     for answer in [
-        refusal(gate.still(StillRequest { owner: 1 }).await),
+        refusal(
+            gate.still(StillRequest {
+                owner: 1,
+                machine: MACHINE.into(),
+            })
+            .await,
+        ),
         refusal(
             gate.go_on(GoOnRequest {
                 owner: 1,
                 instant: 1,
+                machine: MACHINE.into(),
             })
             .await,
         ),
@@ -653,6 +761,13 @@ async fn a_setting_that_says_new_at_every_start_is_believed_once_for_a_machine()
             .into_inner(),
     );
     assert!(first.contains("its life begins when one is"), "{first}");
+    let open = OpenRequest {
+        owner: 1,
+        instant: 1,
+        machine: MACHINE.into(),
+    };
+    let lifeless = refusal(gate.open(open).await);
+    assert!(lifeless.message().contains("has no life"), "{lifeless:?}");
     let written: Vec<_> = std::fs::read_dir(folder)
         .expect("the folder is made")
         .map(|entry| std::fs::read_to_string(entry.expect("an entry").path()).expect("a number"))

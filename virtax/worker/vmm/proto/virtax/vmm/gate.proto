@@ -31,8 +31,14 @@ service Gate {
   rpc GoOn(GoOnRequest) returns (Standing);
 }
 
+// A word about a machine names its whole key: the machine, the owner number
+// and, in its instant, the life. A word for another machine than the gate's,
+// or one that names none, changes nothing, whatever owner number it carries.
+
 message StillRequest {
   uint64 owner = 1;
+  // The machine's id.
+  string machine = 2;
 }
 
 // An instant has a number. Still gives it; GoOn ends the instant by it,
@@ -57,6 +63,8 @@ message GoOnRequest {
   // The instant that ends: the number that Still gave. Another number, or
   // the same one a second time, moves nothing.
   uint64 instant = 2;
+  // The machine's id.
+  string machine = 3;
 }
 
 message WaitRequest {
@@ -93,6 +101,10 @@ message OpenRequest {
   // older one leave, in every queue. A copy with a later number stays, and
   // so does a frame that is still in the machine's ring.
   uint64 instant = 3;
+  // The machine's id. With the owner number and the life in the instant it
+  // is the key under which the opening is kept: what is opened for one
+  // machine, owner number and life is opened for no other.
+  string machine = 4;
 }
 
 message LookRequest {}
@@ -121,6 +133,8 @@ message Standing {
   // nothing is written down of its machine from which its instants could
   // begin above those of a monitor before it.
   string no_life = 10;
+  // The machine that the gate is the gate of; empty before the vmm has one.
+  string machine = 11;
 }
 
 // One transmit queue. A place counts the frames of this queue since the

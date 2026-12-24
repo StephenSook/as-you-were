@@ -83,9 +83,7 @@ use anyhow::Context;
 use virtax_host_module::{Control, PAGE, RegionName};
 use virtax_machine::Bytes;
 use virtax_vmm::proto::gate::gate_client::GateClient;
-use virtax_vmm::proto::gate::{
-    CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest,
-};
+use virtax_vmm::proto::gate::{CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest};
 use virtax_vmm::proto::holding_answer::Holding;
 use virtax_vmm::proto::vmm_client::VmmClient;
 use virtax_vmm::proto::{
@@ -149,6 +147,12 @@ fn listen(socket: String, file: String) {
     });
 }
 
+/// The machine that the vmm at `socket` has, as its gate says: each word to the gate names it.
+async fn machine_of(socket: &str) -> anyhow::Result<String> {
+    let mut gate = GateClient::new(virtax_program::unix_channel(socket));
+    Ok(gate.look(LookRequest {}).await?.into_inner().machine)
+}
+
 /// The whole memory of a region as the module reads it; a page of zeros stays zeros.
 fn memory(control: &Control, region: &RegionName, size: u64) -> anyhow::Result<Vec<u8>> {
     let mut into = vec![0u8; usize::try_from(size)?];
@@ -185,14 +189,21 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
     // An instant first: an opening names its number, the copies that the monitor held then may leave, and
     // its state says where the rings lie.
     let stilled = gate
-        .still(StillRequest { owner })
+        .still(StillRequest {
+            owner,
+            machine: machine_of(socket).await?,
+        })
         .await
         .context("still")?
         .into_inner();
     let instant = stilled.instant;
-    gate.go_on(GoOnRequest { owner, instant })
-        .await
-        .context("go on")?;
+    gate.go_on(GoOnRequest {
+        owner,
+        instant,
+        machine: machine_of(socket).await?,
+    })
+    .await
+    .context("go on")?;
     let state = virtax_vmm::saved::decode(&stilled.state)
         .map_err(|error| anyhow::anyhow!("the state does not decode: {error:?}"))?;
     // The used ring of each transmit queue of a net: a net has pairs of rings, the second of each sends.
@@ -223,9 +234,13 @@ async fn shown(socket: &str, region: &str, size: u64, owner: u64) -> anyhow::Res
     let before = memory(&control, &region, size)?;
     let standing = gate.look(LookRequest {}).await?.into_inner();
     let (waiting, taken_before) = (in_the_ring(&standing), taken(&standing));
-    gate.open(OpenRequest { owner, instant })
-        .await
-        .context("open")?;
+    gate.open(OpenRequest {
+        owner,
+        instant,
+        machine: machine_of(socket).await?,
+    })
+    .await
+    .context("open")?;
     // Until the queues have taken what waited and take nothing more: two looks that say the same.
     let mut taken_after = taken_before;
     for _ in 0..300 {
@@ -313,14 +328,21 @@ async fn rings(
         let bytes = match owner {
             Some(owner) => {
                 let stilled = gate
-                    .still(StillRequest { owner })
+                    .still(StillRequest {
+                        owner,
+                        machine: machine_of(socket).await?,
+                    })
                     .await
                     .context("still")?
                     .into_inner();
                 let instant = stilled.instant;
-                gate.go_on(GoOnRequest { owner, instant })
-                    .await
-                    .context("go on")?;
+                gate.go_on(GoOnRequest {
+                    owner,
+                    instant,
+                    machine: machine_of(socket).await?,
+                })
+                .await
+                .context("go on")?;
                 stilled.state
             }
             None => {
@@ -444,7 +466,13 @@ async fn stands(
     let mut instant = 0;
     match how {
         Stands::Still(owner) => {
-            let stilled = gate.still(StillRequest { owner }).await.context("still")?;
+            let stilled = gate
+                .still(StillRequest {
+                    owner,
+                    machine: machine_of(socket).await?,
+                })
+                .await
+                .context("still")?;
             instant = stilled.into_inner().instant;
         }
         Stands::Paused => drop(orders.pause(PauseRequest {}).await.context("pause")?),
@@ -460,7 +488,14 @@ async fn stands(
     let after = memory(&control, &region, size)?;
     let told = listed(&control)?;
     let went_on = match how {
-        Stands::Still(owner) => gate.go_on(GoOnRequest { owner, instant }).await.is_ok(),
+        Stands::Still(owner) => gate
+            .go_on(GoOnRequest {
+                owner,
+                instant,
+                machine: machine_of(socket).await?,
+            })
+            .await
+            .is_ok(),
         Stands::Paused | Stands::Quiet => orders.resume(ResumeRequest {}).await.is_ok(),
         Stands::AsIs => true,
     };
@@ -503,6 +538,8 @@ async fn still(
     let control = Control::open().context("the host module")?;
     let mut gate =
         GateClient::new(virtax_program::unix_channel(socket)).max_decoding_message_size(usize::MAX);
+    // The machine that this monitor has: each word names it.
+    let machine = machine_of(socket).await?;
     let mut out = std::io::stdout().lock();
     // The list is emptied first: what it says after the first instant is what was written since now.
     control
@@ -512,7 +549,13 @@ async fn still(
     let mut left_before = None;
     for _ in 0..saves {
         let whole = Instant::now();
-        let stilled = match gate.still(StillRequest { owner }).await {
+        let stilled = match gate
+            .still(StillRequest {
+                owner,
+                machine: machine.clone(),
+            })
+            .await
+        {
             Ok(stilled) => stilled.into_inner(),
             Err(status) => {
                 writeln!(out, "{{\"broken\":\"still: {}\"}}", status.message())?;
@@ -535,7 +578,13 @@ async fn still(
         let pages: u64 = runs.iter().map(|run| run.size.0 / PAGE).sum();
         let started = Instant::now();
         let instant = stilled.instant;
-        let went_on = gate.go_on(GoOnRequest { owner, instant }).await;
+        let went_on = gate
+            .go_on(GoOnRequest {
+                owner,
+                instant,
+                machine: machine.clone(),
+            })
+            .await;
         let go_on_us = us(started);
         // Both orders and what lies between them, as seen from here: longer than the machine stood, by the
         // way of each order. How long it stood is what the vmm says in the answer of the second one.
@@ -582,7 +631,11 @@ async fn still(
         differ += u32::try_from(standing.lanes.len().saturating_sub(queues)).unwrap_or(u32::MAX);
         let opened = match went_on {
             Ok(_) => gate
-                .open(OpenRequest { owner, instant })
+                .open(OpenRequest {
+                    owner,
+                    instant,
+                    machine: machine.clone(),
+                })
                 .await
                 .map(|_| copies)
                 .map_err(|status| status.message().to_owned()),
@@ -668,11 +721,19 @@ async fn main() -> anyhow::Result<()> {
                 .max_decoding_message_size(usize::MAX);
             let owner = owner.parse()?;
             let instant = gate
-                .still(StillRequest { owner })
+                .still(StillRequest {
+                    owner,
+                    machine: machine_of(socket).await?,
+                })
                 .await?
                 .into_inner()
                 .instant;
-            gate.go_on(GoOnRequest { owner, instant }).await?;
+            gate.go_on(GoOnRequest {
+                owner,
+                instant,
+                machine: machine_of(socket).await?,
+            })
+            .await?;
             println!("{instant}");
             return Ok(());
         }
@@ -686,16 +747,29 @@ async fn main() -> anyhow::Result<()> {
                 [instant] => instant.parse()?,
                 [] => {
                     let instant = gate
-                        .still(StillRequest { owner })
+                        .still(StillRequest {
+                            owner,
+                            machine: machine_of(socket).await?,
+                        })
                         .await?
                         .into_inner()
                         .instant;
-                    gate.go_on(GoOnRequest { owner, instant }).await?;
+                    gate.go_on(GoOnRequest {
+                        owner,
+                        instant,
+                        machine: machine_of(socket).await?,
+                    })
+                    .await?;
                     instant
                 }
                 _ => anyhow::bail!("open <vmm socket> <owner> [instant]"),
             };
-            gate.open(OpenRequest { owner, instant }).await?;
+            gate.open(OpenRequest {
+                owner,
+                instant,
+                machine: machine_of(socket).await?,
+            })
+            .await?;
             println!("{instant}");
             return Ok(());
         }
@@ -745,6 +819,8 @@ async fn main() -> anyhow::Result<()> {
                         continue;
                     }
                 };
+                // A word names the machine: the one that this monitor has now.
+                let machine = standing.machine.clone();
                 let waits = standing
                     .lanes
                     .iter()
@@ -755,7 +831,13 @@ async fn main() -> anyhow::Result<()> {
                 }
                 // Output waits, in the monitor's buffer or behind it in the ring: that begins an instant. A copy
                 // leaves when an opening names the instant after which it was taken, or a later one.
-                let stilled = match gate.still(StillRequest { owner }).await {
+                let stilled = match gate
+                    .still(StillRequest {
+                        owner,
+                        machine: machine.clone(),
+                    })
+                    .await
+                {
                     Ok(stilled) => stilled.into_inner(),
                     // A machine that does not run yet, or that something else holds: try again.
                     Err(_) => {
@@ -775,7 +857,14 @@ async fn main() -> anyhow::Result<()> {
                 // A word that the gate does not take is no end of a saver. The machine can be built anew
                 // between two of its words, and then the instant is one of a life that is over: the gate
                 // says so by name, and the saver goes on with the next instant.
-                if let Err(refused) = gate.go_on(GoOnRequest { owner, instant }).await {
+                if let Err(refused) = gate
+                    .go_on(GoOnRequest {
+                        owner,
+                        instant,
+                        machine: machine.clone(),
+                    })
+                    .await
+                {
                     eprintln!("go on {instant}: {}", refused.message());
                     continue;
                 }
@@ -788,7 +877,14 @@ async fn main() -> anyhow::Result<()> {
                     .map(|lane| lane.taken_to.saturating_sub(lane.next))
                     .sum();
                 tokio::time::sleep(save).await;
-                if let Err(refused) = gate.open(OpenRequest { owner, instant }).await {
+                if let Err(refused) = gate
+                    .open(OpenRequest {
+                        owner,
+                        instant,
+                        machine,
+                    })
+                    .await
+                {
                     eprintln!("open {instant}: {}", refused.message());
                     continue;
                 }
@@ -830,7 +926,14 @@ async fn main() -> anyhow::Result<()> {
             // The instant for which it stands, as the gate says it: this helper comes after a stand-in
             // that was ended and took the number with it.
             let instant = gate.look(LookRequest {}).await?.into_inner().stands;
-            match gate.go_on(GoOnRequest { owner, instant }).await {
+            match gate
+                .go_on(GoOnRequest {
+                    owner,
+                    instant,
+                    machine: machine_of(socket).await?,
+                })
+                .await
+            {
                 Ok(_) => println!("it stood still and goes on"),
                 Err(status) => println!("{}", status.message()),
             }
@@ -840,7 +943,13 @@ async fn main() -> anyhow::Result<()> {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket))
                 .max_decoding_message_size(usize::MAX);
             let owner = owner.parse()?;
-            match gate.still(StillRequest { owner }).await {
+            match gate
+                .still(StillRequest {
+                    owner,
+                    machine: machine_of(socket).await?,
+                })
+                .await
+            {
                 Ok(_) => println!("it stands still, and its saver ends here"),
                 Err(status) => println!("{}", status.message()),
             }
@@ -898,7 +1007,14 @@ async fn main() -> anyhow::Result<()> {
         ["word", socket, owner] => {
             let mut gate = GateClient::new(virtax_program::unix_channel(*socket));
             let owner = owner.parse()?;
-            match gate.go_on(GoOnRequest { owner, instant: 0 }).await {
+            match gate
+                .go_on(GoOnRequest {
+                    owner,
+                    instant: 0,
+                    machine: machine_of(socket).await?,
+                })
+                .await
+            {
                 Ok(_) => println!("taken"),
                 Err(status) => println!("{}", status.message()),
             }
