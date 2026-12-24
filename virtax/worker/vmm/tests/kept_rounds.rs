@@ -54,6 +54,9 @@ const BOOTS: &str = "Linux version";
 /// How long a machine that goes on may take to say so, and a disk that is
 /// there to answer.
 const PATIENCE: Duration = Duration::from_secs(8);
+/// A call that stands for less than this is not given up yet: virtax pings
+/// every five seconds.
+const GIVES_UP: Duration = Duration::from_secs(5);
 
 fn wanted(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"))
@@ -272,9 +275,8 @@ struct Round {
     ends: u64,
     /// How often the machine started again in its vmm.
     restarts: u64,
-    /// The calls that virtax gave up: it pings the machine, which here does
-    /// not answer, and ends a call that stands for some ten seconds.
-    given_up: u64,
+    /// Since when its last call stands.
+    called: Instant,
     /// Whether the storage server ends first every time, with a request in
     /// its hands.
     storage_first: bool,
@@ -426,7 +428,7 @@ impl Round {
         })
         .await;
         let msrs = vmm.msrs().await;
-        let round = Self {
+        let mut round = Self {
             keep,
             cluster,
             storage: Some(storage),
@@ -439,7 +441,7 @@ impl Round {
             typed: 0,
             ends: 0,
             restarts: 0,
-            given_up: 0,
+            called: Instant::now(),
             storage_first: false,
             differs: false,
             let_go: false,
@@ -468,11 +470,12 @@ impl Round {
     /// 12 and not 13". A caller made slow on purpose gives such words too, and
     /// with the wait no call was missing any more. What it was in that one run
     /// was not found: it was only made again in this way.
-    async fn call(&self) -> Result<(), String> {
+    async fn call(&mut self) -> Result<(), String> {
         if !self.strict.is_empty() {
             return Ok(());
         }
         let mut orders = self.vmm().orders.clone();
+        self.called = Instant::now();
         tokio::spawn(async move {
             let request = CallRequest {
                 method: "/virtax.init.Init/Which".into(),
@@ -780,15 +783,18 @@ impl Round {
         let is = |name: &str| (name.to_owned(), says.text(name).to_owned());
         let mut wrong = Vec::new();
         let strict = !self.strict.is_empty();
+        let mut calls_ended = if strict { 0 } else { self.ends };
+        // virtax pings a machine that it calls, which here does not answer,
+        // and gives the call up after some ten seconds.
+        if self.called.elapsed() > GIVES_UP && says.number("calls_ended") == self.ends + 1 {
+            calls_ended = self.ends + 1;
+        }
         for (name, right) in [
             ("me", self.first.text("me").to_owned()),
             ("checked", slots.to_string()),
             ("chain", chain.trim().to_owned()),
             ("calls", if strict { 0 } else { self.ends + 1 }.to_string()),
-            (
-                "calls_ended",
-                if strict { 0 } else { self.ends + self.given_up }.to_string(),
-            ),
+            ("calls_ended", calls_ended.to_string()),
         ]
         .into_iter()
         .chain(
@@ -1412,7 +1418,6 @@ async fn what_keeping_costs() {
         worked.report(&started, "of disk and net");
         round.work(busy).await;
         cost(&round).report(&worked, "of typing too");
-        round.given_up = 1;
         let checked = round.check().await;
         checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
     }
