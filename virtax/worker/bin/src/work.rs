@@ -1391,6 +1391,12 @@ struct Failing {
 }
 
 impl Failing {
+    /// The same after so few failures that it is tried again soon.
+    fn early(mut self) -> Self {
+        self.tries = self.tries.min(1);
+        self
+    }
+
     fn holds(&self, wanted: &Machine, now: Instant, has_vmm: bool) -> bool {
         asked(wanted) == *self.asked && (now < self.next || (!has_vmm && self.tries >= TRIES))
     }
@@ -3899,12 +3905,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     if let Some(asked) = slot.trying.take() {
                         slot.failing = match back.failed {
                             false => None,
-                            true => Some(failed_again(
-                                id,
-                                slot.failing.take(),
-                                asked,
-                                slot.running.is_some(),
-                            )),
+                            true => {
+                                let mut before = slot.failing.take();
+                                if self.shared.waits_for_its_host(id) {
+                                    // Tried until the host is ready, not left as it is.
+                                    before = before.map(Failing::early);
+                                }
+                                Some(failed_again(id, before, asked, slot.running.is_some()))
+                            }
                         };
                         if let Some(failing) = &slot.failing {
                             let (wake, next) = (self.shared.wake.clone(), failing.next);

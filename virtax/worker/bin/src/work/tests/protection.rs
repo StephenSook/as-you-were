@@ -4,6 +4,7 @@
 use super::raised::{BEFORE, Host, NOW, again, built_there, soon};
 use super::*;
 use crate::waiting::Source;
+use crate::work::protection::{Keeps, protected};
 
 const FULL: &str = "/keep has no room";
 /// As a server's monitor said it after a real crash.
@@ -208,7 +209,8 @@ async fn a_start_takes_no_longer_than_it_has() {
     let host = Host::new("no-longer").await;
     let (long, short) = (Duration::from_secs(3600), Duration::from_millis(300));
     let socket = host.socket();
-    let looked = crate::work::protection::protected(&socket, long, Instant::now() + short);
+    let keeps = Keeps::new(PathBuf::new(), short, long, short);
+    let looked = protected(&keeps, &socket, true, Instant::now() + short);
     let looked = tokio::time::timeout(Duration::from_secs(10), looked).await;
     assert!(
         looked
@@ -380,6 +382,101 @@ async fn a_machine_on_a_host_that_crashed_waits_for_the_restart_of_that_host() {
         assert_eq!(host.phase(), Phase::Running);
         host.keeping(|keeping| keeping.lacks.clear());
         soon("it says no more", || shows(&host).is_empty()).await;
+        working.end().await;
+        host.end();
+    }
+}
+
+/// What a host may lack, and what is told of it then.
+const UNREADY: [(&[&str], bool, &str); 2] = [
+    (
+        &["a card is unknown", "no room"],
+        true,
+        "a card is unknown; no room",
+    ),
+    (
+        &[],
+        false,
+        "this server has no second Linux loaded any more",
+    ),
+];
+
+/// No machine is protected on a host that has no second Linux ready, though
+/// its vmm lacks nothing. One that runs goes on and says so for as long as it
+/// is so, a strict one too.
+#[tokio::test]
+async fn a_host_that_is_not_ready_protects_no_machine() {
+    for strict in [false, true] {
+        let mut host = Host::new(&format!("host-lacks-{strict}")).await;
+        host.host_says = true;
+        host.local.label_strict(&host.machine, strict);
+        host.is_ready(&[], true);
+        let working = host.work(BEFORE);
+        working.passes(5, &host).await;
+        assert_eq!(shows(&host), "");
+        for (lacks, loaded, why) in UNREADY {
+            host.is_ready(lacks, loaded);
+            let told = format!("not protected: {why}");
+            soon("it says so", || shows(&host) == told).await;
+            assert_eq!((host.phase(), ran(&host)), (Phase::Running, 1));
+            host.is_ready(&[], true);
+            soon("it says no more", || shows(&host).is_empty()).await;
+        }
+        host.keeping(|keeping| keeping.lacks = vec![FULL.into()]);
+        host.is_ready(UNREADY[0].0, true);
+        let told = format!("not protected: {FULL}; {}", UNREADY[0].2);
+        soon("it says both", || shows(&host) == told).await;
+        working.end().await;
+        // The Linux that a crash started is ready for no other crash: the
+        // machine is told what it waits for.
+        host.keeping(|keeping| keeping.lacks.clear());
+        host.after_a_crash = true;
+        let working = host.work(BEFORE);
+        soon("it waits for the restart", || {
+            shows(&host).contains("a planned restart of this server")
+        })
+        .await;
+        assert!(shows(&host).contains(UNREADY[0].2), "{}", shows(&host));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A strict machine does not run before its host is ready too, which after a
+/// restart of the host takes a while: it runs then without a person's help.
+/// Once it runs it is not ended for what the host lacks.
+#[tokio::test]
+async fn a_strict_machine_waits_until_its_host_is_ready() {
+    for (case, (lacks, loaded, why)) in UNREADY.into_iter().enumerate() {
+        let mut host = stopped(&format!("host-lacks-strict-{case}"), true).await;
+        host.host_says = true;
+        host.is_ready(lacks, loaded);
+        let working = host.work(BEFORE);
+        let tries = || {
+            host.processes
+                .starts
+                .spawned
+                .load(std::sync::atomic::Ordering::Relaxed)
+        };
+        let before = tries();
+        host.wants(Phase::Running).await;
+        // One that fails by itself is left as it is after four.
+        soon("it is tried again and again", || tries() >= before + 6).await;
+        let says = refused(&host);
+        assert!(
+            says.contains("recovery=strict")
+                && says.ends_with(&format!("{why}. It is started once this server is ready")),
+            "{says}"
+        );
+        assert_eq!(ran(&host), 1, "{case}: it did not run");
+        host.is_ready(&[], true);
+        soon("it runs", || ran(&host) == 2).await;
+        // While its start still looks at the machine.
+        host.is_ready(lacks, loaded);
+        want(&host.local, phase_of(&host.machine.0, Phase::Running)).await;
+        soon("it says so", || shows(&host).contains(why)).await;
+        working.passes(5, &host).await;
+        assert_eq!((host.phase(), ran(&host)), (Phase::Running, 2), "{case}");
         working.end().await;
         host.end();
     }
