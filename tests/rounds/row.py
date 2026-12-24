@@ -102,12 +102,14 @@ def judge(root, checker):
 
 def connection(root, survived, found, wrong, gaps):
     """The one old connection: open to the end, every answer in its place, from one Linux, and felt by each crash."""
-    path = root / "old-connection.jsonl"
-    if not path.exists():
+    try:
+        *long, counts = record.rows(root / "old-connection.jsonl")
+        ended = (counts["broke"] or counts["wrong"] or len(counts["boots"]) != 1
+                 or counts["answered"] != counts["asked"])
+    except (OSError, ValueError, KeyError, TypeError):
         gaps.append((0, "missing_old_connection"))
         return
-    *long, counts = record.rows(path)
-    if counts["broke"] or counts["wrong"] or len(counts["boots"]) != 1 or counts["answered"] != counts["asked"]:
+    if ended:
         wrong.append((0, "old_connection_ended"))
     for row in survived:
         end = found.get(row["round"] + 1, {}).get("at", float("inf"))
@@ -119,8 +121,12 @@ def connection(root, survived, found, wrong, gaps):
 
 def main():
     root = Path(sys.argv[1])
-    with tempfile.TemporaryDirectory() as made:
-        said = judge(root, record.build(Path(made) / "recheck"))
+    try:
+        with tempfile.TemporaryDirectory() as made:
+            said = judge(root, record.build(Path(made) / "recheck"))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"INCOMPLETE: the files of the row do not read ({type(error).__name__})")
+        return 2
     print(f"{said['verdict']}: {said['survived']} of {said['crashes']} crashes in a row survived"
           + "".join(f"; {why}" + (f" at crash {number}" if number else "") for number, why in said["reasons"])
           + ("" if said["protected_at_the_end"] else "; not protected at the end"))

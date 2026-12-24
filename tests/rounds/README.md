@@ -558,7 +558,7 @@ reason of its own, `said_protected`.
 | File | Meaning |
 |---|---|
 | `row.json` | The one seed from which the pauses and first speakers of all rounds are worked out, and how many crashes were planned. Written before the first one. |
-| `looks.jsonl` | What the server said of itself before each crash and after the last one: the boot ID, its processors and memory, all that `raise loaded` printed with its exit code, and `/run/raise/server.json` and `grow.json`. |
+| `looks.jsonl` | What the server said of itself before each crash and after the last one: the boot ID, its processors and memory, what `raise loaded` said with its exit code, and some fields of `/run/raise/server.json` and `grow.json`. Every word that could be an address of the server is cut out (`<cut>`) before it is written or shown, and `row.py` says `uncut_words` when one is left. |
 | `old-connection.jsonl` | Of a second caller that asks another machine of that server all the time, on one connection through all the crashes. A line for each long answer, and one with the counts. `row.sh` writes it, `run.py` does not. Without it a row is INCOMPLETE. |
 
 ## Three servers at once

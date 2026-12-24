@@ -163,6 +163,10 @@ CASES = {
     "another server": (meta(3, lambda m: m.update(qemu_pid=m["qemu_pid"] + 1)), "INCOMPLETE", 3, (3, "another_server")),
     "a crash without its files": (lambda root: shutil.rmtree(root / "2-panic"), "INCOMPLETE", 1, (2, "no_result")),
     "no old connection": (lambda root: (root / "old-connection.jsonl").unlink(), "INCOMPLETE", 3, (0, "missing_old_connection")),
+    "an old connection that was cut off": (edit("old-connection.jsonl", lambda rows: rows.pop()), "INCOMPLETE", 3,
+                                           (0, "missing_old_connection")),
+    "an empty file of the old connection": (edit("old-connection.jsonl", lambda rows: rows.clear()), "INCOMPLETE", 3,
+                                            (0, "missing_old_connection")),
     "an old connection that ended": (lambda root: connect(root, broke="reset"), "FAIL", 3, (0, "old_connection_ended")),
     "an answer that never came": (lambda root: connect(root, answered=899), "FAIL", 3, (0, "old_connection_ended")),
     "answers of two guests": (lambda root: connect(root, boots=["a", "b"]), "FAIL", 3, (0, "old_connection_ended")),
@@ -176,6 +180,19 @@ def test_what_is_no_row(again, checker, edits, verdict, survived, reason):
     edits(again)
     found = said(again, checker)
     assert found[:2] == (verdict, survived) and reason in found[2]
+
+
+@pytest.mark.parametrize("name", ["row.json", "cases.json", "looks.jsonl"])
+def test_a_folder_that_does_not_read_is_no_failure(again, checker, monkeypatch, capsys, name):
+    """1 is the code of FAIL, and Python ends with 1 after an error too."""
+    monkeypatch.setattr(record, "build", lambda _: checker)
+    monkeypatch.setattr("sys.argv", ["row.py", str(again)])
+    assert row.main() == 0
+    (again / name).write_text("{}\n")
+    assert row.main() == 2
+    (again / name).unlink()
+    assert row.main() == 2
+    assert capsys.readouterr().out.count("INCOMPLETE: ") == 2
 
 
 def test_a_row_begins_with_its_first_crash(monkeypatch, tmp_path, capsys):
