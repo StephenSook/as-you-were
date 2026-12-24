@@ -14,7 +14,19 @@
 
 `server.txt` counts 3 files whose names look like virtax's or ours. They are Ubuntu's: the manual page `raise(3)` and a file `raises.py` of a Python package with its compiled form.
 
-What happens, as systemd's lines show: it finds the drive by the name that `/etc/fstab` has, checks its file system, and the check ends well. Then udev has no such name any more. systemd takes that for a drive that was pulled out, and takes `/boot` away with it, or cannot mount it and stops.
+## With one rule for udev
+
+`tests/qemu/boot.sh <server> 100 <folder> 12 names`: the same server, again without virtax, with `raise/install/names.rules` and `names.sh` on it and nothing else of ours. They read a drive again when udev found nothing on it that had a file system before.
+
+| Starts | With `/boot` | Without `/boot` | Ended in emergency mode |
+|---|---|---|---|
+| 100 | 100 | 0 | 0 |
+
+At 12 of the 100 starts the drive of `/boot` had its name only because of the rule (`with-names/starts.txt`). So the fault came about as often as without it.
+
+## How it happens
+
+What happens, as systemd's lines show: it finds the drive by the name that `/etc/fstab` has, checks its file system, and the check ends well. Then udev has no such name any more. `udev.txt` has udev's own lines of such a start, on that server without anything of ours: it reads the drive while the check is still writing, the read fails, and udev takes the names away. systemd takes that for a drive that was pulled out, and takes `/boot` away with it, or cannot mount it and stops.
 
 ## Beside ours
 
@@ -22,7 +34,7 @@ The same was seen in the rounds of `results/stop-check/`, on a server with virta
 
 - 582 and 604: an installation that does nothing about it. The server stays without `/boot`.
 - 628, 630, 652 and 662: with `raise/install/boot.sh`, which has udev read the drives once more and then mounts `/boot`. It was repaired in each of the four.
-- 682: the server stopped in emergency mode. Nothing of ours runs then, so nothing of ours can help.
+- 682: the server stopped in emergency mode. Nothing of ours runs then. The rule for udev was not on that server yet.
 
 ## What this does not show
 
