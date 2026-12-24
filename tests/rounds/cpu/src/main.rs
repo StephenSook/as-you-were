@@ -289,6 +289,7 @@ async fn second() -> Result<(), String> {
     let order = Order::read(&line)?;
     // raise-first has loaded virtax's module, which writes over the crash path's room, and has copied that before.
     let room = Room::open(Path::new(host::ROOM))?;
+    fs::copy(host::ROOM, "/keep/cpu-room").map_err(|error| error.to_string())?;
     let record = Record::read(&room, order.number)?;
     let directory = Path::new(MACHINE);
     let kept = load(directory, After::Panic).map_err(|why| format!("refused: {why}"))?;

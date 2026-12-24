@@ -52,6 +52,7 @@ kill "$caller" 2> /dev/null || true
 wait "$caller" || true
 say "Linux on the console after the crash: $(server console "$n" --from "$from" | grep -ac 'Linux version') times"
 server ssh "$n" 'cat /proc/sys/kernel/random/boot_id; cat /proc/cmdline; uptime; free -m; vx machine list; dmesg | tail -60; journalctl -b --no-pager | tail -150; tail -n 3 /keep/raise/wakes.jsonl; ls -la /keep/raise /run/raise' > "$out/after.txt" 2>&1 || say 'no login after the crash'
+server ssh "$n" 'gzip -c /run/raise/room' > "$out/room.gz" 2> /dev/null || true
 say "boot id before $before, after $(head -1 "$out/after.txt")"
 jq -rs --argjson crash "$asked" '[.[] | select(.answer)] as $a | ($a | map(select(.ns < $crash))) as $b | ($a | map(select(.ns > $crash + 2e9))) as $l |
   "answers before \($b | length), later than 2 s after it \($l | length); first of these after \((($l[0].ns // 0) - $crash) / 1e9) s, count \($b[-1].answer.count) then \($l[0].answer.count // "none"), same start of the machine \($b[-1].answer.boot == ($l[0].answer.boot // "")); end: \(.[-1].end)"' "$out/caller.jsonl"

@@ -7,9 +7,8 @@ set -euo pipefail
 words() { sed -n "/^$1/{s/^[^:]*: //p;q}" "${SEEN:-}/proc/cpuinfo"; }
 
 flags=" $(words flags) " model=$(words 'model name')
-if [[ $flags != *' svm '* ]]; then
-  # raise-state refuses the others too: it knows only where kvm_amd has the state of a machine.
-  echo "NOT PROTECTED: only machines on AMD processors are kept, and this one has no svm: ${model:-no name}"
+if [[ $flags != *' svm '* && $flags != *' vmx '* ]]; then
+  echo "NOT PROTECTED: the processor runs no machines, it has neither svm nor vmx: ${model:-no name}"
   exit 1
 fi
 missing=
