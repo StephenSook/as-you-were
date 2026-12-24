@@ -106,9 +106,32 @@ def locked_server(rig):
 
 
 def sources(folder=Path(__file__).parent):
-    """The hash of each program of a round, and of the judges and the plan."""
-    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "bars.json", "cases.json", "plan.sha256", "guest.sh"]
+    """The hash of each program of a round, and of the judges, the plan and what drives a server."""
+    names = [*(p.name for kind in ("*.py", "*.sh") for p in folder.glob(kind)),
+             "recheck.go", "bars.json", "cases.json", "plan.sha256",
+             *(f"../{part}/{p.name}" for part in ("qemu", "metal") for kind in ("*.py", "*.sh")
+               for p in (folder.parent / part).glob(kind))]
     return {name: sha256((folder / name).read_bytes()).hexdigest() for name in sorted(names)}
+
+
+def origin(root=Path(__file__).resolve().parents[2]):
+    """The commit of these scripts, and whether they are what it has. What a round writes is no part of that. Without git
+    the commit is only what was said, and None stands for: not known."""
+    def git(*words):
+        # git refuses the folder of somebody else, because settings in it can name programs. Ours run out of it already.
+        return subprocess.run(["git", "-C", root, *words], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, GIT_CONFIG_SYSTEM=str(Path(__file__).with_name("any-owner.gitconfig"))))
+    here = git("rev-parse", "--show-toplevel", "HEAD")
+    top, commit = (*here.stdout.split("\n"), "", "")[:2]
+    clean = None
+    if here.returncode or Path(top) != root:
+        commit = os.getenv("AYW_COMMIT", "")
+    else:
+        changes = git("status", "--porcelain", "--untracked-files=all", "--", ".", ":!results")
+        clean = not changes.stdout if not changes.returncode else None
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("commit")
+    return commit, clean
 
 
 def provenance(rig):
@@ -122,12 +145,10 @@ def provenance(rig):
     digest = release.split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
-    revision = commit.stdout.strip() if not commit.returncode else os.getenv("AYW_COMMIT")
-    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
-        raise ValueError("commit")
+    commit, clean = origin()
     build = rig.build if "+ayw." in rig.version else None
-    return dict(commit=revision, build=build, source_sha256=sources(), release_sha256=digest,
+    return dict(commit=commit, clean=clean, build=build, source_sha256=sources(),
+                driver=sha256(Path(rig.script).read_bytes()).hexdigest(), release_sha256=digest, **rig.programs(),
                 date_utc=datetime.now(timezone.utc).isoformat(), kernel=kernel,
                 cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image, nousershstk=not shadow)
 
@@ -350,6 +371,8 @@ def main():
     root.mkdir(parents=True)
     trials = list(schedule(catalog(), seeds, args.takeover, args.suite, args.start))
     save(root / "cases.json", trials, "x")
+    if not origin()[1]:
+        print("These scripts are not known to be those of a commit, so no round of them can count.", flush=True)
     rig = Rig(args.server, os.getenv("AYW_SERVER"), args.rig)
     rig.takeover = args.takeover
     answers = []

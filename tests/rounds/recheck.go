@@ -876,6 +876,90 @@ func server(r *round) {
 	need(number(r.open["streams"]) == streams, "missing_stream")
 }
 
+// Without these no round can be made or judged. The driver of a server lies beside this folder.
+var scripts = []string{"run.py", "faults.py", "virtax.py", "witness.py", "work.py", "judge.py", "recheck.go", "bars.json"}
+
+// What has to be on a server, and what of it has to run. A module says what it was made from.
+var (
+	run      = []string{"virtax-vmm", "virtax-worker"}
+	module   = "virtax_host"
+	ourTools = []string{"raise", "raise-first", "raise-net", "raise-next", "raise-state"}
+)
+
+// Our scripts are those of a commit. Of each program on the server there is the hash, and with a second
+// Linux all that belongs to it is of one release, on the drive and in what runs.
+func provenance(r *round) {
+	if r.form() == 5 {
+		return
+	}
+	const gone = "missing_provenance"
+	ran, takeover := r.meta["provenance"].(row), r.trial()["takeover"] == true
+	type program struct {
+		name string
+		hash any
+	}
+	found, has := []program{}, map[string]bool{}
+	commit, _ := ran["commit"].(string)
+	need(regexp.MustCompile("^[0-9a-f]{40}$").MatchString(commit), gone)
+
+	ours, driver := ran["source_sha256"].(row), false
+	for _, x := range ours {
+		need(isDigest(x), gone)
+		driver = driver || x == ran["driver"]
+	}
+	need(driver, gone)
+	for _, name := range append([]string{"../" + r.meta["rig"].(string) + "/server.sh"}, scripts...) {
+		need(ours[name] != nil, gone)
+	}
+	programs := ran["programs"].(row)
+	for path, x := range programs {
+		need(isDigest(x) && strings.Contains(path, "/"), gone)
+		name := path[strings.LastIndex(path, "/")+1:]
+		has[name] = true
+		found = append(found, program{name, x})
+	}
+	running := ran["running"].(row)
+	for name, all := range running {
+		need(len(all.([]any)) > 0, gone)
+		for _, x := range all.([]any) {
+			need(isDigest(x), gone)
+			found = append(found, program{name, x})
+		}
+	}
+	for _, name := range run {
+		need(has[name] && running[name] != nil, gone)
+	}
+	need(has["vx"], gone)
+	if takeover {
+		need(running[module] != nil, gone)
+		for _, name := range ourTools {
+			need(has[name], gone)
+		}
+	}
+	clean, said := ran["clean"].(bool)
+	need(said, gone)
+	need(clean, "changed_tree")
+	if !takeover {
+		return
+	}
+	release := ran["release"].(row)
+	for _, x := range release {
+		need(isDigest(x), gone)
+	}
+	for _, name := range append(append([]string{module}, run...), ourTools...) {
+		need(release[name] != nil, gone)
+	}
+	if r.crash {
+		// What the kernel holds was loaded by this very Linux, or it is not known what came up after the crash.
+		second := ran["second"].(row)
+		need(isDigest(second["kernel"]) && isDigest(second["loaded"]) && isDigest(programs[second["image"].(string)]) &&
+			second["boot"] == r.meta["server_boot_before"], gone)
+	}
+	for _, p := range found {
+		need(release[p.name] == nil || release[p.name] == p.hash, "other_programs")
+	}
+}
+
 const prefix = `^(?:<\d+>)?(?:\[\s*\d+(?:\.\d+)?\]\s*)?`
 
 var (
@@ -1333,6 +1417,7 @@ var checks = []struct {
 	{"carried", carried},
 	{"spoke", spoke},
 	{"server", server},
+	{"provenance", provenance},
 	{"crash", crash},
 	{"taken_over", takenOver},
 	{"requests", requests},

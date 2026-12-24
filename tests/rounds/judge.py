@@ -557,6 +557,58 @@ def server(r):
         raise Missing("missing_stream")
 
 
+# Without these no round can be made or judged. The driver of a server lies beside this folder.
+SCRIPTS = {"run.py", "faults.py", "virtax.py", "witness.py", "work.py", "judge.py", "recheck.go", "bars.json"}
+# What has to be on a server, and what of it has to run. A module says what it was made from.
+VIRTAXS, RUN = {"vx", "virtax-vmm", "virtax-worker"}, {"virtax-vmm", "virtax-worker"}
+OURS = {"raise", "raise-first", "raise-net", "raise-next", "raise-state"}
+
+
+def provenance(r):
+    """Our scripts are those of a commit. Of each program on the server there is the hash, and with a second Linux
+    all that belongs to it is of one release, on the drive and in what runs."""
+    if form_of(r.meta) <= 5:
+        return
+    ran, takeover = r.meta["provenance"], r.meta["trial"]["takeover"]
+
+    def known(*values):
+        if not values or not all(isinstance(v, str) and DIGEST.fullmatch(v) for v in values):
+            raise Missing("missing_provenance")
+
+    def there(needed, names):
+        if not needed <= set(names):
+            raise Missing("missing_provenance")
+
+    ours, programs, running = ran["source_sha256"], ran["programs"], ran["running"]
+    if not re.fullmatch("[0-9a-f]{40}", ran["commit"]):
+        raise Missing("missing_provenance")
+    known(ran["driver"], *ours.values(), *programs.values())
+    for values in running.values():
+        known(*values)
+    there(SCRIPTS | {f"../{r.meta['rig']}/server.sh"}, ours)
+    there({ran["driver"]}, ours.values())
+    named = [(path.rsplit("/", 1)[1], value) for path, value in programs.items()]
+    there(VIRTAXS | (OURS if takeover else set()), [name for name, _ in named])
+    there(RUN | ({"virtax_host"} if takeover else set()), running)
+    if type(ran["clean"]) is not bool:
+        raise Missing("missing_provenance")
+    if not ran["clean"]:
+        raise Missing("changed_tree")
+    if not takeover:
+        return
+    release, second = ran["release"], ran["second"]
+    known(*release.values())
+    there(OURS | RUN | {"virtax_host"}, release)
+    if r.crash:
+        # What the kernel holds was loaded by this very Linux, or it is not known what came up after the crash.
+        known(second["kernel"], second["loaded"], programs[second["image"]])
+        if second["boot"] != r.meta["server_boot_before"]:
+            raise Missing("missing_provenance")
+    found = named + [(name, value) for name, values in running.items() for value in values]
+    if any(release.get(name, value) != value for name, value in found):
+        raise Missing("other_programs")
+
+
 def anew(r, name):
     """This Linux runs for less time than has passed since the order to crash."""
     up = r.steps[name].get("up_ms")
@@ -763,7 +815,7 @@ def every_packet(r):
 
 
 CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
-          every_packet, processors, starts, disk, console, carried, spoke, server, crash, taken_over, requests, questions,
+          every_packet, processors, starts, disk, console, carried, spoke, server, provenance, crash, taken_over, requests, questions,
           order, closing)
 
 

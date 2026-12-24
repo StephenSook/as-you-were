@@ -1,6 +1,7 @@
 """A stand-in for the server, for tests only. It plays the server's console, its boot IDs and the
 machine list. The guest's program, both connections, the clock and the record are the real ones."""
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
 import signal
@@ -109,6 +110,20 @@ class Stand(Rig):
         self.boot, self.text = str(uuid4()), "a line of an earlier boot\n"
         self.start()
 
+    def holds(self):
+        """Its programs. Each has a hash of its own, and with a second Linux they are all of one release."""
+        ours = ["raise", "raise-first", "raise-net", "raise-next", "raise-state"] if self.takeover else []
+        made = {name: sha256(name.encode()).hexdigest() for name in ("virtax-vmm", "virtax-worker", "virtax_host", *ours)}
+        there = {("/usr/lib/raise/" if name in ours else "/usr/local/bin/") + name: value
+                 for name, value in made.items() if name != "virtax_host"}
+        there["/usr/local/bin/vx"] = sha256(b"vx").hexdigest()
+        image = "/usr/lib/raise/second-6.8.0-played.img"
+        if self.takeover:
+            there[image] = sha256(b"image").hexdigest()
+        return dict(programs=there, running={name: [made[name]] for name in made if name not in ours},
+                    release=made if self.takeover else None,
+                    second=dict(boot=self.boot, kernel="1" * 64, image=image, loaded="2" * 64) if self.loaded else None)
+
     def start(self):
         self.log = self.folder / f"guest-{len(self.children)}.log"
         with self.log.open("x") as out:
@@ -148,6 +163,8 @@ class Stand(Rig):
                 if not self.deaf:
                     self.text += "[   11.000000] " + args[0].split("<1>")[1].split("'")[0] + "\n"
                 return ""
+            if "/run/raise/load.json" in args[0]:
+                return json.dumps(self.holds())
             if "api-key" in args[0]:
                 return self.played["api"] + "\n"
             if "/proc/cpuinfo" in args[0]:

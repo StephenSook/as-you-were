@@ -167,7 +167,8 @@ def play(folder, count, *cases, recovery=None, suite="A", prepare=None, one_serv
             with pytest.MonkeyPatch.context() as patch:
                 if rig.kind == "qemu":  # There is no such process.
                     patch.setattr(run, "target", lambda rig, bound=bound: bound)
-                patch.setenv("AYW_COMMIT", "0" * 40)
+                # These tests also run in a copy without git, and in a tree that is being worked on.
+                patch.setattr(run, "origin", lambda: ("0" * 40, True))
                 for module in (witness, judge, run) if recovery else ():
                     patch.setattr(module, "RECOVERY", recovery)
                 run.rounds(rig, bound, part, root)

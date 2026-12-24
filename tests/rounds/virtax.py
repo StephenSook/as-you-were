@@ -94,6 +94,55 @@ class NoImage(RuntimeError):
     """There is no disk to start the guest from. The text says what to do and holds no address."""
 
 
+# The programs that lie on the server and that run there, by their hash. `release` is the list of what was made together,
+# and `second` what the kernel holds for a crash, as it was written down when it was loaded. The module is known by what it
+# was made from, if the one that runs is the one on the drive.
+PROGRAMS = """
+import glob, hashlib, json, os, subprocess
+root = os.environ.get("AYW_ROOT", "")
+known = {}
+def digest(path):
+    there = os.stat(path)
+    if (there.st_dev, there.st_ino) not in known:
+        with open(path, "rb") as f:
+            known[there.st_dev, there.st_ino] = hashlib.file_digest(f, "sha256").hexdigest()
+    return known[there.st_dev, there.st_ino]
+def read(path):
+    try:
+        with open(root + path) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return None
+load = json.loads(read("/run/raise/load.json") or "null")
+places = ["/usr/local/bin/vx", "/usr/local/bin/virtax-*", "/usr/lib/raise/*", "/usr/lib/raise/units/*",
+          "/root/raise/server.sh", "/root/raise/programs/*"]
+found = [p for place in places for p in glob.glob(root + place)]
+if load:
+    found.append(root + load["initramfs"]["path"])
+running = {}
+for exe in glob.glob(root + "/proc/[0-9]*/exe"):
+    try:
+        name = os.path.basename(os.readlink(exe).removesuffix(" (deleted)"))
+        if name.startswith("virtax-"):
+            running.setdefault(name, set()).add(digest(exe))
+    except OSError:
+        pass  # A thread of the kernel, or one that has just ended.
+def of(what):
+    said = subprocess.run(["modinfo", "-F", what, "virtax_host"], capture_output=True, text=True)
+    return said.stdout.strip()
+loaded = read("/sys/module/virtax_host/srcversion")
+if loaded and of("srcversion") == loaded and of("virtax_source"):
+    running["virtax_host"] = {of("virtax_source")}
+release = read("/usr/lib/raise/release")
+print(json.dumps(dict(
+    programs={p[len(root):]: digest(p) for p in found if os.path.isfile(p)},
+    running={name: sorted(all) for name, all in running.items()},
+    release=release and {name: value for value, name in map(str.split, release.splitlines())},
+    second=load and dict(boot=load["boot"], kernel=load["kernel"]["sha256"], image=load["initramfs"]["path"],
+                         loaded=load["initramfs"]["sha256"]))))
+"""
+
+
 class Rig:
     patience = ASK
     image = ("docker.io/library/python:3.12-alpine@sha256:"
@@ -135,6 +184,9 @@ class Rig:
                 if self.deadline or time.monotonic() >= end:
                     raise
             time.sleep(0.5)
+
+    def programs(self):
+        return json.loads(self.call("ssh", shlex.join(["python3", "-I", "-c", PROGRAMS]), timeout=30))
 
     def key_files(self, folder):
         """The private keys of this server that this computer holds."""

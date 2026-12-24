@@ -326,7 +326,7 @@ def test_a_server_with_shadow_stacks(stand):
 def names(value, prefix=""):
     for key, inner in value.items():
         yield prefix + key
-        if isinstance(inner, dict) and key not in ("source_sha256",):
+        if isinstance(inner, dict) and key not in ("source_sha256", "programs", "running", "release"):
             # One name for all processors.
             if not (inner.keys() and all(k.isdecimal() for k in inner)):
                 yield from names(inner, prefix + key + ".")

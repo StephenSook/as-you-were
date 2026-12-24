@@ -340,10 +340,13 @@ def then(folder, repository=HERE.parents[1]):
         used = {p.name for p in there.glob("*.py")} | {"recheck.go", "cases.json", "plan.sha256"}
         if (there / "bars.json").exists():  # Before that the limits stood in the judges.
             used.add("bars.json")
+        # Form 6 names what drives a server too, and each shell script.
+        beside = {f"../{p.parent.name}/{p.name}" for part in ("qemu", "metal") for p in (tree / "tests" / part).glob("*")}
+        beside |= {p.name for p in there.glob("*.sh")}
         for name in sorted(used | named.keys()):
             if name not in named:
                 raise ValueError(f"the round does not say that it used {name}, so it is not asked")
-            if name not in used | {"guest.sh"} or sha256((there / name).read_bytes()).hexdigest() != named[name]:
+            if name not in used | beside or sha256((there / name).read_bytes()).hexdigest() != named[name]:
                 raise ValueError(f"{name} of that commit is not the one that this round used")
         said = subprocess.run([sys.executable, "-I", "-c", THEN, tree, folder.resolve(), work], check=True,
                               stdout=subprocess.PIPE, text=True, timeout=300).stdout

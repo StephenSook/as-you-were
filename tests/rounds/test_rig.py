@@ -235,7 +235,7 @@ def test_a_round_that_holds_a_key(stand, tmp_path, monkeypatch, leak, kind):
     rig = stand(takeover=True, away=1, boots=1, kind=kind)
     bound = run.target(rig) if kind == "metal" else (rig.folder, dict(qemu_pid=1, start_ticks=1))
     monkeypatch.setattr(run, "target", lambda rig: bound)
-    monkeypatch.setenv("AYW_COMMIT", "0" * 40)
+    monkeypatch.setattr(run, "origin", lambda: ("0" * 40, True))
     if leak:
         rig.extra = f"[    9.000000] Linux version {rig.played[leak]}\n"
     else:

@@ -70,7 +70,7 @@ one and looks whether both judges follow.
 | 8 | Every write that was confirmed before is on the disk. A new one was taken, confirmed and read back. | `disk` | `disk_lost_writes` `disk_readback` `confirmed_twice` | `missing_disk` |
 | 9 | The host's end of the guest's serial port showed a new line after the crash. | `console` | `console_stalled` | `missing_console` |
 | 10 | The server did not die by itself, see docs/ASSUMPTIONS.md. This is asked before all others, and a round in which it did is INVALID. |  | `server_fault` | `unchecked_server` |
-|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `event_not_observed` |
+|  | The files themselves are whole, of this form, from one server and one planned round, and in order. | `files` `events` `server` `provenance` `questions` `order` `closing` | `step_twice` `server_replaced` `server_restarted` | `missing_meta` `missing_server` `missing_listener` `missing_trial` `missing_boundary` `missing_questions` `unexpected_step` `other_virtax` `missing_provenance` `changed_tree` `other_programs` `event_not_observed` |
 
 | Limit |  | What it means |
 | --- | --- | --- |
@@ -181,6 +181,11 @@ of them does not say it:
 - Virtax could give no answer about the machine after the crash (`after.phase` is `unknown`), and the round could
   pass all the same. In form 6 it is INCOMPLETE `missing_machine`, so read `after` in their meta.json. Virtax
   was also asked only once, and a machine that it did not call `running` in that moment was a FAIL.
+- It said which commit and which build of ours it was, and only the hashes of our scripts. A judge did not look at
+  them. In form 6 there is the hash of each program on the server, and both judges want it: the tree has to be a
+  commit without a change (`changed_tree`), and with a second Linux each program of the release has to be the one of
+  its list, on the drive and in what runs (`other_programs`). The hashes come from the round itself. They show what
+  it says it used, and an honest mistake is found by them, not a forged round.
 - The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
   their own, all with number 1, all have the same order.
 
@@ -383,7 +388,13 @@ One line about the server and the plan. In a run folder it is `server.json`.
 | `by_hand` | What was done by hand to help, one line each. Empty for a round that counts. |
 | `disk_survived` | The marker on the guest's disk was the same in the end. |
 | `provenance` | What ran. |
-| `provenance.commit` `provenance.source_sha256` | The commit, and the hash of each program here. |
+| `provenance.commit` `provenance.clean` | The commit of these scripts, and whether they and all else in the tree are what it has. `results/` is left out. Null: there is no git here to say it. |
+| `provenance.source_sha256` `provenance.driver` | The hash of each script here and of those that drive a server, and that of the driver that this round used. |
+| `provenance.programs` | The hash of each program of virtax and of ours that lay on the server, and of the second Linux' image, by its path. |
+| `provenance.running` | By name, the hash of each program of virtax that ran, and what the kernel's module `virtax_host` was made from. |
+| `provenance.release` | The list of what was made together, as it was installed. Null: no program of ours is there. |
+| `provenance.second` | What the kernel held for a crash, as `raise arm` wrote it down. Null: nothing. |
+| `provenance.second.boot` `provenance.second.kernel` `provenance.second.image` `provenance.second.loaded` | The boot ID of the Linux that loaded it, the hash of the second Linux' kernel, where its image lies, and the hash of what was loaded: a small archive for this very server, and the image after it. |
 | `provenance.build` | The commit of our build of virtax, as the list says that was written when it was made. Null: virtax' own build ran. |
 | `provenance.release_sha256` `provenance.guest_image` | The hash of virtax' release list, and the guest's image. |
 | `provenance.kernel` `provenance.cpu` `provenance.nousershstk` `provenance.date_utc` | The server's kernel, its processor, that it runs without shadow stacks, and the date. |
