@@ -53,6 +53,7 @@ class Case:
         self.second = ["round: kernel <0> No irq handler for 0.35"]
         self.panic = PANIC
         self.after = ""
+        self.never = None  # What the judge must not say.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
@@ -79,7 +80,8 @@ class Case:
             (folder / name).write_text(text)
         count = [sys.executable, "-I", str(HERE / "count.py"), str(folder)]
         done = subprocess.run(count, capture_output=True, text=True)
-        return done.returncode, done.stdout + done.stderr
+        said = done.stdout + done.stderr
+        return done.returncode, f"{self.never!r} was said\n{said}" if self.never and self.never in said else said
 
 
 def frozen(name, at=None):
@@ -162,6 +164,36 @@ wrong("a second panic", "Kernel panic - not syncing: F", after="[    9.1] Kernel
 wrong("a fault before the crash", "general protection", panic="[   26.1] Oops: general protection fault\n" + PANIC)
 wrong("an interrupt that no card explains", "for 0.36", second=["round: kernel <0> No irq handler for 0.36"])
 wrong("a machine that was refused", "was not started again", stop=None)
+
+
+RESTART = (
+    "[   16.2] Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000005\n"
+    "INFO virtax_vmm::orders: the machine restarts itself machine=one\n"
+)
+
+
+def ends_at(last):
+    """The machine makes no line behind this one."""
+    return lambda said, number: said if number <= last else None
+
+
+@case("a machine that started again", 1, "started again after the comeback: Kernel panic - not syncing: Attempted")
+def _(this):
+    this.heard = this.shown = ends_at(STOP + 6)
+    this.after = RESTART
+    this.never = "stands still"
+
+
+@case("one that started again before it made a line", 1, "started again after the comeback: ")
+def _(this):
+    this.heard = this.shown = ends_at(STOP)
+    this.after = "INFO virtax_vmm::orders: the machine restarts itself machine=one\n"
+
+
+@case("a machine that stands still is not one that started again", 1, "the program of processor 0 stands still")
+def _(this):
+    this.heard = this.shown = frozen("work")
+    this.never = "started again"
 
 
 @case("a second Linux that gave up", 1, "did not go on")
@@ -315,7 +347,7 @@ def main():
         change(this)
         with tempfile.TemporaryDirectory() as folder:
             got, said = this.judged(Path(folder))
-        if got != code or words_wanted not in said:
+        if got != code or words_wanted not in said or said.startswith(repr(this.never)):
             failed += 1
             print(f"FAILED {name}: ended with {got} and not {code}, or without {words_wanted!r}\n{said}")
     print(f"{len(CASES) - failed} of {len(CASES)} as they have to be")
