@@ -225,8 +225,9 @@ pub(super) struct Raised {
     /// be over does not take that back.
     given_up: BTreeSet<MachineId>,
     /// Those that are this worker's again while its view does not follow the
-    /// cluster yet: their files stay until it does.
-    taken_back: BTreeSet<MachineId>,
+    /// cluster yet, each with the file and the vmm it was judged by: their
+    /// files stay until it does.
+    taken_back: BTreeMap<MachineId, (Entry, PathBuf)>,
     /// Those that came back here and that the cluster has on another worker
     /// since: they are ended.
     pub(super) elsewhere: BTreeMap<MachineId, NodeName>,
@@ -407,7 +408,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     }
                     continue;
                 }
-                let known = self.raised.taken_back.contains(id);
+                let judged = self.socket_of(id).map(|socket| (entry.clone(), socket));
+                let known = judged.is_some() && self.raised.taken_back.get(id) == judged.as_ref();
                 let one = match known {
                     true => Ok(()),
                     false => self.is_the_one(&records, entry, id),
@@ -415,13 +417,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 match one {
                     // Where it belongs shows only in a view that follows.
                     Ok(()) if !follows => {
-                        if self.raised.taken_back.insert(id.clone()) {
+                        if !known && let Some(judged) = judged {
+                            self.raised.taken_back.insert(id.clone(), judged);
                             back.push(id.clone());
                         }
                     }
                     Ok(()) => match self
                         .not_ended(id)
-                        .and_then(|()| self.take_away(&records, id))
+                        .and_then(|()| self.take_away(&records, id, entry))
                     {
                         Ok(()) => {
                             tracing::info!(%id, "a machine that ran when this host's Linux ended runs here: it is this worker's again, and was not started");
@@ -489,7 +492,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 tracing::warn!(%id, why = entry.why(), "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
                 match self
                     .not_ended(id)
-                    .and_then(|()| self.take_away(&records, id))
+                    .and_then(|()| self.take_away(&records, id, entry))
                 {
                     Ok(()) => {
                         self.raised.given_up.remove(id);
@@ -498,6 +501,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                         alone.insert(id.clone(), why);
                     }
                 }
+            } else if let Err(why) = Self::says_still(&records, id, entry) {
+                alone.insert(id.clone(), why);
+                untold.insert(id.clone());
             }
         }
         let standing = self.ended_before(&state, follows, &all, &alone);
@@ -569,7 +575,23 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .collect()
     }
 
-    fn take_away(&self, records: &Records, id: &MachineId) -> Result<(), String> {
+    /// An error unless the file of `id` is still as it was `judged`, or gone.
+    /// Whoever writes these files may have refused the machine since.
+    fn says_still(records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
+        let file = records.file(id);
+        match records.entry(id, &file) {
+            Ok(entry) if entry == *judged => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(format!(
+                "{} was written anew while this worker looked at the machine: it is looked at again",
+                file.display()
+            )),
+        }
+    }
+
+    /// Takes the file of `id` away if it is still as it was `judged`.
+    fn take_away(&self, records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
+        Self::says_still(records, id, judged)?;
         let file = records.file(id);
         durable::remove(&*self.shared.steps, &file, durable::Keeping::Synced).map_err(|error| {
             format!(
@@ -613,6 +635,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             return Err(format!(
                 "its file says that boot {} brought it back from boot {}, and this is boot {}",
                 record.boot, record.from, records.boot
+            ));
+        }
+        if let Some(why) = &record.why {
+            return Err(format!("its file says that it did not come back: {why}"));
+        }
+        let at = self.socket_of(id);
+        if let Some(named) = &record.socket
+            && at.as_ref() != Some(named)
+        {
+            return Err(format!(
+                "its file names the vmm at {}, and it runs in the one at {}",
+                named.display(),
+                at.unwrap_or_default().display()
             ));
         }
         if let Some(owner) = record.owner {

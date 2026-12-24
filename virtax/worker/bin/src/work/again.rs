@@ -404,7 +404,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         stand
     }
 
-    fn socket_of(&self, id: &MachineId) -> Option<PathBuf> {
+    pub(super) fn socket_of(&self, id: &MachineId) -> Option<PathBuf> {
         let running = self.slots.get(id)?.running.as_ref()?;
         Some(running.socket.clone())
     }

@@ -1018,6 +1018,14 @@ async fn a_machine_that_is_not_the_one_of_its_file_is_left_alone() {
         (with(&|record| record.from = String::new()), "from boot"),
         (with(&|record| record.mode = "loose".into()), "mode loose"),
         (with(&|record| record.owner = Some(7)), "owner number 7"),
+        (
+            with(&|record| record.why = Some("a page is missing".into())),
+            "a page is missing",
+        ),
+        (
+            with(&|record| record.socket = Some("/elsewhere.sock".into())),
+            "/elsewhere.sock",
+        ),
     ] {
         host.write(&record);
         let working = host.work(NOW);
@@ -1037,6 +1045,57 @@ async fn a_machine_that_is_not_the_one_of_its_file_is_left_alone() {
     assert_eq!((host.starts(), host.phase()), (1, Phase::Running));
     working.end().await;
     host.end();
+}
+
+/// Whoever writes the files refuses the machine for good while the worker
+/// looks at it, or after it took it back in a view that did not follow yet:
+/// the worker does not take that file away, and the machine is not started.
+#[tokio::test]
+async fn a_file_that_is_written_anew_meanwhile_stays() {
+    for case in ["runs", "taken-back", "stopped"] {
+        let host = Host::new(&format!("written-anew-{case}")).await;
+        host.write(&match case {
+            "stopped" => host.refused("a page is missing"),
+            _ => host.record(),
+        });
+        let anew = Record {
+            until: Until::Reset,
+            ..host.refused("processor 3 did not stop")
+        };
+        let (file, bytes) = (host.file(), serde_json::to_vec(&anew).unwrap());
+        let write = move || std::fs::write(file, bytes).unwrap();
+        let working = match case {
+            "taken-back" => {
+                host.local.behind(true);
+                let working = host.work(NOW);
+                soon("it is taken back", || {
+                    working.sockets.read().unwrap().contains_key(&host.machine)
+                })
+                .await;
+                working.passes(3, &host).await;
+                write();
+                host.local.behind(false);
+                working
+            }
+            _ => {
+                if case == "stopped" {
+                    host.lose_the_vmms();
+                    host.wants(Phase::Stopped).await;
+                }
+                host.local.when_asked(|_| write());
+                host.work(NOW)
+            }
+        };
+        working.passes(10, &host).await;
+        let told = host.told();
+        assert!(told.contains("processor 3 did not stop"), "{case}: {told}");
+        assert!(host.file().exists(), "{case}");
+        let vmms = usize::from(case != "stopped");
+        assert_eq!((host.starts(), host.processes.count()), (1, vmms), "{case}");
+        assert_eq!(host.phase(), Phase::Running, "{case}");
+        working.end().await;
+        host.end();
+    }
 }
 
 /// A person stops a machine that runs and was not taken back: it ends, and
@@ -1749,7 +1808,9 @@ async fn the_files_shown_to_whoever_writes_them_are_read_as_they_are_meant() {
     // A worker takes back the machine of such a file, and refuses the other.
     for (record, back) in [(comes_back, true), (refused, false)] {
         let host = Host::new(&record.machine).await;
-        host.write(&record);
+        // The page names a vmm of another server.
+        let socket = record.socket.as_ref().map(|_| host.socket());
+        host.write(&Record { socket, ..record });
         if !back {
             host.lose_the_vmms();
         }
