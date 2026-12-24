@@ -2048,17 +2048,23 @@ impl vmm_server::Vmm for Orders {
                 Phase::Stopped | Phase::Running | Phase::Paused => {}
                 Phase::Hibernated => return Err(wrong_phase(held.phase)),
             }
+            let keep = held.kept.as_ref().and_then(|kept| kept.keep.clone());
             let shown = held
                 .shown(&shared.assets)
                 .map_err(unshown)?
                 .ok_or_else(no_assets)?;
-            shown
-                .gain(std::path::Path::new(&file), &within)
-                .map_err(|error| ungained(&at, error))?;
-            let (name, file) = shown.seen(&shared.assets).map_err(unseen)?;
-            if let Some(kept) = &mut held.kept
-                && let Some(keep) = kept.keep.clone()
+            if let Some(keep) = &keep {
+                keep.gains(true);
+            }
+            let gained = shown.gain(std::path::Path::new(&file), &within);
+            if let (Some(keep), Err(error)) = (&keep, &gained)
+                && !error.half()
             {
+                keep.gains(false);
+            }
+            gained.map_err(|error| ungained(&at, error))?;
+            let (name, file) = shown.seen(&shared.assets).map_err(unseen)?;
+            if let (Some(kept), Some(keep)) = (&mut held.kept, keep) {
                 let (assets, lack) = kept.keep_assets(&keep, Some((name, file)));
                 if let Some(kept) = &held.kept {
                     let order = held.order_as_built(kept, &held.machine, &held.fittings);

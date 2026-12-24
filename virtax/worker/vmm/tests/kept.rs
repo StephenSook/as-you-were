@@ -825,6 +825,61 @@ async fn a_machine_needs_none_of_the_files_it_was_started_from() {
     assert_eq!(std::fs::read_dir(shared).unwrap().count(), 0);
 }
 
+/// A running machine sees what it gains at once. Until that is beside what is
+/// kept of it, the next vmm would have it go on with other files than it has
+/// seen, and so it does not go on.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs /dev/kvm and a C compiler"]
+async fn a_machine_that_sees_a_file_that_is_not_kept_yet_is_not_protected() {
+    let files = tempfile::tempdir_in("/dev/shm").unwrap();
+    let mut start = Start::of(Program::Writes);
+    start.files = Some(files.path().to_owned());
+    let stand_in = StandIn::new(start.directory.path());
+    start.environment.clone_from(&stand_in.environment);
+    let crash = start.directory.path().join("crash");
+    let planted = ("VIRTAX_TRY_CRASH", crash.display().to_string());
+    start.environment.push(planted);
+    let mut little = start.run().await;
+    little.counted(100).await;
+    let file = files.path().join("gained");
+    std::fs::write(&file, b"gained").unwrap();
+    let gain = |at: &str| GainRequest {
+        file: file.display().to_string(),
+        at: at.into(),
+    };
+    let lacks = |kept: &Path| {
+        let mut lacks = protection(kept).unwrap().lacks;
+        lacks.retain(|why| why.contains("gained"));
+        lacks.len()
+    };
+    let mut orders = little.vmm().orders.clone();
+    orders.gain(gain("one")).await.unwrap();
+    assert_eq!(lacks(&little.kept), 0);
+    // It has that one, and has gained nothing.
+    orders.gain(gain("one")).await.unwrap_err();
+    assert_eq!(lacks(&little.kept), 0);
+
+    // What it sees now cannot be written, and then it can.
+    let seen = files.path().join("made/seen");
+    let aside = files.path().join("aside");
+    std::fs::rename(&seen, &aside).unwrap();
+    std::fs::write(&seen, "").unwrap();
+    orders.gain(gain("two")).await.unwrap_err();
+    assert_eq!(lacks(&little.kept), 1);
+    std::fs::remove_file(&seen).unwrap();
+    std::fs::rename(&aside, &seen).unwrap();
+    orders.gain(gain("three")).await.unwrap();
+    assert_eq!(lacks(&little.kept), 0);
+    assert!(load(&little.kept, After::Vmm).is_ok());
+
+    // The vmm ends in between.
+    std::fs::write(&crash, "1").unwrap();
+    orders.gain(gain("four")).await.unwrap_err();
+    drop(little.vmm.take());
+    let left = load(&little.kept, After::Vmm);
+    assert!(matches!(left, Err(Refused::NotProtected(_))), "{left:?}");
+}
+
 /// A machine that was stopped and is started again by the same vmm has the
 /// files it is started from beside what is kept of it as before.
 #[tokio::test(flavor = "multi_thread")]

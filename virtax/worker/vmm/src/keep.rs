@@ -575,6 +575,7 @@ impl std::fmt::Debug for Keep {
 
 const NOT_KEPT: &str = "what is kept of it is not mapped straight from memory that outlives the host's kernel (a DAX file system)";
 const NOT_BESIDE: &str = "its assets are not beside what is kept of it";
+const GAINS: &str = "it sees a file it has gained that is not beside what is kept of it";
 /// Where the host module says whether the memory it gives machines outlives
 /// the host's kernel: `armed`, or why it does not. That stands from the
 /// module's start to its end. A module from before it kept any has no such
@@ -927,12 +928,26 @@ impl Keep {
         lack: Option<String>,
     ) {
         self.order_because(NOT_BESIDE, lack, |order| {
+            order.unprotected.retain(|it| it.why != GAINS);
             order.prepare = Some(prepare);
             order.assets.clone_from(&assets);
         });
         // What it had before is let go only now that the order does not name
         // it.
         assets::let_go(&self.directory, &assets);
+    }
+
+    /// The machine is about to see a file that it gains, or it turned out that
+    /// it does not. Until [`Self::assets`] has that file too, the next vmm
+    /// would show it other files than it has seen.
+    pub fn gains(&self, sees: bool) {
+        self.order(|order| {
+            order.unprotected.retain(|it| it.why != GAINS);
+            order.unprotected.extend(sees.then(|| kept::Unprotected {
+                why: GAINS.to_owned(),
+                by_panic: false,
+            }));
+        });
     }
 
     /// As [`Self::order`], with `why` in the place of all that was said

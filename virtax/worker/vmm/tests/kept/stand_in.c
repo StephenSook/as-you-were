@@ -6,7 +6,8 @@
  * a line in the file beside it.
  *
  * Plants a crash too: once there is the file VIRTAX_TRY_CRASH, the vmm is
- * killed before it takes away the file or directory whose turn stands there.
+ * killed before it takes away or renames the file or directory whose turn
+ * stands there.
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -105,6 +106,12 @@ int unlink(const char *path)
 {
 	ends();
 	return syscall(SYS_unlinkat, AT_FDCWD, path, 0);
+}
+
+int rename(const char *from, const char *to)
+{
+	ends();
+	return syscall(SYS_renameat, AT_FDCWD, from, AT_FDCWD, to);
 }
 
 int rmdir(const char *path)
