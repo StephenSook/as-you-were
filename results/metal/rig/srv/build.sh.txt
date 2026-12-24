@@ -1,9 +1,0 @@
-# after the reboot into the new kernel: build everything for the running kernel
-set -u; mkdir -p /root/r && cd /root/r; V=$(uname -r); modprobe kvm_amd; modprobe ib_uverbs
-bash src/offsets.sh /sys/kernel/btf/vmlinux /sys/kernel/btf/kvm /sys/kernel/btf/kvm_amd > src/offsets.h || { echo OFFSETS FAILED; exit 1; }; cat src/offsets.h
-rm -f src/khsave.ko src/kdie.ko	# else an old module would pass for a new one when the compiler finds an error
-make -C /lib/modules/$V/build M=/root/r/src modules 2>&1 | grep -E 'error|ERROR|warning: [^t]|khsave.ko' | grep -v 'compiler differs'; ls -l src/khsave.ko src/kdie.ko || exit 1
-CF="-O2 -Wall -Wno-unused-result -Wno-misleading-indentation -Wno-format-truncation -Wno-address-of-packed-member -pthread"
-gcc $CF -o rvmm src/rvmm.c -libverbs && gcc $CF -static -Wno-maybe-uninitialized -o gt src/gt.c || exit 1
-mkdir -p groot/bin groot/dev groot/proc groot/sys groot/tmp; cp gt groot/gt; cp src/ginit groot/init; cp /bin/busybox groot/bin/busybox; chmod +x groot/init groot/gt; (cd groot && find . | cpio -o -H newc 2>/dev/null | gzip -1 > ../ginitrd)
-cp /boot/vmlinuz-$V vmlinuz; gcc -O2 -o rd src/rd.c -libverbs; ls -l rvmm gt ginitrd vmlinuz; ibv_devinfo 2>/dev/null | grep -E 'hca_id|state|active_mtu|vendor_id|fw_ver'; echo BUILD-OK $V

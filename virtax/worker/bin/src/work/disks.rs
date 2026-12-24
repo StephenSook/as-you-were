@@ -477,15 +477,12 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// worker's.
     pub(super) async fn give_up_disks(&self, volumes: &[VolumeName]) -> anyhow::Result<()> {
         for volume in volumes {
-            self.parts.link.order(Order::GiveUp {
-                volume: volume.clone(),
-                elsewhere: false,
-            });
+            self.parts.link.order(Order::GiveUp(volume.clone()));
         }
         self.until_heard(
             DISKS,
             "its disks to be given up",
-            |order| matches!(order, Order::GiveUp { volume, .. } if volumes.contains(volume)),
+            |order| matches!(order, Order::GiveUp(volume) if volumes.contains(volume)),
             |heard| volumes.iter().all(|volume| heard.dropped.contains(volume)),
         )
         .await

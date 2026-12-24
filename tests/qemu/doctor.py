@@ -25,7 +25,6 @@ TOOLS = {
 }
 GROUP = "kvm"
 ELSEWHERE = pathlib.Path(__file__).with_name("elsewhere.txt")
-PROCESSOR = pathlib.Path(__file__).resolve().parents[2] / "raise/install/processor.sh"
 
 
 def size(count):
@@ -57,19 +56,6 @@ class Report:
         if self.member:
             commands.append(["usermod", "-aG", GROUP, "--", self.member])
         return [["sudo", *command] for command in commands] if os.getuid() else commands
-
-
-def leaves(packages, member):
-    """The commands that take back what repair() did, for a person to read and to run. Whatever the note about it says, only
-    what repair() can have done is named, and only what is still there."""
-    commands = []
-    there = sorted({package for tool, package in TOOLS.items() if package in packages and shutil.which(tool)})
-    if there:
-        commands.append(["apt-get", "remove", "--auto-remove", *there])
-    me = pwd.getpwuid(os.getuid()).pw_name
-    if member == me and any(group.gr_name == GROUP and me in group.gr_mem for group in grp.getgrall()):
-        commands.append(["gpasswd", "--delete", me, GROUP])
-    return [["sudo", *command] for command in commands] if os.getuid() else commands
 
 
 def tools(report, wanted=None):
@@ -130,15 +116,6 @@ def nested(report, places=None):
             return
     if os.path.exists("/dev/kvm"):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
-
-
-def not_kept():
-    """Why our build could not keep a machine on this computer, or nothing if it can. The test server has the processor that
-    this one has, so the script that decides it for a server is asked here too."""
-    run = subprocess.run(["bash", str(PROCESSOR), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    if run.returncode == 0:
-        return ""
-    return (run.stdout or run.stderr).strip().removeprefix("NOT PROTECTED: ") or f"{PROCESSOR.name} ended with {run.returncode} and without a word"
 
 
 def rights(status="/proc/self/status"):

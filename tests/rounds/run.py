@@ -13,18 +13,16 @@ import subprocess
 import time
 
 if __package__:
-    from .bars import planted
     from .faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     from . import judge as judges
     from .judge import SAID, SCHEMA, Round, read, report, totals
-    from .virtax import ROUND, NoImage, Rig, recovery, session, startup
+    from .virtax import NoImage, Rig, recovery, session, startup
     from .witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 else:
-    from bars import planted
     from faults import BARRIERS, SUITES, boot, catalog, excerpt, new_seeds, schedule
     import judge as judges
     from judge import SAID, SCHEMA, Round, read, report, totals
-    from virtax import ROUND, NoImage, Rig, recovery, session, startup
+    from virtax import NoImage, Rig, recovery, session, startup
     from witness import BOOT, RECOVERY, SILENT, Missing, progress, save
 
 
@@ -106,50 +104,28 @@ def locked_server(rig):
 
 
 def sources(folder=Path(__file__).parent):
-    """The hash of each program of a round, and of the judges, the plan and what drives a server."""
-    names = [*(p.name for kind in ("*.py", "*.sh") for p in folder.glob(kind)),
-             "recheck.go", "bars.json", "cases.json", "plan.sha256",
-             *(f"../{part}/{p.name}" for part in ("qemu", "metal") for kind in ("*.py", "*.sh")
-               for p in (folder.parent / part).glob(kind))]
+    """The hash of each program of a round, and of the judges and the plan."""
+    names = [*(p.name for p in folder.glob("*.py")), "recheck.go", "cases.json", "plan.sha256", "guest.sh"]
     return {name: sha256((folder / name).read_bytes()).hexdigest() for name in sorted(names)}
 
 
-def origin(root=Path(__file__).resolve().parents[2]):
-    """The commit of these scripts, and whether they are what it has. What a round writes is no part of that. Without git
-    the commit is only what was said, and None stands for: not known."""
-    def git(*words):
-        # git refuses the folder of somebody else, because settings in it can name programs. Ours run out of this one
-        # already, so it is let into this one alone, and looks for no other above it.
-        return subprocess.run(["git", "-c", f"safe.directory={root}", "-c", "core.fsmonitor=false", "--no-optional-locks",
-                               "-C", root, *words], capture_output=True, text=True, timeout=30,
-                              env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(root.parent)))
-    here = git("rev-parse", "--show-toplevel", "HEAD")
-    top, commit = (*here.stdout.split("\n"), "", "")[:2]
-    clean = None
-    if here.returncode or Path(top) != root:
-        commit = os.getenv("AYW_COMMIT", "")
-    else:
-        changes = git("status", "--porcelain", "--untracked-files=all", "--", ".", ":!results")
-        clean = not changes.stdout if not changes.returncode else None
-    if not re.fullmatch("[0-9a-f]{40}", commit):
-        raise ValueError("commit")
-    return commit, clean
-
-
 def provenance(rig):
-    kernel, cpu, arguments = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
-                                      "cat /proc/cmdline", timeout=10).splitlines()
+    values = rig.call("ssh", "uname -r; grep -m1 '^model name' /proc/cpuinfo; "
+                      "sha256sum /root/cluster/SHA256SUMS; cat /proc/cmdline", timeout=10).splitlines()
+    kernel, cpu, release, arguments = values
     shadow = "nousershstk" not in arguments.split()
     if shadow and rig.kind == "qemu":
         # Without it a server inside a server dies now and then by itself, see docs/ASSUMPTIONS.md.
         raise ValueError("the server runs with shadow stacks")
-    digest = rig.desk("sha256sum /root/cluster/SHA256SUMS", timeout=10).split()[0]
+    digest = release.split()[0]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("release manifest")
-    commit, clean = origin()
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
+    revision = commit.stdout.strip() if not commit.returncode else os.getenv("AYW_COMMIT")
+    if not revision or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("commit")
     build = rig.build if "+ayw." in rig.version else None
-    return dict(commit=commit, clean=clean, build=build, source_sha256=sources(),
-                driver=sha256(Path(rig.script).read_bytes()).hexdigest(), release_sha256=digest, **rig.programs(),
+    return dict(commit=revision, build=build, source_sha256=sources(), release_sha256=digest,
                 date_utc=datetime.now(timezone.utc).isoformat(), kernel=kernel,
                 cpu=cpu.split(":", 1)[1].strip(), guest_image=rig.image, nousershstk=not shadow)
 
@@ -166,16 +142,14 @@ def run_trial(rig, bound, trial, out, by_hand=()):
     is shown and does not count."""
     case = trial["case"]
     prior = boot(rig)
-    build = rig.again(provenance, rig)
-    before = rig.again(rig.state)
+    build = provenance(rig)
+    before = rig.state()
     ident = secrets.token_hex(16)
     if target(rig) != bound:
         raise ValueError("server changed")
     w = rig.witness(out, trial["first"])
     stopped = None
     try:
-        if rig.new_worker and case == "panic":
-            w.mark("worker_restarted", rig.restart_worker())
         # Keep the boundary in the caller's clock domain.
         delay = trial["delay_ms"] / 1000
         time.sleep(delay)
@@ -186,11 +160,7 @@ def run_trial(rig, bound, trial, out, by_hand=()):
         elif case == "panic":
             if target(rig) != bound:
                 raise ValueError("server changed before dispatch")
-            order = dict(run=out.parent.name, round=trial["round"], case=case, seed=trial["seed"], event_id=ident,
-                         rig=rig.kind, virtax=rig.version, build=build["build"], commit=build["commit"],
-                         at=datetime.now(timezone.utc).isoformat(), caller_pid=os.getpid(),
-                         **{k: bound[1][k] for k in ("qemu_pid",) if k in bound[1]})
-            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident, order) or rig.inspection
+            diagnostic = BARRIERS["random_panic"](rig, w, prior, ident) or rig.inspection
         elif case in ("stopped", "cut"):
             stopped = rig.stop_guest() if case == "stopped" else w.cut()
             w.mark("silenced", dict(what="guest" if stopped else "connection", event_id=ident,
@@ -200,8 +170,8 @@ def run_trial(rig, bound, trial, out, by_hand=()):
             raise ValueError("unsupported case")
         result = w.check(diagnostic=diagnostic, recovery=case == "panic")
         diagnostic = next((e["data"] for e in w.steps if e["step"] == "inspection"), None)
-        now = rig.again(target, rig)
-        after = rig.again(rig.state, after=True)
+        now = target(rig)
+        after = rig.state(after=True)
         steps = {e["step"]: e["data"] for e in w.steps}
         if "panic" in steps:
             excerpt(rig, w, steps["dispatch"]["offset"])  # Did it crash once more since?
@@ -210,7 +180,7 @@ def run_trial(rig, bound, trial, out, by_hand=()):
              server_boot_before=prior, server_boot_after=boot(rig), post_notifiers=False,
              server=int(rig.number), start_ns=w.start,
              rig=rig.kind, **same_server(bound[1], now[1]),
-             stage="second_linux" if rig.again(rig.second) else "full_server", by_hand=list(by_hand),
+             stage="second_linux" if rig.second() else "full_server", by_hand=list(by_hand),
              disk_survived=(diagnostic or result).get("disk") == w.before["disk"]), "x")
         if now != bound:
             raise ValueError("server changed")
@@ -252,7 +222,7 @@ def coverage(path, trial):
             return False
         # An orderly restart keeps the disk. So a loss after a crash comes from the crash and not from
         # the way in which it is measured.
-        if set(planted(trial["case"], trial["takeover"]).get("none_of", [])) & set(found["reasons"]):
+        if trial["case"] == "restart" and "disk_lost_writes" in found["reasons"]:
             return False
     else:
         if verdict not in ("PASS", "FAIL"):
@@ -279,57 +249,13 @@ def started_anew(r, case, reasons):
         return False
     # The new guest knows nothing of the old connections and has to say so to the caller's Linux. What
     # the caller itself noticed is one of two: the end of a connection, or only its silence.
-    bar = planted(case, False)  # Also where a second Linux of ours should have kept the guest.
-    if not set(bar.get("one_of", reasons)) & set(reasons):
+    if not {"connection_reset", "connection_closed"} & set(reasons):
         return False
     stream, stopped = r.steps["stream"]["result"], r.steps.get("traffic_stopped", {})
-    if stream == "original_connection_lost":
-        return True
-    if stream != "missing_reply" or len(r.asked) != len(r.answers) + 1:
-        return False
-    if case == "restart":
-        # The guest was gone before the line that it had been asked for. Nothing of the caller's was on
-        # its way then, and an end of the machine says nothing on the old connections.
-        return r.asked[-1]["op"] == "pulse"
-    return stopped.get("reason") == "new_start" or (
-        stopped.get("reason") == "TimeoutError" and (r.silence or 0) >= RECOVERY * 1000)
-
-
-def counted(rig, bound, trial, out, keys, limit=recovery):
-    """One round, and its line for rounds.jsonl. The error that broke it off comes back beside it.
-    `limit` ends the whole of it. It works in the main thread only."""
-    offset, stream, error = -1, None, None
-    try:
-        offset = int(rig.call("console", "--size", timeout=5))
-        with limit():
-            _, stream = run_trial(rig, bound, trial, out)
-    except (Exception, KeyboardInterrupt) as e:
-        error = e
-    scan = secret = "unchecked"
-    found = dict.fromkeys(SAID) | dict(verdict="INCOMPLETE", reasons=["not_judged"])
-    try:
-        scan = rig.scan(out, offset)
-        found = report(out)
-    except (Exception, KeyboardInterrupt) as e:
-        error = error or e
-    # Whatever went wrong until here, these files are searched before somebody else can get them.
-    try:
-        secret = key_scan(keys, out)
-    except (Exception, KeyboardInterrupt) as e:
-        error = error or e
-    verdict, reason = found["verdict"], found["reasons"][0]
-    if scan == "INVALID":
-        verdict, reason = "INVALID", "server_fault"
-    elif error and verdict != "INVALID":
-        reason = type(error).__name__
-        verdict = "INCOMPLETE" if verdict == "PASS" else verdict
-    hit = not error and scan == secret == "checked" and observed(out, trial)
-    rows, _ = read(out / "meta.json")
-    beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
-    beside.update({k: found[k] for k in SAID})
-    beside.update({k: found[k] for k in ("worker_restarted_ms",) if k in found})
-    return dict(**trial, **beside, verdict=verdict, observed=reason, hits=int(hit), stream=stream,
-                console_scan=scan, key_scan=secret), error
+    waited = (stopped.get("reason") == "new_start" or stopped.get("reason") == "TimeoutError"
+              and (r.silence or 0) >= RECOVERY * 1000)
+    return stream == "original_connection_lost" or (
+        case == "panic" and stream == "missing_reply" and waited and len(r.asked) == len(r.answers) + 1)
 
 
 def key_scan(keys, out):
@@ -351,17 +277,36 @@ def with_keys(rig, bound, trials, root, answers, keys):
     ok = True
     for trial in trials:
         out = root / f"{trial['round']}-{trial['case']}"
-        row, error = counted(rig, bound, trial, out, keys, lambda: recovery(ROUND[rig.kind]))
-        verdict, reason, hit = row["verdict"], row["observed"], row["hits"]
+        offset, stream, error = -1, None, None
+        try:
+            offset = int(rig.call("console", "--size", timeout=5))
+            with recovery():
+                _, stream = run_trial(rig, bound, trial, out)
+        except (Exception, KeyboardInterrupt) as e:
+            error = e
+        scan = rig.scan(out, offset)
+        found = report(out)
+        verdict, reason = found["verdict"], found["reasons"][0]
+        if scan == "INVALID":
+            verdict, reason = "INVALID", "server_fault"
+        elif error and verdict != "INVALID":
+            reason = type(error).__name__
+            verdict = "INCOMPLETE" if verdict == "PASS" else verdict
         answers.append(verdict)
-        save(root / "rounds.jsonl", row)
-        if row["key_scan"] == "FOUND":
+        secret = key_scan(keys, out)
+        hit = not error and scan == secret == "checked" and observed(out, trial)
+        rows, _ = read(out / "meta.json")
+        beside = {k: rows[0].get(k) if rows else None for k in ("stage", "by_hand")}
+        beside.update({k: found[k] for k in SAID})
+        save(root / "rounds.jsonl", dict(**trial, **beside, verdict=verdict, observed=reason,
+             hits=int(hit), stream=stream, console_scan=scan, key_scan=secret))
+        if secret == "FOUND":
             print(out.name, "holds a key of its server. Keep this folder private.", flush=True)
         if error:
             raise error
-        silent = "" if row["silence_ms"] is None else f"silent for {row['silence_ms']} ms, met a {row['met_by']}"
-        print(out.name, verdict, reason, silent, "hits", hit, flush=True)
-        ok &= hit == 1 and verdict == trial["expected"] and reason == trial["reason"]
+        silent = "" if found["silence_ms"] is None else f"silent for {found['silence_ms']} ms, met a {found['met_by']}"
+        print(out.name, verdict, reason, silent, "hits", int(hit), flush=True)
+        ok &= hit and verdict == trial["expected"] and reason == trial["reason"]
         if not hit:
             break
         if reason in SILENT:
@@ -382,8 +327,6 @@ def main():
                    help="one for each round, to play them again. Without it each round gets a new one")
     p.add_argument("--takeover", action="store_true",
                    help="the server holds a second Linux of ours, so a crash has to be survived")
-    p.add_argument("--new-worker", action="store_true",
-                   help="start virtax's worker again before each crash, while the machine runs and the old connections are open")
     p.add_argument("--server", type=int, default=os.getenv("AYW_SERVER_NUMBER"))
     args = p.parse_args()
     if not re.fullmatch("[a-z][a-z0-9-]{0,39}", args.run) or not 1 <= args.rounds <= 99:
@@ -398,10 +341,8 @@ def main():
     root.mkdir(parents=True)
     trials = list(schedule(catalog(), seeds, args.takeover, args.suite, args.start))
     save(root / "cases.json", trials, "x")
-    if not origin()[1]:
-        print("These scripts are not known to be those of a commit, so no round of them can count.", flush=True)
     rig = Rig(args.server, os.getenv("AYW_SERVER"), args.rig)
-    rig.takeover, rig.new_worker = args.takeover, args.new_worker
+    rig.takeover = args.takeover
     answers = []
     try:
         with locked_server(rig) as bound, session(args.run) as owner:

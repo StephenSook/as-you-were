@@ -8,8 +8,6 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LIST = (HERE.parents[2] / "raise/image/devices").read_text().splitlines()
-DEVICES = len([name for name in LIST if not name.startswith("#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
     "[   14.9] planted by a test: a wrong write in an interrupt, on processor 1\n"
@@ -21,7 +19,7 @@ LOOK = (
     "look: the machines would go on now\n"
     + LINE
     + "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
-    f"look: {DEVICES} devices of machines work\n"
+    "look: 6 devices of machines work\n"
     "look: the region of kept memory is there again, with 64 of 64 pages as they were, and 0 of 0 older ones\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
@@ -30,7 +28,6 @@ OWN = "raise-first: the server's own system starts beside the machines\n"
 DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1\n[   14.1] reboot: Restarting system\n"
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
-WATCHED = "a=1 raise.still=1@0x1\ni6300ESB timer\nRebootWatchdogUSec=2min\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
 FOUND = {"regions": 1, "layers": 1, "bytes": 262144}
 KHZ = 3_792_854
@@ -109,16 +106,9 @@ LOOK3 = (
 LEFT = "1 of 4 processors did not answer the stop"
 
 
-COUNTS = "[   30.1] NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.\n"
-WORKED = "look: 3 processors worked for 40 s\n"
-RAN_OVER = "[   12.8] NMI received for unknown reason 20 on CPU 0.\n[   12.8] Kernel panic - not syncing: NMI: Not continuing\n"
-SHORT = "no machine goes on: web-1: its state is torn; planted: " + 3945 * "x"
-ENDED = " (/next ended: exit status: 1)"
-
-
-def reason(wake, boot="b1", why=None):
+def reason(wake, boot="b1"):
     """What the first program leaves on the server's own drive when it starts the server again."""
-    why = why or "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
@@ -138,8 +128,6 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
-        (to / "restart.txt").write_text(system)
-        (to / "counters.txt").write_text(system)
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
         (to / "last.json").write_text(last)
@@ -174,26 +162,6 @@ def alive(wake, said):
 ALIVE = "processor 2 (APIC 2) did not answer the stop"
 WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "counted 99")
 
-TOLD = {
-    "protected": False,
-    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"],
-    "comeback": True,
-    "crashes": 1,
-    "last_crash": {"utc": 5, "text": "it went on in a second Linux"},
-    "notes": ["there is no watchdog here: when a restart of this server hangs, somebody has to press reset"],
-}
-
-
-def said(without=TOLD, then=None):
-    """What raise status said there, without a watchdog and then with one."""
-    return json.dumps(without) + "\n" + json.dumps(then or {**without, "notes": []}) + "\n"
-
-
-def restart(kind, end="back after 131 s\n", console=OWN + "[    9.0] hang: planted: this driver's shutdown never returns\n", before=WATCHED, status=said()):
-    """A round in which a driver hangs while the second Linux restarts the server."""
-    return kind, PANIC + LOOK + console, WAKE, "", status + before + end
-
-
 CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
@@ -216,18 +184,6 @@ CASES = [
     ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
-    ("a restart that hangs is ended", "as it has to be", restart("restart")),
-    ("nobody ends it", "WRONG", restart("restart", "hangs, 300 s after the word\n")),
-    ("it did not hang", "INCOMPLETE", restart("restart", "back after 12 s\n", OWN)),
-    ("it came back too early for a watchdog", "WRONG", restart("restart", "back after 20 s\n")),
-    ("no watchdog was there", "WRONG", restart("restart", before=WATCHED.replace("i6300ESB timer\n", ""))),
-    ("nobody set two minutes", "WRONG", restart("restart", before=WATCHED.replace("2min", "10min"))),
-    ("raise status says that it is protected", "WRONG", restart("restart", status=said({**TOLD, "protected": True}))),
-    ("raise status knows of no crash", "WRONG", restart("restart", status=said({**TOLD, "last_crash": None}))),
-    ("raise status misses a watchdog that is there", "WRONG", restart("restart", status=said(then=TOLD))),
-    ("raise status says nothing", "WRONG", restart("restart", status="")),
-    ("the kernel stops the watchdog", "as it has to be", restart("CONTROL-restart", "hangs, 300 s after the word\n")),
-    ("the kernel stops it, and it ends all the same", "WRONG", restart("CONTROL-restart")),
     ("disks of another boot", "as it has to be", ("disks", PANIC, no(OTHER_BOOT))),
     ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": FOUND})),
     ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
@@ -263,14 +219,6 @@ CASES = [
     ("it is told of another crash", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(OTHER_BOOT), "b0"))),
     ("it is told another time", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason({**no(OTHER_BOOT), "utc": 1}))),
     ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
-    ("the program's own words", "as it has to be", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + ENDED))),
-    ("all of them", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + "x" + ENDED))),
-    ("old counters are quiet", "as it has to be", ("counters", PANIC + LOOK + WORKED, WAKE, "", COUNTS)),
-    ("an old counter ran over", "WRONG", ("counters", PANIC + LOOK + RAN_OVER, WAKE, "", COUNTS)),
-    ("not every processor worked", "WRONG", ("counters", PANIC + LOOK + WORKED.replace("3 proc", "2 proc"), WAKE, "", COUNTS)),
-    ("nothing counted before the crash", "WRONG", ("counters", PANIC + LOOK + WORKED, WAKE, "", "")),
-    ("not how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT))),
-    ("only how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why="/next ended: exit status: 1"))),
     ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
     ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
     ("a strange card, and its drive is written", "WRONG", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(STRANGER)))),
@@ -278,7 +226,7 @@ CASES = [
     ("another card is named", "WRONG", ("stuck", PANIC + STUCK.replace("05.0", "04.0"), no(STAYS))),
     ("no card stays there", "WRONG", ("stuck", PANIC, no(STAYS))),
     ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
-    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace(f"{DEVICES} devices", f"{DEVICES - 1} devices"))),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
     ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),

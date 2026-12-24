@@ -1,15 +1,14 @@
 {
- "repair": 133.1,
- "look": 0.4,
- "ubuntu": 4.1,
- "packages": 62.9,
- "disk": 85.8,
- "virtax": 4.3,
- "install": 56.8,
- "start": 12.5,
- "machine": 8.2,
- "talk": 4.6,
- "crash": 22.2,
+ "repair": 9.7,
+ "look": 0.1,
+ "ubuntu": 3.3,
+ "disk": 135.2,
+ "virtax": 3.7,
+ "install": 71.7,
+ "start": 14.4,
+ "machine": 8.9,
+ "talk": 4.7,
+ "crash": 24.1,
  "old": 0.0,
- "end": 3.9
+ "end": 4.0
 }
