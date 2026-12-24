@@ -15,7 +15,7 @@ use super::*;
 
 const ROOM: u64 = 72 << 20;
 
-async fn begin(server: &Server) -> Result<StrictAnswer, Status> {
+pub(super) async fn begin(server: &Server) -> Result<StrictAnswer, Status> {
     let begins = BeginStrictRequest {
         volume: NAME.into(),
         room: ROOM,
@@ -31,7 +31,7 @@ async fn end(server: &Server) -> Result<(), Status> {
     server.storage().end_strict(ends).await.map(|_| ())
 }
 
-async fn put(server: &Server, file: &Path, epoch: u64) -> Result<StrictAnswer, Status> {
+pub(super) async fn put(server: &Server, file: &Path, epoch: u64) -> Result<StrictAnswer, Status> {
     let puts = PutToSaveRequest {
         volume: NAME.into(),
         file: file.display().to_string(),

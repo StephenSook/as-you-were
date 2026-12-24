@@ -110,6 +110,7 @@ By the rule there are none. These are the ways in which some could come there:
 
 ## What does not go together with it
 
+- A server whose kept folder is in ordinary memory for once, as its second Linux could not be made ready. `BeginStrict` and `PutToSave` are refused there: a crash would lose the newest batches.
 - Freezing, growing or moving a disk while its machine is strict. Each is refused by name. Protection has to end first.
 - A pool without a free segment. The new owner asks for one more than the batches need, and is refused until there is one.
 - A start of the machine without its save. A server that opens the disk from the pool alone finds it as it was at the newest agreed save, at most.

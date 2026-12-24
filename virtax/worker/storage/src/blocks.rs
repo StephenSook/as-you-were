@@ -581,7 +581,11 @@ impl Blocks {
     }
 
     fn fits(&self, volume: &VolumeName, room: u64) -> Result<u64, Refused> {
-        let least = self.inner.engine.least_room(vhost::LARGEST);
+        let engine = &self.inner.engine;
+        engine
+            .keeps_the_newest(volume)
+            .map_err(Refused::NotServed)?;
+        let least = engine.least_room(vhost::LARGEST);
         let whole = room.is_multiple_of(crate::engine::format::BLOCK_U64);
         match whole && (least..=MOST_ROOM).contains(&room) {
             true => Ok(room),

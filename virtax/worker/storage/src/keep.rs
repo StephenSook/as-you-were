@@ -553,6 +553,8 @@ pub struct Keep {
     /// are not touched until the worker agrees that they are still ours.
     unagreed: Mutex<HashSet<LayerName>>,
     tables: Mutex<HashMap<VolumeName, LastOf>>,
+    /// Whether a crash of this Linux leaves the folder.
+    lasts: bool,
     /// Runs before a drop is tried again, for a test.
     #[cfg(test)]
     before_again: Mutex<Option<Box<dyn Fn() + Send>>>,
@@ -627,8 +629,9 @@ fn is_memory(root: &Path) -> io::Result<bool> {
 /// An error unless disks can be kept through a crash in the folder `root`, or
 /// the file `unprotected` says that this Linux has only ordinary memory there.
 /// All goes on as with one that is kept, so each write is on the drive before
-/// its answer, and the next Linux finds there what the pool has.
-pub fn fit(root: &Path, unprotected: &Path) -> io::Result<()> {
+/// its answer, and the next Linux finds there what the pool has. Answers
+/// whether a crash leaves the folder.
+pub fn fit(root: &Path, unprotected: &Path) -> io::Result<bool> {
     if !root.is_dir() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -640,15 +643,15 @@ pub fn fit(root: &Path, unprotected: &Path) -> io::Result<()> {
     }
     #[cfg(feature = "testing")]
     if std::env::var_os("VIRTAX_TEST_KEEP_ON_A_DRIVE").is_some() {
-        return Ok(());
+        return Ok(true);
     }
     if is_memory(root)? {
-        return Ok(());
+        return Ok(true);
     }
     let tmpfs = statfs(root)?.filesystem_type() == TMPFS_MAGIC;
     if tmpfs && boot(unprotected)? == Some(boot_id()?) {
         tracing::error!(root = %root.display(), word = %unprotected.display(), "a crash of this server's Linux ends its machines this time: what is kept for them is in ordinary memory, as that file says");
-        return Ok(());
+        return Ok(false);
     }
     Err(io::Error::other(format!(
         "{} is not on memory that a crash of this server's Linux leaves as it is: it takes a file system mounted there with dax=always",
@@ -823,9 +826,20 @@ impl Keep {
             records: Mutex::default(),
             unagreed: Mutex::default(),
             tables: Mutex::default(),
+            lasts: true,
             #[cfg(test)]
             before_again: Mutex::default(),
         })
+    }
+
+    /// The same, saying whether a crash leaves the folder (see [`fit`]).
+    pub fn that_lasts(mut self, lasts: bool) -> Self {
+        self.lasts = lasts;
+        self
+    }
+
+    pub fn lasts(&self) -> bool {
+        self.lasts
     }
 
     /// Takes the local store's id, as an answer is used with that store alone,

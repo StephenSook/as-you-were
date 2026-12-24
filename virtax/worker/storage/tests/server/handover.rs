@@ -292,6 +292,17 @@ async fn ordinary_memory_is_taken_where_this_linux_says_that_nothing_is_kept() {
     listens(&run.link()).await;
     let _worker = AtWork::at(&run, place.root.path()).await;
     attach(&run).await.unwrap();
+    // But no machine is promised that a neighbour can take it.
+    let save = place.root.path().join("a save");
+    for asked in [
+        super::strict::begin(&run).await,
+        super::strict::put(&run, &save, 1).await,
+    ] {
+        let refused = asked.unwrap_err();
+        assert_eq!(refused.code(), tonic::Code::FailedPrecondition);
+        let why = refused.message();
+        assert!(why.contains("ordinary memory"), "{why}");
+    }
     let mut link = front(&virtax_storage::vhost_socket(&run.blocks(), &NAME.into()));
     table(&mut link, None);
     let memory = tempfile::tempfile().unwrap();

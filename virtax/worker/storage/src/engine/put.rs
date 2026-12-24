@@ -161,11 +161,7 @@ impl Engine {
             what: format!("putting volume {volume} to the state of a save"),
             source,
         };
-        let Some(keep) = self.kept() else {
-            return Err(EngineError::Invalid(format!(
-                "this storage server keeps nothing through a crash: volume {volume} is not put to a save"
-            )));
-        };
+        let keep = self.keeps_the_newest(volume)?;
         let dir = keep.disk(volume);
         let file = File::open(from).map_err(io)?;
         let own = fs::canonicalize(dir.join(tail::NAME)).ok();

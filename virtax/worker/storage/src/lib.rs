@@ -385,8 +385,9 @@ pub async fn serve(
     // until this process has ended: a thread that still writes can outlast
     // this function.
     let mut before = None;
+    let mut lasts = true;
     if let Some(root) = &config.keep {
-        keep::fit(root, &unprotected_file(&sockets.link)).map_err(Error::Keep)?;
+        lasts = keep::fit(root, &unprotected_file(&sockets.link)).map_err(Error::Keep)?;
         let (store, alone) = alone::open(&config.local).map_err(Error::Taken)?;
         if !alone {
             if !config.takes_over {
@@ -410,7 +411,8 @@ pub async fn serve(
         .as_ref()
         .map(|root| {
             let now = keep::boot_id()?;
-            keep::Keep::open(root, &raised_file(&sockets.link), &config.node, &now).map(Arc::new)
+            let keep = keep::Keep::open(root, &raised_file(&sockets.link), &config.node, &now)?;
+            Ok(Arc::new(keep.that_lasts(lasts)))
         })
         .transpose()
         .map_err(Error::Keep)?;

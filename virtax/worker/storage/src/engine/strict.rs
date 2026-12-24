@@ -10,7 +10,7 @@ use super::super::EngineError;
 use super::super::cluster::{LayerName, VolumeName};
 use super::super::layer::{Layer, takes_at_most};
 use super::Engine;
-use crate::keep::sync_dir;
+use crate::keep::{Keep, sync_dir};
 use crate::tail::{self, Point, Writes};
 
 /// Where the newest batches of a strict machine's disk are kept, and up to
@@ -42,11 +42,7 @@ impl Engine {
         volume: &VolumeName,
         room: u64,
     ) -> Result<Option<Strict>, EngineError> {
-        let Some(keep) = self.kept() else {
-            return Err(EngineError::Invalid(format!(
-                "this storage server keeps nothing through a crash: the newest batches of volume {volume} are not kept"
-            )));
-        };
+        let keep = self.keeps_the_newest(volume)?;
         let layer = self.live_here(volume)?;
         let file = keep.disk(volume).join(tail::NAME);
         if layer.tail().is_none() && !layer.keep_tail(&file, room)? {
@@ -59,6 +55,20 @@ impl Engine {
             layer: layer.name.clone(),
             end,
         }))
+    }
+
+    /// What keeps the newest batches of `volume` through a crash, or an error.
+    pub(crate) fn keeps_the_newest(&self, volume: &VolumeName) -> Result<&Arc<Keep>, EngineError> {
+        match self.kept() {
+            Some(keep) if keep.lasts() => Ok(keep),
+            kept => Err(EngineError::Invalid(format!(
+                "this storage server keeps nothing through a crash{}: the newest batches of volume {volume} would be lost, and its machine cannot be strict here",
+                match kept {
+                    Some(_) => ", as its folder for that is in ordinary memory",
+                    None => "",
+                }
+            ))),
+        }
     }
 
     /// The machine of `volume` is not strict any more: the pool gets all of
