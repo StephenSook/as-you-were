@@ -1690,6 +1690,28 @@ fn a_wish_that_was_not_carried_out_goes_along_with_a_rescue() {
     }
 }
 
+/// The same when Linux 22 has ended too and 33 has the machine: 22 says itself
+/// and its stop late, and 33 has said nothing.
+#[test]
+fn a_late_stop_does_not_end_the_run_of_the_linux_two_after() {
+    let (mut s, ended) = taken_in_silence();
+    done(&mut s, ended);
+    let mut next = claim("home");
+    next.operation = "again".into();
+    (next.expected_epoch, next.previous_boot, next.boot) = (2, 22, 33);
+    done(&mut s, Change::ReserveRescue(next));
+    for change in end_at_home(&mut s, "again", 3, 33) {
+        done(&mut s, change);
+    }
+    done(&mut s, stop());
+    done(&mut s, runs_on("home", 22, 22));
+    let late = transition("home", 22, 1, Phase::Stopped);
+    refused_for(&mut s, late, NOT_THE_OWNER);
+    done(&mut s, runs_on("home", 33, 33));
+    done(&mut s, transition("home", 33, 1, Phase::Stopped));
+    assert_eq!(owner(&s), (4, 0));
+}
+
 /// `home` takes its own machine over with Linux 22, which says nothing.
 fn taken_in_silence() -> (State, Change) {
     let mut s = running(true);
@@ -1729,6 +1751,38 @@ fn a_silent_linux_runs_its_machine_as_long_as_its_server_lives() {
     );
     done(&mut s, found("home", p::Found::Dead));
     done(&mut s, theirs);
+}
+
+/// Linux 22 had the machine and has ended, and Linux 33 of the same server took
+/// it over. A late word of 22 does not say that 33 has ended.
+#[test]
+fn a_late_word_of_the_linux_before_does_not_end_the_silent_one() {
+    let alive = "the server that has the machine is alive";
+    for late in 0..3 {
+        let (mut s, ended) = taken_in_silence();
+        done(&mut s, ended);
+        let mut next = claim("home");
+        next.operation = "again".into();
+        (next.expected_epoch, next.previous_boot, next.boot) = (2, 22, 33);
+        done(&mut s, Change::ReserveRescue(next));
+        for (step, change) in end_at_home(&mut s, "again", 3, 33).into_iter().enumerate() {
+            if step == late {
+                done(&mut s, runs_on("home", 22, 22));
+            }
+            done(&mut s, change);
+        }
+        if late == 2 {
+            done(&mut s, runs_on("home", 22, 22));
+        }
+        let mut theirs = claim("peer");
+        (theirs.expected_epoch, theirs.previous_boot, theirs.boot) = (3, 33, 22);
+        let theirs = Change::ReserveRescue(theirs);
+        refused_for(&mut s, theirs.clone(), alive);
+        done(&mut s, runs_on("home", 33, 33));
+        refused_for(&mut s, theirs.clone(), alive);
+        done(&mut s, runs_on("home", 44, 44));
+        done(&mut s, theirs);
+    }
 }
 
 /// A worker asks for places at once and not in the order of its reports, so

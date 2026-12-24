@@ -72,6 +72,13 @@ fn destination_boot(state: &State, claim: &proto::ReserveRescue) -> Result<(), R
     Ok(())
 }
 
+/// Whether the last word of its server says nothing about the Linux that
+/// claimed: it is the word from before the claim, or a late one of the Linux
+/// that had the machine, which this one followed on the same server.
+fn silent(r: &proto::Recovery, c: &proto::ReserveRescue, now: u64) -> bool {
+    now == r.said || now == c.previous_boot
+}
+
 /// A claim ends when its server says another Linux than the one that claimed.
 /// One that has said nothing since the claim may go on, as at the claim.
 fn still_claimed(
@@ -80,7 +87,7 @@ fn still_claimed(
     grant: &proto::ReserveRescue,
 ) -> Result<(), Refusal> {
     let now = state.table::<Linuxes>().now(&grant.to).unwrap_or(0);
-    if now != grant.boot && now != r.said {
+    if now != grant.boot && !silent(r, grant, now) {
         return Err(refused(
             &grant.machine,
             "the destination has started another Linux since the claim",
@@ -146,10 +153,9 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
 /// its server says another one.
 fn lives(state: &State, r: &proto::Recovery, node: &str, boot: u64) -> bool {
     let now = state.table::<Linuxes>().now(node).unwrap_or(0);
-    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot;
-    let silent = now == r.said && r.reservation.as_ref().is_some_and(claims);
+    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot && silent(r, c, now);
     worker_at(state, node).is_ok_and(|w| w.health() == proto::Health::Alive)
-        && (now == boot || silent)
+        && (now == boot || r.reservation.as_ref().is_some_and(claims))
 }
 
 /// A stop ends a rescue that did not come to its end. The machine is stopped
@@ -473,12 +479,12 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
 }
 
 /// A person asked for a stop, and the Linux that had the machine has ended: its
-/// server says one that is not the owner, and not the one from before a claim.
+/// server says one that is not the owner, and not one from before a claim.
 /// Then the program there now says that the machine is stopped and that its
 /// disks are let go. No run is left that could say it.
 fn stopped_after(m: &proto::Placed, r: &proto::Recovery, linux: u64, v: &proto::Reported) -> bool {
     m.wanted() == Phase::Stopped
-        && linux != r.said
+        && !r.reservation.as_ref().is_some_and(|c| silent(r, c, linux))
         && match &v.reported {
             Some(Reported::Transition(t)) => t.to() == Phase::Stopped,
             Some(Reported::Dropped(_)) => true,
