@@ -493,9 +493,17 @@ pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     path.parent().map_or(Ok(()), sync_dir)
 }
 
-fn line(path: &Path) -> io::Result<Option<String>> {
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text.trim().to_owned())),
+/// The boot that the file at `path` names. An error of the kind `InvalidData`
+/// if it names none, as one that was cut off.
+fn boot(path: &Path) -> io::Result<Option<String>> {
+    match fs::read(path) {
+        Ok(bytes) => match std::str::from_utf8(&bytes).map(str::trim) {
+            Ok(id) if is_boot_id(id) => Ok(Some(id.to_owned())),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{} does not hold the id of a boot", path.display()),
+            )),
+        },
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
@@ -561,9 +569,18 @@ pub fn fit(root: &Path) -> io::Result<()> {
     }
 }
 
+/// A UUID as the kernel writes it.
+fn is_boot_id(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(at, byte)| match at {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
 /// The boot whose answers the file `permission` allows to use.
 pub fn permission(permission: &Path) -> io::Result<Option<String>> {
-    line(permission)
+    boot(permission)
 }
 
 /// What the pool volumes were when a server had them last, as `root` says.
@@ -588,6 +605,21 @@ pub fn is_of_this_build(root: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// What the pool volumes are opened after, in a Linux that a crash started if
+/// it is `raised`, with the local store `store`.
+pub fn after(root: &Path, raised: bool, store: &str) -> io::Result<crate::pools::After> {
+    use crate::pools::After;
+    let answers = answers(root)?;
+    let ours = |bytes: &Vec<u8>| Saved::checked(bytes).is_ok_and(|answer| answer.store == store);
+    Ok(match raised {
+        true => After::Crash {
+            disks: !answers.is_empty(),
+        },
+        false if answers.iter().any(|(_, bytes)| ours(bytes)) => After::Restart,
+        false => After::Nothing,
+    })
+}
+
 /// The bytes of each answer in `root`.
 fn answers(root: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
     let mut answers = Vec::new();
@@ -608,15 +640,22 @@ fn answers(root: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
 
 /// The id the kernel gave this boot.
 pub fn boot_id() -> io::Result<String> {
-    line(Path::new("/proc/sys/kernel/random/boot_id"))?.ok_or(io::ErrorKind::NotFound.into())
+    boot(Path::new("/proc/sys/kernel/random/boot_id"))?.ok_or(io::ErrorKind::NotFound.into())
 }
 
 impl Keep {
     /// Opens the folder `root` in the Linux of boot `now`. What a Linux that
     /// did not crash into this one left is put aside, not used.
     pub fn open(root: &Path, permission: &Path, node: &str, now: &str) -> io::Result<Self> {
-        let kept = line(&root.join(LIFE))?;
+        // First: nothing is put aside by a word that is cut off.
         let crashed = self::permission(permission)?;
+        let kept = match boot(&root.join(LIFE)) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                tracing::error!(%error, "what is kept here is of a life that is not known");
+                None
+            }
+            kept => kept?,
+        };
         let ours = kept
             .as_ref()
             .is_some_and(|kept| kept == now || crashed.as_ref() == Some(kept));
@@ -717,9 +756,11 @@ impl Keep {
         self.raised.load(Ordering::Acquire)
     }
 
-    /// What the pool volumes were when this server had them last.
-    pub fn pools(&self) -> io::Result<crate::pools::Known> {
-        pools(&self.root)
+    /// What the pool volumes were when this server had them last, and what
+    /// they are opened after.
+    pub fn pools(&self) -> io::Result<(crate::pools::Known, crate::pools::After)> {
+        let after = after(&self.root, self.raised(), self.store())?;
+        Ok((pools(&self.root)?, after))
     }
 
     /// The folder of `volume`.
@@ -1374,6 +1415,12 @@ impl Keep {
         let unsure = records.held.iter().filter(|(_, held)| held.unsure);
         let volumes: BTreeSet<VolumeName> = unsure.map(|(volume, _)| volume.clone()).collect();
         Ok(volumes.into_iter().collect())
+    }
+
+    /// Each disk that was open when it was last kept here, as far as it can be
+    /// read.
+    pub fn volumes(&self) -> Vec<VolumeName> {
+        self.records().held.keys().cloned().collect()
     }
 
     /// Each disk of which an answer is in the folder.

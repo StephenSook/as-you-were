@@ -13,9 +13,11 @@ use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use raise_dead::Vmcore;
+use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
-use raise_first::{devices, disks, host, last, named, needed, processor, still, watchdogs};
+use raise_first::{counted, devices, disks, host, last, named, needed, order, processor, still, watchdogs};
 use serde::Serialize;
 
 /// What the loader puts beside this program: the cards; the kept disk's place, size and id; the drivers of the
@@ -25,6 +27,8 @@ const KEEP: &str = "/raise/keep";
 const WATCHDOGS: &str = "/raise/watchdogs";
 const KVM: &str = "/raise/kvm";
 const HOST: &str = "/raise/host";
+/// And on a server without that module: where the dead kernel has what it counted at the stop.
+const COUNTED: &str = "/raise/counted";
 /// The image's kernel modules. Beside them is a list for each driver, with what it needs, in the order of loading.
 const MODULES: &str = "/modules";
 /// Whether a driver takes a card as soon as it loads.
@@ -50,7 +54,12 @@ struct Wake {
     /// The boot id of the Linux that died.
     boot: String,
     utc: u64,
-    /// Milliseconds from the stop of the processors to the check of it.
+    /// "machines" or "connections". Empty when the image does not say it.
+    keeps: &'static str,
+    /// Whether all processors of the dead Linux stand still.
+    #[serde(skip)]
+    stopped: bool,
+    /// Milliseconds from the stop of the processors to the check of it. Only virtax's module writes down when that was.
     after_ms: Option<u64>,
     processors: Option<usize>,
     /// The APIC id of the processor that sleeps until the server restarts: the one that a server starts with, when the
@@ -78,19 +87,23 @@ fn main() {
     }
     sys::close();
     let mut wake = Wake::default();
-    let begun = begin(&mut wake);
+    // Without that word it is judged as a server with machines, which has more to lose.
+    let keeps = read(&format!("/{}", keeps::FILE)).and_then(|word| Keeps::read(&word));
+    let machines = keeps != Ok(Keeps::Connections);
+    wake.keeps = keeps.as_ref().map_or("", |keeps| keeps.name());
+    let begun = begin(&mut wake, machines);
     let wound = take_watchdogs();
     let kept = keep_disk();
-    let same = same_processor(&mut wake);
+    let same = if machines { same_processor(&mut wake) } else { Ok(()) };
     // Without the kept disk or the boot id nothing is known about disks, and the reason for that is there already.
-    let leave = if kept.is_ok() && !wake.boot.is_empty() {
+    let leave = if machines && kept.is_ok() && !wake.boot.is_empty() {
         let give = || disks::give_leave(Path::new(disks::KEPT), Path::new(disks::LEAVE), &wake.boot);
         sys::usual(give).map(drop)
     } else {
         Ok(())
     };
-    wake.reasons.extend([begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
-    if wake.reasons.is_empty() {
+    wake.reasons.extend([keeps.map(drop), begun, wound, kept.clone(), same, leave].into_iter().filter_map(Result::err));
+    if machines && wake.reasons.is_empty() {
         match machine_devices() {
             Ok(found) => wake.found = Some(found),
             Err(reason) => wake.reasons.push(reason),
@@ -114,7 +127,7 @@ fn main() {
         say(&format!("{why}; the server starts again"));
         why
     } else {
-        say("no machine is started; the server starts again in the old way");
+        say("nothing goes on; the server starts again in the old way");
         wake.reasons.join("; ")
     };
     // Whoever gets here does not go on with machines, or no longer.
@@ -129,7 +142,7 @@ fn main() {
 }
 
 /// Every check that needs nothing but memory and the bus, the most urgent one first.
-fn begin(wake: &mut Wake) -> Result<(), String> {
+fn begin(wake: &mut Wake, machines: bool) -> Result<(), String> {
     sys::own_root()?;
     for (kind, to, options) in [
         ("devtmpfs", "/dev", "mode=0755"),
@@ -160,8 +173,26 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
     wake.reasons.extend(list.err());
 
     let line = read("/proc/cmdline")?;
-    let order = Order::read(&line)?;
-    wake.boot.clone_from(&order.boot);
+    order::boot(&line)?.clone_into(&mut wake.boot);
+    if machines {
+        answered(wake, &line)?
+    } else {
+        counted_out(wake)?
+    }
+    wake.stopped = true;
+    match sys::log() {
+        Ok(log) => wake.asleep = still::asleep(&log),
+        Err(error) => say(&format!("whether a processor stays asleep is not known: {error}")),
+    }
+    if let Some(apic) = wake.asleep {
+        say(&format!("the processor with APIC id {apic} sleeps until the server restarts, and nothing uses it before"));
+    }
+    Ok(())
+}
+
+/// Every processor has written its answer to the stop into kept memory.
+fn answered(wake: &mut Wake, line: &str) -> Result<(), String> {
+    let order = Order::read(line)?;
     let stopped = still::judge(&sys::memory(order.at, still::ROOM)?, order.number)?;
     let after = sys::time_counter().saturating_sub(stopped.asked) / u64::from(stopped.khz.max(1));
     wake.after_ms = Some(after);
@@ -170,13 +201,16 @@ fn begin(wake: &mut Wake) -> Result<(), String> {
         "all {} processors of the dead Linux stopped, {after} ms ago; processor {} had crashed",
         stopped.processors, stopped.crashed
     ));
-    match sys::log() {
-        Ok(log) => wake.asleep = still::asleep(&log),
-        Err(error) => say(&format!("whether a processor stays asleep is not known: {error}")),
-    }
-    if let Some(apic) = wake.asleep {
-        say(&format!("the processor with APIC id {apic} sleeps until the server restarts, and nothing uses it before"));
-    }
+    Ok(())
+}
+
+/// The dead kernel itself has counted how many of its processors still have to stop.
+fn counted_out(wake: &mut Wake) -> Result<(), String> {
+    let places = counted::Places::read(&read(COUNTED)?)?;
+    let (memory, told) = Vmcore::open()?;
+    let processors = counted::judge(memory, &told, &places)?;
+    wake.processors = Some(processors);
+    say(&format!("all {processors} processors of the dead Linux stopped, as it counted itself"));
     Ok(())
 }
 
@@ -312,15 +346,15 @@ fn write_down(wake: &Wake) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Everything the machines need to go on has to be done here, in this order: their network first, because a packet
-/// for a machine whose way is not there yet is answered with an error, then the machines, then the usual system. It
-/// comes back only when that did not work, and says why.
+/// for a machine whose way is not there yet is answered with an error, then the machines, then the usual system. On a
+/// server that keeps connections it is the network alone. It comes back only when that did not work, and says why.
 fn go_on(wake: &Wake) -> String {
     if !Path::new(NEXT).exists() {
-        return "nothing in this image goes on with the machines".into();
+        return format!("nothing in this image goes on with the {}", wake.keeps);
     }
-    match Command::new(NEXT).env("RAISE_BOOT", &wake.boot).status() {
+    match Command::new(NEXT).env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).status() {
         Ok(status) if status.success() && is_mounted() => {
-            say("the server's own system starts beside the machines");
+            say(&format!("the server's own system starts beside the {}", wake.keeps));
             sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
         }
         Ok(status) if status.success() => format!("{NEXT} did not mount the server's own system on {REAL}"),
@@ -336,7 +370,7 @@ fn is_mounted() -> bool {
 /// Leaves the reason for the server's own system. Only when nobody of the dead Linux can write to that drive any more,
 /// and the restart does not wait for a drive that does not come.
 fn tell(wake: &Wake, why: &str) -> Result<(), String> {
-    if wake.after_ms.is_none() || !wake.quiet {
+    if !wake.stopped || !wake.quiet {
         return Err("somebody else may still write there".into());
     }
     if !is_mounted() {

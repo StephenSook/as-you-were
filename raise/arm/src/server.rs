@@ -4,11 +4,19 @@ use std::fs;
 use std::io;
 use std::process::Command;
 
+use raise_first::keeps::Keeps;
+
 use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
-const CHECKS: [&str; 4] =
-    ["/usr/lib/raise/apic.sh", "/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
+const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
+/// This one is about the interrupts of machines.
+const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
+/// Says what this server keeps, or why that cannot be told.
+const ROLE: &str = "/usr/lib/raise/role.sh";
+/// Keeps the list of this server's network, and says whether it is right.
+const NETWORK: &str = "/usr/lib/raise/raise-net";
+const KNOWN: &str = "/keep/raise/net.json";
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
@@ -26,8 +34,37 @@ const SWITCHES: &str = "/proc/sys/kernel";
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
 
-pub fn reasons() -> Vec<String> {
-    let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| run(check)).collect();
+/// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
+pub fn keeps() -> Result<Keeps, String> {
+    let said = Command::new("bash").arg(ROLE).output().map_err(|error| format!("{ROLE}: {error}"))?;
+    if said.status.success() {
+        return Keeps::read(&String::from_utf8_lossy(&said.stdout));
+    }
+    match String::from_utf8_lossy(&said.stderr).trim() {
+        "" => Err(format!("{ROLE} failed: {}", said.status)),
+        why => Err(why.to_owned()),
+    }
+}
+
+/// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
+fn network() -> Vec<String> {
+    run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
+}
+
+pub fn reasons(keeps: Keeps) -> Vec<String> {
+    let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
+    match keeps {
+        Keeps::Machines => {
+            reasons.extend(script(INTERRUPTS));
+            // Only kvm_amd has it, so a server without the file is fine.
+            if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
+                reasons.push(
+                    "KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into(),
+                );
+            }
+        }
+        Keeps::Connections => reasons.extend(network()),
+    }
     if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
         reasons.push(format!("no kept disk is mounted on {KEEP}: journalctl -u raise-keep.service"));
     }
@@ -46,7 +83,7 @@ pub fn reasons() -> Vec<String> {
     reasons.extend(goes_on(read));
     match Release::open() {
         Ok(release) => {
-            reasons.extend(release.iter().flat_map(Release::strangers));
+            reasons.extend(release.iter().flat_map(|release| release.strangers(keeps)));
             reasons.extend(release::running(release.as_ref()));
         }
         Err(error) => reasons.push(error),
@@ -56,10 +93,6 @@ pub fn reasons() -> Vec<String> {
         // This kernel has no such DMA.
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => reasons.push(format!("{CHANNELS}: {error}")),
-    }
-    // Only kvm_amd has it, so a server without the file is fine.
-    if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
-        reasons.push("KVM can encrypt machines here, and after a crash it could not: load kvm_amd with sev=0".into());
     }
     reasons
 }
@@ -122,11 +155,15 @@ fn kept(mounts: &str) -> bool {
     })
 }
 
-fn run(check: &str) -> Vec<String> {
-    match Command::new("bash").args([check, "check"]).output() {
+fn script(check: &str) -> Vec<String> {
+    run(Command::new("bash").args([check, "check"]), check)
+}
+
+fn run(program: &mut Command, name: &str) -> Vec<String> {
+    match program.output() {
         Ok(output) if output.status.success() => Vec::new(),
-        Ok(output) => said(check, &output.stdout, &output.status.to_string()),
-        Err(error) => vec![format!("{check}: {error}")],
+        Ok(output) => said(name, &output.stdout, &output.status.to_string()),
+        Err(error) => vec![format!("{name}: {error}")],
     }
 }
 
@@ -135,7 +172,7 @@ fn said(check: &str, output: &[u8], status: &str) -> Vec<String> {
     let output = String::from_utf8_lossy(output);
     let reasons: Vec<String> =
         output.lines().filter_map(|line| line.strip_prefix("NOT PROTECTED: ")).map(str::to_owned).collect();
-    if reasons.is_empty() { vec![format!("{check} check failed: {status}")] } else { reasons }
+    if reasons.is_empty() { vec![format!("{check} failed: {status}")] } else { reasons }
 }
 
 #[cfg(test)]
@@ -186,7 +223,8 @@ mod tests {
     #[test]
     fn no_failure_without_a_reason() {
         assert_eq!(said("x.sh", b"NOT PROTECTED: a\nmore\nNOT PROTECTED: b\n", "1"), ["a", "b"]);
-        assert_eq!(said("x.sh", b"", "exit status: 127"), ["x.sh check failed: exit status: 127"]);
-        assert_eq!(run("/nowhere/x.sh").len(), 1);
+        assert_eq!(said("x.sh", b"", "exit status: 127"), ["x.sh failed: exit status: 127"]);
+        assert_eq!(script("/nowhere/x.sh").len(), 1);
+        assert_eq!(run(&mut Command::new("/nowhere/x"), "x").len(), 1);
     }
 }

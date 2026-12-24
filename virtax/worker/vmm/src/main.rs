@@ -7,6 +7,7 @@ use tonic::transport::Server;
 use tower::Layer;
 use virtax_program::telemetry::grpc::{GrpcServerLayer, GrpcTrust, orders_trace_mode};
 use virtax_vmm::orders::Orders;
+use virtax_vmm::proto::gate::gate_server::GateServer;
 use virtax_vmm::proto::kept::keeping_server::KeepingServer;
 use virtax_vmm::storage::Storage;
 use virtax_vmm::vmm_server::VmmServer;
@@ -91,6 +92,13 @@ async fn run(
     if let Some(directory) = std::env::var_os(KEEP_MACHINES) {
         orders.keep_each_in(directory.into());
     }
+    // To be removed with `hold::STRICT_OWNER`, once the worker closes the gate itself.
+    if let Some(value) = std::env::var_os(virtax_vmm::hold::STRICT_OWNER) {
+        match virtax_vmm::hold::owner_from(&value) {
+            Ok(owner) => orders.close_gate(owner),
+            Err(refused) => return (Err(anyhow::anyhow!(refused)), Closing::Closed),
+        }
+    }
     let layer = GrpcServerLayer::new(
         GrpcTrust::Internal,
         virtax_vmm::proto::METHODS,
@@ -115,7 +123,8 @@ async fn run(
     let served = virtax_program::serve_unix(
         Server::builder()
             .add_service(layer.layer(VmmServer::new(orders.clone())))
-            .add_service(layer.layer(KeepingServer::new(orders.clone()))),
+            .add_service(layer.layer(KeepingServer::new(orders.clone())))
+            .add_service(layer.layer(GateServer::new(orders.clone()))),
         &flags.orders,
         stop.clone(),
     )

@@ -151,6 +151,21 @@ static void devices(void)
 	printf("look: %d devices of machines work\n", opened);
 }
 
+/* Where no memory is kept, what was planted lies somewhere in that of the dead Linux. */
+static const volatile struct plant_head *find(void)
+{
+	for (int number = 0; number < parts; number++)
+		for (unsigned long page = 0; page + PLANT_SIZE / PAGE <= part[number].pages; page++) {
+			const volatile struct plant_head *head = (const volatile void *)(part[number].map + WORDS * page);
+
+			/* The page behind it has addresses of pages, and the one after the lists is marked. */
+			if (head->magic == PLANT_MAGIC &&
+			    whole((const volatile word *)head + WORDS * (1 + PLANT_LISTS), head->seed, 0))
+				return head;
+		}
+	return NULL;
+}
+
 /* The whole kernel line, where a word of the Linux before would show. */
 static void own_line(void)
 {
@@ -265,6 +280,8 @@ int main(int count, char **words)
 	char device[64] = "", leave[32] = "";
 	int stay = 0, monitors = 0;
 	FILE *how = fopen("/look.how", "r");
+	const char *keeps = getenv("RAISE_KEEPS");
+	int machines = !keeps || strcmp(keeps, "connections");
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	while (how && fscanf(how, "%7s", kind) == 1)
@@ -279,7 +296,7 @@ int main(int count, char **words)
 	/* As /mount it does nothing but that, for a server on which no machine goes on. */
 	if (count && !strcmp(words[0], "/mount"))
 		return real("/dev/vda1", "");
-	printf("look: the machines would go on now\n");
+	printf("look: the %s would go on now\n", machines ? "machines" : "connections");
 	memory = open("/dev/mem", O_RDONLY | O_CLOEXEC);
 	while (places && parts < MOST && fscanf(places, "%7s %lx %lx", kind, &at, &size) == 3) {
 		if (!strcmp(kind, "plant")) {
@@ -293,14 +310,18 @@ int main(int count, char **words)
 		pages += size / PAGE;
 		parts++;
 	}
+	if (!machines)
+		head = find();
 	if (!parts || !head || head->magic != PLANT_MAGIC) {
 		printf("look: FAILED nothing to look at\n");
 		return 1;
 	}
 	own_line();
-	room();
-	devices();
-	region_look();
+	if (machines) {
+		room();
+		devices();
+		region_look();
+	}
 
 	lists = (const volatile word *)head + WORDS;
 	marks = lists + WORDS * PLANT_LISTS;

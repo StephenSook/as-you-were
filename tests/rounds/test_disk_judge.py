@@ -91,7 +91,7 @@ def test_a_refusal_is_good_only_where_it_must_come_and_with_its_own_words():
 ])
 def test_a_pool_that_is_not_what_it_was(scenario, is_):
     plan = [PLAN[0], f'{scenario},server,attach,check:0:2000:1']
-    said = ("NOT STARTED the pool volume scratch is not what it was before this server's Linux crashed: {}. "
+    said = ("NOT STARTED the pool volume scratch is not what it was when this server last served its disks: {}. "
             'Nothing was made or changed there: mount its drive or put it back, and start again\nLIFE ended\n')
     assert verdict(LIVES[0], f'DID {scenario}\n' + said.format(is_), scenario=scenario, plan=plan) == 'refused, as it must be'
     assert verdict(LIVES[0], f'DID {scenario}\n' + said.format('it is gone'), scenario=scenario, plan=plan).startswith('NOT SHOWN')

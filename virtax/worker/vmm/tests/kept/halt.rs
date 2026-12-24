@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use virtax_vmm::keep::access::BEGUN;
 use virtax_vmm::proto::kept::Exit;
 
-use crate::crash::{Frozen, KVMIO, named, page_of, read, registers_of, threads, traced, waited};
+use crate::crash::{
+    Frozen, KVMIO, Traced, named, page_of, read, registers_of, threads, traced, waited,
+};
 
 /// The first processor's thread by its name.
 const FIRST: &str = "virtax-cpu-0";
@@ -32,8 +34,7 @@ pub struct Wanted {
 
 /// A vmm whose first processor stands at a place, while all else of it runs.
 pub struct Halted {
-    process: libc::pid_t,
-    thread: libc::pid_t,
+    of: Traced,
     /// The access it stands at.
     pub access: Exit,
 }
@@ -54,6 +55,10 @@ impl Halted {
         let page = page_of(process, 0);
         let seen = libc::PTRACE_O_TRACESYSGOOD.cast_unsigned() as usize;
         traced(libc::PTRACE_SEIZE, thread, 0, seen);
+        let of = Traced {
+            process,
+            threads: vec![thread],
+        };
         traced(libc::PTRACE_INTERRUPT, thread, 0, 0);
         let mut status = waited(thread);
         let since = Instant::now();
@@ -73,11 +78,7 @@ impl Halted {
                     };
                     let is = (access.port, access.write, access.place);
                     if here && is == (wanted.port, wanted.write, wanted.place) {
-                        return Self {
-                            process,
-                            thread,
-                            access,
-                        };
+                        return Self { of, access };
                     }
                 }
             }
@@ -93,6 +94,6 @@ impl Halted {
 
     /// Stops the rest of the vmm too.
     pub fn freeze(self) -> Frozen {
-        Frozen::with(self.process, vec![self.thread])
+        Frozen::with(self.of)
     }
 }

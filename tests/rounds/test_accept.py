@@ -378,19 +378,29 @@ def test_what_helped_by_hand_does_not_count(survived, replay):
     assert not observed(survived, trial)
 
 
-COMMIT = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d"
+# virtax' own releases, each with the commit that its `vx` names.
+OLD, NEW = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d", "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"
 
 
-@pytest.mark.parametrize("version,answer", [
-    (f"vx 0.1.18, built from {COMMIT}.", "PASS"),
+@pytest.mark.parametrize("version,plain,ours", [
+    (f"vx 0.1.18, built from {OLD}.", True, True),
+    (f"vx 0.1.19, built from {NEW}.", True, True),
     # The test servers give each build of ours a version of its own, made from its bytes.
-    (f"vx 0.1.18+ayw.0123456789ab, built from {COMMIT}.", "PASS"),
-    (f"vx 0.1.19, built from {COMMIT}.", "INCOMPLETE"),
-    (f"vx 0.1.18+other.0123456789ab, built from {COMMIT}.", "INCOMPLETE"),
-    ("vx 0.0.0, built from unknown.", "INCOMPLETE")])
-def test_which_build_may_take_over(survived, replay, version, answer):
-    meta(lambda m: m.update(virtax=version))(survived)
-    assert replay(survived)[0] == answer
+    (f"vx 0.1.18+ayw.0123456789ab, built from {OLD}.", False, True),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {NEW}.", False, True),
+    (f"vx 0.1.19, built from {OLD}.", False, False),
+    (f"vx 0.1.18, built from {NEW}.", False, False),
+    (f"vx 0.1.19+ayw.0123456789ab, built from {OLD}.", False, False),
+    (f"vx 0.1.18+ayw.0123456789ab, built from {'0' * 40}.", False, False),
+    (f"vx 0.1.18+other.0123456789ab, built from {OLD}.", False, False),
+    (f"vx 0x1.18, built from {OLD}.", False, False),
+    ("vx 0.0.0, built from unknown.", False, False)])
+def test_which_virtax_counts(survived, played, tmp_path, replay, version, plain, ours):
+    """Ours may take over. The control is a virtax as its makers publish it."""
+    control = shutil.copytree(played / "1-live", tmp_path / "control")
+    for path, right, name in ((survived, ours, "crash_survived"), (control, plain, "no_crash_continuous")):
+        meta(lambda m: m.update(virtax=version))(path)
+        assert replay(path) == (("PASS", name) if right else ("INCOMPLETE", "other_virtax"))
 
 
 def test_a_plain_restart_is_no_takeover(survived, replay):
