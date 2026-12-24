@@ -75,6 +75,9 @@ def tables(check):
 
 def main(check):
     lines = read()
+    for kept in sorted({run.parents[1] for run in ROOT.glob('*/*/judged')} - {ROOT / 'superseded'}):
+        if not (kept / 'again.txt').is_file():
+            sys.exit(f'{kept.as_posix()} has crashes and no again.txt: python3 tests/rounds/again.py {kept.as_posix()}')
     if ROUNDS.is_dir():
         # By its full name, because the rounds use a part of tests/qemu.
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
