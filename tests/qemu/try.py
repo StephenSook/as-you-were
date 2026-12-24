@@ -39,7 +39,6 @@ import threading
 import time
 
 
-
 def unexpected(kind, error, trace):
     """Python ends with 1 when nobody expected an error. Here that would mean that the control failed, and nothing was found."""
     sys.__excepthook__(kind, error, trace)
@@ -554,7 +553,11 @@ def prepare(yes, memory):
     if report.missing:
         if not commands or not (yes or asks):
             sys.exit(2)
-        if not yes and input("Shall I run it now? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+        try:
+            if not yes and input("Shall I run it now? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+                sys.exit(2)
+        except EOFError:  # Ctrl+D
+            print()
             sys.exit(2)
     if doctor.password():
         if not asks:

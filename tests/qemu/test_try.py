@@ -55,20 +55,22 @@ class Doctor(unittest.TestCase):
 
     def test_asks_before_it_repairs(self):
         environment = self.path_without("jq")
-        pid, terminal = pty.fork()
-        if pid == 0:
-            os.execve(TRY, [TRY], environment)
-        said = b""
-        while b"[Y/n]" not in said:
-            said += os.read(terminal, 4096)
-        os.write(terminal, b"n\n")
-        try:
-            while more := os.read(terminal, 4096):
-                said += more
-        except OSError:
-            pass  # Linux says so when the other side of a terminal is gone
-        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 2)
-        self.assertNotIn(b"running that line", said)
+        for typed in (b"n\n", b"\x04"):  # the second is Ctrl+D
+            pid, terminal = pty.fork()
+            if pid == 0:
+                os.execve(TRY, [TRY], environment)
+            said = b""
+            while b"[Y/n]" not in said:
+                said += os.read(terminal, 4096)
+            os.write(terminal, typed)
+            try:
+                while more := os.read(terminal, 4096):
+                    said += more
+            except OSError:
+                pass  # Linux says so when the other side of a terminal is gone
+            self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 2)
+            self.assertNotIn(b"running that line", said)
+            self.assertNotIn(b"Error", said)
 
     def test_a_device_that_opens_but_is_no_kvm(self):
         report = doctor.Report()
