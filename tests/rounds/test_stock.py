@@ -776,3 +776,11 @@ def test_a_round_that_breaks_off_is_written_down(tmp_path, monkeypatch):
     assert (out / "postgres.log").read_text() == "LOG:  checkpoint starting: time\n"
     assert (out / "redis.log").read_text() == "virtax gave no log: RuntimeError\n"
     assert "postgres=# BEGIN;" in (out / "psql.txt").read_text()
+
+
+def test_kept_rounds_that_nobody_asked_about(tmp_path):
+    """As for the crashes of run.py. Here it is this judge that counts them, and tests/facts.py names it."""
+    (tmp_path / "results/stock/1-ours").mkdir(parents=True)
+    said = subprocess.run([sys.executable, stock_judge.record.HERE.parent / "facts.py", "check"], cwd=tmp_path,
+                          capture_output=True, text=True)
+    assert said.returncode == 1 and "no again.txt: python3 tests/rounds/stock_judge.py results/stock" in said.stderr
