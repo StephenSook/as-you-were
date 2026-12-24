@@ -30,14 +30,6 @@ pub fn within<T: Send + 'static>(limit: Duration, work: impl FnOnce() -> T + Sen
     wait.recv_timeout(limit).ok()
 }
 
-/// Whether the steps of the program that goes on with the machines name one that runs again.
-pub fn one_goes_on(steps: &str) -> bool {
-    // "<time> ms machine <name> goes on", and nothing behind it.
-    steps
-        .lines()
-        .any(|line| matches!(line.split_whitespace().collect::<Vec<_>>()[..], [_, "ms", "machine", _, "goes", "on"]))
-}
-
 #[cfg(test)]
 mod tests {
     use std::process::Command;
@@ -65,19 +57,5 @@ mod tests {
         let begun = Instant::now();
         assert_eq!(within(SHORT, || thread::sleep(Duration::from_secs(50))), None);
         assert!(begun.elapsed() < Duration::from_secs(20));
-    }
-
-    #[test]
-    fn only_a_machine_that_runs_again_counts() {
-        let some = "   812 ms the storage server is started\n  1034 ms machine web-1 goes on\n";
-        assert!(one_goes_on(some));
-        for none in [
-            "",
-            "  1034 ms machine web-1 does NOT go on: its tap is not there\n",
-            "  1034 ms no machine goes on: web-1: its tap is not there\n",
-            "  1034 ms machine web-1 goes on when\n",
-        ] {
-            assert!(!one_goes_on(none), "{none}");
-        }
     }
 }

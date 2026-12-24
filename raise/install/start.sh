@@ -8,7 +8,7 @@ set -euo pipefail
 lib=/usr/lib/raise
 [ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
 refuse() { echo "$1 Nothing was changed."; exit 1; }
-[ -f "$lib/line" ] || refuse 'Nothing of ours is installed.'
+[ -s "$lib/line" ] || refuse 'Nothing of ours is installed.'
 ! bash "$lib/came-up.sh" check > /dev/null || refuse 'This start has the kept memory already.'
 tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
 [[ $tried = start || $tried = started ]] || refuse 'On this server GRUB makes the first start: systemctl reboot.'

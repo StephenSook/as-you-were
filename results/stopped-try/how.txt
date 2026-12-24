@@ -1,0 +1,10 @@
+./try was stopped with Ctrl+C in the middle of each of its steps, from nothing, on 24 December 2026: 11 steps with virtax alone, then
+10 with our build. After each stop no process of it ran any more and no network cable of its server was left. Commit
+4b1236e9126ae0ea9c403edb9336515be73e0a61, with the package of our build 00354d0e382012ab06546da6e6a9bf002b944e12, on a rented virtual
+computer with 8 processors by AMD and 32 GB (boxd), Ubuntu 24.04. A step counts from the moment when ./try shows it, and the stop came
+0.3 s later: other moments of a step were not tried.
+
+  stopped.txt         AYW_BUILD=<the package, unpacked> python3 -B tests/qemu/test_try.py -v \
+                        Round.test_ctrl_c_in_the_middle_of_each_step_leaves_nothing_that_runs
+  planted-fault.txt   the same without our build, and with line 89 of tests/rounds/plain.sh changed to "trap : EXIT", so that nothing
+                      takes the server down: the test names what is left. The folder of the clone is taken out of one line.
