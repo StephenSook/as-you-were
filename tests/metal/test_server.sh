@@ -20,7 +20,7 @@ echo "$*" >> "$ROOM/asked"
 says() { [ -e "$ROOM/deaf" ] || printf '[   12.000000] %s\r\n' "$1" >> "$AYW_STATE/metal-1/console.txt"; }
 case $* in
   *as-you-were*) says "$(sed "s/.*<1>\(.*\)' .*/\1/" <<< "$*")" ;;
-  *'- crash '* | *'- off'*) cat > /dev/null; [ ! -e "$ROOM/dog" ] ;;
+  *'- restart '* | *'- off'*) cat > /dev/null; [ ! -e "$ROOM/dog" ] ;;
   *sysrq-trigger*) says "Kernel panic - not syncing: $(cat "$ROOM/reason" 2> /dev/null || echo 'sysrq triggered crash')" ;;
   *kernel.panic*) echo 11111111-2222-3333-4444-555555555555 ;;
   *SSH_CONNECTION*) echo '192.0.2.1 5000 192.0.2.2 22' ;;
@@ -37,7 +37,7 @@ crashed() { grep -c sysrq-trigger "$ROOM/asked" || true; }
 try crash 1 --restart 2
 check 'a crash' '0 planted=sysrq' "$said"
 check 'a crash has the line of the panic' 'panic=[   12.000000] Kernel panic - not syncing: sysrq triggered crash' "$said"
-check 'the watchdog comes before the crash' 'python3 -I - crash 600 sysctl' "$(grep -v 'as-you-were\|trigger' "$ROOM/asked" | cut -d' ' -f1-5 | xargs)"
+check 'the watchdog comes before the crash' 'python3 -I - restart 600 sysctl' "$(grep -v 'as-you-were\|trigger' "$ROOM/asked" | cut -d' ' -f1-5 | xargs)"
 touch "$ROOM/dog"
 try crash 1 --restart 2
 check 'no crash without a watchdog' '1 no watchdog runs there. NOTHING WAS CRASHED' "$said"
