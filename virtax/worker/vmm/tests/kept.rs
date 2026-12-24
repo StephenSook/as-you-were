@@ -868,6 +868,9 @@ async fn a_machine_that_sees_a_file_that_is_not_kept_yet_is_not_protected() {
     std::fs::write(&seen, "").unwrap();
     orders.gain(gain("two")).await.unwrap_err();
     assert_eq!(lacks(&little.kept), 1);
+    // That it does not gain another one changes nothing about it.
+    orders.gain(gain("one")).await.unwrap_err();
+    assert_eq!(lacks(&little.kept), 1);
     std::fs::remove_file(&seen).unwrap();
     std::fs::rename(&aside, &seen).unwrap();
     orders.gain(gain("three")).await.unwrap();

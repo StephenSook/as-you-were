@@ -2064,12 +2064,10 @@ impl vmm_server::Vmm for Orders {
                 .shown(&shared.assets)
                 .map_err(unshown)?
                 .ok_or_else(no_assets)?;
-            if let Some(keep) = &keep {
-                keep.gains(true);
-            }
+            let before = keep.as_ref().is_some_and(|keep| keep.gains(true));
             let gained = shown.gain(std::path::Path::new(&file), &within);
             if let (Some(keep), Err(error)) = (&keep, &gained)
-                && !error.half()
+                && !(before || error.half())
             {
                 keep.gains(false);
             }

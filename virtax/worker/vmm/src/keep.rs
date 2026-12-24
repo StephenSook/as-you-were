@@ -972,15 +972,19 @@ impl Keep {
 
     /// The machine is about to see a file that it gains, or it turned out that
     /// it does not. Until [`Self::assets`] has that file too, the next vmm
-    /// would show it other files than it has seen.
-    pub fn gains(&self, sees: bool) {
+    /// would show it other files than it has seen. Says whether that was so
+    /// before.
+    pub fn gains(&self, sees: bool) -> bool {
+        let mut before = false;
         self.order(|order| {
+            before = order.unprotected.iter().any(|it| it.why == GAINS);
             order.unprotected.retain(|it| it.why != GAINS);
             order.unprotected.extend(sees.then(|| kept::Unprotected {
                 why: GAINS.to_owned(),
                 by_panic: false,
             }));
         });
+        before
     }
 
     /// As [`Self::order`], with `why` in the place of all that was said
