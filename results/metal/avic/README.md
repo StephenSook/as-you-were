@@ -24,4 +24,4 @@ With AVIC the processor sometimes leaves the machine in the middle of an act: an
 
 **Rounds that are not copied here.** `av10`, `av11` and `av13` to `av16`: ten crashes in a row each, all with the next number after each crash. In `av11` and `av14`, with one processor, most stretches between two crashes were too slow for the strict check to say more, and one stretch of `av16` was too short for it. `av19` ran while another list of rounds ran on the same server, by mistake, so it shows nothing. In eight more tries the crash did not come at the wanted place, or the machine was set up wrongly; they say nothing about the question and are not counted.
 
-**What it does not show.** As You Were itself does not do this. It refuses a server with AVIC on and says so (`raise/install/apic.sh`, `docs/LIMITS.md`).
+**What it does not show.** As You Were itself does not do this. It refuses a server with AVIC on and says so (`raise/install/apic.sh`, `docs/LIMITS.md`). Its installer switches AVIC off. On this server that worked both ways: on before an install, off in a round after it, on again after `remove.sh` and a restart, off in a round after the next install (`switch.txt`).

@@ -455,6 +455,10 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
     if let Some(crashed) = crashed {
         fs::write(virtax_storage::raised_file(&sockets.link), crashed).unwrap();
     }
+    if std::env::var_os("ROUND_UNPROTECTED").is_some() {
+        let now = fs::read("/proc/sys/kernel/random/boot_id").unwrap();
+        fs::write(virtax_storage::unprotected_file(&sockets.link), now).unwrap();
+    }
     let config = Config::load(&config).unwrap();
     let (stop, module) = (CancellationToken::new(), FakeModule::default());
     let served = tokio::spawn({
@@ -468,7 +472,9 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
         module,
     };
     let start = Instant::now();
-    while !server.blocks().exists() || !server.link().exists() {
+    // The file of a socket is there a moment before anything listens at it.
+    let listens = |socket: PathBuf| UnixStream::connect(socket).is_ok();
+    while !listens(server.blocks()) || !listens(server.link()) {
         if server.served.is_finished() {
             let ended = (&mut server.served).await.unwrap();
             return Err(ended.expect_err("it ended by itself"));
@@ -482,14 +488,15 @@ async fn serve(root: &Path, crashed: Option<&str>) -> Result<Server, virtax_stor
 /// The cluster the worker stands for: the disk's size, its layers from the
 /// oldest to the live one, and the layer each place of the pool went to. All is
 /// written down before it is answered.
-struct Cluster {
+pub(super) struct Cluster {
     path: PathBuf,
     size: u64,
     chain: Vec<String>,
     /// With whether the layer is whole there.
     places: Vec<(String, bool)>,
     /// The server that has the disk.
-    open: String,
+    pub(super) open: String,
+    pub(super) heard: Vec<told::Told>,
 }
 
 impl Cluster {
@@ -501,6 +508,7 @@ impl Cluster {
             chain: vec![format!("{NAME}-live")],
             places: Vec::new(),
             open: "worker-test".to_owned(),
+            heard: Vec::new(),
         };
         let kept = fs::read_to_string(&cluster.path).unwrap_or_default();
         for line in kept.lines() {
@@ -591,6 +599,7 @@ impl Cluster {
     }
 
     fn heard(&mut self, told: told::Told) {
+        self.heard.push(told.clone());
         match told {
             told::Told::Frozen(virtax_storage::TellFrozen { live, .. }) => {
                 if !self.chain.contains(&live) {
@@ -616,7 +625,7 @@ impl Cluster {
 
 /// A worker, as long as it has the link.
 pub(super) struct AtWork {
-    cluster: Arc<Mutex<Cluster>>,
+    pub(super) cluster: Arc<Mutex<Cluster>>,
     orders: UnboundedSender<TalkRequest>,
 }
 
@@ -649,7 +658,7 @@ impl AtWork {
         at_work
     }
 
-    fn order(&self, order: ordered::Order) {
+    pub(super) fn order(&self, order: ordered::Order) {
         self.orders
             .send(TalkRequest {
                 from_worker: Some(talk_request::FromWorker::Ordered(Ordered {
@@ -660,7 +669,7 @@ impl AtWork {
             .unwrap();
     }
 
-    async fn until(&self, what: impl Fn(&Cluster) -> bool) {
+    pub(super) async fn until(&self, what: impl Fn(&Cluster) -> bool) {
         let start = Instant::now();
         while !what(&self.cluster.lock().unwrap()) {
             assert!(start.elapsed() < PATIENCE, "the worker heard nothing");
@@ -825,8 +834,9 @@ async fn disk_round() {
                 fs::rename(root.join("local/layers"), root.join("layers")).unwrap();
                 empty_pool(&root);
             }
-            // The Linux before this one did not crash: its power was cut.
-            "power" => crashed = None,
+            // No second Linux was loaded in the one before this: its power
+            // was cut, or its crash ended in a plain start.
+            "power" | "plain-start" => crashed = None,
             "short-pool" => {
                 let pool = File::options().write(true).open(root.join("pool")).unwrap();
                 pool.set_len(POOL / 2).unwrap();

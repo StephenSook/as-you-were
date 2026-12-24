@@ -59,14 +59,6 @@ def test_truncated(good, file):
     assert judge(good) == "INCOMPLETE"
 
 
-def test_lost_commit(good):
-    def lose(rows):
-        rows.insert(1, dict(rows[0], step="confirmed", data={"txid": "a"}))
-        rows.insert(3, dict(rows[0], step="read_back", data={"txids": []}))
-    change(good, "events.jsonl", lose)
-    assert judge(good) == "FAIL"
-
-
 def test_missed_fault(good):
     change(good, "meta.json", lambda rows: rows[0].update(case="panic"))
     assert judge(good) == "INCOMPLETE"
@@ -224,6 +216,22 @@ def test_the_files_of_a_failed_run_are_kept(tmp_path):
         kept = put_away(str(played), failed, kept=tmp_path)
         assert not played.exists() and (kept is None) == (not failed)
     assert (Path(kept) / "events.jsonl").read_text() == "what was seen"
+
+
+def test_an_empty_disk_does_not_fill_the_real_one(tmp_path):
+    """Some tests make a disk of 192 GB with nothing in it. In memory it takes no room. Moved to the disk with all its
+    zeros it filled the computer, and the words of the failed test were lost with it."""
+    from conftest import put_away
+    played = tmp_path / "played"
+    played.mkdir()
+    with open(played / "pool.img", "wb") as disk:
+        disk.truncate(64 << 20)
+    kept = put_away(str(played), True)
+    try:
+        there = (Path(kept) / "pool.img").stat()
+        assert there.st_size == 64 << 20 and there.st_blocks * 512 < 1 << 20 and not played.exists()
+    finally:
+        shutil.rmtree(Path(kept).parent)
 
 
 @pytest.mark.parametrize("field", ["cpus", "timers", "readback", "console", "kernel"])

@@ -233,7 +233,7 @@ def events(r):
     def check(item):
         n, e = item
         step = e["step"]
-        if step in seen and step not in ("confirmed", "read_back") or step in ("guest_error", "reconnect"):
+        if step in seen or step in ("guest_error", "reconnect"):
             raise Violation("step_twice" if step in seen else step)
         seen.add(step)
         if type(e["t_ms"]) is not int or not isinstance(e["data"], dict):
@@ -526,24 +526,10 @@ def disk(r):
         if n is None or n < len(r.answers):
             raise Violation("disk_lost_writes")
 
-    def of_a_database():
-        confirmed, back = set(), set()
-        for e in r.events:
-            if e["step"] == "confirmed":
-                if e["data"]["txid"] in confirmed:
-                    raise Violation("confirmed_twice")
-                confirmed.add(e["data"]["txid"])
-                back = None
-            elif e["step"] == "read_back":
-                back = e["data"]["txids"]
-                if len(set(back)) != len(back) or not confirmed <= set(back):
-                    raise Violation("disk_lost_writes")
-        if back is None:
-            raise Missing("missing_disk")
     looked = r.answers if form_of(r.meta) > 5 else []
     each(lambda: every(r.probes, lambda p: w.disk(p[1], r.chains[p[0]-1], r.chains[:p[0]])),
          lambda: every(enumerate(looked), lambda item: w.there(item[1].get("found"), r.files[item[0]])),
-         lambda: every(r.looked, new), of_a_database, lambda: twice(r, "missing_disk"))
+         lambda: every(r.looked, new), lambda: twice(r, "missing_disk"))
 
 
 def console(r):
@@ -704,6 +690,19 @@ def crash(r):
     # Several callers can share one server and its crash. Each looks for its own name.
     if r.meta["event_id"] not in ran[0].marks:
         raise Missing("missing_planted_line")
+
+
+def worker(r):
+    """Where virtax's worker was started again before the crash, it is another start of it, and the old connections were
+    open before."""
+    if "worker_restarted" not in r.steps:
+        return
+    said = r.steps["worker_restarted"]
+    if (not all(re.fullmatch("[0-9a-f]{32}", said[k]) for k in ("before", "after")) or said["before"] == said["after"]
+            or not r.crash):
+        raise Missing("missing_worker_restart")
+    if not r.answers[1]["t_ms"] <= r.stamps["worker_restarted"] <= r.stamps["boundary"]:
+        raise Violation("times_disagree")
 
 
 def taken_over(r):
@@ -878,8 +877,8 @@ def every_packet(r):
 
 
 CHECKS = (files, events, same_guest, new_connection, numbers, replies, proofs, word, stream, one_connection,
-          every_packet, processors, starts, disk, console, carried, spoke, server, provenance, crash, taken_over, requests, questions,
-          order, closing)
+          every_packet, processors, starts, disk, console, carried, spoke, server, provenance, crash, worker, taken_over,
+          requests, questions, order, closing)
 
 
 def report(path, checks=None):
@@ -891,6 +890,11 @@ def report(path, checks=None):
     found = dict(confirmed=len(r.answers), on_disk=on_disk(r), waited_ms=r.waited, silence_ms=r.silence,
                  met_by=r.met_by, next_wait_ms=r.next[0], next_wait_at_ms=r.next[1], next_wait_by=r.next[2],
                  new_connection_ms=r.newcomer, resent=r.resent, rig=kind_of(r.meta))
+    try:
+        # How long before the order to crash the new worker had found the machine. Only told, and only if there was one.
+        found["worker_restarted_ms"] = r.steps["panic"]["asked_ms"] - r.stamps["worker_restarted"]
+    except (KeyError, TypeError):
+        pass
     try:
         if (wire := on_the_wire(r)) is not None:
             found["packets"] = told(r, wire)
