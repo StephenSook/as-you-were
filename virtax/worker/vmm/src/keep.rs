@@ -26,7 +26,8 @@
 //! - where each queue stands: the used index in the machine's memory says it,
 //!   and for a disk the storage server's table of requests in flight, of
 //!   which it is written where it is;
-//! - interrupts a mask held back: each queue's is raised once at a comeback;
+//! - interrupts that were raised and not delivered, also those a mask held
+//!   back: each queue's and each configuration's is raised at a comeback;
 //! - connections through vsock: they end with the vmm, and the machine is
 //!   told so, as after a move;
 //! - how much memory the machine gave back: a count that is only shown.

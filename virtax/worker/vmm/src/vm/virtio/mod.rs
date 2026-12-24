@@ -351,10 +351,14 @@ pub struct Transport {
     /// Whether the device needs a reset because its driver set DRIVER_OK
     /// again without one: its status is restored as it is.
     started_again: bool,
-    /// Whether a start by the driver waits for [`Function::start_due`], and
-    /// one that does.
-    holds_starts: bool,
+    /// Whether the machine is kept: a start by the driver waits for
+    /// [`Function::start_due`] then, and word of a new configuration for
+    /// [`Function::written`].
+    kept: bool,
+    /// A start that waits.
     due: bool,
+    /// A new configuration of which the driver has no word yet.
+    untold: bool,
 }
 
 /// Whether a driver's `queue` can be handed to its device: inside the
@@ -492,7 +496,8 @@ impl Transport {
             ending: Ending::default(),
             begun: false,
             started_again: false,
-            holds_starts: false,
+            kept: false,
+            untold: false,
             due: false,
         })
     }
@@ -661,7 +666,7 @@ impl Transport {
             self.config_changed();
             return;
         }
-        if self.holds_starts {
+        if self.kept {
             self.due = true;
             return;
         }
@@ -989,7 +994,15 @@ impl Transport {
 
     pub fn config_changed(&mut self) {
         self.generation = self.generation.wrapping_add(1);
-        if self.config_vector != NO_VECTOR {
+        self.untold = true;
+        if !self.kept {
+            self.tell();
+        }
+    }
+
+    /// Tells the driver of a new configuration, once.
+    fn tell(&mut self) {
+        if std::mem::take(&mut self.untold) && self.config_vector != NO_VECTOR {
             self.msix.trigger(self.config_vector);
         }
     }
@@ -1253,7 +1266,7 @@ impl Function for Transport {
 
     fn keep(&mut self, beside: u64) {
         self.backend.keep(beside);
-        self.holds_starts = true;
+        self.kept = true;
     }
 
     fn before_start(&mut self) -> bool {
@@ -1271,6 +1284,7 @@ impl Function for Transport {
 
     fn written(&mut self) {
         self.backend.written();
+        self.tell();
     }
 
     fn unwritten(&self) -> bool {

@@ -652,6 +652,14 @@ impl Root {
             .collect()
     }
 
+    /// Has every driver read its function's configuration again: the vmm
+    /// before may have changed one, and ended before it said so.
+    pub fn configured_again(&mut self) {
+        for function in self.functions() {
+            function.config_changed();
+        }
+    }
+
     /// Tells every function's driver once of what its queues hold.
     pub fn announce(&self) {
         for function in self.functions.iter().flatten() {

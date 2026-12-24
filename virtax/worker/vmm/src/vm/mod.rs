@@ -1204,7 +1204,12 @@ impl Built {
                 },
             }
         }
-        lock(&self.root).announce();
+        let mut root = lock(&self.root);
+        if how == How::Back {
+            root.configured_again();
+        }
+        root.announce();
+        drop(root);
         self.steps.mark("set");
         Ok(())
     }

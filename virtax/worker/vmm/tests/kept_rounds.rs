@@ -905,15 +905,22 @@ async fn a_disk_that_its_driver_let_go_is_taken_again() {
 }
 
 /// An interrupt can be lost between an answer in a queue and its delivery, so
-/// each queue's is raised at a comeback. Its vectors are masked here: then a
-/// raised one stays to be seen.
+/// each queue's is raised at a comeback, and so is each device's for a new
+/// configuration. Its vectors are masked here: then a raised one stays to be
+/// seen.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs what tests/rounds/monitor.sh gives it"]
 async fn each_queue_is_called_when_its_machine_comes_back() {
     let mut round = Round::start(2).await;
     round.work(Duration::from_millis(500)).await;
     let Ended { left, .. } = round.stop(Control::None).await;
+    let generations = |devices: &[saved::Device]| -> Vec<u32> {
+        let transports = devices.iter().filter_map(|it| it.transport.as_ref());
+        transports.map(|it| it.generation).collect()
+    };
+    let mut before = Vec::new();
     let mask = |kept: &mut virtax_vmm::keep::Kept| {
+        before = generations(&kept.state.devices);
         kept.paused = true;
         for msix in kept
             .state
@@ -931,9 +938,15 @@ async fn each_queue_is_called_when_its_machine_comes_back() {
     let (_, body) = newest(&round.keep.join("devices")).unwrap().unwrap();
     let devices = kept::Devices::decode(&body[..]).unwrap().devices;
     let (mut raised, mut silent) = (0, Vec::new());
+    let after: Vec<u32> = before.iter().map(|it| (it + 1) % 256).collect();
+    assert_eq!(generations(&devices), after);
     for device in &devices {
         let transport = device.transport.as_ref().unwrap();
         let vectors = &device.msix.as_ref().unwrap().vectors;
+        let configuration = vectors.get(transport.config_vector as usize);
+        if configuration.is_some_and(|vector| !vector.pending) {
+            silent.push(format!("{} configuration", device.name));
+        }
         for (number, queue) in transport.queues.iter().enumerate() {
             match vectors.get(queue.vector as usize) {
                 Some(vector) if queue.enabled && vector.pending => raised += 1,
