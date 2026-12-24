@@ -1,0 +1,73 @@
+# What a server is after a comeback, and whether it changes with the time. usage: python stay.py <folder of one stay>
+import json, re, sys
+from pathlib import Path
+
+D = Path(sys.argv[1])
+FIRST = ["drives-1-first-linux.txt", "drives-4-first-linux.txt", "drives-5-first-linux.txt"]
+SECOND = ["drives-2-second-linux.txt", "drives-2b-second-linux.txt", "drives-3-at-the-end.txt"]
+
+
+def text(name): return (D / name).read_text(encoding="utf-8")
+def middle(values): return sorted(values)[len(values) // 2]
+
+
+def fact(name, value, unit, n, worst=None):
+    print("FACT " + json.dumps({"id": f"stay-{name}", "value": value, "unit": unit, "n": n, "worst": worst,
+                                "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}))
+
+
+def speed(name, what, unit):
+    return int(re.search(rf"^{what} .*?(\d+) {unit}", text(name), re.M)[1])
+
+
+for where, names in (("first", FIRST), ("second", SECOND)):
+    seen = text(names[0])
+    memory, queues, asks = (int(re.search(p, seen, re.M)[1]) for p in (r"^Mem: +(\d+)", r"Combined:\s+(\d+)", r"^nvme0n1 queues \d+ requests (\d+)"))
+    fact(f"memory-{where}", memory, "MiB", 1)
+    fact(f"processors-{where}", int(next(l for l in seen.splitlines() if re.fullmatch(r"\d+", l))), "processors", 1)
+    fact(f"requests-{where}", asks, "requests for each queue of a drive", 1)
+    fact(f"card-queues-{where}", queues, "queues of the card", 1)
+    for what, unit in (("small-reads", "a second"), ("one-at-a-time", "a second"), ("small-writes", "a second"), ("large-reads", "MB/s")):
+        got = [speed(n, what, unit) for n in names]
+        # The first large reads were of a file that nothing had been written over yet: they stand below, with those of another new file.
+        if what == "large-reads" and where == "first":
+            new, got = got[0], got[1:]
+        fact(f"{what}-{where}", middle(got) if len(got) > 2 else min(got), unit, len(got), min(got))
+    rates = re.findall(r"^(\d) connections (\d+) answers a second.*longest ([\d.]+) ms, wrong (\d+)", text(f"rate-{where}-linux.txt"), re.M)
+    assert len(rates) == 6 and all(r[3] == "0" for r in rates)
+    for many in ("1", "8"):
+        got = [int(r[1]) for r in rates if r[0] == many]
+        fact(f"answers-{many}-{where}", middle(got), "answers a second", len(got), min(got))
+    fact(f"longest-answer-{where}", max(float(r[2]) for r in rates), "ms", len(rates))
+fresh = [int(x) for x in re.findall(r"^large-reads.*?(\d+) MB/s", text("fresh-first-linux.txt"), re.M)]
+fact("large-reads-new-file", min([int(new)] + fresh[:2]), "MB/s", 3, min([int(new)] + fresh[:2]))
+fact("large-reads-after-writes", fresh[2], "MB/s", 1)
+
+looks = [dict(x.split("=", 1) for x in line.split() if "=" in x) for line in text("grow.txt").splitlines() if "avail_kb=" in line]
+looks = [x for x in looks if x["vms"] == "1"]
+print(f"{len(looks)} looks in the second Linux with one machine; middle value of the first five and of the last five:")
+sums = {"memory that is free for programs": "avail_kb", "memory of the kernel itself that it cannot give up": "unreclaim_kb", "/keep": "keep_kb",
+        "journal": "journal_kb", "/var/lib/virtax": "virtax_kb", **{f"memory of {k[:-7]}": k for k in sorted(looks[-1]) if k.endswith(".pss_kb")}}
+for name, key in sums.items():
+    seen = [int(x[key]) for x in looks if key in x]  # the first looks had another name for some programs, so theirs begin later
+    print(f"  {name}: {middle(seen[:5])} KiB, then {middle(seen[-5:])} KiB ({len(seen)} looks)")
+fact("looks", len(looks), "looks, one each minute", len(looks))
+keep = [int(x["keep_kb"]) for x in looks]
+fact("keep-grew", max(keep) - min(keep), "KiB between the smallest and the largest /keep", len(looks))
+
+steps = {what: int(ms) for ms, what in re.findall(r"^ *(\d+) ms (.*)$", text("steps.txt"), re.M)}
+on = next(ms for what, ms in steps.items() if what.endswith(" goes on"))
+fact("goes-on", on, "ms after the processors stopped", 1)
+fact("waits-for-the-card", steps["the network is there"] - steps["the storage server is started"], "ms in which all but the network was ready", 1)
+
+answers = [(float(m[1]), int(m[2])) for m in re.finditer(r"^([\d.]+) (\d+)$", text("card-queues-ping.txt"), re.M)]
+print(f"the ping every 5 ms: {len(answers)} answers of {answers[-1][1] - answers[0][1] + 1}")
+took, holes, lost = [], [], []
+for to, a, b in re.findall(r"^set (\d) exit 0 from ([\d.]+) to ([\d.]+)", text("card-queues.txt"), re.M):
+    a, b = float(a), float(b)
+    near = [(y[0] - x[0], y[1] - x[1] - 1) for x, y in zip(answers, answers[1:]) if a - 0.5 < y[0] and x[0] < b + 3]
+    took.append(round(1000 * (b - a), 1)), holes.append(round(1000 * max(near)[0], 1)), lost.append(sum(n for _, n in near))
+    print(f"the card was given {to} queues in {took[-1]} ms; the longest hole of the ping beside it was {holes[-1]} ms, {lost[-1]} lost")
+fact("queues-took", middle(took), "ms", len(took), max(took))
+fact("queues-hole", middle(holes), "ms", len(holes), max(holes))
+fact("queues-lost", middle(lost), "pings of 5 ms lost at one setting", len(lost), max(lost))

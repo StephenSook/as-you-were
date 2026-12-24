@@ -64,11 +64,14 @@ enum Plant {
     Nothing,
     /// The last processor's own timer is not set again.
     Timer,
-    /// The last processor's vector registers have nothing in them.
+    /// The vector registers of a processor that runs a program have nothing in them.
     Registers,
     /// The machine's time stands still for the pause, as after a save.
     Clock,
 }
+
+/// Where the selector of the code segment stands in what KVM says of a processor (kvm_sregs).
+const CS: usize = 12;
 
 impl Plant {
     fn named(name: &str) -> Option<Self> {
@@ -82,12 +85,18 @@ impl Plant {
     }
 
     fn change(self, state: &mut saved::State) {
-        let (Some(processor), Some(chips)) = (state.processors.last_mut(), state.chips.as_mut()) else { return };
+        let (Some(last), Some(chips)) = (state.processors.last_mut(), state.chips.as_mut()) else { return };
         match self {
             Self::Nothing => return,
-            Self::Timer => processor.msrs.retain(|msr| msr.index != 0x6e0),
-            // The old registers from their 160th byte on, and what the header says of the others.
+            Self::Timer => last.msrs.retain(|msr| msr.index != 0x6e0),
+            // The old registers from their 160th byte on, and what the header says of the others. In the machine's kernel
+            // they may be of another program by now than of the one that looks, so it is a processor in a program.
             Self::Registers => {
+                let in_a_program =
+                    |processor: &&mut saved::Processor| processor.sregs.get(CS).is_some_and(|cs| cs & 3 == 3);
+                let Some(processor) = state.processors.iter_mut().rev().find(in_a_program) else {
+                    return println!("round: no processor of the machine was in a program, so nothing is planted");
+                };
                 processor.xsave[160..416].fill(0);
                 processor.xsave[512..520].copy_from_slice(&3u64.to_le_bytes());
             }
