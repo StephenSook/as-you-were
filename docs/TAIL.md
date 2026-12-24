@@ -104,7 +104,7 @@ By the rule there are none. These are the ways in which some could come there:
 | The push is faster than the saves. | It stops at the agreed end and waits. |
 | `strict` begins on a disk in use. | Nothing is pushed from then on until a save is agreed. The first cut is never behind the pool. |
 | The owner died after a push landed and before it noted that. | The pool has more than the save says, but not more than its end. What is there is used, the rest is added. |
-| The old owner wakes up and goes on pushing. | The receiver refuses it. |
+| The old owner wakes up and goes on pushing. | It pushes only up to its own newest agreed save, and the receiver refuses it. Once its worker reads in the cluster's record that another server has the disk, it lets go of the disk without another byte to the pool, and the file goes with it. |
 | Only the monitor died, and the machine goes back to a save. | The later batches are in this server's log and file only. That copy is removed, and the disk is opened from the pool, as by a neighbour. |
 | A batch behind the end is there all the same. | Refused by name, and the machine stays stopped. Pool and save do not belong together. An older save must not be taken: answers may have left since. |
 

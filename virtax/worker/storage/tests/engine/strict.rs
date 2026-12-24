@@ -642,6 +642,56 @@ fn the_next_owner_takes_the_same_state_after_a_stop_in_the_middle() {
     assert!(stops >= 5 && almost > 0, "{stops} {almost}");
 }
 
+/// The cluster has the disk with the server that took its machine: this one
+/// lets go of it though it is strict and a write waits for a save, and leaves
+/// neither the pool changed nor the memory for its newest batches taken.
+#[test]
+fn a_strict_disk_that_another_worker_has_is_let_go() {
+    for drop_it in [true, false] {
+        let place = Place::small();
+        opened_by(&place, Some(HERE));
+        let first = Server::boots(&place, "a", None);
+        let disk = first.engine.warm(&volume()).expect("a volume warms");
+        begins(&first);
+        thread::scope(|scope| {
+            let writer = scope.spawn(|| {
+                let write = |at| disk.write(at, &pattern(at, 64 << 10));
+                (0..)
+                    .map(|n| n % 64 * MIB / 4)
+                    .find_map(|at| write(at).err())
+            });
+            let mut end = 0;
+            loop {
+                thread::sleep(Duration::from_millis(500));
+                let now = stats(&first.engine, "v-0").end;
+                match now == end {
+                    true => break,
+                    false => end = now,
+                }
+            }
+            assert!(!writer.is_finished(), "it waits for a save");
+            opened_by(&place, Some("worker-1"));
+            let before = place.pool_snapshot();
+            let let_go = match drop_it {
+                true => first.engine.drop_volume(&volume()),
+                false => first
+                    .engine
+                    .give_up_elsewhere(&volume(), Duration::from_secs(20)),
+            };
+            if let_go.is_err() {
+                first.engine.end_strict(&volume()).expect("the writer ends");
+                disk.hold();
+                disk.end_waiting();
+            }
+            let_go.expect("let go");
+            assert!(writer.join().expect("the writer").is_some());
+            thread::sleep(Duration::from_millis(1100));
+            assert!(place.pool_snapshot() == before, "the pool is written");
+        });
+        assert!(!file(&place).exists(), "dropped: {drop_it}");
+    }
+}
+
 /// What the servers share: the pool, and to whom the cluster granted which of
 /// its segments.
 struct Shared(Vec<u8>, Vec<Segment>);

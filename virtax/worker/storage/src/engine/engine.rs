@@ -2816,10 +2816,6 @@ impl Engine {
         volume: &VolumeName,
         dropping: DropFor,
     ) -> Result<(), EngineError> {
-        match dropping {
-            DropFor::Stop => self.refuse_while_strict(volume, "let go")?,
-            DropFor::Removal => self.end_strict(volume)?,
-        }
         // Not open here: a slot left by a warm or a take-over that did not
         // open goes with the drop (a warm below makes its own again).
         if self.disk(volume).is_none() {
@@ -2828,6 +2824,12 @@ impl Engine {
         if self.is_anothers(volume)? {
             tracing::warn!(%volume, "a volume to be dropped is another worker's, or was since: nothing of its live layer is frozen or pushed here");
             return self.give_up_elsewhere(volume, ELSEWHERE);
+        }
+        // After that look: a strict disk whose machine another worker took is
+        // not strict here any more, and the pool may get nothing of its end.
+        match dropping {
+            DropFor::Stop => self.refuse_while_strict(volume, "let go")?,
+            DropFor::Removal => self.end_strict(volume)?,
         }
         if self.disk(volume).is_none() && self.is_followed(volume) {
             tracing::info!(%volume, "a volume this worker only follows is let go as it is: it is not opened here and nothing of it is frozen here; its follow is left to the worker");
