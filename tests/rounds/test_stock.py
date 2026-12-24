@@ -97,7 +97,7 @@ def test_stock_receipts():
 
     root = Path(__file__).resolve().parents[2] / "results/stock-plain"
     reports, ok = read(root / "rounds.jsonl")
-    assert ok and [r["case"] for r in reports] == ["live", "panic"]
+    assert ok and sorted(r["case"] for r in reports) == ["live", "panic"]  # The seed gives the order.
     assert json.loads((root / "images.json").read_text()) == IMAGES
     assert totals(r["verdict"] for r in reports) == json.loads((root / "totals.json").read_text())
     for report in reports:

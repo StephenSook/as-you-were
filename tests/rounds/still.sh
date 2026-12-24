@@ -131,7 +131,7 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
 }
 
 setup() { # a new server with our areas in force, the test's files in /root/still and virtax's own services switched off
-  local more boot sizes=(--keep 1 --second 976) own=()
+  local more boot sizes=(--keep 1) own=()
   truncate -s 1G "$work/drive.img"
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
   more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
@@ -141,10 +141,10 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   if [ "$keeps" = machines ]; then
     sizes+=(--region "$region")
     server down "$n"
-    server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
+    server up "$n" --fresh --virtax release --mem $((7168 + region * 1024)) --cpus "$cpus" --qemu "$more"
   else
     own=(raise-net raise-net.service)
-    bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 6144 --cpus "$cpus" --qemu "$more"
+    bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 8192 --cpus "$cpus" --qemu "$more"
   fi
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \

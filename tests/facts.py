@@ -48,6 +48,10 @@ def main(check):
         for made in sorted(ROOT.glob('bench-*/meta.json')):
             subprocess.run([sys.executable, ROUNDS / 'bench.py', '--check', '--run', made.parent.name],
                            check=True, timeout=30)
+        # The lines of kept crashes say what the judges say, so both judges are asked again.
+        for made in sorted(ROOT.glob('*/again.txt')):
+            subprocess.run([sys.executable, ROUNDS / 'again.py', made.parent, '--check'],
+                           check=True, timeout=180, stdout=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory() as d:
             try:
                 record.facts(ROOT, record.build(Path(d) / 'recheck'), lines, check)

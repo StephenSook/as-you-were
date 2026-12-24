@@ -1,0 +1,1 @@
+machine=mch_370b42aa00a26e75025d from=image

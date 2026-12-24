@@ -4,7 +4,7 @@
 shopt -s inherit_errexit
 
 die() { say "$*"; exit 1; }
-of_virtax() { # of_virtax version|sums: what virtax.txt says of the release that all of this goes by
+of_virtax() { # of_virtax version|megabytes|sums: what virtax.txt says of the release that all of this goes by
   sed -n "s/^$1 \([0-9a-f.]*\)\$/\1/p" "${here:?}/virtax.txt" | grep . || die "$here/virtax.txt has no $1"
 }
 may_kvm() {

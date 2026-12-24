@@ -63,7 +63,7 @@ round() { # round <folder> <program> <its words...>: in a network without anythi
     right_programs "$AYW_STATE/programs.txt"
     for n in 60 61 62; do
       # shellcheck disable=SC2016 # read by the server
-      "$server" ssh "$n" 'for i in $(seq 60); do ! /root/raise/raise loaded > /dev/null || exit 0; sleep 2; done; /root/raise/raise loaded; systemctl status --no-pager raise-arm.service; exit 1' ||
+      "$server" ssh "$n" 'for i in $(seq 60); do ! /root/raise/programs/raise loaded > /dev/null || exit 0; sleep 2; done; /root/raise/programs/raise loaded; systemctl status --no-pager raise-arm.service; exit 1' ||
         { echo "server $((n - 59)) has no second Linux" >&2; exit 1; }
     done
   fi
@@ -116,7 +116,7 @@ case ${1:-} in
             # only stretch that is long enough for the second one, and then there is no place for that.
             # shellcheck disable=SC2016 # read by the server
             "$server" ssh "$n" "echo 'GRUB_CMDLINE_LINUX=\"\$GRUB_CMDLINE_LINUX nokaslr\"' > /etc/default/grub.d/90-one-address.cfg"
-            SERVER=$server TOOLS=$OURS/raise/bin REGION=3 bash "$here/next.sh" more "$n"
+            SERVER=$server REGION=3 bash "$here/next.sh" more "$n" "$OURS"
           done
         fi
       )
