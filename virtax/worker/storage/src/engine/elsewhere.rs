@@ -13,7 +13,7 @@ impl Engine {
     /// Ends what goes to the pool of `volume`, which the cluster's record has
     /// with another worker though it takes writes here: that worker writes
     /// its live layer, in the same places. Before its blocks are let go of,
-    /// so that nothing is written after.
+    /// so that nothing is begun in the pool after. What is on its way lands.
     pub fn mark_elsewhere(&self, volume: &VolumeName) {
         if let Some(disk) = self.disk(volume) {
             disk.hold();
@@ -68,6 +68,8 @@ impl Engine {
             .iter()
             .map(|layer| AnyLayer::Disk(layer.name.clone()))
             .collect();
+        // Till here one may still be tried again. Only a bucket keeps any: a
+        // pool on a file or a drive lets go at once.
         self.shared.forget_give_backs(&names);
         if let Some(live) = &chain.live {
             tracing::warn!(%volume, live = %live.name, unpushed = live.unpushed(), "a volume that takes writes here is another worker's: its live layer is let go as it is, and what the pool lacks of it goes with it");

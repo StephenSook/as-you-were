@@ -75,8 +75,13 @@ pub enum Order {
     Release(VolumeName),
     /// Takes a released volume back, as its switch did not happen.
     Resume(VolumeName),
-    /// Gives up a released volume another worker has now.
-    GiveUp(VolumeName),
+    /// Gives up a released volume another worker has now: `elsewhere` one
+    /// that takes writes here still, though by the cluster's record it is not
+    /// this worker's any more.
+    GiveUp {
+        volume: VolumeName,
+        elsewhere: bool,
+    },
     /// Lets go of a volume served here whose record is gone: of `layers`,
     /// those of its layers no other user in the record has, nothing is
     /// frozen, pushed or kept, and it is told let go once nothing of them is
@@ -193,9 +198,9 @@ fn ordered_wire(order: Order, trace: Option<virtax_program::TraceContext>) -> wi
             }),
             Order::Release(volume) => O::Release(wire::OrderRelease { volume: volume.0 }),
             Order::Resume(volume) => O::Resume(wire::OrderResume { volume: volume.0 }),
-            Order::GiveUp(volume) => O::GiveUp(wire::OrderGiveUp {
+            Order::GiveUp { volume, elsewhere } => O::GiveUp(wire::OrderGiveUp {
                 volume: volume.0,
-                elsewhere: false,
+                elsewhere,
             }),
             Order::LetGo { volume, layers } => O::LetGo(wire::OrderLetGo {
                 volume: volume.0,
@@ -315,7 +320,10 @@ impl TryFrom<wire::Ordered> for Order {
             },
             O::Release(release) => Order::Release(release.volume.into()),
             O::Resume(resume) => Order::Resume(resume.volume.into()),
-            O::GiveUp(give_up) => Order::GiveUp(give_up.volume.into()),
+            O::GiveUp(give_up) => Order::GiveUp {
+                volume: give_up.volume.into(),
+                elsewhere: give_up.elsewhere,
+            },
             O::LetGo(let_go) => Order::LetGo {
                 volume: let_go.volume.into(),
                 layers: let_go.layers.into_iter().map(LayerName::from).collect(),
@@ -460,6 +468,10 @@ pub struct Heard {
     /// layer takes writes here (resumed meanwhile): let go by a Drop. Any
     /// other failure of a GiveUp is retried as a GiveUp.
     pub give_up_refused: BTreeSet<VolumeName>,
+    /// The volumes that are not this worker's any more and whose GiveUp the
+    /// storage server refused all the same, as one of a build before does:
+    /// never let go by a Drop, which would write what is old here to the pool.
+    pub elsewhere_refused: BTreeSet<VolumeName>,
     /// How far each volume open on another worker is followed here.
     pub followed: BTreeMap<VolumeName, crate::state::Followed>,
     /// How far each disk layer of this worker is in the pool, and the end of
@@ -610,6 +622,8 @@ pub struct Hearing {
     /// The segments the storage server told it is still deleting, for this
     /// worker's deletes to hold until each is told deleted.
     deleting: Mutex<Vec<(PoolVolumeName, u64)>>,
+    /// Whether only what the cluster agreed says whose a volume is.
+    as_agreed: std::sync::atomic::AtomicBool,
 }
 
 /// The worker's own disk for local data, as the storage server last told it.
@@ -640,6 +654,7 @@ impl Default for Hearing {
             deleting: Mutex::default(),
             written_here: Mutex::default(),
             last_local: Mutex::default(),
+            as_agreed: std::sync::atomic::AtomicBool::new(false),
         }
     }
 }
@@ -668,7 +683,7 @@ impl Order {
             | Order::Drop { .. }
             | Order::Release(_)
             | Order::Resume(_)
-            | Order::GiveUp(_)
+            | Order::GiveUp { .. }
             | Order::LetGo { .. }
             | Order::Follow { .. }
             | Order::TakeOver { .. } => true,
@@ -697,7 +712,7 @@ impl Order {
             | Order::Drop { .. }
             | Order::Release(_)
             | Order::Resume(_)
-            | Order::GiveUp(_)
+            | Order::GiveUp { .. }
             | Order::LetGo { .. }
             | Order::Follow { .. }
             | Order::TakeOver { .. }
@@ -891,6 +906,42 @@ impl Hearing {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = left;
     }
 
+    /// Has the storage server be told from now on that a volume is this
+    /// worker's only when the cluster agreed that, and not when only a report
+    /// of this worker's on its way says so. A storage server that kept a disk
+    /// through a crash writes it to the pool on that word, over what another
+    /// worker may have written since.
+    pub fn answers_as_agreed(&self) {
+        let as_agreed = &self.as_agreed;
+        as_agreed.store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    /// `answered` with the worker that has the volume by what the cluster
+    /// agreed, where that is another one than this.
+    fn as_agreed<C: Cluster>(&self, cluster: &C, mut answered: wire::Answered) -> wire::Answered {
+        let Some(wire::answered::To::Volume(wire::VolumeAnswer {
+            volume: Some(volume),
+            ..
+        })) = &mut answered.to
+        else {
+            return answered;
+        };
+        let node = &cluster.node().0;
+        if !self.as_agreed.load(std::sync::atomic::Ordering::Acquire)
+            || volume.open.as_ref() != Some(node)
+        {
+            return answered;
+        }
+        let agreed = cluster.agreed();
+        let found = agreed.volumes.get(&VolumeName::from(volume.name.as_str()));
+        let holder = found.and_then(|found| found.held.as_ref().or(found.open.as_ref()));
+        if let Some(holder) = holder.filter(|holder| holder.0 != *node) {
+            tracing::warn!(volume = volume.name, %holder, "a volume that is this worker's only by what it said itself is answered as the cluster has it");
+            volume.open = Some(holder.0.clone());
+        }
+        answered
+    }
+
     /// `answered` with this worker's own release point for a volume whose
     /// record says none, when it is of the volume's live layer.
     fn with_own_left(&self, mut answered: wire::Answered) -> wire::Answered {
@@ -979,6 +1030,17 @@ impl Hearing {
                     matches!(order, Order::Drop { volume: of, removed: true } if of == volume)
                 })
                 .is_empty()
+    }
+
+    /// `order` as it was given: a storage server of a build before sends one
+    /// back without what it does not know of it.
+    fn as_ordered(&self, order: Order) -> Order {
+        let Order::GiveUp { volume, .. } = &order else {
+            return order;
+        };
+        let given = self
+            .unanswered(&|given| matches!(given, Order::GiveUp { volume: of, .. } if of == volume));
+        given.into_iter().next_back().unwrap_or(order)
     }
 
     /// The orders the storage server has not answered yet that `of` picks.
@@ -1160,10 +1222,10 @@ impl Link {
             | Order::WarmHeld(volume)
             | Order::Drop { volume, .. }
             | Order::Release(volume)
-            | Order::GiveUp(volume)
+            | Order::GiveUp { volume, .. }
             | Order::LetGo { volume, .. }
             | Order::TakeOver { volume, .. } => {
-                let giving_up = matches!(order, Order::GiveUp(_));
+                let giving_up = matches!(order, Order::GiveUp { .. });
                 let taking_over = matches!(order, Order::TakeOver { .. });
                 self.heard.change(|heard| {
                     if taking_over {
@@ -1408,6 +1470,21 @@ pub async fn heard_for_test<C: Cluster>(cluster: &C, heard: &Hearing, told: wire
     let _ = hear(cluster, heard, said).await;
 }
 
+/// What the storage server is answered to `ask`.
+#[cfg(test)]
+pub async fn answered_for_test<C: Cluster>(
+    cluster: &C,
+    heard: &Hearing,
+    ask: wire::asked::Ask,
+) -> Option<wire::answered::To> {
+    let asked = wire::Asked {
+        question: 1,
+        ask: Some(ask),
+    };
+    let said = wire::talk_answer::Said::Asked(asked);
+    hear(cluster, heard, said).await?.to
+}
+
 async fn hear<C: Cluster>(
     cluster: &C,
     heard: &Hearing,
@@ -1415,7 +1492,8 @@ async fn hear<C: Cluster>(
 ) -> Option<wire::Answered> {
     match said {
         wire::talk_answer::Said::Asked(asked) => {
-            Some(heard.with_own_left(answer(cluster, asked).await))
+            let answered = heard.as_agreed(cluster, answer(cluster, asked).await);
+            Some(heard.with_own_left(answered))
         }
         wire::talk_answer::Said::Told(wire::Told {
             told: Some(wire::told::Told::Failed(failed)),
@@ -1442,6 +1520,7 @@ async fn hear<C: Cluster>(
                     tracing::warn!(?order, why = failed.why, "the storage server kept layers");
                 }
                 Some(Ok(order)) => {
+                    let order = heard.as_ordered(order);
                     tracing::error!(
                         ?order,
                         why = failed.why,
@@ -1460,10 +1539,14 @@ async fn hear<C: Cluster>(
                             kept.failed = kept.failed.saturating_add(1);
                             kept.again_at = Some(Instant::now() + Store::pause(kept.failed));
                         }
-                        if let Order::GiveUp(volume) = &order {
+                        if let Order::GiveUp { volume, elsewhere } = &order {
                             heard.giving_up.remove(volume);
                             if failed.takes_writes {
-                                heard.give_up_refused.insert(volume.clone());
+                                let refused = match elsewhere {
+                                    true => &mut heard.elsewhere_refused,
+                                    false => &mut heard.give_up_refused,
+                                };
+                                refused.insert(volume.clone());
                             }
                         }
                         heard.failed.push((order, failed.why));
@@ -1521,6 +1604,7 @@ async fn hear<C: Cluster>(
                             heard.landed_while_giving_up.insert(volume.clone());
                         }
                         heard.give_up_refused.remove(&volume);
+                        heard.elsewhere_refused.remove(&volume);
                         match warm.live.is_empty() {
                             true => {
                                 heard.lives.remove(&volume);
@@ -1567,7 +1651,7 @@ async fn hear<C: Cluster>(
                     let volume = VolumeName::from(dropped.volume);
                     tracing::error!(%volume, "{DROPPED_NOT_SERVED}");
                     let cut = heard.unanswered(&|order| {
-                        matches!(order, Order::Drop { volume: of, .. } | Order::GiveUp(of) if *of == volume)
+                        matches!(order, Order::Drop { volume: of, .. } | Order::GiveUp { volume: of, .. } if *of == volume)
                     });
                     heard.answered(|order| cut.iter().any(|waiting| waiting.same(order)));
                     heard.change(|heard| {
@@ -1600,7 +1684,7 @@ async fn hear<C: Cluster>(
                 T::Dropped(dropped) => {
                     tracing::info!(volume = dropped.volume, "told dropped");
                     heard.answered(|order| {
-                        matches!(order, Order::Drop { volume, .. } | Order::GiveUp(volume) if volume.0 == dropped.volume)
+                        matches!(order, Order::Drop { volume, .. } | Order::GiveUp { volume, .. } if volume.0 == dropped.volume)
                     });
                     heard.change(|heard| {
                         let volume = VolumeName::from(dropped.volume.clone());
@@ -1611,6 +1695,7 @@ async fn hear<C: Cluster>(
                             heard.given_up.insert(volume.clone());
                         }
                         heard.give_up_refused.remove(&volume);
+                        heard.elsewhere_refused.remove(&volume);
                         heard.behind.remove(&volume);
                         heard.dropped.insert(volume);
                     });
@@ -1848,6 +1933,7 @@ async fn hear<C: Cluster>(
                         heard.given_up.remove(&volume);
                         heard.giving_up.remove(&volume);
                         heard.give_up_refused.remove(&volume);
+                        heard.elsewhere_refused.remove(&volume);
                         heard.resumed.insert(volume);
                     });
                 }
@@ -2169,7 +2255,8 @@ async fn answer_once_known<C: Cluster>(
     if volume {
         heard.volume_question(question, true);
     }
-    let answered = heard.with_own_left(answer_when_known(cluster.as_ref(), asked).await);
+    let answered = answer_when_known(cluster.as_ref(), asked).await;
+    let answered = heard.with_own_left(heard.as_agreed(cluster.as_ref(), answered));
     if volume {
         heard.volume_question(question, false);
     }

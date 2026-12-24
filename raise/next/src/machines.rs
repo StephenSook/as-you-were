@@ -15,10 +15,11 @@ use tokio::process::Child;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_machine::proto::Phase as Now;
+use virtax_vmm::Busy;
 use virtax_vmm::holding_answer::Holding;
 use virtax_vmm::keep::{self, After, load, record};
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
-use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase};
+use virtax_vmm::proto::kept::{ComeBack, Exit, KeepRequest, Order, Phase, Protection, ProtectionRequest};
 use virtax_vmm::proto::saved;
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::{HoldingRequest, RestoreRequest};
@@ -278,10 +279,7 @@ async fn runs(socket: &Path, long: Duration) -> bool {
         match tokio::time::timeout(ANSWER, monitor.holding(HoldingRequest::default())).await {
             Err(_) => return true,
             Ok(Ok(answer)) => {
-                if let Some(Holding::Busy(busy)) = answer.into_inner().holding
-                    && !busy.prepared
-                    && matches!(busy.phase(), Now::Running | Now::Paused)
-                {
+                if answer.into_inner().holding.is_some_and(|holding| at_work(holding).is_some()) {
                     return true;
                 }
             }
@@ -295,6 +293,64 @@ async fn runs(socket: &Path, long: Duration) -> bool {
             return false;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// The machine that a monitor holds, if it runs or is held by an order.
+fn at_work(holding: Holding) -> Option<Box<Busy>> {
+    match holding {
+        Holding::Busy(busy) if !busy.prepared && matches!(busy.phase(), Now::Running | Now::Paused) => Some(busy),
+        _ => None,
+    }
+}
+
+/// The machines that run in this server and that a crash would end, and why. Their monitors are asked, whoever started
+/// them. What a monitor says goes by what it wrote itself, so it is looked up here whether that is still there.
+pub async fn unprotected(monitors: &Path, kept: &Path) -> Result<BTreeMap<String, String>, String> {
+    let sockets = match fs::read_dir(monitors) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        sockets => sockets.map_err(|error| format!("{}: {error}", monitors.display()))?,
+    };
+    let mut asked = JoinSet::new();
+    for socket in sockets {
+        let socket = socket.map_err(|error| format!("{}: {error}", monitors.display()))?.path();
+        // One that has ended leaves its name behind.
+        if socket.extension().is_some_and(|end| end == "sock") && listens(&socket) {
+            let kept = kept.to_owned();
+            asked.spawn(async move { lacking(&socket, &kept).await });
+        }
+    }
+    Ok(asked.join_all().await.into_iter().flatten().collect())
+}
+
+async fn lacking(socket: &Path, kept: &Path) -> Option<(String, String)> {
+    let unknown =
+        |why: String| Some((format!("behind {}", socket.display()), format!("its monitor does not say: {why}")));
+    let channel = || virtax_program::unix_channel(socket);
+    let holding = match tokio::time::timeout(ANSWER, VmmClient::new(channel()).holding(HoldingRequest::default())).await
+    {
+        Err(_) => return unknown(format!("no answer in {} s", ANSWER.as_secs())),
+        // It has ended since then.
+        Ok(Err(_)) if !listens(socket) => return None,
+        Ok(Err(status)) => return unknown(status.message().into()),
+        Ok(Ok(answer)) => answer.into_inner().holding,
+    };
+    let machine = holding.and_then(at_work)?.holding.unwrap_or_default().id;
+    let mut keeping = KeepingClient::new(channel());
+    let said = match tokio::time::timeout(ANSWER, keeping.protection(ProtectionRequest {})).await {
+        Err(_) => Err(format!("no answer in {} s", ANSWER.as_secs())),
+        Ok(said) => said.map(tonic::Response::into_inner).map_err(|status| status.message().into()),
+    };
+    let there = kept.join(&machine).join(ORDER).exists();
+    lacks(said, there).map(|why| (machine, why))
+}
+
+/// `there`: what its monitor writes of the machine is where the second Linux looks for it.
+fn lacks(said: Result<Protection, String>, there: bool) -> Option<String> {
+    match said {
+        Err(why) => Some(format!("its monitor does not say: {why}")),
+        Ok(said) if !said.lacks.is_empty() => Some(said.lacks.join("; ")),
+        Ok(_) => (!there).then(|| "nothing of it is kept any more".into()),
     }
 }
 
@@ -341,6 +397,48 @@ mod tests {
         let (_silent, _another) = (socket("raised-web-1.sock"), socket("storage.sock"));
         assert_eq!(living(&folder, moment).await, Ok(vec!["web-1".into()]));
         fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[tokio::test]
+    async fn a_monitor_that_does_not_say_what_it_holds_is_named() {
+        let folder = std::env::temp_dir().join(format!("raise-next-unprotected-{}", std::process::id()));
+        assert_eq!(unprotected(&folder, &folder).await, Ok(BTreeMap::new()), "nothing was started");
+        fs::create_dir_all(&folder).expect("a folder");
+        let socket = |name: &str| std::os::unix::net::UnixListener::bind(folder.join(name)).expect("a socket");
+        drop(socket("vmm.1.sock"));
+        let (_silent, _other) = (socket("vmm.2.sock"), socket("assets"));
+        let named = unprotected(&folder, &folder).await.expect("the folder reads");
+        assert_eq!(named.len(), 1, "{named:?}");
+        let (name, why) = named.first_key_value().expect("one");
+        assert!(name.ends_with("vmm.2.sock") && why.ends_with("no answer in 2 s"), "{named:?}");
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[test]
+    fn only_a_running_machine_of_which_nothing_lacks_is_protected() {
+        let busy = |phase: Now, prepared| {
+            Holding::Busy(Box::new(Busy { phase: phase.into(), prepared, ..Default::default() }))
+        };
+        for (holding, runs) in [
+            (busy(Now::Running, false), true),
+            (busy(Now::Paused, false), true),
+            (busy(Now::Stopped, false), false),
+            (busy(Now::Running, true), false),
+            (Holding::Spare(Default::default()), false),
+        ] {
+            assert_eq!(at_work(holding).is_some(), runs);
+        }
+        let said = |why: &[&str]| {
+            Ok(Protection { lacks: why.iter().map(|why| (*why).to_owned()).collect(), ..Default::default() })
+        };
+        assert_eq!(lacks(said(&[]), true), None);
+        assert_eq!(lacks(said(&["x", "y"]), true).as_deref(), Some("x; y"));
+        assert_eq!(lacks(said(&[]), false).as_deref(), Some("nothing of it is kept any more"));
+        // The makers' own monitor does not know the question.
+        assert_eq!(
+            lacks(Err("unknown service".into()), true).as_deref(),
+            Some("its monitor does not say: unknown service")
+        );
     }
 
     #[test]

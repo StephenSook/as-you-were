@@ -16,7 +16,7 @@ A machine runs on server A and moves to server B. The control nodes do not hear 
 | `plain-alive-2` | it does not crash and has no network for 18 s | virtax 0.1.19 alone | two, for at least 73.1 s, until the test stopped looking. The disk did not start again |
 | `alive-1` | the same | ours, 00354d0e3 | the same, for at least 92.9 s |
 
-One round each, `cut` twice. None of them counts for more than what it shows. `orders.txt` says what was expected of each before it began. `summary.txt` in each folder is counted from the files of its rounds: `python3 tests/rounds/elsewhere_sum.py --check results/elsewhere/ours-00354d0e3 results/elsewhere/plain-0.1.19` counts again.
+One round each, `cut` twice. None of them counts for more than what it shows. In all, `cut` was played 4 times with the build 00354d0e3, and the disk did not start again in 4 of 4. The other two are not here: they were for trying a newer `vx`, one of them with an operator who waited 20 seconds. `orders.txt` says what was expected of each before it began. `summary.txt` in each folder is counted from the files of its rounds: `python3 tests/rounds/elsewhere_sum.py --check results/elsewhere/ours-00354d0e3 results/elsewhere/plain-0.1.19` counts again.
 
 ## What the two could do
 

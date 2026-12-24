@@ -499,13 +499,14 @@ impl Shared {
         kind: SegmentKind,
         ordinal: u32,
         layer: &AnyLayer,
+        may: super::place::May<'_>,
     ) -> Result<PoolPlace, EngineError> {
         let place = (segment.on.clone(), segment.at);
         self.given_back_later
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .retain(|kept| kept.segment != place);
-        self.pools.take(segment, kind, ordinal, layer)
+        self.pools.take(segment, kind, ordinal, layer, may)
     }
 
     /// Finds `layer`'s places among `segments` (see [`Pools::find`]), as

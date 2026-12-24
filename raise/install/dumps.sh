@@ -16,22 +16,34 @@ rule=50-kdump-tools.rules
 # Each link that `off` made.
 made=/var/lib/raise/links
 
-runs() { # runs <unit>: whether it is there and nobody has switched it off
-  case $(systemctl show --property LoadState --value "$1") in masked | not-found) return 1 ;; esac
+runs() { # runs <unit>: whether it is there and nobody has switched it off. Without an answer it counts as one that runs
+  case $(timeout -k 2 20 systemctl show --property LoadState --value "$1") in masked | not-found) return 1 ;; esac
+}
+
+readers() { # the files of units that read the dead Linux' memory. It fails when it could not look into all of them
+  local folder folders=() list files rc=0
+  for folder in {/etc,/run,/usr/lib}/systemd/system; do [ ! -e "$folder" ] || folders+=("$folder"); done
+  # A link that leads nowhere, or to /dev/null, is no file with words in it.
+  list=$(find -L "${folders[@]}" -type f) || return 1
+  mapfile -t files <<< "$list"
+  # A line with "!" before the path keeps its unit away from a second Linux: it is there for every other start.
+  grep -lE '^[^#;].*[^!]/proc/vmcore\b' -- "${files[@]}" || rc=$?
+  [ "$rc" -lt 2 ]
 }
 
 others() {
-  local unit bad=0
-  # A line with "!" before the path keeps its unit away from a second Linux: it is there for every other start. A file in
-  # <unit>.d belongs to that unit.
-  # ignored: grep ends with 1 when there is none.
-  for unit in $({ grep -RElsD skip '^[^#;].*[^!]/proc/vmcore\b' {/etc,/run,/usr/lib}/systemd/system || true; } |
-    sed -E 's#\.d/[^/]*$##; s#.*/##' | sort -u); do
-    if [[ " ${known[*]} " != *" $unit "* ]] && runs "$unit"; then
+  local list unit bad=0
+  list=$(readers) || {
+    echo 'NOT PROTECTED: not every file under /etc, /run and /usr/lib/systemd/system can be read, so a unit that saves crash dumps would not be found'
+    bad=1
+  }
+  # A file in <unit>.d belongs to that unit.
+  while read -r unit; do
+    if [ -n "$unit" ] && [[ " ${known[*]} " != *" $unit "* ]] && runs "$unit"; then
       echo "NOT PROTECTED: $unit reads /proc/vmcore, so it may save a crash dump and then restart the server. If it does, switch it off: systemctl mask $unit"
       bad=1
     fi
-  done
+  done < <(sed -E 's#\.d/[^/]*$##; s#.*/##' <<< "$list" | sort -u)
   return "$bad"
 }
 
