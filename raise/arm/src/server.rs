@@ -9,6 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use raise_first::keeps::Keeps;
+use raise_first::spare;
 use raise_state::device;
 
 use crate::gap;
@@ -157,7 +158,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         reasons.extend(network());
     }
     reasons.extend(system());
-    if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
+    if !is_kept() {
         reasons.push(fs::read_to_string(REFUSED).map_or_else(
             |_| format!("no kept disk is mounted on {KEEP}, why is in {WHY}"),
             |why| why.trim().to_owned(),
@@ -259,6 +260,12 @@ pub fn too_many() -> Vec<String> {
     script(SIZE)
 }
 
+/// Whether what is written after a crash has room on the kept disk, which `raise arm` sees to itself. Without that disk
+/// there is another reason.
+pub fn no_room() -> Vec<String> {
+    if is_kept() { spare::lacks(Path::new(spare::FILE)) } else { Vec::new() }
+}
+
 /// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
 pub fn has_no_place() -> bool {
     place().is_ok_and(|place| place.trim() == "0")
@@ -293,6 +300,11 @@ fn old_style(channels: &str) -> Vec<String> {
     let used = channels.lines().map(str::trim).filter(|line| *line != JOINS);
     used.map(|line| format!("old-style DMA is in use (channel {line}), and after a crash nobody could stop it"))
         .collect()
+}
+
+/// Whether /keep is the kept disk and not a folder or ordinary memory.
+pub fn is_kept() -> bool {
+    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts))
 }
 
 fn kept(mounts: &str) -> bool {
