@@ -39,6 +39,8 @@ def plain(number):
 
 
 def fact(commit, name, value, unit, turns, worst):
+    # The unit's own word stands alone, as it does in a text that names the fact.
+    unit = unit.replace("/", " per ") if unit != "MiB/s" else unit
     said = {"id": name, "value": plain(value), "unit": unit, "n": turns, "worst": plain(worst), "commit": commit}
     print("FACT " + json.dumps(said | {"run": "bash virtax/worker/kernel/try/costs"}))
 

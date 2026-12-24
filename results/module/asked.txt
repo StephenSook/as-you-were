@@ -256,18 +256,18 @@ virtax-costs: after-the-crash 5 before asked-for 270157137.0 ns/round
 virtax-costs: after-the-crash 5 before asked-faults 4130.0 faults/round
 virtax-costs: after-the-crash 5 before asked-answer 221076.0 ns/answer
 
-FACT {"id": "asked-told-kernel-before-the-crash", "value": 87, "unit": "pages/answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-told-kept-before-the-crash", "value": 87, "unit": "pages/answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-told-before-before-the-crash", "value": 87, "unit": "pages/answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-not-kernel-before-the-crash", "value": 56216, "unit": "ns/round", "n": 5, "worst": 61155, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-not-kept-before-the-crash", "value": 58259, "unit": "ns/round", "n": 5, "worst": 62497, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-not-before-before-the-crash", "value": 62438, "unit": "ns/round", "n": 5, "worst": 65023, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-for-kernel-before-the-crash", "value": 10399086, "unit": "ns/round", "n": 5, "worst": 11080227, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-for-kept-before-the-crash", "value": 10410848, "unit": "ns/round", "n": 5, "worst": 12353671, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-for-before-before-the-crash", "value": 214997729, "unit": "ns/round", "n": 5, "worst": 244989540, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-faults-kernel-before-the-crash", "value": 174, "unit": "faults/round", "n": 5, "worst": 174, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-faults-kept-before-the-crash", "value": 174, "unit": "faults/round", "n": 5, "worst": 174, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-faults-before-before-the-crash", "value": 4130, "unit": "faults/round", "n": 5, "worst": 4130, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-answer-kernel-before-the-crash", "value": 170210, "unit": "ns/answer", "n": 5, "worst": 191500, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-answer-kept-before-the-crash", "value": 173025, "unit": "ns/answer", "n": 5, "worst": 185148, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
-FACT {"id": "asked-answer-before-before-the-crash", "value": 220695, "unit": "ns/answer", "n": 5, "worst": 226306, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-told-kernel-before-the-crash", "value": 87, "unit": "pages per answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-told-kept-before-the-crash", "value": 87, "unit": "pages per answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-told-before-before-the-crash", "value": 87, "unit": "pages per answer", "n": 5, "worst": 87, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-not-kernel-before-the-crash", "value": 56216, "unit": "ns per round", "n": 5, "worst": 61155, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-not-kept-before-the-crash", "value": 58259, "unit": "ns per round", "n": 5, "worst": 62497, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-not-before-before-the-crash", "value": 62438, "unit": "ns per round", "n": 5, "worst": 65023, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-for-kernel-before-the-crash", "value": 10399086, "unit": "ns per round", "n": 5, "worst": 11080227, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-for-kept-before-the-crash", "value": 10410848, "unit": "ns per round", "n": 5, "worst": 12353671, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-for-before-before-the-crash", "value": 214997729, "unit": "ns per round", "n": 5, "worst": 244989540, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-faults-kernel-before-the-crash", "value": 174, "unit": "faults per round", "n": 5, "worst": 174, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-faults-kept-before-the-crash", "value": 174, "unit": "faults per round", "n": 5, "worst": 174, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-faults-before-before-the-crash", "value": 4130, "unit": "faults per round", "n": 5, "worst": 4130, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-answer-kernel-before-the-crash", "value": 170210, "unit": "ns per answer", "n": 5, "worst": 191500, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-answer-kept-before-the-crash", "value": 173025, "unit": "ns per answer", "n": 5, "worst": 185148, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}
+FACT {"id": "asked-answer-before-before-the-crash", "value": 220695, "unit": "ns per answer", "n": 5, "worst": 226306, "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76", "run": "bash virtax/worker/kernel/try/costs"}

@@ -4,7 +4,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:273",
-    "unit": "ns/answer",
+    "unit": "ns per answer",
     "value": 220695,
     "worst": 226306
   },
@@ -13,7 +13,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:272",
-    "unit": "ns/answer",
+    "unit": "ns per answer",
     "value": 173025,
     "worst": 185148
   },
@@ -22,7 +22,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:271",
-    "unit": "ns/answer",
+    "unit": "ns per answer",
     "value": 170210,
     "worst": 191500
   },
@@ -31,7 +31,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:270",
-    "unit": "faults/round",
+    "unit": "faults per round",
     "value": 4130,
     "worst": 4130
   },
@@ -40,7 +40,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:269",
-    "unit": "faults/round",
+    "unit": "faults per round",
     "value": 174,
     "worst": 174
   },
@@ -49,7 +49,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:268",
-    "unit": "faults/round",
+    "unit": "faults per round",
     "value": 174,
     "worst": 174
   },
@@ -58,7 +58,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:267",
-    "unit": "ns/round",
+    "unit": "ns per round",
     "value": 214997729,
     "worst": 244989540
   },
@@ -67,7 +67,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:266",
-    "unit": "ns/round",
+    "unit": "ns per round",
     "value": 10410848,
     "worst": 12353671
   },
@@ -76,7 +76,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:265",
-    "unit": "ns/round",
+    "unit": "ns per round",
     "value": 10399086,
     "worst": 11080227
   },
@@ -85,7 +85,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:264",
-    "unit": "ns/round",
+    "unit": "ns per round",
     "value": 62438,
     "worst": 65023
   },
@@ -94,7 +94,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:263",
-    "unit": "ns/round",
+    "unit": "ns per round",
     "value": 58259,
     "worst": 62497
   },
@@ -103,7 +103,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:262",
-    "unit": "ns/round",
+    "unit": "ns per round",
     "value": 56216,
     "worst": 61155
   },
@@ -112,7 +112,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:261",
-    "unit": "pages/answer",
+    "unit": "pages per answer",
     "value": 87,
     "worst": 87
   },
@@ -121,7 +121,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:260",
-    "unit": "pages/answer",
+    "unit": "pages per answer",
     "value": 87,
     "worst": 87
   },
@@ -130,7 +130,7 @@
     "n": 5,
     "run": "bash virtax/worker/kernel/try/costs",
     "source_line": "results/module/asked.txt:259",
-    "unit": "pages/answer",
+    "unit": "pages per answer",
     "value": 87,
     "worst": 87
   },
@@ -465,7 +465,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=16384 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:202",
-    "unit": "GiB, the largest kept region in which the time to find machines again was measured",
+    "unit": "GiB of the largest kept region in which the time to find machines again was measured",
     "value": 16,
     "worst": 16
   },
@@ -474,7 +474,7 @@
     "n": 5,
     "run": "VIRTAX_TRY_KEEP_MIB=1024 virtax/worker/kernel/try/crash 7.0.0-56-generic full",
     "source_line": "results/module/sizes.txt:201",
-    "unit": "GiB, the smallest kept region in which the time to find machines again was measured",
+    "unit": "GiB of the smallest kept region in which the time to find machines again was measured",
     "value": 1,
     "worst": 1
   },
