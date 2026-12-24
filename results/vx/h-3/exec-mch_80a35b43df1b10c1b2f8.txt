@@ -1,0 +1,10 @@
+426316f7-6e00-4df3-96e2-3cce75291e18
+49.48 46.68
+262144 bytes (256.0KB) copied, 0.027624 seconds, 9.0MB/s
+3b49d60a4c2f1caad7dd104b26e2878cb7773d1c957b72cd5455b2dd3616ec65  -
+3b49d60a4c2f1caad7dd104b26e2878cb7773d1c957b72cd5455b2dd3616ec65  -
+[   16.001770] virtax_guest: resumed 1: clock set to 2026-12-24 05:14:57
+[   16.514887] virtax_guest: resumed 2: clock set to 2026-12-24 05:14:57
+[   16.941796] virtax_guest: resumed 3: clock set to 2026-12-24 05:14:58
+[   29.483301] virtio_blk virtio0: [vda] new size: 20971520 512-byte logical blocks (10.7 GB/10.0 GiB)
+[   34.418598] virtax-init: INFO the net is set net=eth0 interface=eth0 address=10.64.0.6 gateway=10.64.0.1 first=true

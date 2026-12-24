@@ -25,6 +25,7 @@ TOOLS = {
 }
 GROUP = "kvm"
 ELSEWHERE = pathlib.Path(__file__).with_name("elsewhere.txt")
+PROCESSOR = pathlib.Path(__file__).resolve().parents[2] / "raise/install/processor.sh"
 
 
 def size(count):
@@ -129,6 +130,15 @@ def nested(report, places=None):
             return
     if os.path.exists("/dev/kvm"):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
+
+
+def not_kept():
+    """Why our build could not keep a machine on this computer, or nothing if it can. The test server has the processor that
+    this one has, so the script that decides it for a server is asked here too."""
+    run = subprocess.run(["bash", str(PROCESSOR), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if run.returncode == 0:
+        return ""
+    return (run.stdout or run.stderr).strip().removeprefix("NOT PROTECTED: ") or f"{PROCESSOR.name} ended with {run.returncode} and without a word"
 
 
 def rights(status="/proc/self/status"):

@@ -3,9 +3,12 @@
 use std::fs::{self, File};
 use std::os::unix::fs::FileExt;
 
+use raise_first::counted::{NAMES as COUNTED, Places};
+
 const TYPES: &str = "/sys/kernel/btf/vmlinux";
 const MEMORY: &str = "/proc/kcore";
 const NAMES: &str = "/proc/kallsyms";
+const NOTES: &str = "/sys/kernel/notes";
 
 fn number<const N: usize>(bytes: &[u8], at: usize) -> Option<[u8; N]> {
     bytes.get(at..at.checked_add(N)?)?.try_into().ok()
@@ -85,6 +88,43 @@ pub fn address(name: &str) -> Result<u64, String> {
         Some(0) => Err(format!("{NAMES} hides where {name} is: this needs root")),
         Some(at) => Ok(at),
         None => Err(format!("this kernel has no {name}")),
+    }
+}
+
+/// Where this kernel will count its processors when it stops them for a crash. What stands there now has to fit to
+/// what it is said to be: nothing was asked yet, nobody is missing, and as many run as Linux says elsewhere.
+pub fn counted(running: usize) -> Result<Places, String> {
+    let notes = fs::read(NOTES).map_err(|error| format!("{NOTES}: {error}"))?;
+    let build = build_id(&notes).ok_or(format!("{NOTES} names no build of this kernel"))?;
+    let mut at = [0; COUNTED.len()];
+    for (at, name) in at.iter_mut().zip(COUNTED) {
+        *at = address(name)?;
+    }
+    let memory = Memory::open()?;
+    let mut there = [0; COUNTED.len() - 1];
+    for (there, at) in there.iter_mut().zip(&at[1..]) {
+        *there = word(&memory.at(*at, 4)?, 0).unwrap_or_default();
+    }
+    if there != [0, 0, running] {
+        return Err(format!(
+            "{} are {there:?} in this kernel, and [0, 0, {running}] was expected: whether all processors stopped could \
+             not be told after a crash",
+            COUNTED[1..].join(", ")
+        ));
+    }
+    Ok(Places { build, at })
+}
+
+/// In hexadecimal digits, as a dead kernel tells it.
+fn build_id(mut notes: &[u8]) -> Option<String> {
+    const BUILD: usize = 3;
+    loop {
+        let (name, size, kind) = (word(notes, 0)?, word(notes, 4)?, word(notes, 8)?);
+        let at = 12 + name.next_multiple_of(4);
+        if kind == BUILD && notes.get(12..12 + name)? == b"GNU\0" {
+            return Some(notes.get(at..at + size)?.iter().map(|byte| format!("{byte:02x}")).collect());
+        }
+        notes = notes.get(at + size.next_multiple_of(4)..)?;
     }
 }
 
@@ -190,6 +230,23 @@ mod tests {
         for (of, member) in [("wanted", "bits"), ("wanted", "c"), ("want", "a"), ("other", "b")] {
             assert!(types.offset(of, member).expect_err(member).contains(member), "{of}.{member}");
         }
+    }
+
+    #[test]
+    fn the_build_is_found_behind_other_notes() {
+        let note = |name: &[u8], kind: u32, value: &[u8]| {
+            let mut all: Vec<u8> =
+                [name.len() as u32, value.len() as u32, kind].iter().flat_map(|n| n.to_le_bytes()).collect();
+            for part in [name, value] {
+                all.extend(part);
+                all.resize(all.len().next_multiple_of(4), 0);
+            }
+            all
+        };
+        let notes = [note(b"Xen\0", 3, b"abc"), note(b"GNU\0", 1, b"x"), note(b"GNU\0", 3, &[0xab, 0x0c, 1])].concat();
+        assert_eq!(build_id(&notes).as_deref(), Some("ab0c01"));
+        assert_eq!(build_id(&notes[..20]), None);
+        assert_eq!(build_id(&[]), None);
     }
 
     #[test]

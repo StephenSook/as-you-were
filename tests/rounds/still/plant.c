@@ -22,7 +22,7 @@
 
 static unsigned long long at;
 module_param(at, ullong, 0400);
-MODULE_PARM_DESC(at, "the physical address of PLANT_SIZE bytes of kept memory that nobody uses");
+MODULE_PARM_DESC(at, "the physical address of PLANT_SIZE bytes of kept memory that nobody uses; 0 where there is none");
 static int deaf = -1;
 module_param(deaf, int, 0400);
 MODULE_PARM_DESC(deaf, "the processor that no longer hears the stop signal");
@@ -30,9 +30,9 @@ static uint deaf_ms;
 module_param(deaf_ms, uint, 0400);
 MODULE_PARM_DESC(deaf_ms, "for how long; 0 is for ever");
 
-static bool oops;
-module_param(oops, bool, 0400);
-MODULE_PARM_DESC(oops, "crash through a wrong write in an interrupt, which never prints that it is a panic");
+static uint oops;
+module_param(oops, uint, 0400);
+MODULE_PARM_DESC(oops, "crash through a wrong write, which never prints that it is a panic: 1 in an interrupt, 2 in this program's call");
 
 static unsigned long long region;
 module_param(region, ullong, 0400);
@@ -77,12 +77,15 @@ static void plant_oops(struct irq_work *work)
 	WRITE_ONCE(*READ_ONCE(nowhere), 1);
 }
 
-/* `used` of struct virtax_keep_head (virtax/worker/kernel/c/keep.h). It has to be 1 before, or this is not the place. */
+/*
+ * `used` of struct virtax_keep_head (virtax/worker/kernel/c/keep.h). It has to
+ * be 1 or 2 before (2: the notes alone count), or this is not the place.
+ */
 static int plant_unused(void)
 {
 	u32 *head = memremap(region, PAGE_SIZE, MEMREMAP_WB);
 
-	if (!head || head[31] != 1)
+	if (!head || (head[31] != 1 && head[31] != 2))
 		return -EINVAL;
 	head[31] = 0;
 	pr_emerg("planted: the kept memory says that nothing is in it\n");
@@ -96,12 +99,13 @@ static int __init plant_init(void)
 	void *area;
 	int number;
 
-	if (!at || region_intersects(at, PLANT_SIZE, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
+	if (at && region_intersects(at, PLANT_SIZE, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
 		return -EINVAL;
 	/* This runs on one processor only (taskset), so it is known here which one will crash. */
 	if (deaf >= 0 && (!cpu_online(deaf) || deaf == raw_smp_processor_id()))
 		return -EINVAL;
-	head = memremap(at, PLANT_SIZE, MEMREMAP_WB);
+	/* Without kept memory all of it is in this Linux' own, in one piece. The program finds the head by its magic. */
+	head = at ? memremap(at, PLANT_SIZE, MEMREMAP_WB) : (void *)__get_free_pages(GFP_KERNEL, get_order(PLANT_SIZE));
 	if (!head)
 		return -ENOMEM;
 	lists = (u64 *)head + 512;
@@ -133,10 +137,19 @@ static int __init plant_init(void)
 		number = register_nmi_handler(NMI_LOCAL, plant_deafen, NMI_FLAG_FIRST, "plant");
 		if (number)
 			return number;
+		/*
+		 * From here to the crash nobody else gets this processor: another program could want an
+		 * answer of the deaf one, and would wait for it for ever.
+		 */
+		preempt_disable();
 		__apic_send_IPI_mask(cpumask_of(deaf), NMI_VECTOR);
 		while (!READ_ONCE(heard))
 			cpu_relax();
 		pr_emerg("planted: processor %d is deaf to the stop signal\n", deaf);
+	}
+	if (oops == 2) {
+		pr_emerg("planted by a test: a wrong write in a program's call, on processor %d\n", raw_smp_processor_id());
+		plant_oops(NULL);
 	}
 	if (oops) {
 		static struct irq_work work = IRQ_WORK_INIT_HARD(plant_oops);

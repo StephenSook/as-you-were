@@ -1,10 +1,13 @@
 #include <linux/bitmap.h>
 #include <linux/cacheflush.h>
+#include <linux/crash_dump.h>
 #include <linux/crc32c.h>
 #include <linux/delay.h>
+#include <linux/fs.h>
 #include <linux/highmem.h>
-#include <linux/idr.h>
+#include <linux/io.h>
 #include <linux/ioport.h>
+#include <linux/ktime.h>
 #include <linux/memremap.h>
 #include <linux/percpu.h>
 #include <linux/sizes.h>
@@ -16,9 +19,6 @@
 
 DEFINE_STATIC_KEY_FALSE(virtax_keep_on);
 
-/* Room for every layer, region and memory by name, each written twice. */
-#define VIRTAX_KEEP_TABLES (12ULL << 20)
-
 static unsigned long long keep_at;
 module_param(keep_at, ullong, 0400);
 MODULE_PARM_DESC(keep_at, "the physical address of the kept region, which the kernel's command line leaves alone (memmap=SIZE$START)");
@@ -29,16 +29,24 @@ static unsigned long long keep_room = 16ULL << 20;
 module_param(keep_room, ullong, 0400);
 MODULE_PARM_DESC(keep_room, "the bytes of the kept region set aside for what the crash path writes down");
 
+static bool keep_anew;
+module_param(keep_anew, bool, 0400);
+MODULE_PARM_DESC(keep_anew, "after a crash: lay the kept region out anew, although the machines of the kernel that crashed are in it and are gone then");
+
 /* What became of the parameters, for whoever tells people whether their machines are kept. */
 static char keep_state[160] = "off";
-module_param_string(keep_state, keep_state, sizeof(keep_state), 0444);
+module_param_string(keep_state, keep_state, sizeof(keep_state), 0400);
 MODULE_PARM_DESC(keep_state, "off, armed, or why the region asked for is not used (read only)");
 
 #if defined(CONFIG_X86_64) && defined(CONFIG_ZONE_DEVICE) && VIRTAX_CAN_INSERT
 
 static struct {
-	/* Of its own, not the module's: it stays when a page is still held as the module goes. */
+	/*
+	 * What the kernel keeps pointing at while the region is mapped. Of their own,
+	 * not the module's: they stay when a page is still held as the module goes.
+	 */
 	struct dev_pagemap *map;
+	char *name;
 	struct virtax_keep_head *head;
 	u64 *notes;
 	struct page *structs;
@@ -52,11 +60,24 @@ static struct {
 	 * still shows keeps its bit until then.
 	 */
 	unsigned long *idle;
+	/*
+	 * A bit for each idle page that something else held when its layer let go of
+	 * it. It stays until the page is given out: whether it is held still, the
+	 * page's own count says.
+	 */
+	unsigned long *held;
+	/* What the kernel that crashed had in it is to be found again. */
+	bool find;
+	/* When this kernel began to look for it. */
+	ktime_t began;
+	/* How many notes say nothing any more, and go once all is found. */
+	unsigned long stale;
 } keep;
 
 /* Where each processor looks for its next page, so that no two look in one place. */
 static DEFINE_PER_CPU(unsigned long, virtax_keep_next);
-static DEFINE_IDA(virtax_keep_layers);
+/* The layers that a page was lost of when the kernel crashed: its note, or its struct page, says no longer what it did. */
+static DECLARE_BITMAP(virtax_keep_lost_of, VIRTAX_KEEP_LAYERS);
 
 #ifdef VIRTAX_TEST_HOOKS
 static bool give_held;
@@ -72,15 +93,130 @@ static bool virtax_keep_has(const struct page *page)
 }
 
 /* How many layers have the page. */
-static atomic_long_t *virtax_keep_count(struct page *page)
+static atomic_long_t *virtax_keep_count(const struct page *page)
 {
 	return (atomic_long_t *)&page->zone_device_data;
 }
 
+#ifdef VIRTAX_TEST_HOOKS
+struct virtax_keep_look {
+	unsigned long pages;
+	unsigned long wrong;
+	unsigned long notes;
+};
+
+/* What the first look found, before any page was given out. */
+static struct virtax_keep_look virtax_keep_made;
+/* The parts that something written to the end of another one changed. */
+static unsigned int virtax_keep_overrun;
+
+/* Writes tables, notes and room full, each with a byte of its own, before the first look. */
+static void virtax_keep_fill(void)
+{
+	const struct virtax_keep_head head = *keep.head;
+	const struct {
+		u64 at;
+		u64 size;
+	} parts[] = {
+		{ head.tables, head.tables_size },
+		{ head.notes, keep.count * sizeof(*keep.notes) },
+		{ head.room, head.room_size },
+	};
+	unsigned int part;
+
+	for (part = 0; part < ARRAY_SIZE(parts); part++)
+		memset((void *)keep.head + parts[part].at, part + 1, parts[part].size);
+	for (part = 0; part < ARRAY_SIZE(parts); part++)
+		if (memchr_inv((void *)keep.head + parts[part].at, part + 1, parts[part].size))
+			virtax_keep_overrun++;
+	if (memcmp(keep.head, &head, sizeof(head)))
+		virtax_keep_overrun++;
+	for (part = 0; part < ARRAY_SIZE(parts); part++)
+		memset((void *)keep.head + parts[part].at, 0, parts[part].size);
+}
+
+static void virtax_keep_differs(unsigned long at, const struct page *page, const struct page *model)
+{
+	const unsigned long *is = (const unsigned long *)page;
+	const unsigned long *was = (const unsigned long *)model;
+	unsigned int word;
+
+	for (word = 0; word < sizeof(*page) / sizeof(*is) - 1 && is[word] == was[word]; word++)
+		;
+	pr_err("virtax_host: the struct page of page %lu of the kept region is not as the kernel made it: word %u is %#lx, not %#lx\n",
+	       at, word, is[word], was[word]);
+}
+
+/*
+ * Every struct page that the kernel made, all its bytes, against the last one
+ * of its kind: it makes them all alike, so a stray write to any of them shows.
+ * Two kinds, those of what is given out and those of the pages the struct
+ * pages lie in; the pages before these have none that anything made. `used`
+ * once layers have had pages: `private` then says the last note still, and
+ * the flags that a page was read or written. And the notes that are set, by
+ * all pages of the region.
+ */
+static struct virtax_keep_look virtax_keep_look(bool used)
+{
+	const struct page *given = keep.structs + keep.count - 1;
+	const struct page *structs = keep.structs + keep.first - 1;
+	unsigned long first = PHYS_PFN(keep.head->structs);
+	struct virtax_keep_look look = { .pages = keep.count - first };
+	bool right = page_ref_count(given) == 1 && is_zone_device_page(given) &&
+		     page_pgmap(given) == keep.map && !given->zone_device_data &&
+		     page_ref_count(structs) == 1 && PageReserved(structs);
+	unsigned long at;
+
+	for (at = 0; at < keep.count; at++) {
+		const struct page *model = at < keep.first ? structs : given;
+		struct page page = keep.structs[at];
+
+		if (keep.notes[at])
+			look.notes++;
+		if (at < first)
+			continue;
+		if (used) {
+			set_page_private(&page, page_private(model));
+			if (PageReserved(keep.structs + at) &&
+			    is_zone_device_page(keep.structs + at) == is_zone_device_page(model))
+				page.flags = model->flags;
+		}
+		/* These have an empty list, which is one that names itself. */
+		if (at < keep.first && list_empty(&keep.structs[at].lru))
+			page.lru = model->lru;
+		if (!right || memcmp(&page, model, sizeof(page)))
+			if (!look.wrong++)
+				virtax_keep_differs(at, &page, model);
+		if (!(at % SZ_64K))
+			cond_resched();
+	}
+	return look;
+}
+
+static int virtax_keep_look_get(char *text, const struct kernel_param *parameter)
+{
+	struct virtax_keep_look now;
+
+	if (!virtax_keeps())
+		return -ENXIO;
+	now = virtax_keep_look(true);
+	return sysfs_emit(text, "%lu %lu %lu %lu %lu %u\n", now.pages, virtax_keep_made.wrong,
+			  virtax_keep_made.notes, now.wrong, now.notes, virtax_keep_overrun);
+}
+
+static const struct kernel_param_ops virtax_keep_look_ops = { .get = virtax_keep_look_get };
+module_param_cb(keep_look, &virtax_keep_look_ops, NULL, 0400);
+MODULE_PARM_DESC(keep_look, "for tests: how many struct pages the kernel made for the region, how many of them were not as it makes them and how many notes were set when the region was made, the same two now, which is to be asked while no layer has a page, and how many parts of the region another part reaches into (read only)");
+#endif
+
+/*
+ * In one step: a count that is 0 in between, as page_ref_freeze leaves it, is
+ * that of a page whose struct page is lost to a kernel that starts then.
+ */
 static bool virtax_keep_take(struct page *page)
 {
-	if (page_ref_freeze(page, 1)) {
-		page_ref_unfreeze(page, 2);
+	if (atomic_cmpxchg(&page->_refcount, 1, 2) == 1) {
+		VIRTAX_STEP("page-taken");
 		return true;
 	}
 	if (unlikely(give_held) && !atomic_long_read(virtax_keep_count(page))) {
@@ -123,18 +259,29 @@ struct page *virtax_keep_new(void)
 		at++;
 	}
 	WRITE_ONCE(*next, at + 1);
+	if (unlikely(test_bit(at, keep.held)))
+		clear_bit(at, keep.held);
 	clear_highpage(page);
 	return page;
+}
+
+/* The only writer of notes once the region is in use. */
+static void virtax_keep_write(struct page *page, u64 note)
+{
+	if (likely(!virtax_keep_leave))
+		smp_store_release(&keep.notes[page - keep.structs], note);
 }
 
 void virtax_keep_note(struct page *page, u32 layer, u64 index)
 {
 	u64 note = VIRTAX_KEEP_NOTE(layer, index);
 
+	VIRTAX_STEP("page-filled");
 	/* The bytes before the note: no note ever names a page whose bytes are not there yet. */
 	smp_wmb();
 	set_page_private(page, note);
-	smp_store_release(&keep.notes[page - keep.structs], note);
+	VIRTAX_STEP("struct-page-noted");
+	virtax_keep_write(page, note);
 }
 
 /*
@@ -147,8 +294,35 @@ void virtax_keep_place(struct page *page, u32 layer, u64 index)
 		return;
 	if (!atomic_long_read(virtax_keep_count(page)))
 		virtax_keep_note(page, layer, index);
+	VIRTAX_STEP("page-noted");
 	smp_wmb();
 	atomic_long_inc(virtax_keep_count(page));
+	VIRTAX_STEP("page-counted");
+}
+
+/*
+ * The layer has the page, and nothing takes it from there meanwhile: where no
+ * other one has it, its note says so from now on. Returns the layer that the
+ * note names, 0 for a page that has none.
+ */
+u32 virtax_keep_own(struct page *page, u32 layer, u64 index)
+{
+	const u64 note = VIRTAX_KEEP_NOTE(layer, index);
+
+	if (!virtax_keep_has(page))
+		return 0;
+	/* It does not grow meanwhile: only a merge adds to it, and there is one at a time. */
+	if (page_private(page) == note || atomic_long_read(virtax_keep_count(page)) != 1)
+		return page_private(page) >> VIRTAX_KEEP_INDEX_BITS;
+	set_page_private(page, VIRTAX_KEEP_RENAMED | note);
+	smp_wmb();
+	VIRTAX_STEP("to-be-renamed");
+	virtax_keep_write(page, note);
+	VIRTAX_STEP("note-renamed");
+	smp_wmb();
+	set_page_private(page, note);
+	VIRTAX_STEP("renamed");
+	return layer;
 }
 
 /* A layer no longer has the page; the last one that goes clears the note. */
@@ -156,8 +330,11 @@ void virtax_keep_unplace(struct page *page)
 {
 	if (!virtax_keep_has(page))
 		return;
-	if (atomic_long_dec_and_test(virtax_keep_count(page)))
-		smp_store_release(&keep.notes[page - keep.structs], 0);
+	if (atomic_long_dec_and_test(virtax_keep_count(page))) {
+		VIRTAX_STEP("last-count-gone");
+		virtax_keep_write(page, 0);
+	}
+	VIRTAX_STEP("page-given-up");
 }
 
 /*
@@ -167,14 +344,28 @@ void virtax_keep_unplace(struct page *page)
  */
 void virtax_keep_let_go(struct page *page)
 {
-	if (virtax_keep_has(page) && !atomic_long_read(virtax_keep_count(page)))
-		set_bit(page - keep.structs, keep.idle);
+	unsigned long at = page - keep.structs;
+
+	if (!virtax_keep_has(page) || atomic_long_read(virtax_keep_count(page)))
+		return;
+	/* More than the region's reference and the caller's. */
+	if (unlikely(page_ref_count(page) > 2))
+		set_bit(at, keep.held);
+	set_bit(at, keep.idle);
 }
 
-/* The bytes of the pages that no layer has. */
+/* The bytes of the pages that can be given out: no layer has them and nothing else holds them. */
 u64 virtax_keep_free(void)
 {
-	return virtax_keeps() ? (u64)bitmap_weight(keep.idle, keep.count) << PAGE_SHIFT : 0;
+	unsigned long at, pages;
+
+	if (!virtax_keeps())
+		return 0;
+	pages = bitmap_weight(keep.idle, keep.count);
+	for_each_set_bit(at, keep.held, keep.count)
+		if (pages && test_bit(at, keep.idle) && page_ref_count(keep.structs + at) > 1)
+			pages--;
+	return (u64)pages << PAGE_SHIFT;
 }
 
 u64 virtax_keep_size(void)
@@ -193,24 +384,10 @@ bool virtax_keep_armed(void)
 	return virtax_keeps();
 }
 
-/* A number for a new layer's notes: 0 without a region, negative when none is left. */
-int virtax_keep_number(void)
+/* Whether a kernel that crashed had used it, and this one found what was in it again. */
+bool virtax_keep_found(void)
 {
-	return virtax_keeps() ? ida_alloc_range(&virtax_keep_layers, 1, VIRTAX_KEEP_MOST_LAYERS, GFP_KERNEL) : 0;
-}
-
-/* The number may be another layer's: no page has a note with it any more. */
-void virtax_keep_number_free(u32 layer)
-{
-	if (layer)
-		ida_free(&virtax_keep_layers, layer);
-}
-
-/* Whether the page's note names the layer. */
-bool virtax_keep_names(struct page *page, u32 layer)
-{
-	return virtax_keep_has(page) &&
-	       READ_ONCE(keep.notes[page - keep.structs]) >> VIRTAX_KEEP_INDEX_BITS == layer;
+	return virtax_keeps() && keep.find;
 }
 
 /* The part of the region that the crash path writes to; NULL without a region. */
@@ -234,6 +411,8 @@ static u32 virtax_keep_head_check(const struct virtax_keep_head *head)
 	struct virtax_keep_head whole = *head;
 
 	whole.check = 0;
+	whole.used = 0;
+	whole.settled = 0;
 	return crc32c(~0U, &whole, sizeof(whole));
 }
 
@@ -263,6 +442,82 @@ static void virtax_keep_lay_out(struct virtax_keep_head *head)
 	head->check = virtax_keep_head_check(head);
 }
 
+/* What the kernel tells of one entry of the firmware's list of memory: false when there is no such entry. */
+static bool virtax_keep_told(unsigned int entry, const char *what, char *text, size_t size)
+{
+	char path[48];
+	struct file *file;
+	loff_t from = 0;
+	ssize_t length;
+
+	scnprintf(path, sizeof(path), "/sys/firmware/memmap/%u/%s", entry, what);
+	file = filp_open(path, O_RDONLY, 0);
+	if (IS_ERR(file))
+		return false;
+	length = kernel_read(file, text, size - 1, &from);
+	filp_close(file, NULL);
+	if (length < 0)
+		return false;
+	text[length] = '\0';
+	return true;
+}
+
+/*
+ * Why the region is not all memory, or NULL, by the firmware's own list, which
+ * the command line does not change: a hole for the firmware's own use may be a
+ * few pages long. Nothing is written to find out, since what the region has in
+ * it may be all that is left of a kernel's machines. The list is read where
+ * programs read it: the kernel's own question (e820__mapped_raw_any) is for
+ * KVM alone.
+ */
+static const char *virtax_keep_not_memory(void)
+{
+	u64 at = keep_at, start, end;
+	unsigned int entry;
+	char text[32];
+
+	for (entry = 0; at < keep_at + keep_size; entry++) {
+		if (!virtax_keep_told(entry, "start", text, sizeof(text)) || kstrtou64(text, 0, &start) ||
+		    !virtax_keep_told(entry, "end", text, sizeof(text)) || kstrtou64(text, 0, &end) ||
+		    !virtax_keep_told(entry, "type", text, sizeof(text)))
+			return entry ? "it is not all memory" : "/sys/firmware/memmap does not say what is memory";
+		/* The list goes upwards. */
+		if (start <= at && at <= end && !strcmp(text, "System RAM\n"))
+			at = end + 1;
+	}
+	return NULL;
+}
+
+/*
+ * A kernel that started after a crash is told of no memory but its own. That
+ * the region is memory it knows from the head: only a kernel that had asked
+ * the firmware's list wrote one. What the crashed one had in use is found
+ * again, and laid out anew only when the module is told to.
+ */
+static const char *virtax_keep_after_crash(const struct virtax_keep_head *here)
+{
+	struct virtax_keep_head *head = memremap(keep_at, sizeof(*head), MEMREMAP_WB);
+	struct virtax_keep_head found;
+
+	if (!head)
+		return "the kernel does not map it";
+	found = *head;
+	memunmap(head);
+	if (found.magic != VIRTAX_KEEP_MAGIC || found.check != virtax_keep_head_check(&found) ||
+	    found.start != keep_at || found.size != keep_size)
+		return "the kernel that crashed had no such region";
+	if (!found.used || keep_anew)
+		return NULL;
+	if (found.version != here->version)
+		return "the kernel that crashed had another version of the module";
+	if (found.kernel != here->kernel)
+		return "the kernel that crashed was not of the build of this one";
+	if (found.check != here->check)
+		return "the kernel that crashed had it laid out in another way";
+	keep.find = true;
+	return NULL;
+}
+
 /* Why the parameters name no region that can be used, or NULL. */
 static const char *virtax_keep_refused(const struct virtax_keep_head *head)
 {
@@ -274,40 +529,204 @@ static const char *virtax_keep_refused(const struct virtax_keep_head *head)
 		return "it has no room for pages beside what tells them apart";
 	if (region_intersects(keep_at, keep_size, IORESOURCE_SYSTEM_RAM, IORES_DESC_NONE) != REGION_DISJOINT)
 		return "the kernel uses it: its command line does not leave it alone";
-	return NULL;
+	return is_kdump_kernel() ? virtax_keep_after_crash(head) : virtax_keep_not_memory();
 }
 
-/* Whether every section of the region holds what is written to it: an address past the memory's end does not. */
-static bool virtax_keep_is_memory(void *region)
-{
-	u64 at;
-
-	for (at = VIRTAX_KEEP_BORDER - sizeof(u64); at < keep_size; at += VIRTAX_KEEP_BORDER) {
-		u64 *word = region + at;
-		u64 mark = VIRTAX_KEEP_MAGIC ^ at;
-
-		WRITE_ONCE(*word, mark);
-		clflush_cache_range(word, sizeof(*word));
-		if (READ_ONCE(*word) != mark)
-			return false;
-	}
-	return true;
-}
-
-/* Whether the kernel put each section's struct pages where the head says they are. */
+/* Whether the kernel put the struct pages where the head says they are, each page of them. */
 static bool virtax_keep_structs_lie(const struct virtax_keep_head *head)
 {
 	unsigned long at;
 
-	for (at = 0; at < keep_size >> PAGE_SHIFT; at += VIRTAX_KEEP_BORDER >> PAGE_SHIFT)
+	for (at = 0; at < keep_size >> PAGE_SHIFT; at += PAGE_SIZE / sizeof(struct page))
 		if (slow_virt_to_phys(pfn_to_page(PHYS_PFN(keep_at) + at)) !=
 		    keep_at + head->structs + at * sizeof(struct page))
 			return false;
 	return true;
 }
 
+/* The note names a layer that there can be. */
+static bool virtax_keep_names(u64 note)
+{
+	u64 layer = note >> VIRTAX_KEEP_INDEX_BITS;
+
+	return layer && layer < VIRTAX_KEEP_LAYERS;
+}
+
+static bool virtax_keep_lost(u64 note)
+{
+	note &= ~VIRTAX_KEEP_RENAMED;
+	if (!virtax_keep_names(note))
+		return false;
+	__set_bit(note >> VIRTAX_KEEP_INDEX_BITS, virtax_keep_lost_of);
+	return true;
+}
+
+/*
+ * Whether the page's note and its struct page say what they can say wherever
+ * the kernel stopped. One that layers have says twice whose it is, and each of
+ * them holds it beside the region. One that none has has no note, or that of
+ * the layer that it was just being given to or taken from. One that was just
+ * getting another layer's note has the old one or the new one.
+ */
+static bool virtax_keep_agrees(const struct page *page, u64 note)
+{
+	long count = atomic_long_read(virtax_keep_count(page));
+	const u64 again = page_private(page);
+
+	if (count < 0 || page_ref_count(page) < 1 + count)
+		return false;
+	if (!note)
+		return !count;
+	if (!virtax_keep_names(note))
+		return false;
+	return note == again || (count == 1 && again & VIRTAX_KEEP_RENAMED &&
+				 !((note ^ again) & GENMASK_ULL(VIRTAX_KEEP_INDEX_BITS - 1, 0)));
+}
+
+/*
+ * Which page has a layer, by the struct pages of the kernel that crashed: the
+ * others are idle. Where a page's note and its struct page do not agree it is
+ * lost: neither its layer nor the one that it says now is to be trusted, and
+ * where it names none, no layer is. Changes nothing in the region.
+ */
+static bool virtax_keep_compare(const struct page *pages, const u64 *notes)
+{
+	unsigned long at, lost = 0;
+	bool named = true;
+
+	bitmap_zero(virtax_keep_lost_of, VIRTAX_KEEP_LAYERS);
+	for (at = keep.first; at < keep.count; at++) {
+		const u64 note = notes[at], again = page_private(pages + at);
+		long had = atomic_long_read(virtax_keep_count(pages + at));
+		bool agrees = virtax_keep_agrees(pages + at, note), one, other;
+
+		if (!(at % SZ_64K))
+			cond_resched();
+		if (agrees && had)
+			continue;
+		__set_bit(at, keep.idle);
+		if (agrees)
+			continue;
+		if (!lost++)
+			pr_err("virtax_host: page %lu of the kept region is lost: its note is %#llx, its struct page says %#llx, %ld layers and %d references\n",
+			       at, note, again, had, page_ref_count(pages + at));
+		one = virtax_keep_lost(note);
+		/* What an idle page was before is in its struct page still, and says nothing. */
+		other = had && virtax_keep_lost(again);
+		named &= one || other;
+	}
+	if (lost)
+		pr_err("virtax_host: %lu pages of the kept region are lost\n", lost);
+	return named;
+}
+
+static u32 virtax_keep_notes_check(const u64 *notes)
+{
+	u32 check = ~0U;
+	unsigned long at;
+
+	for (at = 0; at < keep.count; at += SZ_64K) {
+		check = crc32c(check, notes + at, min(keep.count - at, SZ_64K) * sizeof(*notes));
+		cond_resched();
+	}
+	return check;
+}
+
+/*
+ * Writes into the region what the comparison found: then the notes alone say
+ * which page is which. Until the last write here a kernel that starts after
+ * this one compares again and must find the same. So a lost page keeps its
+ * note, whose layer is written down as one that lost a page: no layer takes
+ * it, and it goes with all that say nothing.
+ */
+static void virtax_keep_settle(struct virtax_keep_head *region)
+{
+	const struct page *pages = (void *)region + region->structs;
+	u64 *notes = (void *)region + region->notes;
+	unsigned long at;
+	unsigned int layer;
+
+	virtax_keep_tables_begin((void *)region + region->tables);
+	for_each_set_bit(layer, virtax_keep_lost_of, VIRTAX_KEEP_LAYERS)
+		virtax_keep_lose(layer);
+	smp_wmb();
+	VIRTAX_STEP("losses-written");
+	for_each_set_bit(at, keep.idle, keep.count) {
+		if (!notes[at])
+			continue;
+		if (virtax_keep_names(notes[at]) && !virtax_keep_agrees(pages + at, notes[at]))
+			__clear_bit(at, keep.idle);
+		else
+			notes[at] = 0;
+	}
+	WRITE_ONCE(region->settled, virtax_keep_notes_check(notes));
+	VIRTAX_STEP("notes-settled");
+	smp_store_release(&region->used, VIRTAX_KEEP_NOTES_ALONE);
+	VIRTAX_STEP("notes-alone");
+}
+
+/*
+ * What the kernel that crashed knew of each page, read before this one makes
+ * its own struct pages in the same place: the pages that no layer has are
+ * idle, all others are left for virtax_keep_had.
+ */
+static const char *virtax_keep_read(const struct virtax_keep_head *head)
+{
+	struct virtax_keep_head *region = memremap(keep_at, head->pages, MEMREMAP_WB);
+	const char *refused = NULL;
+	unsigned long at;
+	u64 *notes;
+
+	if (!region)
+		return "the kernel does not map it";
+	notes = (void *)region + head->notes;
+	if (region->used == VIRTAX_KEEP_NOTES_ALONE && region->settled != virtax_keep_notes_check(notes)) {
+		refused = "the notes of its pages are not what they were when they were settled";
+	} else if (region->used == VIRTAX_KEEP_NOTES_ALONE) {
+		for (at = keep.first; at < keep.count; at++)
+			if (!notes[at])
+				__set_bit(at, keep.idle);
+	} else if (virtax_keep_compare((void *)region + head->structs, notes)) {
+		virtax_keep_settle(region);
+	} else {
+		refused = "a page in it is lost, and nothing says whose it was";
+	}
+	memunmap(region);
+	return refused;
+}
+
+#ifdef VIRTAX_TEST_HOOKS
+static bool keep_fail_map;
+module_param(keep_fail_map, bool, 0400);
+MODULE_PARM_DESC(keep_fail_map, "for tests: the kernel fails to map the kept region");
+static uint keep_fail_at;
+module_param(keep_fail_at, uint, 0400);
+MODULE_PARM_DESC(keep_fail_at, "for tests: from which request for memory on, counted from 1, all of them fail while the machines in the kept region are found again; with fewer of them the last step of finding fails; 0 none");
+static uint keep_asked;
+module_param(keep_asked, uint, 0400);
+MODULE_PARM_DESC(keep_asked, "for tests: how many requests for memory there were while the machines in the kept region were found again (read only)");
+
+bool virtax_refuse_memory(void)
+{
+	if (!virtax_keep_leave)
+		return false;
+	VIRTAX_STEP("memory-asked");
+	return ++keep_asked >= keep_fail_at && keep_fail_at;
+}
+
+/* Whether one that is to fail is still to come. */
+static bool virtax_keep_fails_yet(void)
+{
+	return keep_asked < keep_fail_at;
+}
+#else
+#define keep_fail_map false
+#define virtax_keep_fails_yet() false
+#endif
+
 static const char *virtax_keep_map(const struct virtax_keep_head *head)
 {
+	const char *unread;
 	/* Its struct pages lie in the region: a second kernel reads what this one knew of each page. */
 	struct vmem_altmap structs = {
 		.base_pfn = PHYS_PFN(keep_at),
@@ -319,16 +738,23 @@ static const char *virtax_keep_map(const struct virtax_keep_head *head)
 
 	keep.map = kzalloc(sizeof(*keep.map), GFP_KERNEL);
 	keep.idle = kvcalloc(BITS_TO_LONGS(keep_size >> PAGE_SHIFT), sizeof(long), GFP_KERNEL);
-	if (!keep.map || !keep.idle)
+	keep.held = kvcalloc(BITS_TO_LONGS(keep_size >> PAGE_SHIFT), sizeof(long), GFP_KERNEL);
+	keep.name = kstrdup("virtax kept region", GFP_KERNEL);
+	if (!keep.map || !keep.idle || !keep.held || !keep.name)
 		return "there is no memory for its map";
-	if (!request_mem_region(keep_at, keep_size, "virtax kept region"))
+	if (!request_mem_region(keep_at, keep_size, keep.name))
 		return "something else has it";
+	unread = keep.find ? virtax_keep_read(head) : NULL;
+	if (unread) {
+		release_mem_region(keep_at, keep_size);
+		return unread;
+	}
 	keep.map->type = MEMORY_DEVICE_GENERIC;
 	keep.map->range = (struct range){ .start = keep_at, .end = keep_at + keep_size - 1 };
 	keep.map->nr_range = 1;
 	keep.map->flags = PGMAP_ALTMAP_VALID;
 	memcpy(&keep.map->altmap, &structs, sizeof(structs));
-	region = memremap_pages(keep.map, NUMA_NO_NODE);
+	region = keep_fail_map ? ERR_PTR(-ENOMEM) : memremap_pages(keep.map, NUMA_NO_NODE);
 	if (IS_ERR(region)) {
 		release_mem_region(keep_at, keep_size);
 		return "the kernel does not map it";
@@ -339,16 +765,25 @@ static const char *virtax_keep_map(const struct virtax_keep_head *head)
 
 static void virtax_keep_unmap(void)
 {
+	virtax_keep_tables_end();
 	if (keep.head) {
 		memunmap_pages(keep.map);
 		release_mem_region(keep_at, keep_size);
 	}
 	kvfree(keep.idle);
+	kvfree(keep.held);
 	kfree(keep.map);
+	kfree(keep.name);
 	memset(&keep, 0, sizeof(keep));
+	virtax_keep_leave = false;
 }
 
-/* The region with nothing in it. The head goes in last: without it, a second kernel finds nothing here. */
+/*
+ * The region with nothing in it. The head goes in last: without it, a second
+ * kernel finds nothing here. The room is left as it is in a kernel that
+ * started after a crash: what the crash path of the one before wrote down
+ * there may not have been read yet.
+ */
 static void virtax_keep_clear(const struct virtax_keep_head *head)
 {
 	struct virtax_keep_head unfinished = *head;
@@ -356,10 +791,35 @@ static void virtax_keep_clear(const struct virtax_keep_head *head)
 	unfinished.magic = 0;
 	WRITE_ONCE(keep.head->magic, 0);
 	smp_wmb();
-	memset((void *)keep.head + sizeof(*head), 0, head->structs - sizeof(*head));
+	memset((void *)keep.head + sizeof(*head), 0, head->room - sizeof(*head));
+	if (!is_kdump_kernel())
+		memset((void *)keep.head + head->room, 0, head->structs - head->room);
 	*keep.head = unfinished;
 	smp_store_release(&keep.head->magic, head->magic);
 }
+
+#ifdef VIRTAX_TEST_HOOKS
+/*
+ * For the module's tests: whether tables and notes are, byte for byte, what
+ * they were when virtax_keep_leave was set.
+ */
+static u32 virtax_keep_said;
+
+static u32 virtax_keep_says(void)
+{
+	return crc32c(~0U, (void *)keep.head + keep.head->tables, keep.head->tables_size + keep.head->notes_size);
+}
+
+static void virtax_keep_look_left(void)
+{
+	WARN(virtax_keep_says() != virtax_keep_said,
+	     "virtax_host: notes or tables of the kernel that crashed were written while its machines were found\n");
+}
+#else
+static void virtax_keep_look_left(void)
+{
+}
+#endif
 
 static const char *virtax_keep_begin(void)
 {
@@ -368,23 +828,115 @@ static const char *virtax_keep_begin(void)
 	int cpu;
 
 	virtax_keep_lay_out(&head);
+	keep.count = keep_size >> PAGE_SHIFT;
+	keep.first = PHYS_PFN(head.pages);
 	refused = virtax_keep_refused(&head) ?: virtax_keep_map(&head);
 	if (refused)
 		return refused;
 	if (!virtax_keep_structs_lie(&head))
 		return "the kernel lays its struct pages out in another order";
-	if (!virtax_keep_is_memory(keep.head))
-		return "it is not all memory";
-	virtax_keep_clear(&head);
 	keep.notes = (void *)keep.head + head.notes;
 	keep.structs = pfn_to_page(PHYS_PFN(keep_at));
-	keep.count = keep_size >> PAGE_SHIFT;
-	keep.first = PHYS_PFN(head.pages);
-	bitmap_set(keep.idle, keep.first, keep.count - keep.first);
 	for_each_possible_cpu(cpu)
 		per_cpu(virtax_keep_next, cpu) =
 			keep.first + ALIGN_DOWN((keep.count - keep.first) / nr_cpu_ids * cpu, BITS_PER_LONG);
+	if (!keep.find) {
+		virtax_keep_clear(&head);
+		bitmap_set(keep.idle, keep.first, keep.count - keep.first);
+#ifdef VIRTAX_TEST_HOOKS
+		if (!is_kdump_kernel())
+			virtax_keep_fill();
+		virtax_keep_made = virtax_keep_look(false);
+#endif
+		VIRTAX_STEP("before-use");
+		/* The last write of the layout, before anything can ask for a page. */
+		smp_store_release(&keep.head->used, 1);
+		VIRTAX_STEP("in-use");
+	}
+	virtax_keep_tables_begin((void *)keep.head + head.tables);
+	virtax_keep_leave = keep.find;
+#ifdef VIRTAX_TEST_HOOKS
+	virtax_keep_said = virtax_keep_says();
+#endif
 	return NULL;
+}
+
+/*
+ * The next page from `at` on that a layer had when the kernel crashed, which
+ * one and as which of its pages, with a reference for the caller; NULL after
+ * the last. A layer that takes it leaves its note as it is.
+ */
+struct page *virtax_keep_had(u64 *at, u32 *layer, u64 *index)
+{
+	unsigned long found = find_next_zero_bit(keep.idle, keep.count, max_t(unsigned long, *at, keep.first));
+	struct page *page = keep.structs + found;
+	u64 note;
+
+	if (found >= keep.count)
+		return NULL;
+	*at = found + 1;
+	note = keep.notes[found];
+	*layer = note >> VIRTAX_KEEP_INDEX_BITS;
+	*index = note & GENMASK_ULL(VIRTAX_KEEP_INDEX_BITS - 1, 0);
+	get_page(page);
+	return page;
+}
+
+/*
+ * No layer takes the page: the one that its note names is another one, or its
+ * layer is gone. The note stays until all is found.
+ */
+void virtax_keep_unnote(struct page *page)
+{
+	keep.stale++;
+}
+
+/* Which region is not made again: its machine is gone, and whoever looks for it finds this. */
+void virtax_keep_say_refused(const char *region, const char *own, u32 why)
+{
+	static const char *const said[] = { "", "a page of it is lost", "what the tables say of it is damaged",
+					    "a layer of it is not there",
+					    "a layer of it comes from a file" };
+
+	pr_err("virtax_host: %.64s with the layer %.64s is not made again: %s\n", *region ? region : "a region without a name",
+	       *own ? own : "(none is known)", why < ARRAY_SIZE(said) ? said[why] : "");
+}
+
+/*
+ * All that the kernel that crashed had is found, and nothing of the module can
+ * fail to start any more: notes and tables are this kernel's from now on, and
+ * its own struct pages say which page has a layer. The notes stay as they were
+ * settled as long as they count alone. So what says nothing goes after that,
+ * and its struct page is made to agree first: one whose layer let go of it.
+ * Under the module's lock.
+ */
+void virtax_keep_take_over(void)
+{
+	u32 layers, regions, refused;
+	unsigned long at;
+	u64 pages;
+
+	if (!virtax_keep_leave)
+		return;
+	virtax_keep_look_left();
+	VIRTAX_STEP("before-found");
+	if (keep.stale)
+		for_each_set_bit(at, keep.idle, keep.count)
+			set_page_private(keep.structs + at, keep.notes[at]);
+	smp_store_release(&keep.head->used, 1);
+	virtax_keep_leave = false;
+	VIRTAX_STEP("found");
+	if (keep.stale)
+		for_each_set_bit(at, keep.idle, keep.count) {
+			if (!keep.notes[at])
+				continue;
+			WRITE_ONCE(keep.notes[at], 0);
+			VIRTAX_STEP("stale-note-gone");
+		}
+	VIRTAX_STEP("stale-notes-gone");
+	virtax_keep_finish(&layers, &regions, &pages, &refused);
+	pr_info("virtax_host: found %u regions, %u layers and %llu pages of the kernel that crashed again in %lld us; %u regions are refused, %lu pages were in no layer any more\n",
+		regions, layers, pages, ktime_us_delta(ktime_get(), keep.began), refused, keep.stale);
 }
 
 /*
@@ -397,18 +949,187 @@ void virtax_keep_init(void)
 
 	if (!keep_size)
 		return;
+	keep.began = ktime_get();
 	refused = virtax_keep_begin();
 	if (refused) {
 		virtax_keep_unmap();
+	} else {
+		static_branch_enable(&virtax_keep_on);
+		if (keep.find && (!virtax_keep_find() || virtax_keep_fails_yet())) {
+			/* Notes and tables stay: with more memory they are found another time. */
+			virtax_host_forget();
+			virtax_keep_exit();
+			refused = "there is too little memory to find the machines in it again";
+		}
+	}
+	if (refused) {
 		scnprintf(keep_state, sizeof(keep_state), "%llu bytes at %#llx are not used: %s", keep_size, keep_at, refused);
 		pr_err("virtax_host: the kept region: %s\n", keep_state);
 		return;
 	}
-	static_branch_enable(&virtax_keep_on);
 	strscpy(keep_state, "armed", sizeof(keep_state));
 	pr_info("virtax_host: machines' pages come from the kept region, %llu MiB at %#llx, %lu MiB of them for pages\n",
 		keep_size >> 20, keep_at, (keep.count - keep.first) >> (20 - PAGE_SHIFT));
 }
+
+#ifdef VIRTAX_TEST_HOOKS
+/* What the layers have, gathered for keep_check. */
+struct virtax_keep_check {
+	unsigned int differences;
+	/* Of each page: how many layers have it. */
+	u8 *had;
+	/* Of each number: how many layers have it, 0 or 1, and how many merged ones as a part. */
+	u8 layers[VIRTAX_KEEP_LAYERS];
+	u16 parts[VIRTAX_KEEP_LAYERS];
+};
+
+#define virtax_keep_differ(check, what, ...) \
+	do { \
+		if ((check)->differences++ < 8) \
+			pr_err("virtax_host: keep_check: " what "\n", ##__VA_ARGS__); \
+	} while (0)
+
+static const struct virtax_keep_layer *virtax_keep_layer_is(struct virtax_keep_check *check, u32 layer)
+{
+	bool damaged;
+	const struct virtax_keep_layer *entry = virtax_keep_entry(VIRTAX_KEEP_TABLE_LAYERS, layer, &damaged);
+
+	if (damaged)
+		virtax_keep_differ(check, "the entry of layer %u is damaged", layer);
+	return entry && entry->slot.state != VIRTAX_KEEP_NONE ? entry : NULL;
+}
+
+static void virtax_keep_check_store(void *context, u32 layer)
+{
+	struct virtax_keep_check *check = context;
+	const struct virtax_keep_layer *entry;
+	u32 part;
+
+	if (!layer || layer >= VIRTAX_KEEP_LAYERS || check->layers[layer]++) {
+		virtax_keep_differ(check, "a layer has the number %u, which is none or another's too", layer);
+		return;
+	}
+	entry = virtax_keep_layer_is(check, layer);
+	if (!entry || entry->slot.state == VIRTAX_KEEP_HIDDEN) {
+		virtax_keep_differ(check, "layer %u is there and its entry says %u", layer, entry ? entry->slot.state : 0);
+		return;
+	}
+	for (part = 0; part < entry->parts; part++)
+		check->parts[entry->part[part]]++;
+}
+
+static void virtax_keep_check_page(void *context, u32 layer, u64 index, struct page *page)
+{
+	struct virtax_keep_check *check = context;
+	const struct virtax_keep_layer *entry;
+	unsigned long at = page - keep.structs;
+	u32 noted, part = 0;
+
+	if (!virtax_keep_has(page) || at < keep.first) {
+		virtax_keep_differ(check, "page %llu of layer %u is not from the kept region", index, layer);
+		return;
+	}
+	check->had[at]++;
+	noted = keep.notes[at] >> VIRTAX_KEEP_INDEX_BITS;
+	if (keep.notes[at] != VIRTAX_KEEP_NOTE(noted, index)) {
+		virtax_keep_differ(check, "page %llu of layer %u has the note %#llx", index, layer, keep.notes[at]);
+		return;
+	}
+	if (noted == layer)
+		return;
+	entry = virtax_keep_layer_is(check, layer);
+	while (entry && part < entry->parts && entry->part[part] != noted)
+		part++;
+	if (!entry || part == entry->parts)
+		virtax_keep_differ(check, "page %llu of layer %u is noted as layer %u's, which is no part of it", index,
+				   layer, noted);
+}
+
+/* Whether the number is a region's. */
+static bool virtax_keep_check_region(struct virtax_keep_check *check, u32 number)
+{
+	const struct virtax_keep_region *entry;
+	bool damaged;
+	u32 level;
+
+	entry = virtax_keep_entry(VIRTAX_KEEP_TABLE_REGIONS, number, &damaged);
+	if (damaged)
+		virtax_keep_differ(check, "the entry of region %u is damaged", number);
+	if (!entry || entry->slot.state == VIRTAX_KEEP_NONE)
+		return false;
+	for (level = 0; level < entry->depth; level++) {
+		const struct virtax_keep_layer *layer = virtax_keep_layer_is(check, entry->chain[level]);
+
+		if (!layer || !check->layers[entry->chain[level]] ||
+		    layer->slot.state != (level == entry->depth - 1 ? VIRTAX_KEEP_TIED : VIRTAX_KEEP_LISTED))
+			virtax_keep_differ(check, "region %u has layer %u, whose entry says %u", number, entry->chain[level],
+					   layer ? layer->slot.state : 0);
+	}
+	return true;
+}
+
+/*
+ * Whether the notes, the counts and the tables say what the layers and regions
+ * have: how many places differ. Only while nothing makes or gives back a page.
+ */
+static int virtax_keep_check_get(char *text, const struct kernel_param *parameter)
+{
+	struct virtax_keep_check *check;
+	unsigned int differences;
+	unsigned long at;
+	u32 number, live, noted = 0;
+
+	if (!virtax_keeps())
+		return -ENXIO;
+	check = kvzalloc(sizeof(*check), GFP_KERNEL);
+	if (!check)
+		return -ENOMEM;
+	check->had = kvzalloc(keep.count, GFP_KERNEL);
+	if (!check->had) {
+		kvfree(check);
+		return -ENOMEM;
+	}
+	virtax_lock();
+	virtax_stores_look(virtax_keep_check_store, virtax_keep_check_page, check);
+	for (at = keep.first; at < keep.count; at++) {
+		struct page *page = keep.structs + at;
+		long count = atomic_long_read(virtax_keep_count(page));
+
+		if (!(at % SZ_64K))
+			cond_resched();
+		if (count != check->had[at] || page_ref_count(page) < 1 + count || test_bit(at, keep.idle) != !count ||
+		    (count ? keep.notes[at] != page_private(page) : keep.notes[at]))
+			virtax_keep_differ(check, "page %lu: %u layers have it, its count says %ld, its note %#llx and %#lx, idle %d",
+					   at, check->had[at], count, keep.notes[at], page_private(page), test_bit(at, keep.idle));
+	}
+	for (number = 1; number < VIRTAX_KEEP_LAYERS; number++) {
+		const struct virtax_keep_layer *entry = virtax_keep_layer_is(check, number);
+
+		if (!entry && !check->layers[number] && !check->parts[number])
+			continue;
+		if (!entry || (entry->slot.state == VIRTAX_KEEP_HIDDEN ? !check->parts[number] : !check->layers[number]) ||
+		    virtax_keep_users(VIRTAX_KEEP_TABLE_LAYERS, number) != check->layers[number] + check->parts[number])
+			virtax_keep_differ(check, "layer %u: %u have it, it is a part of %u, %u users, its entry says %u", number,
+					   check->layers[number], check->parts[number],
+					   virtax_keep_users(VIRTAX_KEEP_TABLE_LAYERS, number), entry ? entry->slot.state : 0);
+	}
+	for (number = 1; number < VIRTAX_KEEP_REGIONS; number++)
+		noted += virtax_keep_check_region(check, number);
+	differences = virtax_tables_differ(&live);
+	virtax_unlock();
+	if (differences || live != noted)
+		virtax_keep_differ(check, "%u regions and layers are not as their entries say, %u regions have %u entries",
+				   differences, live, noted);
+	differences = check->differences;
+	kvfree(check->had);
+	kvfree(check);
+	return sysfs_emit(text, "%u\n", differences);
+}
+
+static const struct kernel_param_ops virtax_keep_check_ops = { .get = virtax_keep_check_get };
+module_param_cb(keep_check, &virtax_keep_check_ops, NULL, 0400);
+MODULE_PARM_DESC(keep_check, "for tests: how many pages, layers and regions are not as the notes and tables of the kept region say (read only)");
+#endif
 
 /* Whether nothing but the region holds any of its pages. */
 static bool virtax_keep_unheld(void)
@@ -425,7 +1146,8 @@ static bool virtax_keep_unheld(void)
  * The last layer is gone. What still holds a page (a pipe a machine's memory
  * was sent through) is waited for a second; after that the region stays
  * mapped, and is not used again before the machine starts anew, rather than
- * taking a page away from under its holder.
+ * taking a page away from under its holder. Then, and when a note is left all
+ * the same, it stays in use for a second kernel too.
  */
 void virtax_keep_exit(void)
 {
@@ -434,20 +1156,40 @@ void virtax_keep_exit(void)
 	if (!virtax_keeps())
 		return;
 	static_branch_disable(&virtax_keep_on);
-	WRITE_ONCE(keep.head->magic, 0);
-	ida_destroy(&virtax_keep_layers);
+	/* What was found never counted, and nothing was handed out: the next one to look finds it. */
+	if (virtax_keep_leave) {
+		virtax_keep_look_left();
+		virtax_keep_unmap();
+		return;
+	}
+	virtax_keep_tables_end();
 	for (tries = 0; !virtax_keep_unheld(); tries++) {
 		if (tries == 100) {
 			pr_err("virtax_host: the kept region stays mapped: something still holds a page of it\n");
 			kvfree(keep.idle);
+			kvfree(keep.held);
 			return;
 		}
 		msleep(10);
+	}
+	if (memchr_inv(keep.notes, 0, keep.count * sizeof(*keep.notes)))
+		pr_err("virtax_host: the kept region stays in use: a note still names a layer\n");
+	else {
+		VIRTAX_STEP("before-no-use");
+		smp_store_release(&keep.head->used, 0);
+		VIRTAX_STEP("not-in-use");
 	}
 	virtax_keep_unmap();
 }
 
 #else
+
+#ifdef VIRTAX_TEST_HOOKS
+bool virtax_refuse_memory(void)
+{
+	return false;
+}
+#endif
 
 /* Another processor, or a kernel that cannot map such a region: every page comes from the kernel. */
 void virtax_keep_init(void)
@@ -479,6 +1221,11 @@ void virtax_keep_unplace(struct page *page)
 {
 }
 
+u32 virtax_keep_own(struct page *page, u32 layer, u64 index)
+{
+	return 0;
+}
+
 void virtax_keep_let_go(struct page *page)
 {
 }
@@ -503,18 +1250,26 @@ bool virtax_keep_armed(void)
 	return false;
 }
 
-int virtax_keep_number(void)
-{
-	return 0;
-}
-
-void virtax_keep_number_free(u32 layer)
-{
-}
-
-bool virtax_keep_names(struct page *page, u32 layer)
+bool virtax_keep_found(void)
 {
 	return false;
+}
+
+struct page *virtax_keep_had(u64 *at, u32 *layer, u64 *index)
+{
+	return NULL;
+}
+
+void virtax_keep_unnote(struct page *page)
+{
+}
+
+void virtax_keep_take_over(void)
+{
+}
+
+void virtax_keep_say_refused(const char *region, const char *own, u32 why)
+{
 }
 
 void *virtax_keep_room(u64 *size)

@@ -2,6 +2,8 @@
 #include <linux/spinlock.h>
 #include <linux/refcount.h>
 #include <linux/highmem.h>
+#include <linux/list.h>
+#include <linux/mutex.h>
 #include <linux/slab.h>
 #include <linux/xarray.h>
 
@@ -21,6 +23,10 @@ struct virtax_store {
 	atomic64_t away;
 	/* What its layer is called in the notes of its pages; 0 when they have none. */
 	u32 layer;
+#ifdef VIRTAX_TEST_HOOKS
+	/* Among all that are not emptied yet. */
+	struct list_head among;
+#endif
 	/* Its layer's, and one for each slot of a batch not yet written back. */
 	refcount_t refs;
 	/* Set once the store is emptied: nothing is put back in it after. */
@@ -32,6 +38,46 @@ static struct virtax_store *virtax_store_of(struct xarray *store)
 {
 	return container_of(store, struct virtax_store, pages);
 }
+
+#ifdef VIRTAX_TEST_HOOKS
+static LIST_HEAD(virtax_stores);
+static DEFINE_MUTEX(virtax_stores_change);
+
+static void virtax_store_known(struct virtax_store *store, bool known)
+{
+	mutex_lock(&virtax_stores_change);
+	if (known)
+		list_add_tail(&store->among, &virtax_stores);
+	else
+		list_del(&store->among);
+	mutex_unlock(&virtax_stores_change);
+}
+
+/* For keep_check: every store and every page in it, by the number of its layer. */
+void virtax_stores_look(void (*store_is)(void *context, u32 layer),
+			void (*page_is)(void *context, u32 layer, u64 index, struct page *page), void *context)
+{
+	struct virtax_store *store;
+
+	mutex_lock(&virtax_stores_change);
+	list_for_each_entry(store, &virtax_stores, among) {
+		unsigned long index;
+		void *entry;
+
+		store_is(context, store->layer);
+		xa_for_each(&store->pages, index, entry) {
+			if (!xa_is_value(entry))
+				page_is(context, store->layer, index, entry);
+			cond_resched();
+		}
+	}
+	mutex_unlock(&virtax_stores_change);
+}
+#else
+static void virtax_store_known(struct virtax_store *store, bool known)
+{
+}
+#endif
 
 u64 virtax_held_pages(void)
 {
@@ -79,7 +125,7 @@ static u64 virtax_slot_of(void *entry)
 
 void *virtax_store_new(u32 layer)
 {
-	struct virtax_store *store = kzalloc(sizeof(*store), GFP_KERNEL);
+	struct virtax_store *store = virtax_refuse_memory() ? NULL : kzalloc(sizeof(*store), GFP_KERNEL);
 
 	if (!store)
 		return NULL;
@@ -87,6 +133,7 @@ void *virtax_store_new(u32 layer)
 	store->layer = layer;
 	refcount_set(&store->refs, 1);
 	spin_lock_init(&store->emptying);
+	virtax_store_known(store, true);
 	return &store->pages;
 }
 
@@ -102,6 +149,19 @@ void virtax_store_put(struct xarray *store)
 		kfree(virtax_store_of(store));
 }
 
+#ifdef VIRTAX_TEST_HOOKS
+static bool lay_twice;
+module_param(lay_twice, bool, 0600);
+MODULE_PARM_DESC(lay_twice, "for tests: a page finds no memory for its place in a layer until some was made ahead for it");
+
+static bool virtax_no_node(const struct xa_state *xas)
+{
+	return virtax_refuse_memory() || (READ_ONCE(lay_twice) && !xas->xa_alloc);
+}
+#else
+#define virtax_no_node(xas) false
+#endif
+
 /*
  * Puts the page into the store, at the place `xas` is at and under its lock.
  * A page of the kept region gets its note before anyone can find it there: a
@@ -113,7 +173,10 @@ static bool virtax_store_lay_one(struct xarray *store, struct xa_state *xas, u64
 
 	if (layer)
 		virtax_keep_place(page, layer, index);
-	xas_store(xas, page);
+	if (virtax_no_node(xas))
+		xas_set_err(xas, -ENOMEM);
+	else
+		xas_store(xas, page);
 	if (!xas_error(xas))
 		return true;
 	if (layer)
@@ -135,6 +198,8 @@ static void *virtax_store_swap(struct xarray *store, u64 index, void *was, struc
 		if (old == was)
 			virtax_store_lay_one(store, &xas, index, page);
 		xas_unlock(&xas);
+		if (xas_error(&xas) && virtax_refuse_memory())
+			break;
 	} while (xas_nomem(&xas, GFP_KERNEL));
 	return xas_error(&xas) ? xas.xa_node : old;
 }
@@ -150,6 +215,34 @@ static void *virtax_store_erase(struct xarray *store, u64 index)
 		virtax_keep_unplace(entry);
 	xa_unlock(store);
 	return entry;
+}
+
+/*
+ * Every page that no other layer has gets this one's own number in its note.
+ * `named` has a bit for each number afterwards that is in a note of a page
+ * here. No page comes or goes meanwhile but those of other layers.
+ */
+void virtax_store_own(struct xarray *store, u64 *named)
+{
+	u32 layer = virtax_store_of(store)->layer;
+	XA_STATE(xas, store, 0);
+	unsigned long seen = 0;
+	void *entry;
+
+	xas_lock(&xas);
+	xas_for_each(&xas, entry, ULONG_MAX) {
+		u32 is = xa_is_value(entry) ? 0 : virtax_keep_own(entry, layer, xas.xa_index);
+
+		if (is)
+			named[is / 64] |= 1ULL << is % 64;
+		if (++seen % XA_CHECK_SCHED)
+			continue;
+		xas_pause(&xas);
+		xas_unlock(&xas);
+		cond_resched();
+		xas_lock(&xas);
+	}
+	xas_unlock(&xas);
 }
 
 /* How many entries an emptying walks before it says what it gave back. */
@@ -177,7 +270,6 @@ void virtax_store_free(struct xarray *store)
 {
 	u32 layer = virtax_store_of(store)->layer;
 	unsigned long index;
-	bool named = false;
 	u64 pages = 0;
 	u64 slots = 0;
 	u64 seen = 0;
@@ -186,6 +278,7 @@ void virtax_store_free(struct xarray *store)
 	spin_lock(&virtax_store_of(store)->emptying);
 	virtax_store_of(store)->empty = true;
 	spin_unlock(&virtax_store_of(store)->emptying);
+	virtax_store_known(virtax_store_of(store), false);
 
 	xa_for_each(store, index, entry) {
 		u64 slot = virtax_slot_of(entry);
@@ -193,10 +286,8 @@ void virtax_store_free(struct xarray *store)
 		if (!xa_is_value(entry)) {
 			if (virtax_counted(entry))
 				pages++;
-			if (layer) {
+			if (layer)
 				virtax_keep_unplace(entry);
-				named |= virtax_keep_names(entry, layer);
-			}
 			virtax_page_put(entry);
 		} else if (slot) {
 			virtax_away_free_slot(slot - 1);
@@ -210,9 +301,6 @@ void virtax_store_free(struct xarray *store)
 	virtax_store_freed(store, &pages, &slots);
 	atomic64_set(&virtax_store_of(store)->held, 0);
 	atomic64_set(&virtax_store_of(store)->away, 0);
-	/* A page that a merged layer has too keeps this layer's number in its note: then no other layer gets it. */
-	if (!named)
-		virtax_keep_number_free(layer);
 	/*
 	 * Empty now, every page and slot given back; a batch still writing back
 	 * a page of it holds its memory until it is done, and finds nothing to
@@ -277,6 +365,54 @@ struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *pa
 		return page;
 	}
 	return xa_is_value(old) ? NULL : old;
+}
+
+/* The entry at `index`, which mostly is in the node that `xas` is at already. */
+static void *virtax_store_beside(struct xa_state *xas, u64 index)
+{
+	/* A store whose only page is its first one has no node. */
+	if (!xas_is_node(xas) || xas->xa_node->shift || (xas->xa_index ^ index) >> XA_CHUNK_SHIFT) {
+		xas_set(xas, index);
+		return xas_load(xas);
+	}
+	xas_advance(xas, index);
+	return xas_reload(xas);
+}
+
+static void virtax_batch_step(u64 laid, u64 count)
+{
+	if (laid == 1)
+		VIRTAX_STEP("batch-begun");
+	else if (laid == count)
+		VIRTAX_STEP("batch-laid");
+	else if (laid == count / 2)
+		VIRTAX_STEP("batch-half");
+}
+
+/*
+ * Gives the store pages that it had when the kernel crashed: `pages[i]` at
+ * `first + at[i]`, under one lock. They are near each other, so that one way
+ * down the tree does for most of them. Says how many it took: at the next one
+ * it has a page already, or `failed` says what is wrong.
+ */
+u64 virtax_store_again(struct xarray *store, u64 first, const u8 *at, struct page **pages, u64 count, int *failed)
+{
+	XA_STATE(xas, store, first);
+	u64 laid = 0;
+
+	do {
+		xas_lock(&xas);
+		while (laid < count && !virtax_store_beside(&xas, first + at[laid]) &&
+		       virtax_store_lay_one(store, &xas, first + at[laid], pages[laid]))
+			virtax_batch_step(++laid, count);
+		xas_unlock(&xas);
+		VIRTAX_STEP("batch-let-go");
+		if (xas_error(&xas) && virtax_refuse_memory())
+			break;
+	} while (xas_nomem(&xas, GFP_KERNEL));
+	virtax_holds(store, laid);
+	*failed = xas_error(&xas);
+	return laid;
 }
 
 /*
@@ -436,11 +572,16 @@ struct page *virtax_store_take(struct xarray *store, u64 index)
 
 bool virtax_store_drop(struct xarray *store, u64 index, struct page *page)
 {
-	void *old = xa_cmpxchg(store, index, page, NULL, GFP_KERNEL);
+	void *old;
 
+	xa_lock(store);
+	old = __xa_cmpxchg(store, index, page, NULL, GFP_KERNEL);
+	if (old == page && virtax_store_of(store)->layer)
+		virtax_keep_unplace(page);
+	xa_unlock(store);
 	if (old != page)
 		return false;
-	put_page(page);
+	virtax_page_put(page);
 	virtax_gone(store, virtax_counted(page));
 	return true;
 }

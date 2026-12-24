@@ -1,26 +1,37 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.18.
+When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026.** What runs so far is the other half of the proof: a real virtax server that crashes for real, and a caller outside who sees what is lost today. That a machine goes on after the crash does not run yet. Results appear on this page only when a file in `results/` shows them.
+**State: in work since 23 December 2026.** A virtual server with twelve machines on it crashed, and the machine under test went on in 5 of 5 counted rounds. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> Two judges, written in two languages, say so from the raw files.
+
+Not shown yet: a real server, a processor by Intel, a loss of power, and a server that was left alone from the installation to the crash.
 
 ## What a crash does
 
 <!-- made by tests/rounds/arms.py readme -->
 
-| When the server's Linux crashes           | with virtax alone | with As You Were        |
-|-------------------------------------------|-------------------|-------------------------|
-| The open connection is                    | reset, silent     | not in this release yet |
-| The machine                               | starts anew       | not in this release yet |
-| A value that was only in its memory is    | gone              | not in this release yet |
-| Seconds until it answers a new connection | 19.6 to 185.3     | not in this release yet |
-| Rounds counted                            | 16                | not in this release yet |
+| When the server's Linux crashes                            | with virtax v0.1.19 alone | with As You Were, build 00354d0e3820 |
+|------------------------------------------------------------|---------------------------|--------------------------------------|
+| The open connection is                                     | reset                     | kept                                 |
+| The machine                                                | starts anew               | goes on                              |
+| A value that was only in its memory is                     | gone                      | kept                                 |
+| Writes confirmed before the crash and on the disk after it | 0 of 117                  | 188 of 188                           <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e --> |
+| Longest silence on the open connection, in seconds         | for good                  | 1.9 to 2.6                           |
+| Seconds until it answers a new connection                  | 12.7 to 13.5              | -                                    |
+| Rounds counted                                             | 3                         | 5                                    |
+
+With virtax v0.1.18, which came before and is not counted above: connection reset, silent, machine starts anew, value gone; seconds until it answers a new connection: 19.6 to 269.4; rounds counted: 17.
 
 <!-- end of what arms.py made -->
 
-Silent: after the server's new Linux had answered a new connection, the old one got neither an answer nor a reset for two minutes or longer.
+What the table leaves out:
 
-Every round has its raw files in `results/plain-*` and `results/try-*`, and `./try check` counts them again, also on a Mac or on Windows. The round `results/plain-calm`, without a crash, kept all three: so it is the crash that takes them.
+- Both columns are virtual servers with processors by AMD, and the crash is a panic of the server's Linux.
+- Two programs measured them, both from outside and over connections through `vx port`. The left one had one machine on the server, the right one twelve.
+- The judges look at one machine of the twelve. The other eleven went on too, but only a simple listener heard them.
+- The writes are the ones that the machine had confirmed to the caller when the panic was seen on the server's console. The program on the left writes nothing to a disk, so its cell comes from three other crashes of virtax v0.1.19 alone, made and judged by the programs on the right: `results/witness-checks`. What virtax alone loses there is its documented design and no fault. <!-- fact: control-plain-confirmed-before-on-disk, vx-confirmed-before-on-disk-qemu-00354d0e-00354d0e -->
+- On the right the servers were newly installed and crashed once. Our test loaded the second Linux there, from the parts that the installer brings, and not the installer's own service.
+- The dash: the program on the right opens a new connection only when the old ones are done, so it does not show how soon one is answered.
 
 ## Try it
 
@@ -30,30 +41,64 @@ On an x86-64 Linux computer with KVM:
 git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./try
 ```
 
-1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.18, exactly as its makers publish it.
-3. It starts a machine there, and a caller outside talks to it over one connection.
-4. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+The build in the right column is not published yet. Until it is, `./try` runs the left column alone, steps 1 to 3 and the table.
 
-It asks for 5 GB of free memory and 8 GB of disk. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
+1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
+3. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
+4. It does the same on a second server, with our build of virtax and a second Linux in reserve.
+5. It prints a table like the one above, counted from what has just run on your computer.
+
+`./try ours` runs the half with our build alone, and `./try plain` the one without it.
+
+It asks for 9.4 GB of free memory and 11 GB of disk, and `./try plain` for 5 GB and 8 GB. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
 On a boxd machine its steps took 393 seconds together, from nothing. <!-- fact: try-from-nothing-3 -->
 Most of that is making the server, which is done once; after that a round takes about a minute. `time.txt` in `results/try-boxd-3` says of which commit that is, `screen.txt` shows each step.
 
-`./try forget` takes the server away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
+`./try check` counts the rounds of the table again from their raw files in `results/`, also on a Mac or on Windows; for the right column it needs Linux and Go. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. The line on v0.1.18 says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one.
 
-### Without a computer of your own
+`./try forget` takes the servers away again. It leaves the packages that it installed, your membership in the group `kvm` and the files that it loaded: it says where those are, and which two commands take the others back. On a computer that cannot do it, `./try` prints how to rent one that can.
+
+## A whole cluster crashes at once
+
+Three virtual servers run one virtax cluster, with eight machines on two of them. The Linux of all three panics within one second, while a caller outside talks to every machine.
+
+| After the crash | Three runs with As You Were | Three runs of virtax v0.1.19 alone |
+| --- | ---: | ---: |
+| Machines that went on where they were | 24 of 24 | 0 of 24 <!-- fact: cluster-ours-went-on, cluster-plain-old-went-on --> |
+| Writes confirmed until the panic was seen that were on the disk afterwards | 1,431 of 1,431 | 0 of 1,487 <!-- fact: cluster-ours-confirmed-before-on-disk, cluster-plain-old-confirmed-before-on-disk --> |
+| Those of them that were confirmed before the order to crash was given | 1,282 of 1,282 | 0 of 1,337 <!-- fact: cluster-ours-confirmed-before-order-on-disk, cluster-plain-old-confirmed-before-order-on-disk --> |
+
+What virtax alone loses in the last two rows is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
+From the first of these writes until the panic was seen on the console of the machine's server it was 2.7 s at the longest. <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
+What virtax alone had written earlier was there: the marker that each machine wrote when it started was on 24 of 24 disks. <!-- fact: cluster-plain-old-marker-kept -->
+The machines were 141.9 s old by then. In another kind of run they were 21.5 s old, and it was on 0 of 24: `docs/CLUSTER-TEST.md` says why (middle values). <!-- fact: cluster-plain-old-machine-age-s, cluster-plain-young-machine-age-s, cluster-plain-young-marker-kept -->
+
+When only one of the servers crashed, its machines went on too: 12 of 12, in three runs. The machines of the other server answered all the time, 2,095 of 2,095 questions, and virtax gave no server up. <!-- fact: one-of-three-ours-went-on, one-of-three-ours-beside-answered, one-of-three-ours-called-dead -->
+
+A machine counts as gone on only if it was not started again, still has two secrets that were only in its memory, and answers on both connections that were open before the crash. Two programs in two languages judge that from the raw files of each run.
+
+What this does not show:
+
+- The servers are virtual ones on one computer. No real server is in these runs.
+- The crash is a panic of the servers' Linux. After a loss of power nothing is left in memory, and a machine starts again from its disk.
+- A fourth server holds the shared storage and stays up.
+
+`docs/CLUSTER-TEST.md` has every number, the other six runs of virtax alone, and the command. The files are in `results/cluster-ours`, `results/cluster-plain-old` and `results/one-of-three`.
+
+## Without a computer of your own
 
 1. Fork this repository on GitHub, and allow its workflows under **Actions**.
 2. Choose **try** on the left, then **Run workflow**.
-3. The page of the run ends with one line that says what came out: "./try ended with 0, the control ran", or why there is no result.
+3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
 
 Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
 All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
 
 ## What is new
 
-virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`.
+virtax is its makers' work. New here since 23 December 2026 is everything outside `virtax/`, and every change to `virtax/` after the import commit named in `docs/VIRTAX-IMPORT.md`. How it works is in `docs/DESIGN.md`, and who can read and change what in `docs/SECURITY.md`.
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. Ten of its rounds ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. It also ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.

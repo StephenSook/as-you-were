@@ -1,10 +1,10 @@
 //! virtax's kernel module, which knows whose each page of the kept memory is. The second Linux loads the very same
 //! build of it, with the same words for that memory, and it finds there again what it had before the crash.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
 
 use serde::Serialize;
@@ -77,7 +77,7 @@ pub fn build(module: &Path) -> Result<Vec<u8>, String> {
 pub fn save(room: &[u8], copy: &Path) -> Result<(), String> {
     let failed = |error: io::Error| format!("{}: {error}", copy.display());
     if let Some(folder) = copy.parent() {
-        fs::create_dir_all(folder).map_err(failed)?;
+        DirBuilder::new().recursive(true).mode(0o700).create(folder).map_err(failed)?;
     }
     let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(copy).map_err(failed)?;
     file.write_all(room).map_err(failed)

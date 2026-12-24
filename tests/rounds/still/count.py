@@ -13,6 +13,14 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+# What look.c writes down, as far as it is handed on, and how it ended behind it.
+SAID = ("no machine goes on: web-1: its state is torn; planted: " + 4000 * "x")[:4000] + " (/next ended: exit status: 1)"
+# The list that the image and look.c go by too.
+DEVICES = sum(
+    1
+    for line in (Path(__file__).resolve().parents[3] / "raise/image/devices").read_text().splitlines()
+    if line and not line.startswith("#")
+)
 OWN = "raise-first: the server's own system starts beside the machines"
 # The dump tool of the server's own system, in the second Linux.
 DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
@@ -63,8 +71,30 @@ NAMES = "file", "socket", "kvm", "tun", "kept"
 
 # The copy of what the crash path wrote is of this crash, and the module has written over the place itself since.
 COPY = "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0"
-REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
+REGION = "look: the region of kept memory is there again, with 64 of 64 pages as they were, and {0} of {0} older ones\n"
+SECOND = "this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"
+NO_DOG = "there is no watchdog here: when a restart of this server hangs, somebody has to press reset"
+HANGS = "hang: planted: this driver's shutdown never returns"
 TAKEN = "raise-first: the copy of the crash path's room is taken away"
+
+
+LINE = re.compile(r"look: my line is (.+)")
+STUCK = re.compile(r"planted: (\S+) stays on the bus")
+
+
+def line_wrong(console, boot, machines=True):
+    """What is not as it has to be on the kernel line of the Linux that looks: a word twice, or one of an older start."""
+    words = "".join(LINE.findall(console)[:1]).split()
+    names = [word.split("=")[0] for word in words]
+    once = ["elfcorehdr", "raise.boot", "maxcpus", "panic"] + ["raise.still"] * machines
+    # A server without machines has no region for them, and no place where processors answer.
+    areas = 2 if machines else 1
+    return (
+        [f"{name} is there {names.count(name)} times" for name in once if names.count(name) != 1]
+        + [f"{word} is there twice" for word in sorted(set(words)) if words.count(word) > 1]
+        + ([] if f"raise.boot={boot}" in words and names.count("memmap") == areas else ["it is not the line for this crash"])
+        + ([] if machines or "raise.still" not in names else ["raise.still is there"])
+    )
 
 
 def not_opened(console):
@@ -115,9 +145,11 @@ def judge(folder):
     if len(wakes) != 1:
         return False, False, f"{len(wakes)} records of a second Linux in /keep"
     wake = wakes[0]
-    machines = console.count("look: the machines would go on now")
+    keeps = meta.get("keeps", "machines")
+    has_machines = keeps == "machines"
+    machines = console.count(f"look: the {keeps} would go on now")
     looks, marks = LOOK.findall(console), MARKS.findall(console)
-    seen = f"panics {panics}, faults {faults}, went on {wake['went_on']}, stand-ins for machines {machines}"
+    seen = f"panics {panics}, faults {faults}, went on {wake['went_on']}, stand-ins for {keeps} {machines}"
     if wake["reasons"]:
         seen += f", reasons: {'; '.join(wake['reasons'])}"
     if looks:
@@ -149,6 +181,26 @@ def judge(folder):
         gone, dumped = not second or "another Linux" in system, bool(DUMPED.search(console))
         seen += f", its own system: {'a restart took it away' if gone else system.splitlines()[-1]}"
         seen += ", after the dump tool had saved the dead Linux' memory" if dumped else ", no dump tool ran"
+    took = None
+    if kind.endswith("restart"):
+        restart = (folder / "restart.txt").read_text()
+        if OWN not in console or "raise.still=" not in restart or HANGS not in console:
+            return False, False, seen + ", and no driver of the second Linux hung in a restart"
+        if "RebootWatchdogUSec=2min\n" not in restart or not re.search(r"^(i6300ESB timer|iTCO_wdt)$", restart, re.M):
+            return True, False, seen + ", and nobody had a watchdog for two minutes there"
+        took = re.search(r"^back after (\d+) s$", restart, re.M)
+        took = int(took[1]) if took else None
+        seen += f", a restart that hung {f'ended after {took} s' if took else 'did not end'}"
+        told = [json.loads(line) for line in restart.splitlines() if line.startswith("{")]
+        # It knows of this crash, and that a further one would end every machine.
+        right = [
+            not one["protected"] and SECOND in one["why"] and one["comeback"] and one["crashes"] > 0
+            and (one["last_crash"] or {}).get("text") == "it went on in a second Linux"
+            for one in told
+        ]
+        if right != [True, True] or [NO_DOG in one["notes"] for one in told] != [True, False]:
+            return True, False, seen + f", and raise status said {told}"
+        seen += ", raise status knew all of it"
 
     missing = []
     if kind == "old":
@@ -168,30 +220,71 @@ def judge(folder):
         seen += f", {'; '.join(missing) or 'both ran on beside the own system'}"
 
     # The server's own system is told why it starts again, but not while somebody else may still write to its drive.
-    # What is there of an older crash stays there, and has that crash's boot id.
+    # What is kept is for root alone, also what a second Linux has made, which has no unit that says so.
+    closed = (folder / "modes.txt").read_text().split() == ["700", "700", "600"]
     told = [json.loads(line) for line in (folder / "last.json").read_text().splitlines()]
     told = [last for last in told if last["boot"] == meta["boot"]]
-    unsafe = wake["after_ms"] is None or kind in ("stranger", "CONTROL-cards", "CONTROL-watchdog")
-    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    unsafe = wake["processors"] is None or kind in ("stranger", "stuck", "CONTROL-cards", "CONTROL-watchdog")
+    why = "; ".join(wake["reasons"]) or (SAID if kind == "words" else "/next did not mount the server's own system on /real")
     right_told = told == ([] if OWN in console or unsafe else [{"boot": meta["boot"], "utc": wake["utc"], "why": why}])
     seen += f", {'the reason is on' if told else 'no reason on'} its own drive" + ("" if right_told else " and should not be so")
 
-    silent = [f"processor {deaf} (APIC {deaf}) did not answer the stop"]
+    silent = [
+        f"processor {deaf} (APIC {deaf}) did not answer the stop"
+        if has_machines
+        # Without the module nobody knows which one it is.
+        else f"1 of {meta['processors']} processors did not answer the stop"
+    ]
     # The module may write into kept memory only when nothing speaks against going on.
     late_no = "layout", "unused"
     refused = not wake["went_on"] and machines == 0 and wake["found"] is None and (TAKEN in console) == (kind in late_no)
     whole = wake["went_on"] and machines == 1 and not wake["reasons"] and wake["processors"] == meta["processors"]
+    # Every later Linux has the number of the first one, and does not add an error of its own.
+    khz, counter = meta["khz"], wake["counter_khz"]
+    if wake.get("keeps", "machines") != keeps:
+        seen += f", it was judged as a server that keeps {wake['keeps']}"
+        whole = refused = False
+    measured = [int(line) for line in (folder / "measured.txt").read_text().split()]
+    if kind == "CONTROL-clock":
+        handed_on = khz is None
+    elif not has_machines:
+        # There are no clocks of machines that could go wrong, and no KVM that says how fast the counter runs.
+        handed_on = counter is None
+    else:
+        handed_on = khz is not None and counter == khz
+    if kind == "switches":
+        handed_on = handed_on and measured == [khz]
+    if kind == "again":
+        before = json.loads((folder.parent / folder.name.replace("again", "twice") / "round.json").read_text())
+        handed_on = handed_on and before["khz"] == khz
+    whole = whole and handed_on
+    if measured or not handed_on:
+        seen += f", counter measured {measured} kHz, handed on {khz}, used {counter}"
     others = deaf_one = 0
     if looks:
         others, deaf_one = int(looks[0][0]), int(looks[0][4])
         found = wake["found"] or {"regions": 0, "layers": 0, "bytes": 0}
-        whole = whole and (found["regions"], found["layers"]) == (1, 1) and found["bytes"] >= 64 * 4096
-        whole = whole and REGION in console and console.count(COPY) == 1
-        whole = whole and "look: 6 devices of machines work\n" in console
+        # What was kept over one crash is there after the next one too.
+        older = 1 if kind == "again" else 0
+        if has_machines:
+            whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
+            whole = whole and REGION.format(older) in console and console.count(COPY) == 1
+            whole = whole and f"look: {DEVICES} devices of machines work\n" in console
+        else:
+            whole = whole and wake["found"] is None
+        # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
+        whole = whole and wake["asleep"] == (0 if kind == "again" or meta["crash"] else None)
+        bad_line = line_wrong(console, meta["boot"], has_machines)
+        whole = whole and not bad_line
+        seen += "".join(f", its line: {what}" for what in bad_line)
         whole = whole and others == 0 and deaf_one == 0 and looks[0][3] == "1000" and marks[0] == ("1000", "1000")
     right = {
         "whole": lambda: whole,
         "oops": lambda: whole,
+        "program": lambda: whole,
+        "words": lambda: whole,
+        "twice": lambda: whole and OWN in console,
+        "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
         "deaf": lambda: refused and wake["reasons"] == silent,
         "late": lambda: whole or (refused and wake["reasons"] == silent),
@@ -208,6 +301,7 @@ def judge(folder):
         "device": lambda: refused and wake["reasons"] == ["there is no /dev/vhost-net, which machines need"],
         "watchdog": lambda: whole and max(stayed, default=0) == 300,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
+        "restart": lambda: whole and took is not None and 110 <= took <= 330,
         "old": lambda: whole and not missing,
         "monitors": lambda: whole and OWN in console and not missing,
         "disks": lambda: refused
@@ -215,9 +309,14 @@ def judge(folder):
         "stranger": lambda: refused
         and len(wake["reasons"]) == 1
         and "(1234:11e8) may write into memory and is not on the list" in wake["reasons"][0],
+        "stuck": lambda: refused
+        and len(wake["reasons"]) == 1
+        and [re.sub(r" \(\S+\) ", " ", reason) for reason in wake["reasons"]]
+        == [f"card {card} does not leave the bus" for card in STUCK.findall(console)],
         # The two that have to go wrong.
         "CONTROL-deaf": lambda: wake["went_on"] and wake["reasons"] == silent and others > 0 and deaf_one > 0,
         "CONTROL-cards": lambda: wake["went_on"] and not wake["reasons"] and others > 0 and deaf_one == 0,
+        "CONTROL-clock": lambda: whole and len(measured) == 1 and counter not in (None, measured[0]),
         "CONTROL-watchdog": lambda: whole and 0 < max(stayed, default=0) <= 60,
         # Each name was there before the change, so it has to fail less often than it was tried.
         "CONTROL-monitors": lambda: whole
@@ -225,8 +324,11 @@ def judge(folder):
         and sorted(not_opened(console)) == ["loose", "placed"]
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
         "CONTROL-system": lambda: whole and gone and dumped,
+        "CONTROL-restart": lambda: whole and took is None,
     }[kind]()
-    return True, right and right_told and died == ((0, 1, 1) if kind == "oops" else (1, 0, 0)), seen
+    if not closed:
+        seen += ", OTHERS THAN ROOT GET AT WHAT IS KEPT"
+    return True, right and right_told and closed and died == ((0, 1, 1) if kind in ("oops", "program") else (1, 0, 0)), seen
 
 
 def main():

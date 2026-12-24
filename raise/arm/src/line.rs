@@ -1,6 +1,6 @@
 //! The command line of the second Linux. It is made here and nowhere else.
 
-use raise_first::order::Order;
+use raise_first::order::{self, Order};
 
 /// Longer ones are cut off by the kernel, which puts one more word in front.
 const LONGEST: usize = 2000;
@@ -8,7 +8,8 @@ const BORDER: u64 = 128 << 20;
 
 /// What the second Linux gets as the running one has it: the same areas of memory, the same consoles, and the words
 /// that change how the hardware is seen.
-const SAME: [&str; 9] = ["memmap", "console", "acpi", "iommu", "intel_iommu", "amd_iommu", "pci", "tsc", "clocksource"];
+const SAME: [&str; 10] =
+    ["memmap", "console", "acpi", "iommu", "intel_iommu", "amd_iommu", "pci", "tsc", "clocksource", "no-kvmclock"];
 
 /// The words that change what the processor can do, or how Linux guards against its faults, which KVM passes on to
 /// machines. Whatever is missing here shows as a difference when the second Linux compares.
@@ -63,13 +64,26 @@ const PROCESSOR: [&str; 47] = [
 ];
 
 /// maxcpus=1: with nr_cpus=1 the other processors could never be brought back later. kho=off: it would look for memory
-/// that an orderly change of kernels hands over. The last two: a second Linux that fails starts the server again.
-const OWN: &str = "maxcpus=1 kho=off reset_devices quiet oops=panic panic=-1";
+/// that an orderly change of kernels hands over. irdma: Ubuntu loads it by itself for a card that has it, and it takes
+/// 2.7 GiB for each port. cloud-init: at each start it can ask the provider for the network by a DHCP client of its own,
+/// and then it takes away the routes that were put back. What it wrote for netplan stays in force. The last two: a second
+/// Linux that fails starts the server again.
+const OWN: &str =
+    "maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled reset_devices quiet oops=panic panic=-1";
 
-/// The two areas as the installer wrote them down (/var/lib/raise/areas).
+/// A driver can hang while the server restarts. Without this word the kernel stops most watchdogs before the drivers.
+pub const STRIKES: &str = "watchdog.stop_on_reboot=0";
+
+/// How fast the time counter runs, and that nobody has to measure it. The kernel has no other word for the second.
+pub const RATE: &str = "tsc_early_khz=";
+const RATE_KNOWN: &str = "tsc_known_freq";
+/// The kernel reads no more of one word than this.
+const LONGEST_WORD: usize = 127;
+
+/// The areas as the installer wrote them down (/var/lib/raise/areas). A server without machines has no region for them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Areas {
-    pub region: (u64, u64),
+    pub region: Option<(u64, u64)>,
     pub keep: (u64, u64),
     pub keep_id: String,
 }
@@ -87,7 +101,7 @@ impl Areas {
             bytes(value).ok_or(format!("{name}={value} is no number"))
         };
         Ok(Areas {
-            region: (number("REGION_AT")?, number("REGION_SIZE")?),
+            region: Some((number("REGION_AT")?, number("REGION_SIZE")?)).filter(|(_, size)| *size != 0),
             keep: (number("KEEP_AT")?, number("KEEP_SIZE")?),
             keep_id: value("KEEP_ID")?.into(),
         })
@@ -128,10 +142,33 @@ fn marked(line: &str, mark: char) -> Vec<(u64, u64)> {
         .collect()
 }
 
+/// The words that give the second Linux the rate of the time counter as this one has it, in kHz. Each Linux measures it
+/// anew and finds another one, by some millionths, and a clock of a machine that has run for days goes on with that
+/// error. The first word alone counts only until the kernel measures again, a second later. Of several `setcpuid` only
+/// the last one counts. No words when the kernel would not read all of them.
+fn rate_words(running: &str, rate: u32) -> Option<String> {
+    let given = running.split_whitespace().filter_map(|word| word.strip_prefix("setcpuid=")).next_back();
+    let mut flags: Vec<&str> = given.unwrap_or_default().split(',').filter(|flag| !flag.is_empty()).collect();
+    if !flags.contains(&RATE_KNOWN) {
+        flags.push(RATE_KNOWN);
+    }
+    let flags = flags.join(",");
+    (flags.len() <= LONGEST_WORD).then(|| format!("{RATE}{rate} setcpuid={flags}"))
+}
+
+/// What the first program has to know of the Linux that may crash.
+pub enum Told {
+    /// Where virtax's module writes down which processors stopped.
+    Answers(Order),
+    /// Only its boot id, on a server without that module.
+    Boot(String),
+}
+
 /// Makes it from the running Linux' own line. Both must have the same areas: what only one of them leaves alone, the
 /// other one overwrites.
-pub fn line(running: &str, areas: &Areas, order: &Order) -> Result<String, String> {
-    for (what, mark, area) in [("kept region", '$', areas.region), ("kept disk", '!', areas.keep)] {
+pub fn line(running: &str, areas: &Areas, told: &Told, rate: Option<u32>) -> Result<String, String> {
+    let region = areas.region.map(|region| ("kept region", '$', region));
+    for (what, mark, area) in region.into_iter().chain([("kept disk", '!', areas.keep)]) {
         let (at, size) = area;
         if !marked(running, mark).contains(&area) {
             return Err(format!(
@@ -142,15 +179,24 @@ pub fn line(running: &str, areas: &Areas, order: &Order) -> Result<String, Strin
             return Err(format!("the {what} at {at:#x} does not start and end on a border of 128 MiB"));
         }
     }
-    let (at, size) = areas.region;
-    if !(at..at + size).contains(&order.at) {
-        return Err(format!("the module's kept region is not the one of {size} bytes at {at:#x} that was set aside"));
-    }
+    let told = match (told, areas.region) {
+        (Told::Answers(order), Some((at, size))) if (at..at + size).contains(&order.at) => order.to_string(),
+        (Told::Answers(_), Some((at, size))) => {
+            return Err(format!(
+                "the module's kept region is not the one of {size} bytes at {at:#x} that was set aside"
+            ));
+        }
+        (Told::Answers(_), None) => return Err("no kept region was set aside for the machines of this server".into()),
+        (Told::Boot(boot), _) => order::boot_word(boot),
+    };
     let same = running
         .split_whitespace()
         .filter(|word| SAME.contains(&word.split('=').next().unwrap_or_default()))
         .map(str::to_owned);
-    let line = same.chain(switches(running)).chain([OWN.into(), order.to_string()]).collect::<Vec<_>>().join(" ");
+    let rate = rate.and_then(|rate| rate_words(running, rate));
+    let switches = switches(running).into_iter().filter(|word| rate.is_none() || !word.starts_with("setcpuid="));
+    let own = [Some(OWN.into()), Some(STRIKES.into()), rate.clone(), Some(told)];
+    let line = same.chain(switches).chain(own.into_iter().flatten()).collect::<Vec<_>>().join(" ");
     if line.len() > LONGEST {
         return Err(format!("the command line of the second Linux has {} letters, more than {LONGEST}", line.len()));
     }
@@ -165,9 +211,14 @@ mod tests {
     const RUNNING: &str = "BOOT_IMAGE=/boot/vmlinuz root=UUID=1 ro memmap=1024M$0x100000000 memmap=1024M!0x140000000 \
         crashkernel=512M console=tty1 console=ttyS0,115200 quiet nr_cpus=4 amd_iommu=on kvm_amd.avic=0 mitigations=off \
         nosmt panic=30";
+    const KHZ: Option<u32> = Some(2_994_374);
 
-    fn order() -> Order {
-        Order { number: 1, at: 0x1_0000_0000, boot: "b".into() }
+    fn answers(number: u64, at: u64, boot: &str) -> Told {
+        Told::Answers(Order { number, at, boot: boot.into() })
+    }
+
+    fn order() -> Told {
+        answers(1, 0x1_0000_0000, "b")
     }
 
     fn areas() -> Areas {
@@ -177,21 +228,31 @@ mod tests {
     #[test]
     fn the_whole_line() {
         assert_eq!(
-            line(RUNNING, &areas(), &order()).as_deref(),
+            line(RUNNING, &areas(), &order(), KHZ).as_deref(),
             Ok("memmap=1024M$0x100000000 memmap=1024M!0x140000000 console=tty1 console=ttyS0,115200 amd_iommu=on \
-                kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off reset_devices quiet oops=panic panic=-1 \
-                raise.still=0000000000000001@0x100000000 raise.boot=b")
+                kvm_amd.avic=0 mitigations=off nosmt maxcpus=1 kho=off module_blacklist=irdma cloud-init=disabled \
+                reset_devices quiet oops=panic panic=-1 \
+                watchdog.stop_on_reboot=0 tsc_early_khz=2994374 setcpuid=tsc_known_freq raise.still=0000000000000001@0x100000000 raise.boot=b")
         );
     }
 
     #[test]
     fn the_line_of_a_third_linux_is_that_of_the_second() {
-        let second = line(RUNNING, &areas(), &order()).expect("a line");
+        let second = line(RUNNING, &areas(), &order(), KHZ).expect("a line");
         // The kernel puts the place of the dead one's memory in front of it, which is no place in the next one.
         let running = format!("elfcorehdr=0x50000000 {second}");
-        let next = Order { number: 2, at: 0x1_0000_0000, boot: "c".into() };
-        let third = line(&running, &areas(), &next).expect("a line");
+        let next = answers(2, 0x1_0000_0000, "c");
+        let third = line(&running, &areas(), &next, KHZ).expect("a line");
         assert_eq!(third, second.replace("=0000000000000001@", "=0000000000000002@").replace("boot=b", "boot=c"));
+    }
+
+    #[test]
+    fn cloud_init_stays_out_of_every_second_linux() {
+        for word in ["", " cloud-init=enabled", " cloud-init=disabled"] {
+            let made = line(&format!("{RUNNING}{word}"), &areas(), &order(), KHZ).expect("a line");
+            let words: Vec<&str> = made.split(' ').filter(|word| word.starts_with("cloud-init")).collect();
+            assert_eq!(words, ["cloud-init=disabled"], "beside{word}");
+        }
     }
 
     #[test]
@@ -202,28 +263,59 @@ mod tests {
             ("memmap=1024M!", "memmap=512M!", "kept disk"),
             ("1024M$0x1", "1024M!0x1", "kept region"),
         ] {
-            let error = line(&RUNNING.replace(from, to), &areas(), &order()).expect_err(from);
+            let error = line(&RUNNING.replace(from, to), &areas(), &order(), KHZ).expect_err(from);
             assert!(error.contains(reason), "{from}: {error}");
         }
         let both = RUNNING.replace(" memmap=1024M!0x140000000", ",1G!0x140000000");
-        assert!(line(&both, &areas(), &order()).is_ok(), "one word may name two areas");
+        assert!(line(&both, &areas(), &order(), KHZ).is_ok(), "one word may name two areas");
     }
 
     #[test]
     fn another_region_of_the_module_is_refused() {
         for at in [0xff_ffff_f000, 0x1_4000_0000, 0] {
-            let error = line(RUNNING, &areas(), &Order { at, ..order() }).expect_err("another place");
+            let error = line(RUNNING, &areas(), &answers(1, at, "b"), KHZ).expect_err("another place");
             assert!(error.contains("not the one of 1073741824 bytes at 0x100000000"), "{at:#x}: {error}");
         }
     }
 
     #[test]
+    fn a_server_without_machines_has_only_a_kept_disk() {
+        let text = AREAS.replace("REGION_AT=0x100000000\nREGION_SIZE=1073741824", "REGION_AT=0x0\nREGION_SIZE=0x0");
+        let areas = Areas::read(&text).expect("areas");
+        assert_eq!(areas.region, None);
+        let running = RUNNING.replace("memmap=1024M$0x100000000 ", "");
+        let made = line(&running, &areas, &Told::Boot("b".into()), None).expect("a line");
+        assert!(made.starts_with("memmap=1024M!0x140000000 console=tty1 "), "{made}");
+        assert!(
+            made.ends_with(" panic=-1 watchdog.stop_on_reboot=0 raise.boot=b") && !made.contains("raise.still="),
+            "{made}"
+        );
+        assert!(line(&running, &areas, &order(), None).expect_err("machines").contains("no kept region"));
+        let without = running.replace("memmap=1024M!0x140000000", "");
+        assert!(line(&without, &areas, &Told::Boot("b".into()), None).expect_err("no disk").contains("kept disk"));
+    }
+
+    #[test]
     fn borders_and_length() {
-        let odd = Areas { region: (0x1_0100_0000, 1 << 30), ..areas() };
+        let odd = Areas { region: Some((0x1_0100_0000, 1 << 30)), ..areas() };
         let running = RUNNING.replace("$0x100000000", "$0x101000000");
-        assert!(line(&running, &odd, &order()).expect_err("odd").contains("128 MiB"));
+        assert!(line(&running, &odd, &order(), KHZ).expect_err("odd").contains("128 MiB"));
         let long = format!("{RUNNING} pci={}", "x".repeat(LONGEST));
-        assert!(line(&long, &areas(), &order()).expect_err("long").contains("letters"));
+        assert!(line(&long, &areas(), &order(), KHZ).expect_err("long").contains("letters"));
+    }
+
+    #[test]
+    fn one_word_has_every_flag_that_is_set() {
+        let running = format!("{RUNNING} setcpuid=1 no-kvmclock setcpuid=umip,17");
+        let made = line(&running, &areas(), &order(), Some(5)).expect("a line");
+        assert!(made.contains(" no-kvmclock ") && made.contains(" tsc_early_khz=5 "), "{made}");
+        assert_eq!(made.matches("setcpuid=").count(), 1);
+        assert!(made.contains(" setcpuid=umip,17,tsc_known_freq "), "{made}");
+        let long = format!("{RUNNING} setcpuid={}", "1,".repeat(60));
+        let made = line(&long, &areas(), &order(), Some(5)).expect("a line");
+        assert!(made.contains(" setcpuid=1,1,") && !made.contains(RATE), "all of it or nothing: {made}");
+        let made = line(&running, &areas(), &order(), None).expect("a line");
+        assert!(made.contains(" setcpuid=umip,17 ") && !made.contains(RATE), "{made}");
     }
 
     #[test]

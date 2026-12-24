@@ -1,5 +1,7 @@
 """Run the outside controls through a dedicated QEMU server's SSH interface."""
 import argparse
+from contextlib import contextmanager
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -9,23 +11,39 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE.parent / "qemu/server.sh"
+# The release of virtax that the test servers load today. The judges know the earlier ones too.
+TODAY = re.search(r"(?m)^version (\S+)$", (SERVER.parent / "virtax.txt").read_text())[1]
+DRIVERS = {"qemu": SERVER, "metal": HERE.parent / "metal/server.sh"}
 if __package__:
-    from .judge import KERNEL, OURS, SCHEMA, VERSION, platform_faults, totals
+    from .judge import KERNEL, SCHEMA, platform_faults, release, totals
     from .witness import BOOT, Witness, inspect, save, tell
     from ..qemu.session import recovery, session, startup
 else:
     sys.path.insert(0, str(SERVER.parent))
     from session import recovery, session, startup
-    from judge import KERNEL, OURS, SCHEMA, VERSION, platform_faults, totals
+    from judge import KERNEL, SCHEMA, platform_faults, release, totals
     from witness import BOOT, Witness, inspect, save, tell
 
 # To reach the guest's serial port at a busy server. The guest repeats its line for longer.
 ATTACH = 20  # seconds
+
+
+def our_build():
+    """The commit of our build of virtax, from the list that tests/qemu/release.sh wrote with it.
+    AYW_BUILD names another such list. None: there is no build of ours."""
+    named, path = os.getenv("AYW_BUILD"), SERVER.parent / "release.txt"
+    if not named and not path.exists():
+        return None
+    found = re.search(r"(?m)^commit ([0-9a-f]{40})$", Path(named or path).read_text())
+    if not found:
+        raise ValueError("the list of our build names no commit")
+    return found[1]
 
 
 class Ear:
@@ -72,11 +90,14 @@ class Rig:
     image = ("docker.io/library/python:3.12-alpine@sha256:"
              "3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc")
 
-    def __init__(self, number, script=SERVER):
+    def __init__(self, number, script=None, kind="qemu"):
+        """`kind`: a virtual server on this computer, or a real one that this computer listens to."""
         if type(number) is not int or number < 1:
             raise ValueError("server number")
-        self.number = str(number)
-        self.script = str(script)
+        self.number, self.kind = str(number), kind
+        self.script = str(script or DRIVERS[kind])
+        self.build = our_build()
+        self.salt = secrets.token_hex(16)  # Never written down: see run.target.
         self.cpus = 2
         self.takeover = False  # Does this server hold a second Linux of ours?
         self.word = secrets.token_hex(16)
@@ -94,6 +115,26 @@ class Rig:
             # A failed CLI command can include the private endpoint in stderr.
             raise RuntimeError(f"{action} failed ({result.returncode})")
         return result.stdout.decode(errors="replace" if action == "console" else "strict")
+
+    def desk(self, command, timeout=120):
+        """Runs this where vx is. In a cluster that is another server than the one with the machine."""
+        return self.call("ssh", command, timeout=timeout)
+
+    def key_files(self, folder):
+        """The private keys of this server that this computer holds."""
+        if self.kind == "qemu":
+            return [folder.parent / "key", folder / "ssh_host_ed25519_key"]
+        info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
+        return [Path(info["login_file"])]
+
+    @contextmanager
+    def keys(self, folder):
+        """Files with all the keys of this server: those, and the one of virtax, which lies only there."""
+        with tempfile.TemporaryDirectory(dir=folder) as d:
+            own = Path(d) / "api"
+            own.touch(0o600)
+            own.write_text(self.desk("cat /root/cluster/.virtax-state/api-key", timeout=10))
+            yield [*self.key_files(folder), own]
 
     def scan(self, path, offset):
         path.mkdir(parents=True, exist_ok=True)
@@ -118,8 +159,7 @@ class Rig:
     def vx(self, *args, timeout=60):
         cmd = shlex.join(["timeout", str(timeout), "vx", *args])
         try:
-            return self.call("ssh", "set -e; if test -r ./env; then . ./env; fi; " + cmd,
-                             timeout=timeout + 5)
+            return self.desk("set -e; if test -r ./env; then . ./env; fi; " + cmd, timeout=timeout + 5)
         except RuntimeError as exc:
             raise RuntimeError("vx " + " ".join(args[:2])) from exc
 
@@ -146,11 +186,12 @@ class Rig:
     def disk(self, owner):
         """A copy of the disk that was prepared on the server, or a new one from the image. A server
         without a network needs the prepared one: ~/python.disk holds the ID of a disk that virtax
-        made of exactly this image, which its name says by hash."""
-        base = self.call("ssh", 'if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
+        made of exactly this image. The hash in its name says so, from whatever place it was fetched."""
+        base = self.desk('if test -s "$HOME/python.disk"; then cat "$HOME/python.disk"; fi').strip()
         if base:
             row = json.loads(self.vx("disk", "get", base, "--json"))
-            if row["says"]["image"] != self.image or row["ready"] is not True:
+            same = str(row["says"]["image"]).endswith("@" + self.image.split("@")[1])
+            if not same or row["ready"] is not True:
                 raise NoImage("the disk that ~/python.disk names is not a ready one of " + self.image)
             disk = self.make(owner, "disk", "copy", base)["id"]
         else:
@@ -165,23 +206,42 @@ class Rig:
                           + self.image) from exc
         return disk
 
+    def callers(self):
+        """Who may reach the guest's port. A real server stands in the open internet, and virtax takes a
+        public port off the network card before the server's own filter sees the packet. So there only the
+        computer that asks is let in, which is the one that listens. A virtual one has a network of its own."""
+        if self.kind == "qemu":
+            return []
+        info = dict(line.split("=", 1) for line in self.call("show", timeout=30).splitlines())
+        address = ipaddress.ip_address(info["listener_address"].strip())
+        if address.is_unspecified:
+            raise ValueError("listener address")
+        return [str(ipaddress.ip_network(address))]
+
     def create(self, owner):
         def make(kind, *args, command=()):
             return self.make(owner, kind, *args, command=command)
 
+        callers = self.callers()
         disk = self.disk(owner)
         net = make("network", "create")["id"]
         machine = make(
             "machine", "create", disk, "--name", owner.run, "--cpus", str(self.cpus), "--memory", "512M",
             "--net", "eth0=" + net, "--wait", command=("--", "python", "-I", "-c",
             (HERE / "work.py").read_text(), "8080", (HERE / "guest.sh").read_text(), "/dev/console"))["id"]
-        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080")
+        port = make("port", "allocate", "ports", "tcp", "--to", machine + ":eth0:8080",
+                    *(word for block in callers for word in ("--from", block)))
+        if callers and port.get("from") != callers:
+            raise ValueError("the port is open to others")
         self.machine = machine
-        self.version = self.call("ssh", "if test -r ./env; then . ./env; fi; vx version").strip()
-        if not (OURS.fullmatch(self.version) if self.takeover else self.version == VERSION):
-            raise ValueError("unexpected virtax build")
+        self.version = self.desk("if test -r ./env; then . ./env; fi; vx version").strip()
+        self.right_release()
         self.target = f"{port['address']}:{port['port']}"
         self.inspection()
+
+    def right_release(self):
+        if release(self.version, self.takeover, self.build) != TODAY:
+            raise ValueError("unexpected virtax build")
 
     def ear(self):
         """A program that writes what comes out of the guest's serial port. It ends by itself."""
@@ -230,11 +290,15 @@ class Rig:
             raise ValueError("unexpected guest kernel")
         return w
 
+    def guests(self):
+        """The processes on this server that run a guest now. virtax keeps some more, for the next ones."""
+        return self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
+                         "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+
     def stop_guest(self):
         """All processors of the guest stand still, from outside: the process that runs it is stopped.
         There is one process with processors of a guest on this server, or none is touched."""
-        found = self.call("ssh", "for d in /proc/[0-9]*; do test \"$(cat $d/comm 2> /dev/null)\" = virtax-vmm "
-                          "&& ls -l $d/fd | grep -q kvm-vcpu && echo ${d#/proc/}; done; true", timeout=10).split()
+        found = self.guests()
         if len(found) != 1 or not found[0].isdecimal():
             raise ValueError("the machine's process")
         self.call("ssh", halt(found[0]), timeout=15)
@@ -246,13 +310,13 @@ class Rig:
     def second(self):
         """Which Linux runs there, if a crash started it: only such a one has the crash's memory."""
         lines = self.call("ssh", "test -e /proc/vmcore || exit 0; uname -r; uname -v; "
-                          "cat /proc/sys/kernel/random/boot_id", timeout=10).splitlines()
+                          "cat /proc/sys/kernel/random/boot_id /proc/uptime", timeout=10).splitlines()
         if not lines:
             return None
-        release, build, start = lines
+        release, build, start, up = lines
         if not BOOT.fullmatch(start):
             raise ValueError("server boot ID")
-        return dict(release=release, build=build, boot=start)
+        return dict(release=release, build=build, boot=start, up_ms=int(float(up.split()[0]) * 1000))
 
     def state(self, after=False):
         """A guest that is down after a crash is a result. Before one it stops the run."""
@@ -316,7 +380,7 @@ def main():
         parser.error("run or rounds")
     root = Path("results") / args.run
     root.mkdir(parents=True)
-    rig = Rig(args.server, os.getenv("AYW_SERVER", SERVER))
+    rig = Rig(args.server, os.getenv("AYW_SERVER"))
     with session(args.run) as owner:
         with startup():
             rig.create(owner)

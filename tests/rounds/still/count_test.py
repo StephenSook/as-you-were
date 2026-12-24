@@ -8,17 +8,21 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+LIST = (HERE.parents[2] / "raise/image/devices").read_text().splitlines()
+DEVICES = len([name for name in LIST if not name.startswith("#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
     "[   14.9] planted by a test: a wrong write in an interrupt, on processor 1\n"
     "[   14.9] BUG: kernel NULL pointer dereference, address: 0000000000000000\n"
     "[   14.9] Oops: Oops: 0002 [#1] SMP NOPTI\n"
 )
+LINE = "look: my line is elfcorehdr=0x1f000000 memmap=1M$0x10 memmap=1M!0x20 maxcpus=1 panic=-1 raise.still=1@0x10 raise.boot=b1\n"
 LOOK = (
     "look: the machines would go on now\n"
-    "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
-    "look: 6 devices of machines work\n"
-    "look: the region of kept memory is there again, with 64 of 64 pages as they were\n"
+    + LINE
+    + "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
+    f"look: {DEVICES} devices of machines work\n"
+    "look: the region of kept memory is there again, with 64 of 64 pages as they were, and 0 of 0 older ones\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
 )
@@ -26,13 +30,20 @@ OWN = "raise-first: the server's own system starts beside the machines\n"
 DUMP = "[   14.0] kdump-tools[315]:  * kdump-tools: saved vmcore in /var/crash/1\n[   14.1] reboot: Restarting system\n"
 SECOND = "a=1 raise.still=1@0x1\n-r-------- 1 root root 1 Dec 23 19:17 /proc/vmcore\ndegraded\nmasked\n"
 USUAL = "a=1\nls: cannot access '/proc/vmcore': No such file or directory\nrunning\nenabled\n"
+WATCHED = "a=1 raise.still=1@0x1\ni6300ESB timer\nRebootWatchdogUSec=2min\n"
 STAYED, AWAY = "up for 731 s, the same Linux\n", "up for 20 s, another Linux\n"
-FOUND = {"regions": 1, "layers": 1, "bytes": 278528}
-WAKE = {"went_on": True, "reasons": [], "processors": 4, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
+FOUND = {"regions": 1, "layers": 1, "bytes": 262144}
+KHZ = 3_792_854
+WAKE = {"keeps": "machines", "went_on": True, "reasons": [], "processors": 4, "asleep": 0, "counter_khz": KHZ, "after_ms": 900, "utc": 5, "differences": [], "found": FOUND}
+# The second crash of two: what was kept over the first one is there again too.
+BOTH = {**WAKE, "found": {"regions": 2, "layers": 2, "bytes": 524288}}
+LOOK2 = LOOK.replace("0 of 0 older", "1 of 1 older")
 TAKEN = "raise-first: the copy of the crash path's room is taken away\n"
 LAYOUT = "the kept memory is not used again: 8 bytes at 0x10 are not used: the kernel that crashed had it laid out in another way"
 UNUSED = "virtax's module found nothing of the dead Linux in the kept memory"
 STRANGER = "0000:00:06.0 (1234:11e8) may write into memory and is not on the list"
+STUCK = "[    0.9] planted: 0000:00:05.0 stays on the bus\n"
+STAYS = "card 0000:00:05.0 (1b36:0010) does not leave the bus"
 DEVICE = "there is no /dev/vhost-net, which machines need"
 
 
@@ -88,27 +99,47 @@ ENDS = "".join(
 GONE = ENDS.replace("file 0 socket 0 kvm 0 tun 0 kept 0", "file 80 socket 80 kvm 80 tun 80 kept 80")
 
 
-def reason(wake, boot="b1"):
+# The same on a server that is only an ingress node.
+CALLERS = {**WAKE, "keeps": "connections", "after_ms": None, "counter_khz": None, "found": None}
+LOOK3 = (
+    "look: the connections would go on now\n"
+    + LINE.replace("memmap=1M$0x10 ", "").replace("raise.still=1@0x10 ", "")
+    + "".join(LOOK.splitlines(keepends=True)[-2:])
+)
+LEFT = "1 of 4 processors did not answer the stop"
+
+
+SHORT = "no machine goes on: web-1: its state is torn; planted: " + 3945 * "x"
+ENDED = " (/next ended: exit status: 1)"
+
+
+def reason(wake, boot="b1", why=None):
     """What the first program leaves on the server's own drive when it starts the server again."""
-    why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
+    why = why or "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines"):
     """The word that count.py has for this round."""
     if last is None:
-        last = "" if OWN in console or kind == "stranger" else reason(wake)
+        last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
     with tempfile.TemporaryDirectory() as folder:
         to = Path(folder) / f"{kind}-1"
         to.mkdir()
-        (to / "round.json").write_text(json.dumps({"kind": kind, "deaf": -1, "processors": 4, "boot": "b1"}))
+        (Path(folder) / "twice-1").mkdir(exist_ok=True)
+        (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ}))
+        khz, measured = clock
+        (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
+        (to / "measured.txt").write_text(measured)
         (to / "console.txt").write_text(console)
         (to / "wake.jsonl").write_text(json.dumps(wake) + "\n")
         (to / "segfaults.txt").write_text(segfaults)
         (to / "system.txt").write_text(system)
+        (to / "restart.txt").write_text(system)
         (to / "old.txt").write_text(old)
         (to / "monitors.txt").write_text(monitors)
         (to / "last.json").write_text(last)
+        (to / "modes.txt").write_text(modes)
         run = subprocess.run(
             [sys.executable, "-I", HERE / "count.py", to], capture_output=True, text=True, check=False
         )
@@ -120,9 +151,50 @@ def no(reason):
     return {**WAKE, "went_on": False, "reasons": [reason], "found": None}
 
 
+def timed(kind, handed_on, measured, used=None):
+    """A round in which only the rate of the time counter is of interest."""
+    wake, look = (BOTH, LOOK2) if kind == "again" else (WAKE, LOOK)
+    return kind, PANIC + look, {**wake, "counter_khz": used or KHZ}, "", "", "", "", None, "700 700 600\n", (handed_on, measured)
+
+
+def callers(kind, console, wake=CALLERS):
+    """A round on a server without machines."""
+    return kind, PANIC + console, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "connections"
+
+
+def alive(wake, said):
+    """The record of a second Linux that saw a processor of the dead one that had not stopped."""
+    return {**wake, "went_on": False, "reasons": [said], "found": None, "processors": None, "after_ms": None}
+
+
+ALIVE = "processor 2 (APIC 2) did not answer the stop"
+WROTE = LOOK3.replace(" 0 of 917210", " 12 of 917210").replace("counted 0", "counted 99")
+
+TOLD = {
+    "protected": False,
+    "why": ["this Linux is the second one, awake since a crash, and none waits behind it: restart the server when it suits"],
+    "comeback": True,
+    "crashes": 1,
+    "last_crash": {"utc": 5, "text": "it went on in a second Linux"},
+    "notes": ["there is no watchdog here: when a restart of this server hangs, somebody has to press reset"],
+}
+
+
+def said(without=TOLD, then=None):
+    """What raise status said there, without a watchdog and then with one."""
+    return json.dumps(without) + "\n" + json.dumps(then or {**without, "notes": []}) + "\n"
+
+
+def restart(kind, end="back after 131 s\n", console=OWN + "[    9.0] hang: planted: this driver's shutdown never returns\n", before=WATCHED, status=said()):
+    """A round in which a driver hangs while the second Linux restarts the server."""
+    return kind, PANIC + LOOK + console, WAKE, "", status + before + end
+
+
 CASES = [
     ("a round that is right", "as it has to be", ("whole", PANIC + LOOK)),
     ("a crash without a word of a panic", "as it has to be", ("oops", OOPS + LOOK)),
+    ("the same in a program's call", "as it has to be", ("program", OOPS + LOOK)),
+    ("a panic where that was planted", "WRONG", ("program", PANIC + LOOK)),
     ("an oops where a panic was planted", "WRONG", ("whole", PANIC + OOPS[OOPS.index("[   14.9] BUG") :] + LOOK)),
     ("a second panic", "WRONG", ("whole", PANIC + LOOK + "[    2.0] Kernel panic - not syncing: Fatal exception\n")),
     ("a processor that hangs", "WRONG", ("whole", PANIC + LOOK + "[   30.0] watchdog: BUG: soft lockup - CPU#1\n")),
@@ -140,11 +212,41 @@ CASES = [
     ("the dump tool takes it away", "as it has to be", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", USUAL + STAYED)),
     ("it goes away without the dump tool", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN, WAKE, "", USUAL + STAYED)),
     ("the dump tool ran and it stays all the same", "WRONG", ("CONTROL-system", PANIC + LOOK + OWN + DUMP, WAKE, "", SECOND + STAYED)),
+    ("a restart that hangs is ended", "as it has to be", restart("restart")),
+    ("nobody ends it", "WRONG", restart("restart", "hangs, 300 s after the word\n")),
+    ("it did not hang", "INCOMPLETE", restart("restart", "back after 12 s\n", OWN)),
+    ("it came back too early for a watchdog", "WRONG", restart("restart", "back after 20 s\n")),
+    ("no watchdog was there", "WRONG", restart("restart", before=WATCHED.replace("i6300ESB timer\n", ""))),
+    ("nobody set two minutes", "WRONG", restart("restart", before=WATCHED.replace("2min", "10min"))),
+    ("raise status says that it is protected", "WRONG", restart("restart", status=said({**TOLD, "protected": True}))),
+    ("raise status knows of no crash", "WRONG", restart("restart", status=said({**TOLD, "last_crash": None}))),
+    ("raise status misses a watchdog that is there", "WRONG", restart("restart", status=said(then=TOLD))),
+    ("raise status says nothing", "WRONG", restart("restart", status="")),
+    ("the kernel stops the watchdog", "as it has to be", restart("CONTROL-restart", "hangs, 300 s after the word\n")),
+    ("the kernel stops it, and it ends all the same", "WRONG", restart("CONTROL-restart")),
     ("disks of another boot", "as it has to be", ("disks", PANIC, no(OTHER_BOOT))),
     ("the module loaded all the same", "WRONG", ("disks", PANIC, {**no(OTHER_BOOT), "found": FOUND})),
     ("no copy of the crash path's room", "WRONG", ("whole", PANIC + LOOK.replace("look: the copy", "look: a copy"))),
     ("a copy that is of another crash", "WRONG", ("whole", PANIC + LOOK.replace("crash: 1", "crash: 0"))),
     ("a region with a page that is not as it was", "WRONG", ("whole", PANIC + LOOK.replace("64 of", "63 of"))),
+    ("two crashes, the first of them", "as it has to be", ("twice", PANIC + LOOK + OWN)),
+    ("two crashes, and no own system between", "WRONG", ("twice", PANIC + LOOK)),
+    ("two crashes, the second of them", "as it has to be", ("again", PANIC + LOOK2, BOTH)),
+    ("the second one without what was kept over the first", "WRONG", ("again", PANIC + LOOK, WAKE)),
+    ("the second one with what was kept before, but not as it was", "WRONG", ("again", PANIC + LOOK2.replace("1 of 1", "0 of 1"), BOTH)),
+    ("a line with a place of the start before", "WRONG", ("again", PANIC + LOOK2.replace("is elf", "is elfcorehdr=0x5 elf"), BOTH)),
+    ("others can read what is kept", "WRONG", ("whole", PANIC + LOOK, WAKE, "", "", "", "", None, "755 755 644\n")),
+    ("another rate of the time counter", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "counter_khz": KHZ + 1})),
+    ("no rate was handed on", "WRONG", timed("whole", None, "")),
+    ("the third Linux got another one than the second", "WRONG", timed("again", KHZ + 9, "", KHZ + 9)),
+    ("the second Linux measures it itself", "as it has to be", timed("CONTROL-clock", None, f"{KHZ}\n", KHZ + 9)),
+    ("and finds the same", "WRONG", timed("CONTROL-clock", None, f"{KHZ}\n")),
+    ("a processor that stays asleep and is not named", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "asleep": None})),
+    ("another one is named", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "asleep": 1})),
+    ("a line with a word twice", "WRONG", ("whole", PANIC + LOOK.replace("panic=-1", "x=1 x=1 panic=-1"))),
+    ("a line without a place of the dead one's memory", "WRONG", ("whole", PANIC + LOOK.replace("elfcorehdr=0x1f000000 ", ""))),
+    ("a line for another crash", "WRONG", ("whole", PANIC + LOOK.replace("raise.boot=b1", "raise.boot=b2"))),
+    ("no line at all", "WRONG", ("whole", PANIC + LOOK.replace(LINE, ""))),
     ("a module that found no region", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": {**FOUND, "regions": 0}})),
     ("a module that did not find all", "WRONG", ("whole", PANIC + LOOK, {**WAKE, "found": None})),
     ("another layout of the kept memory", "as it has to be", ("layout", PANIC + TAKEN, no(LAYOUT))),
@@ -155,12 +257,35 @@ CASES = [
     ("another reason than that", "WRONG", ("device", PANIC, no(UNUSED))),
     ("the own system is not told", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", "")),
     ("it is told of another crash", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(OTHER_BOOT), "b0"))),
+    ("it is told another time", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason({**no(OTHER_BOOT), "utc": 1}))),
     ("it is told another reason", "WRONG", ("disks", PANIC, no(OTHER_BOOT), "", "", "", "", reason(no(UNUSED)))),
+    ("the program's own words", "as it has to be", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + ENDED))),
+    ("all of them", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT + "x" + ENDED))),
+    ("not how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why=SHORT))),
+    ("only how it ended", "WRONG", ("words", PANIC + LOOK, WAKE, "", "", "", "", reason(WAKE, why="/next ended: exit status: 1"))),
     ("a strange card", "as it has to be", ("stranger", PANIC, no(STRANGER))),
     ("a strange card, and an older reason on the drive", "as it has to be", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(UNUSED), "b0"))),
     ("a strange card, and its drive is written", "WRONG", ("stranger", PANIC, no(STRANGER), "", "", "", "", reason(no(STRANGER)))),
-    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
+    ("a card that stays on the bus", "as it has to be", ("stuck", PANIC + STUCK, no(STAYS))),
+    ("another card is named", "WRONG", ("stuck", PANIC + STUCK.replace("05.0", "04.0"), no(STAYS))),
+    ("no card stays there", "WRONG", ("stuck", PANIC, no(STAYS))),
+    ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace(f"{DEVICES} devices", f"{DEVICES - 1} devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
+    ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
+    ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),
+    ("a server without machines", "as it has to be", callers("whole", LOOK3)),
+    ("where the machines go on", "WRONG", callers("whole", LOOK)),
+    ("one that is judged as one with machines", "WRONG", callers("whole", LOOK3, {**CALLERS, "keeps": "machines"})),
+    ("one with a region on its line", "WRONG", callers("whole", LOOK3.replace("memmap=1M!", "memmap=1M$0x10 memmap=1M!"))),
+    ("one with a place for answers on its line", "WRONG", callers("whole", LOOK3.replace("raise.boot", "raise.still=1@0x10 raise.boot"))),
+    ("one where the module found something", "WRONG", callers("whole", LOOK3, {**CALLERS, "found": FOUND})),
+    ("one where somebody wrote", "WRONG", callers("whole", WROTE)),
+    ("one with a deaf processor", "as it has to be", callers("deaf", "", alive(CALLERS, LEFT))),
+    ("that goes on all the same", "WRONG", callers("deaf", LOOK3)),
+    ("that says another number", "WRONG", callers("deaf", "", alive(CALLERS, LEFT.replace("1 of", "2 of")))),
+    ("the control that does not care", "as it has to be", callers("CONTROL-deaf", WROTE, {**alive(CALLERS, LEFT), "went_on": True})),
+    ("and where nobody wrote", "WRONG", callers("CONTROL-deaf", LOOK3, {**alive(CALLERS, LEFT), "went_on": True})),
     ("a fault of the computer below", "INCOMPLETE", ("whole", PANIC + LOOK, WAKE, "a[1]: segfault at 1 ip 2 sp 3 error 46\n")),
 ]
 
@@ -229,4 +354,10 @@ def main():
     sys.exit(failed > 0)
 
 
-main()
+def test_count_sees_what_is_wrong():
+    for what, want, case in CASES:
+        assert judged(*case) == want, what
+
+
+if __name__ == "__main__":
+    main()

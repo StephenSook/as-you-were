@@ -113,7 +113,7 @@ void region_look(void)
 	struct regions regions = { .entries = (word)(unsigned long)list, .capacity = 8 };
 	char text[128], wanted[80] = "";
 	FILE *line = fopen("/proc/cmdline", "r");
-	int file = control(), mine = 0, whole = 0;
+	int file = control(), mine = 0, whole = 0, older = 0;
 
 	while (line && fscanf(line, "%127s", text) == 1)
 		if (!strncmp(text, "raise.boot=", 11))
@@ -127,10 +127,9 @@ void region_look(void)
 	for (word number = 0; number < regions.count && number < 8; number++) {
 		struct read read = { .size = sizeof(pages), .buffer = (word)(unsigned long)pages,
 				     .zeros = (word)(unsigned long)zeros, .capacity = PAGES };
+		int before = whole, is_mine = !strncmp(list[number].own, wanted, sizeof(name));
 
-		if (strncmp(list[number].own, wanted, sizeof(name)))
-			continue;
-		mine++;
+		mine += is_mine;
 		memcpy(read.region, list[number].region, sizeof(name));
 		if (ioctl(file, READ, &read) || read.failure) {
 			printf("look: FAILED to read the region: %s, %u\n", strerror(errno), read.failure);
@@ -143,9 +142,14 @@ void region_look(void)
 				at++;
 			whole += at == PAGE / (int)sizeof(word);
 		}
+		if (!is_mine) {
+			older += whole - before == PAGES;
+			whole = before;
+		}
 	}
 	if (mine == 1)
-		printf("look: the region of kept memory is there again, with %d of %d pages as they were\n", whole, PAGES);
+		printf("look: the region of kept memory is there again, with %d of %d pages as they were, and %d of %llu older ones\n",
+		       whole, PAGES, older, regions.total - 1);
 	else
 		printf("look: FAILED %d of the %llu regions of kept memory are of this crash\n", mine, regions.total);
 }

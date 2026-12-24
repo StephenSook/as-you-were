@@ -2,10 +2,11 @@
 //! go on with another one, so the second Linux has to offer exactly what the first one did. The loader writes the list
 //! down; the first program loads KVM with the same settings, makes the list again and compares.
 
+use std::arch::x86_64::{__cpuid, CpuidResult};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io;
-use std::os::fd::AsRawFd;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::Path;
 
 pub const MODULES: &str = "/sys/module";
@@ -16,6 +17,8 @@ const GET_MSR_INDEX_LIST: libc::Ioctl = 0xc004_ae02_u32 as libc::Ioctl;
 const GET_SUPPORTED_CPUID: libc::Ioctl = 0xc008_ae05_u32 as libc::Ioctl;
 const GET_MSR_FEATURE_INDEX_LIST: libc::Ioctl = 0xc004_ae0a_u32 as libc::Ioctl;
 const GET_MSRS: libc::Ioctl = 0xc008_ae88_u32 as libc::Ioctl;
+const CREATE_VM: libc::Ioctl = 0xae01;
+const GET_TSC_KHZ: libc::Ioctl = 0xaea3;
 
 /// Every setting that the modules of KVM have now, as `kvm_amd.avic=N`. Left out is what cannot be given to a module
 /// when it loads: "not required" is an answer, and no setting has a space.
@@ -79,6 +82,49 @@ pub fn abilities() -> Result<Vec<String>, String> {
         all.push(format!("ability {index:08x} {}", value.map_or("unreadable".into(), |value| format!("{value:016x}"))));
     }
     Ok(all)
+}
+
+/// How fast the time counter runs, in kHz, as KVM reckons with it for the clocks of machines: what this Linux has
+/// measured or was given. A number that the processor itself does not confirm is refused, where it says one.
+pub fn rate() -> Result<u32, String> {
+    let counted = counted().map_err(|error| format!("/dev/kvm: {error}"))?;
+    let highest = |first| __cpuid(first).eax;
+    // The leaves of a computer below are there only when the processor says that there is one.
+    let below = __cpuid(1).ecx >> 31 == 1;
+    near(counted, |leaf| (leaf <= highest(leaf & 0xf000_0000) && (leaf < 0x4000_0000 || below)).then(|| __cpuid(leaf)))
+}
+
+fn counted() -> io::Result<u32> {
+    let kvm = File::options().read(true).write(true).open("/dev/kvm")?;
+    // SAFETY: neither request has a pointer. The first one gives a new file, which nobody else has.
+    let machine = unsafe {
+        match libc::ioctl(kvm.as_raw_fd(), CREATE_VM, 0) {
+            -1 => return Err(io::Error::last_os_error()),
+            new => OwnedFd::from_raw_fd(new),
+        }
+    };
+    // SAFETY: as above.
+    match unsafe { libc::ioctl(machine.as_raw_fd(), GET_TSC_KHZ, 0) } {
+        rate @ 1.. => Ok(rate.cast_unsigned()),
+        0 => Err(io::Error::other("it knows no rate of the time counter")),
+        _ => Err(io::Error::last_os_error()),
+    }
+}
+
+/// Three leaves can name the rate: as a part of a crystal's, as the usual one of the processor in MHz, and as the
+/// computer below a virtual one says it. AMD's processors have none of them.
+fn near(counted: u32, cpuid: impl Fn(u32) -> Option<CpuidResult>) -> Result<u32, String> {
+    let crystal = cpuid(0x15).filter(|leaf| leaf.eax != 0 && leaf.ebx != 0 && leaf.ecx != 0);
+    let named = crystal
+        .map(|leaf| u64::from(leaf.ecx) * u64::from(leaf.ebx) / u64::from(leaf.eax) / 1000)
+        .or_else(|| Some(u64::from(cpuid(0x16)?.eax & 0xffff) * 1000).filter(|&usual| usual != 0))
+        .or_else(|| Some(u64::from(cpuid(0x4000_0010)?.eax)).filter(|&told| told != 0));
+    match named {
+        Some(named) if named.abs_diff(counted.into()) > named / 100 => {
+            Err(format!("KVM reckons with a time counter of {counted} kHz, and the processor names {named} kHz"))
+        }
+        _ => Ok(counted),
+    }
 }
 
 /// What is in only one of the two lists, each line with the side that has it.
@@ -149,6 +195,23 @@ mod tests {
         assert_eq!(options(LIST, "kvm_intel"), "");
         assert_eq!(maker(LIST), Some("kvm_amd"));
         assert_eq!(maker("kvm.x=1\n"), None);
+    }
+
+    #[test]
+    fn a_rate_that_the_processor_does_not_confirm_is_refused() {
+        let says = |leaf, [eax, ebx, ecx]: [u32; 3]| {
+            move |asked| (asked == leaf).then_some(CpuidResult { eax, ebx, ecx, edx: 0 })
+        };
+        // A crystal of 24 MHz, 250 for each 2.
+        let crystal = says(0x15, [2, 250, 24_000_000]);
+        assert_eq!(near(2_999_997, crystal), Ok(2_999_997));
+        assert!(near(2_900_000, crystal).expect_err("far off").contains("names 3000000 kHz"));
+        assert!(near(1_000, says(0x16, [3000, 0, 0])).is_err());
+        assert_eq!(near(2_994_374, says(0x16, [3000, 0, 0])), Ok(2_994_374));
+        assert!(near(3_792_854, says(0x4000_0010, [2_000_000, 0, 0])).is_err());
+        // Leaves without a number say nothing, and AMD's processors have none.
+        assert_eq!(near(5, says(0x15, [2, 250, 0])), Ok(5));
+        assert_eq!(near(5, |_| None), Ok(5));
     }
 
     #[test]

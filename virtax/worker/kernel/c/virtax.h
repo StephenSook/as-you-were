@@ -59,6 +59,18 @@ bool virtax_kept_copy(u64 slot, struct page *into);
 bool virtax_fail_writeback(void);
 void virtax_hold_writeback(void);
 bool virtax_refuse_runs_buffer(void);
+/* Whether a test has this request for memory fail, as a kernel short of it would. */
+#ifdef VIRTAX_TEST_HOOKS
+bool virtax_refuse_memory(void);
+#else
+#define virtax_refuse_memory() false
+#endif
+void virtax_step(const char *name);
+#ifdef VIRTAX_TEST_HOOKS
+void virtax_stores_look(void (*store_is)(void *context, u32 layer),
+			void (*page_is)(void *context, u32 layer, u64 index, struct page *page), void *context);
+u32 virtax_keep_users(u32 table, u32 number);
+#endif
 void virtax_fault_release(struct vm_fault *vmf);
 u32 virtax_fault_retry(void);
 u32 virtax_fault_nopage(void);
@@ -96,9 +108,11 @@ void virtax_bucket_lock(struct mutex *table, u32 bucket);
 void virtax_bucket_unlock(struct mutex *table, u32 bucket);
 void *virtax_store_new(u32 layer);
 void virtax_store_free(struct xarray *store);
+void virtax_store_own(struct xarray *store, u64 *named);
 struct page *virtax_store_get(struct xarray *store, u64 index);
 u64 virtax_store_slot(struct xarray *store, u64 index);
 bool virtax_store_absent(struct xarray *store, u64 index);
+u64 virtax_store_again(struct xarray *store, u64 first, const u8 *at, struct page **pages, u64 count, int *failed);
 struct page *virtax_store_offer(struct xarray *store, u64 index, struct page *page, int *failed);
 int virtax_store_lay(struct xarray *store, u64 first, u64 count, struct page **pages, bool *fresh, u64 offset,
 		     u64 bytes, u64 *laid);
@@ -136,11 +150,26 @@ void virtax_protect(struct inode *inode, u64 first, u64 count);
 
 void virtax_keep_note(struct page *page, u32 layer, u64 index);
 bool virtax_keep_armed(void);
+bool virtax_keep_found(void);
 u64 virtax_keep_size(void);
 u64 virtax_keep_pages(void);
 u64 virtax_keep_free(void);
-int virtax_keep_number(void);
-void virtax_keep_number_free(u32 layer);
+struct page *virtax_keep_had(u64 *at, u32 *layer, u64 *index);
+void virtax_keep_unnote(struct page *page);
+int virtax_keep_number(u32 table);
+bool virtax_keep_number_again(u32 table, u32 number);
+void virtax_keep_number_hold(u32 table, u32 number);
+void virtax_keep_number_put(u32 table, u32 number);
+bool virtax_keep_number_shared(u32 table, u32 number);
+void *virtax_keep_open(u32 table, u32 number);
+void virtax_keep_close(u32 table, u32 number);
+const void *virtax_keep_entry(u32 table, u32 number, bool *damaged);
+void virtax_keep_wipe(u32 table, u32 number);
+u64 virtax_keep_named(void);
+void virtax_keep_say_refused(const char *region, const char *own, u32 why);
+bool virtax_keep_find(void);
+void virtax_keep_finish(u32 *layers, u32 *regions, u64 *pages, u32 *refused);
+u32 virtax_tables_differ(u32 *regions);
 
 int virtax_pages_init(void);
 void virtax_pages_exit(void);

@@ -1,0 +1,43 @@
+one-of-three-plain: 1 run, vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 1 FAIL
+
+run 1, as planned
+machine 1 on worker-2, 59.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 68 (56 before the order to crash, 68 until the panic was seen), on its disk 0; marker True; started again after 14.9 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+machine 2 on worker-2, 59.6 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 47 (40 before the order to crash, 47 until the panic was seen), on its disk 0; marker True; started again after 15.1 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+machine 11 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 79 ms for an answer. 176 of 176 questions were answered, at most 311 ms apart
+machine 12 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 75 ms for an answer. 175 of 175 questions were answered, at most 370 ms apart
+machine 5 on worker-2, 54.9 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 69 (56 before the order to crash, 69 until the panic was seen), on its disk 0; marker True; started again after 14.7 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+machine 6 on worker-2, 54.7 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 54 (46 before the order to crash, 54 until the panic was seen), on its disk 0; marker True; started again after 15.1 s
+  after 60 s `vx machine get` says: running, waiting for: nothing
+machine 15 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 80 ms for an answer. 177 of 177 questions were answered, at most 265 ms apart
+machine 16 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 79 ms for an answer. 177 of 177 questions were answered, at most 321 ms apart
+server 2: crashed after 75.1 s, came back by reset
+last panic 0.26 s, leader 1.49 s, server 2 login 7.85 s, server 2 virtax 8.13 s
+the crash met 3 requests and 1 lines of a guest
+virtax called no server dead
+leader: ctl-2 before, ctl-3 after
+FAIL: 4 of 8 machines went on; guest_restarted; wrong_word; connection_reset; machine_started_again; disk_lost_writes; original_connection_lost
+
+FACT {"id": "one-of-three-plain-runs", "value": 1, "unit": "runs", "n": 1, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-went-on", "value": 0, "unit": "machines", "n": 4, "worst": 0, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-marker-kept", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-confirmed-on-disk", "value": 0, "unit": "writes", "n": 238, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-confirmed-before-on-disk", "value": 0, "unit": "writes", "n": 238, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-confirmed-before-order-on-disk", "value": 0, "unit": "writes", "n": 198, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-met-request", "value": 3, "unit": "machines", "n": 4, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-met-guest-line", "value": 1, "unit": "machines", "n": 4, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-beside-went-on", "value": 4, "unit": "machines", "n": 4, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-beside-answered", "value": 705, "unit": "questions", "n": 705, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-beside-slowest-ms", "value": 79.0, "unit": "milliseconds", "n": 4, "worst": 80, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-called-dead", "value": 0, "unit": "servers", "n": 1, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-beside-pause-s", "value": 0.3, "unit": "seconds", "n": 4, "worst": 0.4, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-worker-s", "value": 8.1, "unit": "seconds", "n": 1, "worst": 8.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-started-again-s", "value": 15.0, "unit": "seconds", "n": 4, "worst": 15.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-wrote-s", "value": 2.0, "unit": "seconds", "n": 4, "worst": 2.2, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-last-panic-s", "value": 0.3, "unit": "seconds", "n": 1, "worst": 0.3, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-leader-s", "value": 1.5, "unit": "seconds", "n": 1, "worst": 1.5, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-machine-age-s", "value": 57.0, "unit": "seconds", "n": 4, "worst": 59.6, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-server-up-s", "value": 75.1, "unit": "seconds", "n": 1, "worst": 75.1, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}
+FACT {"id": "one-of-three-plain-load-before", "value": 1.56, "unit": "load", "n": 1, "worst": 1.56, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-plain"}

@@ -1,0 +1,49 @@
+ok    keeps         machines
+ok    kernel        7.0.0-56-generic (wanted: 7.0.0-*-generic of Ubuntu)
+ok    options       missing: none
+ok    lockdown      [none] (wanted: none, kept memory is read by its address)
+ok    secure boot   not there (wanted: 0 or not there, it locks kept memory)
+ok    crash path    crash_kexec_post_notifiers is N (wanted: N, nothing may run before the second Linux)
+ok    /dev/kvm      there
+ok    processor     AMD EPYC 4345P 8-Core Processor
+ok    encryption    not switched on (wanted: off, the second Linux has another key)
+ok    virtax        0.1.19+ayw.79f1b91d4582 (wanted: 0.1.19, or our build of it)
+ok    crash dumps   as it has to be
+ok    interrupts    as it has to be
+ok    own system    its drive can be brought back after a crash
+ok    boot menu     GRUB with /etc/default/grub.d
+ok    way back      GRUB notes on ext2 that a start failed
+ok    kernel line   areas of others on it: none
+ok    memory        wants 2 GiB for the kept areas, 1824 MiB for the second Linux and 2 GiB for this one; has 6 GiB
+note  its place     in one piece the second Linux would have no room in about 14 of 100 starts, so it gets two
+ok    second Linux  1824 MiB (at least 1824 MiB: 576 for the tables of virtax's network + 768 for Linux, its own programs and virtax's + 64 for 4 processors + 16 for a kept disk of 1 GiB + 4 for a region of 1 GiB + 128 for 4 machines + 256 to spare)
+failures: 0
+/etc/modprobe.d/zz-raise-kvm.conf switches it off. It counts from the next load of KVM on, at the latest after a restart.
+At the next start 1 GiB at 0x100000000 and 1 GiB at 0x140000000 are kept, and 1824 MiB are set aside for the second Linux.
+Restart this server now. The kept disk is made then.
+If that start does not come up, press reset once: the start after it is as before the installation.
+the kernel gets: 'crashkernel=1440M,high crashkernel=384M,low'
+start 1: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 9021 ms, the worker runs since 6472 ms
+start 2: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 8844 ms, the worker runs since 7165 ms
+start 3: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 8813 ms, the worker runs since 7012 ms
+start 4: 1824 MiB at 67000000-7effffff 1a9000000-202ffffff, raise loaded ends with 0, a second Linux waits after 11568 ms, the worker runs since 9456 ms
+start 5: 1824 MiB at 55000000-6cffffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 9345 ms, the worker runs since 8276 ms
+start 6: 1824 MiB at 67000000-7effffff 18f000000-1e8ffffff, raise loaded ends with 0, a second Linux waits after 13469 ms, the worker runs since 10266 ms
+start 7: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 14709 ms, the worker runs since 11501 ms
+start 8: 1824 MiB at 67000000-7effffff 1c3000000-21cffffff, raise loaded ends with 0, a second Linux waits after 14285 ms, the worker runs since 11539 ms
+start 9: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 17689 ms, the worker runs since 12774 ms
+start 10: 1824 MiB at 67000000-7effffff 189000000-1e2ffffff, raise loaded ends with 0, a second Linux waits after 17592 ms, the worker runs since 12066 ms
+start 11: 1824 MiB at 67000000-7effffff 1a8000000-201ffffff, raise loaded ends with 0, a second Linux waits after 21917 ms, the worker runs since 16327 ms
+start 12: 1824 MiB at 67000000-7effffff 194000000-1edffffff, raise loaded ends with 0, a second Linux waits after 21784 ms, the worker runs since 16004 ms
+start 13: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 21909 ms, the worker runs since 14309 ms
+start 14: 1824 MiB at 67000000-7effffff 1b6000000-20fffffff, raise loaded ends with 0, a second Linux waits after 22684 ms, the worker runs since 15980 ms
+start 15: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 23772 ms, the worker runs since 17586 ms
+start 16: 1824 MiB at 67000000-7effffff 1d7000000-230ffffff, raise loaded ends with 0, a second Linux waits after 21466 ms, the worker runs since 15922 ms
+start 17: 1824 MiB at 4b000000-62ffffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 25490 ms, the worker runs since 17886 ms
+start 18: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 28992 ms, the worker runs since 20874 ms
+start 19: 1824 MiB at 67000000-7effffff 1e5000000-23effffff, raise loaded ends with 0, a second Linux waits after 21642 ms, the worker runs since 13737 ms
+start 20: 1824 MiB at 67000000-7effffff 1aa000000-203ffffff, raise loaded ends with 0, a second Linux waits after 26620 ms, the worker runs since 19344 ms
+from the worker's start to the second Linux: middle 5544 ms, most 8118 ms
+20 starts: 0 without a place, 0 with a smaller one, 0 without a second Linux that waits
+FACT {"id": "restarts-unprotected", "value": 0, "unit": "starts of an installed server of 7 GiB after which no second Linux waited", "n": 20, "worst": 0, "commit": "75e1748a992fca7186878dba65ad3740014041e6", "run": "bash tests/qemu/place/restarts.sh <server> 20"}
+FACT {"id": "restarts-alone", "value": 5544, "unit": "ms from the start of virtax's worker until a second Linux waited, middle", "n": 20, "worst": 8118, "commit": "75e1748a992fca7186878dba65ad3740014041e6", "run": "bash tests/qemu/place/restarts.sh <server> 20"}

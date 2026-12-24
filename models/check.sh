@@ -15,7 +15,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 start "${1:-}" check.txt
 
-doors_rules='INVARIANTS OneOwner SafeAnswer Once AtMostTwice NoLateEffect Whole Kept NoReset'
+doors_rules='INVARIANTS OneOwner SafeAnswer Once AtMostTwice NoLateEffect Whole Kept NoReset PoolAgreed NotRefused'
 keep_rules='INVARIANTS OneOwner KeepLocal AllTwice'
 log_rules='INVARIANTS Safe CutKeeps'
 
@@ -73,6 +73,7 @@ reach doors-loss Doors NeverAfterTwoLost 'a vote ends with a memory that was los
 reach doors-two Doors NeverStoppedHealthy 'a neighbour raised the floor against an owner that had not crashed, and stopped there: the machine stands still'
 reach doors-back Doors NeverBackAgain 'the way out of that: the refused owner claims a higher number and runs the machine again from its own copy'
 reach doors-all3 Doors NeverBackAgain 'the same with both doors there (the whole search of these bounds is one of the long ones)'
+reach doors-three Doors NeverWentOn 'a writer stopped between its vote and the end of PutDisk, a later one took the same state, added to the pool and runs the machine'
 reach doors-two Doors NeverSilent 'the old owner is shut out and no new one runs yet: a packet from outside meets silence, not a reset'
 reach doors-two Doors NeverTwiceRaw 'an answer without identity does arrive twice'
 reach doors-three Doors NeverBothInTurn 'both doors won, one after the other'

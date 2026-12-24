@@ -81,7 +81,8 @@ pub struct Layer {
     written: std::sync::atomic::AtomicU64,
     spent: [std::sync::atomic::AtomicU64; 4],
     throttled: std::sync::atomic::AtomicBool,
-    /// Whether the push waits for the pool to grant the log a segment.
+    /// Whether the push waits for the pool to grant the log a segment, or for
+    /// the worker to say whose the disk is after a crash.
     starved: std::sync::atomic::AtomicBool,
     /// The layer's volume is gone from the record: nothing of it is written
     /// to the pool any more, and its push ends where it stands.
@@ -172,6 +173,8 @@ pub struct Layer {
     /// Every place the layer is made of once it is whole, when this storage
     /// server knows them all.
     whole_places: Mutex<Option<Vec<(PoolName, u64)>>>,
+    /// Where it is kept through a crash how far the log is answered.
+    mark: std::sync::OnceLock<crate::mark::Mark>,
 }
 
 /// A guest's writes that wait for the thread that holds the log to append
@@ -609,6 +612,13 @@ pub struct Replayed {
 
 impl Layer {
     pub fn new(name: LayerName, store: Arc<LayerStore>, mut map: ExtentMap, log: Log) -> Arc<Self> {
+        if store.writes_through() {
+            match log.phase {
+                Phase::Live => store.prime(),
+                // A server that was killed at a freeze can have left it.
+                _ => store.retire_spare(),
+            }
+        }
         map.count_in(store.segment_size());
         Arc::new(Self {
             tag: tag(name.as_str()),
@@ -659,7 +669,13 @@ impl Layer {
             queued: Mutex::new(Vec::new()),
             knows_all: std::sync::atomic::AtomicBool::new(false),
             whole_places: Mutex::new(None),
+            mark: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Each batch from now on is marked in `mark` before it is answered.
+    pub fn marked_in(&self, mark: crate::mark::Mark) {
+        let _ = self.mark.set(mark);
     }
 
     /// Says that this storage server began the layer, and so knows every
@@ -2110,6 +2126,9 @@ impl Layer {
         log.dirty.insert(self.store.ordinal(at));
         log.end = at + bytes;
         log.seq += 1;
+        if let Some(mark) = self.mark.get() {
+            mark.reached(log.seq);
+        }
         if log.end.is_multiple_of(segment) {
             log.ends.insert(self.store.ordinal(at), log.end);
             log.end += BLOCK_U64;
@@ -2132,6 +2151,7 @@ impl Layer {
         let mut log = self.log();
         if log.phase == Phase::Live {
             log.phase = Phase::Sealing;
+            self.store.retire_spare();
         }
         log.end
     }
@@ -3076,6 +3096,7 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
     let segment = shared.segment;
     let mut told_at = Instant::now();
     let mut wait = Duration::from_millis(50);
+    let mut unagreed = false;
     loop {
         let mut crossed = false;
         let range = {
@@ -3084,7 +3105,23 @@ pub fn push(shared: &Arc<Shared>, layer: &Arc<Layer>) {
                 if shared.is_stopped() || layer.is_removed() {
                     return;
                 }
-                if log.held && !log.dropped {
+                if unagreed != shared.waits_for_word(&layer.name) {
+                    // As with a pool that grants no segment, the machine's
+                    // writes do not wait for a push that may not go on.
+                    unagreed = !unagreed;
+                    layer
+                        .starved
+                        .store(unagreed, std::sync::atomic::Ordering::Release);
+                    drop(log);
+                    layer.judge();
+                    log = layer.log();
+                    continue;
+                }
+                if log.held || unagreed {
+                    // Its places are another server's by now, or can be.
+                    if log.dropped {
+                        return;
+                    }
                     if !log.quiet {
                         log.quiet = true;
                         layer.changed.notify_all();
@@ -3547,7 +3584,7 @@ pub fn keep_clean(shared: &Arc<Shared>, layer: &Arc<Layer>) {
             if shared.is_stopped() || log.dropped || log.phase != Phase::Live {
                 return;
             }
-            if log.released {
+            if log.released || shared.waits_for_word(&layer.name) {
                 drop(layer.changed.wait_timeout(log, Duration::from_millis(100)));
                 continue;
             }
