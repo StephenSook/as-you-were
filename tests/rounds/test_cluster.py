@@ -22,8 +22,9 @@ SERVER = """#!/usr/bin/env bash
 echo "$1 $2" >> "$AYW_STATE/asked"
 case $1 in show) echo pid= ;; up) exit 9 ;; esac
 """
-IMAGE = """#!/usr/bin/env bash
-echo "$AYW_CACHE/virtax-0.1.18"
+RELEASE = "9.9.9"
+IMAGE = f"""#!/usr/bin/env bash
+echo "$AYW_CACHE/virtax-{RELEASE}"
 """
 
 
@@ -32,13 +33,14 @@ class Lane:
 
     def __init__(self, folder):
         self.tools, self.state, self.cache = (folder / n for n in ("tools", "state", "cache"))
-        for path in (self.state, self.cache, self.cache / "virtax-0.1.18/releases/0.1.18"):
+        for path in (self.state, self.cache, self.cache / f"virtax-{RELEASE}/releases/{RELEASE}"):
             path.mkdir(mode=0o700, parents=True)
         for path in self.cache.rglob("*"):
             path.chmod(0o700)
         self.tools.mkdir()
         for name in ("cluster.sh", "common.sh"):
             shutil.copy(QEMU / name, self.tools)
+        (self.tools / "virtax.txt").write_text(f"version {RELEASE}\nsums 00\n")
         for name, text in (("server.sh", SERVER), ("image.sh", IMAGE)):
             (self.tools / name).write_text(text)
             (self.tools / name).chmod(0o755)
