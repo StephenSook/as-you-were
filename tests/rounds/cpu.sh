@@ -12,10 +12,11 @@
 # With -moved, the interrupts of the server's own network cards are moved away from the processor that crashes.
 # With -nmi, an interrupt from outside makes processor 0 panic wherever it is, and the machine's processor 0 is put there:
 # so a busy machine is most often hit while its own code runs. With -at-<name>, a processor of the machine is at one
-# instruction of KVM when the server crashes: cpu/places has them all. cpu/count.py says what has to go on, and measures
-# each processor by itself. Four controls have to go wrong, each for its own reason: CONTROL-timer, CONTROL-registers,
-# CONTROL-clock and CONTROL-notes-at-gone-timer. In them the second Linux changes one thing of what it has read (Plant in
-# cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
+# instruction of KVM when the server crashes: cpu/places has them all. With -at-interrupt the processor of the server that
+# panics is itself at work on the machine's, and the panic comes out of its own timer's interrupt. cpu/count.py says what has
+# to go on, and measures each processor by itself. Five controls have to go wrong, each for its own reason: CONTROL-timer,
+# CONTROL-registers, CONTROL-clock, CONTROL-notes-at-gone-timer and CONTROL-panicked-at-interrupt. In them the second Linux
+# changes one thing of what it has read (Plant in cpu/src/main.rs). cpu/cpu_count_test.py tests the judge alone.
 #
 # Exit code: 0 all as it has to be, 1 it is not, 2 a round is not complete or not valid.
 # HOST_MODULE names a kernel module that is built already, and PROGRAMS a folder with virtax-vmm and virtax-worker;
@@ -143,6 +144,7 @@ setup() { # a new server with our areas in force and virtax's own services switc
 stand() { # stand <name> <processor> <file>: this processor of the server panics when one of the machine's is at the place
   local function offset vector=0
   read -r _ function offset _ < <(grep "^$1 " "$here/cpu/places")
+  [ "$function" != - ] || function=
   [[ $offset != */* ]] || { vector=${offset#*/}; offset=${offset%/*}; }
   # The login may end in order or with the server.
   timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "insmod /root/cpu/stand.ko place=$1 function=$function \
@@ -151,9 +153,11 @@ stand() { # stand <name> <processor> <file>: this processor of the server panics
 
 round() { # round <kind> <number>
   local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
-  local boot from far faults=0 notifiers kept
+  local boot from far faults=0 notifiers kept seed=$((SRANDOM % 32768))
+  RANDOM=$seed
   mkdir "$to"
   case $kind in
+    CONTROL-*-at-interrupt) plant=${kind#*-} plant=${plant%-at-*} processors=1 busy=1 ;;
     CONTROL-*) plant=${kind#*-} plant=${plant%-at-*} processors=2 busy=1 ;;
     *-busy | *-busy-*) busy=1 ;;
   esac
@@ -162,8 +166,11 @@ round() { # round <kind> <number>
   [ "$kind" = "${kind%-moved}" ] || moved='for irq in /sys/class/net/*/device/../msi_irqs/*; do
     echo '$(((crash + 1) % 4))' > "/proc/irq/${irq##*/}/smp_affinity_list"; done'
   # shellcheck disable=SC2016 # the server's shell reads this
-  [ "$kind" = "${kind%-nmi}" ] || { crash=0; moved='for task in /proc/[0-9]*/task/*; do
-    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc 0 "${task##*/}" > /dev/null; done'; }
+  case $kind in
+    *-nmi) crash=0 ;;&
+    *-nmi | *-at-interrupt) moved='for task in /proc/[0-9]*/task/*; do
+    [ "$(cat "$task/comm" 2> /dev/null)" != virtax-cpu-0 ] || taskset -pc '$crash' "${task##*/}" > /dev/null; done' ;;
+  esac
   # A machine and a disk of its own for each round.
   on "rm -rf /keep/machines /keep/disks /keep/cpu.json /root/cpu/start.txt && blkdiscard -f -z /dev/nvme0n1 2> /dev/null && mkfs.ext4 -q /dev/nvme0n1"
   on 'bash /root/cpu/server.sh module && /root/cpu/raise-state arm' > "$to/arm.txt"
@@ -204,8 +211,8 @@ round() { # round <kind> <number>
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/; /operation=.profile_load./d" > "$to/console.txt"
   server faults "$n" --from "$from" > "$to/faults.txt" || faults=$?
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true # ignored: an empty file is counted as no answer
-  printf '{"kind":"%s","processors":%s,"most":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"utc":"%s"}\n' \
-    "$kind" "${processors%of*}" "${processors#*of}" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$(date -u +%FT%TZ)" > "$to/round.json"
+  printf '{"kind":"%s","processors":%s,"most":%s,"crash":%s,"boot":"%s","notifiers":"%s","kept":"%s","faults":%s,"seed":%s,"utc":"%s"}\n' \
+    "$kind" "${processors%of*}" "${processors#*of}" "$crash" "$boot" "$notifiers" "$kept" "$faults" "$seed" "$(date -u +%FT%TZ)" > "$to/round.json"
   python3 -I "$here/cpu/count.py" "$to" || true # ignored: a round that is wrong is written down, and the next one is made all the same
 }
 

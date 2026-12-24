@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Lets a test server crash while a processor of a machine is at one instruction of KVM. That processor stands still
- * there, as if time had stopped for it, and another one panics. For tests/rounds/cpu.sh only.
+ * there, as if time had stopped for it, and another one panics. Without an instruction none stands: the processor that
+ * panics is at work for a machine itself. For tests/rounds/cpu.sh only.
  */
 #include <linux/hrtimer.h>
 #include <linux/jiffies.h>
 #include <linux/kprobes.h>
 #include <linux/module.h>
 #include <linux/smp.h>
+#include <asm/irq_regs.h>
 
 static char *place = "";
 module_param(place, charp, 0444);
 MODULE_PARM_DESC(place, "What the test calls it");
 static char *function = "";
 module_param(function, charp, 0444);
-MODULE_PARM_DESC(function, "The function of KVM");
+MODULE_PARM_DESC(function, "The function of KVM, or nothing");
 static unsigned int offset;
 module_param(offset, uint, 0444);
 MODULE_PARM_DESC(offset, "Where in it the instruction begins");
@@ -51,8 +53,17 @@ static struct kprobe probe = { .pre_handler = stand_still };
 static struct hrtimer looks;
 static unsigned long end;
 
+/* Does this interrupt come while KVM, or the machine itself, is at work here in one of its processors' threads? */
+static bool stand_is_at_work(void)
+{
+	return !strncmp(current->comm, "virtax-cpu-", 11) && get_irq_regs() && !user_mode(get_irq_regs());
+}
+
 static enum hrtimer_restart stand_panics(struct hrtimer *timer)
 {
+	if (!*function && stand_is_at_work() && atomic_inc_return(&came) == after)
+		panic("planted: processor %d has a machine's at \"%s\", %pS, for the %dth time", raw_smp_processor_id(), place,
+		      (void *)get_irq_regs()->ip, after);
 	if (READ_ONCE(stands) >= 0)
 		panic("planted: processor %d has a machine's at \"%s\", %s+%#x, for the %dth time", stands, place,
 		      function, offset, after);
@@ -78,6 +89,8 @@ static int __init stand_init(void)
 	error = smp_call_function_single(on, stand_looks, NULL, 1);
 	if (error)
 		return error;
+	if (!*function)
+		return 0;
 	error = register_kprobe(&probe);
 	if (error)
 		hrtimer_cancel(&looks);
