@@ -44,7 +44,8 @@ class Run:
         self.plan = json.loads((root / "cases.json").read_text())
         self.takeover = self.plan[0]["takeover"]
         self.servers, _ = read(root / "servers.jsonl")
-        self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
+        self.looks = read(root / "control.jsonl")[0]
+        self.control = {row["when"]: row for row in self.looks}
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
         rows = read(root / "machines.jsonl")[0]
         self.ready = {row["id"]: row["ready_ns"] for row in rows}
@@ -57,6 +58,7 @@ class Run:
         # a live one with a number above eight.
         before = [t for t in self.plan if t["case"] == "live" and t["round"] <= 8]
         self.live = [Round(root / f"{t['round']}-live") for t in before]
+        self.then = [Round(root / f"{t['round']}-{t['case']}") for t in self.plan if t not in before]
         self.machines = {str(t["round"]): self.machine(t) for t in self.plan if t not in before}
 
     def vx_says(self, ident):
@@ -127,6 +129,19 @@ def rounds(c):
         raise Missing("round_does_not_count")
 
 
+def one_of_each(c):
+    """No machine is shown as two. Each start of a machine has a boot ID and a secret of its own, each round a session and
+    an event of its own. And the two rounds of one machine tell of the same start of it."""
+    every = list({r.path: r for r in c.live + c.then}.values())
+    names = [[r.open[name] for r in c.then] for name in ("boot", "ram_hash", "disk")]
+    if any(len(set(of)) != len(of) for of in (*names, [r.open["session"] for r in every],
+                                              [r.meta["event_id"] for r in every])):
+        raise Violation("counted_twice")
+    then = {r.meta["before"]["id"]: r.open for r in c.then}
+    if any(r.open[name] != then[r.meta["before"]["id"]][name] for r in c.live for name in ("boot", "ram_hash", "disk")):
+        raise Missing("another_start")
+
+
 def others(c):
     """A machine whose server did not crash was asked from before the crash until virtax would have given up that server,
     and every answer came from the same start of it."""
@@ -192,9 +207,12 @@ def control_plane(c):
 
 
 def once(c):
-    """One process for each machine, on its own server. The machine's own count of starts is in its round."""
+    """One process for each machine, on its own server, and never one more, whenever somebody looked. The machine's own
+    count of starts is in its round."""
     if c.control["before"]["guests"] != dict.fromkeys(WORKERS, 4):
         raise Missing("other_guests")
+    if any(n > 4 for look in c.looks for n in look["guests"].values()):
+        raise Violation("started_twice")
     now = c.control["after"]["guests"]
     if set(now) != set(WORKERS):
         raise Missing("not_all_workers_asked")
@@ -208,7 +226,7 @@ def platform(c):
         raise Missing("unchecked_server")
 
 
-CHECKS = (rounds, others, one_crash, every_server, comeback, control_plane, once, platform)
+CHECKS = (rounds, one_of_each, others, one_crash, every_server, comeback, control_plane, once, platform)
 
 
 def judge(root, checks=CHECKS):

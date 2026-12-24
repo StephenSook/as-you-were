@@ -338,6 +338,8 @@ WRONG = [
      "INCOMPLETE", "asked_too_early"),
     ("once", *guests(0, worker_2=5), "INCOMPLETE", "other_guests"),
     ("once", *guests(1, worker_2=5), "FAIL", "started_twice"),
+    ("once", "control.jsonl", lambda rows: rows.insert(1, dict(rows[1], guests={"worker-2": 5, "worker-3": 4})),
+     "FAIL", "started_twice"),
     ("once", "control.jsonl", lambda rows: rows[1]["guests"].clear(), "INCOMPLETE", "not_all_workers_asked"),
     ("once", *guests(1, worker_3=3), "FAIL", "guest_gone"),
     ("platform", "faults.json", lambda rows: rows[0].update({"4": 2}), "INCOMPLETE", "unchecked_server"),
@@ -355,10 +357,46 @@ def test_what_is_no_pass(copy, check, name, edit, verdict, reason):
     found = judge(copy)
     assert found["verdict"] == verdict and reason in found["reasons"] + found["gaps"]
     assert not expected(found)
-    others = judge(copy, [c for c in CHECKS if c.__name__ != check])
+    others = without(copy, check)
     assert reason not in others["reasons"] + others["gaps"]
     if name.count("/") == 0:
         assert others["verdict"] == "PASS"
+
+
+def without(root, name):
+    return judge(root, [c for c in CHECKS if c.__name__ != name])
+
+
+def test_one_machine_is_not_two(copy):
+    """All that machine 1 answered is shown once more as what machine 5 did."""
+    one, five = (json.loads((copy / f"{n}-panic/meta.json").read_text()) for n in (1, 5))
+    shutil.rmtree(copy / "5-panic")
+    shutil.copytree(copy / "1-panic", copy / "5-panic")
+    trial = dict(one["trial"], round=5)
+    change(copy, "5-panic/meta.json", lambda rows: rows[0].update(before=five["before"], after=five["after"], trial=trial))
+    change(copy, "cases.json", lambda rows: rows[0].__setitem__(
+        [(t["round"], t["case"]) for t in rows[0]].index((5, "panic")), trial))
+    found = judge(copy)
+    assert (found["verdict"], found["reasons"]) == ("FAIL", ["counted_twice"]) and not expected(found)
+    assert without(copy, "one_of_each")["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("name", ["boot", "ram_hash", "disk", "session", "event_id"])
+def test_each_name_that_only_one_machine_has(kept, name):
+    c = cluster_judge.Run(kept)
+    cluster_judge.one_of_each(c)
+    for rounds in (c.live, c.then):
+        of = (lambda r: r.meta) if name == "event_id" else (lambda r: r.open)
+        of(rounds[4])[name] = of(rounds[0])[name]
+    with pytest.raises(cluster_judge.Violation, match="counted_twice"):
+        cluster_judge.one_of_each(c)
+
+
+def test_a_machine_that_began_anew_before_the_crash_is_not_the_one_that_was_well(copy):
+    change(copy, "3-live/events.jsonl", lambda rows: next(r for r in rows if r["step"] == "open")["data"].update(boot="b"))
+    c = cluster_judge.Run(copy)
+    with pytest.raises(cluster_judge.Missing, match="another_start"):
+        cluster_judge.one_of_each(c)
 
 
 def test_two_servers_are_not_a_cluster(copy):
@@ -367,7 +405,7 @@ def test_two_servers_are_not_a_cluster(copy):
     change(copy, "crash.jsonl", lambda rows: rows.pop(0))
     found = judge(copy)
     assert (found["verdict"], found["gaps"]) == ("INCOMPLETE", ["not_the_planned_servers"]) and not expected(found)
-    assert judge(copy, [c for c in CHECKS if c.__name__ != "every_server"])["verdict"] == "PASS"
+    assert without(copy, "every_server")["verdict"] == "PASS"
 
 
 @pytest.mark.parametrize("name", ["times.json", "crash.jsonl", "servers.jsonl", "control.jsonl", "faults.json", "7-panic/guest.jsonl"])
