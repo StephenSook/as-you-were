@@ -541,6 +541,15 @@ def test_a_vx_that_knows_now_has_to_refuse_without_it():
     assert names(files) == {"not_refused"}
 
 
+def test_a_vx_that_knows_now_does_not_want_it_for_a_server_that_the_cluster_calls_dead():
+    files = cut()
+    files["meta"]["late"] = True
+    files["back"]["without_now"] = dict(code=0, answer="{}")
+    assert names(files) == set()
+    files["back"]["without_now"] = dict(code=4, answer=ALIVE)
+    assert names(files) == {"refused"}
+
+
 def test_a_monitor_that_closes_a_file_meanwhile_is_still_seen(tmp_path):
     """Seen in a round: one look of 101 did not have the machine, and the looks before and after it had the same program."""
     one = tmp_path / "97"

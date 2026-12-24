@@ -77,3 +77,18 @@ def test_a_file_that_was_changed_shows_nothing_any_more(place, tmp_path):
         file.write("\n")
     now = elsewhere_sum.summary(place / "ours-00354d0e3")
     assert "to.jsonl was changed" in now and "ours-00354d0e3-cut-passed" not in now
+
+
+def test_a_later_build_can_have_a_list_of_its_own_with_the_same_names(place):
+    before = elsewhere_sum.summary(place / "ours-00354d0e3")
+    later = place / "ours-later"
+    later.mkdir()
+    shutil.copy(place / "ours-00354d0e3/cut-2.tar.xz", later)
+    (later / "orders.txt").write_text("""24 December 2026
+written at 08:57:00.0, tests of commit 1234567
+  cut-2 elsewhere NEW release --cut
+  08:57:31 cut-2 begins
+  09:02:45 cut-2 ended with 1
+""")
+    assert facts(elsewhere_sum.summary(later))["elsewhere-ours-later-cut-stayed"] == (1, 1)
+    assert elsewhere_sum.summary(place / "ours-00354d0e3") == before
