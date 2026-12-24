@@ -4,7 +4,7 @@ use prost::Message;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Answer, Applied, Change, MachineDisk, Machines, Phase, Refusal, Reported, State,
+    Answer, Applied, Change, MachineDisk, Machines, Phase, Points, Refusal, Reported, State,
     change_machine, disk_layer, machine_at, machine_of, malformed, model, place, proto, switch,
     volume, volumes_with, worker_at,
 };
@@ -72,6 +72,13 @@ fn destination_boot(state: &State, claim: &proto::ReserveRescue) -> Result<(), R
     Ok(())
 }
 
+/// Whether the last word of its server says nothing about the Linux that
+/// claimed: it is the word from before the claim, or a late one of the Linux
+/// that had the machine, which this one followed on the same server.
+fn silent(r: &proto::Recovery, c: &proto::ReserveRescue, now: u64) -> bool {
+    now == r.said || now == c.previous_boot
+}
+
 /// A claim ends when its server says another Linux than the one that claimed.
 /// One that has said nothing since the claim may go on, as at the claim.
 fn still_claimed(
@@ -80,7 +87,7 @@ fn still_claimed(
     grant: &proto::ReserveRescue,
 ) -> Result<(), Refusal> {
     let now = state.table::<Linuxes>().now(&grant.to).unwrap_or(0);
-    if now != grant.boot && now != r.said {
+    if now != grant.boot && !silent(r, grant, now) {
         return Err(refused(
             &grant.machine,
             "the destination has started another Linux since the claim",
@@ -146,10 +153,9 @@ fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<()
 /// its server says another one.
 fn lives(state: &State, r: &proto::Recovery, node: &str, boot: u64) -> bool {
     let now = state.table::<Linuxes>().now(node).unwrap_or(0);
-    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot;
-    let silent = now == r.said && r.reservation.as_ref().is_some_and(claims);
+    let claims = |c: &proto::ReserveRescue| c.to == node && c.boot == boot && silent(r, c, now);
     worker_at(state, node).is_ok_and(|w| w.health() == proto::Health::Alive)
-        && (now == boot || silent)
+        && (now == boot || r.reservation.as_ref().is_some_and(claims))
 }
 
 /// A stop ends a rescue that did not come to its end. The machine is stopped
@@ -473,12 +479,12 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
 }
 
 /// A person asked for a stop, and the Linux that had the machine has ended: its
-/// server says one that is not the owner, and not the one from before a claim.
+/// server says one that is not the owner, and not one from before a claim.
 /// Then the program there now says that the machine is stopped and that its
 /// disks are let go. No run is left that could say it.
 fn stopped_after(m: &proto::Placed, r: &proto::Recovery, linux: u64, v: &proto::Reported) -> bool {
     m.wanted() == Phase::Stopped
-        && linux != r.said
+        && !r.reservation.as_ref().is_some_and(|c| silent(r, c, linux))
         && match &v.reported {
             Some(Reported::Transition(t)) => t.to() == Phase::Stopped,
             Some(Reported::Dropped(_)) => true,
@@ -551,6 +557,47 @@ fn check_disk_sender(state: &State, disk: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// A late ask can come after the server let the disk go. The place would stay
+/// with that server, and no other one could take the machine over again.
+fn check_holder(
+    state: &State,
+    layer: Option<&proto::StoredLayerName>,
+    by: &str,
+) -> Result<(), Refusal> {
+    let Some(proto::stored_layer_name::Name::Disk(name)) = layer.and_then(|l| l.name.as_ref())
+    else {
+        return Ok(());
+    };
+    for v in volumes_with(state, name) {
+        for m in state.table::<Machines>().on::<MachineDisk>(&v.name) {
+            if m.recovery.is_some() && m.on.is_none() && v.held.as_deref() != Some(by) {
+                return Err(refused(&m.id, "the server does not have the disk"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// While a hibernation is asked for, a hidden point becomes the state that the
+/// machine starts from (`Taken` in `super::reported`). So only the owner says it.
+fn check_point(
+    state: &State,
+    v: &proto::TakenHere,
+    report: &proto::Reported,
+) -> Result<(), Refusal> {
+    let of = match v.point.split_once('.') {
+        Some((machine, _)) if v.machine.is_empty() => machine,
+        _ => &v.machine,
+    };
+    let starts = |m: &&proto::Placed| m.wanted() == Phase::Hibernated && m.from.is_none();
+    match machine_of(state, of).filter(starts) {
+        Some(m) if state.table::<Points>().get(&v.point).is_none() => {
+            check_owner(state, m, Some(report))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Refusal> {
     if state.derived().strict_machines == 0 {
         return Ok(());
@@ -566,16 +613,18 @@ pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Ref
         Some(Reported::DiskWaiting(v)) => return check_disk(state, &v.disk, Some(r)),
         Some(Reported::Granted(v)) if r.by.is_empty() => {
             // A worker asks for places past its reports in order, so the ask names a server and no program. It is
-            // taken for one of the program that the server said last. A late one gives a place to a disk of that server.
+            // taken for one of the program that the server said last.
             let known = state.table::<Linuxes>().get(&v.by);
             let asked = proto::Reported {
                 by: v.by.clone(),
                 incarnation: known.map_or(0, |known| known.incarnation),
                 ..Default::default()
             };
-            return check_layer(state, v.to.as_ref(), &asked, &v.by);
+            check_layer(state, v.to.as_ref(), &asked, &v.by)?;
+            return check_holder(state, v.to.as_ref(), &v.by);
         }
         Some(Reported::Granted(v)) => return check_layer(state, v.to.as_ref(), r, &v.by),
+        Some(Reported::Taken(v)) => return check_point(state, v, r),
         Some(Reported::GivenBack(v)) => return check_layer(state, v.layer.as_ref(), r, &v.node),
         Some(Reported::Whole(v)) => return check_layer(state, Some(v), r, &r.by),
         Some(Reported::Dropped(v)) => {

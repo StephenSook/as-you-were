@@ -27,10 +27,13 @@ AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_
 ASK = "rescue:a_disk_gets_places_from_the_ask_that_a_worker_makes"
 CALLED_OFF = "rescue:a_hibernation_is_called_off_by_the_owner_and_by_no_other"
 NAMES = "rescue:a_report_of_a_strict_machine_names_its_server_and_no_other"
+LATE = "rescue:a_late_word_of_the_linux_before_does_not_end_the_silent_one"
+POINT = "rescue:a_hibernation_point_is_that_of_the_owner_and_of_no_other"
 NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
-STILL = "if now != grant.boot && now != r.said {"
-BEFORE = "if now != grant.boot && now != grant.previous_boot {"
+STILL = "if now != grant.boot && !silent(r, grant, now) {"
+NOTHING = "now == r.said || now == c.previous_boot"
+BEFORE = "now == c.previous_boot"
 CLAIMED = "    still_claimed(state, r, grant)?;\n    let carry"
 ELIGIBLE = "    eligible(state, m, &grant.from, &grant.to)?;\n    still_claimed(state, r, grant)?;\n    let carry"
 FINISHED = "    still_claimed(state, r, grant)?;\n    change_machine(state, &c.machine"
@@ -80,28 +83,46 @@ FIRST = [
      "let linux = Some(v.incarnation);", RESTART, "not from the active owner"),
     ("claim from a living server", "if c.from != c.to && lives(state, r, &c.from, r.boot) {", "if false {",
      "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", ACCEPTED),
-    ("the server lives with another Linux", "\n        && (now == boot || silent)", "",
+    ("the server lives with another Linux", "\n        && (now == boot || r.reservation.as_ref().is_some_and(claims))",
+     "",
      "rescue:a_machine_is_not_claimed_from_a_server_that_runs_it", "the server that has the machine is alive"),
     ("given up while it runs", "if lives(state, r, &grant.from, grant.previous_boot) {", "if false {", GIVEN_UP, ACCEPTED),
     ("given up while it may start", "if r.takeover_digest.is_some() && lives(state, r, &grant.to, grant.boot) {",
      "if false {", GIVEN_UP, ACCEPTED),
-    ("silent, so it does not run", "(now == boot || silent)", "(now == boot)", SILENT, ACCEPTED),
+    ("silent, so it does not run", "(now == boot || r.reservation.as_ref().is_some_and(claims))", "(now == boot)",
+     SILENT, ACCEPTED),
     ("silent for the Linux before", "is_some_and(claims)", "is_some()", SILENT, "instead of"),
-    ("silent although another one spoke", "let silent = now == r.said && ", "let silent = ", GIVEN_UP,
+    ("silent although another one spoke", " && silent(r, c, now);", ";", GIVEN_UP,
      "the server that takes the machine over is alive"),
-    ("the next Linux says stopped", " && !stopped_after(m, r, linux, v)", "", AFTER, NOT_THE_OWNER),
-    ("stopped without a wish", "m.wanted() == Phase::Stopped\n        && linux != r.said", "linux != r.said", AFTER,
+    ("the next Linux says stopped", "Some(Reported::Transition(t)) => t.to() == Phase::Stopped,",
+     "Some(Reported::Transition(_)) => false,", AFTER, NOT_THE_OWNER),
+    ("stopped without a wish", "m.wanted() == Phase::Stopped\n        && !r.res", "!r.res", AFTER,
      ACCEPTED),
-    ("late stop of the Linux before", "        && linux != r.said\n", "",
+    ("late stop of the Linux before", "        && !r.reservation.as_ref().is_some_and(|c| silent(r, c, linux))\n", "",
      "rescue:a_late_stop_of_the_linux_before_does_not_end_the_run_of_a_silent_one", ACCEPTED),
+    ("late stop of the Linux two before", "is_some_and(|c| silent(r, c, linux))", "is_some_and(|_| linux == r.said)",
+     "rescue:a_late_stop_does_not_end_the_run_of_the_linux_two_after", ACCEPTED),
     ("the next Linux says that it runs", "Some(Reported::Transition(t)) => t.to() == Phase::Stopped,",
      "Some(Reported::Transition(_)) => true,", AFTER, ACCEPTED),
     ("the next Linux lets go", "            Some(Reported::Dropped(_)) => true,\n", "", AFTER, NOT_THE_OWNER),
     ("any word of the next Linux", "            _ => false,\n        }\n}", "            _ => true,\n        }\n}", AFTER,
      ACCEPTED),
     ("the ask of a worker", "if r.by.is_empty() => {", "if false => {", ASK, NOT_THE_OWNER),
-    ("the ask for another server", "return check_layer(state, v.to.as_ref(), &asked, &v.by);", "return Ok(());", ASK,
+    ("the ask for another server", "check_layer(state, v.to.as_ref(), &asked, &v.by)?;", "", ASK, ACCEPTED),
+    ("the ask after the disk was let go", "v.held.as_deref() != Some(by)", "false", ASK, ACCEPTED),
+    ("the ask before the machine runs", " && m.on.is_none() &&", " &&", ASK, "does not have the disk"),
+    ("the ask for an ordinary machine", "if m.recovery.is_some() && m.on.is_none()", "if m.on.is_none()", ASK,
+     "does not have the disk"),
+    ("the point of a run that ended", "        Some(Reported::Taken(v)) => return check_point(state, v, r),\n", "",
+     POINT,
      ACCEPTED),
+    ("a machine that only its point names", "Some((machine, _)) if v.machine.is_empty() => machine,", "", POINT,
+     ACCEPTED),
+    ("a point without the wish", "m.wanted() == Phase::Hibernated && m.from.is_none()", "m.from.is_none()", POINT,
+     NOT_THE_OWNER),
+    ("a point beside the one there", "m.wanted() == Phase::Hibernated && m.from.is_none()",
+     "m.wanted() == Phase::Hibernated", POINT, NOT_THE_OWNER),
+    ("a point with a name", "if state.table::<Points>().get(&v.point).is_none() => {", "=> {", POINT, NOT_THE_OWNER),
     ("hibernation called off", "Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation",
      "Some(Reported::Stayed(_))", CALLED_OFF, NOT_THE_OWNER),
     ("move called off",
@@ -114,7 +135,7 @@ FIRST = [
      NAMES, ACCEPTED),
     ("another sender of the disk", 'return Err(malformed("strict disk sender differs from reporter"));', "", NAMES,
      ACCEPTED),
-    ("the Linux that claimed speaks", STILL, "if now != r.said {",
+    ("the Linux that claimed speaks", STILL, "if !silent(r, grant, now) {",
      "rescue:the_linux_that_claimed_may_speak_before_its_rescue_ends", LOCKED_OUT),
     ("word of a run that was given up",
      "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",
@@ -133,8 +154,9 @@ FIRST = [
      "rescue:the_help_to_adopt_a_running_machine_quotes_its_labels", "control character"),
     ("another Linux at the take-over", CLAIMED, "    let carry", AGAIN, ACCEPTED),
     ("another Linux of the same server", STILL,
-     "if grant.from != grant.to && now != grant.boot && now != r.said {", AGAIN, ACCEPTED),
-    ("another server is not asked", STILL, "if grant.from == grant.to && now != grant.boot && now != r.said {",
+     "if grant.from != grant.to && now != grant.boot && !silent(r, grant, now) {", AGAIN, ACCEPTED),
+    ("another server is not asked", STILL,
+     "if grant.from == grant.to && now != grant.boot && !silent(r, grant, now) {",
      RESTARTED, CHANGED),
     ("another server at the take-over", CLAIMED,
      "    if grant.from == grant.to {\n        still_claimed(state, r, grant)?;\n    }\n    let carry",
@@ -142,8 +164,11 @@ FIRST = [
     ("another server at the end", FINISHED,
      "    if grant.from == grant.to {\n        still_claimed(state, r, grant)?;\n    }\n"
      "    change_machine(state, &c.machine", RESTARTED, CHANGED),
-    ("the Linux before, same Linux", STILL, BEFORE, "rescue:a_linux_that_has_said_nothing_may_claim_again", LOCKED_OUT),
-    ("the Linux before, next Linux", STILL, BEFORE, NEXT, LOCKED_OUT),
+    ("the Linux before, same Linux", NOTHING, BEFORE, "rescue:a_linux_that_has_said_nothing_may_claim_again",
+     LOCKED_OUT),
+    ("the Linux before, next Linux", NOTHING, BEFORE, NEXT, LOCKED_OUT),
+    ("a late word of the Linux before", NOTHING, "now == r.said", LATE, LOCKED_OUT),
+    ("a late word, and only the end is refused", " && silent(r, c, now);", " && now == r.said;", LATE, ACCEPTED),
     ("what was said at the claim", "            r.said = said;\n", "", NEXT, LOCKED_OUT),
     ("a strict label is replaced", "if strict(by) && m.recovery.is_none() && legacy {", "if true {",
      "rescue:a_strict_machine_does_not_lose_its_recovery_label_even_stopped", ACCEPTED),
