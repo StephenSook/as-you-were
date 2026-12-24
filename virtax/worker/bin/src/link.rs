@@ -193,7 +193,10 @@ fn ordered_wire(order: Order, trace: Option<virtax_program::TraceContext>) -> wi
             }),
             Order::Release(volume) => O::Release(wire::OrderRelease { volume: volume.0 }),
             Order::Resume(volume) => O::Resume(wire::OrderResume { volume: volume.0 }),
-            Order::GiveUp(volume) => O::GiveUp(wire::OrderGiveUp { volume: volume.0 }),
+            Order::GiveUp(volume) => O::GiveUp(wire::OrderGiveUp {
+                volume: volume.0,
+                elsewhere: false,
+            }),
             Order::LetGo { volume, layers } => O::LetGo(wire::OrderLetGo {
                 volume: volume.0,
                 layers: layers.into_iter().map(|layer| layer.0).collect(),

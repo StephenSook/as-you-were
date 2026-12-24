@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the judge of the disk rounds takes for shown, and what it does not."""
 from pathlib import Path
+import re
 import subprocess
+import sys
 
 import pytest
 
@@ -110,9 +112,29 @@ def test_a_cut_is_judged_by_what_was_confirmed_before_it():
     cut = '\nCUT after 5 s\n'
     assert verdict(first + cut, second.format(180), plan=plan) == 'nothing lost'
     assert verdict(first + cut, second.format(90), plan=plan).startswith('NOT SHOWN: life 2, check:0:180:1')
+    # What the shell says of the QEMU it killed can stand on the last line. The dot is that number's end.
+    killed = '\nCONFIRMED 180.tests/rounds/disk.sh: line 264: 17 Killed timeout 300 qemu-system-x86_64'
+    joined = first.replace('\nCONFIRMED 180.\nCONFIRMED 27', killed) + cut
+    assert verdict(joined, second.format(180), plan=plan) == 'nothing lost'
+    # And the last of them can be the one that is gone.
+    for life in first + cut, joined:
+        assert verdict(life, second.format(180).replace('lost=0', 'lost=1'), plan=plan) == 'LOST'
     assert verdict(first, second.format(180), plan=plan).startswith('NOT SHOWN: life 1, pace')
     assert verdict('DID server\nDID worker\nDID attach\nPACED' + cut, second.format(0), plan=plan) == \
         'NOT SHOWN: life 1 confirmed nothing'
+
+
+def test_a_life_with_ordinary_memory_in_place_of_the_kept_disk_is_judged_like_the_others():
+    plan = [PLAN[0], 'unprotected,plain-start,server,worker,attach,check:0:2000:1,panic']
+    last = 'DID plain-start\nDID server\nDID worker\n'
+    served = 'DID attach\nCHECK blocks=2000 lost={}\nDID check:0:2000:1\n'
+    crash = 'planting a panic of this Linux now\nKernel panic - not syncing: sysrq triggered crash\n'
+    plan.append('plain-start,server,worker,attach,check:0:2000:1')
+    second = last + served.format(0) + crash
+    assert verdict(LIVES[0], second, last + served.format(0) + 'LIFE ended\n', plan=plan) == 'nothing lost'
+    assert verdict(LIVES[0], second, last + served.format(3) + 'LIFE ended\n', plan=plan) == 'LOST'
+    two_ends = 'REFUSED FailedPrecondition: ends after 3 and after 9 in the pool, and nothing tells which end is the true one'
+    assert verdict(LIVES[0], second, last + two_ends + '\nLIFE ended\n', plan=plan).startswith('REFUSED, and must not be')
 
 
 def test_a_virtual_server_that_died_by_itself_shows_nothing():
@@ -147,6 +169,8 @@ def test_a_run_and_a_control(tmp_path, broken, last, holds):
 
 @pytest.mark.parametrize('broken, why, holds', [
     ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
+    ('unprotected-cached', 'ends after 3 and after 9 in the pool, and nothing tells which end is the true one', True),
+    ('unprotected-cached', 'server w2 has it open', False),
     # Another refusal does not come from what was broken.
     ('answer-once', 'server w2 has it open', False),
     ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
@@ -174,7 +198,9 @@ def test_a_run_of_nothing_shows_nothing(tmp_path):
     assert not a_run(tmp_path)
 
 
-RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/verdicts'))
+RECORDED = sorted(path.parent for path in (HERE.parents[1] / 'results').glob('disk-*/**/verdicts'))
+# One round of each gave no result: its test program had no answer in time, or asked too early.
+INCOMPLETE = ('not-kept-1-to-3', 'unchanged-1-to-2', 'disk-control-unprotected-cached')
 
 
 def test_there_are_recorded_runs():
@@ -185,7 +211,33 @@ def test_there_are_recorded_runs():
 def test_a_recorded_run_is_judged_as_it_was(folder):
     lines, holds = disk_judge.run(folder)
     assert lines == (folder / 'verdicts').read_text().splitlines()
-    assert holds
+    assert holds == (folder.name not in INCOMPLETE)
+
+
+def test_the_power_cuts_are_counted_from_what_the_servers_wrote():
+    folder = HERE.parents[1] / 'results' / 'disk-power'
+    done = subprocess.run([sys.executable, '-I', str(folder / 'count.py')], capture_output=True, text=True, check=True)
+    assert done.stdout.splitlines() == (folder / 'count.txt').read_text().splitlines()
+    ordered = [line.split() for name in ('orders.txt', 'orders-unchanged.txt')
+               for line in (folder / name).read_text().splitlines()
+               if re.match(r'(row-\d|not-kept|unchanged) +\d+ +cut-', line)]
+    played = [[row, number, path.name.split('-', 1)[1]] for row, folders in (
+        ('row-1', ['row-1']), ('row-2', ['row-2']), ('not-kept', ['not-kept-1-to-3', 'not-kept-4-to-12']),
+        ('unchanged', ['unchanged-1-to-2', 'unchanged-3']))
+        for number, path in enumerate((path for each in folders for path in sorted(
+            (path for path in (folder / each).iterdir() if path.is_dir()),
+            key=lambda path: int(path.name.split('-')[0]))), 1)]
+    assert [[row, int(number), order] for row, number, order in ordered] == played
+
+
+def test_the_judge_says_of_the_power_cuts_what_it_said_before_it_was_repaired():
+    folder = HERE.parents[1] / 'results' / 'disk-power'
+    then, now = ([f'{path.parent.name} {line}' for path in sorted(folder.glob('*/verdicts-as-played'))
+                  for line in path.with_name(name).read_text().splitlines() if re.match(r'\d+ cut-', line)]
+                 for name in ('verdicts-as-played', 'verdicts'))
+    assert len(then) == len(now) == 72
+    assert [(one[:23], other[-12:]) for one, other in zip(then, now) if one != other] == [
+        ('row-1 29 cut-20-500: bl', 'nothing lost')]
 
 
 @pytest.mark.parametrize('patch', sorted((HERE / 'disk-broken').glob('*.patch')), ids=lambda path: path.stem)

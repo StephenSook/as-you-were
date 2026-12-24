@@ -2332,7 +2332,7 @@ impl FakeStorage {
                 .take_over_late
                 .as_ref()
                 .is_some_and(|(late, from)| late == volume && Instant::now() < *from),
-            O::GiveUp(wire::OrderGiveUp { volume }) => {
+            O::GiveUp(wire::OrderGiveUp { volume, .. }) => {
                 here.take_over_late
                     .as_ref()
                     .is_some_and(|(late, _)| late == volume)

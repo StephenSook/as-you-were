@@ -10,6 +10,7 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
 use super::Block;
 use super::inflight::Tracked;
+use super::mapped::Listens;
 use super::request::{self, Asked, ID_BYTES, Order};
 use super::room::{Gate, Waiting};
 use super::workers::Workers;
@@ -367,20 +368,26 @@ impl Running {
             counter: AtomicU64::new(counter),
         });
         let stopping = stop.try_clone()?;
+        let listens = shared.serving.mapped.listens();
         let thread = std::thread::Builder::new()
             .name(format!("virtax-blk-q{index}"))
             .spawn(move || {
                 shared.take_again(&again);
                 shared.serving.gate.taken_again(index);
-                run(&shared, &kick, &stopping)
+                run(&shared, &kick, &stopping, listens)
             })?;
         Ok(Self { stop, thread })
     }
 
-    pub fn stop(self) -> u16 {
+    /// Has it take nothing more, without waiting for what it has taken.
+    pub fn leave(&self) {
         if let Err(error) = self.stop.write(1) {
             tracing::error!(%error, "cannot stop a queue");
         }
+    }
+
+    pub fn stop(self) -> u16 {
+        self.leave();
         self.thread.join().unwrap_or_else(|_| {
             tracing::error!("a queue's thread panicked");
             0
@@ -392,7 +399,7 @@ impl Running {
 /// until it is stopped. A queue found broken is said to be once and takes
 /// nothing more: whatever the guest writes or kicks, it waits to be stopped
 /// and set up again, as a device reset does.
-fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16 {
+fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd, listens: Listens) -> u16 {
     let mut ready = true;
     let mut broken = false;
     loop {
@@ -442,6 +449,7 @@ fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16
             ready = true;
         }
     }
+    drop(listens);
     // On a save, what was taken after the vmm's stop forced the gate, and
     // held there because the disk is short of room, is sent now that nothing
     // more is taken: settle waits for every request taken, and the stop is
