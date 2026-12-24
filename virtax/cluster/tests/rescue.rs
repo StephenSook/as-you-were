@@ -1785,6 +1785,60 @@ fn a_late_word_of_the_linux_before_does_not_end_the_silent_one() {
     }
 }
 
+/// The clock of the server stood further back for Linux 44, so a late word of
+/// 22 has the higher program number. It takes nothing back that 44 said.
+#[test]
+fn a_late_word_of_the_linux_before_does_not_take_back_the_word_of_the_next() {
+    let newer = "the destination has started another Linux since the claim";
+    let (mut s, ended) = taken_in_silence();
+    done(&mut s, ended);
+    let mut next = claim("home");
+    next.operation = "again".into();
+    (next.expected_epoch, next.previous_boot, next.boot) = (2, 22, 33);
+    done(&mut s, Change::ReserveRescue(next));
+    let [taken, ended] = end_at_home(&mut s, "again", 3, 33);
+    done(&mut s, taken);
+    done(&mut s, runs_on("home", 200, 44));
+    refused_for(&mut s, ended.clone(), newer);
+    done(&mut s, runs_on("home", 300, 22));
+    refused_for(&mut s, ended, newer);
+    done(&mut s, stop());
+}
+
+/// A program on a Linux that is there is heard, also when it is a new one.
+#[test]
+fn a_linux_that_another_server_or_its_own_claim_followed_is_still_heard() {
+    // `home` was taken for dead, and comes back with the same Linux and a new worker.
+    let mut s = rescued();
+    done(&mut s, runs_on("home", 12, 11));
+    refused_for(
+        &mut s,
+        transition("home", 12, 1, Phase::Paused),
+        NOT_THE_OWNER,
+    );
+    let mut back = claim("home");
+    (back.from, back.expected_epoch) = ("peer".into(), 2);
+    (back.previous_boot, back.boot) = (22, 11);
+    done(&mut s, found("peer", p::Found::Dead));
+    done(&mut s, found("home", p::Found::Alive));
+    done(&mut s, Change::ReserveRescue(back));
+    for change in end_at_home(&mut s, "home", 3, 11) {
+        done(&mut s, change);
+    }
+    done(&mut s, transition("home", 12, 2, Phase::Paused));
+    // The same Linux claims once more, and then its worker speaks.
+    let (mut s, _) = taken_in_silence();
+    let mut next = claim("home");
+    next.operation = "again".into();
+    (next.expected_epoch, next.previous_boot) = (2, 22);
+    done(&mut s, Change::ReserveRescue(next));
+    for change in end_at_home(&mut s, "again", 3, 22) {
+        done(&mut s, change);
+    }
+    done(&mut s, runs_on("home", 22, 22));
+    done(&mut s, transition("home", 22, 1, Phase::Paused));
+}
+
 /// A worker asks for places at once and not in the order of its reports, so
 /// the ask has no reporter and no program (`propose_grant` in the worker).
 #[test]
