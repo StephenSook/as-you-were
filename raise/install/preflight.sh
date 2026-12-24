@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--strict] [--install] [--console]
+# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--install] [--console]
 # --region: only on a server with machines (role.sh).
 # --machines: how many it may have at most. --second: what is set aside for the second Linux. Both have a rule (size.sh).
 # --programs: where raise-next is, which knows the drives that it can bring back. On an installed server it is there.
@@ -8,7 +8,7 @@
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-region=0 keep=0 machines='' second=least programs=/usr/lib/raise strict=0 install=0 console=0
+region=0 keep=0 machines='' second=least programs=/usr/lib/raise install=0 console=0
 while [ $# -gt 0 ]; do
   case $1 in
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
@@ -16,7 +16,6 @@ while [ $# -gt 0 ]; do
     --machines) machines=${2:-none}; shift $(($# > 1 ? 2 : 1)) ;;
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --programs) programs=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
-    --strict) strict=1; shift ;;
     --install) install=1; shift ;;
     --console) console=1; shift ;;
     *) echo "unknown word $1"; exit 2 ;;
@@ -33,7 +32,7 @@ if [ "$keeps" = machines ]; then sizes+=("$region"); elif [ "$region" != 0 ]; th
 fi
 for size in "${sizes[@]}"; do
   [[ $size =~ ^[1-9][0-9]{0,5}$ && $machines =~ ^(0|[1-9][0-9]{0,5})?$ ]] ||
-    { echo "usage: preflight.sh --region <GiB> --keep <GiB> [--machines <number>] [--second <MiB>] [--strict]"; exit 2; }
+    { echo "usage: preflight.sh --region <GiB> --keep <GiB> [--machines <number>] [--second <MiB>]"; exit 2; }
 done
 least=$(bash "$here/size.sh" "$region" "$keep" ${machines:+"$machines"}) || exit 2
 # What an earlier installation has written down, and whether this start has its areas.
@@ -191,11 +190,6 @@ if [ "$second" != "$asked" ]; then
   else need 'its place' "no single piece of memory above 4 GiB has $((region + keep)) GiB for the kept areas" false; fi
 fi
 need 'second Linux' "$second MiB (at least $least)" test "$second" -ge "${least%% *}"
-
-if [ "$strict" = 1 ]; then
-  cards=$(find /sys/class/infiniband -mindepth 1 -maxdepth 1 -printf '%f ' 2> /dev/null)
-  need card "${cards:-no card with RDMA}" test -n "$cards"
-fi
 
 echo "failures: $failures"
 [ "$failures" = 0 ]
