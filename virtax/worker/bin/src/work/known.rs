@@ -23,7 +23,7 @@ use super::{
     Cluster, Expected, Hand, Holding, Job, Processes, Shared, Worker, durable, holding, lock,
 };
 use crate::names::{MachineId, NodeName, VolumeName};
-use crate::state::State;
+use crate::state::{Machine, Phase, State};
 use crate::vmm::Process;
 use crate::waiting;
 
@@ -44,8 +44,56 @@ pub(super) struct View {
     /// at or before.
     pub(super) seen: u64,
     pub(super) position: u64,
+    /// The state as this worker has it. Once it follows the cluster, no machine
+    /// is here by this worker's own word when the cluster agreed that another
+    /// worker has it.
     pub(super) state: Arc<State>,
     pub(super) followed: Option<Followed>,
+    /// What the cluster agreed, without what this worker said itself since.
+    agreed: Arc<State>,
+}
+
+impl View {
+    /// Whether the cluster agreed that `id` runs on `node` and did not only
+    /// just come there: without that worker no other gets it from then on.
+    pub(super) fn has_settled(&self, node: &NodeName, id: &MachineId) -> bool {
+        let agreed = self.agreed.machines.get(id);
+        self.followed.is_some()
+            && agreed.is_some_and(|machine| {
+                machine.on.as_ref() == Some(node)
+                    && machine.arriving.is_none()
+                    && matches!(machine.phase, Phase::Running | Phase::Paused)
+            })
+    }
+}
+
+/// `state`, but each machine that is on `node` by what this worker said itself
+/// alone, and that the cluster `agreed` is another worker's, is as agreed, with
+/// its disks. The cluster refuses such a word when its turn comes. Of a machine
+/// on its way here it takes it.
+fn without_own_word(mut state: Arc<State>, agreed: &State, node: &NodeName) -> Arc<State> {
+    let as_agreed: Vec<(MachineId, Machine)> = state
+        .here(node)
+        .filter_map(|(id, _)| Some((id.clone(), agreed.machines.get(id)?)))
+        .filter(|(_, machine)| {
+            machine.on.as_ref().is_some_and(|on| on != node)
+                && machine.moving.as_ref() != Some(node)
+        })
+        .map(|(id, machine)| (id, machine.clone()))
+        .collect();
+    if as_agreed.is_empty() {
+        return state;
+    }
+    let all = Arc::make_mut(&mut state);
+    for (id, machine) in as_agreed {
+        for disk in &machine.disks {
+            if let Some(volume) = agreed.volumes.get(&disk.volume) {
+                all.volumes.insert(disk.volume.clone(), volume.clone());
+            }
+        }
+        all.machines.insert(id, machine);
+    }
+    state
 }
 
 /// One machine of which enough is known. It is made of the state it is judged
@@ -179,11 +227,26 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         // Asked before the state is read: that is then no older than this says.
         self.look_whether_it_follows();
         let (seen, position) = (cluster.generation(), cluster.position());
+        let (state, followed) = (cluster.state(), self.followed(position));
+        if self.raised.is_none() {
+            return View {
+                seen,
+                position,
+                agreed: Arc::clone(&state),
+                state,
+                followed,
+            };
+        }
+        let agreed = cluster.agreed();
         View {
             seen,
             position,
-            state: cluster.state(),
-            followed: self.followed(position),
+            state: match followed {
+                Some(_) => without_own_word(state, &agreed, &self.node()),
+                None => state,
+            },
+            followed,
+            agreed,
         }
     }
 
@@ -226,7 +289,7 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
         if let Some(on) = self.is_here_by_its_own_word(id) {
             return Err(format!(
-                "{NOT_KNOWN}whether it is this server's. The cluster has it on {on}, and has not taken or refused yet what this server said of it"
+                "{NOT_KNOWN}whether it is this server's. The cluster has it on its way here from {on}, and has not taken or refused yet what this server said of it"
             ));
         }
         let Some(socket) = had else {
@@ -294,14 +357,37 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         Ok(here.is_some_and(|here| ![live(&agreed), live(&view.state)].contains(&Some(here))))
     }
 
-    /// The worker that `id` is on by what the cluster agreed, where this
-    /// worker's view has it here all the same: the view shows what this worker
-    /// said as if it were agreed until the cluster has taken or refused it.
+    /// The worker that `id` comes from by what the cluster agreed, where this
+    /// worker's view has it here already: the view shows what this worker said
+    /// as if it were agreed until the cluster has taken or refused it.
     fn is_here_by_its_own_word(&self, id: &MachineId) -> Option<NodeName> {
         let (cluster, node) = (&self.parts.cluster, self.node());
-        let on = |state: Arc<State>| state.machines.get(id).and_then(|it| it.on.clone());
-        let agreed = on(cluster.agreed()).filter(|on| *on != node)?;
-        (on(cluster.state()) == Some(node)).then_some(agreed)
+        let state = cluster.state();
+        let here = state.machines.get(id)?.on.as_ref() == Some(&node);
+        let agreed = cluster.agreed();
+        let machine = agreed.machines.get(id)?;
+        let on = machine.on.as_ref().filter(|on| **on != node)?;
+        (here && machine.moving.as_ref() == Some(&node)).then(|| on.clone())
+    }
+
+    /// Writes down at once that `id` is over for good if its vmm at `socket`
+    /// says that it ended it. That is so wherever the cluster has the machine
+    /// by now, and it is known only as long as the vmm is there; what follows
+    /// from it waits until enough is known.
+    pub(super) async fn notes_what_ended_it(&self, id: &MachineId, socket: &Path) {
+        let holds = holding(&mut crate::vmm::orders(socket)).await;
+        if !matches!(holds, Ok(Holding::Machine(held, ..)) if held == *id) {
+            return;
+        }
+        if let Ok(protection) = super::protection::asked(socket).await
+            && !protection.ended.is_empty()
+        {
+            let known = Known {
+                machine: id.clone(),
+                vmm: None,
+            };
+            self.stands_for_good(id, super::protection::ended_it(&protection.ended), &known);
+        }
     }
 
     /// Nothing unless a vmm here may have `id`, for which this worker knows
@@ -432,7 +518,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         let machine = state.machines.get(id)?;
         let runs = |slot: &super::Slot| slot.running.is_some();
         let starts = machine.on.as_ref() == Some(&self.shared.node())
-            && machine.wanted != crate::state::Phase::Stopped
+            && machine.wanted != Phase::Stopped
             && !self.slots.get(id).is_some_and(runs)
             && !self.send_again.contains_key(id);
         starts.then(|| {
@@ -456,7 +542,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// hibernated or captured, and nothing is let go. Each machine here that is
     /// wanted otherwise than it is says that it waits. What other workers ask
     /// is answered: they say what it takes.
-    pub(super) fn pass_in_an_older_view(&mut self, view: &View) {
+    pub(super) async fn pass_in_an_older_view(&mut self, view: &View) {
         let node = self.shared.node();
         let asked: Vec<MachineId> = self.asks.keys().cloned().collect();
         for id in asked {
@@ -468,12 +554,17 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
         }
         self.asks.retain(|_, asks| !asks.is_empty());
+        for (id, slot) in &self.slots {
+            if slot.busy.is_none() {
+                self.ask_whether_over(id).await;
+            }
+        }
         for (id, machine) in view.state.here(&node) {
             let slot = self.slots.get(id);
             let is = slot
                 .and_then(|slot| slot.seen.as_ref())
                 .map(|seen| seen.phase);
-            let as_wanted = is.unwrap_or(crate::state::Phase::Stopped) == machine.wanted;
+            let as_wanted = is.unwrap_or(Phase::Stopped) == machine.wanted;
             if !as_wanted && !self.raised.alone.contains_key(id) {
                 self.shared
                     .says_unknown(id, &format!("{NOT_KNOWN}{WAITS_FOR_VIEW}"));
