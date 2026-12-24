@@ -1,7 +1,7 @@
 //! The machines that were kept, each one brought back on its own: one that cannot go on is named with its reason and
 //! holds up none of the others.
 
-use crate::programs;
+use crate::{programs, whole};
 use prost::Message;
 use raise_state::record::Record;
 use raise_state::state;
@@ -145,6 +145,12 @@ fn exit(exit: state::Exit) -> Exit {
     }
 }
 
+/// Whether a monitor takes orders there. Its socket has a name a moment before anybody listens at it, and an order that
+/// comes in between is refused.
+fn listens(socket: &Path) -> bool {
+    std::os::unix::net::UnixStream::connect(socket).is_ok()
+}
+
 /// What all machines share on their way back.
 #[derive(Clone)]
 pub struct Way {
@@ -173,18 +179,12 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
         // The reader has virtax's messages from the same file, but not the same types.
         let read = saved::State::decode(&left.state.encode_to_vec()[..]).map_err(|error| error.to_string())?;
         let mut state = kept.state;
-        if read.present != state.present {
-            return Err(format!(
-                "the crash has its processors {:?}, and its monitor {:?}",
-                read.present, state.present
-            ));
-        }
-        (state.processors, state.chips) = (read.processors, read.chips);
+        whole::complete(&mut state, read)?;
         let exits = left.exits.into_iter().map(exit).collect();
 
         let socket = programs::socket(&machine);
         let mut monitor = Monitor(Some(programs::monitor(&socket)?));
-        while !socket.exists() {
+        while !listens(&socket) {
             let ended = monitor.0.as_mut().and_then(|child| child.try_wait().ok()?);
             if let Some(status) = ended {
                 return Err(format!("its monitor ended: {status}"));
@@ -192,7 +192,7 @@ pub async fn go_on(machine: String, way: Way) -> Result<(), String> {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
         let channel = virtax_program::unix_channel(&socket);
-        let back = Some(ComeBack { exits });
+        let back = Some(ComeBack { exits, run: kept.run });
         let request = KeepRequest { directory: directory.display().to_string(), back, or_unprotected: false };
         let taken = KeepingClient::new(channel.clone()).keep(request).await;
         taken.map_err(refused("its monitor does not take it back"))?;
@@ -237,6 +237,20 @@ mod tests {
         assert!(kept(&folder.join("note")).is_err_and(|why| why.contains("raise-next-machines")));
         fs::remove_dir_all(&folder).expect("removed");
         assert_eq!(kept(&folder), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_monitor_is_ready_when_somebody_listens_and_not_when_its_socket_has_a_name() {
+        let socket = std::env::temp_dir().join(format!("raise-next-listens-{}", std::process::id()));
+        assert!(!listens(&socket));
+        // As between bind and listen: the name is there, and nobody listens.
+        drop(std::os::unix::net::UnixListener::bind(&socket).expect("a socket"));
+        assert!(socket.exists() && !listens(&socket));
+        fs::remove_file(&socket).expect("removed");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).expect("a socket");
+        assert!(listens(&socket));
+        drop(listener);
+        fs::remove_file(&socket).expect("removed");
     }
 
     #[test]

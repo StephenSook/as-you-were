@@ -4,10 +4,14 @@
  * number of processors it takes; without that file there is no device. As
  * the module does, it refuses a processor that is in KVM_RUN. Each answer is
  * a line in the file beside it.
+ *
+ * Plants a crash too: once there is the file VIRTAX_TRY_CRASH, the vmm is
+ * killed before it takes away the file or directory whose turn stands there.
  */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -81,4 +85,30 @@ int ioctl(int file, unsigned long request, ...)
 		runs[file] = 0;
 	errno = error;
 	return answer;
+}
+
+static void ends(void)
+{
+	static atomic_int turn;
+	const char *at = getenv("VIRTAX_TRY_CRASH");
+	char text[16] = "";
+	int file = at ? syscall(SYS_openat, AT_FDCWD, at, O_RDONLY) : -1;
+	if (file < 0)
+		return;
+	read(file, text, sizeof(text) - 1);
+	close(file);
+	if (++turn == atoi(text))
+		kill(getpid(), SIGKILL);
+}
+
+int unlink(const char *path)
+{
+	ends();
+	return syscall(SYS_unlinkat, AT_FDCWD, path, 0);
+}
+
+int rmdir(const char *path)
+{
+	ends();
+	return syscall(SYS_unlinkat, AT_FDCWD, path, AT_REMOVEDIR);
 }

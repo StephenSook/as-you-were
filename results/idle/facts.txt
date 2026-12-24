@@ -1,0 +1,3 @@
+# What README.md in this folder says of the six consoles, as numbers. The commit is the one that brought them here.
+FACT {"id": "idle-with-shadow-stacks", "value": 3, "unit": "servers in which init ran into faults", "n": 3, "worst": 3, "commit": "46222b001c55f2c40e92127cd78466d0d8324805", "run": "tests/qemu/server.sh up, then 66 minutes of nothing"}
+FACT {"id": "idle-without-shadow-stacks", "value": 0, "unit": "servers in which init ran into faults", "n": 3, "worst": 0, "commit": "46222b001c55f2c40e92127cd78466d0d8324805", "run": "tests/qemu/server.sh up, then 66 minutes of nothing"}

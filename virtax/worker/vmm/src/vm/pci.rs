@@ -45,6 +45,10 @@ pub trait Function: Send {
     /// starts from now on waits for [`Function::start_due`], so that it is
     /// written down before anything serves it.
     fn keep(&mut self, _beside: u64) {}
+    /// The function will be kept, on the file system `beside`, from before the
+    /// machine runs on; until then nothing of it is written down. What it goes
+    /// on from is chosen for that already now, as a state starts its queues.
+    fn will_keep(&mut self, _beside: u64) {}
     /// What is kept of a disk beside [`Function::describe`].
     fn disk(&self) -> Option<kept::Disk> {
         None
@@ -76,10 +80,15 @@ pub trait Function: Send {
     fn before_repair(&mut self) -> bool {
         false
     }
-    /// Starts what the driver started since; whether there was something.
-    fn start_due(&mut self) -> bool {
+    /// What the function says of itself is written down.
+    fn written(&mut self) {}
+    /// Whether the function did not start because it would go on from
+    /// something that is not written down yet.
+    fn unwritten(&self) -> bool {
         false
     }
+    /// Starts what the driver started since.
+    fn start_due(&mut self) {}
     fn restore(&mut self, device: &saved::Device) -> anyhow::Result<()>;
     /// The function is put in `slot`, which may not be the one it was made
     /// in: what it is known by there (its messages' device) follows it.
@@ -268,6 +277,12 @@ impl Root {
         }
     }
 
+    /// Before a state is set in a machine that is to be kept `beside`.
+    pub fn will_keep(&mut self, beside: u64) {
+        self.functions()
+            .for_each(|function| function.will_keep(beside));
+    }
+
     /// Writes what the functions are to `answers`, and each change of them
     /// from now on before the machine sees it; the names of the functions
     /// that cannot be told so.
@@ -295,7 +310,14 @@ impl Root {
         if let Some(kept) = &mut self.kept {
             kept.write();
         }
+        for function in self.functions() {
+            function.written();
+        }
         untold
+    }
+
+    pub fn is_kept(&self) -> bool {
+        self.kept.is_some()
     }
 
     /// The slots whose function no driver has taken yet.
@@ -409,10 +431,34 @@ impl Root {
 
     /// Writes the function in `slot` down, if it changed.
     fn mirror(&mut self, slot: usize) {
-        if self.describe(slot)
-            && let Some(kept) = &mut self.kept
-        {
+        let changed = self.describe(slot);
+        let Some(kept) = &mut self.kept else {
+            return;
+        };
+        if changed {
             kept.write();
+        }
+        if let Some(Some(function)) = self.functions.get_mut(slot) {
+            function.written();
+        }
+    }
+
+    /// Has the function in `slot` start what stands still. When it is not
+    /// started because what it would go on from is new, it is tried again
+    /// with that written down. It can be new twice: that a disk has no table
+    /// of its requests, as its storage server gave none, and then the next
+    /// one's.
+    fn start_again(&mut self, slot: usize, start: fn(&mut dyn Function)) {
+        for _ in 0..3 {
+            let Some(Some(function)) = self.functions.get_mut(slot) else {
+                return;
+            };
+            start(&mut **function);
+            let unwritten = function.unwritten();
+            self.mirror(slot);
+            if !unwritten {
+                return;
+            }
         }
     }
 
@@ -423,13 +469,10 @@ impl Root {
             return;
         }
         self.mirror(slot);
-        for step in [<dyn Function>::before_start, <dyn Function>::start_due] {
-            if self.functions[slot]
-                .as_mut()
-                .is_some_and(|function| step(&mut **function))
-            {
-                self.mirror(slot);
-            }
+        let due = |function: &mut Box<dyn Function>| function.before_start();
+        if self.functions[slot].as_mut().is_some_and(due) {
+            self.mirror(slot);
+            self.start_again(slot, |function| function.start_due());
         }
     }
 
@@ -625,6 +668,14 @@ impl Root {
             .collect()
     }
 
+    /// Has every driver read its function's configuration again: the vmm
+    /// before may have changed one, and ended before it said so.
+    pub fn configured_again(&mut self) {
+        for function in self.functions() {
+            function.config_changed();
+        }
+    }
+
     /// Tells every function's driver once of what its queues hold.
     pub fn announce(&self) {
         for function in self.functions.iter().flatten() {
@@ -635,8 +686,10 @@ impl Root {
     /// Tries again each function whose backend was lost.
     pub fn repair_lost(&mut self) {
         self.before_repairs();
-        for function in self.functions().filter(|function| function.lost()) {
-            function.repair();
+        for slot in 1..SLOTS {
+            if self.lost_at(slot) {
+                self.start_again(slot, |function| function.repair());
+            }
         }
         self.mirror_all();
     }
@@ -679,15 +732,8 @@ impl Root {
     /// answers whether it is lost still.
     pub fn repair(&mut self, slot: usize) -> bool {
         self.before_repair(slot);
-        let lost = match self.functions.get_mut(slot) {
-            Some(Some(function)) => {
-                function.repair();
-                function.lost()
-            }
-            _ => return false,
-        };
-        self.mirror(slot);
-        lost
+        self.start_again(slot, |function| function.repair());
+        self.lost_at(slot)
     }
 
     /// The name and queue count of each function of `kind`.
@@ -709,8 +755,9 @@ impl Root {
 
     pub fn thaw(&mut self) {
         self.before_repairs();
-        self.functions().for_each(|function| function.thaw());
-        self.mirror_all();
+        for slot in 1..SLOTS {
+            self.start_again(slot, |function| function.thaw());
+        }
     }
 
     pub fn save(&mut self) -> anyhow::Result<Vec<saved::Device>> {

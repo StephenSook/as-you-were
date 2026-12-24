@@ -38,13 +38,14 @@ for said in map(json.loads, sys.stdin):
       cp $made "$2/"
     done
   fi
-  bash "$repo/raise/install/list.sh" "$2" >&2
+  # One that is packed has its list already, and the installer holds the programs against it.
+  [ -f "$2/release" ] || bash "$repo/raise/install/list.sh" "$2" >&2
 }
 
 restarted() { # restarted <boot id>: wait until another Linux than this one can be logged in to
   local id
   for _ in $(seq 240); do
-    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true)
+    id=$(on cat /proc/sys/kernel/random/boot_id 2> /dev/null || true) # ignored: no answer is asked again, up to the end of the loop
     [ -z "$id" ] || [ "$id" = "$1" ] || return 0
     sleep 0.5
   done
@@ -60,10 +61,18 @@ ready() {
   trap "rm -r -- '$work'" EXIT
   mkdir "$work/programs"
   tools "$2" "$work/programs"
-  mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
-  cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
-  cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
-  cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
+  # A build brings the scripts that were made with its programs. Those in here may be newer. A build without a list of its
+  # programs is one of before 24 December 2026, and its installer misses a file: it gets those in here.
+  if [ -f "$2/raise/bin/release" ]; then
+    mkdir "$work/tree"
+    cp -R "$2/raise" "$work/tree/"
+    rm -r -- "$work/tree/raise/bin"
+  else
+    mkdir -p "$work/tree/raise/net" "$work/tree/virtax/worker/storage/systemd"
+    cp -R "$repo/raise/install" "$repo/raise/image" "$work/tree/raise/"
+    cp "$repo/virtax/worker/storage/systemd/keep.conf" "$work/tree/virtax/worker/storage/systemd/"
+    cp "$repo/raise/net/image.sh" "$repo/raise/net/raise-net.service" "$work/tree/raise/net/"
+  fi
   cp "$here/next/server.sh" "$work/"
   say 'a new server'
   # Linux puts itself somewhere else at each start. The second one needs a place in one piece, so there is room for it
@@ -74,7 +83,7 @@ ready() {
     ${SECOND:+--second $SECOND} --programs /root/raise/programs" >&2
   on 'bash /root/raise/server.sh settings'
   boot=$(on cat /proc/sys/kernel/random/boot_id)
-  on 'systemctl reboot' || true
+  on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
   restarted "$boot"
   server wait "$n"
   on 'bash /root/raise/server.sh image'
