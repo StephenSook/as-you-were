@@ -61,9 +61,15 @@ boot() { # boot <image> <words for the kernel's line> [<drive>...]: a virtual se
   timeout 120 qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 2 -m 2048 -display none -no-reboot -nic none \
     -serial stdio -kernel "$tree/vmlinuz" -initrd "$image" -append "console=ttyS0 panic=-1 $words" "${with[@]}" \
     -drive "file=$work/out,if=virtio,format=raw,cache=unsafe" -drive "file=$work/in,if=virtio,format=raw,cache=unsafe" \
-    < /dev/null 2>&1 | tr -d '\r' | tee -a "$work/$layout.log" > "$work/said" || true
+    < /dev/null 2>&1 | tr -d '\r' | tee -a "$work/$layout.log" > "$work/said" || true  # ignored: this Linux ends by itself or at the time limit; the callers check what it said
 }
 said() { grep -a "^SAYS $1" "$work/said" | tail -1 | cut -c6-; }
+
+mounted() { # how /mount ended, and what it said. It says that on every console and not to who started it.
+  local words
+  words=$(grep -a '^raise-next: ' "$work/said" | tr '\n' ' ' || true) # ignored: it says nothing when all is well
+  said mount | sed "s|nothing *\$|${words:-nothing}|"
+}
 
 server() { # server: a new server with this layout, and what raise-next says about it
   truncate -s 0 "$work/a" "$work/b" "$work/out" "$work/in"
@@ -105,7 +111,7 @@ whole() { # a crash and the second Linux after it, with both drives
   check "$layout" 'check 0: nothing' "$(said check)"
   image || return 0
   crash with
-  check "$layout" 'mount 0: nothing' "$(said mount)"
+  check "$layout" 'mount 0: nothing' "$(mounted)"
   check "$layout, not written yet" 'state clean, action frozen, without 0' "$(said 'after the mount' | sed 's/active/clean/; s/read-auto/clean/')"
   is_back "$layout"
   check "$layout, still not made equal" 'action frozen, without 0' "$(said 'after a write')"
@@ -113,13 +119,35 @@ whole() { # a crash and the second Linux after it, with both drives
   check "$layout, the whole way" 'next 0:' "$(said next)"
   check "$layout, made equal after it" 'action resync, without 0' "$(said 'let go')"
 }
+marked() { # marked <the least> <the most>: MiB that are made equal after a crash of two drives that were equal before it
+  local over
+  server
+  check "$layout" 'action idle, without 0' "$(said 'the server runs')"
+  image || return 0
+  crash with
+  check "$layout, not written yet" 'action frozen, without 0' "$(said 'after the mount')"
+  is_back "$layout"
+  check "$layout, still not made equal" 'action frozen, without 0' "$(said 'after a write')"
+  python3 -I "$here/legs.py" plant "$work/a" "$work/b"
+  over=$(python3 -I "$here/legs.py" differ "$work/a" "$work/b")
+  echo "      $over blocks differ after the crash, with the one that was changed for this"
+  [ "$over" -gt 0 ] || check "$layout, a block that differs" 'one or more' "$over"
+  boot "$work/second.img" 'ayw=next until=equal' "$work/a" "$work/b"
+  check "$layout, the whole way" 'next 0:' "$(said next)"
+  check "$layout, made equal after it" 'action idle, without 0' "$(said 'made equal')"
+  over=$(said 'went over')
+  echo "      $over"
+  over=$(echo "$over" | cut -d' ' -f3)
+  check "$layout, went over $1 to $2 MiB" yes "$([ "${over:-0}" -lt "$1" ] || [ "$over" -gt "$2" ] || echo yes)"
+  check "$layout, blocks that differ at the end" '0.' "$(python3 -I "$here/legs.py" differ "$work/a" "$work/b")."
+}
 refused() { # refused <reason>
   server
   check "$layout" "check 1: raise-next: $1" "$(said check)"
 }
 
 cases=("$@")
-[ $# -gt 0 ] || cases=(plain raid1-1.0 raid1-1.1 raid1-1.2 raid1-bitmap one-comes raid1-0.90 raid0 raid10 raid5 alone lvm crypt)
+[ $# -gt 0 ] || cases=(plain raid1-1.0 raid1-1.1 raid1-1.2 raid1-bitmap raid1-bitmap-equal raid1-1.2-equal one-comes raid1-0.90 raid0 raid10 raid5 alone lvm crypt)
 for layout in "${cases[@]}"; do
   echo "== $layout"
   case $layout in
@@ -128,9 +156,12 @@ for layout in "${cases[@]}"; do
       check plain 'check 0: nothing' "$(said check)"
       image || continue
       crash with
-      check plain 'mount 0: nothing' "$(said mount)"
+      check plain 'mount 0: nothing' "$(mounted)"
       is_back plain
       ;;
+    # With a bitmap md goes over what was marked at the crash, and without one over everything.
+    raid1-bitmap-equal) marked 1 100 ;;
+    raid1-1.2-equal) marked 600 700 ;;
     raid1-1.* | raid1-bitmap) whole ;;
     raid1-0.90) refused 'md0 has its record in the form 0.90' ;;
     raid0 | raid10 | raid5) refused "md0 is a $layout" ;;
@@ -147,14 +178,14 @@ for layout in "${cases[@]}"; do
       for with in a b; do
         cp --sparse=always "$work/$with.crashed" "$work/$with"
         boot "$work/second.img" 'ayw=second' "$work/$with"
-        check "only drive $with comes" 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES' "$(said mount)"
+        check "only drive $with comes" 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES' "$(mounted)"
         is_back "only drive $with comes"
       done
       # b went on alone and has more than a. Both are there again, and the older one must not count.
       cp --sparse=always "$work/a.crashed" "$work/a"
       newer=$(said wrote)
       boot "$work/second.img" 'ayw=second' "$work/a" "$work/b"
-      check 'one is older' 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES' "$(said mount)"
+      check 'one is older' 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES' "$(mounted)"
       check 'one is older' "${newer/wrote/has}" "$(said has)"
       is_back 'one is older'
       # A drive that answers and has lost everything.
@@ -162,7 +193,7 @@ for layout in "${cases[@]}"; do
       truncate -s 0 "$work/a"
       truncate -s 700M "$work/a"
       boot "$work/second.img" 'ayw=second' "$work/a" "$work/b"
-      check 'one is empty' 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES' "$(said mount)"
+      check 'one is empty' 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES' "$(mounted)"
       is_back 'one is empty'
       # A drive of another server, of the same kind. It is not even offered to md: nothing but the one drive is said.
       ours=$marker
@@ -172,11 +203,11 @@ for layout in "${cases[@]}"; do
       marker=$ours
       cp --sparse=always "$work/b.crashed" "$work/b"
       boot "$work/ours.img" 'ayw=second' "$work/a" "$work/b"
-      check 'one is of another server' 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES .' "$(said mount)."
+      check 'one is of another server' 'mount 0: raise-next: md0 RUNS WITHOUT 1 OF ITS 2 DRIVES .' "$(mounted)."
       is_back 'one is of another server'
       # Neither is there: an error in time, and not a server that waits for ever.
       boot "$work/second.img" 'ayw=second'
-      check 'none comes' 'mount 1: raise-next: none of the 2 drives of md0 came up' "$(said mount)"
+      check 'none comes' 'mount 1: raise-next: none of the 2 drives of md0 came up' "$(mounted)"
       ;;
     *) echo "no case $layout" >&2; exit 2 ;;
   esac

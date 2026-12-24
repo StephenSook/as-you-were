@@ -1,0 +1,63 @@
+# Installing it on a server
+
+The installer sets memory aside that a crash of this server's Linux leaves alone, and loads a second Linux that waits in it. After a crash that one starts, finds the machines in the kept memory and lets them go on. virtax has to run on the server before.
+
+What it does was tried on virtual servers (`tests/qemu/install.sh`). `docs/LIMITS.md` says what was not.
+
+## How to install
+
+Take a release apart and call these in its folder, as root. The sizes are examples in GiB. <!-- not a result: examples of sizes -->
+
+1. `bash raise/install/preflight.sh --region 32 --keep 8` says for each need whether this server has it. It changes nothing.
+2. `bash raise/install/install.sh --region 32 --keep 8 --programs raise/bin` installs it. When a need is not met it says which one and writes nothing.
+3. Restart the server when the installer says so.
+4. `raise status` says whether this server is protected, and against what. Each reason against it has its own line.
+
+`--region` is the memory for the machines: a machine that does not fit in the free part of it is not made. `--keep` is the memory for what else has to survive, as the open writes of disks. A server that only has an ingress node keeps connections and no machines, and gets no `--region`.
+
+The second Linux gets as much memory as it needs for the machines that the region can hold. `--machines` says how many there will be at most, and then it is less. `raise/install/size.sh 32 8` shows the sum.
+
+## What stops the installer
+
+It writes nothing and names the reason when:
+
+- **A unit that it does not know reads `/proc/vmcore`.** That can be a tool that saves a crash dump and then restarts the server, over the machines that went on. It can as well be something that this server needs. So a person has to look, and switch it off or change it. The tools that it knows (`kdump-tools`, `kdump`) it switches off itself, and `remove.sh` switches them on again.
+- **The memory is not enough** for the kept areas, the second Linux and the usual one. This is asked again at every change of a size.
+- **Secure Boot or lockdown is on, memory is encrypted, or the processor is of a kind that was not tried.**
+- **Another program changes packages** and does not end in two minutes. A new kernel can take an old one away, and the boot menu must not name one that is gone. <!-- not a result: a setting of packages.sh -->
+- **This Linux is the second one,** awake since a crash. Restart the server before.
+
+## The start after it is a try
+
+A start with new words for the kernel is tried once. When it does not come up, the start after it is as before the installation. When it hangs, press reset once.
+
+The same holds for every later change of the size of the second Linux: that start is a try too, and the one behind it has the last words that came up. In between the server runs, and `raise status` says what is wrong.
+
+A start counts as one that came up when the network is there and ssh runs. Where only the socket of ssh waits, ssh is started to see that it can. If you are logged in and want to keep a start that does not count: `/usr/lib/raise/came-up.sh done`.
+
+Where GRUB cannot write, as with `/boot` on RAID or LVM, it cannot note that a start failed. There the installer names another command for the restart, `/usr/lib/raise/start.sh`.
+
+## The kept disk
+
+`/keep` is a file system in the kept memory. It is made at the start after the installation, and made anew after a loss of power, because then that memory is empty.
+
+- **What is somebody else's there is never made anew.** When the server finds a file system or a partition table in this memory that is not ours, it says what it is and how to give it up. Until then virtax does not start any machine, and the server is not protected.
+- **One of ours that is damaged beyond a simple repair** stays too, because it may hold the only copy of machines. To throw it away: `/usr/lib/raise/keep.sh new`, then `systemctl start multi-user.target`.
+- **In the second Linux nothing is ever made anew,** whoever asks.
+
+## Is there always a place for the second Linux?
+
+At each start Linux puts itself at another place in memory. On a small server that can be the only free piece that is large enough, and then that start is not protected until the next one. The installer works out how often that would be. Where it can happen it asks for two smaller pieces instead of one.
+
+This was measured with starts of Linux 7.0.0-56-generic in virtual servers of QEMU, no real one. They had 6, 7 or 8 GiB, on two kinds of board, 20 starts of each. 2 GiB were kept and 2 GiB asked for the second Linux: <!-- not a result: what was started -->
+
+- With one piece, 34 of 120 starts had no place. <!-- fact: place-one-none -->
+- With the words of the installer, 0 of 120. <!-- fact: place-placed-none -->
+
+An installed virtual server was restarted too. After 0 of 20 starts it was without a second Linux. <!-- fact: restarts-unprotected --> `results/place` has all starts by size and board, and what they do not show.
+
+After each start it takes some seconds until the second Linux waits. On that server it was 5544 ms in the middle and 8118 ms at most, from the start of virtax's worker. <!-- fact: restarts-alone --> A crash in that time ends every machine.
+
+## How to take it back
+
+`bash raise/install/remove.sh` puts the boot menu, the settings and the services back as they were. The memory comes back with the next restart. A second Linux that something else has loaded stays loaded.

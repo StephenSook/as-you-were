@@ -1,0 +1,12 @@
+What both judges say of these crashes today: python3 tests/rounds/again.py results/late-monitor
+
+round  judge.py    recheck.go  went on  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
+new    PASS        PASS        yes      95         95           7731        371                       crash_survived
+old    FAIL        FAIL        no       14         -            -           -                         guest_silent
+A run whose files were not put here is not seen by this.
+
+FACT {"id": "late-monitor-silence-new", "value": 7731, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "00354d0e382012ab06546da6e6a9bf002b944e12", "run": "python3 tests/rounds/again.py results/late-monitor"}
+FACT {"id": "late-monitor-later-new", "value": 371, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "00354d0e382012ab06546da6e6a9bf002b944e12", "run": "python3 tests/rounds/again.py results/late-monitor"}
+FACT {"id": "late-monitor-went-on-qemu-00354d0e-00354d0e", "value": 1, "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.00354d0e3820)", "n": 1, "worst": null, "commit": "00354d0e382012ab06546da6e6a9bf002b944e12", "run": "python3 tests/rounds/again.py results/late-monitor"}
+FACT {"id": "late-monitor-confirmed-before-on-disk-qemu-00354d0e-00354d0e", "value": 22, "unit": "writes", "n": 22, "worst": null, "commit": "00354d0e382012ab06546da6e6a9bf002b944e12", "run": "python3 tests/rounds/again.py results/late-monitor"}
+FACT {"id": "late-monitor-went-on-qemu-22907e04-00354d0e", "value": 0, "unit": "crashes of a virtual server after which the machine went on, as both judges say (vx 0.1.19+ayw.22907e04d5c9)", "n": 1, "worst": null, "commit": "00354d0e382012ab06546da6e6a9bf002b944e12", "run": "python3 tests/rounds/again.py results/late-monitor"}

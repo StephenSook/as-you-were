@@ -13,14 +13,14 @@ that failed. `raise/net/image.sh` gathers what it needs in the small root of the
 network, which `raise-net follow <file>` keeps up to date while the server is well (`raise/net/raise-net.service`):
 
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
-  are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: settings -->
+  are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
   number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
   dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
 - `put` runs once in a Linux that has just started. Where a folder of virtax' pins is there already, it changes nothing and
   ends with 1: that network is newer than the list. From before its first change until it is done there is the file
   `/run/raise/net-begun`. A second `put` that finds it changes nothing and ends with 1, whether the other one still runs or
-  broke off half way: only a new start of the server makes such a network whole. A `put` that was refused before it changed
+  broke off half way: only a new start of the server makes such a network whole (`results/net/ended-tap`). A `put` that was refused before it changed
   anything takes the file away again.
 - Who gets a packet is put back only where two say the same: the list, and virtax' tables as they stand in the dead Linux'
   memory (nets, taps, public ports, nodes, services). The list can be a moment too old, and the memory of a Linux that
@@ -73,7 +73,7 @@ A server of a cluster has one half of this list. `raise-net take` prints which k
 | `ingress node of a cluster` | in `/sys/fs/bpf/virtax-net`, with `VIRTAX_PUBLIC`; its edge is the server's own card | `ingress` | `alone`, `worker` and `connections` are null, `taps` is empty |
 
 Part 2 then does not exist, and part 4 is in the host's own namespace. The nets and the nodes of the whole cluster are in
-the tables of each server, so every one of them has a route over `virtax-net0` for each machine, wherever it runs.
+the tables of each server, so every one of them has a route over `virtax-net0` for each machine, wherever it runs. <!-- not a result: what virtax itself does -->
 
 "Settings" means that the object follows from files that outlive the crash. "Crash" means that its content is lost with the
 Linux and has to come from the kept memory.
@@ -86,7 +86,7 @@ Linux and has to come from the kept memory.
 | The cards' drivers and their firmware | udev | nothing | the same way |
 | `/sys/fs/bpf` | systemd | nothing | `put` mounts it |
 | The host's settings for networks: `net.core.default_qdisc`, `net.ipv4.conf` of all, default, lo and the cards, `net.netfilter` | sysctl.d, udev, systemd-networkd | what they were | `put`, before it makes a device |
-| The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it <!-- not a result: a setting --> |
+| The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it <!-- not a result: a limit set in raise/net/src/ground.rs --> |
 | The card's addresses, routes, up | systemd-networkd | what they were | `put`, as they were when `take` ran; the card goes up last |
 | `net.ipv4.ip_forward=1` on the host | `ingress/bin/src/single_node.rs:353`, or the installer's file on a server of a cluster | settings | `put`, before the other settings, because the kernel changes some of them with it |
 | `ip_local_reserved_ports` = the range's ports | `single_node.rs:369` | settings | `single-node up` |
@@ -104,6 +104,7 @@ All of it follows from `/etc/virtax/single-node.env`. A second run keeps what is
 |---|---|
 | Namespace `vx-ingress` (`/run/netns/vx-ingress`) | `single_node.rs:293` |
 | Pair `vx-ing` (host) and `vx-ing0` (namespace, hardware address `02:76:78:69:6e:67`) | `single_node.rs:297`, `:21` |
+| The hardware address of `vx-ing`. The kernel makes one up, and udev gives the device a lasting one as soon as the server's own system runs. The ingress node is not told: it would send to the one from before, until something from the host's side asks for it. So `put` gives the device the address that it had before the crash, right after the pair is made and before a packet can pass; udev leaves one alone that was set. Of the other devices that are there before udev it changes only `virtax-net-tun`, and no packet carries that address: the inner ones are made from the IP addresses | the kernel, then udev |
 | On `vx-ing`: the worker's and the control's address; on `vx-ing0`: the ingress node's; on the namespace's `lo`: the public address /32; its default route over the worker | `single_node.rs:301-335` |
 | In the namespace `arp_announce=2` and `ip_forward=1` | `single_node.rs:345-350` |
 | nft table `ip virtax-single-node`: masquerade of the ingress node's own connections | `single_node.rs:374` |
@@ -158,7 +159,7 @@ this second network loses every connection through a public port: the answers of
 | Connections that nodes opened to machines | `VIRTAX_BY_NODES`: state, and for ended ones a time | the node's connection, whose other end is dead as well |
 | When a machine was last heard | `VIRTAX_SEEN` | nothing breaks |
 | **Address and port translation of connections to the outside** | the kernel's connection table (nf_conntrack) | the far end's data meets no connection, and the host answers with a reset |
-| Hardware addresses of the neighbours | the kernel | asked for again |
+| Hardware addresses of the neighbours | the kernel | asked for again, every 50 ms and not every second as Linux does by itself, because a switch often passes nothing in the first moment after a card came up. The packets wait until the answer is there. An address kept from before the crash would send them into the closed switch, and a wrong one to a wrong computer <!-- not a result: a setting of raise-net --> |
 
 Two kinds of values cannot be copied as they are:
 
@@ -176,3 +177,24 @@ Two kinds of values cannot be copied as they are:
    it before. Only what a machine opened itself is.
 4. `single-node up`, `Network::open` and the nft tables call the programs `ip`, `sysctl` and `nft`. The small root of the
    second Linux needs all three.
+
+## 8. What the list alone says
+
+What is in the dead Linux' memory cannot be old. `put` reads there every table that says who gets a packet, and the
+connections. The rest it takes from the list and compares with nothing. Read from the source, not tried: an old value here
+can cost a machine its network, and leads no packet to another machine. Which address belongs to which device is in the
+tables, and they are compared; the name of that device is the one thing here that a wrong machine could come from.
+
+| In the list alone | In the dead Linux' memory too? | How old it can be |
+|---|---|---|
+| Where things lie: the kernel's build, the places of its variables and of virtax' maps | Of no use there: it is the key to that memory | A map that was made anew is not found, and its keys wait for virtax |
+| The words for `single-node up`, the card and the ports for machines' own connections | No. They are in files below `/etc/virtax`, on a drive that is not there yet when `put` runs | Up to 5 s after a change of the file, which virtax reads when it starts <!-- not a result: a setting of raise-net --> |
+| The name of a tap | Yes, in the kernel's device; not read | Not old where number and address agree: the kernel gives a number to one device only |
+| The cards' names, addresses and routes | Yes, in the kernel's devices and its tree of routes; not read | Until the kernel's message is read, some 20 ms, and the list is written <!-- not a result: a setting of raise-net --> |
+| The kernel's settings for networks | Yes, each in a place of its own; not read | Up to 5 s <!-- not a result: a setting of raise-net --> |
+| How large the table of connections may be | Yes; not read | Up to 5 s <!-- not a result: a setting of raise-net --> |
+| The network's own addresses (`VIRTAX_CONFIG`), the blocks that a worker answers for (`VIRTAX_ANSWERED_FROM`) | Yes, in maps like the others; not read | They change only when virtax starts with other words |
+
+So two things have to be written down while the server is well: the key to the memory, and what is in virtax' files. All
+else could be read after the crash, with more code that has to be right about the inside of the kernel. It is not done,
+because these things change seldom and the last word about a packet is not theirs.

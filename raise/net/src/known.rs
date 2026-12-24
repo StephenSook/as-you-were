@@ -31,6 +31,8 @@ const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 const BOOT_ID: &str = "sysctl_bootid";
 const WANTED: Wanted = Wanted { module: None, variables: &[BOOT_ID], members: &[] };
 pub(crate) const CARDS: &str = "/sys/class/net";
+/// The device of a single server that leads to its ingress node.
+pub(crate) const HOST_END: &str = "vx-ing";
 pub(crate) const MOST_CONNECTIONS: &str = "/proc/sys/net/netfilter/nf_conntrack_max";
 pub(crate) const CONNECTION_ROWS: &str = "/proc/sys/net/netfilter/nf_conntrack_buckets";
 /// Where the position, the place and the kind of a net are in its entry.
@@ -73,6 +75,9 @@ pub struct Alone {
     /// The words after `virtax-ingress single-node up`.
     pub up: Vec<String>,
     pub namespace: String,
+    /// The hardware address of the host's end of the way to it. The ingress node keeps it for as long as it hears nothing
+    /// else.
+    pub hardware: String,
     /// The public ports that the host hands to the ingress node.
     pub ports: Table,
 }
@@ -162,6 +167,7 @@ impl Known {
             let up = words(&setting("single-node.env", "VIRTAX_SINGLE_NODE_ARGS")?);
             Ok::<_, String>(Alone {
                 namespace: flag(&up, "--namespace").pop().unwrap_or("vx-ingress").to_owned(),
+                hardware: hardware_of(HOST_END)?,
                 up,
                 ports: Table::read(single, names::SINGLE_NODE_PORTS)?,
             })
@@ -424,6 +430,12 @@ pub fn now() -> Result<Vec<Tap>, String> {
     names_of(&Table::read(Path::new(PIN_DIRECTORY), names::TAPS)?)
 }
 
+/// The names to be read behind a machine's address. A machine that gets the address of one that just ended can have the
+/// tap of that one beside its own, and nobody here knows which is whose.
+pub fn taps_of(taps: &[Tap], address: Ipv4Addr) -> String {
+    taps.iter().filter(|tap| tap.address == address).map(|tap| format!(" ({})", tap.name)).collect()
+}
+
 /// The machines here, each by its tap.
 fn names_of(tapped: &Table) -> Result<Vec<Tap>, String> {
     let devices = devices()?;
@@ -621,21 +633,41 @@ fn cards() -> Result<Vec<Card>, String> {
         if !card.join("device").exists() {
             continue;
         }
-        let hardware = fs::read_to_string(card.join("address"))
-            .map_err(|error| format!("the hardware address of {name}: {error}"))?;
         let addresses = link["addr_info"].as_array().into_iter().flatten().filter_map(|at| {
             let metric = at["metric"].as_u64().map(|metric| format!(" metric {metric}")).unwrap_or_default();
             Some(format!("{}/{} brd +{metric}", at["local"].as_str()?, at["prefixlen"].as_u64()?))
         });
         found.push(Card {
             name: name.to_owned(),
-            hardware: hardware.trim().to_owned(),
+            hardware: hardware_of(name)?,
             mtu: link["mtu"].as_u64().unwrap_or(1500),
             addresses: addresses.collect(),
             routes: routes_of(&routes, name),
         });
     }
     Ok(found)
+}
+
+pub(crate) fn hardware_of(device: &str) -> Result<String, String> {
+    of_device(device, "address").map_err(|error| format!("the hardware address of {device}: {error}"))
+}
+
+fn of_device(device: &str, what: &str) -> std::io::Result<String> {
+    Ok(fs::read_to_string(Path::new(CARDS).join(device).join(what))?.trim().to_owned())
+}
+
+/// Gives a device this hardware address for good. The one that the kernel has made up for it udev changes as soon as the
+/// server's own system starts, and whoever has noted it by then sends to a device that is not there any more. One that was
+/// set by hand udev leaves alone.
+pub(crate) fn keep_hardware(device: &str, hardware: &str) -> Result<(), String> {
+    /// NET_ADDR_SET in include/uapi/linux/netdevice.h
+    const SET_BY_HAND: &str = "3";
+    run("ip", &["link", "set", "dev", device, "address", hardware], "")?;
+    let how = of_device(device, "addr_assign_type").map_err(|error| format!("{device}: {error}"))?;
+    match hardware_of(device)? {
+        now if now == hardware && how == SET_BY_HAND => Ok(()),
+        now => Err(format!("{device} has the hardware address {now} (kind {how}) and not {hardware}")),
+    }
 }
 
 /// The first rule for routes that a Linux does not have by itself.

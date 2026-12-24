@@ -10,6 +10,8 @@
 #   image.sh there                     which of the two that a server with virtax as published needs are here: base <path>, virtax
 #   image.sh module <folder>           makes virtax's package of the memory module out of virtax/worker/kernel as it lies
 #                                      here now, and puts it into <folder>; needs zig 0.17.1, rpm and dpkg-deb
+#   image.sh glibc <version> <file>    loads Ubuntu's source of this version of the C library, which is linked into a release of
+#                                      ours (glibc.txt), and packs it into <file>
 #
 # What may lie in <folder>, as much of it as was changed (cargo's target/release fits as it is):
 #   virtax-control virtax-console virtax-worker virtax-vmm virtax-ingress      programs; the storage server is virtax-worker
@@ -99,21 +101,23 @@ fetch() { # fetch <sha256> <file> <address...>: the file is there afterwards, an
   Here are$so_far $(($(stat -c %s "$file.part" 2> /dev/null || echo 0) / 1000)) kB of this file. All of that stays: start again, and it goes on from there"
 }
 
-packages() { # all of packages.txt, in the folder of that name
-  local to=$cache/packages list sum path at from=("${archives[@]}") addresses told='' count=0
-  list=$(grep -v '^#' "$here/packages.txt")
+packages() { # packages [<list> [<what these are> [<version>]]]: all files of the list, packages.txt, in the folder of that name
+  local list=${1:-packages} what=${2:-packages} to sum path at from=("${archives[@]}") addresses told='' count=0
+  to=$cache/$list
+  # In a list with more than one version it is the first word of each line.
+  list=$(awk -v version="${3:-}" '/^#/ { next } version == "" { print } version != "" && $1 == version { print $2, $3, $4 }' "$here/$list.txt")
   mkdir -p "$to"
   while read -r sum _ path; do
     if [ ! -f "$to/${path##*/}" ] && [ -z "$told" ]; then
       told=1
-      say "downloading $(wc -l <<< "$list") packages of Ubuntu, $(awk '{sum += $2} END {printf "%.0f", sum / 1e6}' <<< "$list") MB"
+      say "downloading $(wc -l <<< "$list") $what of Ubuntu, $(awk '{sum += $2} END {printf "%.0f", sum / 1e6}' <<< "$list") MB"
     fi
     addresses=()
     for at in "${from[@]}"; do
       case $at in */+files/) addresses+=("$at${path##*/}") ;; *) addresses+=("$at$path") ;; esac
     done
     came=''
-    so_far=" $count of the $(wc -l <<< "$list") packages, and"
+    so_far=" $count of the $(wc -l <<< "$list") $what, and"
     fetch "$sum" "$to/${path##*/}" "${addresses[@]}"
     # The next one begins where this one came from, and not at an address that has just hung.
     while [[ -n $came && $came != "${from[0]}"* ]]; do from=("${from[@]:1}" "${from[0]}"); done
@@ -397,6 +401,20 @@ ours() { # our build, as release.sh made it
   echo "$to"
 }
 
+glibc() { # glibc <version> <file>
+  local to files
+  to=$(whole "$2")
+  files=$(awk -v version="$1" '$1 == version { sub(".*/", "", $4); print $2, $4 }' "$here/glibc.txt")
+  [ -n "$files" ] ||
+    die "the C library here is glibc $1, and glibc.txt has the source of $(awk '!/^#/ && !seen[$1]++ { printf "%s%s", between, $1; between = " and " }' "$here/glibc.txt"): a release needs that of its own"
+  packages glibc files "$1"
+  # The source is whole when it has the files that Ubuntu's own list of it names, the .dsc. That one is signed by who made it.
+  [ "$(grep -v '\.dsc$' <<< "$files" | sort)" = "$(awk '/^[^ ]/ { on = $1 == "Checksums-Sha256:"; next } on { print $1, $3 }' "$cache/glibc/glibc_$1.dsc" | sort)" ] ||
+    die "glibc.txt has other files for glibc $1 than glibc_$1.dsc names"
+  # Its files are packed already, and stay as Ubuntu signed them. Of one version it is the same archive each time.
+  cut -d' ' -f2 <<< "$files" | tar --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$cache/glibc" --files-from=- -cf "$to"
+}
+
 module() { # module <folder>
   local to repo source version
   mkdir -p "$1"
@@ -448,6 +466,7 @@ case "${1:-}:$#" in
   virtax:2) virtax "$2" ;;
   module:2) module "$2" ;;
   ours:1) ours ;;
+  glibc:3) glibc "$2" "$3" ;;
   *)
     sed -n '2,/^set -/s/^# \{0,1\}//p' "$here/image.sh" >&2
     exit 2

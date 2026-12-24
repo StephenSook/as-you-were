@@ -1,0 +1,2 @@
+{"server": 3, "panic_seen_ns": 20106708364451, "back": "second_linux", "back_ns": 20107311176751, "reason": null, "planted": "sysrq", "asked_ns": "20106447245326", "console_from": "745113", "boot_before": "35ccfa81-a1c7-4cf8-9437-d9b638513821", "panic": "[   78.587880] Kernel panic - not syncing: sysrq triggered crash"}
+{"panic_window_ns": 261119125}

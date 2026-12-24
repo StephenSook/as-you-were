@@ -14,14 +14,23 @@ from pathlib import Path
 
 STATES = ('PROVEN', 'EARLIER', 'SPIKE', 'CUT')
 UNPUBLISHED = 'raw files not published'
+# "all", "every", "each" or a number word beside crash, round or server needs a fact in which all n did.
 # A measured number: with a unit of measurement, or "N of M".
-MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?(ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
-                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)(?![\w-])')
+MEASURED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s?((?:ms|s|seconds?|milliseconds?|microseconds?|nanoseconds?|us|ns|'
+                      r'minutes?|hours?|TiB|GiB|MiB|KiB|TB|GB|MB|KB|bytes?|%|rounds?|crashes|times|pages)'
+                      r'(?:/[A-Za-z]+)?)(?![\w-])')
 # A count of these may be the n of a fact: "over 7 rounds".
 COUNTS = ('round', 'crash', 'time', 'page')
 SAME = {'second': 's', 'millisecond': 'ms', 'microsecond': 'us', 'nanosecond': 'ns', 'crashe': 'crash'}
 NAMES_FACTS = re.compile(r'<!-- fact: ([\w.-]+(?:\s*,\s*[\w.-]+)*) -->')
 OF = re.compile(r'(?<![\w.])(\d[\d,]*) of (\d[\d,]*)(?![\w])')
+# A claim about how many times, said without a digit: "after all six crashes", "after every crash".
+WORDS = 'two three four five six seven eight nine ten eleven twelve'.split()
+QUANTIFIED = re.compile(rf'\b(?:(?:all|every|each|{"|".join(WORDS)})\s+)(?:(?:of\s+)?(?:the|our|these|those|its|their)\s+|(?<=all\s)of\s+|(?<=each\s)of\s+)?'
+                        rf'(?:({"|".join(WORDS)})\s+)?(?:(?:counted|judged|real|recorded|planted)\s+)?'
+                        r'(?:crash(?:es)?|rounds?|servers?)(?![\w/-]|\.\w)', re.I)
+# A fact with one of these units counts how many of n went well.
+COUNTED = re.compile(r'(of|rounds|crashes|jobs|tests) ')
 NOT_A_RESULT = re.compile(r'<!-- not a result: (?:[^\s>]+\s+){2,}[^\s>][^>]*-->')
 CODE = ('.rs', '.c', '.h', '.zig', '.py', '.sh', '.ts', '.js')
 STAND_IN = re.compile(r'\b(mock\w*|fake\w*|stub\w*|fixtures?|dry.?run)\b', re.I)
@@ -93,23 +102,46 @@ def check_claim(row):
 def unit_of(word):
     """One name for a unit: "seconds" and "s", "rounds continued" and "rounds"."""
     word = (word.split() or [''])[0]
-    if len(word) > 2 and word.endswith('s'):
+    if len(word) > 2 and word.endswith('s') and '/' not in word:
         word = word[:-1]
     return SAME.get(word, word)
 
 
 def digits(value):
-    return str(value).replace(',', '')
+    """One spelling for a number: "2,804", "2804" and the 2804.0 of a fact."""
+    return str(value).replace(',', '').removesuffix('.0')
+
+
+def counts(fact):
+    return bool(COUNTED.match(fact['unit']))
+
+
+def check_words(where, text, names, facts):
+    """"all", "every", "each" and a number word beside crash, round or server: only where all of them did."""
+    for match in QUANTIFIED.finditer(text):
+        said = [w.lower() for w in match.group(0).split() if w.lower() in WORDS]
+        number = WORDS.index(said[-1]) + 2 if said else None
+        if not names:
+            bad.append(f'{where}: "{match.group(0)}" names no fact: <!-- fact: id -->')
+        elif not any(counts(f) and digits(f['value']) == digits(f['n']) and number in (None, int(f['n']))
+                     for f in (facts[n] for n in names if n in facts)):
+            bad.append(f'{where}: "{match.group(0)}" is not in the fact {", ".join(names)}: all of its n, '
+                       'and that many (results/facts.json)')
 
 
 def check_numbers(where, text, facts):
-    found = [(m.group(1), m.group(2), None) for m in MEASURED.finditer(text)]
+    # The "6 crashes" of "5 of 6 crashes" is part of the share, which is held against the fact as one.
+    of = {m.start(2) for m in OF.finditer(text)}
+    found = [(m.group(1), m.group(2), None) for m in MEASURED.finditer(text)
+             if not (m.start(1) in of and unit_of(m.group(2)) in COUNTS)]
     found += [(m.group(1), None, m.group(2)) for m in OF.finditer(text)]
-    if not found:
-        return
-    named = NAMES_FACTS.search(text)
-    names = [n.strip() for n in named.group(1).split(',')] if named else []
+    # A line may carry a mark behind each number.
+    named = NAMES_FACTS.findall(text)
+    names = [n.strip() for mark in named for n in mark.split(',')]
     bad.extend(f'{where}: there is no fact {n} in results/facts.json' for n in names if n not in facts)
+    check_words(where, text, names, facts)
+    # A number of tries that did not all go well is said as "value of n" and in no other way.
+    short = [facts[n] for n in names if n in facts and counts(facts[n]) and digits(facts[n]['value']) != digits(facts[n]['n'])]
     for first, unit, whole in found:
         shown = f'{first} of {whole}' if whole else f'{first} {unit}'
         if not named:
@@ -120,7 +152,7 @@ def check_numbers(where, text, facts):
             measured = [digits(fact['value']), digits(fact['worst'])]
             if whole:
                 fits |= digits(first) in measured and digits(whole) == digits(fact['n'])
-            else:
+            elif not (unit_of(unit) in COUNTS and any(digits(first) in (digits(f['value']), digits(f['n'])) for f in short)):
                 fits |= digits(first) in measured and unit_of(unit) == unit_of(fact['unit'])
                 fits |= unit_of(unit) in COUNTS and digits(first) == digits(fact['n'])
         if not fits:

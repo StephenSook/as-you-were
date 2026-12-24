@@ -8,6 +8,7 @@ use std::cell::Cell;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -16,8 +17,9 @@ use raise_dead::Vmcore;
 use raise_first::keeps::{self, Keeps};
 use raise_first::last::{LAST, Last};
 use raise_first::order::Order;
+use raise_first::went::Went;
 use raise_first::{
-    consoles, counted, devices, disks, host, last, limits, named, needed, order, processor, still, watchdogs,
+    consoles, counted, devices, disks, host, last, limits, named, needed, order, processor, still, watchdogs, went,
 };
 use serde::Serialize;
 
@@ -50,6 +52,9 @@ const EACH: Duration = Duration::from_millis(200);
 const KEPT: &str = "/keep/machines";
 /// What `NEXT` has done so far, a line for each step.
 const STEPS: &str = "/run/raise/steps.txt";
+/// Which machines run, as `NEXT` says it when it is asked, and where their monitors listen.
+const LIVING: &str = "/run/raise/living";
+const MONITORS: &str = "/run/virtax/vmm";
 /// One line for each time a second Linux woke up.
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 
@@ -133,6 +138,7 @@ fn main() {
         }
         let why = sys::usual(|| go_on(&wake));
         say(&format!("{why}; the server starts again"));
+        note(&wake, Some(&why), None);
         why
     } else {
         say("nothing goes on; the server starts again in the old way");
@@ -149,6 +155,12 @@ fn main() {
     // What is in /keep is there already. A drive that does not answer must not keep the server from starting again.
     if limits::within(PATIENCE, sys::sync).is_none() {
         say("some drive does not take what is still to be written");
+    }
+    // From here on a driver can hang. Its own load may do so as well.
+    match limits::within(PATIENCE, || watchdogs::strike(|driver| load(driver, ""))) {
+        Some(Ok(name)) => say(&format!("{name} ends this restart if it hangs")),
+        Some(Err(error)) => say(&format!("no watchdog ends this restart if it hangs: {error}")),
+        None => say("no watchdog ends this restart if it hangs: its driver does not answer"),
     }
     consoles::finish();
     sys::restart()
@@ -371,21 +383,82 @@ fn go_on(wake: &Wake) -> String {
     let mut next = Command::new(NEXT);
     let next = next.env("RAISE_BOOT", &wake.boot).env(keeps::VARIABLE, wake.keeps).spawn();
     let ended = next.and_then(|mut child| limits::ended(&mut child, limit));
-    let late = format!("{NEXT} did not end in {} s", limit.as_secs());
-    match ended {
-        Ok(Some(status)) if !status.success() => return format!("{NEXT} ended: {status}"),
-        Ok(Some(_)) if !is_mounted() => return format!("{NEXT} did not mount the server's own system on {REAL}"),
-        Ok(Some(_)) => {}
-        // A machine that runs again must not end because something else does not answer.
-        Ok(None) if fs::read_to_string(STEPS).is_ok_and(|steps| limits::one_goes_on(&steps)) && is_mounted() => {
-            say(&format!("{late}, but there are machines that run again"));
+    let steps = fs::read_to_string(STEPS).unwrap_or_default();
+    let wrong = match ended {
+        Ok(Some(status)) if status.success() => None,
+        Ok(Some(status)) => {
+            // Without that file it was killed, and then how it ended is all that can be said.
+            let own = fs::File::open(went::WHY).and_then(went::own_words).unwrap_or(None);
+            Some(went::why(own.as_deref(), &format!("{NEXT} ended: {status}"), &steps))
         }
-        Ok(None) => return late,
-        Err(error) => return format!("{NEXT}: {error}"),
+        Ok(None) => Some(format!("{NEXT} did not end in {} s", limit.as_secs())),
+        Err(error) => Some(format!("{NEXT}: {error}")),
+    };
+    let mounted = is_mounted();
+    let living = wrong.is_some().then(living);
+    match wrong {
+        // A machine that runs again must not end because of something else.
+        Some(why) if mounted && living.as_ref().is_some_and(|living| !living.is_empty()) => {
+            say(&format!("{why}, but there are machines that run again"));
+        }
+        Some(why) => return why,
+        None if !mounted => return format!("{NEXT} did not mount the server's own system on {REAL}"),
+        None => {}
     }
+    note(wake, None, living);
     say(&format!("the server's own system starts beside the {}", wake.keeps));
     consoles::finish();
     sys::switch(REAL, &["/dev", "/proc", "/sys", "/run", "/keep"], "/sbin/init")
+}
+
+/// Which machines run now. `NEXT` can have been ended between the start of a machine and its line about it, and a machine
+/// that has such a line can have ended since. So the monitors are asked, by a second start of that program. When this one
+/// does not get there either, every machine counts whose monitor listens.
+fn living() -> Vec<String> {
+    let ask = || -> std::io::Result<Option<String>> {
+        let mut asking = Command::new(NEXT).arg("living").stdout(fs::File::create(LIVING)?).spawn()?;
+        match limits::ended(&mut asking, PATIENCE)? {
+            Some(status) if status.success() => fs::read_to_string(LIVING).map(Some),
+            _ => Ok(None),
+        }
+    };
+    match ask() {
+        Ok(Some(living)) => return living.lines().map(str::to_owned).collect(),
+        Ok(None) => say("the monitors could not be asked which machines run"),
+        Err(error) => say(&format!("the monitors could not be asked which machines run: {error}")),
+    }
+    let sockets = fs::read_dir(MONITORS).into_iter().flatten().flatten();
+    let listening = sockets.filter(|socket| UnixStream::connect(socket.path()).is_ok());
+    let machine = |name: &str| Some(name.strip_prefix("raised-")?.strip_suffix(".sock")?.to_owned());
+    listening.filter_map(|socket| machine(socket.file_name().to_str()?)).collect()
+}
+
+/// Writes down how it went on after the checks, or why it did not, and gives the steps to the kernel's log, from where
+/// the server's own system takes them into its journal.
+fn note(wake: &Wake, ended: Option<&str>, living: Option<Vec<String>>) {
+    let steps = fs::read_to_string(STEPS).unwrap_or_default();
+    let mut went = Went { boot: wake.boot.clone(), ended: ended.map(str::to_owned), ..Went::read(&steps) };
+    if let Some(living) = living {
+        went.only(living);
+    }
+    say(&went.text());
+    for line in steps.lines().map(str::trim_start).chain([&*went.text()]) {
+        // Opened for each line: the kernel takes ten at once from an open file, and throws the next ones away.
+        if let Err(error) = fs::write("/dev/kmsg", format!("<6>raise-first: {line}")) {
+            say(&format!("/dev/kmsg: {error}"));
+            break;
+        }
+    }
+    let write = || -> std::io::Result<()> {
+        let new = format!("{}.new", went::FILE);
+        let mut file = fs::File::create(&new)?;
+        writeln!(file, "{}", serde_json::to_string(&went)?)?;
+        file.sync_all()?;
+        fs::rename(new, went::FILE)
+    };
+    if let Err(error) = write() {
+        say(&format!("{}: {error}", went::FILE));
+    }
 }
 
 fn is_mounted() -> bool {

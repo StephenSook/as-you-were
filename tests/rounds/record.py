@@ -12,25 +12,27 @@ import sys
 import tempfile
 
 if __package__:
-    from .judge import OUTCOMES, SAID, read, release, report
+    from .judge import OUTCOMES, SAID, form_of, read, release, report
     from .faults import catalog, schedule
     from .run import observed
     from .witness import SILENT
 else:
-    from judge import OUTCOMES, SAID, read, release, report
+    from judge import OUTCOMES, SAID, form_of, read, release, report
     from faults import catalog, schedule
     from run import observed
     from witness import SILENT
 
 HERE = Path(__file__).resolve().parent
 # The lines of older recorded rounds do not have these.
-NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "resent", "rig"}
+NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "new_connection_ms", "resent",
+         "rig"}
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl",
-       "tcp.jsonl": "tcp.jsonl"}
+       "tcp.jsonl": "tcp.jsonl", "packets.pcap": "packets.pcap"}
 
 
-NEEDED = RAW.keys() - {"tcp.jsonl"}  # A round of an older form can be packed too, and the judges say so.
+# A round of an older form can be packed too, and the judges say so. The packets need a right.
+NEEDED = RAW.keys() - {"tcp.jsonl", "packets.pcap"}
 
 
 def rows(path):
@@ -79,6 +81,17 @@ def samples(answers, end):
     return [(100*i, buckets.get(i)) for i in range(end // 100 + 1)]
 
 
+def plan(source, meta):
+    """What the run was to do, as it was written before its first round. Up to form 5 a round was packed with only its own
+    line, taken out of what it says itself."""
+    if form_of(meta) <= 5:
+        return line([meta["trial"]])
+    written = source.parent / "cases.json"
+    if not written.is_file():
+        raise ValueError("the plan of its run, cases.json, has to lie beside the folder of a round")
+    return line(json.loads(written.read_text()))
+
+
 def derived(path):
     meta, = rows(path / "server.json")
     events = rows(path / "witness.jsonl")
@@ -109,8 +122,8 @@ def derived(path):
                             count=current[-1]["count"] if current else None, text=text,
                             kind="planted crash" if step == "panic" else "recorded",
                             file=file, line=number))
-    return {"events.jsonl": b"".join(map(line, visible)), "count.csv": csv.encode(),
-            "cases.json": line([meta["trial"]])}
+    return {"events.jsonl": b"".join(map(line, visible)), "count.csv": csv.encode()} | (
+        {"cases.json": plan(path, meta)} if form_of(meta) <= 5 else {})
 
 
 def fits(row, said):
@@ -182,7 +195,7 @@ def pack(source, path, checker):
         seed=trial["seed"], expected=trial["expected"], observed=report(source)["verdict"],
         **{k: meta[k] for k in ("stage", "by_hand")},
         server_slot=meta["server"], version=meta["virtax"], nested=not real)))
-    for name, data in derived(path).items():
+    for name, data in ({"cases.json": plan(source, meta)} | derived(path)).items():
         put(path / name, data)
     seal(path)
     python, other = replays(path, checker)
@@ -211,13 +224,26 @@ def interval(k, n):
     return [round(lower(k), 9), round(1-lower(n-k), 9)]
 
 
+def before_the_crash(folder, on_disk):
+    """Of the writes that the machine had confirmed to the caller when the panic was seen on the server's console: how many
+    were on its disk afterwards, and how many there were. What it confirmed later did not have to outlive a crash. None:
+    nothing was read from the disk, or no panic was seen. cluster_judge.py and cluster_sum.py count the same way."""
+    seen = [e["data"]["seen_ms"] for e in rows(folder / "events.jsonl") if e["step"] == "panic"]
+    if len(seen) != 1 or on_disk is None:
+        return None
+    confirmed = sum(a["t_ms"] <= seen[0] for a in rows(folder / "guest.jsonl"))
+    return min(on_disk, confirmed), confirmed
+
+
 def controls(root, checker):
     base = root / "witness-checks"
     reports = rows(base / "rounds.jsonl")
     cases = json.loads((base / "cases.json").read_text())
-    if cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]])) or len(cases) != len(reports):
+    form = form_of(rows(base / f'{cases[0]["round"]}-{cases[0]["case"]}' / "meta.json")[0])
+    if (cases != list(schedule(catalog(), [c["seed"] for c in cases[::3]], by_seed=form > 5))
+            or len(cases) != len(reports)):
         raise ValueError("missing attempts")
-    grouped, commits, releases, rigs = {}, set(), set(), set()
+    grouped, commits, releases, rigs, writes = {}, set(), set(), set(), []
     with tempfile.TemporaryDirectory() as d:
         for i, (case, row) in enumerate(zip(cases, reports), 1):
             name = f'{case["round"]}-{case["case"]}'
@@ -242,6 +268,8 @@ def controls(root, checker):
             if said["met_by"]:
                 group["met_by"][said["met_by"]] += 1
             group["disk_lost_writes"] += "disk_lost_writes" in said["reasons"]
+            if case["case"] == "panic":
+                writes.append(before_the_crash(base / name, said["on_disk"]))
             group["lines"].append(i)
     for group in grouped.values():
         answers = group.pop("answers")
@@ -251,10 +279,19 @@ def controls(root, checker):
     if len(commits) != 1 or len(releases) != 1 or len(rigs) != 1:
         raise ValueError("a series has one commit, one virtax and one kind of server")
     plain = grouped["panic"]
-    return {"control-plain": dict(value=plain["totals"]["PASS"], unit="rounds continued",
-            n=plain["n"], worst=None, must_fail=True, rig=rigs.pop(), cases=grouped,
-            console_scan="checked", commit=commits.pop(), virtax=releases.pop(), run="run-plain",
-            source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')}
+    made = dict(worst=None, must_fail=True, rig=rigs.pop(), console_scan="checked", commit=commits.pop(),
+                virtax=releases.pop(), run="run-plain",
+                source_line=f'results/witness-checks/rounds.jsonl:{plain["lines"][0]}')
+    return {"control-plain": dict(made, value=plain["totals"]["PASS"], unit="rounds continued", n=plain["n"], cases=grouped),
+            "control-plain-confirmed-before-on-disk": dict(made, **on_the_disk(writes))}
+
+
+def on_the_disk(writes):
+    """These crashes together, as a fact says it. One after which nothing was read from the disk is in neither number, and
+    then the unit says so."""
+    read = [w for w in writes if w]
+    return dict(value=sum(kept for kept, _ in read), n=sum(confirmed for _, confirmed in read),
+                unit="writes" + f", the disk was read after {len(read)} of {len(writes)} crashes" * (len(read) < len(writes)))
 
 
 def facts(root, checker, other=None, verify=False):
@@ -337,10 +374,13 @@ def then(folder, repository=HERE.parents[1]):
         used = {p.name for p in there.glob("*.py")} | {"recheck.go", "cases.json", "plan.sha256"}
         if (there / "bars.json").exists():  # Before that the limits stood in the judges.
             used.add("bars.json")
+        # Form 6 names what drives a server too, and each shell script.
+        beside = {f"../{p.parent.name}/{p.name}" for part in ("qemu", "metal") for p in (tree / "tests" / part).glob("*")}
+        beside |= {p.name for p in there.glob("*.sh")}
         for name in sorted(used | named.keys()):
             if name not in named:
                 raise ValueError(f"the round does not say that it used {name}, so it is not asked")
-            if name not in used | {"guest.sh"} or sha256((there / name).read_bytes()).hexdigest() != named[name]:
+            if name not in used | beside or sha256((there / name).read_bytes()).hexdigest() != named[name]:
                 raise ValueError(f"{name} of that commit is not the one that this round used")
         said = subprocess.run([sys.executable, "-I", "-c", THEN, tree, folder.resolve(), work], check=True,
                               stdout=subprocess.PIPE, text=True, timeout=300).stdout

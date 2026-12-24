@@ -3,11 +3,14 @@
 //! the folder ([`FOLDER`]), and says why when it cannot. An ordinary machine
 //! runs all the same, and its `waiting` says that it is not protected; one
 //! kept strictly ([`Cluster::kept_strictly`]) is not started without
-//! protection.
+//! protection. What a vmm says is the machine's half of it. The host's half is
+//! that a second Linux stands ready ([`SecondLinux`]): a machine is protected
+//! when neither lacks anything.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use anyhow::bail;
@@ -16,16 +19,24 @@ use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
 use super::{
-    ASKING, Cluster, Hand, Leaving, Orders, Processes, Shared, Worker, durable, lock, phase,
-    refused, vmm,
+    ASKING, Cluster, Hand, Held, Holding, Leaving, Orders, Processes, Shared, Steer, Worker, again,
+    durable, holding, lock, phase, refused, unless_stopped, vmm,
 };
 use crate::names::MachineId;
+use crate::second_linux::SecondLinux;
 use crate::state::{Machine, Phase, State};
 use crate::waiting;
 
 /// The environment variable that names the folder a vmm keeps its machine
 /// in, below the machine's id.
 pub const FOLDER: &str = "VIRTAX_KEEP_MACHINES";
+/// The memory of a Linux that crashed: only the Linux that the crash started
+/// has it.
+const DEAD: &str = "/proc/vmcore";
+/// What stands before the reasons for which a machine is not protected.
+pub(super) const UNPROTECTED: &str = "not protected: ";
+/// Why a start ends whose vmm does not answer that it let the machine run.
+pub(super) const SAYS_NOT_THAT_IT_RUNS: &str = "its vmm does not say in time that it runs";
 /// The detail of a start refused because the machine cannot be kept.
 const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
 
@@ -34,6 +45,8 @@ const NOT_KEPT: &str = "virtax.vmm.kept.NotKept";
 #[derive(Debug, Clone)]
 pub struct Keeps {
     folder: PathBuf,
+    /// What says whether the host itself is ready, if anything does.
+    behind: Option<SecondLinux>,
     /// How long it may lack something.
     within: Duration,
     /// How long it has to lack nothing once it runs: what one of its disks
@@ -41,16 +54,33 @@ pub struct Keeps {
     steady: Duration,
     /// How often every vmm is asked while nothing else asks for it.
     every: Duration,
+    /// Whether this host's Linux is the one that a crash started.
+    after_a_crash: bool,
 }
 
 impl Keeps {
     pub fn new(folder: PathBuf, within: Duration, steady: Duration, every: Duration) -> Self {
         Self {
             folder,
+            behind: None,
             within,
             steady,
             every,
+            after_a_crash: false,
         }
+    }
+
+    /// The same on a host that says whether it is ready itself.
+    pub fn with_second_linux(mut self, behind: Option<SecondLinux>) -> Self {
+        self.behind = behind;
+        self
+    }
+
+    /// The same on a host whose Linux is, or is not, the one that a crash
+    /// started.
+    pub fn after_a_crash(mut self, after: bool) -> Self {
+        self.after_a_crash = after;
+        self
     }
 
     pub fn from_environment() -> anyhow::Result<Option<Self>> {
@@ -58,12 +88,37 @@ impl Keeps {
             return Ok(None);
         };
         anyhow::ensure!(!folder.is_empty(), "{FOLDER} is set and names no folder");
-        Ok(Some(Self::new(
+        let keeps = Self::new(
             folder.into(),
             Duration::from_secs(10),
             Duration::from_secs(2),
             super::TICK,
-        )))
+        );
+        let keeps = keeps.with_second_linux(SecondLinux::from_environment()?);
+        Ok(Some(keeps.after_a_crash(Path::new(DEAD).exists())))
+    }
+
+    fn host_lacks(&self) -> Vec<String> {
+        let behind = self.behind.as_ref();
+        behind.map(SecondLinux::lacks).unwrap_or_default()
+    }
+
+    /// What is told of a machine here that lacks `lacks`, on a host that
+    /// itself lacks `host`. That a host whose Linux crashed is not ready for
+    /// another crash until it is restarted is no fault of the machine, and a
+    /// person has to know what each way costs.
+    fn unprotected(&self, lacks: &[String], host: &[String]) -> String {
+        let why = [lacks, host].concat().join("; ");
+        let not_written = |lack: &String| lack.starts_with(virtax_vmm::keep::NOT_WRITTEN);
+        let until_restarted =
+            self.after_a_crash && (!host.is_empty() || lacks.iter().any(not_written));
+        let costs = match until_restarted {
+            false => "",
+            true => {
+                "a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is "
+            }
+        };
+        format!("{costs}{UNPROTECTED}{why}")
     }
 }
 
@@ -97,18 +152,28 @@ async fn lacks(socket: &Path) -> Result<Vec<String>, String> {
     }
 }
 
-/// Waits until the machine at `socket` has lacked nothing for `steady`, and
-/// no longer than `until`: then why it is not so.
+/// Waits until the machine at `socket` has lacked nothing for as long as it
+/// has to, and no longer than `until`: then why it is not so. What the host
+/// lacks counts only before the machine `runs`: it is no reason to end one
+/// that does.
 pub(super) async fn protected(
+    keeps: &Keeps,
     socket: &Path,
-    steady: Duration,
+    runs: bool,
     until: Instant,
 ) -> Result<(), String> {
+    let steady = if runs { keeps.steady } else { Duration::ZERO };
     let mut last = String::from("its vmm does not say in time");
     let looks = async {
         let mut since = None;
         loop {
-            last = match lacks(socket).await {
+            let lacks = lacks(socket).await.map(|mut lacks| {
+                if !runs {
+                    lacks.extend(keeps.host_lacks());
+                }
+                lacks
+            });
+            last = match lacks {
                 Ok(lacks) if lacks.is_empty() => {
                     let since: &Instant = since.get_or_insert_with(Instant::now);
                     if since.elapsed() >= steady {
@@ -199,21 +264,56 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
     }
 
-    /// Waits until the machine `id`, which stands still in its vmm, is
-    /// protected, if it is one kept strictly. A worker that ended while it
-    /// looked at a start leaves the machine so, never run. It is not ended: it
-    /// may as well be one that ran, with what it has in its memory.
-    pub(super) async fn protected_before_it_runs(
-        &self,
+    /// Lets the machine `id`, which stands still in its vmm, run. One kept
+    /// strictly runs only once it is protected; until then it is not ended,
+    /// since it may be one that ran, with what it has in its memory. All of it
+    /// takes no longer than a start may, nor goes on once the machine is
+    /// wanted stopped, also when its vmm does not answer.
+    pub(super) async fn resume_protected(
+        &mut self,
         id: &MachineId,
         wanted: &Machine,
     ) -> anyhow::Result<()> {
-        let (Some(running), Some(keeps)) = (&self.running, self.strictly(id, wanted)?) else {
-            return Ok(());
-        };
-        let until = Instant::now() + keeps.within;
-        let looked = protected(&running.socket, Duration::ZERO, until).await;
-        looked.map_err(|why| not_started(&why))
+        let keeps = self.strictly(id, wanted)?;
+        let until = keeps.as_ref().map(|keeps| Instant::now() + keeps.within);
+        if let (Some(running), Some(keeps), Some(until)) = (&self.running, &keeps, until) {
+            let looked = async {
+                let looked = protected(keeps, &running.socket, false, until).await;
+                looked.map_err(|why| not_started(&why))
+            };
+            unless_stopped(&self.stopping, looked).await?;
+        }
+        let resumed = self.order(id, Steer::Resume { until }).await;
+        if let Err(error) = &resumed
+            && until.is_some()
+            && self.is_at_its_start(id)
+            && !self.stopping.is_cancelled()
+            && !self.is_held_by_its_vmm().await
+        {
+            let why = self.shared.ended_at_its_start(id, &format!("{error:#}"));
+            self.give_up_machine(id, Leaving::Stays).await?;
+            return Err(why);
+        }
+        resumed?;
+        self.protected_since_it_runs(id, wanted, until).await
+    }
+
+    /// Whether the vmm says that it holds its machine still, so that it does
+    /// not run and did not since it was held.
+    async fn is_held_by_its_vmm(&mut self) -> bool {
+        match &mut self.running {
+            Some(running) => matches!(
+                holding(&mut running.orders).await,
+                Ok(Holding::Machine(_, Phase::Paused, ..))
+            ),
+            None => false,
+        }
+    }
+
+    /// Whether `id` was not seen protected yet since its strict start.
+    fn is_at_its_start(&self, id: &MachineId) -> bool {
+        let held = lock(&self.held);
+        held.0.get(id).is_some_and(|held| held.strict_start)
     }
 
     /// An error for a machine that is not to go on in its vmm: it is over for
@@ -224,39 +324,37 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         wanted: &Machine,
     ) -> anyhow::Result<()> {
         self.ended_for_good(id, wanted).await?;
-        self.protected_since_it_runs(id, wanted).await
+        self.protected_since_it_runs(id, wanted, None).await
     }
 
     /// Goes on with the start of the machine `id`, which runs in its vmm, if
     /// it is one kept strictly that was let run and that no worker saw
     /// protected since: the worker that began it ended, or it was started held
     /// and is let run only now. It is ended when it is not protected, as its
-    /// start would have ended it.
-    pub(super) async fn protected_since_it_runs(
+    /// start would have ended it, by `until` or in the time a start has.
+    async fn protected_since_it_runs(
         &mut self,
         id: &MachineId,
         wanted: &Machine,
+        until: Option<Instant>,
     ) -> anyhow::Result<()> {
         let runs = |running: &&super::Running| running.phase == Phase::Running;
         let Some(running) = self.running.as_ref().filter(runs) else {
             return Ok(());
         };
-        let starts = lock(&self.held)
-            .0
-            .get(id)
-            .is_some_and(|held| held.strict_start);
-        if wanted.wanted != Phase::Running || !starts {
+        if wanted.wanted != Phase::Running || !self.is_at_its_start(id) {
             return Ok(());
         }
         if let Some(keeps) = &self.shared.keeps {
-            let until = Instant::now() + keeps.within;
-            if let Err(why) = protected(&running.socket, keeps.steady, until).await {
+            let until = until.unwrap_or_else(|| Instant::now() + keeps.within);
+            let looked = async { Ok(protected(keeps, &running.socket, true, until).await) };
+            if let Err(why) = unless_stopped(&self.stopping, looked).await? {
                 let why = self.shared.ended_at_its_start(id, &why);
                 self.give_up_machine(id, Leaving::Stays).await?;
                 return Err(why);
             }
         }
-        self.shared.strict_start(id, false);
+        self.shared.strict_start_ends(id);
         Ok(())
     }
 
@@ -274,6 +372,11 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         };
         if let Some(why) = self.shared.would_not_be_known(id) {
             return Err(not_started(&why));
+        }
+        let lacks = keeps.host_lacks();
+        if !lacks.is_empty() {
+            let why = not_started(&lacks.join("; "));
+            bail!("{why}. It is started once this server is ready");
         }
         let request = kept::KeepRequest {
             directory: keeps.folder.join(&id.0).display().to_string(),
@@ -303,42 +406,108 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         orders: &mut Orders,
     ) -> anyhow::Result<Option<vmm::Busy>> {
         let until = Instant::now() + keeps.within;
-        let looked = protected(socket, Duration::ZERO, until).await;
+        let looked = protected(keeps, socket, false, until).await;
         looked.map_err(|why| not_started(&why))?;
         if wanted.wanted == Phase::Paused {
             return Ok(None);
         }
         let resumed = orders.resume(vmm::ResumeRequest {});
-        let ran = match tokio::time::timeout_at(until.into(), resumed).await {
-            Ok(resumed) => {
-                let busy = resumed.map_err(refused("run the machine"))?.into_inner();
-                if phase(busy.phase)? != Phase::Running {
-                    bail!("the vmm does not run the machine");
-                }
-                match carried_on {
-                    true => Ok(busy),
-                    false => protected(socket, keeps.steady, until).await.map(|()| busy),
+        let resumed = tokio::time::timeout_at(until.into(), resumed).await;
+        let ran = match resumed {
+            Ok(Ok(resumed)) => {
+                let busy = resumed.into_inner();
+                match (phase(busy.phase)?, carried_on) {
+                    (Phase::Paused, _) => bail!("the vmm does not run the machine"),
+                    (Phase::Running, false) => {
+                        protected(keeps, socket, true, until).await.map(|()| busy)
+                    }
+                    (Phase::Running, true) => Ok(busy),
+                    (ended, _) => Err(format!("it was {ended:?} as soon as it ran")),
                 }
             }
-            Err(_) => Err(String::from("its vmm does not say in time that it runs")),
+            // The vmm may have let it run and its answer was lost: only the vmm
+            // can say that it did not.
+            Ok(Err(status)) => match holding(orders).await {
+                Ok(Holding::Machine(_, Phase::Paused, ..)) => {
+                    return Err(refused("run the machine")(status));
+                }
+                _ => Err(format!(
+                    "its vmm did not say whether it let it run: {}",
+                    status.message()
+                )),
+            },
+            Err(_) => Err(SAYS_NOT_THAT_IT_RUNS.into()),
         };
         let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why))?;
-        self.shared.strict_start(id, false);
+        self.shared.strict_start_ends(id);
         Ok(Some(busy))
     }
 }
 
 impl<C: Cluster, P: Processes> Shared<C, P> {
-    /// Writes down whether `id` is at a start that ends only once it is seen
-    /// protected while it runs: a worker after this one goes on with that.
-    pub(super) fn strict_start(&self, id: &MachineId, starts: bool) {
-        let changed = lock(&self.held)
-            .0
-            .get_mut(id)
-            .is_some_and(|held| std::mem::replace(&mut held.strict_start, starts) != starts);
-        if changed {
-            self.keep_held(durable::Keeping::Synced);
+    /// Whether `id` waits for its host rather than fails: a host that started
+    /// is ready for a crash only a while after its worker runs.
+    pub(super) fn waits_for_its_host(&self, id: &MachineId) -> bool {
+        let keeps = self.keeps.as_ref();
+        keeps.is_some_and(|keeps| !keeps.host_lacks().is_empty())
+            && self.parts.cluster.kept_strictly(id)
+    }
+
+    /// Writes down that `id` is at a start that ends only once it is seen
+    /// protected while it runs: a worker after this one goes on with that. An
+    /// error when it is not on disk: that worker would not know.
+    pub(super) fn strict_start_begins(&self, id: &MachineId) -> anyhow::Result<()> {
+        self.is_at_start(id, true);
+        self.keep_held(durable::Keeping::Synced);
+        let begins = |bytes: &[u8]| again::held_as(bytes, id, |held| held.strict_start);
+        match again::says(&self.parts.paths.held, begins) {
+            None => Ok(()),
+            Some(why) => {
+                // It may be there all the same, and only not be known to be.
+                self.strict_start_ends(id);
+                Err(not_started(&format!(
+                    "should this worker end now, the next would not know of this start: {why}"
+                )))
+            }
         }
+    }
+
+    /// The start of `id`, if it was a strict one, is over: from now on it runs
+    /// as any other, or it never ran.
+    pub(super) fn strict_start_ends(&self, id: &MachineId) {
+        if self.is_at_start(id, false) {
+            self.write_starts();
+        }
+    }
+
+    /// Notes whether `id` is at such a start, and answers whether that changed.
+    fn is_at_start(&self, id: &MachineId, starts: bool) -> bool {
+        let mut held = lock(&self.held);
+        let held = held.0.get_mut(id);
+        held.is_some_and(|held| std::mem::replace(&mut held.strict_start, starts) != starts)
+    }
+
+    /// Writes down which starts are over. As long as the file says of a
+    /// machine that it is at its start and it is not, the next worker may end
+    /// a machine that runs well: each pass writes it again until it is right.
+    pub(super) fn write_starts(&self) {
+        self.keep_held(durable::Keeping::Synced);
+        let none_too_many = |bytes: &[u8]| {
+            let Ok(said) = serde_json::from_slice::<Held>(bytes) else {
+                return false;
+            };
+            let held = lock(&self.held);
+            let at_start = |id| held.0.get(id).is_some_and(|held| held.strict_start);
+            let mut said = said.0.iter().filter(|(_, said)| said.strict_start);
+            said.all(|(id, _)| at_start(id))
+        };
+        let why = again::says(&self.parts.paths.held, none_too_many);
+        if let Some(why) = &why {
+            tracing::error!(
+                "a strict start that is over is still written down as one, and is written again: {why}"
+            );
+        }
+        self.start_unsaid.store(why.is_some(), Ordering::Relaxed);
     }
 
     /// The error of a strict start that is ended for `why` after the machine
@@ -373,10 +542,16 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
                 let shared = Arc::clone(&self);
                 asked.spawn(async move { shared.show_protection_of(&id, &socket).await });
             }
-            while asked.join_next().await.is_some() {}
+            let round = async {
+                while asked.join_next().await.is_some() {}
+                tokio::select! {
+                    () = self.passed.notified() => {}
+                    () = tokio::time::sleep(every) => {}
+                }
+            };
+            // An answer still to come is not shown: the next worker asks anew.
             tokio::select! {
-                () = self.passed.notified() => {}
-                () = tokio::time::sleep(every) => {}
+                () = round => {}
                 () = stop.cancelled() => return,
             }
         }
@@ -393,13 +568,15 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     /// Asks the vmm at `socket` how it keeps `id`, and shows its answer unless
     /// the machine is no longer there.
     pub(super) async fn show_protection_of(&self, id: &MachineId, socket: &Path) {
-        if self.keeps.is_none() {
+        let Some(keeps) = &self.keeps else {
             return;
-        }
+        };
+        let host = keeps.host_lacks();
         let why = match lacks(socket).await {
-            Ok(lacks) if lacks.is_empty() => None,
-            Ok(lacks) => Some(format!("not protected: {}", lacks.join("; "))),
-            Err(why) => Some(format!("not protected as far as is known: {why}")),
+            Ok(lacks) if lacks.is_empty() && host.is_empty() => None,
+            Ok(lacks) => Some(keeps.unprotected(&lacks, &host)),
+            Err(why) if host.is_empty() => Some(format!("not protected as far as is known: {why}")),
+            Err(why) => Some(keeps.unprotected(&[why], &host)),
         };
         let known = self.parts.sockets.read();
         let known = known.expect("the sockets are not poisoned");

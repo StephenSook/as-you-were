@@ -1,0 +1,39 @@
+# on the server, only in a second Linux, for a trial: what passes on the card itself, the neighbours and the rules, on the disk. It sends nothing,
+# but with /root/ayw/announce it says once to everybody, at the time in that file (seconds of this Linux), whose the server's address is.
+at=/root/ayw/second/$(cat /proc/sys/kernel/random/boot_id); mkdir -p "$at"; echo "$(cut -d" " -f1 /proc/uptime) $(date +%s.%N)" > "$at/began.txt"
+c=enp1s0f0np0
+timeout 25 tcpdump -i $c -nn -s 160 -U -w "$at/host.pcap" 2> "$at/host.err" &
+timeout 25 tcpdump -i any -nn -s 200 -U -w "$at/any.pcap" "(tcp and not port 22) or arp or udp port 6082" 2> "$at/any.err" &
+timeout 25 ip netns exec vx-ingress tcpdump -i any -nn -s 160 -U -w "$at/ingress.pcap" 2> "$at/ingress.err" &
+timeout 60 ip -ts monitor link neigh route address > "$at/monitor.txt" 2>&1 &
+if [ -s /root/ayw/announce ]; then python3 -I - "$(cat /root/ayw/announce)" $c > "$at/announce.txt" 2>&1 <<'EOP' &
+import fcntl, socket, struct, sys, time
+at, card = float(sys.argv[1]), sys.argv[2].encode()
+s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0806)); s.bind((card.decode(), 0x0806))
+ask = struct.pack("256s", card)
+mac = fcntl.ioctl(s, 0x8927, ask)[18:24]; ip = fcntl.ioctl(s, 0x8915, ask)[20:24]
+while float(open("/proc/uptime").read().split()[0]) < at: time.sleep(0.005)
+s.send(b"\xff" * 6 + mac + b"\x08\x06" + struct.pack(">HHBBH", 1, 0x0800, 6, 4, 1) + mac + ip + b"\0" * 6 + ip)
+print("said at", open("/proc/uptime").read().split()[0])
+EOP
+fi
+n=/sys/class/net/$c
+# a trial of what happens when the gateway's address is known at once: the entry as the first Linux had it, "<address> <hardware address>"
+if [ -s /root/ayw/gateway ]; then read -r gw mac < /root/ayw/gateway; for i in $(seq 40); do ip neigh replace "$gw" lladdr "$mac" dev $c nud reachable 2>> "$at/gateway.err" && { echo "given at $(cut -d" " -f1 /proc/uptime)" > "$at/gateway.txt"; break; }; sleep 0.02; done; fi &
+ip -o link > "$at/names.txt"
+{ for i in $(seq 40); do
+  echo "=== $(cut -d" " -f1 /proc/uptime) online $(cat /sys/devices/system/cpu/online)"
+  [ $((i % 10)) != 1 ] || { ethtool -l $c; ethtool -x $c | head -30; ls /proc/irq/*/smp_affinity_list > /dev/null; for q in $(grep "$c" /proc/interrupts | cut -d: -f1); do echo "irq $q wants $(cat /proc/irq/$q/smp_affinity_list) has $(cat /proc/irq/$q/effective_affinity_list)"; done; }
+  grep "$c" /proc/interrupts
+  ethtool -S $c | grep -E "[1-9][0-9]*$" | grep -iE "rx|drop|miss|buf"
+  [ $((i % 8)) != 3 ] || for m in $(bpftool map show | grep "VIRTAX_DROPS" | cut -d: -f1); do echo "drops $m"; bpftool map dump id "$m" | tr -d "\n" | sed "s/  */ /g"; echo; done
+  sleep 0.4
+done; } > "$at/queues.txt" 2>&1 &
+for i in $(seq 300); do
+  [ $((i % 40)) != 20 ] || { echo "=== $(cut -d" " -f1 /proc/uptime)"; for d in /proc/[0-9]*/fd; do n=$(ls -l "$d" 2> /dev/null | grep -c net/tun); [ "$n" = 0 ] || echo "$n $(tr "\0" " " < "${d%/fd}/cmdline" | cut -c1-80)"; done; ls -d /sys/class/net/virtax-x*/queues/*; } >> "$at/holders.txt" 2>&1
+  { echo "=== $(cut -d" " -f1 /proc/uptime) $(date +%s.%N) carrier $(cat $n/carrier) changes $(cat $n/carrier_changes) in $(cat $n/statistics/rx_packets) out $(cat $n/statistics/tx_packets)"; ip -4 neigh; echo "vx-ing has $(cat /sys/class/net/vx-ing/address) type $(cat /sys/class/net/vx-ing/addr_assign_type), the ingress node knows: $(ip netns exec vx-ingress ip -4 neigh | tr "\n" " ")"; } >> "$at/neigh.txt" 2>&1
+  [ $((i % 5)) != 1 ] || { ip -s -o link show type tun > /dev/null; w=$(pgrep -f virtax-vmm | head -n 1); echo "=== $(cut -d" " -f1 /proc/uptime)"; grep -h "" /sys/class/net/virtax-x*/statistics/{rx,tx}_{packets,dropped} | tr "\n" " "; grep -i "kvm\|vfio\|vhost" /proc/interrupts | head -3; cat /proc/$w/task/*/stat | awk "{print \$2, \$3, \$14, \$15}"; } >> "$at/tap.txt" 2>&1
+  [ $((i % 5)) != 1 ] || { echo "=== $(cut -d" " -f1 /proc/uptime)"; ip -4 route; nft list ruleset | grep -v "packets 0 "; nstat -az | grep -i "drop\|NoRoutes"; } >> "$at/rules.txt" 2>&1
+  sleep 0.05
+done
+wait; dmesg > "$at/dmesg.txt"; sync

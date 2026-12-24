@@ -38,11 +38,13 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | the machine runs, and it is the one of the file | takes it back: no start, no question to the machine, the monitor counts its starts on. The file goes |
 | the machine runs, and the cluster has it on another server by now | ends it, writes that into its log, and takes the file away. The other server speaks for the machine, so nothing is told to the cluster |
 | the monitor ended the machine because its storage server refused one of its disks, and the cluster still has it here | does not start it from its disks, also not after a restart of the worker. Its `waiting` text says why, until a person stops it. This is so with and without a file |
-| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop. To whoever asks whether the machine runs here it says that it cannot tell |
+| the machine runs, and something does not fit | leaves it running and does nothing for it but a stop, and with `until` at `reset` not even that before the reset. To whoever asks whether the machine runs here it says that it cannot tell |
 | the machine runs, and the worker before had written down that it is over for good and had not ended it yet | ends it. It stands still until a person stops it. This is so with and without a file |
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
+| a monitor at `socket` that does not say which machine it has | asks it again at each look. Until then nothing is done for the machine and nothing of it is let go, and its `waiting` text names the monitor |
+| the same, and the cluster has the machine on another server by now, or not at all | ends that monitor by its process, without an answer. The file goes once the process is gone |
 | the file was written anew while the worker looked at the machine | leaves the file and looks again |
 | no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
@@ -75,12 +77,12 @@ Right after a crash the worker's view of the cluster may be older than what the 
 | it waits for | at most | what happens then |
 |---|---|---|
 | each of the server's own drives, by its file system's id | 8 s; 3 s for the second drive of a RAID1 once one is there | no machine goes on, the server starts again and says which drive: virtax's programs are on it. With one drive of a RAID1 it goes on <!-- not a result: a limit in the program --> |
-| `raise-net put`, the server's network. It waits up to 10 s for a card that its driver finds late | 20 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, with nothing behind them. Their connections are lost, and new ones work once virtax's worker has made its network anew and set up those taps. The same when it fails or refuses <!-- not a result: a limit in the program --> |
+| `raise-net put`, the server's network. It waits up to 10 s for a card that its driver finds late | 20 s, and 0.2 s more for each tap | it is ended with all that it started. The machines go on without a network: `raise-next` makes their taps, each with a door at which everything that the machine sends is lost. Their connections are lost, and new ones work once virtax's worker has made its network anew and set up those taps. A machine at whose tap no door can be put does not go on. The same when it fails or refuses <!-- not a result: a limit in the program --> |
 | the end of `raise-net put` after that | 1 s | it is left alone: the kernel is stuck in what it asked for <!-- not a result: a limit in the program --> |
-| these taps, and after a network that came back those of a machine that it left out: `raise-net put` makes no tap for one that it is not sure of | 1 s | the monitor of a machine whose tap is not there refuses it, with that reason <!-- not a result: a limit in the program --> |
+| these taps, and after a network that came back those of a machine that it left out: `raise-net put` makes no tap for one that it is not sure of | 1 s | a machine whose tap is not up by then does not go on, with that reason <!-- not a result: a limit in the program --> |
 | the storage server | not at all: it is started, and nothing waits for its answer. When its pool is behind the network it starts after that | a machine goes on without it, and its requests to a disk wait |
 | a monitor, from its start until it has taken a machine back | 30 s for each machine | this machine does not go on, its monitor is ended, the others go on <!-- not a result: a limit in the program --> |
-| a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | the machine goes on as it is <!-- not a result: a limit in the program --> |
+| a machine's taps, and the word that it is over with the network | 30 s longer than `raise-net put` may take | a machine whose taps are up goes on, another one does not <!-- not a result: a limit in the program --> |
 | the monitor's answer that it has the machine's devices | 30 s | as for its start <!-- not a result: a limit in the program --> |
 | the monitor's answer that the machine runs | 30 s | as for its start <!-- not a result: a limit in the program --> |
 
@@ -90,7 +92,22 @@ One thing has no limit here: a call into the kernel that does not come back, suc
 
 ## What of the server's own system does not run in the second Linux
 
-One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart.
+One program: cloud-init. The first program has put the network back before the server's own system starts, and cloud-init would set it up anew by asking the provider, and take the routes away on the way. `raise arm` puts `cloud-init=disabled` on the kernel line of the second Linux, and there alone. The other programs of the server start as after a restart. One of them waits for less: `systemd-networkd-wait-online` is content with any card that has an address, and gives up after 15 seconds, because the names it would wait for can be gone (`raise/install/any-card.conf`). <!-- not a result: a setting of the installer -->
+
+## What is written down of a crash, and of what would be lost in one
+
+| file | who writes it, and when | what is in it |
+|---|---|---|
+| `/keep/raise/wakes.jsonl` | the first program of the second Linux, when its checks are done and before anything goes on. A line for each crash <!-- not a result: what the program does --> | what it found, `went_on` for whether every check passed, and `reasons` when not |
+| `/keep/raise/went.json` | the same program, when `raise-next` has ended or was given up. The newest crash alone | `boot`, the Linux that ended; `machines`, those that go on; `refused`, the others with why; `network`, whether it came back, `null` when there was none to bring back; `ended`, why the server starts again after all, `null` when it does not |
+| `/var/lib/virtax/raised/last.json` | the same program, before the server starts again | see above |
+| `/run/raise/server.json` | `raise` at each `loaded`, `status`, `arm` and `disarm`, and so once a minute | `boot`, the Linux of now; `at_ms`, when that was, in milliseconds since its start; `lacks`, a line for each reason why a crash now would end what the server keeps. Empty means that none is known |
+
+`raise status` puts the first three together for the newest crash. Passed checks without the second file are no comeback, and it says that nothing is written down of how it went on. A file that does not read is named.
+
+The answer is only as good as the last look. On an installed server `raise-watch.timer` looks each minute, and `raise` counts it as a reason of its own when no look was over for ten minutes. A check that gives no answer within 20 seconds is a reason too. <!-- not a result: limits in the program -->
+
+Whoever reads `server.json` must take each of these for a reason too: the file is missing or does not read, `boot` is another Linux, `at_ms` is more than five minutes ago or still to come, or `/sys/kernel/kexec_crash_loaded` is not 1. <!-- not a result: a limit for who reads it --> The steps of `raise-next` with their times are in `/run/raise/steps.txt` and in the journal of the second Linux. When it ends badly it writes why into `/run/raise/why`. `raise-first` hands that on as one line of 4000 bytes at most, with how the program ended behind it, to the console, `went.json` and `last.json`. <!-- not a result: a limit of ours -->
 
 ## How long the first program of the second Linux waits
 
@@ -99,10 +116,11 @@ One program: cloud-init. The first program has put the network back before the s
 | it waits for | at most | what happens then |
 |---|---|---|
 | a console that takes no line | not at all; 0.5 s before the server's own system starts or the server starts again | the rest of what it had for that console is lost there <!-- not a result: a limit in the program --> |
-| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again <!-- not a result: a limit in the program --> |
+| the end of `raise-next`, which `raise-net put`, the drives and every machine are part of | 180 s, and 0.2 s more for each folder in `/keep/machines` | when a machine goes on already, the server's own system starts beside it and `raise-next` is left where it is. When none does, the server starts again. It is the same when `raise-next` ends badly or is killed. Whether a machine goes on is not read from the steps, because `raise-next` can be killed before it has written one down: a second start of it, `raise-next living`, asks each monitor <!-- not a result: a limit in the program --> |
+| the answers of the monitors to that question | 10 s | each machine counts whose monitor takes a connection, so the server does not start again over a machine that may run <!-- not a result: a limit in the program --> |
 | the server's own drive, for the reason that it leaves there | 10 s until it is mounted, 10 s until the file is written | the server starts again without it, and the worker's texts say only that the server's Linux ended <!-- not a result: a limit in the program --> |
 | every drive, for what is still to be written | 10 s | the server starts again <!-- not a result: a limit in the program --> |
 | a kernel module that it loads, a card that it takes off the bus | no limit of ours: the kernel's | it runs before anything else, so no machine goes on before it is done |
-| the restart of the server | no limit of ours | a driver that hangs in it is ended by a watchdog of the hardware when one runs, else by a person who presses reset |
+| the restart of the server | two minutes, when the server has a watchdog of the hardware that this program knows: it starts it before it asks for the restart | the watchdog restarts the server. Without one a driver that hangs there is ended by a person who presses reset <!-- not a result: a setting in the program --> |
 
 What a machine loses when a comeback ends in a restart, for example because a drive hangs: what it had in its memory and had not flushed to its disk, and its connections. It is as after a power cut. An ordinary machine starts again from its disks, and its `waiting` text says so. One with `recovery=strict` waits for a person.

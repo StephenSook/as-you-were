@@ -178,9 +178,7 @@ pub fn at_the_end<M: Memory>(list: &Known, dead: &Result<&Dead<M>, String>) -> E
         }
     }
     let machines = waits.machines.iter().map(|(at, why)| {
-        let tap = list.taps.iter().find(|tap| tap.address == *at);
-        let tap = tap.map_or_else(String::new, |tap| format!(" ({})", tap.name));
-        format!("machine {at}{tap} has no network until virtax gives it one: {why}")
+        format!("machine {at}{} has no network until virtax gives it one: {why}", known::taps_of(&list.taps, *at))
     });
     waits.lines.extend(machines.collect::<Vec<_>>());
     End { known, keys, waits }
@@ -385,6 +383,14 @@ mod tests {
             "machine 10.64.0.2 (virtax-one) has no network until virtax gives it one: what the crashed Linux had cannot \
              be read"
         );
+    }
+
+    #[test]
+    fn a_machine_that_waits_is_named_by_each_tap_of_its_address() {
+        let mut list = list(Shape::of(&[], &[]));
+        list.taps.push(Tap { name: "virtax-new".to_owned(), address: ONE.into(), device: 9 });
+        let End { waits, .. } = at_the_end(&list, &Err::<&Dead<&Pages>, _>("encrypted".to_owned()));
+        assert!(waits.lines[2].starts_with("machine 10.64.0.2 (virtax-one) (virtax-new) has no network"), "{waits:?}");
     }
 
     #[test]

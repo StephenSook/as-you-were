@@ -8,15 +8,18 @@ set -euo pipefail
 lib=/usr/lib/raise
 [ "$(id -u)" = 0 ] || { echo 'run this as root'; exit 2; }
 refuse() { echo "$1 Nothing was changed."; exit 1; }
-[ -f "$lib/line" ] || refuse 'Nothing of ours is installed.'
-! bash "$lib/came-up.sh" check > /dev/null || refuse 'This start has the kept memory already.'
+[ -s "$lib/line" ] || refuse 'Nothing of ours is installed.'
+! grep -q 'raise\.boot=' /proc/cmdline || refuse 'This Linux woke up after a crash. Restart the server first.'
+! grep -qF -- "$(cat "$lib/line")" /proc/cmdline || refuse 'This start has the kept memory already.'
 tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
 [[ $tried = start || $tried = started ]] || refuse 'On this server GRUB makes the first start: systemctl reboot.'
 
 release=$(uname -r)
 kernel=/boot/vmlinuz-$release initrd=/boot/initrd.img-$release
-# As GRUB does it (zz-raise.cfg): of two crashkernel= only ours may be there. The name of the file is GRUB's own word.
-line="$(tr ' ' '\n' < /proc/cmdline | grep -vE '^(BOOT_IMAGE|crashkernel)=|^$' | xargs) $(cat "$lib/line")"
+# As GRUB does it (zz-raise.cfg): of two crashkernel= only ours may be there. The name of the file is GRUB's own word. And
+# where the kept memory is there already, only with another size for the second Linux, these are its words.
+before=$(cat "$lib/came-up" 2> /dev/null || true) # ignored: there was no start with kept memory yet.
+line="$(tr ' ' '\n' < /proc/cmdline | grep -vE '^(BOOT_IMAGE|crashkernel)=|^$' | grep -vxF -- "${before// /$'\n'}" | xargs) $(cat "$lib/line")"
 # The tool for this is not on every server, and the call of the kernel is all that is needed.
 python3 -I - "$kernel" "$initrd" "$line" << 'PY'
 import ctypes, os, sys

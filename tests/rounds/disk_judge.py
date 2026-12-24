@@ -34,7 +34,10 @@ GOOD = ('nothing lost', 'refused, as it must be')
 WRONG = ('LOST', 'SERVED')
 # A control whose fault another check of the server finds: it refuses the disk in these words, where
 # the disk would be served.
-FOUND = {'answer-once': 'its mark is missing'}
+FOUND = {
+    'answer-once': 'its mark is missing',
+    'unprotected-cached': 'nothing tells which end is the true one',
+}
 
 
 class Stuck(Exception):
@@ -57,7 +60,7 @@ class Life:
     def does(self, step, counts):
         """Takes what a step says, and adds what it counted."""
         name, *numbers = step.split(':')
-        if name == 'plain':
+        if name in ('plain', 'unprotected'):
             return
         if name in ('panic', 'storm'):
             when = 'now' if name == 'panic' else f'after {numbers[0]} confirmed writes'

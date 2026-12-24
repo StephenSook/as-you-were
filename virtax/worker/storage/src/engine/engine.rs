@@ -24,6 +24,8 @@ use super::store::{LayerStore, Opening, StoreError, escaped, unescaped};
 use super::{EngineConfig, EngineError};
 use crate::keep::By;
 
+#[path = "elsewhere.rs"]
+mod elsewhere;
 #[path = "follow.rs"]
 mod follow;
 #[path = "let_go.rs"]
@@ -40,6 +42,9 @@ pub use strict::Strict;
 
 type Slot = Arc<Mutex<Option<Arc<Disk>>>>;
 
+/// How long a drop waits for the writes on their way of a disk that is
+/// another worker's.
+const ELSEWHERE: Duration = Duration::from_secs(60);
 const CHUNKS_EVERY: Duration = Duration::from_secs(10);
 /// What a warm read of a frozen layer from the pool before opening it, with
 /// the engine's leave to hold it until the layer is opened.
@@ -2820,6 +2825,10 @@ impl Engine {
         if self.disk(volume).is_none() {
             self.forget_empty_slot(volume);
         }
+        if self.is_anothers(volume)? {
+            tracing::warn!(%volume, "a volume to be dropped is another worker's, or was since: nothing of its live layer is frozen or pushed here");
+            return self.give_up_elsewhere(volume, ELSEWHERE);
+        }
         if self.disk(volume).is_none() && self.is_followed(volume) {
             tracing::info!(%volume, "a volume this worker only follows is let go as it is: it is not opened here and nothing of it is frozen here; its follow is left to the worker");
             self.tell_dropped(volume)?;
@@ -3095,6 +3104,14 @@ impl Engine {
     /// places, and that the worker never agreed to: it would be served, and
     /// pushed, with those.
     fn refuse_outdated(&self, volume: &super::cluster::Volume) -> Result<(), EngineError> {
+        // Only an order opens it again, once what is here of it is forgotten:
+        // a machine from before the crash that comes for it finds it refused.
+        if self.kept().is_some_and(|keep| keep.is_old(&volume.name)) {
+            return Err(EngineError::Refused {
+                volume: volume.name.clone(),
+                why: crate::keep::Refusal::Old,
+            });
+        }
         let chain = &volume.chain;
         let outdated = |name: &&LayerName| {
             self.shared.waits_for_word(name)
@@ -3171,10 +3188,11 @@ impl Engine {
     /// Whether `layer` never gets into the pool from here: the worker said
     /// that its disk, served here since a crash, is another server's.
     fn never_settles(&self, layer: &Layer) -> bool {
-        self.shared.waits_for_word(&layer.name)
-            && self
-                .kept()
-                .is_some_and(|keep| keep.has_no_disk(&layer.name))
+        layer.is_removed()
+            || self.shared.waits_for_word(&layer.name)
+                && self
+                    .kept()
+                    .is_some_and(|keep| keep.has_no_disk(&layer.name))
     }
 
     fn settle_to_give_up(&self, layer: &Arc<Layer>) -> Result<(), EngineError> {
