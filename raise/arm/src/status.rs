@@ -89,6 +89,9 @@ pub fn status(why: Vec<String>, mut notes: Vec<String>, comeback: bool) -> Resul
     if comeback && let Some(apic) = asleep {
         notes.push(left_out(load::running()?, load::processors(PRESENT)?, apic));
     }
+    if comeback {
+        notes.extend(smaller(&read("/proc/meminfo")?));
+    }
     if comeback && !Path::new(WATCHDOG).exists() {
         notes
             .push("there is no watchdog here: when a restart of this server hangs, somebody has to press reset".into());
@@ -134,6 +137,16 @@ fn left_out(running: usize, present: usize, apic: u32) -> String {
         "{running} of {} processors run: the one that this server started with (APIC id {apic}) stays out until the next start",
         present + 1
     )
+}
+
+/// A second Linux begins in the memory that was set aside for it, and Linux gives each drive and card less in one.
+fn smaller(meminfo: &str) -> Option<String> {
+    let kib: u64 =
+        meminfo.lines().find_map(|line| line.strip_prefix("MemTotal:"))?.split_whitespace().next()?.parse().ok()?;
+    Some(format!(
+        "until the next start this server's own Linux has {} MiB of memory, and its drives and cards take fewer requests at a time. The machines keep their own memory",
+        kib >> 10
+    ))
 }
 
 fn optional(path: &str) -> Result<String, String> {
@@ -298,6 +311,13 @@ mod tests {
         assert_eq!(left_out(1, 1, 0), said);
         // Another one that did not wake is known to Linux.
         assert!(left_out(2, 3, 0).starts_with("2 of 4 processors run: "));
+    }
+
+    #[test]
+    fn a_second_linux_says_how_much_memory_it_has() {
+        let said = smaller("MemTotal:        3028992 kB\nMemFree:          100000 kB\n");
+        assert!(said.is_some_and(|said| said.contains("own Linux has 2958 MiB of memory, ")));
+        assert_eq!(smaller("MemFree: 1 kB\n"), None);
     }
 
     #[test]
