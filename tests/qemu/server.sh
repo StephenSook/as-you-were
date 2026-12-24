@@ -614,7 +614,7 @@ up() {
 }
 
 crash() {
-  local by=sysrq restart='' from boot at end line planted
+  local by=sysrq restart='' from boot at end line planted order=''
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || usage
     case $1 in
@@ -631,9 +631,9 @@ crash() {
   from=$(stat -c %s "$dir/console.txt")
   at=$(now)
   case $by in
-    # The login never ends in order: its server is gone. So it is cut after two seconds.
-    sysrq) timeout 2 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
-      "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & ;;
+    # The login never ends in order: its server is gone. So it is cut as soon as the panic is seen, and no later one gets it.
+    sysrq) timeout 20 ssh -i "$state/key" -o BatchMode=yes -o UserKnownHostsFile="$dir/known_hosts" -o LogLevel=QUIET \
+      "root@$address" 'echo c > /proc/sysrq-trigger' > /dev/null 2>&1 < /dev/null 6>&- & order=$! ;;
     nmi) qmp inject-nmi ;;
     *) usage ;;
   esac
@@ -643,6 +643,7 @@ crash() {
     [ "$SECONDS" -lt "$end" ] || die "no panic on its console after 20 s"
     sleep 0.05
   done
+  [ -z "$order" ] || kill "$order" 2> /dev/null || true # ignored: it may have ended by itself
   [[ $line == *"Kernel panic - not syncing: $planted"* ]] || die "it panicked by itself, before the planted crash: $line"
   # A planted crash, and it says so. Times are CLOCK_MONOTONIC_RAW of this computer in nanoseconds.
   printf 'planted=%s\nasked_ns=%s\nconsole_from=%s\nboot_before=%s\npanic=%s\n' "$by" "$at" "$from" "$boot" "$line"
