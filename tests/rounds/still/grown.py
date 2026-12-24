@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Looks from outside at what `raise grow` did with the dead Linux' memory. It knows only the kernel's own lists and what
+`raise old` said before. Runs in the test server; memory.ko has to be there.
+
+  grown.py before <file>   what nobody may get, with a hash of each page; standard input is what `raise old` says
+  grown.py after <file>    the same pages again, once all free memory was written over
+"""
+
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+PAGE = 4096
+STEP = 1 << 20
+BLOCKS = Path("/sys/devices/system/memory")
+OFFLINE, RESERVED = 23, 32
+FILLED = b"\xcc" * PAGE
+
+
+def pages(at, size):
+    """Every page of a piece, as it is in memory."""
+    with open("/dev/still-memory", "rb", buffering=0) as memory:
+        while size:
+            step = min(size, STEP)
+            piece = os.pread(memory.fileno(), step, at)
+            assert len(piece) == step, hex(at)
+            yield from (piece[number : number + PAGE] for number in range(0, step, PAGE))
+            at, size = at + step, size - step
+
+
+def flags(at, size):
+    """What Linux says of each page of a piece (/proc/kpageflags)."""
+    with open("/proc/kpageflags", "rb", buffering=0) as file:
+        text = b""
+        while len(text) < size // PAGE * 8:
+            text += os.pread(file.fileno(), size // PAGE * 8 - len(text), at // PAGE * 8 + len(text))
+    return struct.unpack(f"<{size // PAGE}Q", text)
+
+
+def short(page):
+    return hashlib.blake2b(page, digest_size=8).hexdigest()
+
+
+def blocks():
+    size = int((BLOCKS / "block_size_bytes").read_text(), 16)
+    return size, {int(path.name[6:]) for path in BLOCKS.glob("memory[0-9]*")}
+
+
+def dead():
+    """What was memory for the Linux that died, from the list that it left."""
+    with open("/proc/vmcore", "rb") as core:
+        for _ in range(struct.unpack_from("<H", core.read(64), 56)[0]):
+            kind, _, _, _, at, _, there, _ = struct.unpack("<IIQQQQQQ", core.read(56))
+            if kind == 1:
+                yield at, there
+
+
+def before(file):
+    held = [
+        {"at": int(at, 16), "bytes": int(size), "what": what}
+        for at, size, what in re.findall(r"^(0x[0-9a-f]+) (\d+) (.+)$", sys.stdin.read(), re.M)
+    ]
+    areas = dict(re.findall(r"^(\w+)='?(\w*)'?$", Path("/var/lib/raise/areas").read_text(), re.M))
+    for name in "REGION", "KEEP":
+        size = int(areas[f"{name}_SIZE"], 0)
+        if size:
+            held.append({"at": int(areas[f"{name}_AT"], 0), "bytes": size, "what": f"kept {name.lower()}"})
+    for piece in held:
+        # Whole pages, as Linux gives them out.
+        end = -(-(piece["at"] + piece["bytes"]) // PAGE) * PAGE
+        piece["at"] = piece["at"] // PAGE * PAGE
+        piece["bytes"] = end - piece["at"]
+        piece["hashes"] = [short(page) for page in pages(piece["at"], piece["bytes"])]
+    size, own = blocks()
+    Path(file).write_text(json.dumps({"held": held, "own": sorted(own), "dead": list(dead()), "memory": memory()}))
+    print(f"before: {len(held)} pieces that nobody may get, {memory()} kB")
+
+
+def named(name):
+    """Where the kernel's list of all memory has this name."""
+    found = re.findall(rf"^ *([0-9a-f]+)-([0-9a-f]+) : {name}$", Path("/proc/iomem").read_text(), re.M)
+    return [(int(first, 16), int(last, 16)) for first, last in found]
+
+
+def memory():
+    return int(re.search(r"^MemTotal: *(\d+)", Path("/proc/meminfo").read_text(), re.M)[1])
+
+
+def after(file):
+    known = json.loads(Path(file).read_text())
+    size, now = blocks()
+    new = sorted(now - set(known["own"]))
+    kinds = defaultdict(Counter)
+    ram, places = named("System RAM"), named("Crash kernel")
+
+    def given(at, mark):
+        """Whether Linux may hand the page to anybody, or the next second Linux may run in it."""
+        mine = any(first <= at <= last for first, last in ram) and not mark >> OFFLINE & 1 and not mark >> RESERVED & 1
+        return mine or any(first <= at <= last for first, last in places)
+
+    for piece in known["held"]:
+        kind = kinds[re.sub(r" of .*", "", piece["what"])]
+        marks = flags(piece["at"], piece["bytes"])
+        look = zip(range(piece["at"], piece["at"] + piece["bytes"], PAGE), marks, piece["hashes"], pages(piece["at"], piece["bytes"]))
+        for at, mark, was, page in look:
+            kind["pages"] += 1
+            kind["changed"] += was != short(page)
+            kind["written over"] += page == FILLED
+            kind["given"] += given(at, mark)
+    # A page that the dead Linux did not have as memory belongs to somebody else.
+    others = kinds["no memory of the dead Linux"]
+    came = Counter()
+    for at in (number * size for number in new):
+        was = bytearray(size // PAGE)
+        for start, length in known["dead"]:
+            first, last = max(start + PAGE - 1, at) // PAGE, min(start + length, at + size) // PAGE
+            if last > first:
+                was[first - at // PAGE : last - at // PAGE] = b"\1" * (last - first)
+        for memory_before, mark, page in zip(was, flags(at, size), pages(at, size)):
+            others["pages"] += not memory_before
+            others["written over"] += not memory_before and page == FILLED
+            others["given"] += not memory_before and not mark >> OFFLINE & 1
+            if not mark >> OFFLINE & 1 and not mark >> RESERVED & 1:
+                came["pages"] += 1
+                came["written over"] += page == FILLED
+    for what, kind in kinds.items():
+        numbers = ", ".join(f"{name} {kind[name]}" for name in ("pages", "changed", "written over", "given"))
+        print(f"held: {what}: {numbers}")
+    print(f"came: {len(new)} blocks of {size >> 20} MiB, pages {came['pages']}, written over {came['written over']}")
+    print(f"memory: before {known['memory']} kB, after {memory()} kB")
+
+
+{"before": before, "after": after}[sys.argv[1]](sys.argv[2])

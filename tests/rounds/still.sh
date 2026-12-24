@@ -7,6 +7,9 @@
 #                                                      raw output into the new folder. The server's disk is thrown away.
 #   still.sh loads <n> <folder>                        when the loader says that server n is protected, and when not;
 #                                                      without a crash (still/loads.sh)
+#   still.sh steps <n> <folder> [<step>...]            the server crashes a second time in the middle of `raise grow`, at each
+#                                                      of its steps. It has to come back, or to have said before that it
+#                                                      is not protected (still/steps.txt)
 #   still.sh check <folder>                            what the raw output shows, counted again from the files
 #
 # The kinds, and what has to come out:
@@ -33,9 +36,11 @@
 #   watchdog        two watchdogs of the hardware strike in 60 s: the server is still up five minutes later
 #   system          the server's own system starts in the second Linux: it is still up ten minutes later, although
 #                   a dump tool is installed on this server
-#   twice           the server's own system starts in the second Linux, which gets the dead one's memory, loads the next one
-#                   and crashes in turn. This crash is counted on its own, as `again`: as whole, and the line that the
-#                   third Linux got has each word once. What makes the place for the next one is a stand-in (still/next.c)
+#   twice           the server's own system starts in the second Linux. `raise grow` takes the dead one's memory there and
+#                   loads the next one: this Linux then has at least 95 % of what the first one had, and all of that can be
+#                   written over without a change in kept memory or in what devices still use (still/grown.py). Then it
+#                   crashes in turn. This crash is counted on its own, as `again`: as whole, and the line that the third
+#                   Linux got has each word once
 #   monitors        two programs that were started before the server's own system go on beside it: all the time they
 #                   open by name a file and a socket of their own, /dev/kvm, /dev/net/tun and a file in /keep, get no
 #                   signal and stay in the control group that they were put into
@@ -50,6 +55,8 @@
 #   CONTROL-clock   as whole, with no-kvmclock, but the loader does not hand on how fast the time counter runs: the
 #                   second Linux measures another number, and with it the clocks of machines would run
 #   CONTROL-watchdog  as watchdog, but nobody takes them over: they strike
+#   CONTROL-grow    only with IOMMU=amd-iommu: as twice, but `raise grow` takes what devices still use too. That has to be
+#                   seen: these pages are given out and written over
 #   CONTROL-system  as system, but the dump tool is switched on again: it restarts the server
 # A control has to go wrong. If it does not, the test cannot see what it is there for.
 #
@@ -63,14 +70,15 @@
 # HOST_MODULE names a virtax_host.ko that is built already, for the kernel of the test server; without it zig has to be
 # on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
 # REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
-# then stands between the memory and the second network card and the drive.
+# then stands between the memory and the second network card and the drive. SECOND is what the second Linux gets, in MiB
+# (976), and MEM the server's memory without the region (5120).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 kinds=(whole oops program less deaf late stranger stuck switches other layout unused device disks watchdog system twice monitors CONTROL-deaf CONTROL-cards CONTROL-clock CONTROL-watchdog CONTROL-system
   CONTROL-monitors)
-[ "${IOMMU:-}" != amd-iommu ] || kinds+=(old)
+[ "${IOMMU:-}" != amd-iommu ] || kinds+=(old CONTROL-grow)
 keeps=${KEEPS:-machines}
 [ "$keeps" = machines ] || kinds=(whole oops less deaf late stranger CONTROL-deaf)
 server() { bash "${SERVER:-$here/../qemu/server.sh}" "$@"; }
@@ -112,6 +120,10 @@ build() { # build <folder>: what the server gets, made from this tree. What is m
   done
   "$cargo" build --release --locked --quiet -p raise-arm --features control-measure-again
   cp "$release/raise" "$to/raise-measure-again"
+  for control in take-used crash-at; do
+    "$cargo" build --release --locked --quiet -p raise-arm --features "control-$control"
+    cp "$release/raise" "$to/raise-$control"
+  done
   "$cargo" build --release --locked --quiet
   cp "$release/raise-first" "$release/raise" image/build.sh image/devices "$to/"
   cd "$OLDPWD"
@@ -131,7 +143,7 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
 }
 
 setup() { # a new server with our areas in force, the test's files in /root/still and virtax's own services switched off
-  local more boot sizes=(--keep 1 --second 976) own=()
+  local more boot sizes=(--keep 1 --second "${SECOND:-976}") own=()
   truncate -s 1G "$work/drive.img"
   # A network card whose driver is not in the second Linux, a drive, and a card that nothing knows (edu).
   more="${IOMMU:+-device $IOMMU }-netdev user,id=side,net=192.168.76.0/24,hostfwd=udp:127.0.0.1:$port-192.168.76.15:9 -device e1000e,netdev=side"
@@ -141,17 +153,20 @@ setup() { # a new server with our areas in force, the test's files in /root/stil
   if [ "$keeps" = machines ]; then
     sizes+=(--region "$region")
     server down "$n"
-    server up "$n" --fresh --virtax release --mem $((5120 + region * 1024)) --cpus "$cpus" --qemu "$more"
+    server up "$n" --fresh --virtax release --mem $((${MEM:-5120} + region * 1024)) --cpus "$cpus" --qemu "$more"
   else
     own=(raise-net raise-net.service)
     bash "$here/../qemu/ingress.sh" "$n" "${CONTROL:-$((n + 1))}" --mem 6144 --cpus "$cpus" --qemu "$more"
   fi
   cp "$here/still/server.sh" "$here/still/loads.sh" "$work/"
   tar -C "$work" -c tree server.sh loads.sh build.sh devices kernel plant image raise raise-first first-go-on-anyway \
-    first-leave-cards first-move-root raise-measure-again "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
+    first-leave-cards first-move-root raise-measure-again raise-take-used raise-crash-at "${own[@]}" | on 'mkdir -p /root/still && tar -x -C /root/still'
   on 'bash /root/still/server.sh build' > "$out/build.txt" 2>&1 || { tail -5 "$out/build.txt" >&2; exit 2; }
-  on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
-    { tail -5 "$work/apt.txt" >&2; exit 2; }
+  # Only these look at a dump tool, and the packages of that day are not always to be had.
+  if [[ " ${kinds[*]} " = *system\ * ]]; then
+    on 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q kdump-tools' > "$work/apt.txt" 2>&1 ||
+      { tail -5 "$work/apt.txt" >&2; exit 2; }
+  fi
   on "bash /root/still/tree/raise/install/install.sh ${sizes[*]}" > "$out/install.txt"
   if [ "$keeps" = machines ]; then
     # What this test loads has to be the only thing that uses the module and the kept memory.
@@ -197,7 +212,7 @@ round() { # round <kind> <number>
     program) way='oops=2' ;;
     watchdog) over="look.how 'stay 300'" ;;
     CONTROL-watchdog) over="look.how 'stay 300' raise/watchdogs ''" ;;
-    system | CONTROL-system | twice) over="look.how 'real /dev/vda1'" ;;
+    system | CONTROL-system | twice | CONTROL-grow) over="look.how 'real /dev/vda1'" ;;
     *monitors) over="look.how 'monitor real /dev/vda1'" ;;
     old) over="look.how 'leave e1000e real /dev/vda1'" ;;
     less) crash=0; on "echo 0 > /sys/devices/system/cpu/cpu$((1 + number % (cpus - 1)))/online" ;;
@@ -209,7 +224,7 @@ round() { # round <kind> <number>
     crash=$((number % (cpus - 1)))
     on 'bash /root/still/server.sh further' > "$to/further.txt"
   elif [ "$keeps" = machines ]; then
-    on 'bash /root/still/server.sh module'
+    on 'bash /root/still/server.sh module' > "$to/first.txt"
   fi
   [ "$keeps" != machines ] || on '/root/still/image/next region'
   on "bash /root/still/server.sh image $first $over"
@@ -258,13 +273,23 @@ round() { # round <kind> <number>
   on "journalctl -k -o cat _BOOT_ID=${boot//-/} | grep segfault" > "$to/segfaults.txt" || true
   printf '{"kind":"%s","keeps":"%s","processors":%s,"crash":%s,"deaf":%s,"boot":"%s","khz":%s,"utc":"%s"}\n' \
     "$kind" "$keeps" "$running" "$crash" "$deaf" "$boot" "${khz:-null}" "$(date -u +%FT%TZ)" > "$to/round.json"
+  # Whatever becomes of this Linux then: it is given what is not its own.
+  [ "$kind" != CONTROL-grow ] || on 'bash /root/still/server.sh further raise-take-used' > "$to/further.txt" 2>&1 || true
   python3 -I "$here/still/count.py" "$to" || true
   case $kind in
     disks | old) on 'bash /root/still/server.sh kept' ;;
     switches | CONTROL-clock) again '' ;;
     CONTROL-system) on 'systemctl disable --quiet kdump-tools.service; bash /usr/lib/raise/dumps.sh off' ;;
     twice) round again "$number" ;;
+    CONTROL-grow) restart ;;
   esac
+}
+
+restart() { # back to a server that started as usual, whatever this one can still do
+  local boot
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  on 'systemctl reboot --force' || true
+  back "$boot"
 }
 
 again() { # again <words>: restart the server with these words on its kernel line, or without them
@@ -350,6 +375,42 @@ loads() {
   return "$code"
 }
 
+second() { # second: the server crashes once and is then in a second Linux, with its own system
+  local boot
+  on 'bash /root/still/server.sh module; /root/still/image/next region' > /dev/null
+  on "bash /root/still/server.sh image raise-first look.how 'real /dev/vda1'"
+  on '/root/still/raise arm --image /root/still/second.img' > "$work/arm.txt" || { cat "$work/arm.txt" >&2; exit 2; }
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
+  timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" 'bash /root/still/server.sh crash 1 -1 0' > /dev/null 2>&1 < /dev/null || true
+  back "$boot"
+  on 'test -e /proc/vmcore' || { echo 'the first crash did not end in a second Linux' >&2; exit 2; }
+}
+
+steps() {
+  local step how where ends boot from line after code=0
+  [ $# -ge 2 ] || usage
+  fresh "$1" "$2"
+  while read -r step how where ends; do
+    [[ $step != '#'* ]] && [ -n "$step" ] || continue
+    [ $# = 2 ] || [[ " ${*:3} " = *" $step "* ]] || continue
+    # One that came back from the step before goes on from there: it is a second Linux that woke after a crash.
+    on 'test -e /proc/vmcore' || second
+    boot=$(on cat /proc/sys/kernel/random/boot_id)
+    from=$(server console "$n" --size)
+    timeout 60 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "bash /root/still/server.sh broken $how $where" > "$out/$step.txt" 2>&1 < /dev/null || true
+    back "$boot"
+    server console "$n" --from "$from" | tr -d '\r' > "$out/$step.console.txt"
+    after=restarted
+    ! on 'test -e /proc/vmcore' || after=back
+    on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$out/$step.wake.jsonl" || true
+    line="$step: planted $(grep -v 'end Kernel panic' "$out/$step.console.txt" | grep -c 'planted by a test'), said before: $(sed -n 's/.*still: protected: //p' "$out/$step.console.txt" | tail -n 1), then: $after, has to be: $ends"
+    echo "$line" | tee -a "$out/steps.txt"
+  done < "$here/still/steps.txt"
+  finish
+  python3 -I "$here/still/steps.py" "$out/steps.txt" || code=1
+  return "$code"
+}
+
 run() {
   local rounds=${3:-4} number kind sender
   [ $# -ge 2 ] || usage
@@ -374,6 +435,7 @@ check() {
 case ${1:-} in
   run) shift; run "$@" ;;
   loads) shift; loads "$@" ;;
+  steps) shift; steps "$@" ;;
   check) [ $# = 2 ] || usage; check "$2" ;;
   *) usage ;;
 esac

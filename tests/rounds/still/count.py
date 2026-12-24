@@ -18,6 +18,10 @@ OWN = "raise-first: the server's own system starts beside the machines"
 DUMPED = re.compile(r"kdump-tools\[\d+\]: .*saved vmcore in ")
 MARKS = re.compile(r"look: marked pages whole: kept (\d+), of the dead Linux (\d+)")
 
+# As many as the list has that the image is built from.
+LIST = Path(__file__).resolve().parents[3] / "raise/image/devices"
+DEVICES = sum(1 for line in LIST.read_text().splitlines() if line and not line.startswith("#"))
+
 
 def old_memory(text):
     """What is not as it has to be in the words of `server.sh old`."""
@@ -117,6 +121,44 @@ def monitors_wrong(text, console):
     return wrong
 
 
+HELD = re.compile(r"^held: (.+): pages (\d+), changed (\d+), written over (\d+), given (\d+)$", re.M)
+# This Linux uses the IOMMU's own three itself, with a driver that took them over, and the kept disk has a file system.
+IN_USE = "table of devices", "ring of commands", "log of events", "kept keep"
+
+
+# What stays away does not grow with the server, so on a small one it is more than 5 %. In MiB: the block at address 0, the
+# two at the ends of the place that the second Linux woke in, 256 below 4 GiB that go with a place above them, and what the
+# next place takes to be in whole blocks.
+LOST = 128 + 2 * 128 + 256 + 128
+
+
+def grown_wrong(text, first):
+    """What is not as it has to be after `raise grow`, and what was seen. `first` is what the server's first Linux had."""
+    held = {what: tuple(map(int, numbers)) for what, *numbers in HELD.findall(text)}
+    came = re.search(r"^came: (\d+) blocks of \d+ MiB, pages (\d+), written over (\d+)$", text, re.M)
+    memory = re.search(r"^memory: before (\d+) kB, after (\d+) kB$", text, re.M)
+    end = re.search(r"^processors (\d+), the next place:.* : Crash kernel$", text, re.M)
+    had = re.search(r"^memory: (\d+) kB, processors (\d+)$", first, re.M)
+    if not (came and memory and end and had and "kept region" in held):
+        return ["it did not get to its end"], ""
+    got, written = int(came[2]), int(came[3])
+    part = int(memory[2]) / int(had[1])
+    wrong = [f"{what}: {numbers[3]} pages given out" for what, numbers in held.items() if numbers[3]]
+    if "\ndoor: 0 wrong\n" not in text or "door: module loaded True, device not there\n" not in first:
+        wrong.append("the module's door is not as closed as it has to be")
+    wrong += [f"{what}: {numbers[2]} pages written over" for what, numbers in held.items() if numbers[2]]
+    wrong += [f"{what}: {numbers[1]} pages changed" for what, numbers in held.items() if numbers[1] and what not in IN_USE]
+    lost = int(had[1]) - int(memory[2]) >> 10
+    if part < 0.95 and lost > LOST:
+        wrong.append("less than 95 % of the memory of the first Linux")
+    if int(end[1]) < int(had[2]) - 1:
+        wrong.append(f"{end[1]} processors, and the first Linux had {had[2]}")
+    if written < 0.9 * got:
+        wrong.append(f"only {written} of {got} new pages were written over, which shows nothing")
+    seen = f", memory {memory[1]} kB, then {memory[2]} kB, {100 * part:.1f} % of the first Linux' and {lost} MiB less, {end[1]} processors"
+    return wrong, seen + f", {sum(numbers[0] for numbers in held.values())} pages held back in {len(held)} kinds"
+
+
 def judge(folder):
     """Gives (complete, right, what was seen)."""
     meta = json.loads((folder / "round.json").read_text())
@@ -180,6 +222,11 @@ def judge(folder):
         total = re.search(r"^\d+ areas with \d+ bytes$", text, re.M)
         seen += f", {total[0] if total else 'no areas'} still in use, {'; '.join(missing) or 'each as it has to be'}"
 
+    if kind in ("again", "CONTROL-grow"):
+        before = folder if kind == "CONTROL-grow" else folder.parent / folder.name.replace("again", "twice")
+        missing, more = grown_wrong((folder / "further.txt").read_text(), (before / "first.txt").read_text())
+        seen += more + "".join(f", {what}" for what in missing)
+
     if kind.endswith("monitors"):
         if OWN not in console:
             return False, False, seen + ", and the server's own system did not start in the second Linux"
@@ -238,7 +285,7 @@ def judge(folder):
         if has_machines:
             whole = whole and found["regions"] == found["layers"] == older + 1 and found["bytes"] >= 64 * 4096 * (older + 1)
             whole = whole and REGION.format(older) in console and console.count(COPY) == 1
-            whole = whole and "look: 6 devices of machines work\n" in console
+            whole = whole and f"look: {DEVICES} devices of machines work\n" in console
         else:
             whole = whole and wake["found"] is None
         # Processor 0 is the one that the server started with. A second Linux never has it, unless it runs on it.
@@ -252,7 +299,7 @@ def judge(folder):
         "oops": lambda: whole,
         "program": lambda: whole,
         "twice": lambda: whole and OWN in console,
-        "again": lambda: whole,
+        "again": lambda: whole and not missing,
         "less": lambda: whole and wake["processors"] == 3,
         "deaf": lambda: refused and wake["reasons"] == silent,
         "late": lambda: whole or (refused and wake["reasons"] == silent),
@@ -290,6 +337,9 @@ def judge(folder):
         and OWN in console
         and sorted(not_opened(console)) == ["loose", "placed"]
         and all(0 < count < tries for tries, failed in not_opened(console).values() for count in failed.values()),
+        "CONTROL-grow": lambda: whole
+        and any("page tables: " in what and "given out" in what for what in missing)
+        and any("page tables: " in what and "written over" in what for what in missing),
         "CONTROL-system": lambda: whole and gone and dumped,
     }[kind]()
     if not closed:

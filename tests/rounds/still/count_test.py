@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+DEVICES = len([line for line in (HERE.parents[2] / "raise/image/devices").read_text().splitlines() if line[:1] not in ("", "#")])
 PANIC = "[   14.9] Kernel panic - not syncing: planted by a test, on processor 1\n"
 OOPS = (
     "[   14.9] planted by a test: a wrong write in an interrupt, on processor 1\n"
@@ -19,7 +20,7 @@ LOOK = (
     "look: the machines would go on now\n"
     + LINE
     + "look: the copy of the crash path's room has 16777216 bytes, mode 600, and the number of this crash: 1, the room itself: 0\n"
-    "look: 6 devices of machines work\n"
+    f"look: {DEVICES} devices of machines work\n"
     "look: the region of kept memory is there again, with 64 of 64 pages as they were, and 0 of 0 older ones\n"
     "look: marked pages whole: kept 1000, of the dead Linux 1000\n"
     "look: 0 of 917210 pages changed, first 0; own marked pages whole 1000; a deaf processor counted 0\n"
@@ -106,13 +107,28 @@ LOOK3 = (
 LEFT = "1 of 4 processors did not answer the stop"
 
 
+FIRST = "memory: 6000000 kB, processors 4\ndoor: module loaded True, device not there\n"
+FURTHER = """door: ok: owner, group and mode: 0 0 600
+door: 0 wrong
+held: table of devices: pages 512, changed 3, written over 0, given 0
+held: page tables: pages 9, changed 0, written over 0, given 0
+held: kept region: pages 262144, changed 0, written over 0, given 0
+held: kept keep: pages 262144, changed 40, written over 0, given 0
+held: no memory of the dead Linux: pages 1, changed 0, written over 0, given 0
+came: 30 blocks of 128 MiB, pages 982519, written over 940000
+memory: before 900000 kB, after 5900000 kB
+processors 3, the next place: 40000000-7fffffff : Crash kernel
+"""
+TAKEN_TOO = FURTHER.replace("page tables: pages 9, changed 0, written over 0, given 0", "page tables: pages 9, changed 9, written over 9, given 9")
+
+
 def reason(wake, boot="b1"):
     """What the first program leaves on the server's own drive when it starts the server again."""
     why = "; ".join(wake["reasons"]) or "/next did not mount the server's own system on /real"
     return json.dumps({"boot": boot, "utc": wake["utc"], "why": why}) + "\n"
 
 
-def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines"):
+def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="", last=None, modes="700 700 600\n", clock=(KHZ, ""), keeps="machines", further=FURTHER, first=FIRST):
     """The word that count.py has for this round."""
     if last is None:
         last = "" if OWN in console or kind in ("stranger", "stuck") or not wake["processors"] else reason(wake)
@@ -121,6 +137,9 @@ def judged(kind, console, wake=WAKE, segfaults="", system="", old="", monitors="
         to.mkdir()
         (Path(folder) / "twice-1").mkdir(exist_ok=True)
         (Path(folder) / "twice-1/round.json").write_text(json.dumps({"khz": KHZ}))
+        for name in "twice-1", f"{kind}-1":
+            (Path(folder) / name / "first.txt").write_text(first)
+        (to / "further.txt").write_text(further)
         khz, measured = clock
         (to / "round.json").write_text(json.dumps({"kind": kind, "keeps": keeps, "deaf": 2 if "deaf" in kind or kind == "late" else -1, "crash": 1, "processors": 4, "boot": "b1", "khz": khz}))
         (to / "measured.txt").write_text(measured)
@@ -147,6 +166,12 @@ def timed(kind, handed_on, measured, used=None):
     """A round in which only the rate of the time counter is of interest."""
     wake, look = (BOTH, LOOK2) if kind == "again" else (WAKE, LOOK)
     return kind, PANIC + look, {**wake, "counter_khz": used or KHZ}, "", "", "", "", None, "700 700 600\n", (handed_on, measured)
+
+
+def grown(further=FURTHER, first=FIRST, kind="again"):
+    """A round in which only what `raise grow` did is of interest."""
+    look, wake = (LOOK2, BOTH) if kind == "again" else (LOOK + OWN, WAKE)
+    return kind, PANIC + look, wake, "", "", "", "", None, "700 700 600\n", (KHZ, ""), "machines", further, first
 
 
 def callers(kind, console, wake=CALLERS):
@@ -226,7 +251,7 @@ CASES = [
     ("another card is named", "WRONG", ("stuck", PANIC + STUCK.replace("05.0", "04.0"), no(STAYS))),
     ("no card stays there", "WRONG", ("stuck", PANIC, no(STAYS))),
     ("a card stays there and it goes on", "WRONG", ("stuck", PANIC + STUCK + LOOK)),
-    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace("6 devices", "5 devices"))),
+    ("one device that does not work", "WRONG", ("whole", PANIC + LOOK.replace(f"{DEVICES} devices", f"{DEVICES - 1} devices"))),
     ("disks of another boot, and it goes on", "WRONG", ("disks", PANIC + LOOK)),
     ("a deaf processor", "as it has to be", ("deaf", PANIC, alive(WAKE, ALIVE))),
     ("another one is named as deaf", "WRONG", ("deaf", PANIC, alive(WAKE, ALIVE.replace("2", "1")))),
@@ -290,6 +315,18 @@ CASES += [("two monitors", "as it has to be", beside())] + [
         ("service-stop placed beats 70", "service-stop placed is gone"),
     ]
 ] + [
+    ("memory that came back", "as it has to be", grown()),
+    ("memory that came back only in part", "WRONG", grown(FURTHER.replace("after 5900000", "after 5000000"))),
+    ("a page table that was given out", "WRONG", grown(TAKEN_TOO)),
+    ("the same where it has to be so", "as it has to be", grown(TAKEN_TOO, kind="CONTROL-grow")),
+    ("nothing given out where it has to be so", "WRONG", grown(kind="CONTROL-grow")),
+    ("a change in the kept region", "WRONG", grown(FURTHER.replace("262144, changed 0", "262144, changed 1"))),
+    ("a page that is somebody else's", "WRONG", grown(FURTHER.replace("pages 1, changed 0, written over 0, given 0", "pages 1, changed 0, written over 0, given 1"))),
+    ("new memory that was not written over", "WRONG", grown(FURTHER.replace("over 940000", "over 400"))),
+    ("two processors less", "WRONG", grown(FURTHER.replace("processors 3", "processors 2"))),
+    ("it broke off", "WRONG", grown(FURTHER.partition("came:")[0])),
+    ("a door that lets somebody in", "WRONG", grown(FURTHER.replace("door: 0 wrong", "door: 1 wrong"))),
+    ("a door in the first Linux", "WRONG", grown(first=FIRST.replace("not there", "THERE"))),
     ("monitors beside nothing", "INCOMPLETE", ("monitors", PANIC + LOOK + ENDS, WAKE, "", "", "", MONITORS)),
     ("monitors that do not end", "WRONG", beside(ends="")),
     ("a monitor without the tunnel once", "WRONG", beside(ends=ENDS.replace("tun 0", "tun 1", 1))),
