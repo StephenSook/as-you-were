@@ -50,8 +50,17 @@ for _ in $(seq 180); do
   sleep 1
 done
 takes 'virtax runs again after the restart' server wait "$n"
+# Nothing else is called for it. It takes about half a minute after a start, and until then a second call would say so and end
+# with 1.
+for _ in $(seq 180); do
+  server ssh "$n" '/usr/lib/raise/raise loaded' > /dev/null && break
+  sleep 1
+done
+out=$(server ssh "$n" '/usr/lib/raise/raise status 2>&1; echo "code $?"')
+echo "$out"
+says 'the restart alone protects this server: a second Linux is ready' 'code 0' tail -1 <<< "$out"
 out=$(install)
 echo "$out"
 says 'the memory is kept and /keep is there' 1 grep -c '^The kept areas are in force and /keep is mounted\.$' <<< "$out"
 says 'and a second call ends well too' 'code 0' tail -1 <<< "$out"
-finish package 7
+finish package 8
