@@ -32,7 +32,6 @@ def test_a_round_whose_lives_said_all_that_was_due():
 @pytest.mark.parametrize('last', [
     'NOT STARTED the pool is not there\nLIFE ended\n',
     'DID server\nNOT SERVED Unavailable: the volume cannot be served now\nLIFE ended\n',
-    'DID server\nREFUSED FailedPrecondition: server w2 has it open\nLIFE ended\n',
     'DID server\nDID attach\nLIFE ended\n',
     'DID server\nDID attach\nCHECK blocks=2000 lost=0\nDID check:0:2000:1\nLIFE ended\n',
     'DID server\nDID attach\nCHECK blocks=3000 lost=0\nDID check:0:3000:1\nLIFE failed\n',
@@ -146,9 +145,29 @@ def test_a_run_and_a_control(tmp_path, broken, last, holds):
     assert a_run(tmp_path, ('grown', [*LIVES[:2], last]), broken=broken) == holds
 
 
+@pytest.mark.parametrize('broken, why, holds', [
+    ('answer-once', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', True),
+    # Another refusal does not come from what was broken.
+    ('answer-once', 'server w2 has it open', False),
+    ('cached-writes', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
+    ('nothing', 'layer l is not as a machine was told: how much of it was answered is not known: its mark is missing', False),
+])
+def test_a_disk_that_is_refused_and_must_be_served(tmp_path, broken, why, holds):
+    last = f'DID server\nREFUSED FailedPrecondition: {why}\nLIFE ended\n'
+    assert verdict(*LIVES[:2], last) == f'REFUSED, and must not be: {why}'
+    assert a_run(tmp_path, ('grown', [*LIVES[:2], last]), broken=broken) == holds
+
+
 def test_each_kind_of_a_run_has_to_show_its_own(tmp_path):
     lost = [*LIVES[:2], LIVES[2].replace('lost=0', 'lost=1')]
     assert not a_run(tmp_path, ('grown', lost), ('back', LIVES), broken='cached-writes')
+
+
+@pytest.mark.parametrize('said', ['NOT STARTED the pool is not there', 'REFUSED FailedPrecondition: server w2 has it open'])
+def test_one_round_that_went_wrong_does_not_speak_for_one_that_showed_nothing(tmp_path, said):
+    lost = [*LIVES[:2], LIVES[2].replace('lost=0', 'lost=1')]
+    other = [*LIVES[:2], f'DID server\n{said}\nLIFE ended\n']
+    assert not a_run(tmp_path, ('grown', lost), ('grown', other), broken='cached-writes')
 
 
 def test_a_run_of_nothing_shows_nothing(tmp_path):
