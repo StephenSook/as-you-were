@@ -129,6 +129,38 @@ def test_a_miss_that_tells_its_time_is_given_it(tmp_path):
     assert "WRONG processor 1 missed 5 of 91 traps 250 ms after the comeback in busy turn 50\n" in done.stdout, done.stdout + done.stderr
 
 
+def paused(at, early=0, later=0, pauses=120, missing=0, ended=True):
+    """A machine that was stopped every 3 s for 1.3 s, and missed something soon after so many of these, and so often else."""
+    lines = ["begin " + json.dumps({"processors": 2, "turns": 9000, "planted": 0, "kernel": "7"})]
+    for one in range(2):
+        for number in range(pauses - (missing if one else 0)):
+            lines.append("paused " + json.dumps({"processor": one, "turn": 50 * number + 9, "from": 3 * number, "to": 3 * number + 1.3}))
+    # On both processors, and still one pause each.
+    lost = [(one, 3 * number + 1.3 + (.4 if number else -.005), 50 * number + (30 if number else 9)) for number in range(early) for one in range(2)]
+    lost += [(1, 3 * number + 1.3 + .42, 50 * number + 35) for number in range(later)]
+    lines += ["lost " + json.dumps({"processor": one, "kind": "busy", "turn": turn, "lost": 1, "of": 91, "at": when}) for one, when, turn in lost]
+    for one in range(2):
+        own = sum(at_one == one for at_one, _, _ in lost)
+        lines += ["end " + json.dumps({"processor": one, "kind": kind, "turns": 9000 if ended else 8999, "with_loss": own * (kind == "busy"),
+                                       "lost": own * (kind == "busy"), "odd": 0}) for kind in ("busy", "quiet")]
+    file = at / "paused.txt"
+    file.write_text("\n".join(lines) + "\n")
+    return subprocess.run([sys.executable, "-I", HERE / "traps.py", "paused", file], capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("words, code, says", [
+    ({"early": 4}, 0, "YES 4 of 120 pauses had a loss within 407 ms, and 4 are enough"),
+    ({"early": 3, "later": 5}, 0, "OPEN 3 of 120 pauses had a loss within 407 ms, and other turns 5 times"),
+    ({"early": 0, "later": 5}, 0, "NO none of 120 pauses had a loss within 407 ms, and other turns 5 times"),
+    ({"pauses": 119}, 2, "processor 0 tells of 119 pauses, and it takes 120"),
+    ({"missing": 1}, 2, "processor 1 tells of 119 pauses, and it takes 120"),
+    ({"ended": False}, 2, "processor 0 made 8999 of 9000 turns"),
+])
+def test_what_a_pause_alone_does(tmp_path, words, code, says):
+    done = paused(tmp_path, **words)
+    assert (done.returncode, says in done.stdout) == (code, True), done.stdout + done.stderr
+
+
 @pytest.mark.parametrize("words, says", [
     ({"ended": False}, "processor 1 did not come to its end"),
     ({"stood": [(40, 1000.2, 1002.4)]}, "processor 1 does not say when it stood still"),

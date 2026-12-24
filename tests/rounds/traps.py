@@ -10,6 +10,8 @@
   traps.py across <file> <utc>         whether a machine whose server crashed at this time (`utc` in what the second Linux
                                        writes of it) missed any from then on. Each processor names its longest standstill,
                                        which has to be the crash. Ends with 1 if it did, and with 2 when that does not fit.
+  traps.py paused <file>               whether a machine that was only stopped 120 times, for a second or more each, misses
+                                       some soon after that. The answer is YES, NO or OPEN. Ends with 2 without an answer.
 
 Losses come in clusters, and the same build can lose five times as much in one run as in the next. So a run counts as one
 number here, and its turns say nothing by themselves.
@@ -34,6 +36,12 @@ CHANCE = 0.01
 LEAST = 5
 # So many turns of each kind has each processor to make after a crash, as in one run without one.
 AFTER = 650
+# After a crash 4 of 88 machines missed something in the first 407 ms. If a pause alone does that, 5.5 of 120 pauses have it, and
+# none in 4 of 1,000 such tests. Losses that come at any time, at the pace of before the crashes, make 0.8 of 120, and four or
+# more in 1 of 100 tests. So none and four are an answer, and what lies between is none.
+SOON, PAUSES, ENOUGH = 0.407, 120, 4
+# No turn takes nearly as long by itself.
+PAUSE = 1
 
 
 def watch(address):
@@ -83,6 +91,8 @@ def processor(at, turns, planted):
                 say("lost", {"processor": at, "kind": kind, "turn": turn, "lost": lost, "of": writes, "at": time.time()})
             time.sleep(rest)
         was, since = since, time.time()
+        if since - was > PAUSE:
+            say("paused", {"processor": at, "turn": turn, "from": was, "to": since})
         if not longest or since - was > longest["to"] - longest["from"]:
             longest = {"turn": turn, "from": was, "to": since}
     say("stood", {"processor": at, **longest})
@@ -156,6 +166,29 @@ def across(file, crashed):
     return int(bool(after))
 
 
+def paused(file):
+    """After how many of the pauses did the machine miss a trap soon?"""
+    text = open(file).read()
+    read(text)
+    lines = [line.split(" ", 1) for line in text.splitlines()]
+    said = {what: [json.loads(rest) for which, rest in lines if which == what] for what in ("begin", "lost", "paused")}
+    soon, other = set(), 0
+    for at in range(said["begin"][0]["processors"]):
+        own = [one for one in said["paused"] if one["processor"] == at]
+        if len(own) != PAUSES:
+            raise ValueError(f"processor {at} tells of {len(own)} pauses, and it takes {PAUSES}")
+        for lost in said["lost"]:
+            if lost["processor"] == at:
+                # In the turn that was stopped too, as nothing says on which side of the pause it was.
+                after = {number for number, one in enumerate(own)
+                         if lost["turn"] == one["turn"] or 0 <= lost["at"] - one["to"] <= SOON}
+                soon |= after
+                other += not after
+    print(f"{'YES' if len(soon) >= ENOUGH else 'OPEN' if soon else 'NO'} {len(soon) or 'none'} of {PAUSES} pauses had a loss within "
+          f"{1000 * SOON:.0f} ms, and {f'{ENOUGH} are enough' if len(soon) >= ENOUGH else f'other turns {other} times'}")
+    return 0
+
+
 def dealt(ours, others):
     """The ways to deal all runs out to the two sides anew: what the first side has then, and how many of its own are in it."""
     every = [(one, 1) for one in ours] + [(one, 0) for one in others]
@@ -212,6 +245,11 @@ if __name__ == "__main__":
         case ["across", file, crashed]:
             try:
                 sys.exit(across(file, int(crashed)))
+            except (OSError, ValueError, KeyError) as error:
+                sys.exit(print(f"INCOMPLETE {file}: {error}") or 2)
+        case ["paused", file]:
+            try:
+                sys.exit(paused(file))
             except (OSError, ValueError, KeyError) as error:
                 sys.exit(print(f"INCOMPLETE {file}: {error}") or 2)
         case ["count", turns, planted]:
