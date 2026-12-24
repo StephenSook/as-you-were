@@ -55,6 +55,7 @@ The build in the right column is not published yet. Until it is, `./try` runs th
 
 It asks for 9.4 GB of free memory and 11 GB of disk, and `./try plain` for 5 GB and 8 GB. <!-- not a result: estimates, rounded up, see docs/LIMITS.md -->
 On a boxd machine its steps took 393 seconds together, from nothing. <!-- fact: try-from-nothing-3 -->
+That was the half with virtax alone. The half with our build was not tried there yet.
 Most of that is making the server, which is done once; after that a round takes about a minute. `time.txt` in `results/try-boxd-3` says of which commit that is, `screen.txt` shows each step.
 
 `./try check` counts the rounds of the table again from their raw files in `results/`, also on a Mac or on Windows; for the right column it needs Linux and Go. The round `results/plain-0.1.19-calm`, without a crash, kept all three: so it is the crash that takes them. The line on v0.1.18 says silent where the old connection got neither an answer nor a reset for two minutes or longer, although the new Linux had answered a new one.
@@ -97,7 +98,7 @@ What this does not show:
 3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
 
 Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
-All ten ended with a round that counts: `results/ten-github-2.txt`. They ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
+All ten ended with a round that counts: `results/ten-github-2.txt`. Those jobs ran the half with virtax alone. The half with our build was not shown on a public computer yet, and on some of them its machine does not start: `docs/LIMITS.md` says on which. The ten ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
 
 ## What is new
 
@@ -105,4 +106,4 @@ virtax is its makers' work. New here since 23 December 2026 is everything outsid
 
 ## Limits
 
-`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. It also ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
+`./try` was run on Ubuntu 24.04 with processors by AMD and Intel, not on another Linux. The half with virtax alone also ran on ten fresh public computers of GitHub: `results/ten-github.txt`. Our build keeps machines only on processors by AMD so far: on a computer with one by Intel, `./try` runs the half with virtax alone and says so. Its servers are virtual computers: `docs/LIMITS.md` says what that leaves out, and gets a line with each part that comes in.
