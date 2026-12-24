@@ -13,6 +13,9 @@
 #define VIRTAX_CAN_ORDER_FOLIOS (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0))
 
 int virtax_host_ready(void);
+/* The registers that switch a processor's performance counters on (still.h): how many are in `list` now. */
+struct virtax_counters_said;
+u32 virtax_counters(const struct virtax_counters_said *said, u32 *list);
 int virtax_control_ioctl(unsigned int command, void *argument);
 void *virtax_memory_take(const char *name, u64 *size, void **inode, bool open);
 void virtax_memory_give(void *memory, bool open);

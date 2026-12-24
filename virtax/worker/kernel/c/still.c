@@ -18,6 +18,7 @@
 #include <asm/tsc.h>
 
 #include "still.h"
+#include "virtax.h"
 
 static struct virtax_still_head *head;
 static struct virtax_still *table;

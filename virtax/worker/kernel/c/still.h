@@ -61,10 +61,8 @@ struct virtax_counters_said {
 	u32 counters;
 	u32 fixed;
 };
+/* As many registers as virtax_counters() fills in at most. */
 #define VIRTAX_COUNTERS 20
-
-/* The registers that switch them on: how many are in `list` now. */
-u32 virtax_counters(const struct virtax_counters_said *said, u32 *list);
 
 /* The room for the crash path in kept memory (keep.c), NULL when there is none. */
 void *virtax_keep_room(u64 *size);
