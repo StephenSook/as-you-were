@@ -29,8 +29,6 @@ use crate::line::Told;
 use crate::release::Release;
 
 const USAGE: &str = "usage: raise arm [--kernel <file>] [--image <file>]\n       raise loaded\n       raise status [--json]\n       raise disarm\n       raise processor\n       raise old\n       raise read <build id> <address of _stext> <address> <bytes>";
-/// Whether the kernel holds any second Linux.
-const LOADED: &str = "/sys/kernel/kexec_crash_loaded";
 /// Written by the installer.
 const AREAS: &str = "/var/lib/raise/areas";
 
@@ -90,7 +88,7 @@ fn main() -> ExitCode {
             for reason in reasons {
                 println!("NOT PROTECTED: {reason}");
             }
-            if words.first() == Some(&"arm") && fs::read_to_string(LOADED).is_ok_and(|text| text.trim() == "1") {
+            if words.first() == Some(&"arm") && fs::read_to_string(load::LOADED).is_ok_and(|text| text.trim() == "1") {
                 println!("note: the second Linux from before is still loaded, raise loaded says whether it fits");
             }
             ExitCode::FAILURE
@@ -282,7 +280,7 @@ fn same_build(kernel: &Path, version: &str, release: &str) -> Result<(), String>
 }
 
 fn disarm() -> Result<(), String> {
-    load::unload()?;
+    load::unload_ours()?;
     if Path::new(WATCH).exists() {
         println!("this server loads it again in some minutes, unless you say: systemctl stop raise-watch.timer");
     }

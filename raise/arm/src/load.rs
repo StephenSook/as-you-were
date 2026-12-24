@@ -22,6 +22,8 @@ use crate::kernel::{Memory, Types, address};
 use crate::release::Release;
 
 pub const RECORD: &str = "/run/raise/load.json";
+/// Whether the kernel holds any second Linux.
+pub const LOADED: &str = "/sys/kernel/kexec_crash_loaded";
 const BOOT: &str = "/proc/sys/kernel/random/boot_id";
 const STILL: &str = "/sys/module/virtax_host/parameters/still";
 /// How many processors would have to answer.
@@ -190,14 +192,30 @@ fn call(kernel: i32, initramfs: i32, line: &CString, flags: libc::c_ulong) -> io
     }
 }
 
-/// Takes the second Linux out. A crash after this ends as it would without us.
-pub fn unload() -> Result<(), String> {
+/// Takes out whatever is loaded. A crash after this ends as it would without us.
+fn unload() -> Result<(), String> {
+    call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
     match fs::remove_file(RECORD) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(format!("{RECORD}: {error}")),
         _ => {}
     }
     call(-1, -1, &CString::default(), UNLOAD | ON_CRASH).map_err(|error| format!("cannot unload: {error}"))?;
     gap::begun()
+}
+
+/// Takes out the second Linux that `load` has put there, and nothing that somebody else has loaded.
+pub fn unload_ours() -> Result<(), String> {
+    let loaded = fs::read_to_string(LOADED).map_err(|error| format!("{LOADED}: {error}"))?;
+    if loaded.trim() != "0" {
+        let strange = record().and_then(|record| {
+            let held = held()?;
+            compare(&record.ranges, held.iter().map(|(range, _)| range)).map_or(Ok(()), Err)
+        });
+        strange.map_err(|reason| {
+            format!("what is loaded is not what raise arm has loaded, so it stays: {reason}. To take it out all the same: kexec -p -u")
+        })?;
+    }
+    unload()
 }
 
 /// What to load, and what to write down about the Linux that it stands in for.

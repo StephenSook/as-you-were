@@ -23,12 +23,9 @@ for unit in raise-watch.timer raise-watch.service raise-arm.service raise-net.se
   # Before the first restart there are none.
   if [ "$(systemctl show --property LoadState --value "$unit")" = loaded ]; then systemctl stop "$unit"; fi
 done
-# Before the first start with our line nothing of ours can be loaded: that one is a dump tool's, and it stays.
-theirs=$([ ! -f "$state/areas" ] || grep -qF "M!$(sed -n 's/^KEEP_AT=//p' "$state/areas") " /proc/cmdline || echo yes)
-if [ -z "$theirs" ] && [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
-  # ignored: the next line asks the kernel itself.
-  "$lib/raise" disarm > /dev/null 2>&1 || kexec -p -u > /dev/null 2>&1 || true
-  if [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
+# What raise did not load itself in this start is a dump tool's, and it stays. raise takes out nothing else.
+if [ -x "$lib/raise" ] && [ -e /run/raise/load.json ] && [ "$(cat /sys/kernel/kexec_crash_loaded)" != 0 ]; then
+  said=$("$lib/raise" disarm 2>&1) || {
     # ignored: the reason to stop here is the more important one.
     systemctl start --no-block raise-net.service raise-watch.timer || true
     refuse 'The second Linux is loaded and could not be unloaded.'
