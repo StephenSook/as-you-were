@@ -47,6 +47,8 @@ const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
 const NET_LOG: &str = "/run/raise/net.txt";
 const NETWORK: &str = "the network is there";
+/// One line for each time a second Linux woke up. The first program has written this one down before it starts this program.
+const WAKES: &str = "/keep/raise/wakes.jsonl";
 /// Why this program did not bring back what this server is kept for. The first program takes it into its own reason, as
 /// that is what stays when the server starts again.
 const WHY: &str = "/run/raise/why";
@@ -228,7 +230,11 @@ fn later(rest: Rest, steps: &Steps) {
     }
     let (run, asleep) = rest.waking.join().unwrap_or_else(|_| (1, vec!["waking the processors broke off".into()]));
     asleep.iter().for_each(|why| steps.done(why));
-    steps.done(&format!("{run} processors run"));
+    let left_out = read(WAKES).and_then(|wakes| processors::left_out(&wakes)).unwrap_or_else(|error| {
+        steps.done(&format!("whether Linux left a processor out is not known: {error}"));
+        None
+    });
+    steps.done(&processors::count(run, asleep.len(), left_out));
 }
 
 /// Who waits for whom. A machine goes on only after both, so this ends when both are there or did not come. The storage
