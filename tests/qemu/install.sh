@@ -473,8 +473,18 @@ check 'it has the line from before' "$usual_line" "$(line_now)"
 out=$(on 'bash /usr/lib/raise/came-up.sh check'); rc=$?
 check 'the check says what to do' '1 1' "$rc $(grep -c '^NOT PROTECTED: .* restart the server' <<< "$out")"
 check 'no part of virtax runs that could start a machine twice' 'inactive inactive' "$(on 'systemctl is-active virtax-storage virtax-worker' | xargs)"
+covers() { # whether usual memory of the Linux that runs begins no later than there and ends no earlier
+  on 'cat /proc/iomem' | sed -n 's/^\([0-9a-f]*\)-\([0-9a-f]*\) : System RAM$/0x\1 0x\2/p' | while read -r first last; do
+    [ $((first)) -gt $(($1)) ] || [ $((last + 1)) -lt $(($1 + (1 << 30))) ] || echo yes
+  done
+}
+check 'this start itself has lost what was there: the memory of the machines and of the kept disk is usual memory now' \
+  'yes yes 1' "$(covers "$region") $(covers "$keep") $(on 'find /var/lib/raise/used | wc -l')"
 restart
-check 'the start after it has the kept memory again' '1 yes' \
+check 'the start after it says that the kept disk was used and is made anew: nothing on it is trusted, no machine is lost by that' \
+  "/keep ext4 $id 1 gone 0" \
+  "$(on 'findmnt -no TARGET,FSTYPE,UUID /keep; journalctl -b -o cat -u raise-keep | grep -c "^a start without kept memory has used it: a new file system"; [ -e /keep/mark ] || echo gone; find /var/lib/raise/used 2> /dev/null | wc -l' | xargs)"
+check 'it has the kept memory again, and virtax runs' '1 yes' \
   "$(on 'cat /proc/cmdline' | grep -cF "memmap=1024M\$$region memmap=1024M!$keep crashkernel=${second}M") $(alive)"
 
 echo '== devices that are not ours'
@@ -498,6 +508,7 @@ check 'the refusal names the size that is there' 1 "$(grep -c 'pmem0 at .* 10737
 on "sudo sed -i 's/^KEEP_SIZE=.*/KEEP_SIZE=0x40000000/; s/^KEEP_AT=.*/KEEP_AT=0x7000000000/' /var/lib/raise/areas"
 out=$(on 'sudo /usr/lib/raise/keep.sh 2>&1'); rc=$?
 check 'a device in another place is refused' '1 1' "$rc $(grep -c 'no kept disk at 0x7000000000' <<< "$out")"
+on 'rm /var/lib/raise/used'
 check 'the empty device was not touched' "$empty" "$(on 'sudo sha256sum /dev/pmem0')"
 on "sudo sed -i 's/^KEEP_AT=.*/KEEP_AT=$keep/' /var/lib/raise/areas"
 

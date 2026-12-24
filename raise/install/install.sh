@@ -130,6 +130,8 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB
 SECOND_WORDS='$SECOND_WORDS'"
+# The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
+[[ " $(cat /proc/cmdline) " == *"!$KEEP_AT "* ]] || [ -e "$state/used" ] || : > "$state/used"
 write "$lib/line" 644 <<< "$line"
 for script in apic arm came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
 [ "$keeps" != machines ] ||
