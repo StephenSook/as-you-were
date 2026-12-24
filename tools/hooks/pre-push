@@ -62,9 +62,9 @@ while read -r _ tip name _; do
   # A commit that brought virtax in holds only its makers' words: the page names the current one and the
   # earlier ones, and tests/import.sh proves of each that it is their release. Our own changes are looked at.
   # shellcheck disable=SC2016 # the backticks are part of the page
-  # ignored: a branch without the note brought nothing in.
-  brought=$(git show "$tip:docs/VIRTAX-IMPORT.md" 2> /dev/null | grep -E '^(Import commit|Earlier import commits): ' |
-    grep -oE '`[0-9a-f]{40}`' | tr -d '`' | tr '\n' ' ' || true)
+  note=$(git show "$tip:docs/VIRTAX-IMPORT.md" 2> /dev/null | grep -E '^(Import commit|Earlier import commits): ') || note='' # ignored: a branch without the note brought nothing in
+  # shellcheck disable=SC2016 # the backticks are part of the page
+  brought=$(grep -oE '`[0-9a-f]{40}`' <<< "$note" | tr -d '`' | tr '\n' ' ') || brought='' # ignored: a note that names no commit leaves nothing out
   for id in $list; do
     only=()
     [[ " $brought " != *" $id "* ]] || only=(-- . ':!virtax')
