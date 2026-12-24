@@ -22,8 +22,9 @@ if [ "$(stat -c '%U %a' /keep)" != 'root 700' ]; then
   echo 'NOT PROTECTED: others than root get into /keep, where the state of machines is: chown root /keep && chmod 700 /keep'
   bad=1
 fi
-# Without the timer, as an example, nothing would look any more, and nothing would say so.
-for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch,net}.service raise-watch.timer virtax-{storage,worker}.conf any-card.conf; do
+# Without the timer, as an example, nothing would look any more, and nothing would say so. These are all that install.sh
+# writes: tests/qemu/test_kept.py compares them.
+for unit in keep.mount raise-{keep,came-up,watchdog,remember,arm,watch,net}.service raise-watch.timer virtax-{storage,worker}.conf any-card.conf; do
   if [ ! -s "/usr/lib/raise/units/$unit" ]; then
     echo "NOT PROTECTED: /usr/lib/raise/units/$unit is not there: call install.sh once more"
     bad=1
