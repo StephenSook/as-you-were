@@ -280,9 +280,11 @@ round() { # round <kind> <number>
   esac
   # Addresses and hashes of public certificates look like secrets to a scanner. Apart from that it is kept as it came.
   end=$(cat "$to/restart.end" 2> /dev/null || server console "$n" --size)
-  rm -f "$to/restart.end"
-  server console "$n" --from "$from" | head -c $((end - from)) | tr -d '\r' |
+  # In a file first: whoever writes into a pipe that is closed early ends with an error, and with it the whole test.
+  server console "$n" --from "$from" > "$to/console.all"
+  head -c $((end - from)) "$to/console.all" | tr -d '\r' |
     sed -E "s/([0-9]{1,3}\.){3}[0-9]{1,3}/(address)/g; s/(X\.509 cert '.*: )[0-9a-f]{40}'/\1(hash)'/" > "$to/console.txt"
+  rm -f "$to/restart.end" "$to/console.all"
   # ignored: an empty file says that nothing was written down, and count.py judges that.
   on "grep -F '$boot' /keep/raise/wakes.jsonl" > "$to/wake.jsonl" || true
   on 'stat -c %a /keep /keep/raise /keep/raise/wakes.jsonl | xargs' > "$to/modes.txt"
