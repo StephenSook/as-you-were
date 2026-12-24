@@ -138,7 +138,7 @@ OURS = [
      ["we ask the server which Linux it runs now, and whether the old connection goes on through it"]),
     SAME["end"],
 ]
-AMD = "our build keeps machines only on processors by AMD so far, and this computer has one by Intel"
+AMD = "our build keeps machines only on processors by AMD so far, and this computer has another one"
 # How long each took on a boxd machine, written there by this program. It is what is said until this
 # computer has times of its own.
 ELSEWHERE = HERE / "times.json"

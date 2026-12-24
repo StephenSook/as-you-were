@@ -131,10 +131,12 @@ def nested(report, places=None):
         report.lacks("neither kvm_amd nor kvm_intel is loaded", elsewhere=True)
 
 
-def keeps(place="/sys/module/kvm_intel"):
-    """Whether our build can keep a machine on this computer. Its server has the processor that this one has, and what a machine
-    held in an Intel processor is not read yet: raise/state/src/device.rs."""
-    return not os.path.exists(place)
+def keeps(place="/proc/cpuinfo"):
+    """Whether our build can keep a machine on this computer. Its server has the processor that this one has, and only what a
+    machine held in one by AMD is read so far: raise/state/src/device.rs. The folders in /sys/module do not say which it is: a
+    Linux with all of KVM built in has those of both makers."""
+    flags = re.search(r"(?m)^flags\s*:(.*)$", pathlib.Path(place).read_text())
+    return bool(flags) and "svm" in flags[1].split()
 
 
 def rights(status="/proc/self/status"):

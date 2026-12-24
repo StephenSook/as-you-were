@@ -779,9 +779,8 @@ class Halves(unittest.TestCase):
 
     def start(self, *words, intel=False):
         """Its exit code, which servers it wanted, and what it said."""
-        place = self.folder / "kvm_intel"
-        if intel:
-            place.mkdir(exist_ok=True)
+        place = self.folder / "cpuinfo"
+        place.write_text(f"processor\t: 0\nflags\t\t: fpu {'vmx' if intel else 'svm'} smx\nbugs\t\t: none\n")
         keeps, said = doctor.keeps, io.StringIO()
         doctor.keeps = lambda: keeps(place)
         self.asked.clear()
@@ -816,6 +815,12 @@ class Halves(unittest.TestCase):
         code, said = self.start("ours", *build, intel=True)
         self.assertEqual(code, 2)
         self.assertRegex(said, r"^\./try ours does not run here: .*only on processors by AMD so far")
+
+    def test_the_processor_of_this_computer(self):
+        """As the kernel itself found it: it names the maker, and the check goes by what KVM needs."""
+        maker = re.search(r"(?m)^vendor_id\s*: (\S+)$", pathlib.Path("/proc/cpuinfo").read_text())[1]
+        self.assertIn(maker, ("AuthenticAMD", "GenuineIntel"), "this computer shows nothing about it")
+        self.assertEqual(doctor.keeps(), maker == "AuthenticAMD")
 
     def test_a_folder_without_a_build(self):
         self.assertEqual(self.start("--build", str(self.folder / "other"))[0], 2)
