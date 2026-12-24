@@ -53,13 +53,8 @@ impl Host {
         let file = self.directory.path().join("held.json");
         let mut held: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        let machine = held
-            .as_object_mut()
-            .unwrap()
-            .values_mut()
-            .find_map(|part| part.get_mut(&self.machine.0))
-            .expect("the machine is held");
-        machine["strict_start"] = true.into();
+        let machine = held.get_mut(&self.machine.0);
+        machine.expect("the machine is held")["strict_start"] = true.into();
         std::fs::write(file, held.to_string()).unwrap();
     }
 }
