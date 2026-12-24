@@ -9,12 +9,13 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 
 use super::protection::UNPROTECTED;
 use super::raised::{Entry, Records, WAITS_FOR_VIEW};
-use super::{Cluster, Held, Processes, Shared, WARMING, Worker, durable, lock};
+use super::{Cluster, Held, HeldMachine, Processes, Shared, WARMING, Worker, durable, lock};
 use crate::names::{MachineId, NodeName};
 use crate::state::{Machine, Phase, State};
 use crate::waiting;
@@ -90,6 +91,23 @@ struct Last {
 
 fn path(held: &Path) -> PathBuf {
     held.with_file_name("ended.json")
+}
+
+/// Why `file` does not say on disk what is asked with `whether`. A write that
+/// failed was logged only, and so was a sync.
+pub(super) fn says(file: &Path, whether: impl Fn(&[u8]) -> bool) -> Option<String> {
+    let synced = std::fs::File::open(file).and_then(|file| file.sync_all());
+    match synced.and_then(|()| std::fs::read(file)) {
+        Ok(bytes) if whether(&bytes) => None,
+        Ok(_) => Some(format!("{} does not say it", file.display())),
+        Err(error) => Some(format!("{} does not read: {error}", file.display())),
+    }
+}
+
+/// Whether what a worker holds, as `bytes` has it, has `id` so that `is` holds.
+pub(super) fn held_as(bytes: &[u8], id: &MachineId, is: impl Fn(&HeldMachine) -> bool) -> bool {
+    let held = serde_json::from_slice::<Held>(bytes);
+    held.is_ok_and(|held| held.0.get(id).is_some_and(is))
 }
 
 fn now() -> String {
@@ -195,28 +213,11 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
     pub(super) fn would_not_be_known(&self, id: &MachineId) -> Option<String> {
         let records = self.raised.as_ref()?;
         let held = &self.parts.paths.held;
-        let past = path(held);
-        // A write that failed was logged only, and so was a sync.
-        let read = |file: &Path| -> std::io::Result<Vec<u8>> {
-            std::fs::File::open(file)?.sync_all()?;
-            std::fs::read(file)
-        };
-        let says = |file: &Path, says: &dyn Fn(&[u8]) -> bool| match read(file) {
-            Ok(bytes) if says(&bytes) => None,
-            Ok(_) => Some(format!("{} does not say it", file.display())),
-            Err(error) => Some(format!("{} does not read: {error}", file.display())),
-        };
-        let has_memory = |bytes: &[u8]| {
-            serde_json::from_slice::<Held>(bytes).is_ok_and(|held| {
-                let machine = held.0.get(id);
-                machine.is_some_and(|machine| !machine.regions.is_empty())
-            })
-        };
         let is_of_this_boot = |bytes: &[u8]| {
             serde_json::from_slice::<Past>(bytes).is_ok_and(|past| past.boot == records.boot())
         };
-        says(held, &has_memory)
-            .or_else(|| says(&past, &is_of_this_boot))
+        says(held, |bytes| held_as(bytes, id, |held| !held.regions.is_empty()))
+            .or_else(|| says(&path(held), is_of_this_boot))
             .map(|why| {
                 format!("after the end of this server's Linux it would not be known that the machine ran here: {why}")
             })
@@ -300,6 +301,9 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         }
         if !self.before.unwritten {
             self.shared.over_is_kept();
+        }
+        if self.shared.start_unsaid.load(Ordering::Relaxed) {
+            self.shared.write_starts();
         }
     }
 

@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use anyhow::bail;
@@ -18,8 +19,8 @@ use virtax_vmm::proto::kept;
 use virtax_vmm::proto::kept::keeping_client::KeepingClient;
 
 use super::{
-    ASKING, Cluster, Hand, Holding, Leaving, Orders, Processes, Shared, Steer, Worker, durable,
-    holding, lock, phase, refused, unless_stopped, vmm,
+    ASKING, Cluster, Hand, Held, Holding, Leaving, Orders, Processes, Shared, Steer, Worker, again,
+    durable, holding, lock, phase, refused, unless_stopped, vmm,
 };
 use crate::names::MachineId;
 use crate::second_linux::SecondLinux;
@@ -353,7 +354,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 return Err(why);
             }
         }
-        self.shared.strict_start(id, false);
+        self.shared.strict_start_ends(id);
         Ok(())
     }
 
@@ -437,7 +438,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             Err(_) => Err(SAYS_NOT_THAT_IT_RUNS.into()),
         };
         let busy = ran.map_err(|why| self.shared.ended_at_its_start(id, &why))?;
-        self.shared.strict_start(id, false);
+        self.shared.strict_start_ends(id);
         Ok(Some(busy))
     }
 }
@@ -451,16 +452,60 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
             && self.parts.cluster.kept_strictly(id)
     }
 
-    /// Writes down whether `id` is at a start that ends only once it is seen
-    /// protected while it runs: a worker after this one goes on with that.
-    pub(super) fn strict_start(&self, id: &MachineId, starts: bool) {
-        let changed = lock(&self.held)
-            .0
-            .get_mut(id)
-            .is_some_and(|held| std::mem::replace(&mut held.strict_start, starts) != starts);
-        if changed {
-            self.keep_held(durable::Keeping::Synced);
+    /// Writes down that `id` is at a start that ends only once it is seen
+    /// protected while it runs: a worker after this one goes on with that. An
+    /// error when it is not on disk: that worker would not know.
+    pub(super) fn strict_start_begins(&self, id: &MachineId) -> anyhow::Result<()> {
+        self.is_at_start(id, true);
+        self.keep_held(durable::Keeping::Synced);
+        let begins = |bytes: &[u8]| again::held_as(bytes, id, |held| held.strict_start);
+        match again::says(&self.parts.paths.held, begins) {
+            None => Ok(()),
+            Some(why) => {
+                self.is_at_start(id, false);
+                Err(not_started(&format!(
+                    "should this worker end now, the next would not know of this start: {why}"
+                )))
+            }
         }
+    }
+
+    /// The start of `id`, if it was a strict one, is over: from now on it runs
+    /// as any other, or it never ran.
+    pub(super) fn strict_start_ends(&self, id: &MachineId) {
+        if self.is_at_start(id, false) {
+            self.write_starts();
+        }
+    }
+
+    /// Notes whether `id` is at such a start, and answers whether that changed.
+    fn is_at_start(&self, id: &MachineId, starts: bool) -> bool {
+        let mut held = lock(&self.held);
+        let held = held.0.get_mut(id);
+        held.is_some_and(|held| std::mem::replace(&mut held.strict_start, starts) != starts)
+    }
+
+    /// Writes down which starts are over. As long as the file says of a
+    /// machine that it is at its start and it is not, the next worker may end
+    /// a machine that runs well: each pass writes it again until it is right.
+    pub(super) fn write_starts(&self) {
+        self.keep_held(durable::Keeping::Synced);
+        let none_too_many = |bytes: &[u8]| {
+            let Ok(said) = serde_json::from_slice::<Held>(bytes) else {
+                return false;
+            };
+            let held = lock(&self.held);
+            let at_start = |id| held.0.get(id).is_some_and(|held| held.strict_start);
+            let mut said = said.0.iter().filter(|(_, said)| said.strict_start);
+            said.all(|(id, _)| at_start(id))
+        };
+        let why = again::says(&self.parts.paths.held, none_too_many);
+        if let Some(why) = &why {
+            tracing::error!(
+                "a strict start that is over is still written down as one, and is written again: {why}"
+            );
+        }
+        self.start_unsaid.store(why.is_some(), Ordering::Relaxed);
     }
 
     /// The error of a strict start that is ended for `why` after the machine
