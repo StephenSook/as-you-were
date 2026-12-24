@@ -54,7 +54,7 @@ machine=$(on 'set -e; [ -s net ] || vx network create --json | jq -r .id > net
 began=$(inside "$machine")
 [ -n "$began" ] || { echo "server $n makes no machine"; exit 2; }
 {
-  on 'vx --version'
+  on 'vx version | head -1'
   echo "$kind $how: card $card, $(on "basename \$(readlink /sys/bus/pci/devices/$card/driver)"), command $(bus)"
   if [ "$how" != leave ]; then
     on "echo 1 > /sys/bus/pci/devices/$card/remove; raise loaded"
