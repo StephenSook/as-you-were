@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { keptIn } from './scripts/build-run.ts'
-import { isRun, type Run, type Tally } from './src/data/run.ts'
+import { isRun, isSession, type Run, type Session, type Tally } from './src/data/run.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
 import { alsoHtml, stageHtml } from './src/stage/render.ts'
@@ -29,10 +29,10 @@ function fromDocs(path: string): string {
 }
 
 // The series in the order of rounds.json. The first page shows the first run, and the others have a link with ?run=<id>.
-function builtSeries(): (Run | Tally)[] {
+function builtSeries(): (Run | Tally | Session)[] {
   const read = (path: string): unknown => JSON.parse(readFileSync(join(site, path), 'utf8'))
   const there = (id: string): boolean => existsSync(join(site, 'public', 'data', `${id}.json`))
-  const series = Object.keys(read('rounds.json') as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run | Tally)
+  const series = Object.keys(read('rounds.json') as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run | Tally | Session)
   if (!series.some(isRun)) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
   return series
 }
@@ -48,7 +48,8 @@ function runPages(): Plugin {
       const page = html.replace('<html lang="en">', series.some((one) => one.sample) ? '<html lang="en" data-sample>' : '<html lang="en">')
       if (page.includes('<!--evidence-->')) {
         return page.replace('<!--evidence-->', () => evidenceHtml({
-          series,
+          series: series.filter((one): one is Run | Tally => !isSession(one)),
+          session: series.find(isSession) ?? null,
           repo: repository,
           limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
           file: fromDocs,

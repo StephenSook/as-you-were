@@ -27,10 +27,11 @@ Node 22.18 or newer.
 | `real` | `?run=real` | one real server |
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
+| `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
-An entry with `"table": true` has no film.
+An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
@@ -49,6 +50,10 @@ Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a f
 
 For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
 
+For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
+answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.
+It refuses a session in which another process, transaction or start of Postgres answers after the crash, one that does not end with `COMMIT`, and one of virtax alone that does not end with the end of `psql`.
+
 - `caller.jsonl` has one line for each question of the caller, `guest.jsonl` one for each answer. The first question is time 0 of the page.
 - A silence is a question that waits longer than 500 ms. A caller that rests before it asks is not one.
 - A machine runs again at the first answer after the longest silence.
@@ -63,6 +68,7 @@ For a series that is only in the table, the build reads `crash.jsonl` and `serve
 | `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
 | `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
+| `<series>-went-on-ours` and `<series>-went-on-plain` | the open transaction. They are counted once more from `<series>/again.txt` |
 
 A round of one server belongs to the folders beside it that differ only in the number at the end. A folder without a number is a series of its own.
 Counts of the same rounds have the same end of their names, so `<series>-went-on-metal-plain-<commit>` belongs to `<series>-confirmed-before-on-disk-metal-plain-<commit>`.

@@ -1,7 +1,7 @@
 // Reads one recorded round. This is the only place that knows how the folders of results/ are laid out.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Run, RunEvent, Step } from '../src/data/run.ts'
+import type { Run, RunEvent, Side, Step } from '../src/data/run.ts'
 
 export class Refused extends Error {}
 
@@ -333,6 +333,54 @@ export function readPart(dir: string): Part {
     sample, commit, version, real, servers: crashed, among: servers.length,
     again: judged.verdict === 'PASS' ? null : anewIn(at, 'rounds.jsonl', judged.line),
   }
+}
+
+// A transaction of psql that was open while the server crashed, as tests/rounds/stock.py wrote it down: on each line a time
+// and the words. The page has the beginning, the last answer before the panic, the panic, what came of the next question, and the end.
+export type Talk = Pick<Raw, 'sample' | 'commit' | 'version' | 'real'> & Pick<Side, 'file' | 'lines' | 'names'> & { verdict: string }
+
+export function readTalk(dir: string): Talk {
+  const at = new Folder(dir)
+  const verdicts = at.rows('rounds.jsonl').filter(({ row }) => row.case === 'panic')
+  if (verdicts.length !== 1) throw new Refused(`rounds.jsonl has ${verdicts.length} verdicts of this crash`)
+  const { row: judged } = verdicts[0]!
+  if (judged.key_scan !== 'checked') throw new Refused('its key_scan is not checked')
+  const { sample, commit, version, real } = madeBy(at.json('1-panic/meta.json'))
+
+  const file = '1-panic-clients/psql.txt'
+  const all = at.lines(file).flatMap((words, i) => {
+    const [, t, text] = /^ *(\d+\.\d{3}) {2}(.*)$/.exec(words) ?? []
+    return t === undefined ? [] : [{ line: i + 1, t, text: text! }]
+  })
+  all.forEach(({ line, t }, i) => {
+    if (i > 0 && Number(t) < Number(all[i - 1]!.t)) throw new Refused(`${file} goes back in time in line ${line}`)
+  })
+  if (all[0]?.text !== 'postgres=# BEGIN;' || all[1]?.text !== 'BEGIN') throw new Refused(`${file} does not begin with BEGIN`)
+  const panic = all.findIndex(({ text }) => /^---- its console: .*Kernel panic/.test(text))
+  if (panic < 0) throw new Refused(`${file} holds no Kernel panic`)
+
+  // The numbers of the process and of the transaction, and the start of Postgres, in each answer.
+  const answers = all.flatMap(({ text }, i) => {
+    const [, process, transaction, start] = /^ *(\d+) \| +(\d+) \| (\S+ \S+) \|/.exec(text) ?? []
+    return start === undefined ? [] : [{ i, names: [process!, transaction!], who: `${process} ${transaction} ${start}` }]
+  })
+  const questionOf = (i: number): number => all.findLastIndex(({ text }, q) => q < i && /^postgres=# SELECT pg_backend_pid\(\), pg_current_xact_id\(\), pg_postmaster_start_time\(\)/.test(text))
+  const before = answers.findLast(({ i }) => i < panic)
+  if (!before) throw new Refused(`${file} has no answer before the panic`)
+  const after = answers.find(({ i }) => i > panic)
+  const other = answers.find(({ who }) => who !== before.who)
+  if (other) throw new Refused(`another process, transaction or start of Postgres answers in line ${all[other.i]!.line} of ${file}: ${other.who}, and not ${before.who}`)
+
+  const end = all.length - 1
+  const verdict = String(judged.verdict)
+  const shown = after ? [0, 1, questionOf(before.i), before.i, panic, questionOf(after.i), after.i, end - 1, end] : [0, 1, questionOf(before.i), before.i, panic, questionOf(end), end]
+  if (after ? all[end - 1]!.text !== 'postgres=# COMMIT;' || all[end]!.text !== 'COMMIT' : !/Error|ended/.test(all[end]!.text)) {
+    throw new Refused(`${file} does not end with ${after ? 'COMMIT' : 'the end of psql'}`)
+  }
+  const lines = [...new Set(shown)].sort((a, b) => a - b).map((i) => ({
+    ...all[i]!, part: i < 2 ? 'begin' as const : i < panic ? 'before' as const : i === panic ? 'panic' as const : after && i >= end - 1 ? 'end' as const : 'after' as const,
+  }))
+  return { sample, commit, version, real, file, lines, names: before.names, verdict }
 }
 
 export function readRound(dir: string): Raw {

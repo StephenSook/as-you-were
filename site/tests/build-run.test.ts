@@ -4,9 +4,9 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { type Counted, isRun, type Run, type Tally } from '../src/data/run.ts'
+import { type Counted, isRun, isSession, type Run, type Session, type Tally } from '../src/data/run.ts'
 import { keptIn } from '../scripts/build-run.ts'
-import { alone, type Asked, caller, cluster, count, guest, makeSample, put, single } from './rounds/make-sample.ts'
+import { alone, type Asked, caller, cluster, count, guest, makeSample, put, session, single } from './rounds/make-sample.ts'
 
 const site = join(import.meta.dirname, '..')
 const sample = join(site, 'tests', 'rounds', 'sample')
@@ -55,7 +55,7 @@ test('the committed sample is the generated one, and every file of it says that 
 })
 
 test('the folders of the rounds are named in one place', () => {
-  expect(Object.keys(rounds)).toEqual(['three', 'real', 'one', 'one-of-three'])
+  expect(Object.keys(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'session'])
   // What a page can show of the recorded rounds is also in the sample, on which most tests run.
   expect(Object.keys(JSON.parse(readFileSync(samples, 'utf8')) as Named)).toEqual(Object.keys(rounds))
   const named = Object.values(rounds).flatMap(({ ours, plain }) => [ours, plain])
@@ -69,7 +69,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'real.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'real.json', 'session.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -143,6 +143,33 @@ test('one real server becomes a run of its own, beside virtax alone on the same 
   expect(load(out, 'one').plain.lost.broke).toBe(true)
 })
 
+test('an open transaction becomes two texts, each line as its file has it', () => {
+  const out = temp('data')
+  expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const talk = load(out, 'session') as unknown as Session
+  const file = '1-panic-clients/psql.txt'
+  expect(talk).toMatchObject({ id: 'session', folder: 'site/tests/rounds/sample/stock/1-ours', file, version: 'vx 0.1.19+sample', real: false, names: ['41', '700'], went_on: { value: 2 }, of: { value: 2 } })
+  expect(talk.plain).toMatchObject({ folder: 'site/tests/rounds/sample/stock/1-plain', file, version: 'vx 0.1.19', real: false, names: ['40', '700'], went_on: { value: 0 }, of: { value: 2 } })
+  const asks = 'postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();'
+  // The beginning, the last answer before the panic, the panic, the next question and what came of it, and the end.
+  expect(talk.lines.map(({ part, t, text }) => [part, t, text.replace(/ +/g, ' ').trim()])).toEqual([
+    ['begin', '0.000', 'postgres=# BEGIN;'], ['begin', '0.000', 'BEGIN'],
+    ['before', '1.102', asks], ['before', '1.103', '41 | 700 | 2026-12-23 00:00:01.234567+00 | 2026-12-23 00:00:03.103000+00'],
+    ['panic', '1.312', '---- its console: [ 21.000000] Kernel panic - not syncing: sysrq triggered crash'],
+    ['after', '1.352', asks], ['after', '3.861', '41 | 700 | 2026-12-23 00:00:01.234567+00 | 2026-12-23 00:00:05.861000+00'],
+    ['end', '4.310', 'postgres=# COMMIT;'], ['end', '4.316', 'COMMIT'],
+  ])
+  expect(talk.plain.lines.map(({ part, t, text }) => [part, t, text.replace(/ +/g, ' ').trim()]).slice(4)).toEqual([
+    ['panic', '1.244', '---- its console: [ 21.000000] Kernel panic - not syncing: sysrq triggered crash'],
+    ['after', '1.352', asks], ['after', '8.102', '(ConnectionError: psql has ended)'],
+  ])
+  // Word for word.
+  for (const side of [talk, talk.plain]) {
+    const raw = readFileSync(join(site, '..', side.folder, side.file), 'utf8').split('\n')
+    for (const { line, t, text } of side.lines) expect(raw[line - 1]).toBe(`${t.padStart(9)}  ${text}`)
+  }
+})
+
 test('for another series it is enough to name its folders in rounds.json', () => {
   const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
   // The same rounds once more, as the next series of this server: other folders, and other names of the facts.
@@ -203,8 +230,11 @@ test('of one server of three that crashes the pages get the count and no film', 
 
 // Each text and each number that the page can show, with the line that it names.
 type Place = { file: string; line: number; to: number; holds: string }
-function places(one: Run | Tally): Place[] {
+function places(one: Run | Tally | Session): Place[] {
   const counted = ({ path, line, to, value }: Counted) => ({ file: path, line, to, holds: String(value) })
+  if (isSession(one)) {
+    return [one, one.plain].flatMap((side) => [...side.lines.map(({ line, text }) => ({ file: `${side.folder}/${side.file}`, line, to: line, holds: text })), counted(side.went_on), counted(side.of)])
+  }
   const { path, line, to, holds } = one.longest
   const shown = isRun(one) ? [one, one.plain].flatMap((round) => [
     ...(round.on_server ? [round.on_server] : []), ...round.events, ...round.console.lines.map((each) => ({ ...each, file: round.console.file })), ...('lost' in round ? [round.lost] : []),
@@ -225,7 +255,7 @@ function places(one: Run | Tally): Place[] {
 test('every text and every number of a run stands on the line that it names', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
-  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11]] as const) {
+  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['session', 19]] as const) {
     const all = places(load(out, id))
     expect(all.length).toBeGreaterThan(least)
     for (const { file, line, to, holds } of all) {
@@ -246,6 +276,7 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
   const before = bytes(out)
 
   const [three, one, plain, alone_, part_, makers] = ['cluster-ours/1', 'vx/h-1/judged', 'cluster-plain-old/1', 'plain-0.1.19-1', 'one-of-three', 'rented-controls/c-makers/judged']
+  const talk_ = 'stock/1'
   const rows = count(1200, 4000, 5200, 10_000)
   // Another talk between the caller and the first machine.
   const talk = (change: (rows: Asked[]) => Asked[], dir = `${three}/1-panic`) => (at: string) => put(join(at, dir), talked(change(rows)))
@@ -290,6 +321,19 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone on a real server, and the wait on the old connection ended well', /must be lost/, (at) => edit(at, `${makers}/1-panic/events.jsonl`, (t) => t.replace('new_start', 'answered'))],
     ['virtax alone on a real server, and the judges do not say that it started anew', /guest_restarted/, (at) => edit(at, `${makers}/rounds.jsonl`, (t) => t.replaceAll('guest_restarted', 'no_answer'))],
     ['virtax alone on a real server, and the facts count another number of crashes', /0 of 1.*0 of 2|0 of 2.*0 of 1/, (at) => edit(at, 'facts.json', (t) => t.replace(/("rented-controls-went-on-metal-plain".*?"n": ?)1/s, '$12'))],
+    // The open transaction.
+    ['a transaction without its text', /no 1-panic-clients\/psql\.txt/, (at) => rmSync(join(at, `${talk_}-ours/1-panic-clients/psql.txt`))],
+    ['a transaction, and another process answers after the crash', /41.*42|42.*41/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(/(3\.861 +)41 /, '$142 '))],
+    ['a transaction, and another start of Postgres answers after the crash', /another process, transaction or start/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(/(3\.861 .*? )2026-12-23 00:00:01/, '$12026-12-23 00:00:04'))],
+    ['a transaction that is not committed', /COMMIT/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(/ +4\.316 {2}COMMIT\n/, ''))],
+    ['a transaction that begins elsewhere', /BEGIN/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace('postgres=# BEGIN;', 'postgres=# START;'))],
+    ['a transaction without a panic', /Kernel panic/, (at) => edit(at, `${talk_}-plain/1-panic-clients/psql.txt`, (t) => t.replace('Kernel panic', 'Kernel picnic'))],
+    ['a transaction that goes back in time', /back in time/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(' 4.310 ', ' 3.310 '))],
+    ['a transaction, and the judges say FAIL', /judges say FAIL/, (at) => edit(at, `${talk_}-ours/rounds.jsonl`, (t) => t.replace('"verdict":"PASS","reasons":["sessions', '"verdict":"FAIL","reasons":["sessions'))],
+    ['a transaction that virtax alone kept', /must be lost/, (at) => put(join(at, `${talk_}-plain/1-panic-clients`), { 'psql.txt': readFileSync(join(at, `${talk_}-ours/1-panic-clients/psql.txt`), 'utf8') })],
+    ['a transaction, and the other side is not the published virtax', /published/, (at) => edit(at, `${talk_}-plain/1-panic/meta.json`, (t) => t.replace('vx 0.1.19,', 'vx 0.1.19+ayw.1,'))],
+    ['a transaction, and the rounds were counted in another way', /2 of 2.*1 of 2|1 of 2.*2 of 2/, (at) => edit(at, 'stock/again.txt', (t) => t.replace('2-ours panic    PASS', '2-ours panic    FAIL'))],
+    ['a transaction, and the count is of another virtax', /vx 0\.1\.19\+sample/, (at) => edit(at, 'facts.json', (t) => t.replace(/("stock-went-on-ours".*?)\(vx 0\.1\.19\+sample\)/s, '$1(vx 0.1.19+other)'))],
     // One of three servers, of which there is only the count.
     ['one of three without a folder', /not there/, (at) => rmSync(join(at, part_), { recursive: true })],
     ['one of three without virtax alone', /not there/, (at) => rmSync(join(at, `${part_}/plain`), { recursive: true })],
@@ -400,5 +444,5 @@ test('without a round nothing is built, and a sample is never taken for a record
   expect(build('--results', sample, '--rounds', samples, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/sample/) })
   expect(readdirSync(out)).toEqual([])
   // The makers of the sample are the ones that the tests above change.
-  expect([cluster(true), cluster(false), single(1), alone()].every((made) => Object.keys(made).length > 3)).toBe(true)
+  expect([cluster(true), cluster(false), single(1), alone(), session(true)].every((made) => Object.keys(made).length > 2)).toBe(true)
 })

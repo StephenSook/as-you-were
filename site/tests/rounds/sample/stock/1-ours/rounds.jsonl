@@ -1,0 +1,2 @@
+{"sample":true,"case":"panic","key_scan":"checked","verdict":"PASS","reasons":["sessions_went_on"]}
+{"sample":true,"case":"live","key_scan":"checked","verdict":"PASS","reasons":["no_crash"]}

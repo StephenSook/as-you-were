@@ -168,6 +168,111 @@
   text-align: right;
 }
 
+/* The open transaction, twice. Both sides have the same rows, so the same moment stands on the same height. */
+.talks {
+  --rows: 7;
+  display: grid;
+  grid-template: repeat(var(--rows), auto) / repeat(2, minmax(0, 1fr));
+  column-gap: var(--s-4);
+  margin-block: var(--s-24);
+}
+
+.evidence .talk {
+  grid-row: span var(--rows);
+  display: grid;
+  grid-template-rows: subgrid;
+  margin: 0;
+}
+
+.talk figcaption {
+  padding-bottom: var(--s-8);
+  font: 600 22px/30px var(--type-text);
+}
+
+.build {
+  font: var(--type-label) var(--type-text);
+  white-space: nowrap;
+}
+
+.evidence .talk ol {
+  margin: 0;
+  padding: var(--s-4) var(--s-16);
+  background: var(--deep);
+  color: var(--frost);
+}
+
+.talk [data-part='begin'] {
+  padding-top: var(--s-16);
+}
+
+.evidence .talk li {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  max-width: none;
+  margin: 0;
+  list-style: none;
+  font: var(--type-log) var(--type-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.evidence .talk code {
+  font: inherit;
+}
+
+.talk li a {
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.talk li a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+.talk .dots {
+  color: var(--soft);
+  line-height: 14px;
+}
+
+.talk .dots::before {
+  content: '';
+}
+
+.talk mark {
+  padding: 1px 4px;
+  margin-inline: -4px;
+  background: var(--teal);
+  color: var(--ink);
+}
+
+.evidence .talk [data-part='panic'] {
+  padding-block: var(--s-8);
+  background: var(--coral);
+  color: var(--ink);
+}
+
+.talk [data-part='panic'] :is(a, code) {
+  color: inherit;
+}
+
+/* The side whose text ends sooner is as long as the other one. */
+.talk:not(:has([data-part='end'])) [data-part='after'] {
+  grid-row: span 2;
+}
+
+.talk .came {
+  align-self: stretch;
+  max-width: none;
+  padding: var(--s-12) var(--s-16) var(--s-16);
+  background: var(--deep);
+  color: var(--frost);
+  font-weight: 600;
+}
+
+.evidence .small {
+  font: 500 16px/25px var(--type-text);
+}
+
 /* The chart, and beside it what the console said. */
 .round {
   display: grid;
@@ -289,6 +394,18 @@
 }
 
 @media (max-width: 1000px) {
+  .talks {
+    display: block;
+  }
+
+  .evidence .talk {
+    display: block;
+  }
+
+  .talk + .talk {
+    margin-top: var(--s-32);
+  }
+
   .round {
     grid-template-columns: minmax(0, 1fr);
   }

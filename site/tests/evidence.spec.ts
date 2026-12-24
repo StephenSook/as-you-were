@@ -1,7 +1,7 @@
 // The evidence page: flat, calm, and every number in its tables is a link to the line of the raw file that holds it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Counted, Tally } from '../src/data/run.ts'
+import type { Counted, Session, Tally } from '../src/data/run.ts'
 import { expect, shown, test } from './serve.ts'
 
 const repo = join(import.meta.dirname, '..', '..')
@@ -62,7 +62,7 @@ test('the table of all rounds has one row for my change and one for virtax alone
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
   await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')
-  await expect(page.locator('main section[id]')).toHaveCount(ids.length)
+  await expect(page.locator('main section[id]:not(#session)')).toHaveCount(ids.length)
   // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
   const said = page.locator('p', { hasText: 'no fault of virtax' })
   const [theirs, where] = [said.locator('a'), 'https://docs.virtax.dev/concepts/disks']
@@ -70,6 +70,58 @@ test('the table of all rounds has one row for my change and one for virtax alone
   await expect(theirs).toHaveAttribute('href', where)
   // The README says the same with the same sentence.
   expect(readFileSync(join(repo, 'README.md'), 'utf8')).toContain(`(${where}) says: "${await theirs.textContent()}"`)
+})
+
+test('the open transaction is the first thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
+  const talk = run('session') as unknown as Session
+  await page.goto('/evidence/')
+  await expect(page.locator('main section').first()).toHaveAttribute('id', 'session')
+  const sides = page.locator('#session .talk')
+  await expect(sides).toHaveCount(2)
+  await expect(sides.locator('figcaption')).toHaveText([/^With my change/, /^Plain virtax v0\.1\.19/])
+  for (const [i, side] of [talk, talk.plain].entries()) {
+    const raw = lines(`${side.folder}/${side.file}`)
+    const said = await sides.nth(i).locator('li').evaluateAll((all) => all.map((li) => ({ text: li.querySelector('code')?.textContent ?? li.textContent!, href: li.querySelector('a')?.getAttribute('href') })))
+    // Whole lines, and dots where the file has others between two of them. Nobody reads more than this in ten seconds.
+    expect(said.length).toBeLessThan(16)
+    let before = Infinity
+    for (const { text, href } of said) {
+      if (!href) {
+        expect(text.trim()).toBe('...')
+        before = -1
+        continue
+      }
+      const line = Number(href.split('#L')[1])
+      expect(href).toContain(`/blob/${side.kept}/${side.folder}/${side.file}#L`)
+      expect(raw[line - 1]!.slice(11)).toBe(text)
+      if (before !== Infinity && before !== -1) expect(line, 'no dots, so this is the next line').toBe(before + 1)
+      before = line
+    }
+    // No line after the last one is left out in silence.
+    expect(raw.slice(before).join('').trim()).toBe('')
+    // What is the same before and after the crash is marked, and nothing else.
+    await expect(sides.nth(i).locator('mark')).toHaveText(i === 0 ? [...side.names, ...side.names] : side.names)
+    await expect(sides.nth(i).locator('[data-part="panic"] li')).toHaveCount(1)
+  }
+  await expect(sides.nth(0).locator('li').last()).toContainText('COMMIT')
+  await expect(sides.nth(1).locator('li').last()).toContainText('psql has ended')
+  await expect(page.locator('#session')).toContainText(`${shown(talk.went_on.value)} of ${shown(talk.of.value)}`)
+  await expect(page.locator('#session')).toContainText(`${shown(talk.plain.went_on.value)} of ${shown(talk.plain.of.value)}`)
+
+  const tops = () => sides.evaluateAll((all) => all.map((side) => Object.fromEntries([...side.querySelectorAll<HTMLElement>('[data-part]')].map((part) => [part.dataset.part!, Math.round(part.getBoundingClientRect().top)]))))
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 })
+    const [mine, theirs] = await tops()
+    for (const part of ['begin', 'before', 'panic', 'after']) expect(mine![part], `${part} at ${width}`).toBe(theirs![part])
+    // All of it fits on one screen.
+    const height = await page.locator('#session .talks').evaluate((el) => el.getBoundingClientRect().height)
+    expect(height, `at ${width}`).toBeLessThan(820)
+  }
+  // On a phone one stands under the other.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const [mine, theirs] = await tops()
+  expect(mine!.end).toBeLessThan(theirs!.begin!)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
 
 for (const id of ids)

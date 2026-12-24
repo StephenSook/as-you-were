@@ -5,6 +5,10 @@ import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
+// Whose virtax it is. Mine is named by the commit from which it was built.
+export const buildOf = ({ version }: { version: string }): string => `build ${version.replace(/^vx [^+]*\+(ayw\.)?/, '')}`
+export const plainOf = ({ version }: { version: string }): string => `Plain virtax ${escape(version.replace('vx ', 'v'))}`
+
 // "One real server crashes", "Three virtual servers crash together", "One of three virtual servers crashes".
 export function crashOf({ servers, among = servers, real }: { servers: number; among?: number; real: boolean }): string {
   const [word, all] = [servers, among].map((n) => words[n] ?? String(n)) as [string, string]

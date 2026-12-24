@@ -1,8 +1,9 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
-import { isRun, type Run, type Tally } from '../data/run.ts'
+import { isRun, type Run, type Session, type Tally } from '../data/run.ts'
 import { crashOf, fourth, label, near } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
+import { sessionHtml } from './session.ts'
 import { countsHtml } from './table.ts'
 
 // Where a link from docs/ to another file of the repository leads.
@@ -38,6 +39,8 @@ export function plainHtml(markdown: string, file?: FileLink): string {
 
 export type Evidence = {
   series: (Run | Tally)[]
+  // The open transaction, when one is recorded.
+  session: Session | null
   repo: string
   // docs/LIMITS.md as it is in the repository, and where its links to other files lead.
   limits: string
@@ -79,7 +82,7 @@ ${roundHtml(run.plain, run, repo)}
 }
 
 export function evidenceHtml(e: Evidence): string {
-  const sample = e.series.some((one) => one.sample)
+  const sample = [...e.series, e.session].some((one) => one?.sample)
   const part = e.series.find((one) => !isRun(one) && one.among !== one.servers)
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
@@ -95,7 +98,7 @@ ${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name"><a href="../">As You Were</a></p>
 <h1>The proof</h1>
 <p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
-
+${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
 <section>
 <h2>What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>

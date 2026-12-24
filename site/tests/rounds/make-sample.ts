@@ -169,6 +169,37 @@ export function alone(): Files {
   }
 }
 
+// A transaction of psql that is open while the server crashes, in the form of tests/rounds/stock.py: what psql was asked and what it
+// printed. With virtax alone psql ends, and the transaction with it.
+export function session(ours: boolean): Files {
+  const [pid, xid, panic] = ours ? [41, 700, 1.312] : [40, 700, 1.244]
+  const asks = 'SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();'
+  const said: [number, string][] = [[0, 'postgres=# BEGIN;'], [0, 'BEGIN'], [0, 'postgres=# INSERT INTO sample.writes VALUES (0);'], [0.001, 'INSERT 0 1']]
+  const ask = (at: number, answer?: number) => {
+    said.push([at, `postgres=# ${asks}`])
+    if (answer === undefined) return
+    said.push([answer, ' pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        '])
+    said.push([answer, '----------------+--------------------+-------------------------------+-------------------------------'])
+    said.push([answer, `${String(pid).padStart(15)} |${String(xid).padStart(19)} | 2026-12-23 00:00:01.234567+00 | 2026-12-23 00:00:${(answer + 2).toFixed(6).padStart(9, '0')}+00`])
+    said.push([answer, '(1 row)'])
+  }
+  for (let i = 0; i < 12; i++) {
+    if (i === 10) said.push([1, '---- the server is told to crash'])
+    ask(i / 10 + 0.002, i / 10 + 0.003)
+  }
+  said.push([panic, `---- its console: ${panicAt(21)}`])
+  ask(1.352, ours ? 3.861 : undefined)
+  if (ours) {
+    for (let i = 0; i < 4; i++) ask(3.9 + i / 10, 3.904 + i / 10)
+    said.push([4.31, 'postgres=# COMMIT;'], [4.316, 'COMMIT'])
+  } else said.push([8.102, '(ConnectionError: psql has ended)'])
+  return {
+    '1-panic/meta.json': meta(ours ? build : published, {}),
+    '1-panic-clients/psql.txt': `What psql was asked and what it printed, in seconds since BEGIN (${note}).\n\n${said.map(([t, text]) => `${t.toFixed(3).padStart(9)}  ${text}\n`).join('')}`,
+    'rounds.jsonl': jsonl([{ case: 'panic', key_scan: 'checked', verdict: ours ? 'PASS' : 'FAIL', reasons: [ours ? 'sessions_went_on' : 'psql_ended'] }, { case: 'live', key_scan: 'checked', verdict: 'PASS', reasons: ['no_crash'] }]),
+  }
+}
+
 const fact = (id: string, value: number, n: number, unit: string, worst: number | null = null) => ({ id, value, n, unit, worst, commit })
 const lines = (title: string, rows: string[], facts: object[]) => [title, note, '', ...rows, '', ...facts.map((row) => `FACT ${JSON.stringify(row)}`)].join('\n') + '\n'
 
@@ -217,6 +248,15 @@ function told(): Files {
       ],
     },
   }
+  // The rounds after the first one are in archives, so their lines here are all that the build can count.
+  const talks = (arm: string, how: string) => [1, 2].flatMap((n) => [`${n}-${arm} panic    ${how}`, `${n}-${arm} live     PASS        -`])
+  sums['stock/again.txt'] = {
+    rows: [...talks('ours', 'PASS        yes'), ...talks('plain', 'FAIL        no')],
+    facts: [
+      fact('stock-went-on-ours', 2, 2, 'crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+sample)'),
+      fact('stock-went-on-plain', 0, 2, 'crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)'),
+    ],
+  }
   const files: Files = {}
   const all: Record<string, object> = {}
   for (const [path, { rows, facts }] of Object.entries(sums)) {
@@ -252,6 +292,8 @@ export function makeSample(root: string): void {
   put(join(root, 'rented', 'r-2'), rented(true, 1000, 5300))
   put(join(root, 'rented'), { 'README.md': rentedReadme })
   put(join(root, 'rented-controls', 'c-makers'), rented(false, 1100))
+  put(join(root, 'stock', '1-ours'), session(true))
+  put(join(root, 'stock', '1-plain'), session(false))
   for (const n of [1, 2]) put(join(root, `plain-0.1.19-${n}`), alone())
 }
 

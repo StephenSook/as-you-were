@@ -4,13 +4,13 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Control, Counted, Run, Said, Tally } from '../src/data/run.ts'
-import { type Raw, Refused, readPart, readRound, SILENT_MS } from './rounds.ts'
+import type { Control, Counted, Run, Said, Session, Side, Tally } from '../src/data/run.ts'
+import { type Raw, Refused, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
 type Kept = (path: string) => string | null
-// One entry of rounds.json. With `table` the series is in the table only.
-type Named = { ours: string; plain: string; table?: boolean }
+// One entry of rounds.json. With `table` the series is in the table only, and with `text` it is the text of an open session.
+type Named = { ours: string; plain: string; table?: boolean; text?: boolean }
 
 // The results: a folder on this computer, and the path at which the repository has it.
 class Results {
@@ -288,6 +288,28 @@ function toTally(id: string, ours: Part, { count, again }: Part, results: Result
   return { id, ...ours.count, longest: longestOf(results, ours.silences).longest, plain: { role: 'control', ...count, again } }
 }
 
+// One side of the open transaction. How often it was done, and how often the sessions went on, is in the facts. It is counted once
+// more from the lines beside the rounds, because the rounds after the first one are in archives.
+function toSide(name: string, results: Results, sample: boolean, ours: boolean): Side {
+  const { sample: is, commit, version, real, file, lines, names, verdict } = readTalk(join(results.root, name))
+  refuseOther(sample, is)
+  if (ours && verdict !== 'PASS') throw new Refused(`the judges say ${verdict}, not PASS`)
+  if (!ours) refuseUnpublished(version)
+  if (!ours && (verdict !== 'FAIL' || lines.some(({ part }) => part === 'end'))) throw new Refused('on virtax alone the transaction must be lost, but it went on')
+  const [folder, arm] = [dirname(name), basename(name).replace(/^\d+-/, '')]
+  const id = `${folder.replaceAll('/', '-')}-went-on-${arm}`
+  const fact = results.fact(id)
+  if (!fact.unit.includes(`(${version})`) || fact.commit !== commit) throw new Refused(`${id} is not about ${version} at the commit ${String(commit)}`)
+  const went = results.lines(`${folder}/again.txt`).flatMap((text) => {
+    const [, of, how] = /^\d+-(\S+) panic +(PASS|FAIL) /.exec(text) ?? []
+    return of === arm ? [how === 'PASS'] : []
+  })
+  same(id, [fact.value, fact.n], [went.filter(Boolean).length, went.length])
+  const side = { ...results.at(name), version, real, file, lines, names, sample, went_on: results.counted(id, 'value', 'rounds'), of: results.counted(id, 'n', 'rounds') }
+  if (!ours) refuseKept(side)
+  return side
+}
+
 // The commit that holds a file or a folder as it is now. Null: git does not hold it, or holds something else.
 export function keptIn(repo: string): Kept {
   return (path) => {
@@ -315,13 +337,17 @@ function main(args: string[]): number {
   const inside = !/^\.\.|:/.test(relative(repo, root))
   const keptAt = sample || !inside ? () => newest : keptIn(repo)
 
-  const runs: (Run | Tally)[] = []
+  const runs: (Run | Tally | Session)[] = []
   let notes: string[] = []
   let name = 'the results'
   try {
     const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
     notes = results.notes
-    for (const [id, { ours, plain, table }] of Object.entries(named)) {
+    for (const [id, { ours, plain, table, text }] of Object.entries(named)) {
+      if (text) {
+        runs.push({ id, ...toSide(name = ours, results, sample, true), plain: toSide(name = plain, results, sample, false) })
+        continue
+      }
       if (table) {
         runs.push(toTally(id, toPart(name = ours, results, sample), toPart(name = plain, results, sample), results))
         continue

@@ -82,13 +82,24 @@ export type Run = Round & {
 type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'rounds' | 'went_on' | 'of' | 'writes' | 'sample'> & { among?: number }
 export type Tally = Count & Pick<Run, 'id' | 'longest'> & { plain: Count & Pick<Control, 'role' | 'again'> }
 
-export const isRun = (one: Run | Tally): one is Run => 'samples' in one
+// What psql was asked and what it printed while the server crashed: some lines of the file that has it, word for word. Each one
+// belongs to a moment, so that two sides can stand beside one another.
+export type Side = Pick<Round, 'folder' | 'kept' | 'version' | 'real' | 'went_on' | 'of' | 'sample'> & {
+  file: string
+  lines: { line: number; t: string; text: string; part: 'begin' | 'before' | 'panic' | 'after' | 'end' }[]
+  // The process and the transaction, as Postgres names them in each answer.
+  names: string[]
+}
+export type Session = Side & { id: string; plain: Side }
+
+export const isSession = (one: Run | Tally | Session): one is Session => 'lines' in one
+export const isRun = (one: Run | Tally | Session): one is Run => 'samples' in one
 
 export async function loadRun(id: string): Promise<Run> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)
   const answer = await fetch(`${import.meta.env.BASE_URL}data/${id}.json`)
   if (!answer.ok) throw new Error(`run ${id}: ${answer.status}`)
-  const run = (await answer.json()) as Run | Tally
-  if (!isRun(run)) throw new Error(`${id} is a count and no run`)
+  const run = (await answer.json()) as Run | Tally | Session
+  if (!isRun(run)) throw new Error(`${id} has no film`)
   return run
 }

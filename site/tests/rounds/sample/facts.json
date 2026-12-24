@@ -249,6 +249,26 @@
     "sample": true,
     "source_line": "site/tests/rounds/sample/rented-controls/again.txt:9"
   },
+  "stock-went-on-ours": {
+    "value": 2,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+sample)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "stock",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/stock/again.txt:13"
+  },
+  "stock-went-on-plain": {
+    "value": 0,
+    "n": 2,
+    "unit": "crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "stock",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/stock/again.txt:14"
+  },
   "counted-plain-0.1.19": {
     "value": 2,
     "n": 2,

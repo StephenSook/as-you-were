@@ -1,6 +1,7 @@
 // The page as it goes out, built from the recorded rounds of this repository.
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
+import type { Session } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
 import { aroundPause, expect, named, recorded, said, shown, sources, still, test } from './serve.ts'
 import { numbersIn, unknown } from './numbers.ts'
@@ -130,7 +131,7 @@ test('the table has a pair of rows for each series, and the one of three has no 
     'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
     'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19', 'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19',
   ])
-  await expect(page.locator('main section[id] h2')).toHaveText(['Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
+  await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
 
 test('every number on it comes from a file of a round', async ({ page }) => {
@@ -167,7 +168,7 @@ test('no word of a chart lies on its line, on a wide screen and on a phone', asy
 })
 
 // Read from git at the commit that the link names, as a visitor of the repository gets it.
-test('every link to a file leads to lines that git holds, and they hold what the link says', async ({ page }) => {
+test('every link to a file leads to lines that git holds, and they hold what the link says', async ({ page, run }) => {
   test.slow()
   const files = new Map<string, string[]>()
   const held = (commit: string, path: string): string[] => {
@@ -188,7 +189,7 @@ test('every link to a file leads to lines that git holds, and they hold what the
     expect(links.length).toBeGreaterThan(2)
     for (const { href, text } of links) {
       const [, commit, file, from, to] = /\/blob\/([0-9a-f]{40})\/([^#]+)(?:#L(\d+)(?:-L(\d+))?)?$/.exec(href)!
-      // The page of limits names a whole file, and no line of it.
+      // The whole text of a session, and what the page of limits names, are whole files and no line.
       if (!from) {
         expect(held(commit!, file!).join('').trim(), href).not.toBe('')
         whole.push(file!)
@@ -218,7 +219,8 @@ test('every link to a file leads to lines that git holds, and they hold what the
   }
   await expect(page.locator('figure:has([data-control="one"]) caption')).toContainText('The file has its times in ns. Here they are in ms from the first question on.')
   console.log(`links read from git: ${checked}, files: ${files.size}, times worked out from ns: ${derived}`)
-  expect(whole).toEqual(['results/metal/long-stay/README.md'])
+  const talk = run('session') as unknown as Session
+  expect(whole).toEqual([...[talk, talk.plain].map(({ folder, file }) => `${folder}/${file}`), 'results/metal/long-stay/README.md'])
   expect(waits).toBe(4)
   expect(derived).toBeLessThan(checked / 5)
   expect(checked).toBeGreaterThan(200)

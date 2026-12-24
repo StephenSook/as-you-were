@@ -1,0 +1,14 @@
+stock/again.txt
+sample, not a run: made by make-sample.ts
+
+1-ours panic    PASS        yes
+1-ours live     PASS        -
+2-ours panic    PASS        yes
+2-ours live     PASS        -
+1-plain panic    FAIL        no
+1-plain live     PASS        -
+2-plain panic    FAIL        no
+2-plain live     PASS        -
+
+FACT {"id":"stock-went-on-ours","value":2,"n":2,"unit":"crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19+sample)","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"stock-went-on-plain","value":0,"n":2,"unit":"crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
