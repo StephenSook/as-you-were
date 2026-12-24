@@ -292,6 +292,7 @@ virtax-network	virtax/worker/network/src/tests/boundary.rs	nothing_unwrapped_fro
 virtax-network	virtax/worker/network/src/tests/boundary.rs	the_fabrics_own_passes_by_either_link_with_this_endpoint_as_source	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/boundary.rs	the_fabrics_tunnel_carries_both_ways_whatever_the_hosts_check_of_the_way_back	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/boundary.rs	what_the_endpoint_sends_never_leaves_by_the_card_when_its_way_is_gone	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/device.rs	the_workers_device_is_never_seen_without_its_hardware_address	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	a_network_waits_a_moment_for_the_one_it_replaces_to_let_go	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	a_second_network_over_one_pin_directory_is_refused_and_the_edge_stays	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/edge.rs	an_edge_runs_back_out_before_from_other_hosts_and_at_the_edge_on_its_card_with_the_same_maps	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo

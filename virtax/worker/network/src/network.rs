@@ -371,11 +371,10 @@ impl Network {
         system::look_at_the_host();
         let tunnel = device(&mut netlink, TUNNEL, Kind::Tunnel { port: GENEVE_PORT })?;
         system::unchecked(TUNNEL);
-        let device = device(&mut netlink, DEVICE, Kind::Dummy)?;
-        netlink.set(
-            device,
-            Change::Hardware(maps::hardware(settings.gateway.octets())),
-        )?;
+        let hardware = maps::hardware(settings.gateway.octets());
+        let device = device(&mut netlink, DEVICE, Kind::Dummy { hardware })?;
+        // Again, for one that was there and has another address.
+        netlink.set(device, Change::Hardware(hardware))?;
         netlink.add_address(device, settings.gateway)?;
 
         for directory in [TAPS, NAMES, DOORS] {
