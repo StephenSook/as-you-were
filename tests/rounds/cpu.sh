@@ -151,6 +151,8 @@ round() { # round <kind> <number>
   # The crash comes only when the machine is protected; the count says when it never was.
   # shellcheck disable=SC2016 # the server's shell counts
   on 'for _ in $(seq 120); do grep -q "^round: \(kept\|FAILED\)" /root/cpu/start.txt && exit; sleep 0.5; done' || true
+  # A Linux in a virtual computer that is in another one itself can take half a minute.
+  for _ in $(seq 240); do [ ! -s "$to/far.txt" ] || break; sleep 0.5; done
   # How KVM maps the machine's pages: a line for each GiB of the server's memory, the lowest bits of the entries, and the level.
   on 'echo 0 > /sys/kernel/tracing/events/kvmmmu/kvm_mmu_set_spte/enable; cat /proc/cmdline; python3 -I -c "
 import collections, re
