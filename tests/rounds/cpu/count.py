@@ -106,12 +106,16 @@ class Round:
             self.missing.append("nothing was planted")
         if self.at and not re.search(rf"{PLANTED}planted: .* has a machine's at \"{self.at}\",", console):
             self.missing.append(f"no processor stood at {self.at!r}")
+        # For so long nothing of the machine ran, by the time that both Linuxes count.
+        stopped = re.findall(r"^raise-first: all \d+ processors of the dead Linux stopped, (\d+) ms ago", console, re.M)
+        if went and not stopped:
+            self.missing.append("the second Linux does not say when the dead one stopped")
         if self.missing or not stop:
             return self.verdict()
-        self.after(json.loads(stop[1]), console, far)
+        self.after(json.loads(stop[1]), console, far, int(stopped[-1]) + int(went[1]) if went else 0)
         return self.verdict()
 
-    def after(self, stop, console, far):
+    def after(self, stop, console, far, stood):
         # Of each processor: why it had last left the guest, whether that was still to be answered, and whether it was
         # inside KVM_RUN.
         exits = re.search(r"^round: exits (.*)$", console, re.M)
@@ -201,7 +205,7 @@ class Round:
         for line in without_the_planted_panic(console, "planted: " if self.at else "sysrq triggered crash"):
             if TROUBLE.search(line):
                 self.wrong.append(line.strip()[:200])
-        self.clocks(before, after)
+        self.clocks(before, after, stood)
         if not waited and not self.wrong:
             self.missing.append("no alarm was waiting when the server crashed")
 
@@ -233,8 +237,9 @@ class Round:
                               "the first line")
         return True
 
-    def clocks(self, before, after):
-        """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash."""
+    def clocks(self, before, after, stood):
+        """The far end's clock never stopped. The shortest way of a line is taken for both sides of the crash. The machine
+        stood for so many ms of it."""
         for name, called in (("date", "date"), ("up", "uptime"), ("own", "own count of time")):
             way = [min(line["came"] - line[name] for line in lines) for lines in (before[-200:], after[:200])]
             self.facts[f"{name}_off_us"] = round((way[1] - way[0]) / 1000)
@@ -248,20 +253,24 @@ class Round:
         wanted = "kvm-clock" if self.about["kind"].endswith("-kvmclock") else "tsc"
         if clocks != {wanted}:
             self.wrong.append(f"the machine's clock was {' and '.join(sorted(clocks))} and not {wanted}")
-        # A program is charged for what it ran, never for the time in which nothing did. Where the machine's date is KVM's
-        # clock, its scheduler has the same one, and the pause is charged to who ran (docs/LIMITS.md): it is only said.
+        # A program is charged for what it ran, never for the time in which nothing did. That is over before the first line
+        # comes, and on a slow computer long before. Where the machine's date is KVM's clock, its scheduler has the same
+        # one, and the pause is charged to who ran (docs/LIMITS.md): it is only said.
         gap = (after[0]["up"] - before[-1]["up"]) / 1e6
-        self.facts["gap_ms"] = round(gap)
-        ways = {"all programs": lambda line: line["used"] / 1e3,
-                "all programs, as /proc says it": lambda line: line["stat"] * 10}
-        for at in range(self.about["processors"]):
-            ways[f"the program of processor {at}"] = lambda line, at=at: line["ran"][at] / 1e3
-        for name, way in ways.items():
+        ran = max(gap - stood, 0)
+        self.facts |= {"gap_ms": round(gap), "ran_in_it_ms": round(ran)}
+        count = self.about["processors"]
+        ways = {"all programs": (count, lambda line: line["used"] / 1e3),
+                "all programs, as /proc says it": (count, lambda line: line["stat"] * 10)}
+        for at in range(count):
+            ways[f"the program of processor {at}"] = 1, lambda line, at=at: line["ran"][at] / 1e3
+        for name, (on, way) in ways.items():
             charged = way(after[0]) - way(before[-1])
             share = (way(before[-1]) - way(before[0])) * 1e6 / (before[-1]["up"] - before[0]["up"])
             self.facts.setdefault("charged_ms", {})[name] = [round(charged), round(share, 2)]
-            if charged > share * 300 + 100 and wanted == "tsc":
-                self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash")
+            if charged > ran * on + 100 and wanted == "tsc":
+                self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash, of which the "
+                                  f"machine ran {ran:.0f} ms")
 
     def verdict(self):
         if self.missing:

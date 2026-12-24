@@ -54,6 +54,7 @@ class Case:
         self.panic = PANIC
         self.after = ""
         self.never = None  # What the judge must not say.
+        self.stopped = 1250  # So many ms before the second Linux says so. It goes on with the machine 677 ms after that.
         self.stop = {"me": "2ba4", "sent": STOP, "got": STOP - 1, "lines": STOP // 10, "disk": STOP,
                      "work": [STOP] * processors, "tick": [5 * STOP] * processors, "holds": [0] * processors}
         self.heard = lambda said, number: said
@@ -73,6 +74,7 @@ class Case:
         console = "\n".join(before) + "\n" + self.panic
         if self.stop:
             exits = [[0, 0, 1]] * self.processors
+            console += f"raise-first: all 4 processors of the dead Linux stopped, {self.stopped} ms ago; processor 1 had crashed\n"
             console += f"round: stop {json.dumps(self.stop)}\nround: exits {exits}\nround:   677 ms went on\n"
         console += "\n".join(after) + "\nround: 12684 ms still runs\n" + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
@@ -159,6 +161,13 @@ wrong("programs that were charged, as /proc says it", "as /proc says it: charged
     {"stat": said["stat"] + 200} if number > STOP else {}))
 wrong("one program that was charged", "the program of processor 1: charged 2", 2, heard=lambda said, number: said | (
     {"ran": [said["ran"][0], said["ran"][1] + 2_000_000]} if number > STOP else {}))
+# 2050 ms lie between the last line before the crash and the first one after it, and in 1123 of them this machine ran.
+def charged(ms):
+    return {"stopped": 250, "heard": lambda said, number: said | ({"used": said["used"] + ms * 1000} if number > STOP else {})}
+
+
+wrong("programs that were charged for more than the time in which they could run", "all programs: charged 1255", **charged(1250))
+CASES.append(("programs of a machine that ran for long before it made a line", 0, "RIGHT", 1, lambda this: vars(this).update(charged(1000))))
 wrong("a stall in the machine", "rcu: INFO", after="[   30.1] rcu: INFO: rcu_preempt detected stalls\n")
 wrong("a second panic", "Kernel panic - not syncing: F", after="[    9.1] Kernel panic - not syncing: Fatal exception\n")
 wrong("a fault before the crash", "general protection", panic="[   26.1] Oops: general protection fault\n" + PANIC)
@@ -289,6 +298,11 @@ def _(this):
     this.panic = PANIC.replace("sysrq triggered crash", STANDS)
     this.second.append("round: planted by this test: Notes")
     this.heard = frozen("tick", 0)
+
+
+@case("a second Linux that does not say when the dead one stopped", 2, "does not say when")
+def _(this):
+    this.stopped = ""
 
 
 @case("a sick test server", 2, "died of the computer")
