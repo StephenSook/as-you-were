@@ -278,8 +278,8 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:346",
-    "source_sha256": "9d75f955297ab2b7f1c125b1cecbc0a7171072e2d5fe50f4a719cf99daecbbcb",
+    "source_line": "results/metal/check.txt:371",
+    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
     "unit": "MB/s",
     "value": 1782.0,
     "worst": 2804.0
@@ -288,8 +288,8 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:345",
-    "source_sha256": "9d75f955297ab2b7f1c125b1cecbc0a7171072e2d5fe50f4a719cf99daecbbcb",
+    "source_line": "results/metal/check.txt:370",
+    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
     "unit": "s",
     "value": 12.77,
     "worst": 12.83
@@ -1580,8 +1580,8 @@
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
     "run": "bash results/metal/check.sh",
-    "source_line": "results/metal/check.txt:347",
-    "source_sha256": "9d75f955297ab2b7f1c125b1cecbc0a7171072e2d5fe50f4a719cf99daecbbcb",
+    "source_line": "results/metal/check.txt:372",
+    "source_sha256": "03d178d0d8c8fe5f3aae82a05043d81596fe105abc0c7de46a5939fc38d8679b",
     "unit": "s",
     "value": 1.34,
     "worst": 1.35

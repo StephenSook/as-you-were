@@ -33,6 +33,19 @@ hl3      server-b crashes  1: ok 1
 hl4      server-b crashes  1: ok 1
 hl5      server-b crashes  1: ok 1
 all crashes: {'ok': 5}
+== avic: did every processor of the machine go on by itself after the crash?
+av1      server-a crashes  1: ok 1
+av2      server-a crashes  1: ok 1
+av3      server-a crashes  1: ok 1
+av4      server-a crashes  1: ok 1
+av5      server-a crashes  1: ok 1
+av6      server-a crashes  1: ok 1
+av7      server-a crashes  1: BAD 1 | crash 1 BAD: 17 lines made after the crash, naps per processor in the last one 909, 929, normal speed from 13.6 s after the first line on, TIMER OF PROCESSOR 1 STOOD STILL
+av9      server-a crashes  1: ok 1
+av12     server-a crashes 10: ok 10
+av17     server-a crashes  1: BAD 1 | crash 1 BAD: 17 lines made after the crash, naps per processor in the last one 887, 966, normal speed from 13.8 s after the first line on, TIMER OF PROCESSOR 0 STOOD STILL
+av18     server-a crashes 10: ok 10
+all crashes: {'ok': 27, 'BAD': 2}
 == orders-under-way: what was open, and what still came into the memory
 === uw1, server-a: CONTROL, bus master bits left on | IOMMU iommu=pt | depth, processors for reads, for writes: 1000 8,9 0,4,5,6,7,10,11
   SHOWS NOTHING about open orders: 0 were open, the load had ended -1319.550 ms from the last tick
@@ -341,6 +354,18 @@ all crashes: {'ok': 5}
   watch, the devices without a driver: CHANGED-BY 0000:00:14.0: 0 pages, 0 of them it may write
   watch, the devices without a driver: WATCH-END fill after 60.2 s: 0 of 0 pages of the devices changed, 0 words of the other 1024 MiB changed, planted change found: yes
   load: DRIVES under load for 60.0 s: read 4245 MB/s from both, errors 0 | written and read back 759 MB/s, errors 0, WRONG DATA 0
+== avic: what the machine sent, and how much of it twice
+avic/av1/server-a/k2/v.log: COUNT last 460926, values 460926, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av12/server-a/k2/v.log: COUNT last 578897, values 578898, again 1, wrong 0 (first wrong: got 0, want 0)
+avic/av17/server-a/k2/v.log: COUNT last 391760, values 391760, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av18/server-a/k2/v.log: COUNT last 836124, values 836124, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av2/server-a/k2/v.log: COUNT last 406716, values 406716, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av3/server-a/k2/v.log: COUNT last 409891, values 409891, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av4/server-a/k2/v.log: COUNT last 291426, values 291426, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av5/server-a/k2/v.log: COUNT last 743412, values 743412, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av6/server-a/k2/v.log: COUNT last 325150, values 325150, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av7/server-a/k2/v.log: COUNT last 385938, values 385938, again 0, wrong 0 (first wrong: got 0, want 0)
+avic/av9/server-a/k2/v.log: COUNT last 373207, values 373207, again 0, wrong 0 (first wrong: got 0, want 0)
 == the card, from the lines above
 FACT {"id": "dead-card-takes-data-for", "value": 12.77, "unit": "s", "n": 3, "worst": 12.83, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "dead-card-takes-data-at", "value": 1782.0, "unit": "MB/s", "n": 3, "worst": 2804.0, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}

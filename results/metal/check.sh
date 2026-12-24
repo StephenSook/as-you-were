@@ -11,7 +11,7 @@ for file in "$here"/rig/*.py.txt; do
   cp "$file" "$room/${name%.txt}"
 done
 cd "$here"
-for set in bus-master orders-under-way drive-times missed-note hangs; do
+for set in bus-master orders-under-way drive-times missed-note hangs avic; do
   echo "== $set: did every processor of the machine go on by itself after the crash?"
   "$python" "$room/strict.py" "$set"
 done
@@ -19,6 +19,10 @@ echo '== orders-under-way: what was open, and what still came into the memory'
 "$python" "$room/undersum.py" orders-under-way | tee "$room/orders.txt"
 echo '== bus-master: which devices could still write, and what changed'
 "$python" "$room/dmasum.py" bus-master
+echo '== avic: what the machine sent, and how much of it twice'
+for file in avic/*/server-a/k2/v.log; do
+  echo "$file: $(grep '^COUNT' "$file" | tail -n 1)"
+done
 echo '== the card, from the lines above'
 "$python" - "$room/orders.txt" << 'PY'
 import json, re, sys
