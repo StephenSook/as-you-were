@@ -18,6 +18,7 @@ use super::hibernation::{
 use super::*;
 use crate::real::{Fitted, Real};
 
+mod at_once;
 mod guest;
 mod late;
 mod record;
@@ -118,7 +119,12 @@ struct Bench {
 /// worker's.
 fn addresses(place: u8) -> [Ipv4Addr; 3] {
     let [_, b, c, _] = virtax_program::testing::loopback().octets();
-    [0, 1, 2].map(|n| Ipv4Addr::new(127, b, c, 200 + 3 * place + n))
+    // What comes after 200 is used up by the places up to 17.
+    let first = match place {
+        18 => 90,
+        place => 200 + 3 * place,
+    };
+    [0, 1, 2].map(|n| Ipv4Addr::new(127, b, c, first + n))
 }
 
 /// What serves the control node: it ends once `served` returns.
