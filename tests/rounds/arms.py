@@ -5,7 +5,8 @@ counted from the raw files of rounds: by plain.py, or by the two judges whose wo
 arms.py show <folder>...     these rounds, all with one release of virtax. When none of them is with virtax alone, the recorded
                              ones in results/ stand beside them, and it says so
 arms.py readme [--check]     all recorded ones in results/, written between the two marks in README.md: a table of those with the
-                             release that tests/qemu/virtax.txt names, and a line for each earlier one. The crashes in results/vx
+                             release that tests/qemu/virtax.txt names, and a line for each earlier one. Where that file says that
+                             the counted rounds are with another release, the table is of those, and says so. The crashes in results/vx
                              are the column with As You Were: those of the build that crashed last, and a line for each build
                              before it. Its row on writes needs a disk, and the rounds of plain.py have none: with virtax alone it
                              is counted from results/witness-checks, by the same two judges (results/facts.json).
@@ -34,6 +35,17 @@ ROWS = [
     ("The machine", lambda x: {"different": "starts anew", "same": "goes on", "none": "does not answer"}[x["boot"]]),
     ("A value that was only in its memory is", lambda x: x["value"]),
 ]
+
+
+def of_virtax(word):
+    """What tests/qemu/virtax.txt says under this word, or nothing."""
+    found = re.search(rf"(?m)^{word} (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())
+    return found and found[1]
+
+
+def of_table():
+    """The release that the counted rounds were made with: the one of this tree, where the file does not name another one for them."""
+    return of_virtax("counted") or of_virtax("version")
 
 
 def counted(folders):
@@ -147,6 +159,13 @@ def releases(rounds):
     return dict(sorted(found.items(), key=lambda pair: [int(n) for n in pair[0].split(".")], reverse=True))
 
 
+def refuse_later(release, rounds):
+    """What is not in the table is written down as what came before it, so rounds of a later release may not lie beside it."""
+    later = [x for x in rounds if [int(n) for n in x.split(".")] > [int(n) for n in release.split(".")]]
+    if later:
+        sys.exit(f"results/ has rounds with virtax v{later[0]} alone, and the table is for v{release}")
+
+
 def earlier(release, rounds):
     is_, machine, value, _, seconds, count = column(rounds)
     return (f"With virtax v{release}, which came before and is not counted above: connection {is_}, machine {machine}, value {value}; "
@@ -193,8 +212,9 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
         sys.exit(f"{path.name} does not have the two marks once each")
     top, rest = text.split(MARKS[0])
     after = rest.split(MARKS[1])[1]
-    release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
+    release, today = of_table(), of_virtax("version")
     rounds = releases(alone)
+    refuse_later(release, rounds)
     judges = judged(results / "vx", release) if (results / "vx").exists() else None
     alone_on_disk = "control-plain-confirmed-before-on-disk"
     kept = json.loads((results / "facts.json").read_text(encoding="utf-8")).get(alone_on_disk) if judges else None
@@ -202,6 +222,8 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
     stock = sessions(results / "stock", release) if judges and (results / "stock").exists() else None
     in_it = bool(stock) and "qemu" in judges and judges["qemu"][0]["build"] == stock["build"]
     said = [table(rounds.pop(release, []), counted(sorted(results.glob("ours-*"))), release, judges=judges, writes=writes, stock=stock if in_it else None),
+            *([f"The rounds of this table were made with virtax v{release}. This tree is made from virtax v{today}, and the table has no round "
+               "with that."] if release != today else []),
             *([of_sessions(stock)] if stock and not in_it else []),
             *(before(rig, x) for rig, (_, *older) in (judges or {}).items() for x in older), *(earlier(*x) for x in rounds.items())]
     wanted = "\n\n".join([top + MARKS[0], *said, MARKS[1] + after])
@@ -214,7 +236,7 @@ def readme(check, path=ROOT / "README.md", results=ROOT / "results"):
 def check(folders, results=ROOT / "results"):
     """Counts these rounds again. The crashes that two judges decide need more than Python alone, and where that is missing it says
     that they were not counted."""
-    release = re.search(r"(?m)^version (\S+)$", (ROOT / "tests/qemu/virtax.txt").read_text())[1]
+    release = of_table()
     folders = list(map(pathlib.Path, folders)) or sorted(x for kind in ("plain-*", "try-*", "ours-*", "vx") for x in results.glob(kind))
     # One round of such a folder is asked about together with the others: they are counted as one.
     kept = {(x if (x / "again.txt").exists() else x.parent).resolve() for x in folders if (x / "again.txt").exists() or (x / "judged").is_dir()}

@@ -1,6 +1,6 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
+When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.20.
 
 **State: in work since 23 December 2026.** A virtual server with twelve machines on it crashed, and the machine under test went on in 5 of 5 counted rounds. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> Two judges, written in two languages, say so from the raw files.
 
@@ -19,6 +19,8 @@ Not shown yet by a counted round: a real server ([trials](results/metal/shut-way
 | Longest silence on the open connection, in seconds         | for good                  | 1.9 to 2.6                           |
 | Seconds until it answers a new connection                  | 12.7 to 13.5              | -                                    |
 | Rounds counted                                             | 3                         | 5                                    |
+
+The rounds of this table were made with virtax v0.1.19. This tree is made from virtax v0.1.20, and the table has no round with that.
 
 With our build 35828c8be2ca, which is not the one in the table, the open sessions of psql, redis-cli and curl went on after 3 of 3 crashes; with virtax alone, in turns with those, after 0 of 3. <!-- fact: stock-went-on-plain, stock-went-on-ours -->
 
@@ -46,7 +48,7 @@ git clone https://github.com/StephenSook/as-you-were.git && cd as-you-were && ./
 The build in the right column is not published yet. Until it is, `./try` runs the left column alone, steps 1 to 3 and the table.
 
 1. `./try` names everything that this computer lacks, all at once, and asks before it repairs it.
-2. It makes a virtual server with Linux 7.0 and virtax v0.1.19, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
+2. It makes a virtual server with Linux 7.0 and virtax v0.1.20, exactly as its makers publish it. It starts a machine there, and a caller outside talks to it over one connection.
 3. It makes the server's Linux panic, waits until it is up again, and shows what became of the machine.
 4. It does the same on a second server, with our build of virtax and a second Linux in reserve.
 5. It prints a table like the one above, counted from what has just run on your computer.

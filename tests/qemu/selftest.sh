@@ -357,7 +357,11 @@ says 'and all of them are counted' '2 rounds with virtax v0.1.18: 1 lost everyth
 numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common}.sh "$here"/{try,doctor}.py "$rounds"/{plain.sh,plain.py,arms.py} "$here/../../try" |
   grep -F "$virtax" || true)
 if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
-says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
+# Where the counted rounds are with the release before, the page names that one too, beside their results and nowhere else.
+counted=$(sed -n 's/^counted //p' "$here/virtax.txt")
+on_page() { sed '/made by tests/,/end of what/d' "$here/../../README.md" | grep -E "$1" | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u; }
+says 'the page names this release' "$(printf 'virtax v%s\n' "${counted:-$virtax}" "$virtax" | sort -u)" on_page .
+for what in 'This repository builds that on' 'It makes a virtual server with'; do says "it is the one behind: $what" "virtax v$virtax" on_page "$what"; done
 
 # A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
 # them, right behind the one by which they get their common words.

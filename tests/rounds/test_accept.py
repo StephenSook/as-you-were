@@ -692,15 +692,18 @@ def test_what_helped_by_hand_does_not_count(survived, replay):
 
 # virtax' own releases, each with the commit that its `vx` names, and a commit of ours.
 OLD, NEW = "0f4ed9dccf6d9d2bd8edb43688d1fee419f07a7d", "bf8e61e60e770c839b10fc7e5bd153cf838e2e04"
+NEWEST = "29f53836edd998a25ee6ca6dd8ad66c9b3f6311c"
 OURS = "0123456789abcdef0123456789abcdef01234567"
 
 
 @pytest.mark.parametrize("version,plain,ours", [
     (f"vx 0.1.18, built from {OLD}.", True, True),
     (f"vx 0.1.19, built from {NEW}.", True, True),
+    (f"vx 0.1.20, built from {NEWEST}.", True, True),
     # A build of ours says the release that it was made from, and our commit twice: in short and whole.
     (f"vx 0.1.18+ayw.0123456789ab, built from {OURS}.", False, True),
     (f"vx 0.1.19+ayw.0123456789ab, built from {OURS}.", False, True),
+    (f"vx 0.1.20+ayw.0123456789ab, built from {OURS}.", False, True),
     # Another commit than the one in the list of our builds, or not the same one twice.
     (f"vx 0.1.19+ayw.1123456789ab, built from 1{OURS[1:]}.", False, False),
     (f"vx 0.1.19+ayw.1123456789ab, built from {OURS}.", False, False),
@@ -709,6 +712,8 @@ OURS = "0123456789abcdef0123456789abcdef01234567"
     (f"vx 0.1.17+ayw.0123456789ab, built from {OURS}.", False, False),
     (f"vx 0.1.19, built from {OURS}.", False, False),
     (f"vx 0.1.19, built from {OLD}.", False, False),
+    (f"vx 0.1.20, built from {NEW}.", False, False),
+    (f"vx 0.1.19, built from {NEWEST}.", False, False),
     (f"vx 0.1.18, built from {NEW}.", False, False),
     (f"vx 0.1.18+other.0123456789ab, built from {OURS}.", False, False),
     (f"vx 0x1.18, built from {OLD}.", False, False),

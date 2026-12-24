@@ -119,7 +119,7 @@ encryption=$(grep -ow 'mem_encrypt=[a-z]*' /proc/cmdline)
 need encryption "${encryption:-not switched on} (wanted: off, the second Linux has another key)" test "$encryption" != mem_encrypt=on
 
 version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/null)
-wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
+wanted=0.1.20 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
 fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
 need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
 # Beside another build of virtax than the one that they were made with our programs load nothing.
