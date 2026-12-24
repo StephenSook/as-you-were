@@ -16,8 +16,9 @@ use crate::{gap, load, server};
 const WAKES: &str = "/keep/raise/wakes.jsonl";
 /// Ends a restart that hangs (raise/install/restart.sh).
 const WATCHDOG: &str = "/dev/watchdog0";
-/// Where virtax's monitors keep what a machine is made of, a folder each.
+/// Where virtax's monitors keep what a machine is made of, a folder each. That of one that ended stays, without the file.
 const MACHINES: &str = "/keep/machines";
+const ORDER: &str = "order";
 
 #[derive(Debug, Serialize)]
 pub struct Status {
@@ -26,7 +27,7 @@ pub struct Status {
     levels: [Level; 2],
     /// "machines" or "connections"; null when nobody can tell.
     keeps: Option<&'static str>,
-    /// The machines that have a folder in /keep. Whether each one of them is protected its monitor knows, and virtax's
+    /// The machines that are kept now. Whether each one of them is protected its monitor knows, and virtax's
     /// worker shows it (`vx machine get`).
     machines: Vec<String>,
     kernel: String,
@@ -160,7 +161,7 @@ fn one<T: serde::de::DeserializeOwned>(path: &str, text: &str, torn: &mut Vec<St
     read.map_err(|error| torn.push(format!("{path} does not read, so the last crash may be another one: {error}"))).ok()
 }
 
-/// A name that begins with a dot is what several of them share.
+/// Those that are kept now. A name that begins with a dot is what several of them share.
 fn machines(folder: &Path) -> io::Result<Vec<String>> {
     let list = match fs::read_dir(folder) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -170,7 +171,7 @@ fn machines(folder: &Path) -> io::Result<Vec<String>> {
     for entry in list {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if entry.file_type()?.is_dir() && !name.starts_with('.') {
+        if !name.starts_with('.') && entry.path().is_dir() && entry.path().join(ORDER).try_exists()? {
             names.push(name);
         }
     }
@@ -285,10 +286,13 @@ mod tests {
     }
 
     #[test]
-    fn what_they_share_is_no_machine() {
+    fn what_they_share_is_no_machine_and_neither_is_one_that_ended() {
         let folder = std::env::temp_dir().join(format!("raise-status-{}", std::process::id()));
-        for name in ["mch_b", "mch_a", ".assets"] {
+        for name in ["mch_b", "mch_a", "mch_ended", ".assets"] {
             fs::create_dir_all(folder.join(name)).expect("a folder");
+            if name != "mch_ended" {
+                fs::write(folder.join(name).join(ORDER), "").expect("a file");
+            }
         }
         fs::write(folder.join("file"), "").expect("a file");
         assert_eq!(machines(&folder).expect("it reads"), ["mch_a", "mch_b"]);
