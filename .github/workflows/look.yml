@@ -1,0 +1,45 @@
+name: look
+
+# Only on this branch: the same round as in try.yml, with a recording of what goes over the network.
+on:
+  push:
+    branches: ['look/silent']
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        number: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tcpdump
+          sed -n '/^model name/ {p;q}' /proc/cpuinfo
+          echo "AYW_STATE=$RUNNER_TEMP/new/state" >> "$GITHUB_ENV"
+          echo "LOOK=$RUNNER_TEMP/look" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/new" "$RUNNER_TEMP/look"
+      - run: |
+          sudo tcpdump -i any -nn -tt -l 'tcp and net 198.18.0.0/16 and not port 22' > "$LOOK/outside.txt" 2> "$LOOK/outside.err" &
+          python3 -c 'import time; print(time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW), time.time())' > "$LOOK/clock.txt"
+          ./try --yes
+      - if: always()
+        run: |
+          sudo nft list ruleset > "$LOOK/runner.txt" 2>&1 || true
+          nstat -az >> "$LOOK/runner.txt" 2>&1 || true
+          sysctl net.ipv4 2> /dev/null | grep -E 'tcp_(retries|rto|syn|mtu|cong)' >> "$LOOK/runner.txt" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: look-${{ matrix.number }}
+          path: |
+            ${{ env.AYW_STATE }}/try-*
+            ${{ env.LOOK }}
+          retention-days: 14

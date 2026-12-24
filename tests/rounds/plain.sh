@@ -118,8 +118,17 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
   why=
   say 'a new connection is answered'
-  wait "$caller"
+  # Only on this branch, to see why the old connection is not reset on some computers: what goes over every card in the server.
+  server ssh "$n" "uptime; ip -br addr; ip netns; ip route; nft list ruleset; nstat -az | grep -E 'OutRsts|Drop|EstabResets'" > "$LOOK/server-1.txt" 2>&1 || true
+  for space in host $(server ssh "$n" 'ip netns list' | cut -d' ' -f1); do
+    enter="ip netns exec $space"
+    [ "$space" != host ] || enter=
+    server ssh "$n" "timeout 390 $enter tcpdump -i any -nn -tt -l 'tcp port 8080 or tcp port $port'" > "$LOOK/inside-$space.txt" 2> "$LOOK/inside-$space.err" &
+  done
+  wait "$caller" || true
   say 'the old connection has ended'
+  python3 -I "$here/plain.py" ask "$address" "$port" 30 "$LOOK/late.jsonl" "$value" --again || true
+  server ssh "$n" "uptime; nstat -az | grep -E 'OutRsts|Drop|EstabResets'" > "$LOOK/server-2.txt" 2>&1 || true
   server wait "$n"
   after=$(server ssh "$n" cat /proc/sys/kernel/random/boot_id)
 
