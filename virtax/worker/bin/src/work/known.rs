@@ -232,7 +232,10 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         if followed.is_none() {
             return Err(format!("{NOT_KNOWN}{WAITS_FOR_VIEW}"));
         }
-        if let Some(on) = self.is_here_by_its_own_word(id) {
+        if let Some(on) = self
+            .is_here_by_its_own_word(id)
+            .filter(|_| !crate::work::known::open("ownword"))
+        {
             return Err(format!(
                 "{NOT_KNOWN}whether it is this server's. The cluster has it on {on}, and has not taken or refused yet what this server said of it"
             ));
