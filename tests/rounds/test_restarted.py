@@ -41,7 +41,8 @@ def in_second(change):
 
 @pytest.mark.parametrize("change, why", [
     # As it was seen: the old piece of one machine has the name that another one got after the restart.
-    (lambda before, after: before["held"].update(mch_2=["region-3", "region-2"]), "the record gives region-3 to 2 machines"),
+    (lambda before, after: before["held"].update(mch_2=["region-3", "region-2"]), "the record gives region-3 to 2 machines before"),
+    (lambda before, after: after["held"].update(mch_2=["region-3", "region-2"]), "the record gives region-3 to 2 machines after"),
     (lambda before, after: after.update(waits=["mch_2.json", "mch_3.json"]), "the worker did not take mch_2 back; the worker did not take mch_3"),
     (lambda before, after: before["held"].pop("mch_1"), "the record has no memory for mch_1"),
     (lambda before, after: after["starts"].update(mch_3=""), "mch_3 does not answer after the crash"),
@@ -78,6 +79,7 @@ case $what in
     command=${command//\/proc\/sys\/kernel\/random\/boot_id/$at/boot}; command=${command//\/proc\/cmdline/$at/line}
     command=${command//\/var\/lib\/virtax\/worker\//$at/}; command=${command//\/keep\/worker/$at/keep}
     command=${command//\/root\/python.disk/$at/disk}; command=${command//\/usr\/lib\/raise\/raise/$at/bin/raise}
+    command=${command//\/root\/raise\/programs\/raise/$at/bin/raise}; command=${command//\/sys\/kernel\/kexec_crash_size/$at/size}
     bash -c "$command" ;;
   crash) linux; echo "quiet raise.boot=$(cat "$at/before") ro" > "$at/line" ;;
 esac
@@ -106,7 +108,7 @@ def test_the_script_restarts_and_crashes_and_asks(tmp_path, wrong):
     for folder in "bin", "starts", "keep":
         (at / folder).mkdir(parents=True)
     for name, text in ("server.sh", SERVER), ("bin/vx", VX), ("bin/systemctl", SYSTEMCTL), ("bin/raise", "#!/bin/sh\n"), \
-            ("bin/journalctl", "#!/bin/sh\n"), ("disk", "dsk_0"), ("boot", "one"), ("line", "quiet"):
+            ("bin/journalctl", "#!/bin/sh\n"), ("disk", "dsk_0"), ("boot", "one"), ("line", "quiet"), ("size", "1"):
         (at / name).write_text(text)
         (at / name).chmod(0o755)
     env = dict(os.environ, SERVER=str(at / "server.sh"), FAKE=str(at), **({"WRONG": "1"} if wrong else {}))

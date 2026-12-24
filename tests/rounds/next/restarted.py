@@ -22,8 +22,9 @@ def wrong(before, after, machines):
         found.append("no second Linux waited before the crash")
     if sorted(before["starts"]) != sorted(machines) or sorted(after["starts"]) != sorted(machines):
         found.append("not all machines were asked")
-    regions = Counter(name for names in before["held"].values() for name in names)
-    found += [f"the record gives {name} to {count} machines" for name, count in sorted(regions.items()) if count > 1]
+    for when, looked in ("before", before), ("after", after):
+        regions = Counter(name for names in looked["held"].values() for name in names)
+        found += [f"the record gives {name} to {count} machines {when} the crash" for name, count in sorted(regions.items()) if count > 1]
     found += [f"the record has no memory for {machine}" for machine in machines if not before["held"].get(machine)]
     for machine in machines:
         was, now = before["starts"].get(machine), after["starts"].get(machine)

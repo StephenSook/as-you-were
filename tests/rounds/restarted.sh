@@ -65,7 +65,11 @@ boot=$(on cat /proc/sys/kernel/random/boot_id)
 for time in $(seq "$times"); do
   say "restart $time"
   on 'systemctl reboot' || true # ignored: the connection ends with the server
-  boot=$(other "$boot")
+  other "$boot" > /dev/null
+  server wait "$n" >&2
+  # A start that found no room for a second Linux is done again, as an ordinary restart like this one.
+  bash "$here/next.sh" placed "$n" >> "$out/placed.txt" || { echo 'NOT A RESULT: the server has no second Linux again' >&2; exit 2; }
+  boot=$(on cat /proc/sys/kernel/random/boot_id)
   # shellcheck disable=SC2016 # jq reads this
   settled "$out/before-$time.json" '.loaded == "0" and all(.starts[]; . != "")'
   say "crash $time"
