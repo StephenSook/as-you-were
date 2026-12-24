@@ -66,12 +66,23 @@ on "mv /keep/aside /keep/machines/$usual"
 check 'with it back all is well' '0 yes' "$(status back)"
 # Without the worker, which would begin such a machine anew. The new name is on the same file system, or it would be a new file.
 on 'systemctl stop virtax-worker; mkdir /run/aside; mv /run/virtax/vmm/*.sock /run/aside'
-unheard=$(status unheard)
-check 'planted: the monitors have lost their sockets, and raise status names their processes' "0 yes, except $(on 'pgrep -cx virtax-vmm') machines" "$unheard"
-check 'each of them' "$(on 'pgrep -x virtax-vmm' | xargs)" \
-  "$(sed -n 's/^NOT PROTECTED: the machine of process \([0-9]*\): its monitor has no socket any more.*/\1/p' "$out/unheard.txt" | xargs)"
+# One has nothing at its name, one a file, and one a socket at which nobody listens. Some of the monitors have no machine yet.
+# shellcheck disable=SC2016 # it runs over there
+on 'cd /run/virtax/vmm; set -- /run/aside/*; : > "${1##*/}"
+  python3 -I -c "import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "${2##*/}"'
+unknown='yes, but whether each machine is protected is not known'
+of() { sed -n "s/^NOT KNOWN: whether virtax's monitor with the process \([0-9]*\) has a machine that a crash would end: $2.*/\1/p" "$out/$1.txt" | sort | xargs; }
+check 'planted: nobody listens where the monitors should, and that is no plain yes' "0 $unknown" "$(status unheard)"
+check 'each of them is named by its process' "$(on 'pgrep -x virtax-vmm' | sort | xargs)" "$(of unheard 'it does not listen at ')"
+check 'and none is called a machine' 0 "$(says unheard 'the machine ')"
 on 'mv /run/aside/* /run/virtax/vmm; rmdir /run/aside; systemctl start virtax-worker'
 check 'with them back all is well' '0 yes' "$(status heard)"
+on 'mkdir /run/other; systemd-run --quiet --unit other /usr/local/bin/virtax-vmm --orders /run/other/vmm.other.sock; sleep 2'
+other=$(on 'systemctl show --property MainPID --value other')
+check 'a monitor in another folder is asked as well' '0 yes' "$(status other)"
+on "kill -STOP $other"
+check 'planted: that one gives no answer, and is named' "0 $unknown $other" "$(status mute) $(of mute 'it gives no answer in ')"
+on "kill -CONT $other; systemctl stop other; rm -r /run/other"
 
 echo '== PLANTED: the start of the kept disk is lost'
 zeros='dd if=/dev/zero of=/dev/pmem0 bs=4096 count=1 conv=notrunc,fsync status=none'

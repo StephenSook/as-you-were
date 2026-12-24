@@ -46,10 +46,12 @@ const USAGE: &str = "usage: raise-next check\n\
                      for it.\n\
                      usage: raise-next unprotected\n\
                      The machines that run in this server and that a crash would end, one in a line, with a tab before \
-                     the reason.\n\
+                     the reason. Then \"monitor\" and the process of each one that does not say which machine it \
+                     has, and why.\n\
                      usage: raise-next region\n\
                      How many bytes the kept region has left, and how many its machines may still take of it. Nothing \
                      where no region is kept.";
+const PROCESSES: &str = "/proc";
 /// Brings the network back (raise/net), and what it goes by. Its two outputs go into the file.
 const NET: &str = "/bin/raise-net";
 const NET_FILE: &str = "/keep/raise/net.json";
@@ -141,8 +143,11 @@ fn living() -> Result<(), String> {
 fn unprotected() -> Result<(), String> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().map_err(|error| format!("no runtime: {error}"))?;
-    let machines = runtime.block_on(machines::unprotected(Path::new(programs::MONITORS), Path::new(MACHINES)))?;
-    machines.iter().for_each(|(machine, why)| println!("{machine}\t{}", why.replace(['\n', '\t'], " ")));
+    let folders = [PROCESSES, programs::MONITORS, MACHINES].map(Path::new);
+    let told = runtime.block_on(machines::unprotected(folders[0], folders[1], folders[2]))?;
+    let line = |who: &str, why: &str| println!("{who}\t{}", why.replace(['\n', '\t'], " "));
+    told.without.iter().for_each(|(machine, why)| line(machine, why));
+    told.silent.iter().for_each(|(process, why)| line(&format!("monitor {process}"), why));
     Ok(())
 }
 
