@@ -150,24 +150,6 @@ ready() {
   prepare "$2"
 }
 
-play() {
-  local run=$1 orders=${AYW_ORDERS:-results/orders.jsonl} code=0 began said
-  shift 2
-  # again.py takes no list in which another name stands.
-  [[ $run =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { printf '%q is no name of a run\n' "$run" >&2; exit 2; }
-  if [ -f "$orders" ] && grep -qF "\"run\": \"$run\"" "$orders"; then
-    echo "$run was ordered already. Give the new round another name" >&2
-    exit 2
-  fi
-  began=$(date -u +%FT%T+00:00)
-  said=$(mktemp)
-  "$@" 2>&1 | tee "$said" || code=${PIPESTATUS[0]}
-  # ignored: it has said why the round stays in the number
-  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" "results/$run" || true
-  rm -- "$said"
-  exit "$code"
-}
-
 # A machine that does not come back leaves connections behind. Whoever has one waits for ever when nothing answers for it.
 left() { # left <n> <folder>
   local out=$2 at hears before name machines
@@ -201,11 +183,29 @@ left() { # left <n> <folder>
   python3 -I "$here/next/left.py" "$out"
 }
 
+play() {
+  local run=$1 orders=${AYW_ORDERS:-results/orders.jsonl} code=0 began said
+  shift 2
+  # again.py takes no list in which another name stands.
+  [[ $run =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { printf '%q is no name of a run\n' "$run" >&2; exit 2; }
+  if [ -f "$orders" ] && grep -qF "\"run\": \"$run\"" "$orders"; then
+    echo "$run was ordered already. Give the new round another name" >&2
+    exit 2
+  fi
+  began=$(date -u +%FT%T+00:00)
+  said=$(mktemp)
+  "$@" 2>&1 | tee "$said" || code=${PIPESTATUS[0]}
+  # ignored: it has said why the round stays in the number
+  [ "$code" != 75 ] || python3 "$here/again.py" --ended "$orders" "$run" "$said" "$began" "results/$run" || true
+  rm -- "$said"
+  exit "$code"
+}
+
 case ${1:-} in
   ready) [ $# = 3 ] && [ -d "$3" ] || usage; ready "$2" "$3" ;;
   placed) [ $# = 2 ] || usage; n=$2; placed; loaded ;;
-  play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
   left) [ $# = 3 ] && [ ! -e "$3" ] || usage; left "$2" "$3" ;;
+  play) [ $# -ge 4 ] && [ "$3" = -- ] || usage; shift; play "$@" ;;
   more) [ $# = 3 ] && [ -d "$3" ] || usage; n=$2; prepare "$3" ;;
   *) usage ;;
 esac
