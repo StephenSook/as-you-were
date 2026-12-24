@@ -3926,7 +3926,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     slot.running = found_again(&self.shared, id).await;
                     slot.quiet = None;
                     // A vmm that the work had may still have the machine.
-                    if self.shared.raised.is_some() && slot.running.is_none() {
+                    if false {
                         let sockets = &self.shared.parts.sockets;
                         let sockets = sockets.read().expect("the sockets are not poisoned");
                         let had = slot.given.take().into_iter();
