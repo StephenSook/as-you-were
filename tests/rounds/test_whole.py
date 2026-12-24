@@ -97,6 +97,19 @@ def test_more_than_may_stay_away(tmp_path):
     assert code == 1 and "WRONG, more than 768 MiB stay away; 896 MiB less" in said and "without a name" not in said, said
 
 
+def test_a_block_that_an_earlier_linux_left_has_the_size_that_it_had_there(tmp_path):
+    """On a large server one Linux has blocks of 2 GiB and the next one of 128 MiB. The first name stands for all 16."""
+    long_ago = left(0, "woke", 16 * BLOCK) | dict(by="b1")
+    first = linux(1, block=16 * BLOCK, memory=[[16 * BLOCK, 50 * BLOCK], [58 * BLOCK, END]], grown=dict(reasons=[], left=[long_ago]))
+    later = dict(memory=[[16 * BLOCK, 50 * BLOCK], [58 * BLOCK, END - BLOCK]])
+    code, said = judge(tmp_path, linux(0), first, linux(2, grown=dict(reasons=[], left=[long_ago, left(99, "Reserved") | dict(by="b2")]), **later))
+    assert "without a name" not in said and "2176 MiB less" in said.splitlines()[2], said
+
+    # And a small one of the Linux that runs now is none of 2 GiB because an earlier Linux had such.
+    code, said = judge(tmp_path, linux(0), first, linux(2, grown=dict(reasons=[], left=[left(0, "woke") | dict(by="b2"), left(99, "Reserved") | dict(by="b2")]), **later))
+    assert code == 1 and "1920 MiB stay away without a name" in said.splitlines()[2], said
+
+
 def test_the_other_judge_allows_as_much():
     """still/count.py is a script that cannot be loaded, so its line is read."""
     folder = Path(__file__).resolve().parent

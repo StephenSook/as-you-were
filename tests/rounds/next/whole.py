@@ -100,14 +100,15 @@ def row(linuxes):
     return ordered
 
 
-def wrong(first, linux):
-    """What is not as it has to be in a Linux after a crash, and the MiB that it has not got."""
+def wrong(first, linux, sizes):
+    """What is not as it has to be in a Linux after a crash, and the MiB that it has not got. `sizes` has the size of a block
+    in each Linux of the row: a large server does not have the same in all, and a name is for one of the Linux that gave it."""
     grown, worker = linux["grown"], linux["worker"]
     if not grown:
         return ["it did not take the dead Linux' memory"], None
     missing = without(every(first), every(linux))
     away = size(missing) / MIB
-    unnamed = size(without(missing, [(left["at"], left["at"] + linux["block"]) for left in grown["left"]])) / MIB
+    unnamed = size(without(missing, [(left["at"], left["at"] + sizes.get(left["by"], 0)) for left in grown["left"]])) / MIB
     part = share(first, linux)
     found = list(grown["reasons"])
     if linux["loaded"][0] != 0 or "NOT PROTECTED" in linux["loaded"][1] or not linux["place"]:
@@ -131,13 +132,14 @@ def judge(folder, crashes):
     try:
         linuxes = [json.loads(path.read_text()) for path in sorted(folder.glob("*.json"))]
         first, *others = row(linuxes)
+        sizes = {linux["boot"]: linux["block"] for linux in linuxes}
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"NOTHING SHOWN: {error}")
         return 1
     bad = 0
     print(f"before: {size(every(first)) / MIB:.0f} MiB with the place of the second Linux, {first['processors']} processors")
     for number, linux in enumerate(others, 1):
-        found, away = wrong(first, linux)
+        found, away = wrong(first, linux, sizes)
         bad += bool(found)
         names = {}
         for left in (linux["grown"] or {}).get("left", []):
