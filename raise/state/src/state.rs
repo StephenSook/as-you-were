@@ -7,7 +7,7 @@
 
 use crate::names::*;
 use crate::record::{self, Host, Object, Record, long, word};
-use crate::{msrs, saved, xsave};
+use crate::{behind, msrs, saved, xsave};
 use kvm_bindings as kvm;
 use std::fmt;
 use std::mem::offset_of;
@@ -94,27 +94,67 @@ pub fn machine(record: &Record<'_>, number: u64) -> Result<Machine, NotWhole> {
         return Err(format!("{} of its {has} processors are written down", processors.len()).into());
     }
     let mut whole = Machine { state: saved::State::default(), exits: Vec::new(), notes: Vec::new() };
+    let mut behind = Vec::new();
     for (at, entry) in processors {
         let processor = entry.id;
         let read = Processor::find(record, &machine, at, entry).and_then(|mut read| {
             let state = read.state()?;
-            Ok((state, read.exit(), read.notes))
+            Ok((state, read.exit(), read.behind(), read.notes))
         });
-        let (state, exit, notes) = read.map_err(|why| NotWhole { processor: Some(processor), why })?;
+        let (state, exit, asked, notes) = read.map_err(|why| NotWhole { processor: Some(processor), why })?;
+        behind.push(asked);
         whole.state.processors.push(state);
         whole.state.present.push(processor);
         whole.exits.push(exit);
         whole.notes.extend(notes.into_iter().map(|note| format!("processor {processor}: {note}")));
     }
+    let mut lines = machine.lines();
+    whole.catch_up(behind, &mut lines)?;
     whole.state.cpus = whole.state.present.len() as u32;
     whole.state.chips = Some(saved::Chips {
         clock: bytes(&clock),
-        irqchips: vec![machine.old_chip(0)?, machine.old_chip(1)?, machine.io_chip()],
+        irqchips: vec![machine.old_chip(0)?, machine.old_chip(1)?, machine.io_chip(&lines)],
         crashed_at: record.head.counter,
         ..Default::default()
     });
     record.names.all_found()?;
     Ok(whole)
+}
+
+/// What a processor's own way of running its local controller left to KVM.
+struct Behind {
+    newer: bool,
+    asked: Option<behind::Asked>,
+    counted: u32,
+}
+
+impl Machine {
+    /// Does to the interrupt controllers what KVM had not done yet. `lines` are those of the common one.
+    fn catch_up(&mut self, left: Vec<Behind>, lines: &mut [u64]) -> Result<(), NotWhole> {
+        let processors = self.state.processors.iter_mut().zip(&self.state.present);
+        let (mut locals, events): (Vec<_>, Vec<_>) = processors
+            .zip(left)
+            .map(|((processor, id), Behind { newer, asked, counted })| {
+                let local = behind::Local { id: *id, newer, page: &mut processor.lapic, asked, counted, nmi: false };
+                (local, &mut processor.events)
+            })
+            .unzip();
+        let said = behind::follow(&mut locals).map_err(|(id, why)| NotWhole { processor: Some(id), why })?;
+        self.notes.extend(said.into_iter().map(|(id, words)| format!("processor {id}: {words}")));
+        let opened = behind::open(lines, |vector| locals.iter().any(|local| local.has(vector)));
+        self.notes.extend(opened.iter().map(|line| format!("the interrupt of line {line} had ended")));
+        for (local, events) in locals.iter().zip(events) {
+            if local.nmi {
+                // One waits behind one that is being handled, and two when none is.
+                let at = |member: usize| events[member];
+                let held = at(offset_of!(kvm::kvm_vcpu_events, nmi.masked)) != 0
+                    || at(offset_of!(kvm::kvm_vcpu_events, nmi.injected)) != 0;
+                let waits = offset_of!(kvm::kvm_vcpu_events, nmi.pending);
+                events[waits] = (events[waits] + 1).min(if held { 1 } else { 2 });
+            }
+        }
+        Ok(())
+    }
 }
 
 pub fn bytes<T: IntoBytes + Immutable>(value: &T) -> Vec<u8> {
@@ -192,7 +232,12 @@ impl Shared<'_> {
         Ok(bytes(&state))
     }
 
-    fn io_chip(&self) -> Vec<u8> {
+    /// How each line of the common controller is set, and whether its interrupt went out.
+    fn lines(&self) -> [u64; kvm::KVM_IOAPIC_NUM_PINS as usize] {
+        std::array::from_fn(|at| self.ioapic.long(IOAPIC_TABLE, at))
+    }
+
+    fn io_chip(&self, lines: &[u64]) -> Vec<u8> {
         let chip = &self.ioapic;
         let mut state = kvm::kvm_ioapic_state {
             base_address: chip.get(IOAPIC_BASE),
@@ -202,9 +247,7 @@ impl Shared<'_> {
             irr: (chip.get(IOAPIC_WAITING) & !chip.get(IOAPIC_DELIVERED)) as u32,
             ..Default::default()
         };
-        for (at, line) in state.redirtbl.iter_mut().enumerate() {
-            line.bits = chip.long(IOAPIC_TABLE, at);
-        }
+        state.redirtbl.iter_mut().zip(lines).for_each(|(line, bits)| line.bits = *bits);
         let mut whole = kvm::kvm_irqchip { chip_id: kvm::KVM_IRQCHIP_IOAPIC, ..Default::default() };
         whole.chip.ioapic = state;
         bytes(&whole)
@@ -225,14 +268,33 @@ enum Phase {
 }
 
 /// Registers of the local interrupt controller, by their place in its page.
-mod apic {
+pub mod apic {
     pub const ID: usize = 0x20;
     pub const PRIORITY: usize = 0x80;
+    /// A write here ends the interrupt that is being handled.
+    pub const END: usize = 0xb0;
+    pub const LOGICAL_ID: usize = 0xd0;
+    pub const LOGICAL_FORM: usize = 0xe0;
+    pub const SWITCH: usize = 0xf0;
     pub const SERVICE: usize = 0x100;
+    /// Which interrupts come from a line that says for how long it wants something.
+    pub const LEVELS: usize = 0x180;
     pub const WAITING: usize = 0x200;
+    pub const MESSAGE: usize = 0x300;
+    /// The first of the local sources of interrupts, and the last one that a guest here has.
     pub const TIMER: usize = 0x320;
+    pub const LAST_SOURCE: usize = 0x370;
     pub const COUNT: usize = 0x380;
     pub const LEFT: usize = 0x390;
+    pub const DIVIDE: usize = 0x3e0;
+
+    pub fn get(page: &[u8], at: usize) -> u32 {
+        crate::record::word(page, at)
+    }
+
+    pub fn set(page: &mut [u8], at: usize, value: u32) {
+        page[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
 
     /// Where the bit of a vector is, in one of the two rows of 256.
     pub fn bit(row: usize, vector: u32) -> (usize, u32) {
@@ -722,7 +784,7 @@ impl<'a> Processor<'a> {
     }
 
     fn set_register(&mut self, at: usize, value: u32) {
-        self.apic[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        apic::set(&mut self.apic, at, value);
     }
 
     fn vector(&self, noted: u32) -> Result<u32, String> {
@@ -813,6 +875,18 @@ impl<'a> Processor<'a> {
             self.notes.push(format!("the guest had ended interrupt {vector}"));
         }
         Ok(())
+    }
+
+    fn behind(&self) -> Behind {
+        // While the guest runs, and once KVM is on its way back in, the control block has no exit that is still open.
+        let open = self.at_work() && matches!(self.phase, Phase::Leaving | Phase::Away);
+        let exit = self.vmcb.get(VMCB_EXIT) as u32;
+        let asked = || behind::asked(exit, self.vmcb.get(VMCB_EXIT_FIRST), self.vmcb.get(VMCB_EXIT_SECOND));
+        Behind {
+            newer: self.vcpu.get(VCPU_APIC_BASE) & 1 << 10 != 0,
+            asked: open.then(asked).flatten(),
+            counted: self.lapic.get(LAPIC_COUNTED) as u32,
+        }
     }
 
     fn timer(&mut self) {
@@ -1252,6 +1326,54 @@ mod tests {
         // Any other reason says nothing of a place.
         let halted = Exit { reason: kvm::KVM_EXIT_HLT, inside: true, ..Default::default() };
         assert_eq!(last(&left(kvm::KVM_EXIT_HLT, [7; 6])), halted);
+    }
+
+    #[test]
+    fn what_the_processor_left_to_kvm_is_done_for_the_machine() {
+        const ACCESS: u32 = 0x402;
+        const LINE: u32 = 1 << 15 | 1 << 14 | TIMER;
+        let nmis = offset_of!(kvm::kvm_vcpu_events, nmi.pending);
+        // The guest had ended the interrupt of a line, which only KVM can tell the common controller.
+        let ended = || {
+            let mut made = Made::new();
+            made.in_service(TIMER);
+            made.word(made.machine[record::IOAPIC] + made.names.at(IOAPIC_TABLE).at as usize, LINE);
+            made.set(record::VMCB, VMCB_EXIT, ACCESS);
+            made.set(record::VMCB, VMCB_EXIT_FIRST, apic::END as u32);
+            made.word(made.processor[record::VMCB] + made.names.at(VMCB_EXIT_FIRST).at as usize + 4, 1);
+            made.set(record::VMCB, VMCB_EXIT_SECOND, TIMER);
+            made
+        };
+        let came = |made: &Made| {
+            let whole = made.whole().expect("a whole machine");
+            let chips = whole.state.chips.expect("its chips").irqchips;
+            let table = offset_of!(kvm::kvm_irqchip, chip) + offset_of!(kvm::kvm_ioapic_state, redirtbl);
+            let (at, bit) = apic::bit(apic::SERVICE, TIMER);
+            let processor = &whole.state.processors[0];
+            (word(&processor.lapic, at) & bit != 0, word(&chips[2], table), processor.events[nmis])
+        };
+        assert_eq!(came(&ended()), (false, 1 << 15 | TIMER, 0));
+        // Its thread was out of KVM_RUN, or the guest ran again: that exit is long over.
+        let mut over = ended();
+        over.set(record::FPSTATE, FPSTATE_IN_USE, 0);
+        assert_eq!(came(&over), (true, LINE, 0));
+        let mut over = ended();
+        over.entry(offset_of!(record::Processor, inside), 1);
+        assert_eq!(came(&over), (true, LINE, 0));
+        // An NMI for itself, which waits behind the one that it handles.
+        for (masked, before, after) in [(0, 0, 1), (0, 1, 2), (0, 2, 2), (1, 0, 1), (1, 1, 1)] {
+            let mut made = Made::new();
+            made.set(record::VMCB, VMCB_EXIT, 0x401);
+            made.set(record::VMCB, VMCB_EXIT_FIRST, 1 << 18 | 1 << 14 | 4 << 8);
+            made.set(record::SVM, SVM_NMI_MASKED, masked);
+            made.set(record::SVM, VCPU_NMIS_PENDING, before);
+            assert_eq!(came(&made).2, after, "{masked} {before}");
+        }
+        // Who cannot go on is named, with its number.
+        let mut made = Made::new();
+        made.set(record::VMCB, VMCB_EXIT, 0x401);
+        made.set(record::VMCB, VMCB_EXIT_FIRST, 1 << 14 | 5 << 8);
+        assert_eq!(made.whole().map(|_| ()), Err("processor 0: it was starting another processor".into()));
     }
 
     #[test]

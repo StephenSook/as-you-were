@@ -79,8 +79,6 @@
 	place(KVM_IOAPIC, "kvm.arch.vioapic") \
 	place(KVM_PIC, "kvm.arch.vpic") \
 	place(KVM_ENCRYPTED, "kvm_svm.sev_info.active") \
-	place(KVM_INHIBITED, "kvm.arch.apicv_inhibit_reasons") \
-	place(APICV_DISABLED, "APICV_INHIBIT_REASON_DISABLED") \
 	place(DEBUG_WONT_EXIT, "KVM_DEBUGREG_WONT_EXIT") \
 	place(TASK_RUNTIME, "task_struct.se.sum_exec_runtime") \
 	place(IOAPIC, "kvm_ioapic") \
@@ -958,12 +956,6 @@ static long virtax_crash_arm(struct virtax_crash_arm __user *user)
 	return copy_to_user(user, &arm, sizeof(arm)) ? -EFAULT : 0;
 }
 
-/* Whether KVM may let the processor deliver interrupts itself, behind the back of what is noted here. */
-static bool virtax_crash_apicv(const void *machine)
-{
-	return !(virtax_crash_get(machine, AT_KVM_INHIBITED) & BIT_ULL(places[AT_APICV_DISABLED].at));
-}
-
 static u32 virtax_crash_refuses(const struct virtax_crash_file *own, struct file *file)
 {
 	const struct module *owner = file->f_op->owner;
@@ -989,8 +981,6 @@ static u32 virtax_crash_refuses(const struct virtax_crash_file *own, struct file
 	if (!virtax_crash_get(vcpu, AT_VCPU_APIC) || !virtax_crash_get(machine, AT_KVM_IOAPIC) ||
 	    !virtax_crash_get(machine, AT_KVM_PIC))
 		return VIRTAX_CRASH_NO_CHIPS;
-	if (virtax_crash_apicv(machine))
-		return VIRTAX_CRASH_APICV;
 	fpstate = virtax_crash_pointer(vcpu, AT_VCPU_FPSTATE);
 	if (virtax_crash_get(fpstate, AT_FPSTATE_SIZE) > VIRTAX_CRASH_XSAVE)
 		return VIRTAX_CRASH_PARTS;

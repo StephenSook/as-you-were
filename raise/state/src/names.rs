@@ -136,6 +136,8 @@ names! {
     VMCB "vmcb" 0
     VMCB_INTERCEPTS "vmcb.control.intercepts" 0
     VMCB_EXIT "vmcb.control.exit_code" 0
+    VMCB_EXIT_FIRST "vmcb.control.exit_info_1" 8
+    VMCB_EXIT_SECOND "vmcb.control.exit_info_2" 8
     VMCB_LEFT_OVER "vmcb.control.exit_int_info" 4
     VMCB_LEFT_OVER_ERROR "vmcb.control.exit_int_info_err" 4
     VMCB_HANDED "vmcb.control.event_inj" 4
@@ -189,6 +191,7 @@ names! {
     LAPIC_TARGET "kvm_lapic.lapic_timer.target_expiration" 8
     LAPIC_DEADLINE "kvm_lapic.lapic_timer.tscdeadline" 8
     LAPIC_FIRED "kvm_lapic.lapic_timer.pending.counter" 4
+    LAPIC_COUNTED "kvm_lapic.lapic_timer.timer_mode" 4
 
     FPSTATE "fpstate" 0
     FPSTATE_SIZE "fpstate.size" 4
@@ -210,7 +213,6 @@ names! {
     KVM_IOAPIC "kvm.arch.vioapic" 8
     KVM_PIC "kvm.arch.vpic" 8
     KVM_ENCRYPTED "kvm_svm.sev_info.active" 1
-    KVM_INHIBITED "kvm.arch.apicv_inhibit_reasons" 8
     KVM_WALL_CLOCK "kvm.arch.wall_clock" 8
     KVM_MASTER_CLOCK "kvm.arch.use_master_clock" 1
     KVM_MASTER_NS "kvm.arch.master_kernel_ns" 8
@@ -300,7 +302,6 @@ names! {
     DEBUG_WONT_EXIT "KVM_DEBUGREG_WONT_EXIT" 0
     INTERCEPT_CR0_WRITE "INTERCEPT_CR0_WRITE" 0
     INTERCEPT_CR8_WRITE "INTERCEPT_CR8_WRITE" 0
-    APICV_DISABLED "APICV_INHIBIT_REASON_DISABLED" 0
 }
 
 /// The tracepoints and the functions that the crash path's notes hang on, with what it takes each of them to be handed.
@@ -632,7 +633,7 @@ pub mod tests {
         for word in [
             "dr6",
             "event_inj",
-            "apicv_inhibit_reasons",
+            "exit_info_2",
             "VCPU_REGS_R15",
             "kvm_apic_ack_interrupt",
             "btf_trace_kvm_exit",
