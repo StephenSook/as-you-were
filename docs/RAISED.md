@@ -45,7 +45,7 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
 | the file was written anew while the worker looked at the machine | leaves the file and looks again |
 | no monitor, `why` says why or the file is from a Linux before, `until` is `stop`, and the cluster has the machine running here and wants nothing else of it | has the cluster stop it, step by step (below). A move that it was on is called off first, with the reason. It is started only when a person asks for it |
-| no monitor, and another monitor here does not say which machine it has | does nothing for the machine, since that monitor may have it: no stop goes through, and the cluster is not told that the machine is stopped. The `waiting` text names the monitor's socket, the worker's log also each machine that it may have |
+| no monitor, and another monitor here does not say which machine it has | does nothing for the machine, since that monitor may have it: no stop goes through, no disk is let go, and the cluster is not told that the machine is stopped. The `waiting` text names the monitor's socket, the worker's log also each machine that it may have |
 | no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor, in every other case | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 

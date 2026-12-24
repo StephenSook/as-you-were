@@ -672,10 +672,16 @@ async fn a_move_of_a_machine_that_did_not_come_back_ends_with_its_reason_first()
     assert_eq!(placed.on.as_deref(), Some("worker-0"), "it is still here");
     assert_eq!(staged.kept(machine).disk.as_deref(), Some("worker-0"));
 
+    let (told, off) = (Instant::now(), staged.said_called_off(machine));
+    assert_eq!(off.expect("it is told").times, 1, "it is called off once");
+    shown(&staged, machine, "it is stopped after that", |placed| {
+        placed.phase() == model::Phase::Stopped
+    })
+    .await;
+    // The stop takes the move's reason away.
+    let read = told.elapsed();
+    assert!(read > Duration::from_secs(3), "to be read for {read:?}");
     given_up(&staged, machine).await;
-    let off = staged.said_called_off(machine).expect("it is still told");
-    assert!(ends(off.doing(), &off.why), "{off:?}");
-    assert_eq!(off.times, 1, "it is called off once");
     tells_no_more(machine);
     staged.down().await;
 }

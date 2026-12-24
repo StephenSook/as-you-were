@@ -749,11 +749,13 @@ async fn a_vmm_that_does_not_answer_is_named_by_what_waits_for_it() {
         .await;
         assert_eq!(host.starts(), before, "{stopped}");
         assert_eq!(host.processes.count(), 1, "{stopped}: the other one runs");
+        soon("its disk is let go", || !host.let_go().is_empty()).await;
+        working.passes(5, &host).await;
         let let_go: BTreeSet<String> = host.let_go().into_iter().collect();
         assert_eq!(
             let_go,
             [host.volume()].into(),
-            "{stopped}: and has its disk"
+            "{stopped}: the other one has its disk"
         );
         working.end().await;
         host.end();
@@ -2159,6 +2161,28 @@ async fn a_view_that_catches_up_meanwhile_makes_nothing_older_true() {
             host.end();
         }
     }
+}
+
+/// The reason why a machine that did not come back was stopped stays, whatever
+/// this worker still waits for as it lets go of the machine's disk.
+#[tokio::test]
+async fn the_reason_of_a_lost_machine_stays_while_its_disk_waits_to_be_let_go() {
+    let host = Host::new("lost-and-waits").await;
+    host.write(&host.refused("a page is missing"));
+    host.lose_the_vmms();
+    host.here.lock().unwrap().never_sized = true;
+    let working = host.work(NOW);
+    host.is_lost(&["a page is missing"]).await;
+    soon("its file goes", || !host.file().exists()).await;
+    working.passes(10, &host).await;
+    assert_eq!(
+        host.let_go(),
+        [""; 0],
+        "the storage server said nothing yet"
+    );
+    host.is_lost(&["a page is missing"]).await;
+    working.end().await;
+    host.end();
 }
 
 /// An ordinary machine that ended with the Linux before waits for the view

@@ -5900,13 +5900,19 @@ impl<C: Cluster, P: Processes> Shared<C, P> {
         }
         if !awaiting.is_empty() {
             tracing::info!(%id, disks = ?awaiting, "the machine's disks wait for the storage server to say, on its new link, what it holds and what it does not serve");
-            waiting::says(
-                id,
-                waiting::Source::LinkWord,
-                String::from(
-                    "its disks wait for the storage server to say, on its new link, what it holds and what it does not serve",
-                ),
-            );
+            // What the cluster says of a machine on no worker is why it was
+            // stopped: that stays.
+            let state = self.parts.cluster.state();
+            let stopped = state.machines.get(id).is_some_and(|it| it.on.is_none());
+            if self.raised.is_none() || !stopped {
+                waiting::says(
+                    id,
+                    waiting::Source::LinkWord,
+                    String::from(
+                        "its disks wait for the storage server to say, on its new link, what it holds and what it does not serve",
+                    ),
+                );
+            }
             let said = self
                 .until_heard(
                     SERVER_SAYS,
