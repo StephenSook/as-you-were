@@ -23,7 +23,8 @@ use std::time::{Duration, Instant};
 
 use prost::Message;
 use virtax_machine::proto as machine;
-use virtax_vmm::keep::record::{Record, newest};
+use virtax_vmm::keep::access::Numbers;
+use virtax_vmm::keep::record::{Record, counts, newest};
 use virtax_vmm::keep::{After, load};
 use virtax_vmm::proto::{kept, saved};
 use virtax_vmm::*;
@@ -1068,6 +1069,83 @@ async fn a_machine_that_restarts_itself_before_its_disk_is_there_has_it() {
         ));
         checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
         assert!(!lacks.iter().any(|lack| lack.contains("block")));
+    }
+}
+
+/// What was written for a machine until now.
+#[derive(Clone, Copy, Default)]
+struct Cost {
+    /// How often each of [`RECORDS`] was written, the nanoseconds that took
+    /// together, and the longest.
+    records: [[u64; 3]; RECORDS.len()],
+    /// The accesses to devices, each with two numbers written for it.
+    accesses: u64,
+    /// The disk's requests that were answered.
+    requests: u64,
+}
+
+const RECORDS: [&str; 6] = [
+    "devices",
+    "serial",
+    "hotplug",
+    "processors",
+    "plugged",
+    "order",
+];
+
+impl Cost {
+    fn of(round: &Round, processors: usize) -> Self {
+        let numbers = Numbers::open(&round.keep.join("access")).unwrap();
+        let says = round.seen.says();
+        Self {
+            records: RECORDS.map(|record| counts(&round.keep.join(record)).unwrap()),
+            accesses: (0..processors).map(|id| numbers.read(id).unwrap()[0]).sum(),
+            requests: says.number("writes") + says.number("reads") + says.number("flushes"),
+        }
+    }
+
+    /// Says what came since `before`.
+    fn report(&self, before: &Self, what: &str) {
+        let mut said = format!(
+            "cost {what}: {} accesses, {} disk requests",
+            self.accesses - before.accesses,
+            self.requests - before.requests,
+        );
+        let mut all = [0, 0];
+        for ((name, now), then) in RECORDS.iter().zip(self.records).zip(before.records) {
+            let [writes, took] = [now[0] - then[0], now[1] - then[1]];
+            (all[0], all[1]) = (all[0] + writes, all[1] + took);
+            said += &format!(", {name} {writes}");
+        }
+        let longest = self.records.iter().map(|record| record[2]).max().unwrap();
+        result(&format!(
+            "{said}, records {} in {} ns, the longest until then {longest} ns",
+            all[0], all[1],
+        ));
+    }
+}
+
+/// How often a machine's records are written while it starts, in ten seconds
+/// of its disk and its connection, and in ten more while someone types.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn what_keeping_costs() {
+    const PROCESSORS: u32 = 4;
+    let busy = Duration::from_secs(number("VIRTAX_TRY_BUSY_S", 10));
+    for _ in 0..number("VIRTAX_TRY_COSTS", 3) {
+        let mut round = Round::start(PROCESSORS).await;
+        // What reads each record as it is written is in the way here.
+        round.before = None;
+        let cost = |round: &Round| Cost::of(round, PROCESSORS as usize);
+        let started = cost(&round);
+        started.report(&Cost::default(), "of a start");
+        tokio::time::sleep(busy).await;
+        let worked = cost(&round);
+        worked.report(&started, "of disk and net");
+        round.work(busy).await;
+        cost(&round).report(&worked, "of typing too");
+        let checked = round.check().await;
+        checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
     }
 }
 

@@ -76,6 +76,6 @@ echo "ends gone on from: $(count '^went on after')"
 for control in BeforeFeatures BeforeStart IndexAlone; do
   echo "control $control: $(count "^control $control [0-9]+ wrong") of $(count "^control $control ") found"
 done
-grep -E '^(held back|kept is|elsewhere|reset|restart|called)' "$out/results.txt" || true
+grep -E '^(held back|kept is|elsewhere|reset|restart|called|cost)' "$out/results.txt" || true
 grep -E '^test result|panicked' "$out/rounds.log" || true
 exit "$code"

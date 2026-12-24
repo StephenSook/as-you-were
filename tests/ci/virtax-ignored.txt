@@ -587,6 +587,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_disk_is_anothe
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	each_queue_is_called_when_its_machine_comes_back	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	the_checks_find_a_machine_that_goes_on_from_less	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	what_is_kept_is_what_a_save_gives	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	what_keeping_costs	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/plugged_inside.rs	a_disk_is_plugged_into_a_running_machine_and_taken_away	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
 virtax-vmm	virtax/worker/vmm/tests/plugged_inside.rs	a_machine_carried_on_keeps_its_plugged_disk	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
 virtax-vmm	virtax/worker/vmm/tests/plugged_net.rs	a_disk_let_go_late_after_its_unplug_was_kept_completes_that_unplug	not run	boots a machine with init and the guest module from its assets: needs KVM, VIRTAX_TRY_KERNEL, VIRTAX_TRY_ROOT, VIRTAX_TRY_ASSETS and VIRTAX_TRY_LIBRARY
