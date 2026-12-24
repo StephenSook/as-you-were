@@ -230,11 +230,13 @@ class Doctor(unittest.TestCase):
     def test_the_memory_that_making_the_disk_needs(self):
         """The virtual computer that makes the disk has its own size, whatever size the server gets."""
         class Here:
+            number = "1"
+
             def __init__(self, *there):
                 self.there = lambda: (there, "")
 
         def needed(memory, *there):
-            report = try_py.look(memory, Here(*there))
+            report = try_py.look(memory, [Here(*there)])
             return [x for x in report.fine + report.missing if "of memory are needed" in x][0].split(" of ")[0]
         self.assertEqual((needed(2048), needed(2048, "base"), needed(8192), needed(8192, "base")), ("4.8 GB", "2.7 GB", "9.1 GB", "9.1 GB"))
         self.assertIn(f" -m {try_py.MAKING} ", (HERE / "image.sh").read_text())
@@ -1056,7 +1058,7 @@ class Forget(unittest.TestCase):
         program = ("import datetime, importlib, sys; sys.path.insert(0, sys.argv[1]); t = importlib.import_module('try'); s = t.Server(253); s.take()\n"
                    "class Now(datetime.datetime):\n  now = classmethod(lambda c, z: c(2026, 1, 2))\n"
                    "t.datetime = type('d', (), dict(datetime=Now, timezone=datetime.timezone))\n"
-                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.control(512, s))")
+                   "(t.STATE / 'try-20260102T000000Z').mkdir(); sys.exit(t.half(512, s)[0])")
         run = subprocess.run([sys.executable, "-I", "-B", "-c", program, HERE], env={**os.environ, "AYW_STATE": str(self.state)},
                              stdin=subprocess.DEVNULL, capture_output=True, text=True)
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
