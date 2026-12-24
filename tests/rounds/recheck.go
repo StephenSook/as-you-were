@@ -666,6 +666,20 @@ func (r *round) nextWait() (wait, at int64, by string, ok bool) {
 	return wait, at, by, ok && broken == nil
 }
 
+// newcomer is how long after the order to crash a new connection had its answer. It is told and never judged, and it says
+// nothing when the old Linux could still have given that answer.
+func (r *round) newcomer() (after *int64) {
+	attempt(func() {
+		n, p := r.steps["new_connection"], r.steps["panic"]
+		began, answered := number(n["began_ms"]), number(n["answered_ms"])
+		if began >= number(p["seen_ms"])+rest && answered >= began {
+			took := answered - number(p["asked_ms"])
+			after = &took
+		}
+	})
+	return after
+}
+
 // meeting says how long the request waited that met the crash, how long the caller heard nothing
 // around it, what it was, and its place among the requests. -1: nothing shows that one met it. A pause of
 // the caller could hide the stop of the machine, so there is none from the order to crash on, until the
@@ -1439,6 +1453,7 @@ type answer struct {
 	Next      *int64   `json:"next_wait_ms"`
 	NextAt    *int64   `json:"next_wait_at_ms"`
 	NextBy    *string  `json:"next_wait_by"`
+	Newcomer  *int64   `json:"new_connection_ms"`
 	Resent    *int64   `json:"resent"`
 	Rig       *string  `json:"rig"`
 	Packets   *told    `json:"packets,omitempty"`
@@ -1460,6 +1475,7 @@ func judge(dir string) (a answer) {
 	if wait, at, by, ok := r.nextWait(); ok {
 		a.Next, a.NextAt, a.NextBy = &wait, &at, &by
 	}
+	a.Newcomer = r.newcomer()
 	if kind := kindOf(r.meta); kind != "" {
 		a.Rig = &kind
 	}

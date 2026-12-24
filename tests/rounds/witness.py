@@ -41,6 +41,8 @@ SILENT = ("connection_silent", "guest_silent")
 # A guest that started anew knows nothing of the old connections and says so when the caller's Linux
 # sends its last bytes once more. The pause before that doubles each time, up to twice the silence.
 FAREWELL = 60  # seconds
+# After a crash: how long a new connection may take to open, and then the answer on it, before the next try.
+KNOCK, REPLIED = 0.3, 2  # seconds
 OPEN, CLOSED = 1, 7  # What Linux calls the state of a TCP connection. After a reset it is the second.
 
 
@@ -340,6 +342,7 @@ class Witness:
         self.wait = 200
         self.lock = threading.Lock()
         self.enough, self.over = threading.Event(), threading.Event()
+        self.new = None
         here, there = way(target)
         self.sock = self.original = socket.socket()
         self.reverse = self.peer = self.wire = self.linux = self.kept = None
@@ -439,6 +442,30 @@ class Witness:
         except (OSError, ValueError, Missing) as exc:
             reason = type(exc).__name__
         self.mark("traffic_stopped", dict(reason=reason))
+
+    def come_new(self, target):
+        """The crash was seen. From now on a new connection is asked for too, beside the two old ones."""
+        self.new = threading.Thread(target=self.knock, args=(target,), daemon=True)
+        self.new.start()
+
+    def knock(self, target):
+        """How soon after a crash does a new connection get an answer of the guest? This is only measured. The answer
+        costs the guest one look at its secrets, and it writes nothing for it."""
+        # The old Linux ends within a moment of its last line. Until then it could still answer.
+        self.over.wait(REST / 1000)
+        end, tries, last = now() + RECOVERY, 0, False
+        while not last:
+            last = self.over.is_set() or now() > end  # Then once more, and no more after that.
+            tries, began = tries + 1, self.elapsed()
+            try:
+                with connect(target, KNOCK) as sock:
+                    row, _ = handshake(sock, "look", secrets.token_hex(32), now() + REPLIED, self.word)
+            except (OSError, ValueError):
+                self.over.wait(0.05)
+                continue
+            self.mark("new_connection", dict(began_ms=began, answered_ms=self.elapsed(), tries=tries, boot=row["boot"],
+                                             word_ok=row["word_ok"]))
+            return
 
     def exchange(self, op, timeout=None):
         """A request that got no right answer ends the witness: nothing is asked again."""
@@ -594,6 +621,10 @@ class Witness:
         return True
 
     def close(self):
+        if self.new:
+            self.over.set()
+            self.new.join()
+            self.new = None
         for name in self.noted:
             with (self.path / name).open("rb") as f:
                 os.fsync(f.fileno())

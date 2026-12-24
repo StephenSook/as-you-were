@@ -256,6 +256,7 @@ def crashed(rig, w, prior, ident, offset, at, seen, reply):
            seen_by=fields.get("seen_by", "driver"), hits=1,
            clock_source=fields.get("clock_source", "server driver"),
            line=line, console=f"console-{rig.number}.log", planted="sysrq"))
+    w.come_new(rig.target)
     rig.call("wait", timeout=rig.wait)
     excerpt(rig, w, offset)
     second = rig.again(rig.second)

@@ -24,7 +24,8 @@ else:
 
 HERE = Path(__file__).resolve().parent
 # The lines of older recorded rounds do not have these.
-NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "resent", "rig"}
+NEWER = {"waited_ms", "met_by", "next_wait_ms", "next_wait_at_ms", "next_wait_by", "new_connection_ms", "resent",
+         "rig"}
 RAW = {"events.jsonl": "witness.jsonl", "meta.json": "server.json",
        "verdict.json": "close.json", "guest.jsonl": "guest.jsonl", "caller.jsonl": "caller.jsonl",
        "tcp.jsonl": "tcp.jsonl", "packets.pcap": "packets.pcap"}

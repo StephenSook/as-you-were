@@ -170,7 +170,7 @@ def serve(conn, shell, identity, counters, console):
         hashes, verifier = ask(session, digest(hello["word"]) if mode == "tell" else "-")
         about = dict(**identity, **hashes, verifier=verifier,
                      cpus=len(os.sched_getaffinity(0)), starts=starts())
-        if mode == "tell":
+        if mode in ("tell", "look"):  # Only the first of the two brought a word. Neither writes anything.
             send(**about)
             return
         if mode == "inspect":
