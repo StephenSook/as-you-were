@@ -14,6 +14,8 @@ use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
 use std::path::Path;
 use std::ptr::NonNull;
 
+pub mod words;
+
 /// The beginning of the kernel's code. It is moved at every start, so it tells one start from another.
 const BEGINNING: &str = "_stext";
 
@@ -59,6 +61,14 @@ pub struct Dead<M> {
 }
 
 impl<M: Memory> Dead<M> {
+    /// The kernel that `told` is about, whichever it is: for what it describes there itself.
+    pub fn any(memory: M, told: &str) -> Result<Self, String> {
+        let word = |name: &str| told.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix('='));
+        let begins = word(&format!("SYMBOL({BEGINNING})")).and_then(|text| u64::from_str_radix(text, 16).ok());
+        let begins = begins.ok_or(format!("the dead kernel does not tell its {BEGINNING}"))?;
+        Self::new(memory, told, word("BUILD-ID").unwrap_or_default(), begins)
+    }
+
     /// `told` is what the dead kernel left for readers of its memory (vmcoreinfo). It has to be the kernel with this
     /// build id (in hexadecimal digits), in the start in which its code began at this address: what is known about
     /// another one says nothing about the places in this one.
