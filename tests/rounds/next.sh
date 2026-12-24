@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A test server on which a machine made with vx goes on when its Linux crashes. This only makes it ready: virtax is
 # installed by its own installer from a release with our build in it, and the kept areas and the second Linux are in
-# force. What becomes of a machine there is for tests/rounds/run.py to say (see README.md).
+# force. What becomes of a machine there is for tests/rounds/run.py to say. What it needs for a round that counts stands in
+# README.md beside this, under "Before a series".
 #
 #   next.sh ready <n> <build>   server n of tests/qemu/server.sh, new, with this build: what tests/qemu/release.sh packs,
 #                               unpacked. Or virtax-vmm, virtax-worker and the module's package alone; then our own

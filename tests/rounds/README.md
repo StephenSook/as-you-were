@@ -45,9 +45,9 @@ Two judges read these files afterwards: `judge.py` and `recheck.go`. They hold t
 the same names and were written one after the other in two languages, so that a mistake in one of them
 shows as a disagreement. The verdict that the caller itself wrote down is no input for them.
 
-The form below is schema 5. It is fixed: a later need gets a new field, never a new meaning of an old
-one. A round in an older form is INCOMPLETE, and its reason `recorded_before_form_5` says that this is
-no fault of the round. `test_form.py` compares the tables here with real files,
+The form below is schema 6. What a round of form 5 does not have stands under "Two forms", and one in a
+form before that is INCOMPLETE: its reason `recorded_before_form_5` says that this is no fault of the
+round. A later need gets a new field. `test_form.py` compares the tables here with real files,
 in both directions.
 
 ## When a crash round passes
@@ -178,6 +178,32 @@ These things need a word more:
   server a crash round has to be FAIL, that is the control.
 
 `run.py` counts a round (`hits` 1) only if the event reached the guest and `by_hand` is empty.
+
+## Before a series
+
+What whoever starts a series has to have ready. The judges ask for all of it, and what is missing is seen only when the
+crash is over: then the round is INCOMPLETE and the crash still counts.
+
+1. **A clone without a change.** Start `run.py` from a new `git clone` of the commit that the series is about, not from a
+   copy of its files and not from a tree in which somebody works (`changed_tree`, `missing_provenance`). What lies in
+   `results/` is no change. Only the clone's own commits are looked up later, so it has to be one that everybody can get.
+2. **One crash for each start of the server.** With `--takeover` a crash needs a second Linux that is loaded, and a server
+   on which machines came back has none. So: start the server in the usual way, `next.sh placed <n>` for a virtual one, then
+   one round. The next call goes on with `--from <number>`, and every call has a new name for `--run`. If none is loaded,
+   `run.py` stops before the order to crash, and that is no round.
+3. **The driver is the one of the clone.** `AYW_SERVER` can name another path, for example of the folder in which the
+   servers were made. The file there has to be the same as `tests/qemu/server.sh` of the clone, or `tests/metal/server.sh`
+   for a real server (`missing_provenance`). `AYW_SERVER_NUMBER` or `--server` says which server.
+4. **The server can say what runs on it.** It needs virtax's `/etc/virtax/worker.toml`, of which only the name of the server
+   is read (`other_server`), and with a second Linux `/usr/lib/raise/release` and `/run/raise/load.json`, which our
+   installer and `raise` write. Each program of ours has to be the one of that list, on the drive and in what runs
+   (`other_programs`).
+5. **The list of orders comes along.** `run.py` writes each order to crash into `results/orders.jsonl`, or into the file that
+   `AYW_ORDERS` names. Put the lists of all computers that gave orders for this series, one after the other, as
+   `orders.jsonl` into the folder of the series, also when a run broke off. Without its order a crash is an error for
+   `again.py`, and an order without its crash counts as a machine that did not go on.
+
+Say before the first round how many there will be, and show all of them.
 
 ## Two forms
 
