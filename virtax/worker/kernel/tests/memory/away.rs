@@ -1,6 +1,7 @@
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::thread::ScopedJoinHandle;
 use std::time::{Duration, Instant};
 
 use virtax_host_module::{Control, Held, Memory, PAGE, Pages, Storage};
@@ -133,6 +134,35 @@ fn ordered(
 pub(crate) fn put_away<'a>(control: &'a Control, file: &'a File, keep: u64) -> PuttingAway<'a> {
     ordered(control, Some(&file.host()), Some(Bytes(keep))).expect("the test machine can do this");
     PuttingAway { control, file }
+}
+
+/// Waits until the file has no room left and `filler`, which counts in `written` the pages it wrote, stands still:
+/// its fault waits for room then. On a busy host it stands still with room left too, so the module is asked.
+/// After two minutes it says what is held all the same: the caller has threads to end before it can fail.
+pub(crate) fn until_full<T>(
+    control: &Control,
+    written: &AtomicU64,
+    filler: &ScopedJoinHandle<'_, T>,
+) -> Held {
+    let mut seen = 0;
+    let mut since = Instant::now();
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        std::thread::sleep(Duration::from_millis(50));
+        let now = written.load(Ordering::Acquire);
+        assert!(
+            !filler.is_finished(),
+            "the region was written whole: nothing waited for room"
+        );
+        if now != seen {
+            (seen, since) = (now, Instant::now());
+        }
+        let held = held(control);
+        let full = held.room == Bytes(0) && since.elapsed() >= Duration::from_millis(500);
+        if full || Instant::now() >= deadline {
+            return held;
+        }
+    }
 }
 
 pub(crate) fn stop_putting_away(control: &Control) {
@@ -1713,7 +1743,7 @@ fn with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_ro
     let file = File::made("full-held", 512 * MIB);
     let away = put_away(&control, &file, 64 * MIB);
     let (region, mapping) = mapped(&control, REGION, &[], &format!("full-held-{run}"));
-    let written = std::sync::atomic::AtomicU64::new(0);
+    let written = AtomicU64::new(0);
     let stop = AtomicBool::new(false);
     let host = file.host();
     let (worst, asked, now) = std::thread::scope(|scope| {
@@ -1727,24 +1757,7 @@ fn with_the_file_full_the_module_answers_held_at_once_while_a_fault_waits_for_ro
                 written.store(index + 1, Ordering::Release);
             }
         });
-        let mut seen = 0;
-        let mut since = Instant::now();
-        let deadline = Instant::now() + Duration::from_secs(120);
-        // On a busy host the writer also stands still with room left: the module says when there is none.
-        while (since.elapsed() < Duration::from_millis(500) || held(&control).room != Bytes(0))
-            && Instant::now() < deadline
-        {
-            std::thread::sleep(Duration::from_millis(50));
-            let now = written.load(Ordering::Acquire);
-            assert!(
-                !filler.is_finished(),
-                "the region was written whole: nothing waited for room"
-            );
-            if now != seen {
-                (seen, since) = (now, Instant::now());
-            }
-        }
-        let now = held(&control);
+        let now = until_full(&control, written, &filler);
         let mut worst = Duration::ZERO;
         let mut asked = 0u64;
         let until = Instant::now() + Duration::from_secs(2);
