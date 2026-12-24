@@ -246,6 +246,10 @@ impl Plugged {
         lock(&self.blocks).plugged_size()
     }
 
+    pub fn requested(&self) -> u64 {
+        lock(&self.blocks).requested
+    }
+
     pub fn request(&self, size: u64) {
         let mut blocks = lock(&self.blocks);
         blocks.requested = size;

@@ -1636,6 +1636,13 @@ impl Vm {
         Ok(())
     }
 
+    /// The memory the machine was asked to have last. It has another size for
+    /// as long as it did not follow, and may still do so.
+    pub fn memory_asked(&self) -> u64 {
+        let more = self.memory.as_ref();
+        self.size + more.map_or(0, |plugged| plugged.requested())
+    }
+
     pub fn resize_memory(&self, memory: u64) -> Result<(), Unresizable> {
         let plugged = self.memory.as_ref().ok_or(Unresizable::NoRoom)?;
         plugged.request((memory.saturating_sub(self.size) / BLOCK * BLOCK).min(plugged.size()));

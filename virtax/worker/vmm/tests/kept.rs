@@ -1127,6 +1127,39 @@ async fn a_machine_that_is_prepared_is_not_started_too() {
     vmm.orders.restore(restore).await.expect("it is restored");
 }
 
+/// A machine that did not follow when it was to get more memory, and is to
+/// have what it has after all, does not get more later: not by itself, and not
+/// in the next vmm.
+#[tokio::test]
+#[ignore = "needs /dev/kvm"]
+async fn more_memory_that_is_taken_back_is_not_asked_for_after_a_comeback() {
+    use virtax_vmm::vm::virtio::mem::BLOCK;
+    let start = Start {
+        most: MEMORY + BLOCK,
+        ..Start::of(Program::Writes)
+    };
+    let mut little = start.run().await;
+    let requested = |kept: &Path| {
+        let read = load(kept, After::Vmm).expect("the machine can go on");
+        let mut devices = read.state.devices.iter();
+        let plugged = devices.find_map(|device| device.plugged.as_ref());
+        plugged.expect("it has memory to grow into").requested
+    };
+    let mut orders = little.vmm().orders.clone();
+    for (memory, asked) in [(MEMORY + BLOCK, BLOCK), (MEMORY, 0)] {
+        let resize = ResizeRequest {
+            memory: Some(memory),
+            cpus: None,
+        };
+        // Its program knows nothing of the device, so it never follows.
+        orders.resize(resize).await.expect("the machine is asked");
+        assert_eq!(requested(&little.kept), asked);
+    }
+    let (left, _) = little.crash();
+    little.come_back(left, Without::Nothing).await;
+    assert_eq!(requested(&little.kept), 0);
+}
+
 /// An access that is stopped at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stopped {

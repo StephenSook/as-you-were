@@ -620,6 +620,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	a_write_to_memory_is_made_once_where_
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	an_access_takes_so_long	not run	needs /dev/kvm; takes times, so it wants a build with --release and an idle computer
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	bytes_read_by_one_instruction_are_read_once_wherever_the_vmm_ends	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	every_machine_of_a_vmm_that_is_started_so_is_kept_by_its_id	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/tests/kept.rs	more_memory_that_is_taken_back_is_not_asked_for_after_a_comeback	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	nothing_written_to_the_serial_port_is_handed_on_twice	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	the_memory_device_of_a_machine_from_a_state_is_kept_before_it_answers	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/tests/kept.rs	twenty_machines_made_and_removed_leave_no_directory	kvm	needs /dev/kvm

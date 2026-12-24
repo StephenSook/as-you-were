@@ -2117,7 +2117,7 @@ impl vmm_server::Vmm for Orders {
             match (held.phase, &held.vm) {
                 (Phase::Running, Some(vm)) => {
                     if let Some(memory) = memory
-                        && memory != vm.size().memory
+                        && [vm.size().memory, vm.memory_asked()] != [memory; 2]
                     {
                         vm.resize_memory(memory).map_err(|error| match error {
                             Unresizable::NoRoom => Status::unavailable(error.to_string()),
