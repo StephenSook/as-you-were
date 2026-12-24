@@ -1,4 +1,0 @@
-listed: the first new caller was answered 4.22 s after the crash
-late: the first new caller was answered 8.99 s after the crash
-what was not in the list waited 4.77 s longer
-PASS

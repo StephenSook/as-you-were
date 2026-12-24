@@ -13,14 +13,11 @@ path = "src/main.rs"
 [features]
 # A control of tests/rounds/still.sh: the second Linux measures the time counter itself. It says so when it runs.
 control-measure-again = []
-# Another one: the kernel stops a watchdog before it restarts the server, as most drivers want it.
-control-stop-watchdog = []
 
 [dependencies]
 libc.workspace = true
 raise-dead.workspace = true
 raise-first.workspace = true
-raise-state.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

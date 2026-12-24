@@ -1,8 +1,0 @@
-  2415 ms the worker is told of 2 machines
-  2561 ms the server's own drives are there
-  2630 ms the storage server is started
-  9781 ms /bin/raise-net failed, exit status: 1: raise-net: /run/raise/net-begun is there: the network was begun in this Linux and is not finished. If nobody is at it any more, only a new start of the server makes it whole
-  9782 ms the machines go on without their network until virtax makes it anew
-  9810 ms machine mch_ca9a0554741a66be4edf goes on
-  9842 ms machine mch_88721c429fc983d2d8a5 goes on
-  9910 ms 3 processors run

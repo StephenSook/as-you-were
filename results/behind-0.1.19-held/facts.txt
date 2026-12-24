@@ -1,2 +1,0 @@
-FACT {"id": "behind-0.1.19-held-held-followed", "value": 3, "unit": "times", "n": 3, "worst": null, "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a", "run": "behind-0.1.19-held"}
-FACT {"id": "behind-0.1.19-held-held-follows-s", "value": 3.1, "unit": "seconds", "n": 3, "worst": 3.3, "commit": "d3a343f3f64bf59aec59ebd4e3cbd57fa416f07a", "run": "behind-0.1.19-held"}
