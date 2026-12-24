@@ -252,6 +252,28 @@ def _(this):
     pass
 
 
+PLANTED = "round: planted by this test: Registers"
+
+
+@case("a control that shows its fault", 0, "REGISTERS of processor 1", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-registers"
+    this.second.append(PLANTED)
+    this.after = "guest: REGISTERS of processor 1 turn 9: 4 wrong\n"
+    this.heard = put("bad_registers", 4)
+
+
+@case("a control that does not", 1, "RIGHT", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-registers"
+    this.second.append(PLANTED)
+
+
+@case("a control in which nothing was planted", 2, "nothing was planted", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-registers"
+
+
 def main():
     failed = 0
     for name, code, words_wanted, processors, change in CASES:

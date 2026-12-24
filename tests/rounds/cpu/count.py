@@ -99,6 +99,8 @@ class Round:
             self.wrong.append("the machine was not started again")
         elif not re.search(r"^round: +\d+ ms still runs$", console, re.M):
             self.wrong.append("the machine did not run to the end of the round")
+        if about["kind"].startswith("CONTROL-") and not re.search(r"^round: planted by this test: ", console, re.M):
+            self.missing.append("nothing was planted")
         if self.missing or not stop:
             return self.verdict()
         self.after(json.loads(stop[1]), console, far)
