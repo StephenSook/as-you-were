@@ -53,6 +53,12 @@ def test_the_chance_of_a_difference():
     assert traps.chance([0, 0], [0, 0]) == 1
 
 
+def test_many_runs_are_dealt_by_chance():
+    alike = [1.0, 2.0] * 10
+    assert traps.chance(alike, alike) == pytest.approx(0.6, abs=0.05)
+    assert traps.chance([number + 20 for number in range(20)], list(range(20))) < 0.001
+
+
 def losing(turns):
     return raw([(0, "busy", turn, 1, 91) for turn in range(turns)])
 

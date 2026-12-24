@@ -17,11 +17,13 @@ import ctypes
 import json
 import mmap
 import os
+import random
 import signal
 import struct
 import sys
 import time
 from itertools import combinations
+from math import comb
 
 KINDS = {"busy": (91, 0), "quiet": (22, 0.01)}
 # So rarely may a difference come by chance alone before it is called one. Four runs on each side cannot show that.
@@ -119,7 +121,12 @@ def read(text):
 def chance(ours, others):
     """In what part of all ways to deal these numbers out to the two sides the first would have as much or more."""
     every = ours + others
-    ways = [sum(dealt) >= sum(ours) - 1e-9 for dealt in combinations(every, len(ours))]
+    # All of them for up to ten runs on a side. Beyond that there are too many, and so many of them say it as well.
+    deals = combinations(every, len(ours))
+    if comb(len(every), len(ours)) > 200_000:
+        dealer = random.Random(1)
+        deals = (dealer.sample(every, len(ours)) for _ in range(200_000))
+    ways = [sum(dealt) >= sum(ours) - 1e-9 for dealt in deals]
     return sum(ways) / len(ways)
 
 
