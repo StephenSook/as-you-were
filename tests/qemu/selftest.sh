@@ -355,11 +355,12 @@ says 'and all of them are counted' '2 rounds with virtax v0.1.18: 1 lost everyth
 2 rounds show nothing: 1 incomplete, 1 invalid' \
   bash -c "bash '$rounds/plain.sh' check '$results/plain-1' '$results/plain-calm' '$dir/changed' '$dir/sick' 2> /dev/null | tail -2"
 
-# The number of the release stands in virtax.txt and nowhere else, apart from the page that people read. There it has to be the same.
+# The number of the release stands in virtax.txt and nowhere else, apart from the page that people read. There it has to be the same,
+# but for a result: that one names the release that it was measured with.
 numbers=$(grep -nE '[0-9]+\.[0-9]+\.[0-9]+' "$here"/{image,server,release,common}.sh "$here"/{try,doctor}.py "$rounds"/{plain.sh,plain.py,arms.py} "$here/../../try" |
   grep -F "$virtax" || true)
 if [ -z "$numbers" ]; then ok 'no script names the release of virtax'; else no "a script names the release of virtax: $(head -1 <<< "$numbers")"; fi
-says 'the page names this release' "virtax v$virtax" bash -c "sed '/made by tests/,/end of what/d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
+says 'the page names this release' "virtax v$virtax" bash -c "sed -e '/made by tests/,/end of what/d' -e '/<!-- fact: /d' '$here/../../README.md' | grep -oE 'virtax v[0-9.]*[0-9]' | sort -u"
 
 # A command that fails where nobody expected it: each script says where it broke off. The same line is planted into all of
 # them, right behind the one by which they get their common words.
