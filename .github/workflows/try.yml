@@ -58,7 +58,7 @@ jobs:
           if [ ! -f tests/qemu/release.txt ]; then why='it is not published yet'
           elif why=$(bash raise/install/processor.sh check); then halves='try ours'; fi
           echo "HALVES=$halves" >> "$GITHUB_ENV"
-          [ "$halves" != try ] || echo "Without the half with our build: ${why#NOT PROTECTED: }" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$halves" = try ]; then echo "Without the half with our build: ${why#NOT PROTECTED: }" | tee -a "$GITHUB_STEP_SUMMARY"; fi
       - name: ./try --yes
         run: |
           code=0
