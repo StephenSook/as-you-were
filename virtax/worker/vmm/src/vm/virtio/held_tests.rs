@@ -6,7 +6,7 @@ use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
 
-use super::{HEADER, Held, begin, pass, ring_gone, stopping};
+use super::{HEADER, Held, begin, pass, ring_gone, serving, stopping};
 use crate::hold::{BUFFER_BYTES, Gate, LARGEST_FRAME, Lane, PLACES, Way};
 use crate::keep::sent::{All, Sent};
 use crate::vm::virtio::ring::Stop;
@@ -945,4 +945,143 @@ fn a_ring_whose_index_goes_round_is_followed_by_the_monitor_after_as_by_the_one_
     );
     assert_eq!(way.0.lock().expect("unpoisoned")[0].3[HEADER..], [3; 60]);
     assert_eq!((used(&mock), lane.skipped()), (2, 0));
+}
+
+/// A thread of the monitor, a real one, is in the middle of a frame when an
+/// instant begins: it has read the number and one part of the frame. The
+/// instant cannot take the queue's state before that thread has ended, and
+/// then the state, the machine's memory and the buffer say the same of the
+/// frame. A thread that an instant did not wait for would mark the frame
+/// used after the state was read, and its copy would leave on the word for
+/// that state.
+#[test]
+fn an_instant_waits_for_a_thread_that_is_in_the_middle_of_a_frame() {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+    let memory = std::sync::Arc::new(memory());
+    let mock = MockSplitQueue::create(&*memory, GuestAddress(0), SIZE);
+    memory
+        .write_slice(&[0u8; HEADER], GuestAddress(BUFFER))
+        .expect("room");
+    memory
+        .write_slice(&[0xA0; 8], GuestAddress(BUFFER + 0x1000))
+        .expect("room");
+    memory
+        .write_slice(&[0xA1; 8], GuestAddress(BUFFER + 0x2000))
+        .expect("room");
+    let parts = [
+        RawDescriptor::from(Split::new(BUFFER, HEADER as u32, NEXT, 1)),
+        RawDescriptor::from(Split::new(BUFFER + 0x1000, 8, NEXT, 2)),
+        RawDescriptor::from(Split::new(BUFFER + 0x2000, 8, 0, 0)),
+    ];
+    mock.add_desc_chains(&parts, 0)
+        .expect("a frame of three parts");
+    let queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let way = std::sync::Arc::new(Seen::default());
+    // The thread stands after the second part that it read, until it is let go.
+    let (reached, in_the_frame) = channel();
+    let (let_go, held_up) = channel::<()>();
+    let mut read = 0;
+    lane.after_a_part(move || {
+        read += 1;
+        if read == 2 {
+            let _ = reached.send(());
+            let _ = held_up.recv();
+        }
+    });
+    let kick =
+        vmm_sys_util::eventfd::EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK).expect("a kick");
+    let held = serving(
+        memory.clone(),
+        queue,
+        kick,
+        || {},
+        lane.clone(),
+        way.clone(),
+        None,
+    )
+    .expect("a thread");
+    // Let go of before `held` on every way out of this test: a test that fails must not wait for its thread.
+    let let_go = let_go;
+    in_the_frame
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the thread reads the frame");
+    assert_eq!(gate.served(), [("eth0".to_owned(), 0)]);
+    assert!(
+        crate::hold::still_served(&gate).is_some_and(|why| why.contains("eth0 queue 0")),
+        "a state taken now is refused, and the queue is named"
+    );
+
+    // The instant begins as `Still` begins it: the number rises, then the queue is stopped and waited for.
+    let instant = gate.begin_instant();
+    let (done, ended) = channel();
+    let ending = std::thread::spawn(move || {
+        let _ = done.send(held.end());
+    });
+    assert!(
+        ended.recv_timeout(Duration::from_millis(150)).is_err(),
+        "the queue is not given back while its thread is in a frame"
+    );
+    assert_eq!((used(&mock), lane.taken_to()), (0, 0));
+
+    let_go.send(()).expect("let go");
+    let mut queue = ended
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the thread has ended")
+        .expect("and gives its queue back");
+    ending.join().expect("ended");
+    assert!(gate.served().is_empty() && crate::hold::still_served(&gate).is_none());
+    // The queue as it is given back, the machine's memory and the gate's own count are one.
+    assert_eq!(
+        (used(&mock), queue.next_used(), queue.next_avail()),
+        (1, 1, 1)
+    );
+    let stood = gate.kept("eth0").queues[0];
+    assert_eq!(
+        (stood.next, stood.end),
+        (1, 1),
+        "the state holds the frame as sent"
+    );
+    assert!(gate.end_instant(instant));
+    assert_eq!(way.places(), Vec::<u64>::new(), "and nothing has left");
+
+    // The frame carries the number that was read before the instant began: the word for this instant
+    // lets it leave, with the bytes that the machine held.
+    gate.open(1, instant).expect("opened");
+    let stop = Stop::new().expect("a stop");
+    pass(&mut queue, &memory, &stop, &lane, &*way, None);
+    let left = way.0.lock().expect("unpoisoned");
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].3[HEADER..HEADER + 8], [0xA0; 8]);
+    assert_eq!(left[0].3[HEADER + 8..], [0xA1; 8]);
+}
+
+#[test]
+fn a_queue_is_served_from_before_its_thread_is_made_until_the_thread_has_ended() {
+    let memory = std::sync::Arc::new(memory());
+    let mock = MockSplitQueue::create(&*memory, GuestAddress(0), SIZE);
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    assert!(gate.served().is_empty());
+    let start = || {
+        let queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+        let kick = vmm_sys_util::eventfd::EventFd::new(vmm_sys_util::eventfd::EFD_NONBLOCK)
+            .expect("a kick");
+        let way = std::sync::Arc::new(Seen::default());
+        serving(memory.clone(), queue, kick, || {}, lane.clone(), way, None).expect("a thread")
+    };
+    let held = start();
+    assert_eq!(gate.served(), [("eth0".to_owned(), 0)]);
+    // Stopped for an instant.
+    assert!(held.end().is_some());
+    assert!(gate.served().is_empty());
+    // Told to end because its ring goes: served until whoever has the thread has waited for its end.
+    let thread = start().ending().expect("a thread");
+    thread.join().expect("ended");
+    assert!(gate.served().is_empty());
+    // Only let go of.
+    drop(start());
+    assert!(gate.served().is_empty());
 }
