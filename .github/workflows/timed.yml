@@ -1,27 +1,26 @@
 name: timed
 on:
   push:
-    branches: ['timed/worker-lock']
+    branches: ['timed/worker-tap']
 permissions:
   contents: read
 jobs:
   timed:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        test: [rules]
-        waits: [as-before]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: timed/worker-base
+          ref: 34a012b4f189629e1b08e8d0f232e2cc74b2e916
           path: base
-      - run: bash tests/ci/timed.sh ${{ matrix.test }} ${{ matrix.waits }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 8a1eb165fe40f699ed01bb2db7d192c70b0b02b2
+          path: ours
+      - run: bash tests/ci/together.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: timed-${{ matrix.test }}-${{ matrix.waits }}
+          name: together
           path: out
