@@ -1,4 +1,3 @@
-# Made by tests/ci/ignored.py, which also checks it. package, file, test, where it runs, virtax's reason.
 virtax-cluster	virtax/cluster/src/apply/measure_tests.rs	measure_apply_against_the_state_s_size	not run	a measurement: run it in release with --ignored --nocapture
 virtax-cluster	virtax/cluster/src/raft/log.rs	child_whose_files_cannot_grow_for_a_while	not run	run by a_write_that_fails_waits_for_room_and_then_goes_on, in a process of its own
 virtax-cluster	virtax/cluster/src/raft/log/journal_tests.rs	commit_latency_with_the_bound_and_without	not run	a measurement, run in release
@@ -17,6 +16,13 @@ virtax-control	virtax/control/bin/tests/control.rs	every_control_node_says_when_
 virtax-control	virtax/control/bin/tests/load.rs	probe_control_under_load	not run	a probe: prints control's memory and round trip after each round of stress-like load
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_far_endpoints_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
 virtax-fabric	virtax/fabric/src/host_tests.rs	as_root_the_learned_map_the_speaker_makes_is_the_shape_the_loader_keeps	root	needs root: makes a BPF map; ./check runs it with sudo
+virtax-host-module	virtax/worker/kernel/tests/costs/guest.rs	a_guests_memory	not run	a measurement: needs root, KVM and the host module loaded (try/costs)
+virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages	not run	a measurement: needs root and the host module loaded (try/costs)
+virtax-host-module	virtax/worker/kernel/tests/costs/main.rs	a_machines_pages_from_four_threads	not run	a measurement: needs root and the host module loaded (try/costs)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	before	not run	needs the kernel that starts after `made` (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	found	not run	needs the kernel that starts after `made` (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	made	not run	crashes the kernel it runs on: only in a VM (try/crash)
+virtax-host-module	virtax/worker/kernel/tests/crash/main.rs	sums	not run	needs the host module loaded, and that nothing writes what it has
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_batch_whose_write_back_fails_loses_nothing_and_its_pages_go_back_into_memory	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_fault_that_puts_pages_away_inside_a_system_call_leaves_a_quarter_of_the_stack	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/away.rs	a_layer_removed_frozen_or_forgotten_while_its_pages_are_written_back_gives_every_slot_back	not run	needs root and the host module loaded
@@ -61,6 +67,7 @@ virtax-host-module	virtax/worker/kernel/tests/memory/faults.rs	faults_by_depth	n
 virtax-host-module	virtax/worker/kernel/tests/memory/faults.rs	faults_scale_across_threads_and_memories	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	a_freeze_of_a_region_mapped_mostly_read_only_is_brief_and_costs_few_faults_after	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	a_region_is_frozen_forty_times_and_reads_every_page_from_the_layer_it_was_written_in	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	a_write_beside_a_freeze_is_not_lost_where_threads_write_the_same_pages	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	freeze_and_written_hold_while_threads_write	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/freeze.rs	freeze_holds_a_running_machine_briefly	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/given_back.rs	a_slot_is_given_back_once_when_a_batch_fails_while_a_forget_empties_its_layer	not run	needs root and the host module loaded
@@ -76,6 +83,19 @@ virtax-host-module	virtax/worker/kernel/tests/memory/handing.rs	handed_memory_is
 virtax-host-module	virtax/worker/kernel/tests/memory/held.rs	a_freeze_while_written_is_held_mid_call_leaves_no_page_it_took_writable_into_the_frozen_layer	not run	needs root, userfaultfd and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/holds.rs	a_layers_runs_are_told_whole_when_the_heap_has_no_room_to_gather_them	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/holds.rs	holds_lists_what_a_layer_has_of_its_own	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_fault_on_a_full_region_fails_and_harms_no_other	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_layers_pages_come_from_the_kept_region_and_go_back_to_it	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_machine_larger_than_the_free_region_is_refused_with_both_numbers_and_leaves_nothing	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_module_that_keeps_nothing_says_so	not run	needs root and the host module loaded without a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_given_out_while_a_pipe_holds_it_changes_in_the_pipe	not run	needs root and the host module loaded with a kept region, built with the test hooks
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	a_page_that_a_pipe_still_holds_is_given_out_only_once_the_pipe_lets_go	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	every_struct_page_of_the_region_is_as_the_kernel_made_it	not run	needs root and the host module loaded with a kept region, built with the test hooks
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	only_root_reads_what_the_module_says_of_the_region	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	points_are_merged_without_end	not run	needs root, the host module loaded and a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	putting_pages_away_is_refused_while_they_are_kept	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_a_pipe_still_holds_does_not_count_as_free	not run	needs root and the host module loaded with a kept region
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	what_is_held_is_told_in_the_same_five_numbers	not run	needs root and the host module loaded
+virtax-host-module	virtax/worker/kernel/tests/memory/kept.rs	zeros_take_a_page_only_where_a_layer_below_has_one	not run	needs root and the host module loaded with a kept region
 virtax-host-module	virtax/worker/kernel/tests/memory/layers.rs	chains_three_and_four_deep_read_through_every_layer	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/layers.rs	layers_share_reads_and_keep_writes_apart	not run	needs root and the host module loaded
 virtax-host-module	virtax/worker/kernel/tests/memory/laying.rs	a_memory_taken_open_is_laid_into_until_its_taker_seals_it_and_the_seal_waits_for_writes_in_flight	not run	needs root and the host module loaded
@@ -288,6 +308,9 @@ virtax-network	virtax/worker/network/src/tests/geneve.rs	a_net_unplugged_and_plu
 virtax-network	virtax/worker/network/src/tests/geneve.rs	a_public_port_named_over_the_real_tunnel_is_kept_for_the_flow_when_it_is_the_workers	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/geneve.rs	an_option_from_a_host_that_is_no_worker_or_naming_no_ingress_enters_nothing	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/geneve.rs	no_segment_sent_on_with_or_without_the_ingress_option_is_fragmented_at_any_size	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/haste.rs	a_network_has_every_program_checked_as_it_opens	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/haste.rs	a_network_opened_in_haste_and_then_again_as_a_whole_drops_none_of_a_machines_packets	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
+virtax-network	virtax/worker/network/src/tests/haste.rs	a_network_opened_in_haste_has_a_program_checked_as_it_is_attached	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/naming.rs	a_connected_machine_is_answered_its_names_where_new_devices_are_checked_strictly_and_the_way_out_is_another_card	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/naming.rs	a_connected_nets_moved_mark_clears_once_the_state_caught_up_though_nothing_else_changed	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
 virtax-network	virtax/worker/network/src/tests/naming.rs	a_device_for_names_comes_with_the_first_tap_or_net_of_its_routed_network_and_goes_after_the_last	root	needs CAP_NET_ADMIN and CAP_BPF: ./check runs it with sudo
@@ -484,9 +507,13 @@ virtax-storage	virtax/worker/storage/tests/server.rs	helper_attach_then_exec	not
 virtax-storage	virtax/worker/storage/tests/server.rs	helper_connect	not run	run by another test as a process of its own
 virtax-storage	virtax/worker/storage/tests/server.rs	how_long_a_held_volume_takes_to_resume	not run	a measurement
 virtax-storage	virtax/worker/storage/tests/server/carry.rs	helper_server_to_kill	not run	run by a_server_killed_under_writes_loses_none_of_them, as a process of its own
+virtax-storage	virtax/worker/storage/tests/server/durability.rs	disk_round	not run	run by disk.sh on a fresh scratch drive
+virtax-storage	virtax/worker/storage/tests/server/handover.rs	a_storage_server_of_its_own	not run	started by the tests of this file
 virtax-storage	virtax/worker/storage/tests/server/known_store.rs	a_store_the_build_before_wrote_is_adopted_and_its_volume_served	not run	runs the storage server of the build before: needs VIRTAX_TRY_BEFORE_WORKER (its worker program)
 virtax-vmm	virtax/worker/vmm/src/keep/assets.rs	a_file_takes_so_long_and_so_much_room	not run	takes times, so it wants a build with --release
 virtax-vmm	virtax/worker/vmm/src/vm/arch/aarch64/state.rs	this_host_shows_its_processor_and_lacks_nothing_of_it	not run	reads this host's processor: needs KVM on arm64
+virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs	on_kvm_a_crash_before_a_reset_of_the_server_is_refused	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/crashed.rs	on_kvm_a_machine_s_counter_goes_on_over_the_pause_only_after_a_crash	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	a_rate_close_to_the_host_s_is_kept_and_not_counted_at	not run	needs /dev/kvm on a processor that scales its clock
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	every_msr_a_machine_carries_here_is_one_this_host_s_kvm_takes	kvm	reads this host's processor: needs KVM
 virtax-vmm	virtax/worker/vmm/src/vm/arch/x86_64/state.rs	on_kvm_a_processor_the_state_does_not_hold_is_given_processor_0_s_set_and_rate	kvm	needs /dev/kvm

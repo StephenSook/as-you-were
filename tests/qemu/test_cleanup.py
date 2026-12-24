@@ -152,6 +152,10 @@ def test_targets(tmp_path, monkeypatch):
         with pytest.raises(ValueError):
             check("other", name)
     assert check(row["run"], target).name == target
+    # The probe has to find the rest out by itself. With the approved row in hand it could repeat it.
+    given = []
+    assert require_target(row["run"], target, probe=lambda *a: given.append(a) or seen)
+    assert given == [(target,)]
     for key, value in seen.items():
         bad = not value if type(value) is bool else 0
         with pytest.raises(ValueError, match=key):

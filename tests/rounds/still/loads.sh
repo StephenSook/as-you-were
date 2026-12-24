@@ -1,0 +1,249 @@
+#!/usr/bin/env bash
+# When does the loader say that this server is protected? Runs inside the test server, in /root/still, without a crash.
+# Every case is a real change to the running server, and the kernel's own word (kexec_crash_loaded) stands beside ours.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+[ "$(systemd-detect-virt)" != none ] || { echo 'only inside a virtual computer' >&2; exit 2; }
+release=$(uname -r)
+passed=0 failed=0
+
+check() { # check <what> <wanted> <got>: two empty answers are no agreement
+  if [ -n "$2" ] && [ "$2" = "$3" ]; then passed=$((passed + 1)); echo "ok    $1"; else
+    failed=$((failed + 1)); printf 'FAIL  %s\n  wanted: %s\n  got:    %s\n' "$1" "$2" "$3"; fi
+}
+kernel() { cat /sys/kernel/kexec_crash_loaded; }
+arm=(./raise arm --image second.img)
+good() { "${arm[@]}" > good || { echo 'the usual load failed:'; cat good; exit 1; }; }
+calm() { # that card may not write any more
+  local card
+  for card in /sys/bus/pci/devices/*; do
+    [ "$(cat "$card/vendor" "$card/device" | xargs)" != '0x1234 0x11e8' ] ||
+      printf '\002' | dd of="$card/config" bs=1 seek=4 conv=notrunc status=none
+  done
+}
+refused() { # refused <what> <the kernel's own word> <text of the reason> <command...>
+  local what=$1 word=$2 reason=$3 out rc
+  shift 3
+  out=$("$@"); rc=$?
+  check "$what" "1 1 $word" "$rc $(grep -c "^NOT PROTECTED: .*$reason" <<< "$out") $(kernel)"
+  [ "$rc" = 1 ] && grep -q "$reason" <<< "$out" || printf '  said:   %s\n' "$out"
+}
+
+bash server.sh module
+bash server.sh image raise-first
+
+echo '== an image that is not made'
+unmade() { # unmade <what> <text of the reason> <build.sh> <its words...>
+  local what=$1 reason=$2 out rc
+  shift 2
+  out=$(bash "$@" --first raise-first --out none.img 2>&1); rc=$?
+  check "$what" '1 yes no' "$((rc != 0)) $(grep -q "$reason" <<< "$out" && echo yes) $([ -e none.img ] && echo yes || echo no)"
+}
+mkdir other
+cp build.sh other/
+{ cat devices; echo 'nothing no_such_module'; } > other/devices
+unmade 'a device of machines whose module this kernel does not have' no_such_module other/build.sh --module virtax_host.ko
+LC_ALL=C sed s/vermagic=./vermagic=9/ virtax_host.ko > other/virtax_host.ko
+unmade 'our kernel module for another kernel' "is built for Linux 9.*, not for $release" build.sh --module other/virtax_host.ko
+
+echo '== a load that is as it has to be'
+good
+./raise loaded > /dev/null
+check 'it says so, and so does the kernel' '0 1' "$? $(kernel)"
+record=/run/raise/load.json
+field() { python3 -I -c 'import json, sys; print(eval(sys.argv[1], {"r": json.load(open("/run/raise/load.json"))}))' "$1"; }
+check 'the record has the hash of the kernel' "$(sha256sum < "/boot/vmlinuz-$release" | cut -c1-64)" "$(field 'r["kernel"]["sha256"]')"
+check 'and this start of Linux' "$(cat /proc/sys/kernel/random/boot_id)" "$(field 'r["boot"]')"
+settings=$(cd /sys/module && grep -H . kvm/parameters/* kvm_*/parameters/* 2> /dev/null | sed 's#/parameters/#.#; s/:/=/' | grep -v '[ (]' | LC_ALL=C sort)
+check 'and every setting of KVM' "$settings" "$(field '"\n".join(r["kvm"])' | LC_ALL=C sort)"
+check 'and the words of our kernel module' "$(cd /sys/module/virtax_host/parameters && printf 'virtax_host.keep_at=%s virtax_host.keep_size=%s virtax_host.keep_room=%s' "$(cat keep_at)" "$(cat keep_size)" "$(cat keep_room)")" "$(field '" ".join(r["module"])')"
+one=$(cat /sys/devices/system/cpu/online)
+echo 0 > /sys/devices/system/cpu/cpu1/online
+check 'the processor is off' 1 "$([ "$(cat /sys/devices/system/cpu/online)" != "$one" ] && echo 1)"
+./raise loaded > /dev/null
+check 'it stays so when a processor goes' 0 $?
+echo 1 > /sys/devices/system/cpu/cpu1/online
+./raise loaded > /dev/null
+check 'and when it comes back' 0 $?
+lists=$(for number in $(seq 0 $(($(nproc) - 1))); do taskset -c "$number" ./raise processor | sha256sum; done | sort | uniq -c | xargs)
+check 'each processor offers the same' "$(nproc) $(./raise processor | sha256sum | xargs)" "$lists"
+
+echo '== an image that can put the network back, and one that cannot'
+check 'without the program a note says so' 1 "$(./raise loaded | grep -c '^note: the image has no bin/raise-net')"
+mkdir -p with/bin
+echo '#!/bin/sh' > with/bin/raise-net
+{ cat second.img; (cd with && find . -mindepth 1 | cpio -o -H newc --quiet); } > with.img
+./raise arm --image with.img > said
+check 'with it there is no such note' '0 0' "$? $(grep -c raise-net said)"
+good
+
+echo '== programs that were not made together'
+check 'without a list a note says so' 1 "$(./raise loaded | grep -c '^note: /usr/lib/raise/release is not there')"
+# Programs of these names that only sleep.
+mkdir older
+cp /bin/sleep older/virtax-worker
+cp /bin/sleep older/virtax-vmm
+older() { older/virtax-worker 1000 & older/virtax-vmm 1000 & sleep 0.2; out=$(./raise loaded); }
+younger() {
+  # shellcheck disable=SC2046 # these are numbers
+  kill $(jobs -p)
+  wait 2> /dev/null
+  ./raise loaded > /dev/null
+  check 'when they have ended all is as before' 0 $?
+}
+older
+check 'but a worker that knows nothing of a crash is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, .* does not know VIRTAX_' <<< "$out")"
+check 'and so is a monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, .* does not know VIRTAX_KEEP_MACHINES' <<< "$out")"
+younger
+mkdir made
+cp raise raise-first virtax_host.ko /usr/local/bin/virtax-vmm /usr/local/bin/virtax-worker made/
+check 'the list is written' 'made/release: 4 programs and the module' "$(bash tree/raise/install/list.sh made)"
+cp made/release /usr/lib/raise/release
+good
+check 'with the programs of the list there is no note and no reason' '0 0' "$(./raise loaded > said; echo $?) $(grep -c release said)"
+for name in worker vmm; do
+  # A byte behind its end changes nothing in what it does.
+  cp -p "/usr/local/bin/virtax-$name" "made/virtax-$name"
+  echo >> "/usr/local/bin/virtax-$name"
+  refused "another virtax-$name on the drive" 1 "virtax-$name on the drive is of another build" ./raise loaded
+  refused 'and nothing is loaded then' 0 "virtax-$name on the drive is of another build" "${arm[@]}"
+  cp -p "made/virtax-$name" "/usr/local/bin/virtax-$name"
+  good
+done
+older
+check 'an older worker that runs is named' 1 "$(grep -c '^NOT PROTECTED: the worker, process [0-9]*, is of another build' <<< "$out")"
+check 'and so is an older monitor' 1 "$(grep -c '^NOT PROTECTED: the monitor, process [0-9]*, is of another build' <<< "$out")"
+younger
+sed -i "s/^.*  raise-first$/$(printf '%064d' 0)  raise-first/" /usr/lib/raise/release
+refused 'another first program in the image' 0 'raise-first in the image is of another build' "${arm[@]}"
+cp made/release /usr/lib/raise/release
+sed -i "s/^.*  virtax_host$/$(printf '%064d' 0)  virtax_host/" /usr/lib/raise/release
+refused 'another kernel module' 0 'the kernel module is of another build' "${arm[@]}"
+sed -i '/virtax-vmm$/d' /usr/lib/raise/release
+refused 'a list that leaves one out' 0 'does not have virtax-vmm' "${arm[@]}"
+rm /usr/lib/raise/release
+good
+
+echo '== a load that is no longer ours, although the kernel says that one is there'
+kexec -p -s "/boot/vmlinuz-$release" --initrd="/boot/initrd.img-$release" --reuse-cmdline
+refused 'somebody loaded another one' 1 'another second Linux' ./raise loaded
+good
+kexec -p -s -u
+refused 'somebody took it out' 0 'holds no second Linux' ./raise loaded
+good
+bash server.sh module
+refused 'our kernel module was loaded again' 1 'was loaded again' ./raise loaded
+good
+sed -i "s/$(cat /proc/sys/kernel/random/boot_id)/00000000-0000-0000-0000-000000000000/" "$record"
+refused 'the record is of another start of Linux' 1 'before this server started' ./raise loaded
+good
+old=$(cat /sys/module/kvm/parameters/halt_poll_ns)
+echo $((old + 1)) > /sys/module/kvm/parameters/halt_poll_ns
+refused 'a setting of KVM was changed' 1 "only now: kvm.halt_poll_ns=\|only when the second Linux was loaded: kvm.halt_poll_ns=" ./raise loaded
+echo "$old" > /sys/module/kvm/parameters/halt_poll_ns
+./raise loaded > /dev/null
+check 'and is as before' 0 $?
+
+echo '== a server that is no longer as the installer left it'
+systemctl unmask --quiet kdump-tools.service
+refused 'a dump tool is on again' 1 'kdump-tools.service' ./raise loaded
+refused 'and nothing is loaded beside it' 0 'kdump-tools.service' "${arm[@]}"
+bash /usr/lib/raise/dumps.sh off
+good
+echo Y > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+refused 'other parts of the kernel run first after a crash' 1 'crash_kexec_post_notifiers' ./raise loaded
+refused 'and nothing is loaded then' 0 'crash_kexec_post_notifiers' "${arm[@]}"
+echo N > /sys/module/kernel/parameters/crash_kexec_post_notifiers
+good
+watched=$(sysctl -n kernel.nmi_watchdog)
+sysctl -q kernel.nmi_watchdog=0
+check 'nothing sees that a processor hangs, and a note says so' 1 "$(./raise loaded | grep -c '^note: kernel.nmi_watchdog is off')"
+sysctl -q kernel.nmi_watchdog=1
+check 'with the watchdog on there is no note' '0 0' "$(./raise loaded > said; echo $?) $(grep -c nmi_watchdog said)"
+for word in panic_on_oops hardlockup_panic; do
+  sysctl -q "kernel.$word=0"
+  refused "$word is off" 1 "kernel.$word is off" ./raise loaded
+  refused 'and nothing is loaded then' 0 "kernel.$word is off" "${arm[@]}"
+  sysctl -q "kernel.$word=1"
+  good
+done
+sysctl -q "kernel.nmi_watchdog=$watched"
+check 'root alone reads what is loaded' '700 600' "$(stat -c %a /run/raise "$record" | xargs)"
+mv /usr/lib/raise/apic.sh /root/apic.sh
+refused 'a check of the installer is gone' 1 'apic.sh check failed' ./raise loaded
+mv /root/apic.sh /usr/lib/raise/apic.sh
+umount /keep
+refused 'the kept disk is not mounted' 1 'no kept disk is mounted' ./raise loaded
+systemctl start keep.mount
+./raise loaded > /dev/null
+check 'and is again' 0 $?
+
+echo '== something that came only after the load'
+good
+bash server.sh stranger
+refused 'a card that nothing knows' 1 '1234:11e8' ./raise loaded
+calm
+./raise loaded > /dev/null
+check 'and without it' 0 $?
+insmod plant/channel.ko
+refused 'somebody who uses old-style DMA' 1 'old-style DMA is in use (channel 1: planted)' ./raise loaded
+refused 'and nothing is loaded then' 0 'old-style DMA is in use' "${arm[@]}"
+rmmod channel
+good
+modprobe i6300esb
+refused 'a watchdog' 1 'the watchdog of i6300esb came only after' ./raise loaded
+good
+./raise loaded > /dev/null
+check 'a new load knows it' '0 i6300esb' "$? $(field '"\n".join(r["watchdogs"])' | grep i6300esb)"
+
+echo '== what is not loaded at all'
+sed "s/$release/${release/-*/-1-generic}/g" "/boot/vmlinuz-$release" > /root/other-kernel
+refused 'the kernel file of another build' 0 'and this server runs' "${arm[@]}" --kernel /root/other-kernel
+note=$(od -An -v -tx1 /sys/module/virtax_host/notes/.note.gnu.build-id | tr -d ' \n')
+python3 -I - "$note" << 'PY'
+import sys
+note, image = bytes.fromhex(sys.argv[1]), open("second.img", "rb").read()
+assert image.count(note) == 1
+open("/root/other.img", "wb").write(image.replace(note, note[:-1] + bytes([note[-1] ^ 1])))
+PY
+refused 'an image with another build of our kernel module' 0 'does not have the build of virtax_host' "${arm[@]}" --image /root/other.img
+bash server.sh stranger
+refused 'a card that nothing knows may write' 0 '1234:11e8' "${arm[@]}"
+refused 'and the load from before is gone' 0 'no second Linux was loaded' ./raise loaded
+calm
+good
+./raise disarm
+check 'disarm takes it out' '0 0' "$? $(kernel)"
+rmmod virtax_host
+refused 'without our kernel module' 0 'the module has no kept region' "${arm[@]}"
+insmod virtax_host.ko
+refused 'with a module that was given no region' 0 'the module has no kept region: off' "${arm[@]}"
+rmmod virtax_host
+# shellcheck source=/dev/null
+. /var/lib/raise/areas
+insmod virtax_host.ko keep_at="$KEEP_AT" keep_size="$KEEP_SIZE" 2> /dev/null
+refused 'with a module that was given a region that others have' 0 'the module has no kept region: .* are not used' "${arm[@]}"
+rmmod virtax_host
+sysctl -q kernel.ftrace_enabled=0
+bash server.sh module
+refused 'with a module that cannot watch the stop' 0 'does not watch the stop' "${arm[@]}"
+rmmod virtax_host
+sysctl -q kernel.ftrace_enabled=1
+bash server.sh module
+good
+./raise loaded > /dev/null
+check 'and all is well again' '0 1' "$? $(kernel)"
+# Why that switch counts: without it the same error that starts the second Linux in a round (program) does not.
+boot=$(cat /proc/sys/kernel/random/boot_id)
+sysctl -q kernel.panic_on_oops=0
+bash server.sh crash 1 -1 0 oops=2 > /dev/null 2>&1
+check 'with the switch off this Linux runs on, broken' '1 1 yes' \
+  "$(kernel) $(dmesg | grep -c 'BUG: kernel NULL pointer') $([ "$(cat /proc/sys/kernel/random/boot_id)" = "$boot" ] && echo yes)"
+sysctl -q kernel.panic_on_oops=1
+# The last case: only a restart gives the kernel the place back.
+./raise disarm
+echo $((256 << 20)) > /sys/kernel/kexec_crash_size
+refused 'with a smaller place than was asked for' 0 '256 MiB, and 976 MiB were asked for' "${arm[@]}"
+
+echo "loads: $passed ok, $failed failed"
+[ "$failed" = 0 ]

@@ -83,6 +83,8 @@ fn away(server: &Arc<Server>) -> (Maker, usize) {
         guest: vm_memory::GuestMemoryMmap::from_ranges(&[(GuestAddress(0), 1 << 20)]).unwrap(),
         root: Arc::new(Mutex::new(pci::Root::new())),
         cpus: 1,
+        gate: None,
+        keep: None,
     };
     let disk = Disk {
         server: server.clone(),

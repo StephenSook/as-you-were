@@ -1,5 +1,6 @@
 pub mod balloon;
 pub mod block;
+mod held;
 #[cfg(test)]
 mod loop_bench;
 pub mod mem;
@@ -972,6 +973,7 @@ impl Transport {
             },
             plugged: None,
             next_port: 0,
+            held: None,
         };
         self.backend.save_more(&mut device);
         device

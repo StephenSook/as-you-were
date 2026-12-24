@@ -81,6 +81,8 @@ message Protection { repeated string lacks = 1; uint32 processors = 2; uint32 wr
 
 A machine that the host module did not take is offered to it again every 2 seconds while it runs. A processor that is in KVM is held back for the length of that call. So the answer changes by itself when the module is loaded or made ready later. A module that has a machine cannot be unloaded: the monitor holds its device open until it ends. All processors are handed over at the start, so switching one on later changes nothing. <!-- not a result: how often the monitor asks -->
 
+A machine whose memory comes from the host module is protected only when that module says `armed` in `/sys/module/virtax_host/parameters/keep_state`. The monitor reads it as it begins to keep the machine, and gives what stands there as the reason when it is anything else, and when it does not read. The module sets it as it is loaded and not again.
+
 ## Machines of a worker
 
 A worker that knows nothing of this keeps its machines too: a monitor started with `VIRTAX_KEEP_MACHINES=<directory>` in its environment keeps each machine that it is not told about in `<directory>/<the machine's id>`. virtax's worker hands its own environment on to every monitor, so one line in a drop-in of its unit is enough. Such a machine runs also when it cannot be kept, on a full disk for example: `Protection` then says why, nothing half written stays, and the next start tries again.

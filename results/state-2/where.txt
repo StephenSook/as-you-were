@@ -1,0 +1,4 @@
+7.0.0-56-generic
+AMD EPYC 4345P 8-Core Processor
+tree 2cc31b57274df69ff5a17ef07fd144af711f5c2a
+30 machines, seed 183385554

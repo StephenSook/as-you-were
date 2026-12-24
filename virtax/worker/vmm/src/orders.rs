@@ -292,6 +292,12 @@ struct Shared {
     out: mpsc::UnboundedSender<Vec<u8>>,
     runs: std::sync::atomic::AtomicU64,
     telemetry: Option<virtax_program::telemetry::VmmSink>,
+    /// The gate of the machine this vmm is given next or has, when that
+    /// machine is strict (`crate::hold`): closed before the machine is given.
+    gate: Mutex<Option<Arc<crate::hold::Gate>>>,
+    /// The machine stands still for the instant of a save (`Gate.Still`),
+    /// and not because somebody paused it.
+    still: std::sync::atomic::AtomicBool,
     /// How the next machine taken is kept.
     keeping: Mutex<Option<kept::KeepRequest>>,
     /// Where a machine is kept that nobody asked to keep.
@@ -846,6 +852,8 @@ impl Orders {
                 out,
                 runs: std::sync::atomic::AtomicU64::new(0),
                 telemetry,
+                gate: Mutex::default(),
+                still: std::sync::atomic::AtomicBool::new(false),
                 keeping: Mutex::new(None),
                 keep_each: std::sync::OnceLock::new(),
             }),
@@ -985,13 +993,9 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let start = |setup: Setup<'_>, beginning: Beginning<'_>| match keep {
-            Some(keep) => Vm::start_kept(setup, beginning, paused, keep),
-            None if paused => Vm::start_paused(setup, beginning),
-            None => Vm::start(setup, beginning),
-        };
+        let gate = lock(&self.gate).clone();
         let vm = match state {
-            None => start(setup, Beginning::Boot)?,
+            None => Vm::start_gated(setup, Beginning::Boot, paused, keep, gate)?,
             Some(saved) => {
                 let decoding = std::time::Instant::now();
                 let state = crate::saved::decode(&saved.0)
@@ -1002,7 +1006,7 @@ impl Shared {
                     bytes = saved.0.len(),
                     "the machine's state is read"
                 );
-                start(setup, Beginning::Carry(&state))?
+                Vm::start_gated(setup, Beginning::Carry(&state), paused, keep, gate)?
             }
         };
         self.install(held, vm, ended);
@@ -1039,10 +1043,7 @@ impl Shared {
             out: self.out.clone(),
             endings,
         };
-        let prepared = match keep {
-            Some(keep) => Vm::prepare_kept(setup, shape, keep)?,
-            None => Vm::prepare(setup, shape)?,
-        };
+        let prepared = Vm::prepare_gated(setup, shape, keep, lock(&self.gate).clone())?;
         held.prepared = Some((prepared, ended));
         Ok(())
     }
@@ -1101,6 +1102,9 @@ impl Shared {
         mut ended: mpsc::UnboundedReceiver<Ending>,
     ) {
         let run = self.runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        // A machine that is made now does not stand still for a save, whatever one before it did.
+        self.still
+            .store(false, std::sync::atomic::Ordering::Release);
         let mut told = vm.told();
         let reach = vm.reach();
         held.machine.most = virtax_machine::Most {
@@ -1687,6 +1691,10 @@ impl vmm_server::Vmm for Orders {
             };
             vm.pause();
             held.phase = Phase::Paused;
+            // Paused by an order: it does not stand still for a save, whatever stood before.
+            shared
+                .still
+                .store(false, std::sync::atomic::Ordering::Release);
             let reply = busy(held);
             shared.publish(&holding);
             Ok(Response::new(reply))
@@ -1709,6 +1717,20 @@ impl vmm_server::Vmm for Orders {
             let (Phase::Paused, Some(vm)) = (held.phase, &held.vm) else {
                 return Err(wrong_phase(held.phase));
             };
+            // Who may let it run? A machine that stands still for a save was stopped by its owner, and its
+            // state of that instant may be agreed elsewhere by now. This order names no owner: whoever
+            // tidies up paused machines does not let this one run.
+            if shared.still.load(std::sync::atomic::Ordering::Acquire) {
+                return Err(Status::failed_precondition(crate::hold::STANDS_STILL));
+            }
+            if lock(&shared.gate)
+                .as_ref()
+                .is_some_and(|gate| gate.refused())
+            {
+                return Err(Status::failed_precondition(
+                    "the machine's gate is refused: the machine stays as it stood",
+                ));
+            }
             if let Err(lost) = vm.resume() {
                 let refused = vm.refused();
                 shared.publish(&holding);
@@ -1818,6 +1840,11 @@ impl vmm_server::Vmm for Orders {
         &self,
         request: Request<Streaming<proto::ConsoleRequest>>,
     ) -> Result<Response<Answers<proto::Characters>>, Status> {
+        if lock(&self.shared.gate).is_some() {
+            return Err(Status::failed_precondition(
+                crate::hold::not_for_a_strict_machine("its console"),
+            ));
+        }
         let mut typed = request.into_inner();
         let shared = self.shared.clone();
         let stopping = self.stopping.clone();
@@ -1858,6 +1885,26 @@ impl vmm_server::Vmm for Orders {
         &self,
         request: Request<Streaming<proto::CallRequest>>,
     ) -> Result<Response<Answers<proto::Characters>>, Status> {
+        let parent = request
+            .extensions()
+            .get::<virtax_program::telemetry::grpc::ExtractedContext>()
+            .map(|cx| cx.0.clone());
+        let mut said = request.into_inner();
+        // Only the calls about a strict machine's own start and end go into it, and that is said before
+        // anything else about the machine, so that the answer does not depend on what the machine does.
+        let first = if lock(&self.shared.gate).is_some() {
+            let first = said.message().await?.ok_or_else(|| {
+                Status::invalid_argument("a call names its method in its first message")
+            })?;
+            if !crate::hold::CALLS.contains(&first.method.as_str()) {
+                return Err(Status::failed_precondition(
+                    crate::hold::not_for_a_strict_machine(&format!("the call {}", first.method)),
+                ));
+            }
+            Some(first)
+        } else {
+            None
+        };
         let (run, channel) = self
             .blocking(|shared| {
                 let mut holding = lock(&shared.holding);
@@ -1881,11 +1928,13 @@ impl vmm_server::Vmm for Orders {
                 Ok((held.run, channel))
             })
             .await?;
-        let parent = request
-            .extensions()
-            .get::<virtax_program::telemetry::grpc::ExtractedContext>()
-            .map(|cx| cx.0.clone());
-        let called = crate::call::call_with_parent(channel, request.into_inner(), parent).await;
+        let called = match first {
+            Some(first) => {
+                let said = tokio_stream::once(Ok(first)).chain(said);
+                crate::call::call_with_parent(channel, said, parent).await
+            }
+            None => crate::call::call_with_parent(channel, said, parent).await,
+        };
         if let Err(status) = &called
             && broken(status)
         {
@@ -1935,6 +1984,11 @@ impl vmm_server::Vmm for Orders {
         &self,
         request: Request<proto::GainRequest>,
     ) -> Result<Response<proto::Busy>, Status> {
+        if lock(&self.shared.gate).is_some() {
+            return Err(Status::failed_precondition(
+                crate::hold::not_for_a_strict_machine("a file shared with it"),
+            ));
+        }
         let proto::GainRequest { file, at } = request.into_inner();
         let within: Within = at
             .parse()
@@ -2343,6 +2397,8 @@ fn no_such_device(name: &str) -> Status {
         },
     )
 }
+
+mod gate;
 
 #[cfg(test)]
 mod tests;

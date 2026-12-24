@@ -1,0 +1,10 @@
+# The second Linux has no libraries beside its programs, so everything is linked in. Not musl as in raise/: virtax'
+# network does not build there (worker/network/src/system.rs:148 takes the type of a number from glibc).
+[build]
+target = "x86_64-unknown-linux-gnu"
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[registry]
+global-min-publish-age = "7 days"

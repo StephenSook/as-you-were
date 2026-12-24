@@ -185,6 +185,13 @@ pub trait Cluster: Send + Sync + 'static {
         false
     }
 
+    /// Whether the machine's owner asked for it to stand still rather than
+    /// start again without what it had in its memory: it has the label
+    /// `recovery=strict`.
+    fn kept_strictly(&self, _machine: &MachineId) -> bool {
+        false
+    }
+
     /// Whether this worker follows the cluster now, as [`Cluster::follows`]
     /// waits for: its view has applied a report of this program, so every
     /// report of an earlier run of it that the cluster agreed is in the view,
@@ -469,6 +476,12 @@ pub struct Local {
     /// again only once its holder gives it back.
     #[cfg(test)]
     ninth: std::sync::atomic::AtomicBool,
+    /// Whether this worker's view is behind what the cluster agreed.
+    #[cfg(test)]
+    behind: std::sync::atomic::AtomicBool,
+    /// The machines with the label `recovery=strict`.
+    #[cfg(test)]
+    strict: Arc<Mutex<std::collections::BTreeSet<MachineId>>>,
 }
 
 impl Local {
@@ -499,6 +512,10 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            behind: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            strict: Arc::default(),
         })
     }
 
@@ -506,6 +523,25 @@ impl Local {
     #[cfg(test)]
     pub fn at_the_ninth_rules(&self) {
         self.ninth.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Labels `machine` with `recovery=strict`, or takes the label away.
+    #[cfg(test)]
+    pub fn label_strict(&self, machine: &MachineId, strict: bool) {
+        let mut labelled = self.strict.lock().expect("the labels are not poisoned");
+        match strict {
+            true => labelled.insert(machine.clone()),
+            false => labelled.remove(machine),
+        };
+    }
+
+    /// Has this worker's view not follow the cluster from now on, or follow
+    /// it again.
+    #[cfg(test)]
+    pub fn behind(&self, behind: bool) {
+        self.behind
+            .store(behind, std::sync::atomic::Ordering::SeqCst);
+        self.changed.send_modify(|generation| *generation += 1);
     }
 
     /// Has the cluster drop every machine's transition registered from now
@@ -569,6 +605,8 @@ impl Local {
             dropping_transitions: std::sync::atomic::AtomicBool::new(false),
             #[cfg(test)]
             ninth: std::sync::atomic::AtomicBool::new(false),
+            behind: std::sync::atomic::AtomicBool::new(false),
+            strict: self.strict.clone(),
         }
     }
 
@@ -655,6 +693,28 @@ impl Local {
 impl Cluster for Local {
     fn node(&self) -> &NodeName {
         &self.node
+    }
+
+    #[cfg(test)]
+    async fn follows(&self) {
+        let mut changes = self.changed.subscribe();
+        while !self.follows_now() {
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(100), changes.changed())
+                .await;
+        }
+    }
+
+    #[cfg(test)]
+    fn follows_now(&self) -> bool {
+        !self.behind.load(std::sync::atomic::Ordering::SeqCst) && self.held().is_none()
+    }
+
+    #[cfg(test)]
+    fn kept_strictly(&self, machine: &MachineId) -> bool {
+        self.strict
+            .lock()
+            .expect("the labels are not poisoned")
+            .contains(machine)
     }
 
     #[cfg(test)]

@@ -1,0 +1,153 @@
+#!/bin/bash
+set -euo pipefail
+
+# What a machine's memory costs with its pages from the kernel and with them
+# from a kept region (tests/costs), on a stock Ubuntu kernel of x86-64
+# (stock-kernel): one VM loads the module each way in turn, five times, each
+# turn beginning with another way. Then it crashes, and the kernel that
+# starts after the crash does the same for a guest's memory: there the region
+# is memory of the kernel before, which must be as fast. It fails when a guest
+# with kept pages has less than half the speed of one with the kernel's.
+#
+# The lines "virtax-costs:" say where, turn, way and figure; costs-table
+# makes the table of them. VIRTAX_TRY_BEFORE is a module of another build to
+# hold against this one, twice in each turn (ways "before" and "again"): what
+# differs between those two is chance. VIRTAX_TRY_KEXEC is the kexec program.
+#
+# usage: worker/kernel/try/costs [SERIES such as 7.0 | RELEASE such as 7.0.0-56-generic]
+here=$(cd "$(dirname "$0")" && pwd)
+repository=$(cd "$here/../../.." && pwd)
+cache=${VIRTAX_TRY_CACHE:-$repository/target/virtax-try}
+kexec=${VIRTAX_TRY_KEXEC:-$(command -v kexec || true)}
+keep=${VIRTAX_TRY_KEEP_MIB:-4096}
+turns=${VIRTAX_TRY_TURNS:-5}
+[ -x "$kexec" ] || { echo "no kexec here: install kexec-tools or name it in VIRTAX_TRY_KEXEC" >&2; exit 2; }
+
+tree=$("$here/stock-kernel" "${1:-7.0}")
+release=$(cat "$tree/linux/include/config/kernel.release")
+modules=/lib/modules/$release
+[ -f "$modules/modules.dep" ] || { echo "KVM's modules for $release are not at $modules: install linux-modules-$release" >&2; exit 2; }
+case "$(grep -m1 -o 'AuthenticAMD\|GenuineIntel' /proc/cpuinfo)" in
+AuthenticAMD) kvm=kvm-amd ;;
+*) kvm=kvm-intel ;;
+esac
+
+# The module as a host gets it, with no test hooks, and optimized tests.
+cd "$repository"
+export VIRTAX_KERNEL_HEADERS=$tree/linux
+unset VIRTAX_MODULE_TEST_HOOKS
+said=$(cargo test --release --package virtax-host-module --test costs --no-run --message-format=json </dev/null)
+test=$(grep -o '"executable":"[^"]*/costs-[^"]*"' <<<"$said" | cut -d'"' -f4)
+module=$(sed -n 's/.*"reason":"build-script-executed".*"package_id":"[^"]*worker\/kernel[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' <<<"$said" |
+    tail -n 1)/module/virtax_host.ko
+[ -f "$module" ] || { echo "no module was built ($module)" >&2; exit 1; }
+
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+root=$scratch/root
+mkdir -p "$root"/{bin,dev,proc,sys,modules}
+cp "$(command -v busybox)" "$root/bin/busybox"
+cp "$module" "$root/kept.ko"
+cp "$test" "$root/costs-test"
+cp "$kexec" "$root/bin/kexec"
+ways="kernel kept"
+if [ -n "${VIRTAX_TRY_BEFORE:-}" ]; then
+    cp "$VIRTAX_TRY_BEFORE" "$root/before.ko"
+    ways="before again $ways"
+fi
+for library in $(ldd "$test" "$kexec" "$root/bin/busybox" | grep -o '/[^ ]*' | grep -v ':$' | sort -u); do
+    mkdir -p "$root$(dirname "$library")"
+    cp -L "$library" "$root$library"
+done
+number=10
+for name in $(sed -n "s|^kernel/arch/x86/kvm/$kvm.ko[^:]*: *||p" "$modules/modules.dep" | tr ' ' '\n' | tac) "kernel/arch/x86/kvm/$kvm.ko.zst"; do
+    zstd -dqf "$modules/$name" -o "$root/modules/$number-$(basename "$name" .zst)"
+    number=$((number + 1))
+done
+cat >"$root/settings" <<SETTINGS
+ways="$ways"
+turns=$turns
+region="memmap=${keep}M\\\$0x100000000"
+parameters="keep_at=0x100000000 keep_size=$((keep << 20))"
+SETTINGS
+cat >"$root/init" <<'INIT'
+#!/bin/busybox sh
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+. /settings
+for module in /modules/*.ko; do insmod "$module" || echo "virtax-try: $module does not load"; done
+where=before-the-crash
+only=""
+if grep -q after_the_crash /proc/cmdline; then
+    where=after-the-crash
+    only=guest
+fi
+echo "virtax-try: $where: $(uname -r), $(nproc) processors"
+if [ "$where" = after-the-crash ]; then
+    # The region was in use at the crash, with no machine in it: that is what the module must find in it.
+    insmod /kept.ko $parameters
+    said=$(cat /sys/module/virtax_host/parameters/keep_state)
+    [ "$said" = armed ] || echo "virtax-try: the region of the kernel that crashed is not taken up ($said): a failure"
+    dmesg | grep -q "found 0 regions, 0 layers and 0 pages of the kernel that crashed again" ||
+        echo "virtax-try: the region of the kernel that crashed is not found empty: a failure"
+    rmmod virtax_host
+fi
+set -- $ways
+# The turn before the ones that count: in it the VM's memory is touched, which
+# costs whoever is there early.
+turn=0
+while [ "$turn" -le "$turns" ]; do
+    for way in "$@"; do
+        case $way in
+        before | again) insmod /before.ko ;;
+        kernel) insmod /kept.ko ;;
+        kept)
+            insmod /kept.ko $parameters
+            [ "$(cat /sys/module/virtax_host/parameters/keep_state)" = armed ] || echo "virtax-try: the region is not used: a failure"
+            ;;
+        esac
+        if /costs-test --ignored --nocapture --test-threads 1 $only >/said 2>&1; then
+            [ "$turn" -eq 0 ] || sed -n "s/^virtax-costs: /virtax-costs: $where $turn $way /p" /said
+        else
+            echo "virtax-try: a failure"
+            cat /said
+        fi
+        rmmod virtax_host || echo "virtax-try: the module does not unload: a failure"
+    done
+    first=$1
+    shift
+    set -- "$@" "$first"
+    turn=$((turn + 1))
+done
+dmesg | grep -iE "bug:|warning:|oops|call trace" && echo "virtax-try: the kernel complained: a failure"
+echo "virtax-try: $where: done"
+if [ "$where" = before-the-crash ]; then
+    insmod /kept.ko $parameters
+    kexec -p -s /second/vmlinuz --initrd=/second/initramfs --append="console=ttyS0 rdinit=/init panic=-1 quiet maxcpus=1 $region after_the_crash"
+    echo c >/proc/sysrq-trigger
+    sleep 10
+fi
+poweroff -f
+INIT
+chmod 755 "$root/init"
+mkdir -p "$scratch/more/second"
+(cd "$root" && find . | cpio --quiet -o -H newc | gzip -1) >"$scratch/more/second/initramfs"
+cp "$tree/vmlinuz" "$scratch/more/second/vmlinuz"
+(cd "$scratch/more" && find . | cpio --quiet -o -H newc | gzip -1) >"$scratch/more.gz"
+cat "$scratch/more/second/initramfs" "$scratch/more.gz" >"$scratch/initramfs"
+
+log=$cache/costs.log
+echo "virtax-try: what a machine's memory costs on stock $release; the module is sha256 $(sha256sum "$module" | cut -d' ' -f1)" | tee "$log"
+as_root=""
+[ -w /dev/kvm ] || as_root=sudo
+$as_root qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m "$((4096 + keep))" -mem-prealloc -nodefaults -display none -serial stdio -no-reboot \
+    -kernel "$tree/vmlinuz" -initrd "$scratch/initramfs" \
+    -append "console=ttyS0 rdinit=/init panic=-1 quiet crashkernel=1G memmap=${keep}M\$0x100000000" </dev/null | tr -d '\r' | tee -a "$log"
+for where in before-the-crash after-the-crash; do
+    grep -q "virtax-try: $where: done" "$log" || { echo "the run ended before it was done ($where)" >&2; exit 1; }
+done
+if grep "a failure" "$log" >&2; then exit 1; fi
+"$here/costs-table" "$log"

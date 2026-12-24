@@ -15,7 +15,7 @@ static struct vfsmount *virtax_mount;
 
 void *virtax_inode_new(void)
 {
-	struct inode *inode = alloc_anon_inode(virtax_mount->mnt_sb);
+	struct inode *inode = virtax_refuse_memory() ? NULL : alloc_anon_inode(virtax_mount->mnt_sb);
 
 	return IS_ERR(inode) ? NULL : inode;
 }
