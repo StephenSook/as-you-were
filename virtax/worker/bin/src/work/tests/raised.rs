@@ -2189,14 +2189,15 @@ async fn a_view_that_catches_up_meanwhile_makes_nothing_older_true() {
     }
 }
 
-/// The reason why a machine that did not come back was stopped stays, whatever
-/// this worker still waits for as it lets go of the machine's disk.
+/// The reason why a machine that did not come back was stopped stays while the
+/// machine's disk waits for the storage server's word, and after that.
 #[tokio::test]
 async fn the_reason_of_a_lost_machine_stays_while_its_disk_waits_to_be_let_go() {
     let host = Host::new("lost-and-waits").await;
     host.write(&host.refused("a page is missing"));
     host.lose_the_vmms();
-    host.here.lock().unwrap().never_sized = true;
+    let says = Arc::new(tokio::sync::Notify::new());
+    host.here.lock().unwrap().holds_later = Some(says.clone());
     let working = host.work(NOW);
     host.is_lost(&["a page is missing"]).await;
     soon("its file goes", || !host.file().exists()).await;
@@ -2206,6 +2207,10 @@ async fn the_reason_of_a_lost_machine_stays_while_its_disk_waits_to_be_let_go() 
         [""; 0],
         "the storage server said nothing yet"
     );
+    host.is_lost(&["a page is missing"]).await;
+    says.notify_one();
+    soon("its disk is let go", || !host.let_go().is_empty()).await;
+    working.passes(3, &host).await;
     host.is_lost(&["a page is missing"]).await;
     working.end().await;
     host.end();
