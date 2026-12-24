@@ -368,6 +368,11 @@ async fn second() -> Result<(), String> {
     monitor.orders.restore(restore).await.map_err(|status| said(&status))?;
     steps.done("went on");
     tokio::time::sleep(Duration::from_secs(setting.seconds)).await;
+    // They count when no line of the machine comes through any more.
+    match numbers::read(&directory.join("memory")) {
+        Ok(numbers) => println!("round: end {}", serde_json::to_string(&numbers).expect("plain values")),
+        Err(why) => println!("round: no numbers at the end: {why}"),
+    }
     match monitor.running.exited() {
         Some(status) => println!("round: the monitor ended: {status}"),
         None => steps.done("still runs"),

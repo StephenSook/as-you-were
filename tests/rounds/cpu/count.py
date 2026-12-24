@@ -182,6 +182,7 @@ class Round:
             return
         if not after:
             self.wrong.append("the connection says nothing that was made after the crash")
+            self.silent(stop, console)
             return
         first, last = after[0], after[-1]
         seconds = (last["came"] - first["came"]) / 1e9
@@ -328,6 +329,19 @@ class Round:
             if charged > ran * on + 100 and wanted == "tsc":
                 self.wrong.append(f"{name}: charged {charged:.0f} ms for the {gap:.0f} ms around the crash, of which the "
                                   f"machine ran {ran:.0f} ms")
+
+    def silent(self, stop, console):
+        """No line came through, so what the second Linux found in the machine's own memory at the end says what stood."""
+        end = re.search(r"^round: end (\{.*)$", console, re.M)
+        end = json.loads(end[1]) if end else {}
+        if end.get("me") != stop["me"]:
+            return
+        self.facts["from_stop_to_end"] = {
+            name: [was, end[name]] for name, was in stop.items() if name in ("work", "tick", "disk", "got")}
+        for name, what in (("work", "program"), ("tick", "timer")):
+            for at, (was, now) in enumerate(zip(stop[name], end[name])):
+                if now <= was + 1:
+                    self.wrong.append(f"the {what} of processor {at} stands still: {was} at the stop, {now} at the end")
 
     def verdict(self):
         """What was seen to be wrong stays so, however little was seen."""

@@ -335,6 +335,44 @@ def _(this):
     this.heard = frozen("tick", 0)
 
 
+def silent(this, stands, name="2ba4"):
+    """No line comes through after the crash, and the second Linux says what the machine's memory has at the end."""
+    this.heard = lambda said, number: said if number <= STOP + 1 else None
+    end = this.stop | {"me": name, "disk": 9 * STOP, "got": STOP}
+    end |= {what: [value if (what, at) in stands else 9 * value for at, value in enumerate(end[what])]
+            for what in ("work", "tick")}
+    this.second.append(f"round: end {json.dumps(end)}")
+
+
+@case("a control of the notes that falls silent, with a timer that stands in the machine's memory", 0,
+      f"nothing that was made after the crash; the timer of processor 0 stands still: {5 * STOP} at the stop, {5 * STOP}", 2)
+def _(this):
+    this.about["kind"] = "CONTROL-notes-at-gone-timer"
+    this.panic = PANIC.replace("sysrq triggered crash", STANDS.replace('"gone"', '"gone-timer"'))
+    this.second.append("round: planted by this test: Notes")
+    silent(this, {("tick", 0)})
+
+
+@case("a control of the notes that falls silent with timers that go on", 1, '"tick": [', 2)
+def _(this):
+    this.about["kind"] = "CONTROL-notes-at-gone-timer"
+    this.panic = PANIC.replace("sysrq triggered crash", STANDS.replace('"gone"', '"gone-timer"'))
+    this.second.append("round: planted by this test: Notes")
+    this.never = "stands still"
+    silent(this, set())
+
+
+@case("a silent machine whose program stands in its memory", 1, "the program of processor 1 stands still", 2)
+def _(this):
+    silent(this, {("work", 1)})
+
+
+@case("a silent machine, and the numbers of another one in its memory", 1, "nothing that was made after the crash", 2)
+def _(this):
+    this.never = "stands still"
+    silent(this, {("work", 1)}, name="1")
+
+
 @case("a second Linux that does not say when the dead one stopped", 2, "does not say when")
 def _(this):
     this.stopped = ""
