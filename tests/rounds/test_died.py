@@ -28,6 +28,20 @@ def test_as_the_limits_say(way, takeover):
     assert died.as_promised(said) and died.words(said).endswith("\nas docs/LIMITS.md says")
 
 
+@pytest.mark.parametrize("answers,resets", [([5], 0), ([None, 7], 1), ([None, None], 1)])
+def test_a_server_that_stays_away_gets_a_reset_by_hand(monkeypatch, answers, resets):
+    pressed, left = [], iter(answers)
+    monkeypatch.setattr(died, "reset", lambda: pressed.append(1))
+    there, by_hand = died.came_back("a", lambda probe, end: (next(left), None))
+    assert (there, len(pressed), by_hand is not None) == (answers[-1], resets, bool(resets))
+
+
+def test_after_a_reset_by_hand_our_build_did_not_do_what_it_promises():
+    assert died.as_promised(found("hang", False, reset_by_hand_s=180.0))
+    assert "after a reset by hand at 180.0 s" in died.words(found("hang", False, reset_by_hand_s=180.0))
+    assert not died.as_promised(found("reset", True, reset_by_hand_s=180.0))
+
+
 def test_our_build_counts_only_with_our_release(monkeypatch):
     ours = "0123456789abcdef0123456789abcdef01234567"
     monkeypatch.setattr("virtax.our_build", lambda: ours)

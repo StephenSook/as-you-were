@@ -4,6 +4,8 @@
   hang     one of its processors stands still with its interrupts off, and Linux' own watchdog has to find it
   off      its plug is pulled. After 45 seconds, when virtax has given it up, it gets power again
 
+A server that nobody hears of within three minutes gets a reset, as a person would do it, and that is written down.
+
 A caller asks each machine on new connections all the time, and asks on its two old ones when all is over. What we promise
 for each way is in docs/LIMITS.md, and WAYS says it once more for the check: a machine goes on, or it starts again from
 its disk. What is written down is what was seen, also when it is something else.
@@ -120,6 +122,17 @@ def dying(event):
         event.back = event.back or clock()
 
 
+def came_back(before, wait=wait_for):
+    """When the server was there as another Linux, and when somebody had to press reset for that."""
+    there, _ = wait(lambda: boot(HIT) != before, time.monotonic() + 180)
+    if there:
+        return there, None
+    pressed = clock()
+    print(f"server {SERVER} gave no sign of life for three minutes and gets a reset by hand", flush=True)
+    reset()
+    return wait(lambda: boot(HIT) != before, time.monotonic() + 180)[0], pressed
+
+
 def made_for(takeover):
     """The eight machines. Each asks virtax for its version, and which one is right depends on whose build it is."""
     rigs = [Machine(i) for i in range(MACHINES)]
@@ -174,7 +187,7 @@ def run(args, stack):
     with dying(event):
         print(f"now server {SERVER}: {args.way}", flush=True)
         {"reset": reset, "hang": hang, "off": off}[args.way]()
-        there, _ = wait_for(lambda: boot(HIT) != before, time.monotonic() + 180)
+        there, pressed = came_back(before)
         # ignored: the word it says is looked at, whatever the exit code
         works, _ = wait_for(lambda: HIT.call("ssh", "systemctl is-active virtax-worker || true",
                                              timeout=6).strip() == "active", time.monotonic() + 120)
@@ -185,6 +198,7 @@ def run(args, stack):
     rows = [seen(root, rig, i, w, event.asked, said) for i, (rig, w, said) in enumerate(zip(rigs, witnesses, results))]
     control = [json.loads(line) for line in (root / "control.jsonl").read_text().splitlines()]
     found = dict(way=args.way, takeover=args.takeover, second_linux=second, load=os.getloadavg()[0],
+                 reset_by_hand_s=pressed and round((pressed - event.asked) / SEC, 1),
                  login_s=there and round((there - event.asked) / SEC, 1),
                  worker_s=works and round((works - event.asked) / SEC, 1),
                  leader=[row["said"]["ctl-1"] and row["said"]["ctl-1"]["leader"] for row in control],
@@ -197,6 +211,8 @@ def as_promised(found):
     """Is it what docs/LIMITS.md says? A machine of the other server never stops, and nothing runs twice."""
     goes_on = found["takeover"] and WAYS[found["way"]]
     mine = [m for m in found["machines"] if m["on"] == "worker-3"]
+    if found["takeover"] and found.get("reset_by_hand_s"):
+        return False
     return (all(m["went_on"] and m["starts"] == 1 for m in found["machines"] if m["on"] != "worker-3")
             and all(m["went_on"] == goes_on and m["phase"] == "running" for m in mine)
             and bool(found["second_linux"]) == goes_on
@@ -206,6 +222,7 @@ def as_promised(found):
 def words(found):
     lines = [f"{found['way']} of server {SERVER}, " + ("with" if found["takeover"] else "without") + " a second Linux of ours: "
              + ("that one came up" if found["second_linux"] else "the server started again as a computer does")
+             + (f" after a reset by hand at {found['reset_by_hand_s']} s" if found.get("reset_by_hand_s") else "")
              + f", login after {found['login_s']} s, virtax's worker after {found['worker_s']} s, load {found['load']:.0f}"]
     for m in found["machines"]:
         lines.append(f"machine {m['machine']} on {m['on']}, then on {m['then_on']}: "
