@@ -35,6 +35,8 @@ def main():
                     wrong.append(int(number))
                     return
                 took.append(now - sent[len(took)])
+            # No question need have failed yet. Our own end comes after the last line was written.
+            wrong.append("the machine ended the connection")
         except (OSError, ValueError, IndexError) as error:
             wrong.append(f"{type(error).__name__}: {error}")
 
