@@ -42,15 +42,17 @@ def server_of(control):
 
 
 def until(probe, seconds):
-    """What it said, or None. A server that is away has no answer yet."""
-    end = time.monotonic() + seconds
+    """What it said, or None, and then why not is printed. A server that is away has no answer yet."""
+    end, why = time.monotonic() + seconds, "it said no"
     while time.monotonic() < end:
         try:
             if said := probe():
                 return said
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-            pass
+            why = "it said no"
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            why = f"{type(exc).__name__}: {exc}"
         time.sleep(.2)
+    print(f"{probe.__name__} not within {seconds} s, at last {why}", flush=True)
     return None
 
 
@@ -59,8 +61,9 @@ def led_from_elsewhere():
     for _ in range(6):
         if (led := until(leader, 30)) != CONTROL:
             return led
-        HIT.call("ssh", "systemctl restart virtax-control", timeout=30)
-        time.sleep(5)
+        # One that is back at once goes on leading. The others wait two seconds for it at the most.
+        HIT.call("ssh", "systemctl stop virtax-control; sleep 5; systemctl start virtax-control", timeout=60)
+        time.sleep(2)
     raise RuntimeError("server 3 leads again and again")
 
 

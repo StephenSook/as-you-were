@@ -61,7 +61,7 @@ def summary(folder):
         raise ValueError(f"{folder}: {len(makers)} different programs made these runs")
     (commit, virtax), = makers
     ends = Counter(f["verdict"] for f in found.values())
-    lines = [f"{folder.name}: {len(found)} crashes, {virtax} Tests at {commit}: "
+    lines = [f"{folder.name}: {len(found)} {"crash" if len(found) == 1 else "crashes"}, {virtax} Tests at {commit}: "
              + ", ".join(f"{n} {end}" for end, n in sorted(ends.items())), ""]
     for root, one in found.items():
         lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), words(one), ""]
