@@ -283,9 +283,11 @@ PY
     # that nobody may get
     complaints() { dmesg | grep -cE 'AMD-Vi: Event logged|IO_PAGE_FAULT|DMAR: .*fault|I/O error|NETDEV WATCHDOG|nvme.*(timeout|controller is down)' || true; } # ignored: 0 is an answer
     before=$(complaints)
+    # This test may have made the kept region anew since raise grow.
+    python3 -I plant/grown.py anew grown.json busy.json
     python3 -I plant/busy.py work "$2" 192.168.76.2 "$3" /dev/nvme0n1
     echo "kernel: $(($(complaints) - before)) lines about a refused access, a drive or a card"
-    python3 -I plant/grown.py held grown.json
+    python3 -I plant/grown.py held busy.json
     ;;
   crash) # crash <processor> <deaf processor or -1> <deaf for how many ms, 0 is for ever> [oops=1 | oops=2]
     # shellcheck source=/dev/null

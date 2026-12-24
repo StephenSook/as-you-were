@@ -6,6 +6,7 @@
                            anything else, or for another node
   grown.py before <file>   what nobody may get, with a hash of each page; standard input is what `raise old` says
   grown.py after <file> <file of ram>   the same pages again, once all free memory was written over
+  grown.py anew <file> <new file>   the same pages as they are now
   grown.py held <file>     only the same pages again, some time later
   grown.py lists           how much memory the server has, and how much of it the next second Linux
 """
@@ -68,6 +69,10 @@ def ram(file):
     Path(file).write_text(json.dumps({"memory": memory, "nodes": nodes()}))
 
 
+def hashes(piece):
+    return [short(page) for page in pages(piece["at"], piece["bytes"])]
+
+
 def before(file):
     held = [
         {"at": int(at, 16), "bytes": int(size), "what": what}
@@ -83,7 +88,7 @@ def before(file):
         end = -(-(piece["at"] + piece["bytes"]) // PAGE) * PAGE
         piece["at"] = piece["at"] // PAGE * PAGE
         piece["bytes"] = end - piece["at"]
-        piece["hashes"] = [short(page) for page in pages(piece["at"], piece["bytes"])]
+        piece["hashes"] = hashes(piece)
     size, own = blocks()
     Path(file).write_text(json.dumps({"held": held, "own": sorted(own), "memory": memory()}))
     print(f"before: {len(held)} pieces that nobody may get, {memory()} kB")
@@ -135,6 +140,12 @@ def tell(kinds):
         print(f"held: {what}: {numbers}")
 
 
+def anew(file, new):
+    known = json.loads(Path(file).read_text())
+    held = [{**piece, "hashes": hashes(piece)} for piece in known["held"]]
+    Path(new).write_text(json.dumps({**known, "held": held}))
+
+
 def held(file):
     tell(look(json.loads(Path(file).read_text())["held"]))
 
@@ -171,4 +182,4 @@ def after(file, ram):
     lists()
 
 
-{"ram": ram, "before": before, "after": after, "held": held, "lists": lists}[sys.argv[1]](*sys.argv[2:])
+{"ram": ram, "before": before, "after": after, "anew": anew, "held": held, "lists": lists}[sys.argv[1]](*sys.argv[2:])
