@@ -509,6 +509,7 @@ impl Engine {
         let ((record, segments), by, _opening) = self.volume_then_opening(volume, false)?;
         let slot = self.slot(volume)?;
         let mut slot = slot.lock().map_err(|_| EngineError::Stopped)?;
+        self.not_given_away(volume)?;
         if let Some(disk) = slot.as_ref() {
             if disk
                 .chain()
@@ -646,6 +647,7 @@ impl Engine {
     /// answers where it was left. A layer not let go within `within` is
     /// resumed.
     pub fn release(&self, volume: &VolumeName, within: Duration) -> Result<Released, EngineError> {
+        self.not_given_away(volume)?;
         let disk = self
             .disk(volume)
             .ok_or_else(|| EngineError::NotWarm(volume.clone()))?;
@@ -703,6 +705,7 @@ impl Engine {
     /// switch did not happen.
     /// A volume not open here was never let go here: nothing to take back.
     pub fn resume(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        self.not_given_away(volume)?;
         let Some(disk) = self.disk(volume) else {
             tracing::info!(%volume, "a volume not open here is taken back: nothing of it was let go here");
             return Ok(());
@@ -726,12 +729,7 @@ impl Engine {
     /// it holds are that worker's now.
     /// A volume not warm here is given up already: that is told at once.
     pub fn give_up_volume(&self, volume: &VolumeName) -> Result<(), EngineError> {
-        // Marked as another worker's, and not answered then: asked again, as
-        // what is frozen of it gets into the pool, or never does, only after.
-        let frozen = self.frozen_here(volume);
-        if frozen.iter().any(|layer| layer.is_doubted()) {
-            self.end_pushes_elsewhere(volume, super::ELSEWHERE)?;
-        }
+        self.end_what_is_gone(volume, super::ELSEWHERE)?;
         self.put_away_released(volume)?;
         // As a drop: told only once none of its layers' give-backs is kept
         // for a put on its way (see `Engine::tell_dropped`).
@@ -746,6 +744,7 @@ impl Engine {
             tracing::info!(%volume, "a volume to be given up is not warm here: it is given up already");
             self.forget_empty_slot(volume);
             self.forget_held_strays_of(volume);
+            self.has_gone(volume);
             return Ok(());
         };
         self.forget_held_strays_of(volume);
@@ -777,6 +776,7 @@ impl Engine {
         let frozen: Vec<Arc<Layer>> = chain.frozen.iter().rev().cloned().collect();
         self.give_up_unused(&frozen)?;
         self.whole_again_before_letting_go(volume, &frozen);
+        self.has_gone(volume);
         tracing::info!(%volume, "a volume another worker has now is let go here, its live layer still live");
         Ok(())
     }

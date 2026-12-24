@@ -101,6 +101,7 @@ impl Engine {
         drop(opening);
         tracing::info!(%volume, layers = named.len(), "a volume whose record is gone is let go: nothing of it is on its way to the pool");
         self.shared.tell(Told::LetGo(volume.clone()));
+        self.has_gone(volume);
         Ok(())
     }
 

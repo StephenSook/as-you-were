@@ -12,6 +12,7 @@ use super::pieces::Pieces;
 use super::place::{Found, PoolPlace, Pools};
 use super::pool::LetGo;
 use super::store::ChunkWriter;
+use super::whose::Whose;
 
 /// How long a drop waits for its layers' give-backs kept for a put still on
 /// its way to be handed back before it tells the volume dropped.
@@ -36,6 +37,20 @@ struct Kept {
     /// same layer finding the place again as another of its segments finds
     /// it in another life.
     was: Option<Which>,
+    /// Whose the layer is, where its push gave the place back.
+    whose: Option<Whose>,
+}
+
+impl Kept {
+    fn is_anothers(&self) -> bool {
+        self.whose.as_ref().is_some_and(Whose::is_anothers)
+    }
+
+    /// Whether it can go back now: not if another worker has the place, or
+    /// can have it.
+    fn goes_back(&self) -> bool {
+        !self.is_anothers() && !self.whose.as_ref().is_some_and(Whose::is_in_doubt)
+    }
 }
 
 /// Why a wait for kept give-backs ended with some still kept.
@@ -277,7 +292,7 @@ impl Shared {
                     .into_iter()
                     .map(|segment| (segment, None))
                     .collect();
-                match self.let_go_of(&layer, segments) {
+                match self.let_go_of(&layer, None, segments) {
                     Some(segments) => Told::GivenBack { layer, segments },
                     None => return,
                 }
@@ -317,16 +332,32 @@ impl Shared {
     /// Tells the cluster `layer`'s log segments given back, each with its
     /// ordinal: as [`Told::GivenBack`] is told, and a segment kept for a put
     /// on its way remembers which it was (see [`Kept::was`]).
-    pub(super) fn give_back_log(&self, layer: &AnyLayer, segments: Vec<((PoolName, u64), u32)>) {
-        if self.is_stopped() {
-            return;
-        }
-        let _ = self.give_back_later();
+    pub(super) fn give_back_log(
+        &self,
+        layer: &AnyLayer,
+        whose: &Whose,
+        segments: Vec<((PoolName, u64), u32)>,
+    ) {
         let segments = segments
             .into_iter()
             .map(|(segment, ordinal)| (segment, Some((SegmentKind::Log, ordinal))))
             .collect();
-        if let Some(segments) = self.let_go_of(layer, segments) {
+        self.give_back_of(layer, whose, segments);
+    }
+
+    /// As [`Told::GivenBack`] is told, of places that `layer` wrote: one that
+    /// is kept for a put on its way goes back only while the layer is ours.
+    pub(super) fn give_back_of(
+        &self,
+        layer: &AnyLayer,
+        whose: &Whose,
+        segments: Vec<(Place, Option<Which>)>,
+    ) {
+        if self.is_stopped() {
+            return;
+        }
+        let _ = self.give_back_later();
+        if let Some(segments) = self.let_go_of(layer, Some(whose), segments) {
             self.cluster.tell(Told::GivenBack {
                 layer: layer.clone(),
                 segments,
@@ -343,6 +374,7 @@ impl Shared {
     fn let_go_of(
         &self,
         layer: &AnyLayer,
+        whose: Option<&Whose>,
         segments: Vec<(Place, Option<Which>)>,
     ) -> Option<Vec<(PoolName, u64)>> {
         let lives: Vec<u64> = segments
@@ -363,6 +395,7 @@ impl Shared {
                     segment,
                     life,
                     was,
+                    whose: whose.cloned(),
                 }),
                 false => told.push(segment),
             }
@@ -396,11 +429,17 @@ impl Shared {
     /// the list let go of: they answer writes waiting on what they let go
     /// of, which may tell the cluster.
     pub(super) fn give_back_later(&self) -> bool {
-        let waiting: Vec<Kept> = self
-            .given_back_later
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+        let waiting: Vec<Kept> = {
+            let mut kept = self
+                .given_back_later
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            kept.retain(|kept| !kept.is_anothers());
+            kept.iter()
+                .filter(|kept| kept.goes_back())
+                .cloned()
+                .collect()
+        };
         if waiting.is_empty() {
             return false;
         }
@@ -426,6 +465,9 @@ impl Shared {
                 let Some(at) = kept.iter().position(|held| *held == entry) else {
                     continue;
                 };
+                if !entry.goes_back() {
+                    continue;
+                }
                 let Kept { layer, segment, .. } = kept.remove(at);
                 if answer.is_none() {
                     continue;

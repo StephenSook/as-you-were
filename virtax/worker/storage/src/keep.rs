@@ -1092,14 +1092,6 @@ impl Keep {
         }
     }
 
-    /// The layers of `volume` as it was kept here.
-    pub fn layers_of(&self, volume: &VolumeName) -> Vec<LayerName> {
-        let records = self.records();
-        let held = records.held.get(volume);
-        held.map(|held| held.record.layers().cloned().collect())
-            .unwrap_or_default()
-    }
-
     /// Whether no disk that is kept, and can be this server's, has `layer`.
     pub fn has_no_disk(&self, layer: &LayerName) -> bool {
         self.records().no_disk_has(layer)
