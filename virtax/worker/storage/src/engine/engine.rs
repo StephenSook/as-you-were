@@ -15,8 +15,8 @@ use super::format::{
     BLOCK, BLOCK_U64, LayerState, MapHeader, PinnedOpen, Pushed, decode_extents, tag,
 };
 use super::layer::{
-    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, keep_clean, newest_checkpoint, push,
-    referenced, replay,
+    KEPT_FOR_FOLLOWER, Layer, Log, LogStats, Phase, Replay, Replayed, keep_clean,
+    newest_checkpoint, push, referenced, replay,
 };
 use super::place::{Found, PoolPlace, Stream};
 use super::shared::Shared;
@@ -29,6 +29,7 @@ mod follow;
 #[path = "let_go.rs"]
 mod let_go;
 
+use follow::Pooled;
 pub use follow::{Followed, Released, Tail};
 
 type Slot = Arc<Mutex<Option<Arc<Disk>>>>;
@@ -2283,6 +2284,9 @@ impl Engine {
             layer_tag,
         );
         let replayed = replay(&store, layer_tag, newest.as_ref())?;
+        if self.kept().is_some() && self.answered(name)?.is_none() {
+            self.refuse_behind_the_pool(name, found, &replayed)?;
+        }
         // What the log goes on behind must be on the drive before it: a server
         // that did not write through can have left it in the page cache alone.
         if self.kept().is_some() {
@@ -2331,6 +2335,33 @@ impl Engine {
         layer.set_map_places(found.map.clone());
         layer.set_checkpoints(&found.checkpoint, newest.as_ref(), from);
         Ok(layer)
+    }
+
+    /// Refuses layer `name` when the pool has its log on from where this
+    /// worker's own copy of it ends. A server that keeps disks has written
+    /// through what it pushes, so lost power has taken that from the drive of
+    /// one that kept none, or an end that was lost before is still in the
+    /// pool: which of the two cannot be told.
+    fn refuse_behind_the_pool(
+        &self,
+        name: &LayerName,
+        found: &Found,
+        own: &Replayed,
+    ) -> Result<(), EngineError> {
+        let segment = self.shared.segment;
+        let mut pooled = Replay::starting(tag(name.as_str()), segment, None);
+        (pooled.at, pooled.seq) = (own.end, own.seq);
+        pooled.through_end(&Pooled::new(&found.log, segment, None))?;
+        match pooled.seq - own.seq {
+            0 => Ok(()),
+            more => Err(EngineError::NotAsAnswered {
+                layer: name.clone(),
+                why: format!(
+                    "its log ends after {} batches on this server's drive, and the pool has more of it: {more} batches. A storage server that keeps no disks opens it as the drive has it",
+                    own.seq
+                ),
+            }),
+        }
     }
 
     fn replayed(

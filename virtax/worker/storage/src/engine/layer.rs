@@ -611,8 +611,12 @@ pub struct Replayed {
 
 impl Layer {
     pub fn new(name: LayerName, store: Arc<LayerStore>, mut map: ExtentMap, log: Log) -> Arc<Self> {
-        if log.phase == Phase::Live && store.writes_through() {
-            store.prime();
+        if store.writes_through() {
+            match log.phase {
+                Phase::Live => store.prime(),
+                // A server that was killed at a freeze can have left it.
+                _ => store.retire_spare(),
+            }
         }
         map.count_in(store.segment_size());
         Arc::new(Self {
