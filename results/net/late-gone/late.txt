@@ -1,0 +1,184 @@
+Stopping machine mch_997a66e492bebbd8addd
+          ID: mch_997a66e492bebbd8addd
+        Name: m1
+        Kind: oci
+Architecture: x86-64
+       Phase: running → stopped
+      Worker: worker-2
+  Processors: 1 of at most 1
+      Memory: 512 MiB of at most 512 MiB
+     Devices: boot  block  dsk_f4b94f133a89eef44c18
+              eth0  net  net_7455fc70323df71cf7a9  10.64.0.2  out: everything
+     Command: python -I -c import json, socket, sys, threading, time\x0aFAR = "192.168.93.73"\x0aboot = open("/proc/sys/kernel/random/boot_id").read().strip()\x0an = {"tcp": 0, "udp": 0}\x0adef talk(s, who):\x0a    s.settimeout(None); f = s.makefile("rw")\x0a    f.write(json.dumps({"hello": who, "from": s.getsockname()[1], "boot": boot}) + "\n"); f.flush()\x0a    for line in f:\x0a        n["tcp"] += 1\x0a        f.write(json.dumps({"echo": line.strip(), "count": n["tcp"], "boot": boot}) + "\n"); f.flush()\x0adef out():\x0a    while True:\x0a        try: talk(socket.create_connection((FAR, 9393), 5), "tcp")\x0a        except OSError as e: print("out", e, flush=True)\x0a        time.sleep(1)\x0adef udp():\x0a    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect((FAR, 9394)); s.send(b"hello from the machine")\x0a    while True:\x0a        try: got = s.recv(2000); n["udp"] += 1; s.send(json.dumps({"echo": got.decode().strip(), "count": n["udp"]}).encode())\x0a        except OSError as e: print("udp", e, flush=True); time.sleep(1)\x0athreading.Thread(target=out, daemon=True).start(); threading.Thread(target=udp, daemon=True).start()\x0adoor = socket.create_server(("0.0.0.0", 8080))\x0awhile True: threading.Thread(target=talk, args=(door.accept()[0], "in"), daemon=True).start()
+     Workdir: /
+              LANG=C.UTF-8
+              PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              PYTHON_SHA256=abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68
+              PYTHON_VERSION=3.13.18
+      Labels: turn=1798068554
+
+13d12
+< device host virtax-xf156116 kind=tun mac=02:00:0a:40:00:01 mtu=1450 flags=UP queue=1000 qdisc=mq queues=256/256 addrgen=none alias=null master=- data={"multi_queue": true, "numdisabled": 0, "numqueues": 1, "persist": true, "pi": false, "type": "tap", "vnet_hdr": true}
+73d71
+< map virtax-net VIRTAX_EGRESS 0a400002 = e2e2ea50e9da3d47
+80d77
+< map virtax-net VIRTAX_NETS 10.64.0.2 = network e8db20c7993b9c45 place virtax-xf156116 kind 1 moved 0
+93c90
+< map virtax-net VIRTAX_OPENED (moving) used
+---
+> map virtax-net VIRTAX_OPENED (moving) empty
+97d93
+< map virtax-net VIRTAX_TAPS virtax-xf156116 = 10.64.0.2
+102a99
+> module af_packet_diag
+122a120
+> module inet_diag
+154a153
+> module raw_diag
+157a157,158
+> module tcp_diag
+> module udp_diag
+172a174,175
+> neighbour host enp0s2 10.0.2.2 52:55:0a:00:02:02 learned
+> neighbour host enp0s2 10.0.2.3 52:55:0a:00:02:03 learned
+175c178
+< nft host table ip virtax-net: elements = { 10.64.0.2, 10.64.0.3 }
+---
+> nft host table ip virtax-net: elements = { 10.64.0.3 }
+215d217
+< pin /sys/fs/bpf/virtax-net/taps/virtax-xf156116 link=tcx on=virtax-xf156116 tcx_ingress
+221d222
+< program host tc virtax-xf156116 tcx/ingress #1 at_the_machine
+225d225
+< route host 4 10.64.0.2 dev virtax-net0 proto 157 scope link src 192.168.93.71
+521,553d520
+< sysctl host net.ipv4.conf.virtax-xf156116.accept_local = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.accept_redirects = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.accept_source_route = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.arp_accept = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.arp_announce = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.arp_evict_nocarrier = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.arp_filter = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.arp_ignore = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.arp_notify = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.bc_forwarding = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.bootp_relay = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.disable_policy = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.disable_xfrm = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.drop_gratuitous_arp = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.drop_unicast_in_l2_multicast = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.force_igmp_version = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.forwarding = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.igmpv2_unsolicited_report_interval = 10000
+< sysctl host net.ipv4.conf.virtax-xf156116.igmpv3_unsolicited_report_interval = 1000
+< sysctl host net.ipv4.conf.virtax-xf156116.ignore_routes_with_linkdown = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.log_martians = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.mc_forwarding = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.medium_id = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.promote_secondaries = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.proxy_arp = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.proxy_arp_pvlan = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.route_localnet = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.rp_filter = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.secure_redirects = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.send_redirects = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.shared_media = 1
+< sysctl host net.ipv4.conf.virtax-xf156116.src_valid_mark = 0
+< sysctl host net.ipv4.conf.virtax-xf156116.tag = 0
+689,703d655
+< sysctl host net.ipv4.neigh.virtax-xf156116.anycast_delay = 100
+< sysctl host net.ipv4.neigh.virtax-xf156116.app_solicit = 0
+< sysctl host net.ipv4.neigh.virtax-xf156116.base_reachable_time_ms = 30000
+< sysctl host net.ipv4.neigh.virtax-xf156116.delay_first_probe_time = 5
+< sysctl host net.ipv4.neigh.virtax-xf156116.gc_stale_time = 60
+< sysctl host net.ipv4.neigh.virtax-xf156116.interval_probe_time_ms = 5000
+< sysctl host net.ipv4.neigh.virtax-xf156116.locktime = 100
+< sysctl host net.ipv4.neigh.virtax-xf156116.mcast_resolicit = 0
+< sysctl host net.ipv4.neigh.virtax-xf156116.mcast_solicit = 3
+< sysctl host net.ipv4.neigh.virtax-xf156116.proxy_delay = 80
+< sysctl host net.ipv4.neigh.virtax-xf156116.proxy_qlen = 64
+< sysctl host net.ipv4.neigh.virtax-xf156116.retrans_time_ms = 1000
+< sysctl host net.ipv4.neigh.virtax-xf156116.ucast_solicit = 3
+< sysctl host net.ipv4.neigh.virtax-xf156116.unres_qlen = 101
+< sysctl host net.ipv4.neigh.virtax-xf156116.unres_qlen_bytes = 212992
+1253,1314d1204
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_dad = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_defrtr = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_from_local = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_min_hop_limit = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_min_lft = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_mtu = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_pinfo = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_rt_info_max_plen = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_rt_info_min_plen = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_ra_rtr_pref = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_redirects = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_source_route = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.accept_untracked_na = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.addr_gen_mode = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.autoconf = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.dad_transmits = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.disable_ipv6 = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.disable_policy = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.drop_unicast_in_l2_multicast = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.drop_unsolicited_na = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.enhanced_dad = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.force_forwarding = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.force_mld_version = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.force_tllao = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.forwarding = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.hop_limit = 64
+< sysctl host net.ipv6.conf.virtax-xf156116.ignore_routes_with_linkdown = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.ioam6_enabled = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.ioam6_id = 65535
+< sysctl host net.ipv6.conf.virtax-xf156116.ioam6_id_wide = 4294967295
+< sysctl host net.ipv6.conf.virtax-xf156116.keep_addr_on_down = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.max_addresses = 16
+< sysctl host net.ipv6.conf.virtax-xf156116.max_desync_factor = 600
+< sysctl host net.ipv6.conf.virtax-xf156116.mc_forwarding = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.mldv1_unsolicited_report_interval = 10000
+< sysctl host net.ipv6.conf.virtax-xf156116.mldv2_unsolicited_report_interval = 1000
+< sysctl host net.ipv6.conf.virtax-xf156116.mtu = 1450
+< sysctl host net.ipv6.conf.virtax-xf156116.ndisc_evict_nocarrier = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.ndisc_notify = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.ndisc_tclass = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.optimistic_dad = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.proxy_ndp = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.ra_defrtr_metric = 1024
+< sysctl host net.ipv6.conf.virtax-xf156116.ra_honor_pio_life = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.ra_honor_pio_pflag = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.regen_max_retry = 3
+< sysctl host net.ipv6.conf.virtax-xf156116.regen_min_advance = 2
+< sysctl host net.ipv6.conf.virtax-xf156116.router_probe_interval = 60
+< sysctl host net.ipv6.conf.virtax-xf156116.router_solicitation_delay = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.router_solicitation_interval = 4
+< sysctl host net.ipv6.conf.virtax-xf156116.router_solicitation_max_interval = 3600
+< sysctl host net.ipv6.conf.virtax-xf156116.router_solicitations = -1
+< sysctl host net.ipv6.conf.virtax-xf156116.rpl_seg_enabled = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.seg6_enabled = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.seg6_require_hmac = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.suppress_frag_ndisc = 1
+< sysctl host net.ipv6.conf.virtax-xf156116.temp_prefered_lft = 86400
+< sysctl host net.ipv6.conf.virtax-xf156116.temp_valid_lft = 172800
+< sysctl host net.ipv6.conf.virtax-xf156116.use_oif_addrs_only = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.use_optimistic = 0
+< sysctl host net.ipv6.conf.virtax-xf156116.use_tempaddr = 0
+1438,1452d1327
+< sysctl host net.ipv6.neigh.virtax-xf156116.anycast_delay = 100
+< sysctl host net.ipv6.neigh.virtax-xf156116.app_solicit = 0
+< sysctl host net.ipv6.neigh.virtax-xf156116.base_reachable_time_ms = 30000
+< sysctl host net.ipv6.neigh.virtax-xf156116.delay_first_probe_time = 5
+< sysctl host net.ipv6.neigh.virtax-xf156116.gc_stale_time = 60
+< sysctl host net.ipv6.neigh.virtax-xf156116.interval_probe_time_ms = 5000
+< sysctl host net.ipv6.neigh.virtax-xf156116.locktime = 0
+< sysctl host net.ipv6.neigh.virtax-xf156116.mcast_resolicit = 0
+< sysctl host net.ipv6.neigh.virtax-xf156116.mcast_solicit = 3
+< sysctl host net.ipv6.neigh.virtax-xf156116.proxy_delay = 80
+< sysctl host net.ipv6.neigh.virtax-xf156116.proxy_qlen = 64
+< sysctl host net.ipv6.neigh.virtax-xf156116.retrans_time_ms = 1000
+< sysctl host net.ipv6.neigh.virtax-xf156116.ucast_solicit = 3
+< sysctl host net.ipv6.neigh.virtax-xf156116.unres_qlen = 101
+< sysctl host net.ipv6.neigh.virtax-xf156116.unres_qlen_bytes = 212992
+1523d1397
+< tap host virtax-xf156116 flags=0x5902 owner=-1/-1 open=virtax-vmm*1 tx-checksumming: on; scatter-gather: on; tcp-segmentation-offload: on; tx-tcp-segmentation: on; tx-tcp-ecn-segmentation: on; tx-tcp-mangleid-segmentation: off; tx-tcp-accecn-segmentation: off [fixed]; generic-segmentation-offload: on; tx-udp-segmentation: off

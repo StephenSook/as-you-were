@@ -1,0 +1,13 @@
+{"entries": 1751, "rows": 262144, "longest": 2, "bad": 0, "other": 0, "crashed": 1, "us": 1860, "online": 4}
+cards eth0 eth1
+PLANTED: putting back fails half way, then the card comes up
+['cards', 'single_node', 'namespace', 'worker', 'ingress', 'taps', 'ports', 'connections']
+raise-net: no card has the hardware address of enp0s1
+put said 1
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             DOWN           52:54:00:5d:00:01 <BROADCAST,MULTICAST> 
+eth1             DOWN           52:54:01:5d:00:01 <BROADCAST,MULTICAST> 
+in77@eth0        LOWERLAYERDOWN 52:54:00:5d:00:01 <NO-CARRIER,BROADCAST,MULTICAST,UP,M-DOWN> 
+table ip rig
+table ip raise-net
+exit 0

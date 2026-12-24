@@ -7,6 +7,7 @@ use virtax_init_proto::init;
 use virtax_machine::proto as machine;
 use virtax_vmm as vmm;
 
+use super::known::Known;
 use super::{Hand, STILL_AFTER, durable, lock, phase, refused};
 use crate::cluster::Cluster;
 use crate::link::Order;
@@ -95,6 +96,21 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         if running.phase != Phase::Running {
             return false;
         }
+        self.differs(wanted)
+            || running.has.blocks.iter().any(|disk| {
+                state
+                    .volumes
+                    .get(&disk.volume)
+                    .is_some_and(|v| running.altered.sizes.get(&disk.volume) != Some(&v.size))
+            })
+    }
+
+    /// Whether the machine has other nets, disks, processors or memory than
+    /// `wanted` gives it.
+    fn differs(&self, wanted: &Machine) -> bool {
+        let Some(running) = self.running.as_ref() else {
+            return false;
+        };
         let had = &running.has;
         if had
             .nets
@@ -123,21 +139,39 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }) {
             return true;
         }
-        if had.blocks.iter().any(|disk| {
-            state
-                .volumes
-                .get(&disk.volume)
-                .is_some_and(|v| running.altered.sizes.get(&disk.volume) != Some(&v.size))
-        }) {
-            return true;
-        }
         let size = (wanted.shape.cpus, wanted.shape.memory);
         running.altered.asked != Some(size)
             && !(running.altered.asked.is_none() && (had.cpus, had.memory) == size)
     }
 
+    /// Whether the cluster gives the machine now what `wanted` does. The view
+    /// of a worker that was just started can be from before the machine got a
+    /// net or a disk, and to take that away would harm a guest that runs. The
+    /// state is read again after the view was asked whether it follows, since
+    /// `wanted` can be from before it did.
+    ///
+    /// Asked only on a server on which a machine can outlive its Linux.
+    fn still_wants(&self, id: &MachineId, wanted: &Machine) -> bool {
+        if self.raised.is_none() {
+            return true;
+        }
+        let view = self.view();
+        let now = view.state.machines.get(id);
+        view.followed.is_some()
+            && now.is_some_and(|now| now.shape == wanted.shape && now.disks == wanted.disks)
+    }
+
     pub(super) async fn alter(&mut self, state: &State, id: &MachineId, wanted: &Machine) {
         use tracing::Instrument;
+        let runs = self
+            .running
+            .as_ref()
+            .is_some_and(|running| running.phase == Phase::Running);
+        // An older size of a disk does no harm: no disk is made smaller.
+        if runs && self.differs(wanted) && !self.still_wants(id, wanted) {
+            tracing::debug!(%id, "the machine is changed once this worker's view follows the cluster");
+            return;
+        }
         let result = if self.needs_alter(state, wanted) {
             let span = super::raft_linked(
                 tracing::info_span!(
@@ -183,13 +217,14 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
         let mut in_use = Vec::new();
         let had = running.has.clone();
+        let known = self.known(id).await?;
         for net in had
             .nets
             .iter()
             .filter(|net| !wanted.shape.nets.iter().any(|wanted| wanted.is(net)))
         {
             tracing::info!(%id, net = %net.name, "the net leaves the machine");
-            self.unplug(id, &Device::Net(net))
+            self.unplug(id, &Device::Net(net), &known)
                 .await
                 .with_context(|| format!("net {} cannot be taken away", net.name))?;
         }
@@ -202,7 +237,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             match told.without(&Device::Block(disk)) {
                 true => {
                     tracing::info!(%id, block = %disk.name, "the block leaves the machine");
-                    self.unplug(id, &Device::Block(disk))
+                    self.unplug(id, &Device::Block(disk), &known)
                         .await
                         .with_context(|| format!("disk {} cannot be taken away", disk.name))?;
                 }
@@ -569,7 +604,13 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         Ok(())
     }
 
-    async fn unplug(&mut self, id: &MachineId, device: &Device<'_>) -> anyhow::Result<()> {
+    async fn unplug(
+        &mut self,
+        id: &MachineId,
+        device: &Device<'_>,
+        known: &Known,
+    ) -> anyhow::Result<()> {
+        debug_assert!(known.is_of(id), "it is known of {id}");
         let request = vmm::UnplugRequest {
             unplug: Some(match device {
                 Device::Block(disk) => vmm::unplug_request::Unplug::Block(disk.name.0.clone()),

@@ -1,0 +1,32 @@
+# The two programs of tests/rounds/cpu.sh that stand where virtax's worker does: one starts a machine on the server that
+# will crash, the other one goes on with it in the second Linux. The machine's monitor and storage server are virtax's.
+[package]
+name = "cpu-round"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+libc = "0.2"
+prost = "0.14"
+raise-first = { path = "../../../raise/first" }
+raise-state = { path = "../../../raise/state" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
+tokio-stream = "0.1"
+tonic = "0.14"
+virtax-machine = { path = "../../../virtax/machine" }
+virtax-program = { path = "../../../virtax/program", features = ["testing"] }
+virtax-storage = { path = "../../../virtax/worker/storage" }
+virtax-vmm = { path = "../../../virtax/worker/vmm" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

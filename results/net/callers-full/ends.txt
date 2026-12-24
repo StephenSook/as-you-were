@@ -1,0 +1,7 @@
+ready
+done
+{"translated": {"machine-first": [58295, 58295], "caller-first": [52213, 52213], "machine-first-own-port": [24308, 24308], "caller-first-own-port": [24309, 24309]}, "held": {"caller-first": true, "caller-first-own-port": true, "machine-first": "TimeoutError timed out", "machine-first-own-port": "TimeoutError timed out"}, "opened_last": [{"asked": 400, "went_on": 400, "in_the_last_5_ms": [[4.56, true], [3.25, true], [3.79, true], [4.23, true], [4.98, true], [2.41, true], [1.83, true], [2.89, true], [1.37, true], [1.05, true], [0.0, true], [0.69, true]], "wrong": [], "not_known_to_the_machine": 0}], "opened_while_it_died": [], "udp": [{"asked": 200, "went_on": 200, "in_the_last_5_ms": [[3.21, true], [0.0, true]], "wrong": []}, {"asked": 200, "went_on": 200, "in_the_last_5_ms": [[3.15, true], [0.0, true]], "wrong": []}], "stream": {"numbers": [20447, 20410], "longest_silence_s": [13.278, 13.278], "wrong": []}}
+resets and ICMP errors from the server: 3
+20:53:03.301130 IP 192.168.93.11 > 192.168.93.12: ICMP 192.168.93.11 udp port 7777 unreachable, length 116
+20:53:24.383666 IP 192.168.93.11.30888 > 192.168.93.12.24308: Flags [R], seq 1904411814, win 0, length 0
+20:53:24.383722 IP 192.168.93.11.30888 > 192.168.93.12.58295: Flags [R], seq 2438838475, win 0, length 0

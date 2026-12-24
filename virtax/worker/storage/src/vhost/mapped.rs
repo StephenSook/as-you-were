@@ -29,50 +29,60 @@ pub struct Mapped {
 /// A volume's writes copied from a machine's memory and not yet given back
 /// by its disk, whichever session copied them: a new session of the volume
 /// starts only once there are none, so that a write of a session that has
-/// ended never lands after the new session's writes to the same sectors.
+/// ended never lands after the new session's writes to the same sectors. Nor
+/// before the threads of the ones before leave their kicks: the vmm gives the
+/// new session the same counters, and a kick one of them took would be lost.
 #[derive(Default)]
 pub struct Landing {
-    count: Mutex<usize>,
+    before: Mutex<Before>,
     landed: std::sync::Condvar,
+}
+
+#[derive(Default)]
+struct Before {
+    writes: usize,
+    listening: usize,
 }
 
 impl Landing {
     fn begin(&self) {
-        *locked(&self.count) += 1;
+        locked(&self.before).writes += 1;
     }
 
     fn end(&self) {
-        let mut count = locked(&self.count);
-        *count -= 1;
-        if *count == 0 {
+        let mut before = locked(&self.before);
+        before.writes -= 1;
+        if before.writes == 0 {
             self.landed.notify_all();
         }
     }
 
-    /// Waits until every write copied before is given back by the disk, or
+    /// Waits until no thread of a session before reads its kick and every
+    /// write copied before is given back by the disk, or
     /// until `ended` says the waiting session has ended: whether they were.
     /// It never goes on early: a write of the session before that landed
     /// after this one's would put older bytes over newer.
     fn wait(&self, volume: &str, ended: impl Fn() -> bool) -> bool {
         let started = std::time::Instant::now();
         let mut said = started;
-        let mut count = locked(&self.count);
-        while *count > 0 {
+        let mut before = locked(&self.before);
+        while before.writes > 0 || before.listening > 0 {
             if ended() {
                 return false;
             }
             if said.elapsed() >= SAY_EVERY {
                 tracing::warn!(
                     volume,
-                    writes = *count,
+                    writes = before.writes,
+                    listening = before.listening,
                     waited_s = started.elapsed().as_secs(),
-                    "a new session of the volume waits for the writes of the one before to reach its disk"
+                    "a new session of the volume waits for the one before: for its writes to reach the disk and its rings to leave their kicks"
                 );
                 said = std::time::Instant::now();
             }
-            count = self
+            before = self
                 .landed
-                .wait_timeout(count, std::time::Duration::from_millis(100))
+                .wait_timeout(before, std::time::Duration::from_millis(100))
                 .unwrap_or_else(PoisonError::into_inner)
                 .0;
         }
@@ -81,7 +91,7 @@ impl Landing {
 
     #[cfg(test)]
     fn count(&self) -> usize {
-        *locked(&self.count)
+        locked(&self.before).writes
     }
 }
 
@@ -131,9 +141,16 @@ impl Mapped {
         }
     }
 
+    /// Counts a thread that reads its ring's kick, until it is dropped.
+    pub(super) fn listens(&self) -> Listens {
+        locked(&self.landing.before).listening += 1;
+        Listens(self.landing.clone())
+    }
+
     /// Waits, for a new session of `volume`, until the writes of the
-    /// sessions before it have reached the disk, or until this session's
-    /// memory is let go (its end): whether they have.
+    /// sessions before it have reached the disk and none of their threads
+    /// reads a kick, or until this session's memory is let go (its end):
+    /// whether they have.
     pub(super) fn wait_landed(&self, volume: &str) -> bool {
         self.landing.wait(volume, || locked(&self.held).gone)
     }
@@ -225,6 +242,18 @@ impl<'a> Landed<'a> {
 impl Drop for Landed<'_> {
     fn drop(&mut self) {
         self.0.end();
+    }
+}
+
+pub(super) struct Listens(Arc<Landing>);
+
+impl Drop for Listens {
+    fn drop(&mut self) {
+        let mut before = locked(&self.0.before);
+        before.listening -= 1;
+        if before.listening == 0 {
+            self.0.landed.notify_all();
+        }
     }
 }
 

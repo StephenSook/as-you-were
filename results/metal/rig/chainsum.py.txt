@@ -1,0 +1,39 @@
+# crash after crash on one server without a firmware restart, one block per round, from the raw files. usage: python chainsum.py <folder with the rounds>
+import os, re, sys
+from alive import alive, lines, nmis, after
+D = sys.argv[1]; rd = lambda *p: open(os.path.join(*p), errors='replace').read().replace('\r', '') if os.path.exists(os.path.join(*p)) else ''; tot = [0, 0]; allp = []
+for n in sorted((x for x in os.listdir(D) if os.path.isdir(os.path.join(D, x))), key=lambda x: (not x.startswith('chain'), re.sub(r'\d+', '', x), int(re.sub(r'\D', '', x) or 0))):
+    r = rd(D, n, 'round.txt')
+    if not n.startswith('chain') and int((re.search(r' chain=(\d+)', r) or [0, 1])[1]) < 2: continue
+    h = re.search(r'mode=(\w+) server=(\w+) cpus=(\d) .*?chain=(\d+) kinds=(\S+)', r)
+    if not h: print(n, '| NO ROUND LINE'); tot[0] += 1; continue
+    want = int(h[4]); s = h[2]; K = os.path.join(D, n, s, 'k2'); gens = [os.path.join(K, 'gen%d' % g) for g in range(1, want)] + [K]; why = []; L = []; prev = None; okc = 0; disk = 0; strict = {}
+    for g, p in enumerate(gens, 1):
+        v = rd(p, 'v.log'); st = rd(p, 'steps'); pt = rd(p, 'panic.txt'); R = re.search(r'RESULT last count before the crash (\d+), first count after it (\d+), .*?first run ([\d.]+) ms, to the first count ([\d.]+) ms', v); pc = re.search(r'left their registers: (\d+) of (\d+)', st); so = re.findall(r'SOFAR last (\d+), values (\d+), again (\d+), wrong (\d+)', v); w = []
+        if not v: w.append('no log'); 
+        elif not R: w.append((re.search(r'REFUSED.*|KVMM: FAIL.*', v) or ['guest did not go on'])[0])
+        else:
+            if int(R[2]) != int(R[1]) + 1: w.append('count jumped')
+            if prev and int(R[1]) < prev: w.append('count went back')
+            allp.append(float(R[4])); prev = int(so[-1][0]) if so else int(R[2])
+        if R:	# the whole guest, not only its counter: its report lines go on and its disk checks go on
+            gl = lines(rd(p, 'g.log')); aw = alive(v, rd(p, 'g.log'))[0] or ('' if gl and gl[-1][1] > disk else 'WHOLE GUEST NOT ALIVE: its disk checks stand still at %d' % disk); disk = gl[-1][1] if gl else disk
+            if aw: w.append(aw)
+            a2, a2t = after(rd(p, 'g.log')); w += ['stricter check: ' + a2t] if a2 == 'BAD' else []; strict[a2] = strict.get(a2, 0) + 1
+        if so and (so[-1][2] != '0' or so[-1][3] != '0'): w.append('numbers again or wrong')
+        tp = re.search(r'smpboot: Total of (\d+) processors', rd(gens[g - 2], 'dmesg.txt')) if g > 1 else None; had = pc and (pc[2] if g == 1 else tp and tp[1])	# the first dead kernel ran on all processors, each small one on fewer: its own log says how many
+        if not pc or pc[1] != had: w.append('processors that stopped: %s of %s' % (pc and pc[1], had))
+        if not re.search(r'Kernel panic - not syncing|\] Oops: ', pt): w.append('no panic line in the log of the kernel before')
+        av = ', '.join('AVIC ' + x for x in re.findall(r'SETTLE cpu\d: AVIC ([^|]+?) \|', v)); okc += not w; L.append('      crash %2d: %s -> %s, pause %s ms, processors stopped %s, %s, %s%s' % (g, R and R[1], R and R[2], R and R[4], pc and '%s of %s' % (pc[1], had), re.sub(r'^\[.*?\] ', '', ([l for l in pt.split('\n') if 'Kernel panic' in l] or [l for l in pt.split('\n') if '] Oops: ' in l] or ['no panic line'])[0])[:80], av or 'AVIC ' + ('off' if 'avic=N' in st else 'on' if 'avic=Y' in st else 'NOT RECORDED'), '' if not w else '  <-- ' + '; '.join(w))); why += ['crash %d: %s' % (g, '; '.join(w))] if w else []
+    v = rd(K, 'v.log'); C = re.search(r'COUNT last (\d+), values (\d+), again (\d+), wrong (\d+)', v); G = re.findall(r'GT line=\d+ .*?up=([\d.]+) date=\S+ boot=(\w+) .*?fp=(\d+) ram=(\d+)/(\d+) disk=(\d+)/(\d+) tcp=(\d+)/(\d+)/(\d+)', rd(K, 'pair.bin.console'))
+    if not C or C[3] != '0' or C[4] != '0' or C[1] != C[2]: why.append('whole count: ' + (C[0] if C else 'no end line'))
+    if not G or len({x[1] for x in G}) != 1 or any(int(G[-1][i]) for i in (2, 4, 6, 8, 9)): why.append('guest: not the same one, or wrong data')
+    nw, nt = nmis(rd(K, 'pair.bin.console'), int(h[3])); why += [nw] if nw else []; nt and L.append('      ' + nt + (' <-- ' + nw if nw else ''))
+    L.append('      stricter check per crash (each processor by its own timer, only lines made after the crash): ' + ', '.join({'ok': 'right', 'slow': 'right but still slow at the end', 'too short': 'NOT TESTED, too few lines'}.get(k, k) + ' %d' % x for k, x in strict.items()))
+    if h[1] == 'call':
+        c = ''.join(rd(D, n, o, 'c.log') for o in ('server-a', 'server-b') if o != s); e = re.search(r'CLIENT END sent=(\d+) back=(\d+) wrong=(\d+) error=(.*?) silences_ms=(\S+)', c); lg = sorted((float(x) for x in e[5].split(',')), reverse=True) if e and e[5] != 'none' else []
+        if not e or e[1] != e[2] or e[3] != '0' or e[4] != 'none' or c.count('CLIENT connected') != 1: why.append('connection: ' + (e[0][:120] if e else 'no end line'))
+        elif sum(x > 700 for x in lg) < want: why.append('caller saw only %d long gaps for %d crashes' % (sum(x > 700 for x in lg), want))
+        L.append('      caller on the other server, ONE connection: %s' % ('%s sent, %s back in order, %s wrong, error %s, long gaps ms: %s' % (e[1], e[2], e[3], e[4], ' '.join('%.0f' % x for x in lg if x > 700)) if e else 'NO END LINE'))
+    print('%s | %s | cpus %s | panic notifiers first: %s | %d crashes wanted, guest went on right after %d | %s' % (n, s, h[3], {'N': 'no', 'Y': 'yes'}.get((re.search(r'post_notifiers=([NY])', r) or [0, '?'])[1], 'not recorded'), want, okc, 'PASS' if not why else 'FAIL: ' + ' / '.join(why)[:600])); print('\n'.join(L)); G and C and print('      at the end: count %s, values %s, again %s, wrong %s | guest %s up %s s, RAM checks %s good %s bad, disk checks %s good %s bad' % (C[1], C[2], C[3], C[4], G[-1][1], G[-1][0], G[-1][3], G[-1][4], G[-1][5], G[-1][6])); tot[0] += 1; tot[1] += not why
+p = sorted(allp); print('\n%d rounds, %d passed%s' % (tot[0], tot[1], ' | all pauses (%d): %.1f / %.1f / %.1f ms (smallest / middle / largest), over 1500 ms: %d' % (len(p), p[0], p[len(p) // 2], p[-1], sum(x > 1500 for x in p)) if p else ''))

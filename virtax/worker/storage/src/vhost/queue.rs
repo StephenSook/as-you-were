@@ -10,6 +10,7 @@ use vmm_sys_util::eventfd::{EFD_NONBLOCK, EventFd};
 
 use super::Block;
 use super::inflight::Tracked;
+use super::mapped::Listens;
 use super::request::{self, Asked, ID_BYTES, Order};
 use super::room::{Gate, Waiting};
 use super::workers::Workers;
@@ -81,7 +82,7 @@ fn chain_at(memory: &GuestMemoryMmap, table: u64, size: u16, head: u16) -> Optio
     }
 }
 
-fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -132,6 +133,10 @@ impl<B: Block> Shared<B> {
             }
             if let Err(error) = queue.add_used(memory, head, written) {
                 tracing::warn!(queue = self.index, %error, "cannot answer a request");
+                if self.serving.gate.keeps_order() {
+                    self.serving.gate.abandon();
+                    return;
+                }
             }
             #[cfg(feature = "testing")]
             super::ending::reached(super::ending::Point::Answered);
@@ -187,7 +192,16 @@ impl<B: Block> Shared<B> {
         });
     }
 
+    /// Takes what waits in the ring, while its memory is the machine's: in
+    /// what the storage server puts there once the vmm is gone, a ring that
+    /// went on to the end of its indexes has a request that nobody made, and
+    /// the region would keep it as one to do again.
     fn take(self: &Arc<Self>) -> Result<bool, Broken> {
+        let taken = self.serving.mapped.while_mapped(|| self.take_mapped());
+        taken.unwrap_or(Ok(false))
+    }
+
+    fn take_mapped(self: &Arc<Self>) -> Result<bool, Broken> {
         let memory = self.serving.memory.as_ref();
         let mut taken: Vec<(u16, Vec<Descriptor>)> = Vec::new();
         let more = {
@@ -199,18 +213,21 @@ impl<B: Block> Shared<B> {
             }
             queue.enable_notification(memory)?
         };
-        if let Some(tracked) = &self.tracked {
+        if let Some(tracked) = &self.tracked
+            && !self.serving.gate.keeps_order()
+        {
             for (head, _) in &taken {
                 tracked.taken(*head, self.counter.fetch_add(1, Ordering::Relaxed));
             }
         }
-        self.dispatch(taken);
+        self.dispatch(taken, false);
         Ok(more)
     }
 
     /// Takes again what the vmm's region marks in flight, in the order it was
     /// first taken, before anything new: marked still, it is carried out as
-    /// when it was taken.
+    /// when it was taken. Where the disk keeps the order of its requests, the
+    /// gate has those of all its rings in one order.
     fn take_again(self: &Arc<Self>, heads: &[u16]) {
         let memory = self.serving.memory.as_ref();
         let (table, size) = {
@@ -230,28 +247,35 @@ impl<B: Block> Shared<B> {
                 }
             }
         }
-        self.dispatch(again);
+        self.dispatch(again, true);
     }
 
-    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>) {
+    fn dispatch(self: &Arc<Self>, taken: Vec<(u16, Vec<Descriptor>)>, again: bool) {
         let memory = self.serving.memory.as_ref();
         *locked(&self.in_flight) += taken.len();
         for (head, descriptors) in taken {
             let asked = request::asked(memory, &descriptors);
-            match asked.order() {
-                Order::Goes => self.carry_out(head, descriptors, asked, None),
-                Order::Changes { flush } => {
-                    let waiting = Box::new(Held {
-                        shared: self.clone(),
-                        head,
-                        descriptors,
-                        asked,
-                        flush,
-                    });
-                    if let Some(now) = self.serving.gate.admit(waiting) {
-                        now.go(Box::new(|| {}));
-                    }
-                }
+            if asked.order() == Order::Goes && !self.serving.gate.keeps_order() {
+                self.carry_out(head, descriptors, asked, None);
+                continue;
+            }
+            let span = asked.span(&descriptors);
+            let waiting = Box::new(Held {
+                shared: self.clone(),
+                head,
+                descriptors,
+                asked,
+                span,
+            });
+            if let Some(tracked) = &self.tracked
+                && again
+                && self.serving.gate.keeps_order()
+            {
+                self.serving.gate.admit_again(waiting, tracked.when(head));
+                continue;
+            }
+            if let Some(now) = self.serving.gate.admit(waiting) {
+                now.go(Box::new(|| {}));
             }
         }
     }
@@ -272,12 +296,26 @@ struct Held<B> {
     head: u16,
     descriptors: Vec<Descriptor>,
     asked: Asked,
-    flush: bool,
+    span: std::ops::Range<u64>,
 }
 
 impl<B: Block> Waiting for Held<B> {
     fn flush(&self) -> bool {
-        self.flush
+        matches!(self.asked.order(), Order::Changes { flush: true })
+    }
+
+    fn span(&self) -> std::ops::Range<u64> {
+        self.span.clone()
+    }
+
+    fn changes(&self) -> bool {
+        self.asked.order() != Order::Goes
+    }
+
+    fn taken(&self, turn: u64) {
+        if let Some(tracked) = &self.shared.tracked {
+            tracked.taken(self.head, turn);
+        }
     }
 
     fn go(self: Box<Self>, done: Box<dyn FnOnce() + Send>) {
@@ -330,19 +368,26 @@ impl Running {
             counter: AtomicU64::new(counter),
         });
         let stopping = stop.try_clone()?;
+        let listens = shared.serving.mapped.listens();
         let thread = std::thread::Builder::new()
             .name(format!("virtax-blk-q{index}"))
             .spawn(move || {
                 shared.take_again(&again);
-                run(&shared, &kick, &stopping)
+                shared.serving.gate.taken_again(index);
+                run(&shared, &kick, &stopping, listens)
             })?;
         Ok(Self { stop, thread })
     }
 
-    pub fn stop(self) -> u16 {
+    /// Has it take nothing more, without waiting for what it has taken.
+    pub fn leave(&self) {
         if let Err(error) = self.stop.write(1) {
             tracing::error!(%error, "cannot stop a queue");
         }
+    }
+
+    pub fn stop(self) -> u16 {
+        self.leave();
         self.thread.join().unwrap_or_else(|_| {
             tracing::error!("a queue's thread panicked");
             0
@@ -354,11 +399,19 @@ impl Running {
 /// until it is stopped. A queue found broken is said to be once and takes
 /// nothing more: whatever the guest writes or kicks, it waits to be stopped
 /// and set up again, as a device reset does.
-fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16 {
+fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd, listens: Listens) -> u16 {
     let mut ready = true;
     let mut broken = false;
     loop {
         while ready && !broken {
+            match shared.serving.gate.takes_new(shared.index, kick) {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(error) => {
+                    tracing::error!(queue = shared.index, %error, "the ring cannot wait for another");
+                    break;
+                }
+            }
             match shared.take() {
                 Ok(more) => ready = more,
                 Err(error) => {
@@ -396,6 +449,7 @@ fn run<B: Block>(shared: &Arc<Shared<B>>, kick: &EventFd, stop: &EventFd) -> u16
             ready = true;
         }
     }
+    drop(listens);
     // On a save, what was taken after the vmm's stop forced the gate, and
     // held there because the disk is short of room, is sent now that nothing
     // more is taken: settle waits for every request taken, and the stop is
