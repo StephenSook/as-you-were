@@ -4347,9 +4347,22 @@ fn borrow(shared: &Shared, layer: &Layer, ordinal: u32) -> Result<Option<PoolPla
         }
         return Ok(None);
     }
-    for (at, segment) in wanted.iter().zip(lent) {
-        let place = taken(shared, layer, segment, SegmentKind::Log, *at)?;
-        layer.store.set_place(*at, place);
+    let mut lent = wanted.iter().zip(lent);
+    while let Some((at, segment)) = lent.next() {
+        match taken(shared, layer, segment, SegmentKind::Log, *at) {
+            Ok(place) => layer.store.set_place(*at, place),
+            Err(error) => {
+                // Nothing was begun in the places after it.
+                let segments: Vec<_> = lent.map(|(_, rest)| (rest.on, rest.at)).collect();
+                if !segments.is_empty() {
+                    shared.tell(Told::GivenBack {
+                        layer: any,
+                        segments,
+                    });
+                }
+                return Err(error);
+            }
+        }
     }
     layer
         .owed

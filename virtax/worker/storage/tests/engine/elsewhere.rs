@@ -369,8 +369,9 @@ impl GoesAt {
             At::Piece(wanted) => at > first && kind == Some(wanted) && data.len() as u64 == MIB,
             At::GivingBack => false,
         };
+        let is_near = self.goes.lock().expect("goes").is_some();
         let fails = match self.when {
-            At::LastFailedHeader(_) if now => {
+            At::LastFailedHeader(_) if now && is_near => {
                 if self.tries.fetch_add(1, Ordering::SeqCst) == 3 {
                     self.goes(at);
                 }
@@ -439,6 +440,61 @@ impl Through for GoesAt {
 }
 
 through!(GoesAt);
+
+/// The pool is short, and the push is lent several places at once. The disk goes
+/// as the first one cannot be begun. The others go back: nothing was begun in
+/// them, and no one else would free them as long as there is the disk.
+#[test]
+fn the_rest_of_a_loan_goes_back_once_the_disk_is_another_workers() {
+    let place = Place::small();
+    let held = Arc::new(WritesHeld::new(place.base()));
+    held.let_go();
+    let mut pool = GoesAt::new(&place, At::LastFailedHeader(SegmentKind::Log));
+    Arc::get_mut(&mut pool).expect("its only user").pool = held.clone();
+    let (second, disk) = back(&place, &pool, &mut Model::new(SIZE));
+    // The pool takes nothing for a while, so that no write waits for it. What
+    // is written over pays for the loan.
+    second.engine.hold_give_back(true);
+    held.fail();
+    for seed in [10, 50, 90] {
+        for at in 0..8 {
+            let written = disk.write(at * MIB, &pattern(seed + at, MIB as usize));
+            written.expect("a write");
+        }
+    }
+    drop(disk);
+    // It has places for the first of them, and is lent those for the last.
+    let record = || place.record.state.lock().expect("record");
+    let kept = record().free() - 5;
+    record().kept = kept;
+    record().lends_before_held = Some(0);
+    held.failing.store(false, Ordering::SeqCst);
+    held.let_go();
+    until("the pool is short", || record().free() == kept);
+    let its = AnyLayer::Disk(LayerName::from("v-0"));
+    let before = place.record.places_of(&its).len();
+    thread::sleep(Duration::from_millis(300));
+
+    let engine = second.engine.clone();
+    let lent = Arc::new(AtomicU64::new(0));
+    let (state, seen) = (place.record.state.clone(), lent.clone());
+    pool.goes_by(move || {
+        let left = state.lock().expect("record").free();
+        seen.store((kept - left) as u64, Ordering::SeqCst);
+        engine.mark_elsewhere(&v());
+    });
+    record().lends_before_held = None;
+    until("the disk goes", || pool.is_gone());
+    second
+        .engine
+        .give_up_elsewhere(&v(), IN_TIME)
+        .expect("given up");
+    second.ends();
+    let lent = lent.load(Ordering::SeqCst);
+    assert!(lent > 1, "{lent} places were lent");
+    let after = place.record.places_of(&its).len();
+    assert_eq!(after, before + 1, "but for the place it began");
+}
 
 /// The disk goes while the push writes to the pool. It writes nothing more
 /// there, though it has the place: the other worker writes the same ones. Nor
