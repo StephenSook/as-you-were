@@ -125,19 +125,28 @@ static const char *virtax_next_resource_wrong(u64 address)
 
 static const char *virtax_next_wrong(const struct virtax_next_give *give, const struct virtax_next_hole *holes)
 {
-	unsigned long block = memory_block_size_bytes();
+	bool low = give->use == VIRTAX_NEXT_LOW;
+	unsigned long step = low ? VIRTAX_NEXT_LOW_ALIGN : memory_block_size_bytes();
 
 	if (give->use > VIRTAX_NEXT_LOW)
 		return "it does not say what the piece is for";
-	if (!give->size || !IS_ALIGNED(give->at, block) || !IS_ALIGNED(give->size, block) ||
+	if (!give->size || !IS_ALIGNED(give->at, step) || !IS_ALIGNED(give->size, step) ||
 	    give->at + give->size < give->at)
-		return "the piece is not in whole blocks of memory";
+		return low ? "the low part is not in whole steps of 16 MiB" :
+			     "the piece is not in whole blocks of memory";
 	/*
 	 * Whatever the kernel has a name for is no memory to take: the kept region
 	 * and the kept disk, what the firmware holds, cards, and this Linux' own.
 	 */
 	if (region_intersects(give->at, give->size, 0, IORES_DESC_NONE) != REGION_DISJOINT)
 		return "something that the kernel knows lies in the piece (/proc/iomem)";
+	/*
+	 * The kernel takes away its own right to write to both parts of the place
+	 * (kexec_mark_crashkres). It passes over memory that it has no entry for,
+	 * but only below the end of all that it has.
+	 */
+	if (low && give->at + give->size > __pa(high_memory - 1) + 1)
+		return "the low part ends above all memory that this Linux has";
 	if (give->use != VIRTAX_NEXT_MEMORY) {
 		if (give->holes_count)
 			return "a place for a second Linux has no holes";
@@ -158,9 +167,25 @@ static int virtax_next_node(u64 address)
 	return node == NUMA_NO_NODE ? memory_add_physaddr_to_nid(address) : node;
 }
 
-static const char *virtax_next_take(struct virtax_next_give *give, const struct virtax_next_hole *holes, int *error)
+/* From here on the loader finds the place, and the next second Linux gets it as its memory. */
+static const char *virtax_next_set(const struct virtax_next_give *give, int *error)
 {
 	struct resource *place = (struct resource *)give->resource;
+
+	place->start = give->at;
+	place->end = give->at + give->size - 1;
+	/* The loader looks for it in the list of all memory. */
+	*error = insert_resource(&iomem_resource, place);
+	if (*error) {
+		place->start = 0;
+		place->end = 0;
+		return "the place does not go into the list of all memory";
+	}
+	return NULL;
+}
+
+static const char *virtax_next_take(struct virtax_next_give *give, const struct virtax_next_hole *holes, int *error)
+{
 	const char *wrong = virtax_next_wrong(give, holes);
 	unsigned long missing = 0;
 	u32 number;
@@ -168,6 +193,17 @@ static const char *virtax_next_take(struct virtax_next_give *give, const struct 
 	*error = -EINVAL;
 	if (wrong)
 		return wrong;
+	/*
+	 * This Linux puts nothing into the low part: the loader goes by crashk_res
+	 * alone. So it is only written down, and this memory never becomes our own.
+	 * It could not on a large server, where a block has 2 GiB and each one below
+	 * 4 GiB holds something of the firmware's.
+	 */
+	if (give->use == VIRTAX_NEXT_LOW) {
+		wrong = virtax_next_set(give, error);
+		give->given = wrong ? 0 : give->size;
+		return wrong;
+	}
 	for (number = 0; number < give->holes_count; number++)
 		missing += PHYS_PFN(holes[number].size);
 	virtax_next.first = PHYS_PFN(give->at);
@@ -192,18 +228,7 @@ static const char *virtax_next_take(struct virtax_next_give *give, const struct 
 		*error = -EIO;
 		return "not all of it came online (/sys/devices/system/memory/auto_online_blocks has to say online)";
 	}
-	if (!virtax_next.place)
-		return NULL;
-	place->start = give->at;
-	place->end = give->at + give->size - 1;
-	/* The loader looks for it in the list of all memory. */
-	*error = insert_resource(&iomem_resource, place);
-	if (*error) {
-		place->start = 0;
-		place->end = 0;
-		return "the place does not go into the list of all memory";
-	}
-	return NULL;
+	return virtax_next.place ? virtax_next_set(give, error) : NULL;
 }
 
 static long virtax_next_give(struct virtax_next_give __user *user)

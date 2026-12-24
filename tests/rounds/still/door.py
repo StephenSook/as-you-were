@@ -111,6 +111,14 @@ def refuses():
     check("a hole that goes round", order, ask(free, size, [(free + PAGE, (1 << 64) - PAGE)]))
     check("two holes on each other", order, ask(free, size, [(free, 2 * PAGE), (free + PAGE, PAGE)]))
     check("a place with a hole", "Invalid argument: a place for a second Linux has no holes", ask(free, size, [(free, PAGE)], use=1))
+    low = "Invalid argument: the low part is not in whole steps of 16 MiB"
+    check("a low part that begins a page later", low, ask(free + PAGE, 1 << 28, use=2))
+    check("a low part without its last page", low, ask(free, (1 << 28) - PAGE, use=2))
+    check("a low part where this Linux has no memory at all", "Invalid argument: the low part ends above all memory that this Linux has",
+          ask(free, 1 << 28, use=2))
+    check("a low part in the kept region", known, ask(-(-region >> 24) << 24, 1 << 24, use=2))
+    check("a low part with a hole", "Invalid argument: a place for a second Linux has no holes", ask(1 << 24, 1 << 24, [(1 << 24, PAGE)], use=2))
+    check("a low part and no address", place, ask(1 << 24, 1 << 24, use=2))
     check("no address", place, ask(free, size, use=1))
     check("an address that is none", place, ask(free, size, use=1, resource=0xDEAD << 48))
     check("another thing of the kernel", place, ask(free, size, use=1, resource=symbol("iomem_resource")))

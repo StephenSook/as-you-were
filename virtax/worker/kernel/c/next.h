@@ -2,6 +2,7 @@
 #define VIRTAX_NEXT_H
 
 #include <linux/ioctl.h>
+#include <linux/sizes.h>
 #include <linux/types.h>
 
 /*
@@ -24,8 +25,14 @@ struct virtax_next_hole {
 #define VIRTAX_NEXT_PLACE 1	/* the next second Linux */
 #define VIRTAX_NEXT_LOW 2	/* its part below 4 GiB, when its place is above */
 
+/*
+ * Where a low part begins and what its size is a multiple of: as the kernel
+ * takes them itself (CRASH_ALIGN in arch/x86/include/asm/crash_reserve.h).
+ */
+#define VIRTAX_NEXT_LOW_ALIGN SZ_16M
+
 struct virtax_next_give {
-	/* Whole blocks of memory, as /sys/devices/system/memory/block_size_bytes has them. */
+	/* Whole blocks of memory, as /sys/devices/system/memory/block_size_bytes has them, but for a low part. */
 	u64 at;
 	u64 size;
 	/* The struct virtax_next_hole, in order and apart from each other. A place has none. */

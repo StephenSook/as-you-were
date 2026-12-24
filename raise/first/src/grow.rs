@@ -22,6 +22,8 @@ const SMALL_BLOCKS: u64 = 64 << 30;
 /// What a second Linux that runs above 4 GiB needs below: as much as the kernel sets aside at a start
 /// (DEFAULT_CRASH_KERNEL_LOW_SIZE), for devices that reach no further.
 const LOW: u64 = 256 << 20;
+/// Where such a piece may begin that is no whole block (VIRTAX_NEXT_LOW_ALIGN in virtax/worker/kernel/c/next.h).
+const LOW_ALIGN: u64 = 16 << 20;
 /// The most that the list of a dead Linux' memory takes: one entry for each processor and each piece of memory that the
 /// kernel can have, in whole pages (crash_load_segments in arch/x86/kernel/crash.c, with 8192 of each).
 const LIST: u64 = (64 + 56 * (2 + 8192 + 8192u64)).next_multiple_of(PAGE);
@@ -67,7 +69,7 @@ pub struct Plan {
     pub size: u64,
     /// The place for the next second Linux, or why there is none.
     pub place: Result<Span, String>,
-    /// Its part below 4 GiB, when it lies above.
+    /// Its part below 4 GiB, when it lies above. It can be a piece of blocks that stay away.
     pub low: Option<Span>,
     pub blocks: Vec<Block>,
     pub left: Vec<Left>,
@@ -128,7 +130,15 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
         }
     }
     let whole: BTreeSet<u64> = blocks.iter().filter(|block| block.holes.is_empty()).map(|block| block.at).collect();
-    let (place, low) = place(&whole, size, known.second);
+    let own = left.iter().map(|left| Span { at: left.at, bytes: size }).collect::<Vec<_>>();
+    let taken = known.named.iter().map(|(span, _)| *span).chain(known.kept.iter().copied()).chain(used).collect();
+    let free = without(&common(&dead, &join(own)), &join(taken));
+    let (place, low) = place(&whole, &free, size, known.second);
+    for left in &mut left {
+        let block = Span { at: left.at, bytes: size };
+        left.bytes -= common(low.as_slice(), &[block]).iter().map(|span| span.bytes).sum::<u64>();
+    }
+    left.retain(|left| left.bytes > 0);
     let taken: Vec<Span> = place.iter().chain(&low).copied().collect();
     blocks.retain(|block| !taken.iter().any(|span| (span.at..span.end()).contains(&block.at)));
     Ok(Plan { size, place, low, blocks, left })
@@ -137,7 +147,11 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
 /// A row of whole blocks for the next second Linux: below 4 GiB, or above with a small one below. Where memory is short,
 /// both together are as much as it needs. The highest one each time, because what is lowest is what old devices need,
 /// but above [`SMALL_BLOCKS`] only when nothing else is left.
-fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>, Option<Span>) {
+///
+/// The small one is only written down as set aside. This Linux never reads or writes it, so it need not get that memory in
+/// whole blocks, and `free` are the pieces of the blocks that stay away. Where blocks are large it comes out of these. Such
+/// a piece lies below the other one: the kernel takes no place that ends above all the memory it has (next.c).
+fn place(whole: &BTreeSet<u64>, free: &[Span], size: u64, second: u64) -> (Result<Span, String>, Option<Span>) {
     let row = |bytes: u64, below: u64, beside: Span| {
         let bytes = bytes.next_multiple_of(size);
         let fits = |at: &u64| {
@@ -154,9 +168,21 @@ fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>
     if let Some(place) = row(second, BELOW_4G, nothing) {
         return (Ok(place), None);
     }
+    let piece = |below: u64| {
+        let highest = |span: &Span| {
+            let at = span.end().min(below).checked_sub(LOW)? / LOW_ALIGN * LOW_ALIGN;
+            (at >= span.at).then_some(Span { at, bytes: LOW })
+        };
+        free.iter().rev().find_map(highest)
+    };
+    let small = |beside: Span| {
+        let row = || row(LOW, BELOW_4G, beside);
+        let piece = || piece(if beside == nothing { BELOW_4G } else { BELOW_4G.min(beside.at) });
+        if size > LOW { piece().or_else(row) } else { row().or_else(piece) }
+    };
     let two = |place: u64, low: u64, below: u64| {
         let place = row(place, below, nothing)?;
-        Some((place, row(low, BELOW_4G, place)?))
+        Some((place, if low == LOW { small(place)? } else { row(low, BELOW_4G, place)? }))
     };
     // The larger one holds the kernel and its image, so it is never the smaller half. Both are whole blocks.
     let half = second.next_multiple_of(size) / 2;
@@ -167,7 +193,7 @@ fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>
     if let Some((place, low)) = found {
         return (Ok(place), Some(low));
     }
-    let why = if row(LOW, BELOW_4G, nothing).is_none() {
+    let why = if small(nothing).is_none() {
         format!("below 4 GiB no {} MiB are free for the next second Linux", LOW >> 20)
     } else {
         format!("nowhere are {} MiB free in one piece or two for the next second Linux", second >> 20)
@@ -205,6 +231,23 @@ fn holes(block: Span, used: &[Span]) -> Vec<Span> {
         Span { at, bytes: end - at }
     };
     join(used.iter().filter(|span| span.touches(&block)).map(hole).collect())
+}
+
+/// What is in both. Each of the two is in order.
+fn common(some: &[Span], others: &[Span]) -> Vec<Span> {
+    let both = |one: &Span, other: &Span| {
+        let (at, end) = (one.at.max(other.at), one.end().min(other.end()));
+        (at < end).then(|| Span { at, bytes: end - at })
+    };
+    join(some.iter().flat_map(|one| others.iter().filter_map(move |other| both(one, other))).collect())
+}
+
+/// What is in the one and not in the others, which are in order and do not touch.
+fn without(some: &[Span], others: &[Span]) -> Vec<Span> {
+    let begins = std::iter::once(0).chain(others.iter().map(Span::end));
+    let ends = others.iter().map(|span| span.at).chain([u64::MAX]);
+    let between: Vec<Span> = begins.zip(ends).map(|(at, end)| Span { at, bytes: end - at }).collect();
+    common(some, &between)
 }
 
 /// In order, and one for all that touch.
@@ -504,6 +547,57 @@ mod tests {
     }
 
     #[test]
+    fn in_blocks_of_2_gib_the_low_piece_comes_out_of_what_is_left() {
+        let gib = 1024 * MIB;
+        let (low, high) = (span(1472 * MIB, 256 * MIB), span(126 * gib, 1824 * MIB));
+        let mut server = Server {
+            own: [0, 63].into(),
+            dead: vec![span(MIB, low.at - MIB), span(low.end(), 3000 * MIB - low.end()), span(6 * gib, 120 * gib)],
+            named: vec![
+                (low, "System RAM".into()),
+                (high, "System RAM".into()),
+                (span(2100 * MIB, PAGE), "ACPI".into()),
+            ],
+            kept: vec![span(4 * gib, 2 * gib)],
+            used: vec![area(2900 * MIB, PAGE)],
+            list: None,
+            second: 1824 * MIB,
+        };
+        let plan = |server: &Server| {
+            let Server { own, dead, named, kept, used, list, second } = server;
+            plan(&Known { size: 2 * gib, own, dead, named, kept, used, list: *list, second: *second }).expect("a plan")
+        };
+        // The highest one between what has a name and what devices use, at an address as the kernel itself takes them.
+        let found = plan(&server);
+        assert_eq!(found.place, Ok(span(62 * gib, 2 * gib)));
+        assert_eq!(found.low, Some(span(2640 * MIB, 256 * MIB)));
+        assert_eq!(found.blocks.len(), 59);
+        let woke = "this Linux woke in a part of it";
+        let all: Vec<_> = found.left.iter().map(|left| (left.at / gib, left.bytes / MIB, left.why.as_str())).collect();
+        assert_eq!(all, [(0, 1791, woke), (2, 952 - 256, "ACPI is in it")]);
+        // Over the border of two blocks that stay away anyway.
+        server.dead[1].bytes = 2100 * MIB - low.end();
+        assert_eq!(plan(&server).low, Some(span(1840 * MIB, 256 * MIB)));
+        // It is never kept memory, and never a piece that is too small.
+        server.kept.push(span(2000 * MIB, PAGE));
+        assert_eq!(plan(&server).low, Some(span(1744 * MIB, 256 * MIB)));
+        server.kept.push(span(1900 * MIB, PAGE));
+        assert_eq!(plan(&server).low, Some(span(1216 * MIB, 256 * MIB)));
+        server.dead[0].bytes = 200 * MIB;
+        assert!(plan(&server).place.is_err_and(|why| why.contains("below 4 GiB no 256 MiB")));
+    }
+
+    #[test]
+    fn a_low_piece_that_is_no_block_lies_below_the_other_one() {
+        let whole = |first: u64| (first..first + 3).map(|number| number * SIZE).collect::<BTreeSet<u64>>();
+        let free = [span(5 * SIZE + PAGE, 3 * SIZE - PAGE)];
+        let found = place(&whole(9), &free, SIZE, 640 * MIB);
+        assert_eq!(found, (Ok(span(9 * SIZE, 3 * SIZE)), Some(span(6 * SIZE, 2 * SIZE))));
+        let (none, low) = place(&whole(1), &free, SIZE, 640 * MIB);
+        assert!(none.is_err_and(|why| why.contains("nowhere are 640 MiB")) && low.is_none());
+    }
+
+    #[test]
     fn two_pieces_have_to_be_as_large_together_as_the_place_in_whole_blocks() {
         let gib = 1024 * MIB;
         let whole = |pieces: &[Span], size: u64| {
@@ -515,14 +609,14 @@ mod tests {
         // 2016 MiB are 16 blocks, so each piece takes half of it.
         let mut pieces = vec![span(gib, gib), span(4 * gib, gib)];
         let found = (Ok(span(4 * gib, gib)), Some(span(gib, gib)));
-        assert_eq!(place(&whole(&pieces, SIZE), SIZE, 2016 * MIB), found);
+        assert_eq!(place(&whole(&pieces, SIZE), &[], SIZE, 2016 * MIB), found);
         pieces.push(span(65 * gib, 4 * gib));
-        assert_eq!(place(&whole(&pieces, SIZE), SIZE, 2016 * MIB), found);
+        assert_eq!(place(&whole(&pieces, SIZE), &[], SIZE, 2016 * MIB), found);
         // Two blocks of 2 GiB that do not touch are enough for a place that is a little larger than one.
         let pieces = [span(2 * gib, 2 * gib), span(6 * gib, 2 * gib)];
         let found = (Ok(span(6 * gib, 2 * gib)), Some(span(2 * gib, 2 * gib)));
         for second in [2100, 4096] {
-            assert_eq!(place(&whole(&pieces, 2 * gib), 2 * gib, second * MIB), found, "{second}");
+            assert_eq!(place(&whole(&pieces, 2 * gib), &[], 2 * gib, second * MIB), found, "{second}");
         }
     }
 
