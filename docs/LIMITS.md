@@ -86,7 +86,7 @@ In work. What this does not do, and what it costs.
 - After a crash and until a worker is back, writes stay on the server's own drive alone. Past the bound of what the log may have outside the pool, virtax slows each write.
 - A machine that did not come back stays down until a person stops it, which gives up what it had in its memory, and starts it again. It is never started from its disks by itself. When a processor of the Linux that ended did not stop, the server has to be restarted through its firmware as well (`docs/RAISED.md`).
 - The second Linux brings up the server's own drives by itself, and it knows ext4 and xfs on a partition or a whole drive, also with two ways to it. A drive that is put together from others (RAID, LVM, encryption), btrfs and ZFS are refused when the image is made (`raise-next image`), so before any crash.
-- Each step of a machine on its way back has 30 seconds. One that takes longer is given up, with the reason in `/run/raise/steps.txt`, and the others go on.
+- Each step of a machine on its way back has 30 seconds. One that takes longer is given up, with the reason in `/run/raise/steps.txt`, and the others go on. <!-- not a result: a setting of the starter -->
 - A few seconds after a comeback the server's own storage server takes the disks over from the one that was started for the machines. A machine's requests to its disk wait meanwhile: about 0.85 s in the rounds of `results/vx`. Nothing of them is lost there.
 - A server on which machines came back is not made ready for the next crash. Until it has been restarted in the usual way, a second crash takes its machines.
 - While the folder of the files in `docs/RAISED.md` does not read, no machine is started on that server, also none that never ran there.
