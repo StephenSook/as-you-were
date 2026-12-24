@@ -641,3 +641,40 @@ async fn a_spare_vmm_that_would_keep_its_machine_is_ended_when_keeping_is_off() 
         host.end();
     }
 }
+
+/// No machine is started here while a vmm does not say which one it has. One
+/// that is to start says so, once and not at every look, and starts when that
+/// vmm has answered.
+#[tokio::test]
+async fn a_start_that_waits_for_the_vmm_of_another_machine_says_so() {
+    let host = Host::new("starts-beside-a-silent-one").await;
+    let working = host.work(BEFORE);
+    host.create("silent-beside-a-start", "10.64.0.4").await;
+    host.stop().await;
+    working.end().await;
+    let starts = host.starts();
+    let unsaid = &host.processes.starts.unsaid;
+    let other = String::from("silent-beside-a-start");
+    unsaid.lock().unwrap().insert(other.clone());
+    let working = host.work(BEFORE);
+    host.wants(Phase::Running).await;
+    let word = "no machine is started here until it answers or has ended";
+    soon("it says so", || host.is_not_known().contains(word)).await;
+    let told = crate::waiting::told(&host.machine).len();
+    working.passes(10, &host).await;
+    assert_eq!(crate::waiting::told(&host.machine).len(), told, "once");
+    assert_eq!(host.starts(), starts);
+    unsaid.lock().unwrap().remove(&other);
+    host.wake();
+    want(
+        &host.local,
+        phase_of("starts-beside-a-silent-one", Phase::Running),
+    )
+    .await;
+    assert_eq!(
+        (host.starts(), host.is_not_known()),
+        (starts + 1, "".into())
+    );
+    working.end().await;
+    host.end();
+}
