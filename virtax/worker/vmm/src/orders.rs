@@ -1085,6 +1085,9 @@ impl Shared {
         mut ended: mpsc::UnboundedReceiver<Ending>,
     ) {
         let run = self.runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        // A machine that is made now does not stand still for a save, whatever one before it did.
+        self.still
+            .store(false, std::sync::atomic::Ordering::Release);
         let mut told = vm.told();
         let reach = vm.reach();
         held.machine.most = virtax_machine::Most {
@@ -1692,6 +1695,12 @@ impl vmm_server::Vmm for Orders {
             let (Phase::Paused, Some(vm)) = (held.phase, &held.vm) else {
                 return Err(wrong_phase(held.phase));
             };
+            // Who may let it run? A machine that stands still for a save was stopped by its owner, and its
+            // state of that instant may be agreed elsewhere by now. This order names no owner: whoever
+            // tidies up paused machines does not let this one run.
+            if shared.still.load(std::sync::atomic::Ordering::Acquire) {
+                return Err(Status::failed_precondition(crate::hold::STANDS_STILL));
+            }
             if lock(&shared.gate)
                 .as_ref()
                 .is_some_and(|gate| gate.refused())
@@ -1705,9 +1714,6 @@ impl vmm_server::Vmm for Orders {
                 shared.publish(&holding);
                 return Err(refused.map_or_else(|| blocks_lost(&lost), cannot_start));
             }
-            shared
-                .still
-                .store(false, std::sync::atomic::Ordering::Release);
             held.phase = Phase::Running;
             if let Some(kept) = &mut held.kept {
                 kept.handed_out = false;

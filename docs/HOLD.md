@@ -95,10 +95,13 @@ What holds:
 
 - Only the owner's word makes the machine stand still or go on. An old owner's word that arrives late changes nothing. A word under a higher owner number refuses the gate for good, as with `Open`.
 - A machine that goes on after an instant is not told that it was resumed. After `Vmm.Resume` virtax writes a page of the machine and sends it an interrupt, so that it puts its clock right; after an instant there is nothing to put right, because its clock is the host's counter and that went on.
-- Inside the monitor a machine that stands still is paused, so every other order treats it as virtax treats a paused machine. The monitor does not tell its watchers of each instant. `Vmm.Resume` lets such a machine go on too: the worker does that for a machine that it finds paused and that it did not pause itself, so a saver that dies between `Still` and `GoOn` does not leave the machine standing. **That last case is not tested.**
+- Inside the monitor a machine that stands still is paused, so every other order treats it as virtax treats a paused machine. The monitor does not tell its watchers of each instant.
+- **Who may let it run: only its owner.** `Vmm.Resume` names no owner, and on a machine that stands still for a save it is refused with that reason. virtax's worker lets a machine go on that it finds paused and did not pause itself; the state of the instant may be agreed elsewhere by then, so that tidy-up must not move the machine. A saver that ends between `Still` and `GoOn` leaves the machine standing until its owner says `GoOn` with the owner number. A machine that an order paused (`Vmm.Pause`) is resumed as before.
 - A state that cannot be taken lets the machine go on at once, and `Still` answers the reason.
 
 Tested at the monitor's socket, without a running machine (`virtax/worker/vmm/tests/strict.rs`): whose word is taken, and that a machine that is not strict has no such order.
+
+Tested on a running machine by `tests/strict/still.sh`, with an asker as the stand-in for the saver: instants of an idle machine and under load, the order of what leaves, the machine's clock, whether a page changes while it stands, and a saver that ends in the middle.
 
 ## Closed for two reasons
 
