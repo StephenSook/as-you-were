@@ -80,6 +80,26 @@ def change(path, name, mutate):
     file.write_text("".join(json.dumps(r) + "\n" for r in rows))
 
 
+def recount(path):
+    """The counters of TCP as they have to be for what the files of this round say now. For tests that
+    change what was asked and answered on purpose, and for rounds that were recorded without counters."""
+    r = judge.Round(path)
+    now = {name: dict(sent=0, read=0, acked=1, received=0, resent=0, segs_out=1, segs_in=1, state=1,
+                      socket=n, ends=str(n) * 64) for n, name in enumerate(judge.TCP, 1)}
+    lines = [dict(now, count=0, t_ms=r.stamps["open"])]
+    for n, (m, a) in enumerate(r.pairs, 1):
+        if a["op"] == "finish":
+            break
+        question = {k: m[k] for k in ("op", "count", "nonce", "wait_ms") if k in m}
+        sent = [0, 0] if m["op"] == "pulse" else [len(json.dumps(question)) + 1, 32]
+        read = [600, len(json.dumps(dict(count=n, chain=r.chains[n-1]))) + 1]
+        for name, out, back in zip(judge.TCP, sent, read):
+            now[name] = dict(now[name], **{k: now[name][k] + more for k, more in dict(
+                sent=out, acked=out, read=back, received=back, segs_out=1, segs_in=1).items()})
+        lines.append(dict(now, count=n, t_ms=a["t_ms"]))
+    (path / "tcp.jsonl").write_bytes(b"".join(map(record.line, lines)))
+
+
 SEEDS = [350397805, 1596285792]  # The same rounds each time.
 
 

@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from conftest import change
+from conftest import change, recount
 from test_lies import signed
 from judge import judge
 from faults import catalog, schedule, verify_barriers
@@ -48,7 +48,7 @@ def test_changed_reply(good, fault):
     assert judge(good) == "FAIL"
 
 
-@pytest.mark.parametrize("file", ["events.jsonl", "guest.jsonl", "caller.jsonl",
+@pytest.mark.parametrize("file", ["events.jsonl", "guest.jsonl", "caller.jsonl", "tcp.jsonl",
                                   "meta.json", "verdict.json"])
 def test_truncated(good, file):
     change(good, file, lambda rows: rows.pop())
@@ -350,6 +350,7 @@ def one_word(good):
         change(good, name, drop)
     change(good, "verdict.json", lambda rows: rows[0].update(last_count=5))
     signed(good)
+    recount(good)
     return good
 
 
@@ -373,6 +374,7 @@ def test_pulse_waited_in_the_buffer(request, replay, words):
     change(good, "caller.jsonl", late)
     change(good, "guest.jsonl", late)
     change(good, "events.jsonl", late)
+    recount(good)
     assert replay(good) == (("PASS", "no_crash_continuous") if words == 2 else ("INCOMPLETE", "unproven_pulse"))
 
 
