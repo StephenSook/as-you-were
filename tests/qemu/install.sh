@@ -566,6 +566,13 @@ check 'and what the module says counts beside it' 1 "$(on 'raise loaded | grep -
 # What was loaded is for the KVM that was there before.
 on 'rm /run/raise/unready/*; bash /usr/lib/raise/arm.sh state; raise arm > /dev/null'
 check 'without them all is well' 0 "$(on 'raise loaded > said; echo $?')"
+# shellcheck disable=SC2016 # it runs over there
+on 'cp /usr/lib/raise/raise-next next; printf "#!/bin/sh\n[ \"\$1\" != unprotected ] || exit 1\nexec %s \"\$@\"\n" "$PWD/next" > other; chmod 755 other; mount --bind other /usr/lib/raise/raise-next'
+# shellcheck disable=SC2016 # it runs over there
+check 'when the monitors cannot be asked the first line is no plain yes, and the server is protected as before' \
+  "0 protected against a crash of this server's Linux: yes, but whether each machine is protected is not known 0" \
+  "$(on 'raise status > said; echo $? $(head -1 said); raise loaded > said; echo $?' | xargs -d '\n')"
+on 'umount /usr/lib/raise/raise-next; rm other next'
 # Its clock is 1000 seconds ahead there, and nothing else is.
 check 'when nobody has looked for long, that is one too' '1 1' \
   "$(on 'unshare --time --boottime 1000 --fork raise loaded > said; echo $?; grep -c "^NOT PROTECTED: nobody looks any more whether a second Linux waits, not for 1[0-9] minutes: " said' | xargs)"

@@ -63,6 +63,14 @@ check 'planted: what is kept of one is gone, and raise status names it' '0 yes, 
   "$(status gone) $(says gone "^NOT PROTECTED: the machine $usual: .*no machine is kept in ")"
 on "mv /keep/aside /keep/machines/$usual"
 check 'with it back all is well' '0 yes' "$(status back)"
+# Without the worker, which would begin such a machine anew. The new name is on the same file system, or it would be a new file.
+on 'systemctl stop virtax-worker; mkdir /run/aside; mv /run/virtax/vmm/*.sock /run/aside'
+unheard=$(status unheard)
+check 'planted: the monitors have lost their sockets, and raise status names their processes' "0 yes, except $(on 'pgrep -cx virtax-vmm') machines" "$unheard"
+check 'each of them' "$(on 'pgrep -x virtax-vmm' | xargs)" \
+  "$(sed -n 's/^NOT PROTECTED: the machine of process \([0-9]*\): its monitor has no socket any more.*/\1/p' "$out/unheard.txt" | xargs)"
+on 'mv /run/aside/* /run/virtax/vmm; rmdir /run/aside; systemctl start virtax-worker'
+check 'with them back all is well' '0 yes' "$(status heard)"
 
 echo '== PLANTED: the start of the kept disk is lost'
 zeros='dd if=/dev/zero of=/dev/pmem0 bs=4096 count=1 conv=notrunc,fsync status=none'

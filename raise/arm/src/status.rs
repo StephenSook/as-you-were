@@ -36,7 +36,8 @@ pub struct Status {
     keeps: Option<&'static str>,
     /// The machines that are kept now.
     machines: Vec<String>,
-    /// The machines that run and that a crash would end all the same, each with its reason. Null when nobody can tell.
+    /// The machines that run and that a crash would end all the same, each with its reason. One whose monitor cannot be asked
+    /// is named by its process, as `process 1234`. Null when nobody can tell.
     unprotected: Option<BTreeMap<String, String>>,
     /// What the kept region has left for the machines, and what they may still take. Null when nobody can tell, and on a
     /// server without machines.
@@ -251,30 +252,45 @@ fn date(utc: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", second / 3600, second % 3600 / 60, second % 60)
 }
 
-/// A protected server can have a machine that is not, and more machines than it has memory for.
-fn answer(protected: bool, without: usize, short: bool) -> String {
-    let but = if short { ", but the kept region is too small for all machines" } else { "" };
-    match (protected, without) {
-        (false, _) => "no".into(),
-        (true, 0) => format!("yes{but}"),
-        (true, 1) => format!("yes, except 1 machine{but}"),
-        (true, more) => format!("yes, except {more} machines{but}"),
+/// A protected server can have a machine that is not, and more machines than it has memory for. Of both it can be unknown,
+/// and then it is no plain yes either.
+fn answer(protected: bool, without: Option<usize>, fits: Option<bool>) -> String {
+    if !protected {
+        return "no".into();
     }
+    let except = match without {
+        None | Some(0) => String::new(),
+        Some(1) => ", except 1 machine".into(),
+        Some(more) => format!(", except {more} machines"),
+    };
+    let but = [
+        without.is_none().then_some("whether each machine is protected is not known"),
+        match fits {
+            Some(true) => None,
+            Some(false) => Some("the kept region is too small for all machines"),
+            None => Some("whether the kept region has room for all machines is not known"),
+        },
+    ];
+    let but: Vec<&str> = but.into_iter().flatten().collect();
+    if but.is_empty() { format!("yes{except}") } else { format!("yes{except}, but {}", but.join(" and ")) }
 }
 
 pub fn print(status: &Status) {
-    let unprotected = status.unprotected.iter().flatten();
+    // Without machines there is no region.
+    let fits = match status.keeps {
+        Some("connections") => Some(true),
+        _ => status.region.map(|region| region.short().is_none()),
+    };
     for Level { against, protected, .. } in &status.levels {
-        println!(
-            "protected against {against}: {}",
-            answer(*protected, unprotected.clone().count(), status.short.is_some())
-        );
+        let without = status.unprotected.as_ref().map(BTreeMap::len);
+        println!("protected against {against}: {}", answer(*protected, without, fits));
     }
     for why in &status.why {
         println!("NOT PROTECTED: {why}");
     }
-    for (machine, why) in unprotected {
-        println!("NOT PROTECTED: the machine {machine}: {why}");
+    for (machine, why) in status.unprotected.iter().flatten() {
+        let of = if machine.starts_with(server::PROCESS) { "of " } else { "" };
+        println!("NOT PROTECTED: the machine {of}{machine}: {why}");
     }
     if let Some(short) = &status.short {
         println!("TOO SMALL: {short}");
@@ -395,14 +411,25 @@ mod tests {
 
     #[test]
     fn a_machine_that_is_not_protected_shows_in_the_first_line() {
-        let said =
-            [(true, 0), (true, 1), (true, 2), (false, 2)].map(|(server, machines)| answer(server, machines, false));
+        let said = [(true, 0), (true, 1), (true, 2), (false, 2)]
+            .map(|(server, machines)| answer(server, Some(machines), Some(true)));
         assert_eq!(said, ["yes", "yes, except 1 machine", "yes, except 2 machines", "no"]);
     }
 
     #[test]
+    fn what_is_not_known_is_no_plain_yes() {
+        assert_eq!(answer(true, None, Some(true)), "yes, but whether each machine is protected is not known");
+        let room = "whether the kept region has room for all machines is not known";
+        assert_eq!(answer(true, Some(1), None), format!("yes, except 1 machine, but {room}"));
+        let both = format!("yes, but whether each machine is protected is not known and {room}");
+        assert_eq!(answer(true, None, None), both);
+        assert_eq!(answer(false, None, None), "no");
+    }
+
+    #[test]
     fn a_region_that_is_promised_twice_shows_in_the_first_line() {
-        let said = [(true, 0), (true, 1), (false, 0)].map(|(server, machines)| answer(server, machines, true));
+        let said =
+            [(true, 0), (true, 1), (false, 0)].map(|(server, machines)| answer(server, Some(machines), Some(false)));
         let but = ", but the kept region is too small for all machines";
         assert_eq!(said, [format!("yes{but}"), format!("yes, except 1 machine{but}"), "no".into()]);
     }
