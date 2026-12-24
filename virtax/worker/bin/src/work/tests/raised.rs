@@ -885,7 +885,7 @@ async fn the_file_of_a_removed_machine_goes() {
 }
 
 /// The machine as the vmm that runs it has it.
-fn built_there(host: &Host) -> machine::Machine {
+pub(super) fn built_there(host: &Host) -> machine::Machine {
     let running = host.processes.running.lock().unwrap();
     let (_, vmm) = running.values().next().expect("a vmm");
     let held = vmm.0.lock().unwrap();

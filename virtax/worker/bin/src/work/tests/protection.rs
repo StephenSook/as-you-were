@@ -1,7 +1,7 @@
 //! What a worker shows and does when a machine could not go on should its
 //! host's Linux end now: the vmms here are stand-ins that say so.
 
-use super::raised::{BEFORE, Host, NOW, again, soon};
+use super::raised::{BEFORE, Host, NOW, again, built_there, soon};
 use super::*;
 use crate::waiting::Source;
 
@@ -164,7 +164,7 @@ async fn a_strict_machine_waits_for_its_protection_at_its_start() {
 /// A strict machine that loses its protection while it runs runs on and says
 /// so: to end it would do the harm it is protected from. It says so also after
 /// its worker started again and after its phase changed, until it has its
-/// protection back.
+/// protection back. Only when a person paused it, it is not let run before.
 #[tokio::test]
 async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() {
     let host = Host::new("lost-later").await;
@@ -179,24 +179,34 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
         shows(&host) == says
     })
     .await;
-    for phase in [Phase::Paused, Phase::Running] {
-        let before = crate::waiting::told(&host.machine).len();
-        host.wants(phase).await;
-        want(&host.local, phase_of("lost-later", phase)).await;
-        soon("it is told again", || {
-            crate::waiting::told(&host.machine)[before..].contains(&Some(says.clone()))
-        })
-        .await;
-    }
+    let before = crate::waiting::told(&host.machine).len();
+    host.wants(Phase::Paused).await;
+    want(&host.local, phase_of("lost-later", Phase::Paused)).await;
+    soon("it is told again", || {
+        crate::waiting::told(&host.machine)[before..].contains(&Some(says.clone()))
+    })
+    .await;
     working.end().await;
     crate::waiting::forget(&host.machine);
     let working = host.work(BEFORE);
     soon("it says so still", || shows(&host) == says).await;
-    assert_eq!((host.starts(), host.processes.count()), (1, 1), "it runs");
+    // To let it run again is a new decision, and one it is not made for.
+    host.wants(Phase::Running).await;
+    soon("it says why it stays paused", || {
+        refused(&host).contains("the module is gone")
+    })
+    .await;
+    assert_eq!(host.phase(), Phase::Paused);
+    assert_eq!(
+        (host.starts(), host.processes.count()),
+        (1, 1),
+        "it is there"
+    );
     host.keeping(|keeping| keeping.lacks.clear());
+    want(&host.local, phase_of("lost-later", Phase::Running)).await;
     soon("it says nothing more", || {
         host.wake();
-        shows(&host).is_empty()
+        shows(&host).is_empty() && refused(&host).is_empty()
     })
     .await;
     working.end().await;
@@ -343,4 +353,57 @@ async fn a_machine_that_came_back_and_cannot_be_found_is_not_started_beside_itse
     assert_eq!(ran(&host), 1, "no second one runs");
     working.end().await;
     host.end();
+}
+
+/// A worker that ended while a strict machine was held at its start leaves a
+/// vmm whose machine never ran. The worker after it lets the machine run only
+/// once it is protected too, and neither ends it nor starts it again. An
+/// ordinary one runs at once.
+#[tokio::test]
+async fn a_strict_machine_found_held_runs_only_once_it_is_protected() {
+    const GONE: &str = "the module is gone";
+    for strict in [true, false] {
+        let host = Host::new(&format!("found-held-{strict}")).await;
+        host.local.label_strict(&host.machine, strict);
+        let machine = built_there(&host);
+        host.lose_the_vmms();
+        let socket = host.directory.path().join("vmm").join("held.sock");
+        host.processes.spawn(&socket).unwrap();
+        soon("the vmm listens", || crate::vmm::listened(&socket)).await;
+        let mut orders = crate::vmm::orders(&socket);
+        orders
+            .take(vmm::TakeRequest {
+                machine: Some(machine),
+                ..vmm::TakeRequest::default()
+            })
+            .await
+            .unwrap();
+        orders
+            .start(vmm::StartRequest { paused: Some(true) })
+            .await
+            .unwrap();
+        host.keeping(|keeping| keeping.lacks = vec![GONE.into()]);
+        let working = host.work(BEFORE);
+        if strict {
+            soon("it says why", || {
+                let why = refused(&host);
+                why.contains("recovery=strict") && why.contains(GONE)
+            })
+            .await;
+            working.passes(5, &host).await;
+            assert_eq!(ran(&host), 1, "it does not run");
+            assert_eq!(host.processes.count(), 1, "it is not ended");
+            host.keeping(|keeping| keeping.lacks.clear());
+        }
+        soon("it runs", || ran(&host) == 2).await;
+        want(
+            &host.local,
+            phase_of(&format!("found-held-{strict}"), Phase::Running),
+        )
+        .await;
+        soon("it says nothing more", || refused(&host).is_empty()).await;
+        assert_eq!((host.starts(), host.processes.count()), (2, 1));
+        working.end().await;
+        host.end();
+    }
 }

@@ -7862,6 +7862,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                     self.warm(id, &wanted.disks)
                         .await
                         .context("its disks are not ready to be resumed on")?;
+                    self.protected_before_it_runs(id, wanted).await?;
                     self.order(id, Steer::Resume).await?;
                     self.alter(state, id, wanted).await;
                     self.tell(id, wanted);

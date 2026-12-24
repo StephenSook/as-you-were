@@ -58,10 +58,10 @@ impl Keeps {
     }
 }
 
-/// Why a machine kept strictly is not started, or was ended at its start.
+/// Why a machine kept strictly is not let run, or was ended at its start.
 fn not_started(why: &str) -> anyhow::Error {
     anyhow::anyhow!(
-        "it has the label recovery=strict, so it is not started without protection, and it would not be protected: {why}"
+        "it has the label recovery=strict, so it is not let run without protection, and it would not be protected: {why}"
     )
 }
 
@@ -174,6 +174,36 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         }
     }
 
+    /// How the machine `id` is looked at before it runs here, if it is one
+    /// kept strictly that does not come here with its memory.
+    fn strictly(&self, id: &MachineId, wanted: &Machine) -> anyhow::Result<Option<Keeps>> {
+        let none_here = self.shared.keeps.is_none() && self.shared.raised.is_none();
+        if none_here || wanted.arriving.is_some() || !self.parts.cluster.kept_strictly(id) {
+            return Ok(None);
+        }
+        match &self.shared.keeps {
+            Some(keeps) => Ok(Some(keeps.clone())),
+            None => Err(not_started("this server keeps no machine")),
+        }
+    }
+
+    /// Waits until the machine `id`, which stands still in its vmm, is
+    /// protected, if it is one kept strictly. A worker that ended while it
+    /// looked at a start leaves the machine so, never run. It is not ended: it
+    /// may as well be one that ran, with what it has in its memory.
+    pub(super) async fn protected_before_it_runs(
+        &self,
+        id: &MachineId,
+        wanted: &Machine,
+    ) -> anyhow::Result<()> {
+        let (Some(running), Some(keeps)) = (&self.running, self.strictly(id, wanted)?) else {
+            return Ok(());
+        };
+        let until = Instant::now() + keeps.within;
+        let looked = protected(&running.socket, Duration::ZERO, until).await;
+        looked.map_err(|why| not_started(&why))
+    }
+
     /// Has the vmm at `socket` refuse the start of `id` when it cannot keep
     /// it, if the machine is one kept strictly that starts here. Answers how
     /// its start is looked at.
@@ -183,12 +213,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
         wanted: &Machine,
         socket: &Path,
     ) -> anyhow::Result<Option<Keeps>> {
-        let none_here = self.shared.keeps.is_none() && self.shared.raised.is_none();
-        if none_here || wanted.arriving.is_some() || !self.parts.cluster.kept_strictly(id) {
+        let Some(keeps) = self.strictly(id, wanted)? else {
             return Ok(None);
-        }
-        let Some(keeps) = self.shared.keeps.clone() else {
-            return Err(not_started("this server keeps no machine"));
         };
         let request = kept::KeepRequest {
             directory: keeps.folder.join(&id.0).display().to_string(),
