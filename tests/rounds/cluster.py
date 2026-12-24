@@ -4,7 +4,8 @@ Each machine has a caller of its own (witness.py), and its round is one of run.p
 have in common: the crash, the control plane before and after it, and how each server came back. cluster_judge.py decides.
 
   cluster.py prepare        the machines' disk, made once while there is a network
-  cluster.py run <folder>   one crash. --takeover: the servers hold a second Linux of ours, and all has to go on
+  cluster.py run <folder>   one crash. --takeover: the servers hold a second Linux of ours, and all has to go on.
+                            --only N: server N alone crashes, and the machines of the others have to answer all the time
   cluster.py move <folder>  a machine goes to the other worker and back with its connections"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +26,7 @@ from faults import boot, catalog, new_seeds, schedule
 from judge import totals
 from run import counted, locked_server
 from virtax import Rig, session, startup
-from witness import clock, save
+from witness import Missing, clock, inspect, save
 
 CLUSTER = HERE.parent / "qemu/cluster.sh"
 DESK = 63  # vx and the shared pool. It stays up.
@@ -41,15 +42,24 @@ GIVEN_UP = 40
 
 
 class Crash:
-    """The one crash of all three servers. It waits until the requests of every machine are on their way."""
+    """The one crash of all three servers, or of one. It waits until the requests of every machine are on their way:
+    of those that die with their server, and of those beside them that only see it."""
 
-    def __init__(self, root, machines):
-        self.root, self.rows, self.over = root, [], threading.Event()
-        self.all = threading.Barrier(machines, self.strike)
+    def __init__(self, root, machines, servers=(1, 2, 3), beside=0):
+        self.root, self.servers, self.rows, self.over = root, servers, [], threading.Event()
+        self.beside = threading.Barrier(beside + 1)
+        self.all = threading.Barrier(max(machines, 1), self.strike)
+
+    def past(self):
+        """Is it so long ago that virtax would have given up a server by now?"""
+        return self.over.is_set() and (
+            not self.rows or clock() > max(r["panic_seen_ns"] for r in self.rows) + GIVEN_UP * 10**9)
 
     def strike(self):
         try:
-            done = subprocess.run([CLUSTER, "crash", "1", "2", "3"], text=True, stdout=subprocess.PIPE, timeout=120)
+            self.beside.wait(timeout=60)
+            done = subprocess.run([CLUSTER, "crash", *map(str, self.servers)], text=True, stdout=subprocess.PIPE,
+                                  timeout=120)
             (self.root / "crash.jsonl").write_text(done.stdout)
             self.rows = [r for r in map(json.loads, done.stdout.splitlines()) if "server" in r]
             done.check_returncode()
@@ -62,21 +72,51 @@ class Crash:
             self.all.wait(timeout=240)
             row, = (r for r in self.rows if r["server"] == int(number) - 59)
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
-            raise RuntimeError("the crash of all three has no answer") from exc
+            raise RuntimeError("the crash has no answer") from exc
         told = {k: row[k] for k in ("planted", "asked_ns", "console_from", "boot_before", "panic")}
         return "".join(f"{k}={v}\n" for k, v in dict(told, seen_ns=row["panic_seen_ns"]).items())
+
+
+def through(rig, w, crash, asked):
+    """The caller of a machine whose own server stays up. While another one dies and comes back it asks on new
+    connections, each with a time of its own (asked), and the old ones are checked after that as in any round without an
+    event."""
+    check = w.check
+
+    def look():
+        start = clock()
+        try:
+            boot = inspect(rig.target, 5, rig.word, rig.session)["boot"]
+        except (OSError, ValueError, Missing):
+            boot = None
+        save(asked, dict(at_ns=start, took_ms=(clock() - start) // 1_000_000, boot=boot))
+
+    def later(**kind):
+        look()
+        crash.beside.wait(timeout=240)
+        while not crash.past():
+            look()
+            time.sleep(.2)
+        return check(**kind)
+
+    w.check = later
+    return w
 
 
 class Machine(Rig):
     """A machine on one of the workers. Its server is that worker's, and vx is on the desk."""
 
-    def __init__(self, i, crash=None):
+    def __init__(self, i):
         self.worker = ("worker-2", "worker-3")[i // 2 % 2]  # Who speaks first changes with every single one.
         super().__init__(WORKERS[self.worker])
-        self.helper, self.crash, self.stopping = Rig(DESK), crash, False
+        self.helper, self.crash, self.stopping, self.beside = Rig(DESK), None, False, False
 
     def call(self, action, *args, **limits):
         return self.crash.of(self.number) if action == "crash" else super().call(action, *args, **limits)
+
+    def witness(self, out, first):
+        w = super().witness(out, first)
+        return through(self, w, self.crash, out.with_suffix(".jsonl")) if self.crash and self.beside else w
 
     def desk(self, command, timeout=120):
         self.helper.deadline = self.deadline
@@ -163,7 +203,7 @@ def wait_for(probe, end):
 def times(root, crash):
     """When the parts of the cluster were there again, each as it was seen from outside. Null: not within two minutes."""
     load = os.getloadavg()
-    if not crash.over.wait(300) or len(crash.rows) != 3:
+    if not crash.over.wait(300) or len(crash.rows) != len(crash.servers):
         return
     end = time.monotonic() + 120
 
@@ -175,13 +215,27 @@ def times(root, crash):
             lambda: rig.call("ssh", f"systemctl is-active {unit} || true", timeout=6).strip() == "active", end)
         return dict(server=row["server"], login_ns=login, unit_ns=active)
 
-    def leader():
-        return json.loads(Rig(DESK).call("ssh", "timeout 2 vx node list --json", timeout=6)).get("leader")
+    def listed():
+        return json.loads(Rig(DESK).call("ssh", "timeout 2 vx node list --json", timeout=6))
 
-    with ThreadPoolExecutor(4) as pool:
-        led, servers = pool.submit(wait_for, leader, end), list(pool.map(server, crash.rows))
+    def health():
+        """What virtax said of each member after the crash, one row for each change. A server that it gives up shows."""
+        rows = []
+        while not crash.past():
+            try:
+                said = {n["name"]: n["health"] for n in listed()["members"]}
+                if not rows or rows[-1]["said"] != said:
+                    rows.append(dict(at_ns=clock(), said=said))
+            except (RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
+                pass  # Nobody leads right now. The next look is half a second later.
+            time.sleep(.5)
+        return rows
+
+    with ThreadPoolExecutor(5) as pool:
+        led, seen = pool.submit(wait_for, lambda: listed().get("leader"), end), pool.submit(health)
+        servers = list(pool.map(server, crash.rows))
         save(root / "times.json", dict(asked_ns=min(int(r["asked_ns"]) for r in crash.rows),
-             leader_ns=led.result()[0], servers=servers, load_before=load, load_after=os.getloadavg()), "x")
+             leader_ns=led.result()[0], servers=servers, health=seen.result(), load_before=load, load_after=os.getloadavg()), "x")
 
 
 def prepare():
@@ -210,7 +264,7 @@ def ready(root, args):
     """Is a second Linux ready on each server? `--normal N` takes the one of server N away before the crash: that is a
     server whose second Linux does not come up."""
     for n in SERVERS:
-        rig, normal = Rig(n), n - 59 == args.normal
+        rig, normal, crashes = Rig(n), n - 59 == args.normal, args.only in (None, n - 59)
         if normal:
             rig.call("ssh", "kexec -p -u", timeout=20)
         loaded, uptime, _, expire, writeback = rig.call(
@@ -218,7 +272,7 @@ def ready(root, args):
             "vm.dirty_writeback_centisecs", timeout=10).split()
         if (loaded == "1") != (args.takeover and not normal):
             raise ValueError(f"server {n - 59} says of a second Linux: {loaded}")
-        save(root / "servers.jsonl", dict(server=n - 59, second_linux=loaded == "1", uptime_s=float(uptime),
+        save(root / "servers.jsonl", dict(server=n - 59, crash=crashes, second_linux=loaded == "1", uptime_s=float(uptime),
              dirty_expire_cs=int(expire), dirty_writeback_cs=int(writeback)))
 
 
@@ -235,16 +289,28 @@ def stop_all(rigs, pool):
     list(pool.map(stop, rigs))
 
 
+def plan(rigs, takeover):
+    """Two rounds for each machine: one before the crash, and one with it. For a machine beside the crash the second one
+    has no event of its own, and gets a number of its own."""
+    def rounds(case, start=1):
+        return [t for t in schedule(catalog(), new_seeds(len(rigs)), takeover, start=start) if t["case"] == case]
+
+    panics, beside = rounds("panic"), rounds("live", len(rigs) + 1)
+    return rounds("live"), [b if rig.beside else p for rig, p, b in zip(rigs, panics, beside, strict=True)]
+
+
 def crash_all(root, args, stack):
-    plan = list(schedule(catalog(), new_seeds(MACHINES), args.takeover))
-    live, panics = ([t for t in plan if t["case"] == case] for case in ("live", "panic"))
-    save(root / "cases.json", live + panics, "x")
+    rigs = [Machine(i) for i in range(MACHINES)]
+    for rig in rigs:
+        rig.beside = args.only not in (None, int(rig.number) - 59)
+    live, then = plan(rigs, args.takeover)
+    save(root / "cases.json", live + then, "x")
     bounds = {n: stack.enter_context(locked_server(Rig(n))) for n in (*SERVERS, DESK)}
     if args.write_out:
         for n in WORKERS.values():
             Rig(n).call("ssh", "sysctl -qw vm.dirty_expire_centisecs=100 vm.dirty_writeback_centisecs=100")
-    crash = Crash(root, MACHINES)
-    rigs = [Machine(i, crash) for i in range(MACHINES)]
+    beside = sum(rig.beside for rig in rigs)
+    crash = Crash(root, MACHINES - beside, [args.only] if args.only else [1, 2, 3], beside)
     owners = [stack.enter_context(session(f"{root.name}-{i + 1}")) for i in range(MACHINES)]
     pool = stack.enter_context(ThreadPoolExecutor(MACHINES))
     stack.callback(stop_all, rigs, pool)
@@ -269,17 +335,25 @@ def crash_all(root, args, stack):
         row, error = counted(rig, bounds[int(rig.number)], trial, out, nullcontext)
         if error:
             crash.all.abort()  # Nobody waits for one that does not come any more.
+            crash.beside.abort()
             where = [step.name for step in traceback.extract_tb(error.__traceback__)]
             print(out.name, "broke off:", type(error).__name__, error, "in", " > ".join(where), flush=True)
         return row
 
     rows = list(pool.map(one, rigs, live))
     if all(row["verdict"] == "PASS" for row in rows):
-        print("all of them answer, and now the three servers crash", flush=True)
-        clocks = threading.Thread(target=times, args=(root, crash))
-        clocks.start()
-        rows += pool.map(one, rigs, panics)
-        clocks.join()
+        print(f"all of them answer, and now {'server ' + str(args.only) + ' crashes' if args.only else 'the three servers crash'}",
+              flush=True)
+        for rig in rigs:
+            rig.crash = crash
+        others = [threading.Thread(target=times, args=(root, crash))]
+        if beside == MACHINES:  # No machine dies with this server, so none of them gives the order.
+            others.append(threading.Thread(target=crash.all.wait))
+        for thread in others:
+            thread.start()
+        rows += pool.map(one, rigs, then)
+        for thread in others:
+            thread.join()
         if crash.rows:
             back = max(int(r["panic_seen_ns"]) for r in crash.rows) + GIVEN_UP * 10**9
             time.sleep(max(0, back - clock()) / 10**9)
@@ -326,14 +400,16 @@ def main():
     p.add_argument("folder", type=Path, nargs="?")
     p.add_argument("--takeover", action="store_true")
     p.add_argument("--normal", type=int, choices=[1, 2, 3], help="this server starts again in the normal way")
+    p.add_argument("--only", type=int, choices=[1, 2, 3], help="this server crashes, and the other two do not")
     p.add_argument("--wait", type=float, default=45, help="seconds in which the machines only run, before their rounds")
     p.add_argument("--create-at", type=float, default=0, help="no machine before the servers are up for so many seconds")
     p.add_argument("--crash-at", type=float, default=0, help="no round before the servers are up for so many seconds")
     p.add_argument("--write-out", action="store_true",
                    help="Linux on the workers writes changed files out after 1 s, not after 30 s")
     args = p.parse_args()
-    if args.normal and not args.takeover or not args.folder and args.case != "prepare":
-        p.error("--normal needs --takeover, and a round needs a folder")
+    if (args.normal and (not args.takeover or args.only not in (None, args.normal))
+            or not args.folder and args.case != "prepare"):
+        p.error("--normal needs --takeover and a server that crashes, and a round needs a folder")
     os.environ.setdefault("AYW_NET", "160")
     os.umask(0o077)
     if args.case == "prepare":

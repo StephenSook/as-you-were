@@ -1,4 +1,6 @@
-"""Crash the three servers at once and see how each one comes back, on the same clock as server.sh."""
+"""Crash servers of the cluster at once and see how each one comes back, on the same clock as server.sh.
+
+  cluster_crash.py 1 2 3    all three, or only the named ones"""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import json
@@ -7,10 +9,11 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
 import time
 
 SERVER = Path(__file__).with_name("server.sh")
-SERVERS = (60, 61, 62)
+ALL = (1, 2, 3)
 
 
 def clock():
@@ -99,16 +102,16 @@ def observe(n, watched):
 SEC = 1_000_000_000  # nanoseconds
 
 
-def bound(rows):
-    """The three crashes are one event. The answer is how long it took from the earliest request
+def bound(rows, servers=ALL):
+    """The crashes of these servers are one event. The answer is how long it took from the earliest request
     until the panic was seen on the last console."""
-    if [r["server"] for r in rows] != [1, 2, 3]:
+    if [r["server"] for r in rows] != list(servers):
         raise ValueError("missing server")
     asked, seen, back = ([int(r[k]) for r in rows] for k in ("asked_ns", "panic_seen_ns", "back_ns"))
     width = max(seen) - min(asked)
     if width > SEC or any(a > b for a, b in zip(asked, seen)):
         raise ValueError(f"invalid panic window {width} ns")
-    # There has to be a moment at which all three were away.
+    # There has to be a moment at which all of them were away.
     if min(back) <= max(seen):
         raise ValueError("one was back before the last one was gone")
     # A server that stood still for longer than the others was away at another time than they were.
@@ -119,18 +122,20 @@ def bound(rows):
     return width
 
 
-def main():
+def main(servers):
+    if not servers or servers != sorted(set(servers) & set(ALL)):
+        raise SystemExit(__doc__)
     with ExitStack() as stack:
         if not (Path(os.environ["AYW_STATE"]) / ("cluster-" + os.environ["AYW_NET"]) / "owner").is_file():
             raise ValueError("not this cluster")
-        watched = [monitor(n, stack) for n in SERVERS]
-        with ThreadPoolExecutor(max_workers=3) as workers:
-            rows = list(workers.map(observe, SERVERS, watched))
+        watched = [monitor(n + 59, stack) for n in servers]
+        with ThreadPoolExecutor(len(servers)) as workers:
+            rows = list(workers.map(observe, (n + 59 for n in servers), watched))
     for row in rows:
         print(json.dumps(row), flush=True)
-    width = bound(rows)
+    width = bound(rows, servers)
     print(json.dumps({"panic_window_ns": width}))
 
 
 if __name__ == "__main__":
-    main()
+    main([int(n) for n in sys.argv[1:]])

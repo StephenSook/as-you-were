@@ -25,16 +25,21 @@ WORKERS = ("worker-2", "worker-3")
 class Together(cluster.Crash):
     """All servers die at once here too. Four machines on one worker have the same crash."""
 
-    def __init__(self, root, rigs):
-        super().__init__(root, len(rigs))
+    def __init__(self, root, rigs, servers, beside):
+        super().__init__(root, len(rigs), servers, beside)
         self.rigs = rigs
 
+    def past(self):
+        """The fifty seconds that virtax has after a crash are played as one."""
+        return self.over.is_set() and clock() > self.rows[-1]["panic_seen_ns"] + SEC
+
     def strike(self):
+        self.beside.wait(timeout=60)
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda rig: Stand.call(rig, "crash"), self.rigs))
         time.sleep(.02)
         seen = clock()
-        for n in (60, 61, 62):
+        for n in [n + 59 for n in self.servers]:
             fields = [dict(s.split("=", 1) for s in text.splitlines()) for rig, text in zip(self.rigs, said)
                       if rig.number == str(n) or n == 60]
             # Each server died at its own moment.
@@ -43,16 +48,21 @@ class Together(cluster.Crash):
                                   back="second_linux" if self.rigs[0].takeover else "reset"))
         for row in [*self.rows, dict(panic_window_ns=1)]:
             save(self.root / "crash.jsonl", row)
+        self.over.set()
 
 
 class Member(Stand):
-    crash = None
+    crash, beside = None, False
+
+    def witness(self, out, first):
+        w = super().witness(out, first)
+        return cluster.through(self, w, self.crash, out.with_suffix(".jsonl")) if self.crash and self.beside else w
 
     def call(self, action, *args, timeout=120):
         return self.crash.of(self.number) if action == "crash" else super().call(action, *args, timeout=timeout)
 
 
-def play_all(folder, **kind):
+def play_all(folder, servers=(1, 2, 3), **kind):
     root, boots, rigs = folder / "run", (str(uuid4()), str(uuid4())), []
     root.mkdir()
     try:
@@ -62,14 +72,16 @@ def play_all(folder, **kind):
             rigs.append(rig)
             worker = i // 2 % 2
             rig.number, rig.on, rig.machine, rig.boot = str(61 + worker), WORKERS[worker], f"m-{i}", boots[worker]
-        Member.crash = Together(root, rigs)
-        plan = list(run.schedule(run.catalog(), new_seeds(8), rigs[0].takeover))
-        plan = [t for case in ("live", "panic") for t in plan if t["case"] == case]
-        save(root / "cases.json", plan, "x")
+            rig.beside = 2 + worker not in servers
+        dying = [rig for rig in rigs if not rig.beside]
+        crash = Together(root, dying, servers, 8 - len(dying))
+        live, panics = cluster.plan(rigs, rigs[0].takeover)
+        save(root / "cases.json", live + panics, "x")
         with pytest.MonkeyPatch.context() as patch, ThreadPoolExecutor(8) as pool:
             patch.setattr(run, "target", lambda rig: (folder, 1, 1))
             patch.setenv("AYW_COMMIT", "0" * 40)
-            for half in (plan[:8], plan[8:]):
+            for half in (live, panics):
+                Member.crash = crash if half is panics else None
                 for row, error in pool.map(lambda rig, trial: run.counted(
                         rig, (folder, 1, 1), trial, root / f"{trial['round']}-{trial['case']}", nullcontext), rigs, half):
                     assert error is None and row["hits"] == 1
@@ -80,14 +92,14 @@ def play_all(folder, **kind):
                                        for n in ("ingress-1", *WORKERS)],
                  machine=[dict(id=rig.machine, on=rig.on, phase="running") for rig in rigs],
                  disk=[dict(id=f"d-{i}") for i in range(8)], network=[], port=[])
-    seen = max(row["panic_seen_ns"] for row in Member.crash.rows)
+    seen = max(row["panic_seen_ns"] for row in crash.rows)
     for when, at in (("before", seen - 9 * SEC), ("after", seen + 40 * SEC)):
         save(root / "control.jsonl", dict(when=when, at_ns=at, said={f"ctl-{i}": state for i in (1, 2, 3)},
              guests=dict.fromkeys(WORKERS, 4)))
     for rig in rigs:
         save(root / "machines.jsonl", dict(id=rig.machine, on=rig.on, ready_ns=seen - 60 * SEC))
     for n in (1, 2, 3):
-        save(root / "servers.jsonl", dict(server=n, second_linux=rigs[0].takeover))
+        save(root / "servers.jsonl", dict(server=n, crash=n in servers, second_linux=rigs[0].takeover))
     save(root / "faults.json", dict.fromkeys("1234", 0))
     return root
 
@@ -100,6 +112,17 @@ def lost(tmp_path_factory):
 @pytest.fixture(scope="session")
 def kept(tmp_path_factory):
     return play_all(tmp_path_factory.mktemp("kept"), away=1, takeover=True)
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    """virtax gives up a server after thirty seconds. Here it is half of one, so that nobody has to wait for it."""
+    monkeypatch.setattr(cluster_judge, "QUIET", SEC // 2)
+
+
+@pytest.fixture(scope="session")
+def one_of_three(tmp_path_factory):
+    return play_all(tmp_path_factory.mktemp("one"), [3], away=1, takeover=True)
 
 
 @pytest.fixture
@@ -138,6 +161,42 @@ def test_both_judges_read_every_round(kept, lost, copy, capsys):
     change(copy, "5-live/caller.jsonl", lambda rows: rows[1].update(nonce="0" * 64))
     assert main([copy]) == 1
     assert "NOT as planned" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("quick")
+def test_one_of_three_dies_and_the_machines_of_the_others_answer_all_the_time(one_of_three):
+    found = judge(one_of_three)
+    assert (found["verdict"], found["reasons"], found["gaps"], found["kept"]) == ("PASS", [], [], 8)
+    assert expected(found) and list(found["back"]) == ["3"]
+    assert {m["on"]: m["case"] for m in found["machines"].values()} == {"worker-2": "live", "worker-3": "panic"}
+    beside = [m for m in found["machines"].values() if m["case"] == "live"]
+    assert all(m["longest_wait_ms"] < 5000 for m in beside) and "whose server did not crash: PASS" in words(found)
+
+
+@pytest.mark.usefixtures("quick")
+@pytest.mark.parametrize("name,edit,reason", [
+    ("crash.jsonl", lambda rows: rows[0].update(server=2), "not_one_crash"),
+    ("servers.jsonl", lambda rows: rows[1].update(crash=True), "not_one_crash"),
+    ("9-live/meta.json", lambda rows: rows[0]["before"].update(on="worker-3"), "other_machines"),
+    ("9-live/caller.jsonl", lambda rows: rows[2].update(nonce="0" * 64), "chain_or_challenge"),
+    ("9-live.jsonl", lambda rows: rows[3].update(boot=None), "the_others_noticed"),
+    ("9-live.jsonl", lambda rows: rows[-1].update(at_ns=rows[-1]["at_ns"] - SEC), "not_asked_all_the_time"),
+    ("9-live.jsonl", lambda rows: rows[0].update(at_ns=rows[0]["at_ns"] + SEC), "not_asked_all_the_time")])
+def test_what_is_no_pass_with_one_of_three(one_of_three, tmp_path, name, edit, reason):
+    root = shutil.copytree(one_of_three, tmp_path / "copy")
+    change(root, name, edit)
+    found = judge(root)
+    assert found["verdict"] != "PASS" and reason in found["reasons"] + found["gaps"] and not expected(found)
+
+
+@pytest.mark.parametrize("health,said", [("alive", "no server dead"), ("dead", "worker-3 dead after 31.0 s")])
+def test_a_server_that_virtax_gave_up_is_named(one_of_three, tmp_path, health, said):
+    root = shutil.copytree(one_of_three, tmp_path / "copy")
+    start = 5 * SEC
+    save(root / "times.json", dict(asked_ns=start, leader_ns=start, servers=[], health=[
+        dict(at_ns=start + SEC, said={"worker-2": "alive", "worker-3": "alive"}),
+        dict(at_ns=start + 31 * SEC, said={"worker-2": "alive", "worker-3": health})]))
+    assert f"virtax called {said}" in words(judge(root))
 
 
 def control(when, **new):

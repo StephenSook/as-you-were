@@ -1,8 +1,9 @@
 """What a crash of three servers at once shows, from the files of cluster.py alone.
 
 The round of each machine is judged as any other one (README.md), and here is what they have in common. PASS: all eight
-machines went on, the three crashes were one, every server came back in a second Linux, the control plane has a leader
-and says what it said before, and every machine runs exactly once.
+machines went on, the crashes were one, every server that crashed came back in a second Linux, the control plane has a
+leader and says what it said before, and every machine runs exactly once. If only one server crashes, the machines on the
+others have to answer all the time.
 
   cluster_judge.py <folder>...      judge.py and recheck.go read every round again, and have to agree"""
 from collections import Counter
@@ -41,16 +42,22 @@ class Run:
         self.control = {row["when"]: row for row in read(root / "control.jsonl")[0]}
         self.crashes = [row for row in read(root / "crash.jsonl")[0] if "server" in row]
         self.ready = {row["id"]: row["ready_ns"] for row in read(root / "machines.jsonl")[0]}
-        self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan if trial["case"] == "panic"}
+        self.dying = [s["server"] for s in self.servers if s.get("crash", True)]
+        # The first eight rounds are the ones before the crash. Then each machine has one through it.
+        self.machines = {str(trial["round"]): self.machine(trial) for trial in self.plan[8:]}
 
     def machine(self, trial):
-        path = self.root / f"{trial['round']}-panic"
+        path = self.root / f"{trial['round']}-{trial['case']}"
         r, found = Round(path), report(path)
         before, panic, again = r.meta.get("before", {}), r.steps.get("panic", {}), None
         if "guest_restarted" in found["reasons"] and "inspection" in r.steps:
             again = r.stamps["inspection"] - panic["asked_ms"]
         ready, asked = self.ready.get(before.get("id")), panic.get("asked_ns")
-        return dict(id=before.get("id"), on=before.get("on"), asked_ns=asked,
+        # What a machine beside the crash was asked on new connections meanwhile.
+        beside, _ = read(path.with_suffix(".jsonl")) if trial["case"] == "live" else ([], None)
+        return dict(id=before.get("id"), on=before.get("on"), case=trial["case"], asked_ns=asked,
+                    beside=beside, longest_wait_ms=max((row["took_ms"] for row in beside), default=None),
+                    boot=r.open.get("boot"),
                     age_s=round((asked - ready) / 1e9, 1) if ready and asked else None,
                     seen_ms=panic.get("seen_ms"), start_ns=r.meta.get("start_ns"), **found,
                     counts=observed(path, trial), again_ms=again,
@@ -59,24 +66,38 @@ class Run:
 
 def rounds(c):
     """Eight machines, four on each worker. All of them were well just before, and each round tells of this one crash."""
-    for trial in c.plan:
-        if trial["case"] == "live" and report(c.root / f"{trial['round']}-live")["verdict"] != "PASS":
+    for trial in c.plan[:8]:
+        if trial["case"] != "live" or report(c.root / f"{trial['round']}-live")["verdict"] != "PASS":
             raise Missing("not_well_before")
     if (Counter(m["on"] for m in c.machines.values()) != dict.fromkeys(WORKERS, 4)
             or len({m["id"] for m in c.machines.values()}) != 8):
         raise Missing("other_machines")
     crash = {row["server"]: (int(row["asked_ns"]), int(row["panic_seen_ns"])) for row in c.crashes}
     for m in c.machines.values():
-        asked, seen = crash[WORKERS[m["on"]]]
-        if (m["asked_ns"], m["seen_ms"]) != (asked, (seen - m["start_ns"]) // 1_000_000):
+        asked, seen = crash.get(WORKERS[m["on"]], (None, None))
+        if (m["asked_ns"], m["seen_ms"]) != (asked, seen and (seen - m["start_ns"]) // 1_000_000):
             raise Missing("another_crash")
     if not all(m["counts"] for m in c.machines.values()):
         raise Missing("round_does_not_count")
 
 
+def others(c):
+    """A machine whose server did not crash was asked from before the crash until virtax would have given up that server,
+    and every answer came from the same start of it."""
+    for m in c.machines.values():
+        if m["case"] != "live":
+            continue
+        at = [row["at_ns"] for row in m["beside"]]
+        start, end = (f(int(row[k]) for row in c.crashes) for f, k in ((min, "asked_ns"), (max, "panic_seen_ns")))
+        if not at or at[0] > start or at[-1] < end + QUIET or max(b - a for a, b in zip(at, at[1:])) > 6 * 10**9:
+            raise Missing("not_asked_all_the_time")
+        if any(row["boot"] != m["boot"] for row in m["beside"]):
+            raise Violation("the_others_noticed")
+
+
 def one_crash(c):
     try:
-        bound(c.crashes)
+        bound(c.crashes, c.dying)
     except ValueError as exc:
         raise Missing("not_one_crash") from exc
 
@@ -84,7 +105,8 @@ def one_crash(c):
 def comeback(c):
     if [s["server"] for s in c.servers] != [1, 2, 3]:
         raise Missing("missing_servers")
-    if any(row["back"] == SECOND and not s["second_linux"] for row, s in zip(c.crashes, c.servers, strict=True)):
+    ready = {s["server"]: s["second_linux"] for s in c.servers}
+    if not c.crashes or any(row["back"] == SECOND and not ready[row["server"]] for row in c.crashes):
         raise Missing("unknown_second_linux")
     if c.takeover and any(row["back"] != SECOND for row in c.crashes):
         raise Violation("server_started_again")
@@ -117,7 +139,7 @@ def platform(c):
         raise Missing("unchecked_server")
 
 
-CHECKS = (rounds, one_crash, comeback, control_plane, once, platform)
+CHECKS = (rounds, others, one_crash, comeback, control_plane, once, platform)
 
 
 def judge(root, checks=CHECKS):
@@ -143,10 +165,12 @@ def judge(root, checks=CHECKS):
     else:
         verdict = "INCOMPLETE" if gaps or said["INCOMPLETE"] or not c.machines else "PASS"
     return dict(verdict=verdict, reasons=wrong + [name for name, _ in of_machines.most_common()], gaps=gaps,
-                takeover=c.takeover, kept=said["PASS"], of=len(c.machines), met=dict(met), machines=c.machines,
+                takeover=c.takeover, kept=said["PASS"], of=len(c.machines), met=dict(met),
+                machines={i: {k: v for k, v in m.items() if k not in ("beside", "boot")} for i, m in c.machines.items()},
                 second_linux={str(s["server"]): s["second_linux"] for s in c.servers},
                 back={str(row["server"]): row["back"] for row in c.crashes},
                 up_s={str(row["server"]): uptime(row["panic"]) for row in c.crashes},
+                gave_up=given_up(c),
                 leader={when: (row["said"]["ctl-1"] or {}).get("leader") for when, row in c.control.items()},
                 times=when(c))
 
@@ -155,6 +179,19 @@ def uptime(line):
     """For how long that Linux ran when it wrote this line, by its own clock."""
     found = re.match(r"\[ *([0-9]+\.[0-9]+)\]", line)
     return found and round(float(found[1]), 1)
+
+
+def given_up(c):
+    """The members that virtax called dead at some time after the crash, and after how many seconds that was seen."""
+    rows, _ = read(c.root / "times.json")
+    if not rows or not c.crashes:
+        return None
+    found = {}
+    for row in rows[0]["health"]:
+        for name, health in row["said"].items():
+            if health != "alive":
+                found.setdefault(name, round((row["at_ns"] - rows[0]["asked_ns"]) / 1e9, 1))
+    return found
 
 
 def when(c):
@@ -176,7 +213,8 @@ LOST = ("original_connection_lost", "connection_silent")
 def expected(found):
     """Did it come out as it has to? A machine goes on if a second Linux was ready on its server and on the one that all
     connections come in by. Any other one is lost, by name. This is about the plan and changes no verdict."""
-    ready = found["second_linux"]
+    # A server that did not crash needs none.
+    ready = {n: second or n not in found["back"] for n, second in found["second_linux"].items()}
     if found["gaps"] or found["of"] != 8:
         return False
     for m in found["machines"].values():
@@ -196,6 +234,10 @@ def expected(found):
 def words(found):
     lines = []
     for i, m in found["machines"].items():
+        if m["case"] == "live":
+            lines.append(f"machine {i} on {m['on']}, whose server did not crash: {m['verdict']} {', '.join(m['reasons'])}; "
+                         f"waited at most {m['longest_wait_ms']} ms for an answer")
+            continue
         # A comeback is over when the caller hears something again, and a new start when it finds the new one.
         time = m["silence_ms"] if m["verdict"] == "PASS" else m["again_ms"]
         lines.append(f"machine {i} on {m['on']}, {m['age_s']} s old: {m['verdict']} {', '.join(m['reasons'])}; confirmed "
@@ -204,6 +246,9 @@ def words(found):
     lines += [f"server {n}: crashed after {found['up_s'][n]} s, came back by {how}" for n, how in found["back"].items()]
     lines.append(", ".join(f"{name} {s} s" for name, s in found["times"].items()))
     lines.append(f"the crash met {found['met'].get('request', 0)} requests and {found['met'].get('guest_line', 0)} lines of a guest")
+    if found["gave_up"] is not None:
+        lines.append("virtax called " + (", ".join(f"{name} dead after {s} s" for name, s in found["gave_up"].items())
+                                         or "no server dead"))
     lines.append(f"leader: {found['leader'].get('before')} before, {found['leader'].get('after')} after")
     lines.append(f"{found['verdict']}: {found['kept']} of {found['of']} machines went on"
                  + "".join(f"; {name}" for name in found["reasons"])
