@@ -4,7 +4,7 @@ again.py results/vx            writes results/vx/again.txt, with a FACT line for
 again.py results/vx --check    fails when that file differs from what the raw files say
 
 A crash that was set aside as results/superseded/vx-... is asked about too. Without those the count would only have what
-went well.
+went well. One whose files are of an older form is named, but no number is made from it: the judges cannot decide it.
 """
 import json
 from pathlib import Path
@@ -13,8 +13,10 @@ import tempfile
 
 if __package__:
     from . import record
+    from .judge import SCHEMA
 else:
     import record
+    from judge import SCHEMA
 
 # The server's own system starts the storage server anew four to six seconds after the crash. Only a caller that asked
 # for work until then can say how long that took.
@@ -49,7 +51,7 @@ def again(root, checker):
     run = f"python3 tests/rounds/again.py {root.as_posix()}"
     lines = [f"What both judges say of these crashes today: {run}", "",
              "round  judge.py    recheck.go  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons"]
-    facts, went_on, commits = [], 0, set()
+    facts, went_on, counted, older, commits = [], 0, 0, [], set()
 
     def fact(name, value, unit, n, commit):
         facts.append("FACT " + json.dumps(dict(id=f"{root.name}-{name}", value=value, unit=unit, n=n, worst=None,
@@ -61,7 +63,12 @@ def again(root, checker):
             raise ValueError(f"the judges do not agree about {folder}")
         meta, = record.rows(folder / "meta.json")
         commit = meta["provenance"]["commit"]
-        commits.add(commit)
+        # Only when nothing else is wrong. A round of an older form that shows a failure is a failure.
+        if python["reasons"] == [f"recorded_before_form_{SCHEMA}"]:
+            older.append(name.rstrip("*"))
+        else:
+            counted += 1
+            commits.add(commit)
         passed = python["verdict"] == "PASS"
         went_on += passed
         silence = python["silence_ms"] if passed else None
@@ -76,9 +83,12 @@ def again(root, checker):
                 fact(f"later-{name}", longest, "ms, the longest wait for work after the comeback", 1, commit)
     if any(name.endswith("*") for name, _ in folders):
         lines.append("* was set aside: results/superseded/README.md")
-    fact("went-on", went_on, "crashes after which the machine went on, as both judges say", len(folders),
-         " ".join(sorted(commits)))
-    return "\n".join([*lines, "", *facts]) + "\n"
+    if older:
+        lines.append(f"Not counted, because the judges ask for more than their files have: {', '.join(older)}")
+    if counted:
+        fact("went-on", went_on, "crashes after which the machine went on, as both judges say", counted,
+             " ".join(sorted(commits)))
+    return "\n".join([*lines, *([""] if facts else []), *facts]) + "\n"
 
 
 def main(root, check):

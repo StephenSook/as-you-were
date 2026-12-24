@@ -1,35 +1,18 @@
 What both judges say of these crashes today: python3 tests/rounds/again.py results/vx
 
 round  judge.py    recheck.go  confirmed  on the disk  silence_ms  longest wait after it_ms  reasons
-a-2*   INCOMPLETE  INCOMPLETE  23         23           -           -                         missing_crash_record
-b-1*   INCOMPLETE  INCOMPLETE  20         20           -           -                         no_request_met_the_crash
-b-2    PASS        PASS        36         36           4680        -                         crash_survived
-b-3    PASS        PASS        20         20           4502        -                         crash_survived
-c-1    PASS        PASS        22         22           3847        -                         crash_survived
-d-1    PASS        PASS        86         86           3537        1803                      crash_survived
-e-1    PASS        PASS        757        757          2006        493                       crash_survived
-e-2    PASS        PASS        114        114          2486        951                       crash_survived
-e-3    PASS        PASS        137        137          1928        897                       crash_survived
-f-1    PASS        PASS        71         71           2490        -                         crash_survived
-f-2    PASS        PASS        261        261          2347        -                         crash_survived
-g-1    PASS        PASS        119        119          1362        -                         crash_survived
-g-2    PASS        PASS        1710       1710         1811        857                       crash_survived
+a-2*   INCOMPLETE  INCOMPLETE  23         23           -           -                         recorded_before_form_5
+b-1*   INCOMPLETE  INCOMPLETE  20         20           -           -                         recorded_before_form_5
+b-2*   INCOMPLETE  INCOMPLETE  36         36           -           -                         recorded_before_form_5
+b-3*   INCOMPLETE  INCOMPLETE  20         20           -           -                         recorded_before_form_5
+c-1*   INCOMPLETE  INCOMPLETE  22         22           -           -                         recorded_before_form_5
+d-1*   INCOMPLETE  INCOMPLETE  86         86           -           -                         recorded_before_form_5
+e-1*   INCOMPLETE  INCOMPLETE  757        757          -           -                         recorded_before_form_5
+e-2*   INCOMPLETE  INCOMPLETE  114        114          -           -                         recorded_before_form_5
+e-3*   INCOMPLETE  INCOMPLETE  137        137          -           -                         recorded_before_form_5
+f-1*   INCOMPLETE  INCOMPLETE  71         71           -           -                         recorded_before_form_5
+f-2*   INCOMPLETE  INCOMPLETE  261        261          -           -                         recorded_before_form_5
+g-1*   INCOMPLETE  INCOMPLETE  119        119          -           -                         recorded_before_form_5
+g-2*   INCOMPLETE  INCOMPLETE  1710       1710         -           -                         recorded_before_form_5
 * was set aside: results/superseded/README.md
-
-FACT {"id": "vx-silence-b-2", "value": 4680, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "dfa2341d02f26083c16e6d1beb9d6a9bb735cd0f", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-b-3", "value": 4502, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "dfa2341d02f26083c16e6d1beb9d6a9bb735cd0f", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-c-1", "value": 3847, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "dfa2341d02f26083c16e6d1beb9d6a9bb735cd0f", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-d-1", "value": 3537, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-later-d-1", "value": 1803, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-e-1", "value": 2006, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-later-e-1", "value": 493, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-e-2", "value": 2486, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-later-e-2", "value": 951, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-e-3", "value": 1928, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-later-e-3", "value": 897, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-f-1", "value": 2490, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-f-2", "value": 2347, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-g-1", "value": 1362, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-silence-g-2", "value": 1811, "unit": "ms without an answer", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-later-g-2", "value": 857, "unit": "ms, the longest wait for work after the comeback", "n": 1, "worst": null, "commit": "f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
-FACT {"id": "vx-went-on", "value": 11, "unit": "crashes after which the machine went on, as both judges say", "n": 13, "worst": null, "commit": "dfa2341d02f26083c16e6d1beb9d6a9bb735cd0f f5ff0d8f58cdedd5ff8774f8c17c1db531bd8a7b", "run": "python3 tests/rounds/again.py results/vx"}
+Not counted, because the judges ask for more than their files have: a-2, b-1, b-2, b-3, c-1, d-1, e-1, e-2, e-3, f-1, f-2, g-1, g-2
