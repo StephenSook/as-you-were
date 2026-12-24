@@ -49,11 +49,32 @@ def good():
     }
 
 
+def good_crash():
+    """The same after a real crash: two were brought back, one could not be, and one was never kept."""
+    said = good()
+    refused = "it ran when this server's Linux ended and did not come back: its serial port does not read"
+    first = {name: (at, f"guest-{name}", 1, "") for at, name in enumerate(worker.NAMES, 11)} | {
+        "plain": (14, "guest-plain", 1, "not protected: the kept memory is full")}
+    later = {"stays": (31, "guest-stays", 1, ""), "lost": (None, None, None, refused), "strict": (33, "guest-strict", 1, ""),
+             "plain": (34, "guest-plain-again", 2, "it was started again from its disks")}
+    end = later | {"lost": (32, "guest-lost-again", 2, "")}
+    return {
+        "meta": said["meta"] | {"crash": True, "load": "1 1 1"}, "answers": said["answers"], "again": said["again"],
+        "before": look("old", **first), "after": look("new", **later), "after-again": look("new", **later),
+        "at-the-end": look("new", **end), "protected": dict.fromkeys(worker.NAMES, 0.1),
+        "back": {"boot": "new", "stays": 1.0, "strict": 1.0}, "use": {"point": said["use"]["point"], "lost_is_free": 0.1},
+    }
+
+
 def judged(folder, said):
     said = copy.deepcopy(said)
     lines = said.pop("answers")
+    steps = STEPS
+    if "back" in said:
+        steps = {name: STEPS[name] for name in ("again", "use")}
+        (folder / "crash.txt").write_text(f"asked_ns={1_500 * 1_000_000}\nboot_before=old\npanic=Kernel panic\n")
     (folder / "caller.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
-    (folder / "steps.txt").write_text("".join(f"{name} {a * 1_000_000} {b * 1_000_000}\n" for name, (a, b) in STEPS.items()))
+    (folder / "steps.txt").write_text("".join(f"{name} {a * 1_000_000} {b * 1_000_000}\n" for name, (a, b) in steps.items()))
     (folder / "worker.txt").write_text("[1.0] virtax-worker[1]: found a machine running\n")
     (folder / "faults.txt").write_text("")
     for name, what in said.items():
@@ -61,8 +82,9 @@ def judged(folder, said):
     return worker.check(folder)
 
 
-def test_a_whole_round_is_accepted(tmp_path):
-    assert judged(tmp_path, good()) == 0
+@pytest.mark.parametrize("said", [good, good_crash])
+def test_a_whole_round_is_accepted(tmp_path, said):
+    assert judged(tmp_path, said()) == 0
 
 
 def both_restarts_failed(said):
@@ -117,6 +139,46 @@ def test_one_fault_is_enough(tmp_path, fault):
     said = good()
     fault(said)
     assert judged(tmp_path, said) in (1, 2)
+
+
+def the_server_went_on(said):
+    for name in ["after", "after-again", "at-the-end"]:
+        said[name]["boot"] = "old"
+
+
+def it_was_not_protected_before(said):
+    said["before"]["machines"]["strict"]["get"]["waiting"] = NOT_KEPT
+
+
+def nothing_says_that_one_was_not_kept(said):
+    said["before"]["machines"]["plain"]["get"]["waiting"] = ""
+
+
+def strict_was_started_from_its_disk(said):
+    said["after"]["machines"]["strict"]["inside"]["out"] = ["guest-strict-again", "1", "2", "2"]
+
+
+def the_damaged_one_was_started(said):
+    said["after"]["machines"]["lost"] = copy.deepcopy(said["at-the-end"]["machines"]["lost"])
+
+
+def the_worker_never_took_it_back(said):
+    said["back"]["strict"] = None
+
+
+def it_did_not_answer_after_the_crash(said):
+    said["answers"] = [line for line in said["answers"] if line["ns"] < 3_500 * 1_000_000]
+
+
+@pytest.mark.parametrize("fault", [
+    both_restarts_failed, restarts_that_were_none, another_worker_has_it, another_linux_answered_in_between, the_point_failed,
+    its_disk_was_started_from_once_more, its_monitor_is_gone, none_answered, the_server_went_on, it_was_not_protected_before,
+    nothing_says_that_one_was_not_kept, strict_was_started_from_its_disk, the_damaged_one_was_started,
+    the_worker_never_took_it_back, it_did_not_answer_after_the_crash])
+def test_one_fault_after_a_crash_is_enough(tmp_path, fault):
+    said = good_crash()
+    fault(said)
+    assert judged(tmp_path, said) == 1
 
 
 @pytest.mark.parametrize("name", ["again.json", "steps.txt", "worker.txt", "caller.jsonl", "faults.txt"])
