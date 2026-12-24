@@ -434,8 +434,8 @@ def starts(r):
         if before["phase"] != "running" or not all(before[k] for k in ("id", "on", "made", "cpus")):
             raise Missing("missing_machine")
         if after["phase"] == "unknown":
-            # Without virtax there is no record to ask. A server that is whole again has one.
-            if r.meta["stage"] != "second_linux":
+            # Without virtax there is no record to ask. Form 5 took that from a second Linux, where virtax may be missing.
+            if r.meta["stage"] != "second_linux" or form_of(r.meta) > 5:
                 raise Missing("missing_machine")
         elif before != after:
             raise Violation("machine_changed")

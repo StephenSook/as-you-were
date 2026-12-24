@@ -168,6 +168,8 @@ CASES = {
     "virtax started it again": (5, "starts", meta(lambda m: m["after"].update(made="later")),
                                 "FAIL", "machine_changed"),
     "a whole server without virtax": (5, "starts", no_one_to_ask, "INCOMPLETE", "missing_machine"),
+    "a second Linux without virtax": (5, "starts", meta(lambda m: m.update(after=dict(id="m-played", phase="unknown"))),
+                                      "INCOMPLETE", "missing_machine"),
     "a new guest": (6, "new_connection", step("inspection", lambda d: d.update(boot=one_more(d["boot"]))),
                     "FAIL", "guest_restarted"),
     "a second guest with the same boot ID": (6, "new_connection", step(

@@ -281,7 +281,7 @@ class Rig:
                     return True
             # Before the guest gets the blame: is the machine there for virtax, and was somebody
             # listening for one more second?
-            there = self.state(after=True)["phase"] == "running"
+            there = self.phase()["phase"] == "running"
             if ear.hears(line, 1):
                 return True
             return False if there and ear.child.poll() is None else None
@@ -331,21 +331,33 @@ class Rig:
             raise ValueError("server boot ID")
         return dict(release=release, build=build, boot=start, up_ms=int(float(up.split()[0]) * 1000))
 
-    def state(self, after=False):
-        """A guest that is down after a crash is a result. Before one it stops the run."""
-        try:
-            row = json.loads(self.vx("machine", "get", self.machine, "--json"))
-        except RuntimeError:
-            if not after:
-                raise
-            return {"id": self.machine, "phase": "unknown"}
+    def phase(self):
+        """What virtax says of the machine at this moment."""
+        row = json.loads(self.vx("machine", "get", self.machine, "--json"))
         if row["id"] != self.machine:
             raise ValueError("wrong machine")
         if row["phase"] != "running" or not re.fullmatch(r"[\w-]+", row["on"]):
-            if not after:
-                raise ValueError("machine not running")
             return {k: row[k] for k in ("id", "phase")}
         return dict({k: row[k] for k in ("id", "phase", "on", "made")}, cpus=row["shape"]["cpus"])
+
+    def state(self, after=False):
+        """A guest that is down after a crash is a result. Before one it stops the run. After it virtax can need a
+        moment itself: it is asked until it says that the machine runs, and in the end its last word counts."""
+        end = time.monotonic() + self.patience
+        while True:
+            try:
+                said = self.phase()
+            except (RuntimeError, subprocess.TimeoutExpired):
+                if not after:
+                    raise
+                said = {"id": self.machine, "phase": "unknown"}
+            if "on" in said:
+                return said
+            if not after:
+                raise ValueError("machine not running")
+            if self.deadline or time.monotonic() >= end:
+                return said
+            time.sleep(0.5)
 
     def revive(self):
         """A guest that was lost in one round has to run again for the next."""

@@ -174,6 +174,9 @@ of them does not say it:
 - They have no packets and neither `stream.packets` nor `stream.linux`. That their two connections were never
   closed and never reset, and that no byte is missing, is shown there only by what the caller's Linux counted on
   each of them. A reader cannot look it up in the packets.
+- Virtax could give no answer about the machine after the crash (`after.phase` is `unknown`), and the round could
+  pass all the same. In form 6 it is INCOMPLETE `missing_machine`, so read `after` in their meta.json. Virtax
+  was also asked only once, and a machine that it did not call `running` in that moment was a FAIL.
 - The number of the round said who speaks first, not its seed. Of rounds that were each played by a call of
   their own, all with number 1, all have the same order.
 
@@ -370,7 +373,7 @@ One line about the server and the plan. In a run folder it is `server.json`.
 | `post_notifiers` | false: `crash_kexec_post_notifiers` is off, a crash goes to the second kernel at once. |
 | `before` `after` | virtax' own record of the machine, before and after. |
 | `before.id` `before.phase` `before.on` `before.made` `before.cpus` | Its ID, `running`, its server, when it was made, and with how many processors. |
-| `after.id` `after.phase` `after.on` `after.made` `after.cpus` | The same. Only `after.phase` with `unknown` if virtax gave no answer. |
+| `after.id` `after.phase` `after.on` `after.made` `after.cpus` | The same. Virtax is asked for up to 60 s until it says `running`, then its last word stands here: only `after.id` and `after.phase`, with `unknown` if it gave no answer. |
 | `virtax` | The version line of `vx`. Its release has to be in the table of both judges (`VIRTAX`), with the commit that belongs to it. A build of ours has `+ayw.` and the beginning of our commit after the release and then our whole commit, which has to be `provenance.build`, and it is no control. New rounds are made with the release that `tests/qemu/virtax.txt` names. Rounds of two releases are never one number. |
 | `stage` | How far the server came: `second_linux`, or `full_server` if it is a whole one again. |
 | `by_hand` | What was done by hand to help, one line each. Empty for a round that counts. |

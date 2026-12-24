@@ -610,8 +610,8 @@ func starts(r *round) {
 		}
 		need(after["phase"] != nil, "")
 		if after["phase"] == "unknown" {
-			// Without virtax there is no record to ask. A server that is whole again has one.
-			need(r.meta["stage"] == "second_linux", "missing_machine")
+			// Without virtax there is no record to ask. Form 5 took that from a second Linux, where virtax may be missing.
+			need(r.meta["stage"] == "second_linux" && r.form() == 5, "missing_machine")
 		} else {
 			violate(!reflect.DeepEqual(before, after), "machine_changed")
 		}

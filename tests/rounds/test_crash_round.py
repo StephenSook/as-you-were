@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import pytest
 
-from conftest import change, play
+from conftest import change, form_5, play
 import faults
 import judge
 import run
@@ -329,6 +329,39 @@ def test_one_lost_answer_of_the_server_is_no_end(tmp_path, wrong):
     row, = rows(root / "rounds.jsonl")
     assert (row["verdict"], row["observed"], row["hits"]) == ("PASS", "crash_survived", 1)
     assert "console" in lost and "vx" in lost and len(lost) >= 4
+
+
+@pytest.mark.parametrize("says", ["starting", None], ids=["not running yet", "no answer"])
+@pytest.mark.parametrize("late", [1, 60], ids=["a moment", "never"])
+def test_virtax_that_needs_a_moment_after_the_crash(tmp_path, replay, says, late):
+    """The machine is asked about until virtax says that it runs. What it never says is not said for it."""
+    def slow(rig):
+        call, vx, asked = rig.call, rig.vx, []
+
+        def crash(action, *args, timeout=120):
+            if action == "crash":
+                asked.append(None)
+            return call(action, *args, timeout=timeout)
+
+        def answer(*args, **kind):
+            if asked == [None]:
+                asked.append(time.monotonic())
+            if not asked or time.monotonic() - asked[1] > late:
+                return vx(*args, **kind)
+            if says is None:
+                raise RuntimeError("vx machine get")
+            return json.dumps(dict(json.loads(vx(*args, **kind)), phase=says))
+        rig.call, rig.vx = crash, answer
+
+    root = play(tmp_path, 1, "panic", away=1, takeover=True, lingers=0.1, boots=2, prepare=slow)
+    row, = rows(root / "rounds.jsonl")
+    right = ("PASS", ["crash_survived"]) if late == 1 else (
+        ("INCOMPLETE", ["missing_machine"]) if says is None else ("FAIL", ["machine_changed"]))
+    assert (row["verdict"], row["reasons"]) == right
+    assert replay(root / "1-panic") == (right[0], right[1][0])
+    if (late, says) == (60, None):  # Form 5 took it as it was, because the second Linux can be without virtax.
+        form_5(root / "1-panic")
+        assert replay(root / "1-panic") == ("PASS", "crash_survived")
 
 
 @pytest.mark.parametrize("kind", ["qemu", "metal"])
