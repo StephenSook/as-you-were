@@ -328,6 +328,10 @@ check 'a worker that is restarted changes nothing' 'yes 0 1' "$(alive) $(armed)"
 on 'raise disarm > /dev/null
   for _ in $(seq 150); do [ "$(cat /sys/kernel/kexec_crash_loaded) $(systemctl is-active raise-watch.service)" != "1 inactive" ] || break; sleep 1; done'
 check 'the timer does it by itself' '0 1' "$(armed)"
+on 'printf "[Service]\nExecStart=/bin/true\n" > /etc/systemd/system/raise-arm.service; systemctl daemon-reload; raise disarm > /dev/null'
+check 'beside a unit of a person that takes its place it only looks' '1 1 1' "$(watched)"
+on 'rm /etc/systemd/system/raise-arm.service; systemctl daemon-reload'
+check 'and without that one it loads again' '0 0 0' "$(watched)"
 on 'systemctl stop raise-watch.timer; mv /usr/lib/raise/raise-first first; sysctl -q kernel.panic_on_oops=0'
 check 'what does not go away stays the reason, and so does what is missing' '1 1 2' "$(watched)"
 check 'it is said once' '1 1 0' "$(watched)"
