@@ -1000,6 +1000,15 @@
     "value": 143.9,
     "worst": 151.7
   },
+  "module-batch-crashes": {
+    "commit": "1d82c9bf883a773836c1dda889fb2e73c1dc2b76",
+    "n": 410,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic batch^batch-begun:all batch-with-a-twin^batch-begun:all batch-with-a-loss^batch-begun:all ...",
+    "source_line": "results/module/crashes.txt:976",
+    "unit": "of 410 second crashes in and between the batches of pages came back as they must",
+    "value": 410,
+    "worst": 410
+  },
   "module-crash-busy": {
     "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
     "n": 1000,
@@ -1010,19 +1019,19 @@
     "worst": 1000
   },
   "module-crash-cases": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 33,
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 37,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
-    "source_line": "results/module/crashes.txt:487",
-    "unit": "of 33 crash cases came back as they must, kept region of 1 GiB",
-    "value": 33,
-    "worst": 33
+    "source_line": "results/module/crashes.txt:977",
+    "unit": "of 37 crash cases came back as they must, kept region of 1 GiB",
+    "value": 37,
+    "worst": 37
   },
   "module-crash-cases-8-gib": {
     "commit": "b6fadd4ddb52fa01a71e0f0430c2cc0464a1bcb0",
     "n": 35,
     "run": "VIRTAX_TRY_KEEP_MIB=8192 virtax/worker/kernel/try/crash 7.0.0-56-generic CASE...",
-    "source_line": "results/module/crashes.txt:488",
+    "source_line": "results/module/crashes.txt:978",
     "unit": "of 35 crash cases came back as they must, kept region of 8 GiB",
     "value": 35,
     "worst": 35
@@ -1037,7 +1046,7 @@
     "worst": 748
   },
   "module-crash-steps": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
     "n": 390,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic steps@all",
     "source_line": "results/module/crash-steps.txt:407",
@@ -1046,13 +1055,13 @@
     "worst": 390
   },
   "module-second-crashes": {
-    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
-    "n": 365,
+    "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",
+    "n": 400,
     "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic lost-and-crashed-again^all struct-page-lost-and-crashed-again^all steps@250^all",
-    "source_line": "results/module/crashes.txt:489",
-    "unit": "of 365 second crashes, at each step of finding the machines again, came back as they must",
-    "value": 365,
-    "worst": 365
+    "source_line": "results/module/crashes.txt:979",
+    "unit": "of 400 second crashes, at each step of finding the machines again, came back as they must",
+    "value": 400,
+    "worst": 400
   },
   "module-struct-pages-wrong": {
     "commit": "859f0b77b86e58e45fa3ea3e4e248bd4927a41bd",
