@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use virtax_network::{Error, FoundTap, Place, Routes, TapName};
 
+use super::raised::WAITS_FOR_VIEW;
 use crate::names::{MachineId, NodeName};
 use crate::state::{Net, State};
 
@@ -20,9 +21,15 @@ pub(super) type Why = BTreeMap<String, String>;
 pub(super) type Routed = BTreeMap<String, FoundTap>;
 
 /// The taps that `routes` lead to, once an apply that ended like this has put
-/// in every route but those to taps that are not there.
-pub(super) fn routed(applied: &Result<(), Error>, routes: &Routes) -> Option<Routed> {
-    if !matches!(applied, Ok(()) | Err(Error::NoTap(_))) {
+/// in every route but those to taps that are not there. `followed` says whether
+/// the view that they are of followed the cluster: older ones can lead to a tap
+/// whose machine is on another worker by now, and no tap goes by them.
+pub(super) fn routed(
+    applied: &Result<(), Error>,
+    routes: &Routes,
+    followed: bool,
+) -> Option<Routed> {
+    if !followed || !matches!(applied, Ok(()) | Err(Error::NoTap(_))) {
         return None;
     }
     let here = routes.nets.iter().filter_map(|net| match &net.place {
@@ -50,25 +57,26 @@ pub(super) enum Says {
 }
 
 /// What `state` says of `net` of machine `id` to this worker, `node`.
-/// `follows` says whether the view followed the cluster before `state` was
-/// read: until then it can be from before the machine got the net. One that
-/// is to be stopped still runs, for as long as it was given, and its tap is
-/// taken away with it.
+/// `followed` says whether the view followed the cluster before `state` was
+/// read: until then it can be from before the machine got the net, or from
+/// before the cluster gave the machine to another worker, which has its
+/// address since. One that is to be stopped still runs, for as long as it was
+/// given, and its tap is taken away with it.
 pub(super) fn says(
     state: &State,
-    follows: bool,
+    followed: bool,
     node: &NodeName,
     id: &MachineId,
     net: &Net,
 ) -> Says {
+    if !followed {
+        return Says::NotNow(WAITS_FOR_VIEW);
+    }
     let Some(machine) = state.machines.get(id) else {
         return Says::NotNow("the state does not say its net yet");
     };
     if !machine.shape.nets.iter().any(|wanted| wanted.is(net)) {
-        return match follows {
-            true => Says::Gone,
-            false => Says::NotNow("the state does not say its net yet"),
-        };
+        return Says::Gone;
     }
     match &machine.on {
         Some(on) if on == node => Says::Here,
@@ -224,7 +232,7 @@ mod tests {
         let mut asked = Vec::new();
         let (left, why) = taps(
             found,
-            &routed(&Ok(()), &routes(routed_to)).expect("they are in"),
+            &routed(&Ok(()), &routes(routed_to), true).expect("they are in"),
             |id| running.contains(&id.0.as_str()),
             |id, net| says(state, follows, &HERE.into(), id, net),
             |id, net| tap(&id.0, &net.name.0),
@@ -271,8 +279,21 @@ mod tests {
         ] {
             let (asked, left, why) = pass(its(), &full, &["a"], (&lacks, follows), &[]);
             assert_eq!((asked, left == its()), (vec![], stays), "{follows}");
-            assert_eq!(why.len(), 1);
+            assert_eq!((why.len(), why["a-x"] == WAITS_FOR_VIEW), (1, !follows));
         }
+    }
+
+    /// What an older view says is not true for that, also where it has the
+    /// machine here and the way to it is in.
+    #[test]
+    fn a_view_that_does_not_follow_opens_no_tap() {
+        let its = || found("a", vec![net("x", 2)]);
+        let here = state(&[("a", HERE, vec![net("x", 2)])]);
+        let (asked, left, why) = pass(its(), &here, &["a"], (&here, false), &[]);
+        assert_eq!((asked, left), (vec![], its()));
+        assert_eq!(why["a-x"], WAITS_FOR_VIEW);
+        let (asked, left, why) = pass(its(), &here, &["a"], (&here, true), &[]);
+        assert_eq!((asked, left, why), (vec!["a-x".into()], vec![], Why::new()));
     }
 
     #[test]
@@ -316,11 +337,12 @@ mod tests {
             ("b", "worker-1", vec![net("x", 3)]),
         ]));
         for applied in [Ok(()), Err(Error::NoTap(gone()))] {
-            let routed = routed(&applied, &all).expect("they are in");
+            assert!(routed(&applied, &all, false).is_none(), "an older view");
+            let routed = routed(&applied, &all, true).expect("they are in");
             let one = &routed["a-x"];
             assert_eq!((routed.len(), one.scope), (1, Scope::Cluster));
             assert_eq!(one.address, std::net::Ipv4Addr::new(10, 64, 0, 2));
         }
-        assert!(routed(&Err(Error::NoEdge), &all).is_none());
+        assert!(routed(&Err(Error::NoEdge), &all, true).is_none());
     }
 }

@@ -10,7 +10,7 @@ mod unfrozen;
 mod unopened;
 mod unsaved;
 
-pub(super) use prepared::{on_a_real_network, run};
+pub(super) use prepared::{on_a_real_network, opened, run};
 
 /// A worker a machine is moving to, with the machine expected and its regions
 /// known: what each test of a move's last starts from.

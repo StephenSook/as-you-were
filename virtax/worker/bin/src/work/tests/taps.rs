@@ -3,7 +3,7 @@
 //! tap that it does not take stays without its program, and one that waits
 //! behind a door lets nothing through.
 
-use super::last::{on_a_real_network, run};
+use super::last::{on_a_real_network, opened, run};
 use super::raised::{BEFORE, Host, NOW, Working, soon};
 use super::*;
 
@@ -23,12 +23,18 @@ async fn host(network: Arc<Mutex<virtax_network::Network>>, pins: &Path) -> (Hos
     working.end().await;
     host.local.label_strict(&"lost".into(), true);
     host.lose_the_vmm_of("lost");
+    let tap = came_back(&mut host, network, pins);
+    (host, tap)
+}
+
+/// The machine of `host` was brought back, and its workers have this network.
+fn came_back(host: &mut Host, network: Arc<Mutex<virtax_network::Network>>, pins: &Path) -> Tap {
     host.write(&host.record());
     host.network = Some(network);
     host.local.routed();
     let name = crate::vmm::tap_name("vx", &host.machine.0, "eth0");
     let pin = pins.join("taps").join(&name);
-    (host, Tap { name, pin })
+    Tap { name, pin }
 }
 
 struct Tap {
@@ -50,10 +56,37 @@ impl Tap {
         self.pin.exists()
     }
 
+    /// It has a program before the worker starts: the one that ended put it
+    /// there, or whoever brought the network back after a crash. The worker
+    /// opens the network anew over it.
+    fn is_run_already(&self, host: &mut Host, address: [u8; 4], pins: &Path) {
+        self.made();
+        let network = host.network.take().expect("a network");
+        let left = crate::work::lock(&network).take_the_taps(&[virtax_network::FoundTap {
+            tap: self.name.parse().expect("a name"),
+            scope: virtax_network::Scope::Cluster,
+            address: address.into(),
+        }]);
+        assert!(left.is_empty() && self.is_taken(), "{left:?}");
+        // Its pins are held for as long as it is open.
+        drop(network);
+        host.network = Some(opened(pins));
+    }
+
     async fn is_left(&self, working: &Working, host: &Host, why: &str) {
         working.passes(LOOKS, host).await;
         assert!(!self.is_taken(), "{why}");
     }
+}
+
+/// The view catches up right after a pass, and the worker is held up before
+/// the next: the routes that are in are those of the older view.
+async fn catches_up_and_is_held(host: &Host, working: &Working, agreed: State) {
+    host.local.hold(Some("its rules are older"));
+    working.passes(2, host).await;
+    host.follows(agreed);
+    let since = host.local.position();
+    *crate::work::lock(&working.shared.follows_since) = Some(since);
 }
 
 /// Another machine of the server has no tap, so not every route is in.
@@ -88,6 +121,121 @@ fn as_root_a_tap_that_could_not_be_taken_is_asked_for_again() {
         .matches("does not have this worker's program")
         .count();
     assert_eq!(said, 1, "the reason is said once: {logged}");
+}
+
+/// The machine was moved away while its server was down, and the worker there
+/// still has the state from before: it says that the machine is here, and its
+/// routes lead to the tap. With it, two machines would have one address. A
+/// server that comes back cut off from the others has that state for as long
+/// as it is cut off.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_a_view_that_does_not_follow_opens_no_tap() {
+    let logged = on_a_real_network(async |network, pins| {
+        let (host, tap) = host(network, pins).await;
+        tap.made();
+        let mut agreed = (*host.local.state()).clone();
+        let machine = agreed.machines.get_mut(&host.machine).unwrap();
+        machine.on = Some("worker-1".into());
+        host.local.behind(true);
+        let working = host.work(NOW);
+        tap.is_left(&working, &host, "an older view has it here")
+            .await;
+        assert_eq!(host.processes.count(), 1, "it runs, without a network");
+        host.follows(agreed);
+        soon("it is ended here", || host.processes.count() == 0).await;
+        soon("the tap is gone", || !tap.is_there() && !tap.is_taken()).await;
+        working.end().await;
+        host.end();
+    });
+    let tap = crate::vmm::tap_name("vx", "m", "eth0");
+    assert!(!logged.contains(&format!("the tap carries its net tap={tap} ")));
+    assert!(logged.contains("it is ended here"), "{logged}");
+    let waits = format!(
+        "this worker's program yet: {}",
+        crate::work::raised::WAITS_FOR_VIEW
+    );
+    assert_eq!(logged.matches(&waits).count(), 1, "said once: {logged}");
+}
+
+/// The view catches up and says the same as before. Its routes are in already,
+/// so no pass puts them in again before a look at the host does, up to 30 s
+/// later, and the machine gets its tap all the same. It is alone here: what is
+/// done for another one once the view follows would change the routes.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_a_tap_is_taken_once_the_view_follows_and_says_the_same() {
+    let _ = on_a_real_network(async |network, pins| {
+        run("ip", &["address", "add", "10.50.0.1/32", "dev", "lo"]);
+        let mut host = Host::new("m").await;
+        let tap = came_back(&mut host, network, pins);
+        tap.made();
+        host.local.behind(true);
+        let working = host.work(NOW);
+        tap.is_left(&working, &host, "the view does not follow")
+            .await;
+        assert!(
+            crate::work::lock(&working.shared.routed).is_some(),
+            "its routes are in"
+        );
+        host.local.behind(false);
+        soon("the tap is taken", || tap.is_taken()).await;
+        working.end().await;
+        host.end();
+    });
+}
+
+/// What the test does stands in the log of the worker, to tell before from
+/// after.
+const FOLLOWS: &str = "the test lets the view follow";
+const STRANGE: &str = "no machine found running has this tap";
+
+/// A comeback with its network: the machine is reached at its tap from before
+/// the worker starts, and that stays so for as long as the view does not
+/// follow. The worker puts its own program there afterwards.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_a_tap_that_has_a_program_keeps_it_until_the_view_follows() {
+    let logged = on_a_real_network(async |network, pins| {
+        let (mut host, tap) = host(network, pins).await;
+        tap.is_run_already(&mut host, [10, 64, 0, 3], pins);
+        host.local.behind(true);
+        let working = host.work(NOW);
+        working.passes(LOOKS, &host).await;
+        assert!(tap.is_taken(), "it has its program still");
+        tracing::info!("{FOLLOWS}");
+        host.local.behind(false);
+        working.passes(LOOKS, &host).await;
+        assert!(tap.is_taken(), "it has the worker's program");
+        working.end().await;
+        host.end();
+    });
+    let (before, after) = logged.split_once(FOLLOWS).expect("the test said so");
+    let own = "the tap of a machine that ran on runs this worker's program";
+    let count = |of: &str| (of.matches(own).count(), of.matches(STRANGE).count());
+    assert_eq!((count(before), count(after)), ((0, 0), (1, 0)), "{logged}");
+}
+
+/// A tap whose machine is over is said to be there, once this can be known.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_a_tap_of_no_machine_is_said_once_the_view_follows() {
+    let logged = on_a_real_network(async |network, pins| {
+        let (mut host, tap) = host(network, pins).await;
+        host.lose_the_vmms();
+        tap.is_run_already(&mut host, [10, 64, 0, 3], pins);
+        host.local.behind(true);
+        let working = host.work(NOW);
+        working.passes(LOOKS, &host).await;
+        tracing::info!("{FOLLOWS}");
+        host.local.behind(false);
+        working.passes(LOOKS, &host).await;
+        working.end().await;
+        host.end();
+    });
+    let (before, after) = logged.split_once(FOLLOWS).expect("the test said so");
+    let count = |of: &str| of.matches(STRANGE).count();
+    assert_eq!((count(before), count(after)), (0, 1), "{logged}");
 }
 
 /// The view of a worker that was started again is from before the machine got
@@ -132,9 +280,30 @@ fn as_root_no_tap_is_taken_before_its_own_route_is_in() {
             .unwrap();
         let working = host.work(NOW);
         working.passes(LOOKS, &host).await;
-        host.local.hold(Some("its rules are older"));
-        host.follows(agreed);
+        catches_up_and_is_held(&host, &working, agreed).await;
         tap.is_left(&working, &host, "its route is not in").await;
+        host.local.hold(None);
+        soon("the tap is taken", || tap.is_taken()).await;
+        working.end().await;
+        host.end();
+    });
+}
+
+/// The same, and the routes of the older view lead to this tap. They lead to
+/// every other machine where it was then, too.
+#[test]
+#[ignore = "needs root: ./check runs it with sudo"]
+fn as_root_no_tap_is_taken_by_the_routes_of_an_older_view() {
+    let _ = on_a_real_network(async |network, pins| {
+        let (host, tap) = host(network, pins).await;
+        tap.made();
+        let agreed = (*host.local.state()).clone();
+        host.local.behind(true);
+        let working = host.work(NOW);
+        working.passes(LOOKS, &host).await;
+        catches_up_and_is_held(&host, &working, agreed).await;
+        tap.is_left(&working, &host, "its route is of an older view")
+            .await;
         host.local.hold(None);
         soon("the tap is taken", || tap.is_taken()).await;
         working.end().await;

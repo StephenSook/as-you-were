@@ -1197,7 +1197,8 @@ struct Shared<C, P> {
     outside_unread: AtomicBool,
     routed: Mutex<Option<virtax_network::Routes>>,
     /// The taps that the routes put in last lead to; none when the last apply
-    /// left out more than the routes to taps that are not there.
+    /// left out more than the routes to taps that are not there, or when those
+    /// routes are of a view that did not follow the cluster.
     routes_in: Mutex<Option<found::Routed>>,
     /// The addresses whose connections are to be forgotten, and where the
     /// network's maps are pinned: both used without the network's lock.
@@ -3923,22 +3924,19 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         // before. A pass held up puts none in, and those of the pass before it
         // are still there: they may be older than the state read below.
         let routed = lock(&self.shared.routes_in);
-        let Some(routed) = routed.as_ref() else {
-            return;
-        };
+        let (are_in, none) = (routed.is_some(), found::Routed::new());
+        let routed = routed.as_ref().unwrap_or(&none);
         let Some(network) = self.shared.parts.network.clone() else {
             return;
         };
         let Some(found) = self.found_running.take() else {
             return;
         };
-        let cluster = &self.shared.parts.cluster;
-        // Asked before the state is read: a view that catches up in between
-        // would make what an older one lacks look gone.
-        let follows = cluster.follows_now();
-        let (state, node) = (cluster.state(), self.shared.node());
-        let says =
-            |id: &MachineId, net: &crate::state::Net| found::says(&state, follows, &node, id, net);
+        let (view, node) = (self.shared.view(), self.shared.node());
+        let followed = view.followed.is_some();
+        let says = |id: &MachineId, net: &crate::state::Net| {
+            found::says(&view.state, followed, &node, id, net)
+        };
         let slots = &self.slots;
         let runs = |id: &MachineId| {
             let slot = slots.get(id);
@@ -3949,16 +3947,26 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             crate::vmm::tap_name(prefix, &id.0, &net.name.0)
         };
         let (left, why) = found::taps(found, routed, runs, says, name, |taps| {
+            // Asked with none, the network says of each tap that no machine has it.
+            if !are_in {
+                return Vec::new();
+            }
             let mut network = network.lock().expect("the network is not poisoned");
             network.take_the_taps(taps)
         });
         for (tap, why) in &why {
-            if self.untaken.get(tap) != Some(why) {
+            if self.untaken.get(tap) == Some(why) {
+                continue;
+            }
+            // Every start of a worker begins with it.
+            if why == raised::WAITS_FOR_VIEW {
+                tracing::info!(%tap, "the tap of a machine found running does not have this worker's program yet: {why}");
+            } else {
                 tracing::error!(%tap, "the tap of a machine found running does not have this worker's program: {why}");
             }
         }
         self.untaken = why;
-        if !left.is_empty() {
+        if !left.is_empty() || !are_in {
             self.found_running = Some(left);
         }
     }
@@ -4964,6 +4972,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     fn route(&self) {
+        // Asked before the routes are made: they are then no older than it says.
+        let followed = self.shared.view().followed.is_some();
         let Some((routes, follows)) = self.shared.routes_and_follows() else {
             return;
         };
@@ -4986,6 +4996,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 .as_ref()
                 .is_some_and(|again| again.load(Ordering::SeqCst)),
         ) {
+            // These routes are in. A pass put them in before the view followed,
+            // if no tap may go by them yet: none will put them in again.
+            let mut routes_in = lock(&self.shared.routes_in);
+            if routes_in.is_none() {
+                *routes_in = found::routed(&Ok(()), &routes, followed);
+            }
             return;
         }
         let applied = {
@@ -4995,7 +5011,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             network.apply(&routes)
         };
-        *lock(&self.shared.routes_in) = found::routed(&applied, &routes);
+        *lock(&self.shared.routes_in) = found::routed(&applied, &routes, followed);
         // A failed apply is tried again at the next pass, though its routes
         // are the same: what was last applied is not these.
         if applied.is_err() {
