@@ -13,7 +13,7 @@ that failed. `raise/net/image.sh` gathers what it needs in the small root of the
 network, which `raise-net follow <file>` keeps up to date while the server is well (`raise/net/raise-net.service`):
 
 - It writes the list again when the kernel tells of a change of a device, an address, a route or a rule, when virtax' tables
-  are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: settings -->
+  are not what they were (looked at every 200 ms), and when a setting has changed (every 5 s). <!-- not a result: intervals set in raise/net/src/follow.rs -->
 - The list is exchanged whole, so a crash finds the old one or the new one. In it are the boot id of its start and its
   number in that start. `put` refuses the list of another start than the one that crashed. Which one that was is read in the
   dead Linux' memory, or else in `RAISE_BOOT`, which `raise-first` sets. Where neither says it, the list is refused too.
@@ -86,7 +86,7 @@ Linux and has to come from the kept memory.
 | The cards' drivers and their firmware | udev | nothing | the same way |
 | `/sys/fs/bpf` | systemd | nothing | `put` mounts it |
 | The host's settings for networks: `net.core.default_qdisc`, `net.ipv4.conf` of all, default, lo and the cards, `net.netfilter` | sysctl.d, udev, systemd-networkd | what they were | `put`, before it makes a device |
-| The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it <!-- not a result: a setting --> |
+| The card's name | udev | the name before | `put` names it, by its hardware address, and waits up to 10 s for the driver to find it <!-- not a result: a limit set in raise/net/src/ground.rs --> |
 | The card's addresses, routes, up | systemd-networkd | what they were | `put`, as they were when `take` ran; the card goes up last |
 | `net.ipv4.ip_forward=1` on the host | `ingress/bin/src/single_node.rs:353`, or the installer's file on a server of a cluster | settings | `put`, before the other settings, because the kernel changes some of them with it |
 | `ip_local_reserved_ports` = the range's ports | `single_node.rs:369` | settings | `single-node up` |

@@ -47,11 +47,11 @@ console() { # console <n> <from byte> <file>
 early() { # early <n> <folder> <from byte>: a round that broke off is kept and counted too
   local code=0
   # First of all the server, or a full disk would leave it running.
-  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true # ignored: it may have ended by itself
-  server down "$1" --hard || true # ignored: what was seen has to be kept all the same
+  [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true  # ignored: it may have ended by itself
+  server down "$1" --hard || say "the server $1 could not be taken down, it still runs"
   if server console "$1" --size > /dev/null 2>&1; then
-    console "$1" "$3" "$2/console-1.txt" || true # ignored: the round counts for nothing already, and what there is is kept
-    server faults "$1" --from "$3" > "$2/faults.txt" || true # ignored: the round counts for nothing already, and what there is is kept
+    console "$1" "$3" "$2/console-1.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
+    server faults "$1" --from "$3" > "$2/faults.txt" || true  # ignored: a round that broke off is kept as far as it goes, and check below judges what is there
   else # it never ran, and what was said before this says why
     : > "$2/console-1.txt"
     : > "$2/faults.txt"

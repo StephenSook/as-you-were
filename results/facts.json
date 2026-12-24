@@ -777,6 +777,126 @@
     "value": 1887.4,
     "worst": 1953.5
   },
+  "counted-callers": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "results/net/README.md, Connections of callers from outside",
+    "source_line": "results/net/callers-1/ends.txt:1",
+    "source_sha256": "54b87dadfb0809b8a089b2107d0c0a2a6427fa1fd1c4deb8ff6679533741ff6e",
+    "unit": "of the rounds: callers' connections went on",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-callers-bound": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "results/net/README.md, Connections of callers from outside",
+    "source_line": "results/net/callers-1/ends.txt:1",
+    "source_sha256": "54b87dadfb0809b8a089b2107d0c0a2a6427fa1fd1c4deb8ff6679533741ff6e",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-network-objects": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/network.sh",
+    "source_line": "results/net/network-1/after.txt:1",
+    "source_sha256": "defefb15ea9ca7c32a608a29a4148ff0c3dea57e1bef7c3aff77406ed54b664e",
+    "unit": "of the rounds: every network object was there again",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-network-objects-bound": {
+    "commit": "not recorded",
+    "n": 3,
+    "run": "bash tests/rounds/network.sh",
+    "source_line": "results/net/network-1/after.txt:1",
+    "source_sha256": "defefb15ea9ca7c32a608a29a4148ff0c3dea57e1bef7c3aff77406ed54b664e",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-plain-0.1.19": {
+    "commit": "tree 0e1ac09c2c8d87093061fd89f1542eb248052533",
+    "n": 3,
+    "run": "bash tests/rounds/plain.sh check results/plain-0.1.19-1",
+    "source_line": "results/plain-0.1.19-1/SHA256SUMS:1",
+    "source_sha256": "e4a56f2f5f0593da5de084c7dfd60313a5bc70273941f18b19035feb7658bb98",
+    "unit": "of the rounds: unchanged virtax v0.1.19 lost the machine",
+    "value": 3,
+    "worst": 3
+  },
+  "counted-plain-0.1.19-bound": {
+    "commit": "tree 0e1ac09c2c8d87093061fd89f1542eb248052533",
+    "n": 3,
+    "run": "bash tests/rounds/plain.sh check results/plain-0.1.19-1",
+    "source_line": "results/plain-0.1.19-1/SHA256SUMS:1",
+    "source_sha256": "e4a56f2f5f0593da5de084c7dfd60313a5bc70273941f18b19035feb7658bb98",
+    "unit": "%",
+    "value": 63,
+    "worst": 63
+  },
+  "counted-quiet-machine": {
+    "commit": "tree d07d88864c8371a3e6191759bc29466b5ef77d60",
+    "n": 5,
+    "run": "bash tests/rounds/cpu.sh check results/crash-1",
+    "source_line": "results/crash-1/1-quiet-1/arm.txt:1",
+    "source_sha256": "009cb1290be9ed66803a046d1b598d353ac0d0cc64bb13fece6e7e33c5089556",
+    "unit": "of the rounds: a quiet machine with one processor went on",
+    "value": 5,
+    "worst": 5
+  },
+  "counted-quiet-machine-bound": {
+    "commit": "tree d07d88864c8371a3e6191759bc29466b5ef77d60",
+    "n": 5,
+    "run": "bash tests/rounds/cpu.sh check results/crash-1",
+    "source_line": "results/crash-1/1-quiet-1/arm.txt:1",
+    "source_sha256": "009cb1290be9ed66803a046d1b598d353ac0d0cc64bb13fece6e7e33c5089556",
+    "unit": "%",
+    "value": 45,
+    "worst": 45
+  },
+  "counted-state": {
+    "commit": "tree f7d24abf13b81c0e193e82a10be5a1d33726f8c0",
+    "n": 330,
+    "run": "bash tests/rounds/state.sh check results/state-4",
+    "source_line": "results/state-4/CONTROL.txt:1",
+    "source_sha256": "891d3a5da9fb3ca37557ae857b8ed511245e6a317cdf7b08a26ddefab2020f00",
+    "unit": "of the machines: our reading was what virtax saved",
+    "value": 330,
+    "worst": 330
+  },
+  "counted-state-bound": {
+    "commit": "tree f7d24abf13b81c0e193e82a10be5a1d33726f8c0",
+    "n": 330,
+    "run": "bash tests/rounds/state.sh check results/state-4",
+    "source_line": "results/state-4/CONTROL.txt:1",
+    "source_sha256": "891d3a5da9fb3ca37557ae857b8ed511245e6a317cdf7b08a26ddefab2020f00",
+    "unit": "%",
+    "value": 0.9,
+    "worst": 0.9
+  },
+  "counted-stops": {
+    "commit": "tree a64ffef5e2b366c67288ace658a88efffeb0001f",
+    "n": 200,
+    "run": "bash tests/rounds/stops.sh 20",
+    "source_line": "results/stops/SHA256SUMS:1",
+    "source_sha256": "8b747f90a211f0211525e4182befd02f1cbea0389558dbf28ce22b20d7df2efd",
+    "unit": "of the stops: the access was made once",
+    "value": 200,
+    "worst": 200
+  },
+  "counted-stops-bound": {
+    "commit": "tree a64ffef5e2b366c67288ace658a88efffeb0001f",
+    "n": 200,
+    "run": "bash tests/rounds/stops.sh 20",
+    "source_line": "results/stops/SHA256SUMS:1",
+    "source_sha256": "8b747f90a211f0211525e4182befd02f1cbea0389558dbf28ce22b20d7df2efd",
+    "unit": "%",
+    "value": 1.5,
+    "worst": 14
+  },
   "dead-card-takes-data-at": {
     "commit": "none, the programs are in results/metal/rig",
     "n": 3,
@@ -1696,6 +1816,16 @@
     "unit": "of 1000 crashes at random moments came back as they must",
     "value": 1000,
     "worst": 1000
+  },
+  "module-crash-busy-bound": {
+    "commit": "5d36c9f14f02c89ee693a351b174f05487cd7985",
+    "n": 1000,
+    "run": "virtax/worker/kernel/try/crash 7.0.0-56-generic busy+1-1000",
+    "source_line": "results/module/crash-busy.txt:1016",
+    "source_sha256": "3d5ad8031137375951739ac9e30e2c5f7c1a98fbcf406bbb216f6498d438cd0e",
+    "unit": "%",
+    "value": 0.3,
+    "worst": 0.3
   },
   "module-crash-cases": {
     "commit": "74c6f8001698a1181d09d1745f6ca8ad6d919289",

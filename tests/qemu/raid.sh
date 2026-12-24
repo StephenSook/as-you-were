@@ -6,7 +6,7 @@ set -euo pipefail
 [ "$(systemd-detect-virt)" != none ] || { echo 'this changes the drives of the computer it runs on: only inside a virtual one' >&2; exit 2; }
 part=$(findmnt -no SOURCE /boot)
 drive=/dev/$(lsblk -no PKNAME "$part")
-efi=$(findmnt -no SOURCE /boot/efi || true)
+efi=$(findmnt -no SOURCE /boot/efi || true)  # ignored: a server without UEFI has no such partition, and efi stays empty
 copy=$(mktemp -d /root/boot.XXXXXX)
 [ -z "$efi" ] || umount /boot/efi
 cp -a /boot/. "$copy/"
