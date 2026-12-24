@@ -104,6 +104,12 @@ pub struct Records {
     pub(super) ended: Option<PathBuf>,
 }
 
+/// The boot id of this Linux.
+pub(super) fn boot() -> anyhow::Result<String> {
+    let boot = std::fs::read_to_string(BOOT).with_context(|| format!("{BOOT} does not read"))?;
+    Ok(boot.trim().to_owned())
+}
+
 impl Records {
     pub fn new(folder: PathBuf, boot: String, reset: bool) -> Self {
         Self {
@@ -130,12 +136,11 @@ impl Records {
             return Ok(None);
         };
         anyhow::ensure!(!folder.is_empty(), "{FOLDER} is set and names no folder");
-        let boot =
-            std::fs::read_to_string(BOOT).with_context(|| format!("{BOOT} does not read"))?;
+        let boot = boot()?;
         let loader = std::fs::read_to_string(LOADER).ok();
         let records = Self::new(
             folder.into(),
-            boot.trim().to_owned(),
+            boot,
             loader.is_some_and(|loader| by_firmware(&loader)),
         );
         Ok(Some(

@@ -385,6 +385,114 @@ async fn a_machine_on_a_host_that_crashed_waits_for_the_restart_of_that_host() {
     }
 }
 
+/// What makes a host ready for a crash, and one way each in which it is not:
+/// what its file says, `HERE` for the boot id of this Linux, and whether a
+/// second one is loaded.
+const READY: (Option<&str>, &str, &str) = (Some(r#"{"boot":"HERE","lacks":[]}"#), "1\n", "");
+const UNREADY: [(Option<&str>, &str, &str); 5] = [
+    (
+        Some(r#"{"boot":"HERE","lacks":["a card is unknown","no room"],"more":1}"#),
+        "0\n",
+        "a card is unknown; no room",
+    ),
+    (READY.0, "0\n", "no second Linux loaded"),
+    (None, "1\n", "is not known"),
+    (Some("{"), "1\n", "does not read"),
+    (
+        Some(r#"{"boot":"33333333-3333-4333-8333-333333333333","lacks":[]}"#),
+        "1\n",
+        "of the Linux that ran before",
+    ),
+];
+
+/// Has the host say what it says in one of these.
+fn says(host: &Host, (file, loaded, _): (Option<&str>, &str, &str)) {
+    let folder = host.directory.path();
+    match file {
+        Some(text) => {
+            std::fs::write(folder.join("host.json"), text.replace("HERE", BEFORE)).unwrap();
+        }
+        None => std::fs::remove_file(folder.join("host.json")).unwrap(),
+    }
+    std::fs::write(folder.join("loaded"), loaded).unwrap();
+}
+
+/// No machine is protected on a host that has no second Linux ready, though
+/// its vmm lacks nothing. One that runs goes on and says so, a strict one
+/// too, for as long as it is so.
+#[tokio::test]
+async fn a_host_that_is_not_ready_protects_no_machine() {
+    for strict in [false, true] {
+        let mut host = Host::new(&format!("host-lacks-{strict}")).await;
+        host.host_says = true;
+        host.local.label_strict(&host.machine, strict);
+        says(&host, READY);
+        let working = host.work(BEFORE);
+        working.passes(5, &host).await;
+        assert_eq!(shows(&host), "");
+        for unready in UNREADY {
+            says(&host, unready);
+            soon(&format!("it says {:?}", unready.2), || {
+                shows(&host).starts_with("not protected: ") && shows(&host).contains(unready.2)
+            })
+            .await;
+            assert_eq!((host.phase(), ran(&host)), (Phase::Running, 1));
+            says(&host, READY);
+            soon("it says no more", || shows(&host).is_empty()).await;
+        }
+        host.keeping(|keeping| keeping.lacks = vec![FULL.into()]);
+        says(&host, UNREADY[0]);
+        soon("it says both", || {
+            shows(&host) == format!("not protected: {FULL}; {}", UNREADY[0].2)
+        })
+        .await;
+        working.end().await;
+        // The Linux that a crash started is ready for no other crash: the
+        // machine is told what it waits for.
+        host.keeping(|keeping| keeping.lacks.clear());
+        host.after_a_crash = true;
+        let working = host.work(BEFORE);
+        soon("it waits for the restart", || {
+            shows(&host).starts_with("a planned restart of this server")
+        })
+        .await;
+        assert!(shows(&host).ends_with(UNREADY[0].2), "{}", shows(&host));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A strict machine does not run before the host is ready too. Once it runs
+/// it is not ended for what the host lacks.
+#[tokio::test]
+async fn a_strict_machine_is_not_started_on_a_host_that_is_not_ready() {
+    for (case, unready) in UNREADY.into_iter().enumerate() {
+        let mut host = stopped(&format!("host-lacks-strict-{case}"), true).await;
+        host.host_says = true;
+        says(&host, READY);
+        says(&host, unready);
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        soon("it says why", || {
+            let why = refused(&host);
+            why.contains("recovery=strict") && why.contains(unready.2)
+        })
+        .await;
+        assert_eq!(ran(&host), 1, "{case}: it did not run");
+        says(&host, READY);
+        host.stop().await;
+        host.wants(Phase::Running).await;
+        soon("it runs", || ran(&host) == 2).await;
+        // While its start still looks at the machine.
+        says(&host, unready);
+        want(&host.local, phase_of(&host.machine.0, Phase::Running)).await;
+        soon("it says so", || shows(&host).contains(unready.2)).await;
+        assert_eq!((host.phase(), ran(&host)), (Phase::Running, 2), "{case}");
+        working.end().await;
+        host.end();
+    }
+}
+
 /// A worker that ended shows nothing any more, also when a vmm still answers
 /// it: the worker after it asks anew, and may know the host otherwise.
 #[tokio::test]

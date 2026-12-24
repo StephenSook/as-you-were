@@ -28,6 +28,8 @@ pub(super) struct Host {
     pub(super) within: Duration,
     /// Whether the host's Linux is the one that a crash started.
     pub(super) after_a_crash: bool,
+    /// Its workers ask the host what it lacks itself.
+    pub(super) host_says: bool,
 }
 
 pub(super) struct Working {
@@ -112,6 +114,7 @@ impl Host {
             steps: None,
             within: Duration::from_millis(600),
             after_a_crash: false,
+            host_says: false,
         };
         let working = host.work(BEFORE);
         host.create(machine, "10.64.0.3").await;
@@ -231,6 +234,11 @@ impl Host {
             every,
         )
         .after_a_crash(self.after_a_crash)
+        .with_host(self.host_says.then(|| crate::work::protection::Host {
+            says: self.directory.path().join("host.json"),
+            loaded: self.directory.path().join("loaded"),
+            boot: BEFORE.into(),
+        }))
     }
 
     /// What a worker wrote down before it ended: the machine is over for good.
