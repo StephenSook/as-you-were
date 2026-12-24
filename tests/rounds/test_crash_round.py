@@ -237,6 +237,13 @@ def test_a_silence_is_waited_for_to_its_end(stand, tmp_path, monkeypatch, short)
     assert next(e["data"] for e in w.steps if e["step"] == "stream")["waited_ms"] >= 2000
 
 
+def test_no_round_with_another_kernel_in_the_guest(stand, tmp_path, monkeypatch):
+    """Both judges would say it too, but only when the crash is over."""
+    monkeypatch.setattr("stand.KERNEL", "6.8.0-other")
+    with pytest.raises(ValueError, match="unexpected guest kernel"):
+        stand().witness(tmp_path / "other", "caller")
+
+
 def test_no_answer_after_the_server_came_back(stand, tmp_path, short):
     result, steps = crash(stand(), tmp_path / "gone")
     assert result == {"verdict": "FAIL", "reason": "guest_silent"}
