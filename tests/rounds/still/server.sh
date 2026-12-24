@@ -177,6 +177,8 @@ PY
     python3 -I plant/lists.py begin
     ./"${2:-raise}" grow --image second.img
     python3 -I plant/lists.py end
+    ./"${2:-raise}" grow --image second.img > once-more.txt
+    echo "once more: $(head -n 1 once-more.txt)"
     # Over everything that this Linux has got. The rest stays for the programs that run.
     echo 64 > /sys/module/memory/parameters/fill
     python3 -I plant/grown.py after grown.json

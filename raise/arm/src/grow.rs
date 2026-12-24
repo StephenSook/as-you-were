@@ -168,8 +168,7 @@ fn copies() -> Result<bool, String> {
 
 /// Why nothing is loaded in a Linux that woke up after a crash.
 pub fn missing() -> Vec<String> {
-    let record = fs::read(RECORD).ok().and_then(|text| serde_json::from_slice::<Grown>(&text).ok());
-    match (record, busy()) {
+    match (recorded(), busy()) {
         (Some(grown), _) if !grown.reasons.is_empty() => grown.reasons,
         (None, Some(busy)) => vec![busy],
         _ => vec![
@@ -180,21 +179,32 @@ pub fn missing() -> Vec<String> {
     }
 }
 
+/// What became of it in this Linux, when it was done.
+fn recorded() -> Option<Grown> {
+    fs::read(RECORD).ok().and_then(|text| serde_json::from_slice(&text).ok())
+}
+
 /// Why this Linux is not protected yet, while this work runs or when it broke off.
 pub fn busy() -> Option<String> {
     Path::new(BUSY).exists().then(|| "this Linux has not got all of the dead one's memory yet".into())
 }
 
-/// `raise grow`: does it with this kernel and image, which `load` loads, and says what became of it.
+/// `raise grow`: does it with this kernel and image, which `load` loads, and says what became of it. The memory is there
+/// only once, so a second call says the same again.
 pub fn run(kernel: &Path, image: &Path, load: impl FnOnce() -> Result<(), Vec<String>>) -> Result<(), Vec<String>> {
     let size = |file: &Path| match fs::metadata(file) {
         Ok(found) => Ok(found.len()),
         Err(error) => Err(vec![format!("{}: {error}", file.display())]),
     };
-    // Each of the two lies there as a file, as its copy, as the kernel's copy of that and once more when it is compared.
-    let grown = grow(5 * (size(kernel)? + size(image)?), load, || {
-        load::record().map_or_else(|reason| vec![reason], |record| load::check(&record))
-    })?;
+    let grown = if let Some(grown) = recorded() {
+        println!("it was done already since this Linux started:");
+        grown
+    } else {
+        // Each of the two lies there as a file, as its copy, as the kernel's copy of that and once more to be compared.
+        grow(5 * (size(kernel)? + size(image)?), load, || {
+            load::record().map_or_else(|reason| vec![reason], |record| load::check(&record))
+        })?
+    };
     let [from, to, dead] = [grown.from_kb, grown.memory_kb, grown.dead_kb].map(|kb| kb >> 10);
     println!(
         "this Linux has {to} MiB and {} processors, before it had {from} MiB; the dead one had {dead} more",

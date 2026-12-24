@@ -151,6 +151,8 @@ def grown_wrong(text, first):
         wrong.append("the module's door is not as closed as it has to be")
     wrong += [f"{what}: {numbers[2]} pages written over" for what, numbers in held.items() if numbers[2]]
     wrong += [f"{what}: {numbers[1]} pages changed" for what, numbers in held.items() if numbers[1] and what not in IN_USE]
+    if "\nonce more: it was done already since this Linux started:\n" not in text:
+        wrong.append("a second raise grow does not say that it was done already")
     lost = int(had[1]) - int(memory[2]) >> 10
     if part < 0.95 and lost > LOST:
         wrong.append("less than 95 % of the memory of the first Linux")

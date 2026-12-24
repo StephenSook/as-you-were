@@ -116,6 +116,7 @@ LEFT = "1 of 4 processors did not answer the stop"
 FIRST = "memory: 6000000 kB, processors 4\ndoor: module loaded True, device not there\n"
 FURTHER = """door: ok: owner, group and mode: 0 0 600
 door: 0 wrong
+once more: it was done already since this Linux started:
 held: table of devices: pages 512, changed 3, written over 0, given 0
 held: page tables: pages 9, changed 0, written over 0, given 0
 held: kept region: pages 262144, changed 0, written over 0, given 0
@@ -365,6 +366,7 @@ CASES += [("two monitors", "as it has to be", beside())] + [
     ("two processors less", "WRONG", grown(FURTHER.replace("processors 3", "processors 2"))),
     ("it broke off", "WRONG", grown(FURTHER.partition("came:")[0])),
     ("a door that lets somebody in", "WRONG", grown(FURTHER.replace("door: 0 wrong", "door: 1 wrong"))),
+    ("a second call that does it once more", "WRONG", grown(FURTHER.replace("once more: it was done already", "once more: this Linux has"))),
     ("a door in the first Linux", "WRONG", grown(first=FIRST.replace("not there", "THERE"))),
     ("monitors beside nothing", "INCOMPLETE", ("monitors", PANIC + LOOK + ENDS, WAKE, "", "", "", MONITORS)),
     ("monitors that do not end", "WRONG", beside(ends="")),

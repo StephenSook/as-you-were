@@ -75,7 +75,7 @@
 # on the PATH. Which kernel the computer outside has does not matter: what is made for a kernel is made in the server.
 # REGION is the size of the kept region in GiB (1). IOMMU=amd-iommu or IOMMU=intel-iommu gives the server one, which
 # then stands between the memory and the second network card and the drive. SECOND is what the second Linux gets, in MiB
-# (976), and MEM the server's memory without the region (5120).
+# (as much as raise/install/size.sh asks for), and MEM the server's memory without the region (7168).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
