@@ -121,6 +121,44 @@ async fn an_older_view_lets_no_paused_machine_run() {
     host.end();
 }
 
+/// This worker said of a paused machine that it is here, and the cluster, which
+/// has it on another worker, has not refused that yet. Until then the worker's
+/// view shows its own word as if it were agreed: the machine is not let run a
+/// second time for it, and once the word is refused it is ended.
+#[tokio::test]
+async fn a_workers_own_word_does_not_make_a_machine_its_own() {
+    let host = Host::new("own-word").await;
+    let working = host.work(BEFORE);
+    host.wants(Phase::Paused).await;
+    want(&host.local, phase_of("own-word", Phase::Paused)).await;
+    working.end().await;
+    host.write(&host.record());
+    host.local
+        .change(|state| {
+            let machine = state.machines.get_mut(&host.machine).unwrap();
+            machine.on = Some("worker-1".into());
+            (machine.wanted, machine.phase) = (Phase::Running, Phase::Running);
+        })
+        .unwrap();
+    let (id, node) = (host.machine.clone(), host.local.node().clone());
+    host.local.says_itself(move |state| {
+        state.machines.get_mut(&id).unwrap().on = Some(node.clone());
+    });
+    let working = host.work(NOW);
+    working.passes(10, &host).await;
+    assert_eq!(
+        host.in_its_vmm(),
+        Some(i32::from(machine::Phase::Paused)),
+        "the one on the other worker runs"
+    );
+    assert!(host.is_not_known().contains("has it on worker-1"));
+    host.local.refuses_what_it_said();
+    soon("it is ended", || host.processes.count() == 0).await;
+    assert_eq!(host.starts(), 1);
+    working.end().await;
+    host.end();
+}
+
 /// That a machine is over for good is taken back by a person's stop, and not
 /// by one that an older view shows.
 #[tokio::test]
