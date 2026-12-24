@@ -11,6 +11,9 @@ pub(super) struct Link {
     fail_close: bool,
 }
 impl Link {
+    pub fn pci(&self) -> Result<(String, String), Gone> {
+        Ok(("0000:01:00.0".into(), "8086:159b".into()))
+    }
     pub fn make(_: &Config, _: Option<&[File]>) -> Result<Self, Gone> {
         MADE.set(MADE.get() + 1);
         static NEXT: AtomicUsize = AtomicUsize::new(1);
@@ -63,6 +66,7 @@ impl Fixture {
             state,
             lanes: vec![LANE],
             files: Some(files),
+            strict_note: None,
             common: toml::from_str("controls=[]").unwrap(),
         })
     }
@@ -74,7 +78,7 @@ impl Drop for Fixture {
 }
 fn ask(k: &Keeper, action: Action, ticket: &[u8], pair: u8) -> Result<CardAnswer, tonic::Code> {
     let q = CardRequest {
-        machine: 1,
+        machine: k.layout.machine,
         generation: k.layout.generation,
         writer: 1,
         boot: 1,
@@ -159,4 +163,74 @@ fn close_is_not_complete_until_revoke_succeeds() {
     assert!(ask(&k, Action::Prepare, &[], 0).is_err());
     ask(&k, Action::Close, &a.ticket, 0).unwrap();
     assert!(k.grants.lock().unwrap()[&LANE].closed);
+}
+
+#[test]
+fn strict_note_is_shared_until_last_revoke() {
+    let mut f = Fixture::new();
+    let mut second = Fixture::new();
+    let path = f.0.state.join("kept");
+    let file = File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .unwrap();
+    file.set_len(crate::note::Note::SIZE as u64).unwrap();
+    let read = || std::fs::read(&path).unwrap();
+    let empty = read();
+    for cfg in [&mut f.0, &mut second.0] {
+        cfg.strict_note = Some(StrictNote {
+            path: path.clone(),
+            run: 7,
+            recovery: Strict::Strict,
+        });
+    }
+    second.0.machine += 1;
+    let a = Keeper::new(&f.0).unwrap();
+    let b = Keeper::new(&second.0).unwrap();
+    let ta = ask(&a, Action::Prepare, &[], 0).unwrap().ticket;
+    let tb = ask(&b, Action::Prepare, &[], 0).unwrap().ticket;
+    assert_eq!(read(), empty);
+    ask(&a, Action::Attach, &ta, 1).unwrap();
+    let single = read();
+    assert_ne!(single, empty, "armed strict lane without a note");
+    let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap();
+    let parse = || crate::note::Note::read(&read(), boot.trim(), 7, 1).unwrap();
+    assert!(parse().spare("0000:01:00.0", "8086:159b", |_| true));
+    ask(&b, Action::Attach, &tb, 2).unwrap();
+    assert_ne!(read(), single);
+    ask(&a, Action::Close, &ta, 0).unwrap();
+    ask(&a, Action::Close, &ta, 0).unwrap();
+    assert_eq!(read(), single);
+    assert!(ask(&b, Action::Close, &tb, 0).is_err());
+    assert_eq!(read(), single);
+    ask(&b, Action::Close, &tb, 0).unwrap();
+    assert_eq!(read(), empty);
+}
+
+#[test]
+fn strict_note_refuses_a_bad_record_and_keep() {
+    assert!(toml::from_str::<StrictNote>("recovery='keep'\npath='x'\nrun=1").is_err());
+    let mut f = Fixture::new();
+    let path = f.0.state.join("bad");
+    let bad = [1; crate::note::Note::SIZE];
+    File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .unwrap()
+        .write_all(&bad)
+        .unwrap();
+    f.0.strict_note = Some(StrictNote {
+        path: path.clone(),
+        run: 7,
+        recovery: Strict::Strict,
+    });
+    let k = Keeper::new(&f.0).unwrap();
+    let t = ask(&k, Action::Prepare, &[], 0).unwrap().ticket;
+    assert!(ask(&k, Action::Attach, &t, 1).is_err());
+    assert_ne!(ask(&k, Action::Prepare, &[], 0).unwrap().ticket, t);
+    assert_eq!(std::fs::read(path).unwrap(), bad);
 }

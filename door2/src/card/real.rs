@@ -21,6 +21,8 @@ unsafe extern "C" {
     fn card_pair(p: *mut c_void, wire: *const u8, sizes: *const usize) -> i32;
     fn card_io(p: *mut c_void, slot: i32, off: usize, data: *mut u8, n: usize, write: i32) -> i32;
     #[cfg(not(test))]
+    fn card_device(p: *mut c_void) -> *const std::ffi::c_char;
+    #[cfg(not(test))]
     fn card_revoke(p: *mut c_void) -> i32;
     fn card_drop(p: *mut c_void) -> i32;
 }
@@ -114,6 +116,47 @@ impl Link {
             Err(Gone::Transport(rc))
         }
     }
+    #[cfg(not(test))]
+    pub(crate) fn pci(&self) -> Result<(String, String), Gone> {
+        use std::path::Path;
+        // Resolve the port selected by verbs, including auxiliary devices.
+        let ptr = unsafe { card_device(self.p.as_ptr()) };
+        if ptr.is_null() {
+            return Err(Gone::Configuration);
+        }
+        let name = unsafe { std::ffi::CStr::from_ptr(ptr) }
+            .to_str()
+            .map_err(|_| Gone::Configuration)?;
+        let path = Path::new("/sys/class/infiniband")
+            .join(name)
+            .join("device")
+            .canonicalize()
+            .map_err(|_| Gone::Storage)?;
+        for parent in path.ancestors() {
+            let Some(at) = parent.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if !Path::new("/sys/bus/pci/devices")
+                .join(at)
+                .canonicalize()
+                .is_ok_and(|p| p == parent)
+            {
+                continue;
+            }
+            let read = |field| {
+                let text =
+                    std::fs::read_to_string(parent.join(field)).map_err(|_| Gone::Storage)?;
+                u16::from_str_radix(text.trim().trim_start_matches("0x"), 16)
+                    .map_err(|_| Gone::Configuration)
+            };
+            return Ok((
+                at.into(),
+                format!("{:04x}:{:04x}", read("vendor")?, read("device")?),
+            ));
+        }
+        Err(Gone::Configuration)
+    }
+
     #[cfg(not(test))]
     pub(crate) fn revoke(&mut self) -> Result<(), Gone> {
         let rc = unsafe { card_revoke(self.p.as_ptr()) };

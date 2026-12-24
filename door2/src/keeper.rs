@@ -39,6 +39,21 @@ pub struct Config {
     pub lanes: Vec<Lane>,
     pub files: Option<[PathBuf; 5]>,
     pub common: Common,
+    pub strict_note: Option<StrictNote>,
+}
+
+#[derive(Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StrictNote {
+    pub path: PathBuf,
+    pub run: u64,
+    pub recovery: Strict,
+}
+
+#[derive(Clone, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Strict {
+    Strict,
 }
 
 fn private(p: &Path, dir: bool) -> Result<(), Gone> {
@@ -160,10 +175,75 @@ impl Spare {
         })
     }
 }
+struct Protection {
+    path: PathBuf,
+    note: crate::note::Note,
+    uncertain: bool,
+}
+
+impl Protection {
+    fn arm(cfg: &Config, link: &Link, files: &[File]) -> Result<Option<Self>, Gone> {
+        let Some(target) = &cfg.strict_note else {
+            return Ok(None);
+        };
+        let (at, id) = link.pci()?;
+        let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
+            .map_err(|_| Gone::Storage)?;
+        let note = crate::note::Note::new(boot.trim(), target.run, cfg.generation, &at, &id)
+            .ok_or(Gone::Configuration)?;
+        let p = Self {
+            path: target.path.clone(),
+            note,
+            uncertain: false,
+        };
+        let file = p.file()?;
+        let m = file.metadata().map_err(|_| Gone::Storage)?;
+        for other in files {
+            let s = other.metadata().map_err(|_| Gone::Storage)?;
+            if (s.dev(), s.ino()) == (m.dev(), m.ino()) {
+                return Err(Gone::Configuration);
+            }
+        }
+        p.note.change(file, true)?;
+        Ok(Some(p))
+    }
+
+    fn file(&self) -> Result<File, Gone> {
+        private(&self.path, false)?;
+        let f = File::options()
+            .read(true)
+            .write(true)
+            .open(&self.path)
+            .map_err(|_| Gone::Storage)?;
+        if f.metadata().map_err(|_| Gone::Storage)?.len() != crate::note::Note::SIZE as u64 {
+            return Err(Gone::Configuration);
+        }
+        Ok(f)
+    }
+    fn release(&mut self) -> Result<(), Gone> {
+        if self.uncertain {
+            return Err(Gone::Uncertain);
+        }
+        let result = self.note.change(self.file()?, false);
+        self.uncertain = result == Err(Gone::Uncertain);
+        result
+    }
+}
+
 struct Grant {
     spares: [Spare; 2],
     attached: Option<usize>,
+    protection: Option<Protection>,
     closed: bool,
+}
+impl Drop for Grant {
+    fn drop(&mut self) {
+        if let Some(p) = &mut self.protection
+            && (self.spares.iter_mut().any(|s| s.link.revoke().is_err()) || p.release().is_err())
+        {
+            eprintln!("could not retire the strict card note");
+        }
+    }
 }
 struct Keeper {
     layout: Layout,
@@ -209,6 +289,7 @@ impl Keeper {
                 Grant {
                     spares: [Spare::new(cfg, &files)?, Spare::new(cfg, &files)?],
                     attached: None,
+                    protection: None,
                     closed: false,
                 },
             );
@@ -265,17 +346,27 @@ impl Nodes for Keeper {
                     .as_slice()
                     .try_into()
                     .is_ok_and(|wire| s.link.pair(wire, &self.layout.lengths).is_ok());
-                if !paired {
+                let protection = if paired {
+                    Protection::arm(&self.cfg, &s.link, &self.files)
+                } else {
+                    Err(Gone::Refused)
+                };
+                let Ok(protection) = protection else {
                     s.retired = true;
                     s.link.revoke().map_err(|_| refuse())?;
                     *s = Spare::new(&self.cfg, &self.files).map_err(|_| refuse())?;
                     return Err(refuse());
-                }
+                };
+                g.protection = protection;
                 g.attached = Some(i);
             }
             Action::Close if index.is_some() && index == g.attached && q.endpoint.is_empty() => {
                 for s in &mut g.spares {
                     s.link.revoke().map_err(|_| refuse())?;
+                }
+                if let Some(p) = &mut g.protection {
+                    p.release().map_err(|_| refuse())?;
+                    g.protection = None;
                 }
                 g.closed = true;
             }

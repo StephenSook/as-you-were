@@ -34,6 +34,10 @@ struct card {
     unsigned char buf[CHUNK];
 };
 
+const char *card_device(const struct card *c) {
+    return ibv_get_device_name(c->ctx->device);
+}
+
 int card_revoke(struct card *c) {
     int rc = 0;
     for (int i = 0; i < AREAS; i++) {

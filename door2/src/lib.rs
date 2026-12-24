@@ -3,6 +3,7 @@ pub mod card;
 pub mod fence;
 #[cfg(feature = "verbs")]
 pub mod keeper;
+pub mod note;
 pub mod receiver;
 pub mod recover;
 #[cfg(feature = "rig")]
