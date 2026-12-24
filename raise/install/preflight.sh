@@ -107,6 +107,13 @@ need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fi
 later 'crash dumps' bash "$here/dumps.sh" check
 [ "$keeps" != machines ] || later 'interrupts' bash "$here/apic.sh" check
 
+# With such a driver a card writes where another computer says, and raise arm loads nothing. Ubuntu loads it by itself.
+rdma=$(sed -n 's/^ib_uverbs [0-9]* [0-9]* \([^ ]*\) .*/\1/p' /proc/modules | tr , '\n' | grep -vE '^(rdma_.*|ib_.*|iw_.*|-|)$' | xargs)
+if [ -n "$rdma" ]; then
+  told="$rdma lets other computers write into this one's memory, so nothing would be loaded. When nothing here uses RDMA: printf 'blacklist %s\\n' $rdma > /etc/modprobe.d/no-rdma.conf, update-initramfs -u and a restart"
+  if [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need rdma "$told" false; else printf 'note  %-13s %s\n' rdma "$told"; fi
+fi
+
 grub() { command -v update-grub && [ -d /etc/default/grub.d ] && [ -f /boot/grub/grub.cfg ]; }
 need 'boot menu' 'GRUB with /etc/default/grub.d' grub
 # Where GRUB cannot write, the first start is made from the Linux that runs (start.sh).

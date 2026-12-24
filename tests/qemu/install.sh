@@ -82,6 +82,8 @@ out=$(on "sudo bash tree/raise/install/preflight.sh $sizes")
 echo "$out"
 check 'the server has what is needed' 'failures: 0' "$(tail -1 <<< "$out")"
 check 'and the dump tool is named' 1 "$(grep -c '^note .*kdump-tools.service .*udev rule' <<< "$out")"
+check 'a driver with RDMA is named, when there is one' '0 1' \
+  "$(grep -c '^note  rdma' <<< "$out") $(on "sudo modprobe siw && sudo bash tree/raise/install/preflight.sh $sizes; sudo modprobe -r siw; sudo modprobe -r ib_core" | grep -c '^note  rdma  *siw lets other computers')"
 [ "$failed" = 0 ] || exit 1
 
 echo '== refusals before anything is written'
