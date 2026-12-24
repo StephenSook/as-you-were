@@ -171,6 +171,9 @@ pub struct Lane {
     /// For tests: called after each part of a frame is read.
     #[cfg(test)]
     after_a_part: Mutex<Option<Box<dyn FnMut() + Send>>>,
+    /// For tests: called before the queue says that it waits for a word.
+    #[cfg(test)]
+    before_it_waits: Mutex<Option<Box<dyn FnMut() + Send>>>,
     refused: Arc<AtomicBool>,
     wake: EventFd,
 }
@@ -322,6 +325,32 @@ impl Lane {
         {
             hook();
         }
+    }
+
+    /// The queue has looked at its ring and is about to say that it waits
+    /// for the machine's word.
+    pub fn before_it_waits(&self) {
+        #[cfg(test)]
+        {
+            // Taken out for the call: what a test does here may run the queue again.
+            let hook = self
+                .before_it_waits
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
+            if let Some(mut hook) = hook {
+                hook();
+            }
+        }
+    }
+
+    /// For tests: what is called once before the queue says that it waits.
+    #[cfg(test)]
+    pub fn once_before_it_waits(&self, hook: impl FnMut() + Send + 'static) {
+        *self
+            .before_it_waits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Box::new(hook));
     }
 
     /// For tests: what is called after each part of a frame is read.
@@ -1096,6 +1125,8 @@ impl Gate {
             serving: std::sync::atomic::AtomicU32::new(0),
             #[cfg(test)]
             after_a_part: Mutex::default(),
+            #[cfg(test)]
+            before_it_waits: Mutex::default(),
             refused: self.refused.clone(),
             wake: EventFd::new(EFD_NONBLOCK)?,
         });
