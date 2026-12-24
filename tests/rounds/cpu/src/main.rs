@@ -106,7 +106,13 @@ impl Plant {
         let (Some(last), Some(chips)) = (state.processors.last_mut(), state.chips.as_mut()) else { return };
         match self {
             Self::Nothing | Self::Notes => return,
-            Self::Timer => last.msrs.retain(|msr| msr.index != 0x6e0),
+            // One that has just rung has nothing that could be left out: its interrupt waits already.
+            Self::Timer => {
+                let Some(set) = last.msrs.iter().position(|msr| msr.index == 0x6e0 && msr.data != 0) else {
+                    return println!("round: the last processor's timer was not set, so nothing is planted");
+                };
+                last.msrs.remove(set);
+            }
             // The old registers from their 160th byte on, and what the header says of the others. In the machine's kernel
             // they may be of another program by now than of the one that looks, so it is a processor in a program.
             Self::Registers => {
