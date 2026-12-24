@@ -40,8 +40,9 @@ REPLY = 2**17  # bytes. The probes of 1024 processors fit.
 # Did a second connection find the same guest, or nothing at all?
 SILENT = ("connection_silent", "guest_silent")
 # A guest that started anew knows nothing of the old connections and says so when the caller's Linux
-# sends its last bytes once more. The pause before that doubles each time, up to twice the silence.
-FAREWELL = 60  # seconds
+# sends its last bytes once more. The pause before that is as long as all pauses before it, and at most 120 s.
+# A test server is back after 25 s, but a real one starts anew in 90 s, and there 60 s were too short.
+FAREWELL = 130  # seconds
 # After a crash: how long a new connection may take to open, and then the answer on it, before the next try.
 KNOCK, REPLIED = 0.3, 2  # seconds
 OPEN, CLOSED = 1, 7  # What Linux calls the state of a TCP connection. After a reset it is the second.

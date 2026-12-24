@@ -13,6 +13,9 @@ LOOK = re.compile(
 FOREIGN = re.compile(r"segfault at .* error 4[46]\b|exitcode=0x0000008b")
 FAULT = re.compile(r"Oops: .*\[#\d+\]")
 STAYED = re.compile(r"look: still here after (\d+) s")
+WORKED = re.compile(r"look: (\d+) processors worked for (\d+) s")
+# Linux says so when its own watch over processors that hang runs, on a counter of each of them.
+COUNTS = "NMI watchdog: Enabled. Permanently consumes one hw-PMU counter."
 # What look.c writes down, as far as it is handed on, and how it ended behind it.
 SAID = ("no machine goes on: web-1: its state is torn; planted: " + 4000 * "x")[:4000] + " (/next ended: exit status: 1)"
 # The list that the image and look.c go by too.
@@ -166,6 +169,12 @@ def judge(folder):
         if armed.count("/state:active") != 2 or armed.count("/timeout:60") != 2:
             return False, False, "there were no two running watchdogs of 60 s before the crash"
         seen += f", still there {max(stayed, default=0)} s later"
+    worked = WORKED.findall(console)
+    if kind == "counters":
+        # A processor can give its virtual machines no counters. Then the round has nothing that could strike.
+        if COUNTS not in (folder / "counters.txt").read_text():
+            return False, False, seen + ", and no counters ran before the crash"
+        seen += "".join(f", {number} processors worked for {seconds} s" for number, seconds in worked) or ", IT DIED BEFORE ITS WORK WAS DONE"
     switched = 0
     if kind == "switches":
         switched = len(re.findall(r"^> cpuid", (folder / "switched.txt").read_text(), re.M))
@@ -283,6 +292,7 @@ def judge(folder):
         "oops": lambda: whole,
         "program": lambda: whole,
         "words": lambda: whole,
+        "counters": lambda: whole and worked == [(str(meta["processors"] - (wake["asleep"] is not None)), "40")],
         "twice": lambda: whole and OWN in console,
         "again": lambda: whole,
         "less": lambda: whole and wake["processors"] == 3,
@@ -299,7 +309,7 @@ def judge(folder):
         "unused": lambda: refused
         and wake["reasons"] == ["virtax's module found nothing of the dead Linux in the kept memory"],
         "device": lambda: refused and wake["reasons"] == ["there is no /dev/vhost-net, which machines need"],
-        "watchdog": lambda: whole and max(stayed, default=0) == 300,
+        "watchdog": lambda: whole and max(stayed, default=0) == 170,
         "system": lambda: whole and not gone and not dumped and "masked" in system.split() and uptime >= 600,
         "restart": lambda: whole and took is not None and 110 <= took <= 330,
         "old": lambda: whole and not missing,

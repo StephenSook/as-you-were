@@ -20,6 +20,7 @@ LINE = "[   12.000000] Kernel panic - not syncing: sysrq triggered crash"
 KERNEL = "6.18.66-played"
 ARGUMENTS = "console=ttyS0 nousershstk"
 SECOND = "7.0.0-played-second"
+BEGINS = 60  # So many seconds a guest may take to begin. On a crowded computer 5 were too few, and no test is about this.
 # These tests may be allowed any part of a computer, and another part a moment later. A guest has all of its own,
 # counts them from 0, and does not see where the computer lets them run.
 PROCESSORS = """
@@ -88,14 +89,16 @@ class Stand(Rig):
     looks = 2  # s. How long a new connection waits at most for the guest.
 
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
-                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, kind="qemu"):
+                 lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, rearms=None,
+                 kind="qemu"):
         """A crash freezes the guest: for good, or for `away` seconds. With `new` another start
         of it answers at the same address, with `reset` the connections end at once. With `lost`
         the server knows no such machine when it is back. With `takeover` a second Linux starts
         with the record of the crash, and with `forgets` the disk lost a confirmed number: for good, or until
         the guest has written so many more. The old Linux
         `lingers` for so many seconds after its last line, or longer until the caller has had an answer in
-        them, and the next one can be asked after `boots` seconds. No server is back at once: the caller
+        them, and the next one can be asked after `boots` seconds. After `rearms` more it is protected again.
+        No server is back at once: the caller
         has to have read the last answer and sent the request that meets the crash."""
         super().__init__(7, kind=kind)
         self.folder, self.cpus = folder, cpus
@@ -104,7 +107,7 @@ class Stand(Rig):
         self.lost, self.known = lost, True
         self.takeover, self.forgets, self.idle = takeover, forgets, idle
         self.loaded = takeover  # Is a second Linux ready for the next crash?
-        self.lingers, self.boots = lingers, boots
+        self.lingers, self.boots, self.rearms = lingers, boots, rearms
         self.dying = None
         self.arguments, self.second_boot = ARGUMENTS, None
         self.after_crash, self.extra = "", ""  # What the console shows of the next Linux.
@@ -138,6 +141,18 @@ class Stand(Rig):
                     release=made if self.takeover else None,
                     second=dict(boot=self.boot, kernel="1" * 64, image=image, loaded="2" * 64) if self.loaded else None)
 
+    def protection(self):
+        """What `raise loaded` says there, and what the Linux after a crash has written of itself."""
+        if self.rearms is not None and clock() - self.began > (self.boots + self.rearms) * 10**9:
+            self.loaded = True
+        why = [] if self.loaded else ["no second Linux is loaded yet"]
+        up = (clock() - self.began) // 10**6
+        server = dict(boot=self.boot, at_ms=up, lacks=why)
+        grown = dict(cpus=self.cpus, memory_kb=2000000, micros=700000, reasons=[])
+        return "\n".join([self.boot, f"{up // 1000}.{up % 1000 // 10:02} 1.00", str(self.cpus), "2000000", str(len(why)), json.dumps(server),
+                          json.dumps(grown) if self.second_boot == self.boot else "",
+                          *(f"NOT PROTECTED: {reason}" for reason in why)]) + "\n"
+
     def start(self):
         self.log = self.folder / f"guest-{len(self.children)}.log"
         with self.log.open("x") as out:
@@ -145,9 +160,10 @@ class Stand(Rig):
                 [sys.executable, "-c", GUEST, str(Path(__file__).with_name("work.py")),
                  KERNEL, str(uuid4()), str(self.cpus), str(self.idle), "0"],
                 cwd=self.folder, stdout=out, env={"PATH": os.environ["PATH"]}))
-        for _ in range(500):
-            if (first := self.log.read_text()).endswith("\n"):
-                break
+        end = time.monotonic() + BEGINS
+        while not (first := self.log.read_text()).endswith("\n"):
+            if self.children[-1].poll() is not None or time.monotonic() > end:
+                raise RuntimeError("the played guest did not begin")
             time.sleep(0.01)
         self.target = f"localhost:{int(first)}"
 
@@ -196,6 +212,8 @@ class Stand(Rig):
             if "/proc/vmcore" in args[0]:
                 there = self.second_boot == self.boot
                 return f"{SECOND}\n#1 SMP played\n{self.boot}\n{up}\n" if there else ""
+            if "raise loaded" in args[0]:
+                return self.protection()
             if "kexec_crash_loaded" in args[0]:
                 return f"{int(self.loaded)}\n"
             if "virtax-vmm" in args[0]:

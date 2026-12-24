@@ -1,0 +1,4 @@
+test: 5 right
+c-no-capture 3-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+c-no-capture 3-panic {"clocks": "fit", "exchanges": 160, "room_ms": 5.9, "before_hole": [2820.1, 2826.7], "after_hole": [2820.4, 2825.9], "hole_ms": 525.7}
+c-no-capture 3-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

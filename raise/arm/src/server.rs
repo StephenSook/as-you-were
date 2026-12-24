@@ -1,5 +1,6 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
@@ -8,7 +9,9 @@ use std::thread;
 use std::time::Duration;
 
 use raise_first::keeps::Keeps;
+use raise_first::spare;
 use raise_state::device;
+use serde::Serialize;
 
 use crate::gap;
 use crate::release::{self, Release};
@@ -57,18 +60,17 @@ const UNWATCHED: u64 = 10 * 60_000;
 /// How long another program may take to say whether its part is right. None of them has much to do.
 const PATIENCE: &str = "20";
 const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
-/// Nobody but a person decides that, because a damaged one may have the only copy of machines.
-const ANEW: &str =
-    "To give up what is in a damaged one: /usr/lib/raise/keep.sh new && systemctl start multi-user.target";
+/// Why raise/install/keep.sh did not mount the kept disk, and what a person can do. Ordinary memory is there then.
+const REFUSED: &str = "/run/raise/refused";
 
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
 pub fn keeps() -> Result<Keeps, String> {
-    let said = Command::new("bash").arg(ROLE).output().map_err(|error| format!("{ROLE}: {error}"))?;
+    let said = bounded("bash", &[ROLE]).output().map_err(|error| format!("{ROLE}: {error}"))?;
     if said.status.success() {
         return Keeps::read(&String::from_utf8_lossy(&said.stdout));
     }
     match String::from_utf8_lossy(&said.stderr).trim() {
-        "" => Err(format!("{ROLE} failed: {}", said.status)),
+        "" => Err(format!("{ROLE} failed: {}", ended(said.status))),
         why => Err(why.to_owned()),
     }
 }
@@ -116,6 +118,62 @@ fn system() -> Vec<String> {
     }
 }
 
+/// What raise-next says to a question about this server as it runs.
+fn ask(what: &str) -> Result<String, String> {
+    if !Path::new(NEXT).exists() {
+        return Err(format!("{NEXT} is not there"));
+    }
+    let output = bounded(NEXT, &[what]).output().map_err(|error| format!("{NEXT}: {error}"))?;
+    if !output.status.success() {
+        let said = String::from_utf8_lossy(&[output.stdout, output.stderr].concat()).trim().to_owned();
+        return Err(if said.is_empty() { format!("raise-next: {}", ended(output.status)) } else { said });
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The machines that run here and that a crash would end, each with the reason, though this server itself is protected.
+pub fn unprotected() -> Result<BTreeMap<String, String>, String> {
+    let told = ask("unprotected")?;
+    Ok(told.lines().filter_map(|line| line.split_once('\t')).map(|(name, why)| (name.into(), why.into())).collect())
+}
+
+/// How many bytes the kept region has left, and how many its machines may still take of it.
+pub fn region() -> Result<Region, String> {
+    let told = ask("region")?;
+    let read = || {
+        let (left, may_take) = told.trim().split_once(' ')?;
+        Some(Region { left: left.parse().ok()?, may_take: may_take.parse().ok()? })
+    };
+    read().ok_or_else(|| match told.trim() {
+        "" => "virtax's module keeps no region".into(),
+        other => format!("raise-next says {other}"),
+    })
+}
+
+/// In bytes. A machine is made when it is no larger than what is free at that moment, so several together can have been
+/// promised more than there is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Region {
+    pub left: u64,
+    pub may_take: u64,
+}
+
+impl Region {
+    /// What it means that they do not fit. It has nothing to do with a crash, so it is no reason against the second Linux.
+    pub fn short(&self) -> Option<String> {
+        let mib = |bytes: u64| bytes.div_ceil(1 << 20);
+        (self.may_take > self.left).then(|| {
+            format!(
+                "the machines here may still take {} MiB of the kept region, and {} MiB are left. When it is full, a \
+                 machine that needs one more page stands still until there is room again, with a crash or without one. \
+                 Stop a machine, or give the region more: install.sh --region",
+                mib(self.may_take),
+                self.left >> 20
+            )
+        })
+    }
+}
+
 fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
     match String::from_utf8_lossy(output).trim() {
         _ if right => Vec::new(),
@@ -143,8 +201,11 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         reasons.extend(network());
     }
     reasons.extend(system());
-    if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
-        reasons.push(format!("no kept disk is mounted on {KEEP}, why is in {WHY}. {ANEW}"));
+    if !is_kept() {
+        reasons.push(fs::read_to_string(REFUSED).map_or_else(
+            |_| format!("no kept disk is mounted on {KEEP}, why is in {WHY}"),
+            |why| why.trim().to_owned(),
+        ));
     }
     match fs::read_to_string(LATE) {
         Ok(text) if text.trim() == "N" => {}
@@ -242,6 +303,12 @@ pub fn too_many() -> Vec<String> {
     script(SIZE)
 }
 
+/// Whether what is written after a crash has room on the kept disk, which `raise arm` sees to itself. Without that disk
+/// there is another reason.
+pub fn no_room() -> Vec<String> {
+    if is_kept() { spare::lacks(Path::new(spare::FILE)) } else { Vec::new() }
+}
+
 /// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
 pub fn has_no_place() -> bool {
     place().is_ok_and(|place| place.trim() == "0")
@@ -276,6 +343,11 @@ fn old_style(channels: &str) -> Vec<String> {
     let used = channels.lines().map(str::trim).filter(|line| *line != JOINS);
     used.map(|line| format!("old-style DMA is in use (channel {line}), and after a crash nobody could stop it"))
         .collect()
+}
+
+/// Whether /keep is the kept disk and not a folder or ordinary memory.
+pub fn is_kept() -> bool {
+    fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts))
 }
 
 fn kept(mounts: &str) -> bool {
@@ -328,6 +400,14 @@ mod tests {
     use std::os::unix::process::ExitStatusExt;
 
     use super::*;
+
+    #[test]
+    fn machines_that_do_not_fit_are_said_with_both_numbers() {
+        let short = |left: u64, may_take: u64| Region { left, may_take }.short();
+        assert_eq!(short(976 << 20, 976 << 20), None);
+        let said = short(976 << 20, (976 << 20) + 4096).expect("one page too many");
+        assert!(said.contains("may still take 977 MiB of the kept region, and 976 MiB are left"), "{said}");
+    }
 
     #[test]
     fn a_small_place_is_named_with_both_sizes() {

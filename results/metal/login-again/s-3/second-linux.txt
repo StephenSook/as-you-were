@@ -1,0 +1,36 @@
+   976 ms the worker is told of 1 machines
+   976 ms this program's place among those that are ended when memory runs out: -999
+  1285 ms the server's own drives are there
+  1294 ms the storage server is started
+  1883 ms the network is there
+  1892 ms machine mch_0f7df15327d9acc2ad4e goes on
+  1892 ms 11 of 12 processors run: the one that this server started with (APIC id 0) stays out until the next start
+[    1.497228] server-a raise-first: 1892 ms machine mch_0f7df15327d9acc2ad4e goes on
+[    1.752232] server-a kernel: ahci 0000:06:00.0: SSS flag set, parallel bus scan disabled
+[    1.754218] server-a systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+[    1.760851] server-a systemd[1]: Mounting boot-efi.mount - /boot/efi...
+[    2.067590] server-a kernel: ata1: SATA link down (SStatus 0 SControl 300)
+[    2.379606] server-a kernel: ata2: SATA link down (SStatus 0 SControl 300)
+[    2.699619] server-a kernel: ata5: SATA link down (SStatus 0 SControl 300)
+[    3.011621] server-a kernel: ata6: SATA link down (SStatus 0 SControl 300)
+[    3.323605] server-a kernel: ata7: SATA link down (SStatus 0 SControl 300)
+[    3.635580] server-a kernel: ata8: SATA link down (SStatus 0 SControl 300)
+[    3.947611] server-a kernel: ata9: SATA link down (SStatus 0 SControl 300)
+[    4.259613] server-a kernel: ata10: SATA link down (SStatus 0 SControl 300)
+[    4.571605] server-a kernel: ata11: SATA link down (SStatus 0 SControl 300)
+[    4.883585] server-a kernel: ata12: SATA link down (SStatus 0 SControl 300)
+[    4.883582] server-a systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+[    4.883747] server-a systemd[1]: Mounted boot-efi.mount - /boot/efi.
+[    6.180677] server-a sshd[1114]: Server listening on 0.0.0.0 port 22.
+[    6.180782] server-a sshd[1114]: Server listening on :: port 22.
+[    8.000203] server-a virtax-worker[1340]: 2026-12-24T15:44:14.155247Z  WARN virtax_worker::work::protection: a planned restart of this serve
+3.129s systemd-sysctl.service
+3.122s boot-efi.mount
+1.158s snapd.seeded.service
+1.158s raise-watchdog.service
+1.155s rsyslog.service
+1.153s systemd-networkd.service
+1.149s virtax-worker.service
+1.147s udisks2.service
+ID                        NAME  KIND  PHASE    CPUS  MEMORY   WORKER    WAITING FOR
+mch_0f7df15327d9acc2ad4e  pace  oci   running  2     512 MiB  worker-0  a planned restart of this server, whose Linux crashed. The machine goes on as it is, but until that restart another crash would end it. The restart ends it as well, unless it is moved to another server first. It is not protected: nothing writes its processors down as the host's kernel ends: it takes 0 of 2 processors, and not processor 0: the host module is not ready for it; whether this server is ready for a crash is not known: /run/raise/server.json does not read: No such file or directory (os error 2)

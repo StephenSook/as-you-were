@@ -57,6 +57,10 @@ if grep -q 'raise\.boot=' /proc/cmdline; then
   exit 1
 fi
 keeps=$(bash "$here/role.sh") || { rc=$?; echo 'Nothing was changed.'; exit "$rc"; }
+# came-up.sh and remove.sh have the same lock. No start is called a good one while its words change here.
+install -d -m 0700 /run/raise
+exec 7> /run/raise/install.lock
+flock -w 60 7 || { echo 'Another call of the installer runs, or a removal. Nothing was changed.'; exit 1; }
 sizes=(--region "$region" --keep "$keep" ${machines:+--machines "$machines"})
 [ "$second" = least ] || sizes+=(--second "$second")
 bash "$here/preflight.sh" "${sizes[@]}" ${programs:+--programs "$programs"} --install $console || { echo 'Nothing was changed.'; exit 1; }
@@ -103,9 +107,11 @@ fi
 line="memmap=$((KEEP_SIZE >> 20))M!$KEEP_AT $SECOND_WORDS panic=10 kho=off"
 [ "$keeps" != machines ] || line="memmap=$((REGION_SIZE >> 20))M\$$REGION_AT $line"
 
-# shellcheck source=raise/install/packages.sh
+# shellcheck source=/dev/null
 . "$here/packages.sh"
 mkdir -p "$state" "$lib/units"
+# For remove.sh, which takes away only what was made here.
+[ -d /keep ] || : > "$state/keep-made"
 install -d -o root -m 0700 /keep
 if [ ! -d "$state/before" ]; then
   part=$(mktemp -d "$state/before.XXXXXX")
@@ -140,14 +146,16 @@ KEEP_SIZE=$KEEP_SIZE
 KEEP_ID=$KEEP_ID
 SECOND_MIB=$SECOND_MIB
 SECOND_WORDS='$SECOND_WORDS'"
-# The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
-[[ " $(cat /proc/cmdline) " == *"!$KEEP_AT "* ]] || [ -e "$state/used" ] || : > "$state/used"
 # The last words that came up. An older installer left this file empty, and then they are those of before.
 if [ -e "$lib/came-up" ] && [ ! -s "$lib/came-up" ]; then write "$lib/came-up" 644 < "$lib/line"; fi
 good=''
 [ ! -e "$lib/came-up" ] || good=$(cat "$lib/came-up")
 write "$lib/line" 644 <<< "$line"
-for script in apic arm came-up dumps keep kept processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+for script in apic arm boot came-up dumps keep kept names processor restart role size start watchdog; do write "$lib/$script.sh" 755 < "$here/$script.sh"; done
+mkdir -p /etc/udev/rules.d
+write /etc/udev/rules.d/61-raise-names.rules 644 < "$here/names.rules"
+# The Linux that runs has taken the memory of the kept disk for itself when it does not know of it.
+[ -e "$state/used" ] || bash "$lib/keep.sh" used
 [ "$keeps" != machines ] ||
   write /etc/modprobe.d/raise.conf 644 <<< "options virtax_host keep_at=$REGION_AT keep_size=$REGION_SIZE"
 # What the running kernel does without us, for remove.sh. A server may have no counter for hangs, hence -e.
@@ -160,7 +168,8 @@ write "$hangs" 644 < "$here/watchdog.conf"
 mkdir -p "${last%/*}"
 [ -L "$last" ] || ln -s "$lib/restart.sh" "$last"
 for unit in keep.mount raise-{keep,came-up,watchdog,arm,watch}.service raise-watch.timer; do
-  write "$lib/units/$unit" 644 < <(sed "s/@KEEP_ID@/$KEEP_ID/" "$here/$unit")
+  text=$(sed "s/@KEEP_SIZE@/$((KEEP_SIZE))/" "$here/$unit") || { echo "$unit could not be made, so the old one stays"; exit 1; }
+  write "$lib/units/$unit" 644 <<< "$text"
 done
 write "$lib/units/virtax-storage.conf" 644 < "$storage"
 write "$lib/units/virtax-worker.conf" 644 < "$here/virtax-worker.conf"
@@ -189,7 +198,7 @@ GRUB_CMDLINE_LINUX="$(printf '%s' "$GRUB_CMDLINE_LINUX" | sed 's/crashkernel=[^ 
 MENU
 write /etc/grub.d/01_raise 755 < "$here/menu.sh"
 write /etc/grub.d/42_raise 755 < "$here/menu-without.sh"
-sum=$(sha256sum < "$lib/line" | cut -c1-12)
+sum=$(sha256sum <<< "$line" | cut -c1-12)
 # What GRUB would start with when it does not know that these words came up.
 behind=$good
 [ "$(grub-editenv - list | sed -n 's/^raise_good=//p')" != "$sum" ] || behind=''
@@ -217,6 +226,8 @@ fi
 # From here on packages may change again.
 exec 8>&-
 
+# These words came up, and GRUB may have lost its note of that.
+[ "$good" != "$line" ] || [ -z "$behind" ] || grub-editenv - set raise_state=ok "raise_good=$sum"
 bash "$here/dumps.sh" off
 [ "$keeps" != machines ] || bash "$here/apic.sh" off
 [ "$keeps" = machines ] || echo 'This server keeps connections, no machines.'
@@ -224,8 +235,6 @@ bash "$here/dumps.sh" off
 tried=$(grub-editenv - list | sed -n 's/^raise_state=//p')
 if ! grep -qF -- "$line" /proc/cmdline; then
   if [ "$good" = "$line" ]; then
-    # GRUB may have lost its note.
-    [ -z "$behind" ] || grub-editenv - set raise_state=ok "raise_good=$sum"
     echo 'This start is without kept memory. After a restart it is there again.'
     exit 0
   fi
@@ -248,7 +257,9 @@ if ! grep -qF -- "$line" /proc/cmdline; then
   if [ -z "$good" ]; then echo "$again. The kept disk is made then."
   else echo "$again: the words for the next start are others, with $SECOND_MIB MiB for the second Linux, and this server is not protected before that."; fi
   [ -n "$console" ] || echo "If that start does not come up, press reset once: the start after it is $after."
-elif mountpoint -q /keep; then
+elif findmnt -n -t ext4 --mountpoint /keep > /dev/null; then
+  # What is started below waits for this start to be called a good one, and that waits for this lock.
+  exec 7>&-
   echo 'The kept areas are in force and /keep is mounted.'
   if [ ! -e "$lib/raise" ]; then
     echo 'NOT PROTECTED: no second Linux is loaded, because this installer was never called with the programs (--programs)'
@@ -261,6 +272,7 @@ elif mountpoint -q /keep; then
     "$lib/raise" status
   fi
 else
-  echo 'The kept areas are in force, but /keep is not mounted: journalctl -u raise-keep.service -u keep.mount'
+  echo 'The kept areas are in force, but the kept disk is not mounted, so a crash ends every machine here:'
+  cat /run/raise/refused 2> /dev/null || echo 'journalctl -b -u raise-keep.service -u keep.mount'
   exit 1
 fi

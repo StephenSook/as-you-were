@@ -13,13 +13,14 @@ mod little;
 mod vmm;
 
 use std::collections::BTreeMap;
+use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use virtax_machine::proto as machine;
 use virtax_vmm::keep::access::{BEGUN, answer_again};
 use virtax_vmm::keep::record::Record;
-use virtax_vmm::keep::{After, NOT_WRITTEN, Refused, STAYS_FREE, load, protection};
+use virtax_vmm::keep::{After, NOT_WRITTEN, Refused, STAYS_FREE, assets, load, protection};
 use virtax_vmm::proto::kept;
 use virtax_vmm::*;
 
@@ -1054,6 +1055,89 @@ async fn a_machine_starts_itself_again_where_a_new_one_has_no_room() {
     assert!(refused.message().contains(why), "{refused}");
     drop(little);
     drop(small);
+}
+
+fn is_root() -> bool {
+    // SAFETY: it takes nothing and never fails.
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// A copy that a vmm began and that was killed is taken away before the next
+/// one looks for its room.
+#[test]
+fn half_a_copy_is_not_in_the_way_of_the_next() {
+    if !is_root() {
+        return;
+    }
+    let (machines, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let small = SmallDisk::at(machines.path(), STAYS_FREE + (10 << 20));
+    let one = machines.path().join("one");
+    let shared = machines.path().join(".assets");
+    std::fs::create_dir(&one).unwrap();
+    std::fs::create_dir(&shared).unwrap();
+    std::fs::write(shared.join(".new"), vec![1; 8 << 20]).unwrap();
+    let kernel = elsewhere.path().join("kernel");
+    std::fs::write(&kernel, vec![2; 5 << 20]).unwrap();
+    let kept = assets::keep(&one, &kernel, None, "its kernel").unwrap();
+    assert_eq!(std::fs::read(&kept.file).unwrap(), vec![2; 5 << 20]);
+    assert_eq!(std::fs::read_dir(&shared).unwrap().count(), 1);
+    drop(small);
+}
+
+/// Other machines can take the rest while a file is copied: it is looked at
+/// again then, and what was copied goes.
+#[test]
+fn a_copy_goes_when_others_took_the_rest_meanwhile() {
+    const SIZE: u64 = 60 << 20;
+    if !is_root() {
+        return;
+    }
+    let elsewhere = tempfile::tempdir().unwrap();
+    let kernel = elsewhere.path().join("kernel");
+    std::fs::File::create(&kernel)
+        .unwrap()
+        .set_len(SIZE)
+        .unwrap();
+    for _ in 0..20 {
+        let machines = tempfile::tempdir().unwrap();
+        let small = SmallDisk::at(machines.path(), STAYS_FREE + SIZE + (1 << 20));
+        let one = machines.path().join("one");
+        std::fs::create_dir(&one).unwrap();
+        let new = machines.path().join(".assets/.new");
+        let others = machines.path().join("others");
+        // It sees the small disk, as the thread that made it does.
+        let taking = std::thread::spawn(move || {
+            let since = Instant::now();
+            while !new.exists() {
+                assert!(since.elapsed() < PATIENCE, "no copy is begun");
+                std::thread::yield_now();
+            }
+            let others = std::fs::File::create(others).unwrap();
+            let bytes = libc::off_t::try_from(SIZE + (2 << 20)).unwrap();
+            // SAFETY: it takes a file that is open and three numbers.
+            let took = unsafe { libc::fallocate(others.as_raw_fd(), 0, 0, bytes) };
+            assert_eq!(took, 0, "{}", std::io::Error::last_os_error());
+            // It gets its length once all of it is copied.
+            new.metadata().is_ok_and(|new| new.len() < SIZE)
+        });
+        let kept = assets::keep(&one, &kernel, None, "its kernel");
+        let meanwhile = taking.join().unwrap();
+        let shared = machines.path().join(".assets");
+        let left = std::fs::read_dir(shared).unwrap().count();
+        drop(small);
+        if !meanwhile {
+            continue;
+        }
+        let why = format!("{:#}", kept.unwrap_err());
+        assert!(
+            why.contains("no room in what is kept for its kernel: "),
+            "{why}"
+        );
+        assert!(why.contains("it takes 0, "), "{why}");
+        assert_eq!(left, 0);
+        return;
+    }
+    panic!("the copy was done before the others began, each time");
 }
 
 /// The vmm of a machine that is not kept does not touch the device.

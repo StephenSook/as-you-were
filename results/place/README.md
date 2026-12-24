@@ -23,10 +23,14 @@ With one piece 34 of 120 starts had no place, with the words of `place.sh` none 
 
 From the start of virtax's worker until the second Linux waited it took 5.5 s in the middle and 8.1 s at most. A crash in that time ends every machine. Other work ran on the same computer, so the times from the start of the server (8.8 to 29.0 s) are longer than on a free one.
 
+## A server that starts by UEFI
+
+There Linux does not choose its place by chance when it has `memmap=` on its line, which our installer puts there. A virtual server with 6 GiB, 4 processors and Ubuntu's OVMF 2024.02 was installed from the release archive of commit dffc49451 and started again 12 times. Linux lay at the same address (0x1800000) at all 12, the whole place was there and a second Linux waited. At two starts before the installation it had lain at two other addresses. `uefi.txt` has them.
+
 ## A crash with two pieces
 
 `bash tests/qemu/after.sh <server> 5`: that server crashed with a machine on it, in one round. The same start of the machine ran on, and after 5 minutes it still did, no service had failed, and `raise status` said that no other second Linux waits (`after.txt`).
 
 ## What this does not show
 
-No server with UEFI: there Linux does not choose by chance when it has `memmap=` on its line, which was only read in its source. No real server. No other size than these.
+No real server. No other size than these.

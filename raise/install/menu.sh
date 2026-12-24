@@ -5,12 +5,14 @@
 # nobody has to be at the console.
 # grub-mkconfig puts what this prints in front of the entries, and each of these has ${raise} on its line.
 set -e
-for_grub() { sed 's/[$]/\\&/g' "$1"; }
-words=$(for_grub /usr/lib/raise/line)
+for_grub() { sed 's/[$]/\\&/g'; }
+# Read once, so that the words and their sum belong together.
+line=$(cat /usr/lib/raise/line)
+words=$(printf '%s\n' "$line" | for_grub)
 # With these words a start came up, and it said so.
-sum=$(sha256sum < /usr/lib/raise/line | cut -c1-12)
+sum=$(printf '%s\n' "$line" | sha256sum | cut -c1-12)
 good=$RAISE_USUAL
-[ ! -s /usr/lib/raise/came-up ] || good=$(for_grub /usr/lib/raise/came-up)
+[ ! -s /usr/lib/raise/came-up ] || good=$(for_grub < /usr/lib/raise/came-up)
 cat << MENU
 set raise="$RAISE_USUAL"
 set raise_now=

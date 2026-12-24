@@ -157,6 +157,7 @@ LIES = ([(once(name, "state", 7), "FAIL", "connection_reset") for name in BOTH]
            (later("from_guest", read=9, received=9), "FAIL", "bytes_unaccounted"),
            (later("from_caller", read=10**6), "FAIL", "bytes_unaccounted"),
            (later("from_caller", read=9, received=9), "FAIL", "bytes_unaccounted"),
+           *((later(name, received=-9), "FAIL", "bytes_unaccounted") for name in BOTH),  # More was read than came.
            (stands_still("from_caller"), "FAIL", "bytes_unaccounted"),
            (stands_still("from_guest"), "FAIL", "bytes_unaccounted"),
            (of_the_other("socket", "ends"), "INCOMPLETE", "missing_one_connection"),

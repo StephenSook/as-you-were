@@ -16,9 +16,13 @@ that did not go on, and from form 6 on a crash that is not in the list is an err
 
 again.py --ended <list of orders> <run> <what was said> <when it began> <folder of the run>
 is for next.sh, when a round has no result because the computer under the server had no memory left. It puts that into the
-list. Such a crash is named and is in no number, but only if the kernel of that computer says that it ended the server of
-this very round or its caller. Those lines go into the folder as kernel.txt, without the name of the computer. Another
-program that it ended in that minute is no excuse, and nothing is written about it.
+list, but only if the kernel of that computer says that it ended the server of this very round or its caller. Those lines
+go into the folder as kernel.txt, without the name of the computer. Another program that it ended in that minute is no
+reason, and nothing is written about it.
+
+With our build such a crash counts all the same, as one after which the machine did not go on, whatever the judges say. It
+can have been lost before the kernel ended the server, and nothing here can tell the two apart. One of virtax alone is
+named and is in no number: else it would be a point for us.
 """
 from collections import namedtuple
 from datetime import datetime, timezone
@@ -126,7 +130,7 @@ def killed(said, order, began, ended):
 
 
 def ended(path, run, said, began, folder):
-    """A round without a result goes into the list. An order to crash gets out of the number only by what the kernel wrote."""
+    """A round without a result goes into the list. After an order to crash that needs what the kernel wrote."""
     if not RUN.fullmatch(run):
         raise ValueError(f"{run!r} is no name of a run")
     now, reason = datetime.now(timezone.utc).isoformat(), re.search(r"^(NOT STARTED|NOT A RESULT): .*$", said, re.M)
@@ -150,6 +154,11 @@ def without_result(crash, order, lost):
             and killed(said.read_text(), order, line["began"], line["ended"])):
         raise ValueError(f"{crash.folder}: the line that {order['run']} has no result does not fit this crash")
     return True
+
+
+def of_ours(order):
+    """Whether our build ran there, by what virtax said of itself before the crash."""
+    return "+ayw." in order["virtax"]
 
 
 def once(root, crashes):
@@ -235,9 +244,11 @@ def again(root, checker):
         else:
             words, numbers, good, reasons = (None, None), (None, None), False, ["broke_off_after_the_order_to_crash"]
         if without_result(crash, orders.get(crash.event), lost):
-            neither.append(plain)
-            tell(name, *words, None, *numbers, None, None, " ".join([*reasons, "no_result:lack_of_memory"]))
-            continue
+            good, reasons = False, [*reasons, "no_result:lack_of_memory"]
+            if not of_ours(orders[crash.event]):
+                neither.append(plain)
+                tell(name, *words, None, *numbers, None, None, " ".join(reasons))
+                continue
         made = ran(run, crash)
         if made:
             series.setdefault(made, []).append(good)

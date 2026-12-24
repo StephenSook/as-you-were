@@ -43,6 +43,16 @@ fresh = [int(x) for x in re.findall(r"^large-reads.*?(\d+) MB/s", text("fresh-fi
 fact("large-reads-new-file", min([int(new)] + fresh[:2]), "MB/s", 3, min([int(new)] + fresh[:2]))
 fact("large-reads-after-writes", fresh[2], "MB/s", 1)
 
+# More requests at once than a queue takes there, and a file written in one piece, both in another stay (after the crash of the folder age).
+for where in ("first", "second"):
+    seen = (D.parent / "deep" / f"{where}-linux.txt").read_text(encoding="utf-8")
+    assert seen.startswith("second Linux: 1 1" if where == "second" else "idle\nsecond Linux: 0 0")
+    for what, name, unit in (("deep-reads-one-processor", "deep-reads", "a second"), ("deep-reads-four", "deep-reads-four", "a second"), ("deep-writes-one-processor", "deep-writes", "a second"),
+                             ("new-file-large-reads", "new-file-8", "MB/s"), ("new-file-large-reads-32", "new-file-32", "MB/s")):
+        got = [int(x) for x in re.findall(rf"^{what} .*?(\d+) {unit}", seen, re.M)]
+        assert len(got) == 3
+        fact(f"{name}-{where}", middle(got), unit, len(got), min(got))
+
 looks = [dict(x.split("=", 1) for x in line.split() if "=" in x) for line in text("grow.txt").splitlines() if "avail_kb=" in line]
 looks = [x for x in looks if x["vms"] == "1"]
 print(f"{len(looks)} looks in the second Linux with one machine; middle value of the first five and of the last five:")

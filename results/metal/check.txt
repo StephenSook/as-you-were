@@ -446,6 +446,16 @@ FACT {"id": "stay-answers-8-second", "value": 49180, "unit": "answers a second",
 FACT {"id": "stay-longest-answer-second", "value": 3.14, "unit": "ms", "n": 6, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "stay-large-reads-new-file", "value": 6701, "unit": "MB/s", "n": 3, "worst": 6701, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "stay-large-reads-after-writes", "value": 3924, "unit": "MB/s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-deep-reads-first", "value": 524302, "unit": "a second", "n": 3, "worst": 521950, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-deep-reads-four-first", "value": 1155073, "unit": "a second", "n": 3, "worst": 1153206, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-deep-writes-first", "value": 316725, "unit": "a second", "n": 3, "worst": 314248, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-new-file-8-first", "value": 6697, "unit": "MB/s", "n": 3, "worst": 6633, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-new-file-32-first", "value": 7051, "unit": "MB/s", "n": 3, "worst": 7001, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-deep-reads-second", "value": 529644, "unit": "a second", "n": 3, "worst": 528747, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-deep-reads-four-second", "value": 1153052, "unit": "a second", "n": 3, "worst": 1152473, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-deep-writes-second", "value": 316372, "unit": "a second", "n": 3, "worst": 299926, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-new-file-8-second", "value": 6787, "unit": "MB/s", "n": 3, "worst": 6763, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "stay-new-file-32-second", "value": 6609, "unit": "MB/s", "n": 3, "worst": 6608, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 36 looks in the second Linux with one machine; middle value of the first five and of the last five:
   memory that is free for programs: 1666348 KiB, then 1644616 KiB (36 looks)
   memory of the kernel itself that it cannot give up: 126864 KiB, then 130312 KiB (36 looks)
@@ -488,3 +498,98 @@ without the word, cloud-init's own log:
 with the word: ping silent for 2.25 s, ssh for 11.42 s; cloud-init's own units in the journal: 0
 FACT {"id": "cloud-init-off-ping-silent", "value": 2.25, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
 FACT {"id": "cloud-init-off-ssh-silent", "value": 11.42, "unit": "s", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== storage-memory: what the storage server keeps, and who asks for it
+211 looks, 2026-12-24T09:35:44Z to 2026-12-24T13:08:31Z. The storage server's own memory:
+  after     0 min  124920 KiB
+  after    10 min  169676 KiB
+  after    20 min  175176 KiB
+  after    30 min  198340 KiB
+  after    40 min  214056 KiB
+  after    50 min  229320 KiB
+  after    60 min  231680 KiB
+  after    70 min  237936 KiB
+  after    90 min  239820 KiB
+  after   120 min  240240 KiB
+  after   150 min  241804 KiB
+  after   180 min  245200 KiB
+  after   210 min  246740 KiB
+  last, after 213 min 246740 KiB
+FACT {"id": "storage-memory-first", "value": 122, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-after-70", "value": 232, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-last", "value": 241, "unit": "MiB", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-hours", "value": 3.5, "unit": "hours between the first look and the last", "n": 211, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+2026-12-24T10:07:27Z: 119 threads, 96 heaps, of these with 900 KiB or more: 59
+2026-12-24T10:13:37Z: 120 threads, 96 heaps, of these with 900 KiB or more: 70
+2026-12-24T10:36:40Z: 120 threads, 96 heaps, of these with 900 KiB or more: 92
+2026-12-24T10:37:55Z: 120 threads, 96 heaps, of these with 900 KiB or more: 92
+2026-12-24T10:49:28Z: 120 threads, 96 heaps, of these with 900 KiB or more: 94
+2026-12-24T13:09:07Z: 120 threads, 96 heaps, of these with 900 KiB or more: 95
+FACT {"id": "storage-memory-heaps", "value": 96, "unit": "heaps", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-heaps-that-keep", "value": 95, "unit": "heaps with 900 KiB or more", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+inside the heaps: 59429 KiB in use, 185627 KiB free and kept
+FACT {"id": "storage-memory-in-use", "value": 58, "unit": "MiB of the heaps in use", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-kept", "value": 181, "unit": "MiB of the heaps free and kept", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+virtax-clean-ly: 1 requests of 256 KiB or more, the largest 262144 bytes
+virtax-fill: 7 requests of 256 KiB or more, the largest 1048576 bytes
+virtax-push-lyr: 146 requests of 256 KiB or more, the largest 4370432 bytes
+the disks' own threads (virtax-blk-io): the largest requests are in the class [32K, 64K)
+FACT {"id": "storage-memory-disk-threads-largest", "value": 64, "unit": "KiB, the upper end of the largest class", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "storage-memory-fills", "value": 4.7, "unit": "threads a minute that fill a new file", "n": 11, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+4 disks, 2 busy: 67.4 GB written into their logs from 2026-12-24T09:35:58 to 2026-12-24T13:09:08; what a log still reaches is at most 172 MB
+FACT {"id": "storage-memory-written", "value": 67.4, "unit": "GB", "n": 2, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== age: machines that had worked for hours when their server crashed
+211 looks before the crash, 2026-12-24T09:35:44Z to 2026-12-24T13:08:31Z; raise status did not say yes in 0
+FACT {"id": "age-looks", "value": 211, "unit": "looks, one each minute", "n": 211, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-hours", "value": 3.5, "unit": "hours of work before the crash", "n": 1, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-not-protected", "value": 0, "unit": "looks in which raise status did not say yes", "n": 211, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+KiB                                     first     10 min        1 h        2 h       last    highest
+keep_kb                                 47996      47996      47996      47996      47996      47996
+virtax_kb                             1114884    1946584    2080088    2213612    2282712    2282712
+journal_kb                             715436     715436     723628     723628     740016     740016
+unreclaim_kb                           175300     180832     183468     185024     185864     186216
+avail_kb                             16620852   16648324   16571760   16568120   16550292   16740464
+raise-net.1563.pss_kb                   30224      30224      30224      30224      30224      30224
+virtax-console.1437.pss_kb              12671      12672      12670      12670      12670      12672
+virtax-control.1411.pss_kb              60397      60618      61752      70486      72498      72498
+virtax-ingress.1424.pss_kb              59794      59971      60825      62485      64373      64373
+virtax-vmm.1656.pss_kb                   1528       1529       1527       1527       1531       1532
+virtax-vmm.6976.pss_kb                 116785     143812     165360     165620     165760     165760
+virtax-vmm.8784.pss_kb                 118251     145522     167370     167790     168084     168084
+virtax-vmm.8888.pss_kb                 771778     772957     773263     773747     774315     774315
+virtax-vmm.8989.pss_kb                 114683     115110     116428     116488     116580     116580
+virtax-vmm.9092.pss_kb                   1591       1591       1589       1597       1597       1597
+virtax-worker.1412.pss_kb              180594     272529     372874     381542     388064     388064
+virtax-worker.1562.pss_kb               72877      74519      76837      78525      80821      80821
+FACT {"id": "age-keep-grew", "value": 0, "unit": "KiB between the smallest and the largest /keep", "n": 211, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+asked-home memory: 3 connections, went back 0, wrong 0, done 2165501696, last seen 13454 s after its start; waited 1.94 to 2.28 s over the crash; answered after it: 3 of 3
+asked-home store-1: 3 connections, went back 0, wrong 0, done 134446, last seen 13456 s after its start; waited 1.94 to 2.23 s over the crash; answered after it: 3 of 3
+asked-home store-2: 3 connections, went back 0, wrong 0, done 134437, last seen 13455 s after its start; waited 1.94 to 2.22 s over the crash; answered after it: 3 of 3
+asked-home talk: 3 connections, went back 0, wrong 0, done 0, last seen 13474 s after its start; waited 1.95 to 1.96 s over the crash; answered after it: 3 of 3
+asked-server-memory memory: 5 connections, went back 0, wrong 0, done 2164280320, last seen 13447 s after its start; waited 1.63 to 3.30 s over the crash; answered after it: 5 of 5
+asked-server-store-1 store-1: 5 connections, went back 0, wrong 0, done 134369, last seen 13448 s after its start; waited 1.69 to 3.32 s over the crash; answered after it: 5 of 5
+asked-server-store-2 store-2: 5 connections, went back 0, wrong 0, done 134361, last seen 13447 s after its start; waited 1.68 to 3.32 s over the crash; answered after it: 5 of 5
+asked-server-talk talk: 5 connections, went back 0, wrong 0, done 0, last seen 13446 s after its start; waited 1.67 to 3.30 s over the crash; answered after it: 5 of 5
+bad: 0; set aside, because the program in the machine writes a 0 before each number (half.md): 6
+FACT {"id": "age-set-aside", "value": 6, "unit": "answers in which one half of a counter was 0 for a moment", "n": 6, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-connections", "value": 32, "unit": "connections", "n": 32, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-bad", "value": 0, "unit": "wrong, backward, ended or unanswered", "n": 32, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-caller-waited", "value": 2.04, "unit": "s", "n": 20, "worst": 3.32, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-caller-waited-longest", "value": 3.32, "unit": "s", "n": 20, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-long-waits-elsewhere", "value": 0, "unit": "waits above 1 s of the 20 connections from the other server that were not at the crash", "n": 20, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "age-goes-on", "value": 1989, "unit": "ms after the processors stopped, the last machine", "n": 4, "worst": 1989, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+clock of memory: runs 25.4 millionths slower than the other server's; after the crash -0.03 to 0.45 ms off the line from before it, in 50 answers; half of an exchange is up to 0.51 ms
+clock of store-1: runs 25.4 millionths slower than the other server's; after the crash -0.01 to 0.14 ms off the line from before it, in 50 answers; half of an exchange is up to 0.14 ms
+clock of store-2: runs 25.4 millionths slower than the other server's; after the crash -0.02 to 0.13 ms off the line from before it, in 50 answers; half of an exchange is up to 0.14 ms
+clock of talk: runs 25.4 millionths slower than the other server's; after the crash -0.03 to 0.15 ms off the line from before it, in 50 answers; half of an exchange is up to 0.13 ms
+FACT {"id": "age-clock-off", "value": 0.45, "unit": "ms that a machine's clock is off after the crash, at most", "n": 1721, "worst": null, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== login-again: when ssh answered again after a crash
+s-1: the ping was silent for 2.23 s; ssh said its name again 6.64 s after the ping's last answer; the longest time without a name was 6.61 s, of 600 connections
+s-2: the ping was silent for 2.08 s; ssh said its name again 6.75 s after the ping's last answer; the longest time without a name was 7.00 s, of 600 connections
+s-3: the ping was silent for 2.1 s; ssh said its name again 6.64 s after the ping's last answer; the longest time without a name was 6.61 s, of 600 connections
+FACT {"id": "login-again-ssh", "value": 6.61, "unit": "s", "n": 3, "worst": 7.0, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "login-again-after-the-ping", "value": 6.64, "unit": "s", "n": 3, "worst": 6.75, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+FACT {"id": "login-again-ping", "value": 2.1, "unit": "s", "n": 3, "worst": 2.23, "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}
+== console-module: how three ordinary restarts ended
+none: module none; back after 77 s; Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9; lines that wait for the card: 0
+repaired: module 602A6D752767A8636CE5E66; back after 86 s; Previous system reset reason [0x00080800]: software wrote 0x6 to reset control register 0xCF9; lines that wait for the card: 0
+old: module E8971281C7C29304D025D1E; back after 368 s; Previous system reset reason [0x02000800]: hardware watchdog timer expired; lines that wait for the card: 28, from 65 to 342 s

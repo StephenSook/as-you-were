@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Says for each need whether this server has it, one line each, and ends with the number of failures.
-# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--strict] [--install] [--console]
+# Usage: preflight.sh [--region <GiB>] --keep <GiB> [--machines <number>] [--second <MiB>] [--programs <folder>] [--install] [--console]
 # --region: only on a server with machines (role.sh).
 # --machines: how many it may have at most. --second: what is set aside for the second Linux. Both have a rule (size.sh).
 # --programs: where raise-next is, which knows the drives that it can bring back. On an installed server it is there.
@@ -8,7 +8,7 @@
 # --install: the installer asks, so what it changes by itself does not count as a failure.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-region=0 keep=0 machines='' second=least programs=/usr/lib/raise strict=0 install=0 console=0
+region=0 keep=0 machines='' second=least programs=/usr/lib/raise install=0 console=0
 while [ $# -gt 0 ]; do
   case $1 in
     --region) region=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
@@ -16,7 +16,6 @@ while [ $# -gt 0 ]; do
     --machines) machines=${2:-none}; shift $(($# > 1 ? 2 : 1)) ;;
     --second) second=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
     --programs) programs=${2:-}; shift $(($# > 1 ? 2 : 1)) ;;
-    --strict) strict=1; shift ;;
     --install) install=1; shift ;;
     --console) console=1; shift ;;
     *) echo "unknown word $1"; exit 2 ;;
@@ -33,7 +32,7 @@ if [ "$keeps" = machines ]; then sizes+=("$region"); elif [ "$region" != 0 ]; th
 fi
 for size in "${sizes[@]}"; do
   [[ $size =~ ^[1-9][0-9]{0,5}$ && $machines =~ ^(0|[1-9][0-9]{0,5})?$ ]] ||
-    { echo "usage: preflight.sh --region <GiB> --keep <GiB> [--machines <number>] [--second <MiB>] [--strict]"; exit 2; }
+    { echo "usage: preflight.sh --region <GiB> --keep <GiB> [--machines <number>] [--second <MiB>]"; exit 2; }
 done
 least=$(bash "$here/size.sh" "$region" "$keep" ${machines:+"$machines"}) || exit 2
 # What an earlier installation has written down, and whether this start has its areas.
@@ -79,7 +78,7 @@ known_kernel() { [[ $release =~ ^7\.0\.0-[0-9]+-generic$ ]]; }
 need kernel "$release (wanted: 7.0.0-*-generic of Ubuntu)" known_kernel
 
 missing=
-for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM; do
+for option in KEXEC_FILE CRASH_HOTPLUG FUNCTION_TRACER X86_PMEM_LEGACY FS_DAX PROC_KCORE DEVMEM FIRMWARE_MEMMAP; do
   grep -q "^CONFIG_$option=y" "/boot/config-$release" 2> /dev/null || missing+=" $option"
 done
 for module in nd_pmem nd_btt; do modinfo -k "$release" "$module" > /dev/null 2>&1 || missing+=" $module"; done
@@ -123,6 +122,20 @@ version=$(head -n 1 "/var/lib/virtax/installed-server-version-$role" 2> /dev/nul
 wanted=0.1.19 # as in tests/qemu/virtax.txt: tests/qemu/test_preflight.py compares them
 fits() { [[ $version =~ ^"$wanted"(\+ayw\.[0-9a-f]{12})?$ ]]; }
 need virtax "${version:-not installed} (wanted: $wanted, or our build of it)" fits
+# Beside another build of virtax than the one that they were made with our programs load nothing.
+strangers() {
+  local sum name file
+  while read -r sum name; do
+    file=${SEEN:-}/usr/local/bin/$name
+    [[ $name != virtax-* ]] || [ ! -f "$file" ] || [ "$(sha256sum < "$file")" = "$sum  -" ] || echo "$name"
+  done < "$programs/release"
+}
+if [ -f "$programs/release" ]; then
+  other=$(strangers | xargs)
+  if [ -z "$other" ]; then need 'one build' 'virtax and these programs were made together' true
+  elif [ -f /var/lib/raise/areas ] && [ "$install" = 0 ]; then need 'one build' "$other: of another build than these programs, so nothing is loaded" false
+  else printf 'note  %-13s %s\n' 'one build' "$other: of another build than these programs. Nothing is loaded before the virtax of this release is installed"; fi
+fi
 
 # One that we do not know the installer leaves alone.
 if unknown=$(bash "$here/dumps.sh" others); then later 'crash dumps' bash "$here/dumps.sh" check
@@ -191,11 +204,6 @@ if [ "$second" != "$asked" ]; then
   else need 'its place' "no single piece of memory above 4 GiB has $((region + keep)) GiB for the kept areas" false; fi
 fi
 need 'second Linux' "$second MiB (at least $least)" test "$second" -ge "${least%% *}"
-
-if [ "$strict" = 1 ]; then
-  cards=$(find /sys/class/infiniband -mindepth 1 -maxdepth 1 -printf '%f ' 2> /dev/null)
-  need card "${cards:-no card with RDMA}" test -n "$cards"
-fi
 
 echo "failures: $failures"
 [ "$failures" = 0 ]

@@ -40,7 +40,7 @@ The control in the last column is the kind "Old" of the next section. It is the 
 
 The moment at which a server's Linux stops is not known to the millisecond. What is known is when the order to crash was given and when the panic was seen on the server's console, about 0.3 s later. So the table counts the writes until each of the two. A write that was confirmed between them came while the order was on its way. <!-- fact: cluster-ours-last-panic-s, cluster-plain-old-last-panic-s -->
 From the first of these writes until the panic was seen it was 2.7 s at the longest. <!-- fact: cluster-ours-wrote-s, cluster-plain-old-wrote-s -->
-That plain virtax does not have them afterwards is its documented design and no fault. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
+That plain virtax does not have them afterwards is its documented design. Its page on [disks](https://docs.virtax.dev/concepts/disks) says: "A worker that fails without warning loses what it hadn't pushed, at most 2 GiB per disk." <!-- not a result: a quote from virtax's page -->
 What it had written about two minutes earlier, the marker, was on every disk. With our build the callers wrote on after the crash. With those writes it is 2,897 of 2,897. <!-- fact: cluster-ours-confirmed-on-disk -->
 
 "Went on" means: the same start of the machine, with the two secrets that were only in its memory, and an answer on both old connections. A request of the caller was on its way to 18 of 24 machines when their server died, and to the other 6 of 24 a line that the machine itself had to send. <!-- fact: cluster-ours-met-request, cluster-ours-met-guest-line -->
@@ -73,7 +73,7 @@ This happens far more often than a crash of all three. Server 2 or server 3 cras
 | The longest that one of these answers took | 135 ms | 80 ms <!-- fact: one-of-three-ours-beside-slowest-ms, one-of-three-plain-beside-slowest-ms --> |
 | Servers that virtax called dead | 0 | 0 <!-- fact: one-of-three-ours-called-dead, one-of-three-plain-called-dead --> |
 
-That plain virtax does not have the writes afterwards is its documented design and no fault, as said above.
+That plain virtax does not have the writes afterwards is its documented design, as said above.
 
 The four machines of plain virtax were started again from their disks. That took 15.0 s from the order to crash until a caller had the first answer (middle value). <!-- fact: one-of-three-plain-started-again-s -->
 Do not read this as a time for real servers. The crashed one is a virtual server on which virtax's worker ran again after 8.1 s. <!-- fact: one-of-three-plain-worker-s -->
@@ -85,7 +85,7 @@ Server 1 did not crash by itself in any run. It has no machines, but all connect
 
 ## When a server dies in another way than a panic
 
-After a panic the machines go on, as said above. When a processor hangs they go on too, but only where Linux' own alarm for that is on and ends the server with a panic. Without the alarm the server stands still, and its machines with it. After a hard reset and after a power cut of a virtual server the machines do not go on. They start again from their disks, and our build is no better there than virtax alone.
+After a panic the machines go on, as said above. When a processor hangs they go on too, but only where Linux' own alarm for that is on and ends the server with a panic. Without the alarm the server stands still, and its machines with it. After a hard reset and after a power cut of a virtual server the machines do not go on. They start again from their disks, and for the machines our build is no better there than virtax alone. Of the writes that they had confirmed it lost none in 60 power cuts of a virtual server, with the kept folder `/keep`: `results/disk-power`. <!-- fact: power-cuts-blocks-lost, power-cuts-blocks-confirmed -->
 
 Server 3 died in each of these three ways, with its four machines, and the two others stayed up. The first two rows are one run with our build and one with virtax alone each, the third is two of each. So it shows what can happen, and not how often ([the lists, the files and what they do not show](../results/ways-to-die/README.md)). <!-- not a result: how the runs were made -->
 
@@ -98,7 +98,7 @@ Server 3 died in each of these three ways, with its four machines, and the two o
 In all these runs the four machines on server 2 went on, and each question to them had its answer within 0.3 s. <!-- fact: ways-to-die-ours-reset-beside-silent-s, ways-to-die-ours-off-beside-silent-s, ways-to-die-ours-hang-beside-silent-s, ways-to-die-plain-reset-beside-silent-s, ways-to-die-plain-off-beside-silent-s, ways-to-die-plain-hang-beside-silent-s -->
 
 **Reset and power.** The server was switched on again after 45 seconds, and virtax calls one dead after 30. Its machines waited for it all the same. The word "dead" stands at the server alone (`fn health` in `virtax/cluster/src/apply.rs`, line 1301), and a new machine is not put there (`virtax/cluster/src/apply/place.rs`, line 262). Nothing takes away the machines that it has. <!-- not a result: settings of the test and of virtax, and lines of its source -->
-That is virtax's documented way and no fault. Its page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." It names one exception, a machine that was being moved at that moment.
+That is virtax's documented way. Its page on [a failed worker](https://docs.virtax.dev/setup/worker-failure) says: "Its machines can't be started on another worker, so you bring the worker back, and it starts its machines again." It names one exception, a machine that was being moved at that moment.
 
 **The hang.** With our build nearly all of the time is Linux' own watchdog, which has to find the hang. Its alarm came 30.0 s after the hang at the latest, and what comes after that is a few seconds, as after a panic. It looks only every so often, so a hang can also last somewhat longer than ours did. <!-- fact: ways-to-die-ours-hang-alarm-s -->
 With virtax alone Linux writes the hang into its log and stands still. Nothing starts that server again by itself. The test pressed reset after 121.7 s, as a person would do it at some time, and then its machines started again from their disks. How long that took is mostly our own hand, so it is not to be held against the time of our build. <!-- fact: ways-to-die-plain-hang-reset-by-hand-s -->

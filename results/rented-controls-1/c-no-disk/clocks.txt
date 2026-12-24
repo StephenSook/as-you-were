@@ -1,0 +1,4 @@
+test: 5 right
+c-no-disk 2-live {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}
+c-no-disk 2-panic {"clocks": "fit", "exchanges": 617, "room_ms": 4.4, "before_hole": [2934.5, 2941.5], "after_hole": [2935.0, 2939.0], "hole_ms": 738.8}
+c-no-disk 2-restart {"clocks": "not looked at", "why": "fewer than 10 questions of the caller"}

@@ -210,12 +210,14 @@ crash is over: then the round is INCOMPLETE and the crash still counts.
    `again.py`, and an order without its crash counts as a machine that did not go on.
 
 6. **The computer under the server has memory and rest.** Start each round with `next.sh play <run> -- <command>`. If the
-   command ends with 75 and says `NOT STARTED` or `NOT A RESULT`, that computer had no memory left. Then the round is
-   neither for nor against. It goes into the list of the orders with its reason. `again.py` names it, and it is in no
-   number. After an order to crash that needs a line of that computer's kernel which says that it ended the server of
-   this very round, or `run.py`. That line goes into the folder of the run (`kernel.txt`), without the name of the
-   computer. If the kernel ended something else in that minute, the crash counts. The round is not repeated in silence: order a new one with another
-   name. Let no build and no other large program run there for the time of the series.
+   command ends with 75 and says `NOT STARTED` or `NOT A RESULT`, that computer had no memory left. The round goes into
+   the list of the orders with its reason, and `again.py` names it. After an order to crash that needs a line of that
+   computer's kernel which says that it ended the server of this very round, or `run.py`. That line goes into the folder
+   of the run (`kernel.txt`), without the name of the computer. **An order to crash our build counts all the same**, as one
+   after which the machine did not go on: it can have been lost before the kernel ended the server. Only a round without
+   an order is in no number, and one of virtax alone, because it would be a point for us. The round is not repeated in
+   silence: order a new one with another name. Let no build and no other large program run there for the time of the series.
+   This holds since 24 December 2026 and changed no earlier number: no list that is kept here has such an order.
 
 Say before the first round how many there will be, and show all of them.
 
@@ -521,6 +523,11 @@ fields `reasons`, `confirmed`, `on_disk`, `waited_ms`, `silence_ms`, `met_by`, `
 | `console-N.log` | From the console of server N: the line with the name of the round, the planted crash, each later start of a kernel with its crash record, and each later crash. Nothing else of the console is kept. |
 | `console-scan.log` | Written after the round: `checked`, or the lines of a server that died by itself. |
 
+Two more lie beside the folders of a run, and only if something of the caller's went wrong. `interrupted.json` says
+why the run broke off: the kind of error, and `why` in words where the error is one of ours. `threads.jsonl` has a
+line for each part of the caller that ended with an error while the round went on: in which round, which part, the
+kind of error and the lines of the programs. No judge reads them, and no text is kept that could hold an address.
+
 The names that the caller can write besides those above: `guest_error` `oversized_reply`
 `malformed_reply` `original_connection_lost` `reconnected` `reconnect` `extra_reply`
 `shell_challenge` `missing_reply` `missing_boundary` `missing_transcript` `missing_devices`.
@@ -531,6 +538,30 @@ The names that the caller can write besides those above: `guest_error` `oversize
 makes ten machines that share layers, crashes the server, and compares a SHA-256 of each machine's
 whole memory before and after. Its files and its check (`layers/check.py`) are its own, and the two
 judges here do not read them.
+
+## Crash after crash
+
+A server that went on can crash again. A row is several crashes of one server, with the same machine in it and no start
+in between:
+
+    tests/rounds/row.sh 7 <name> 5
+
+`row.sh` makes a second machine on that server, and a caller asks it every 5 ms on one connection from before the first
+crash until after the last. Meanwhile `run.py --row` plays the crashes, and at the end `row.py` judges the folder.
+
+Each crash is a round like any other: the same files, and the same two judges. `row.py` says what they are together, and a
+row counts once. It is PASS only if each crash is. The Linux after crash k has to be the one that crash k+1 ends, and the
+guest and all programs of ours have to be the same from the first crash to the last.
+
+Before each crash the server is asked whether it is protected (`raise loaded`), for at most three minutes. If it says no, it
+is not crashed: the row ends there and is INCOMPLETE. If it says yes and the crash starts it anew, the row is FAIL with a
+reason of its own, `said_protected`.
+
+| File | Meaning |
+|---|---|
+| `row.json` | The one seed from which the pauses and first speakers of all rounds are worked out, and how many crashes were planned. Written before the first one. |
+| `looks.jsonl` | What the server said of itself before each crash and after the last one: the boot ID, its processors and memory, what `raise loaded` said with its exit code, and some fields of `/run/raise/server.json` and `grow.json`. Every word that could be an address of the server is cut out (`<cut>`) before it is written or shown, and `row.py` says `uncut_words` when one is left. |
+| `old-connection.jsonl` | Of a second caller that asks another machine of that server all the time, on one connection through all the crashes. A line for each long answer, and one with the counts. `row.sh` writes it, `run.py` does not. Without it a row is INCOMPLETE. |
 
 ## Three servers at once
 
@@ -579,6 +610,8 @@ transaction. After a comeback virtax then stops the machine of Postgres in the u
   about a recovery.
 - `psql.txt`: the session of psql as text, from BEGIN to COMMIT, made from `clients.jsonl`.
 - `trial.json`: the case, its seed and the search for keys. `verdict.json`: what the judge said.
+- `region.json`: read on the server before the order to crash: how much the kept region has for pages (`pages`), how much
+  of it was free, and the memory of each machine there, in bytes. On virtax alone nothing is kept (`keeps`).
 
     python3 tests/rounds/stock_judge.py results/stock
 
@@ -587,6 +620,30 @@ turns, each on a server made anew, and what stands under "Before a series" holds
 
     tests/rounds/next.sh play 1-ours -- python3 tests/rounds/stock.py --server 6 --run 1-ours --takeover
     tests/rounds/next.sh play 1-plain -- python3 tests/rounds/stock.py --server 5 --run 1-plain
+
+`psql.sh` is for your own hands: a server with Postgres, an ordinary psql in your terminal, and a key that crashes the
+server's Linux while you type. Nothing of it is judged or counted.
+
+The server of our round is made with `REGION=4`. Three machines of 512 MiB run on it, and the region has to have twice as
+much as they have together, because a point of a machine can hold a page twice. That is a limit of this test, and the product
+asks for less. If the region is smaller, `stock.py` orders no crash and ends with 5. Then the other round of this pair does not
+count either, also when it had its crash already: both stay in `again.txt` with the reason, and a new pair with another number is
+played. An order to crash that was given all the same counts as one after which the sessions did not go on.
+
+## A crash after an ordinary restart
+
+    bash tests/rounds/next.sh ready <n> <build>
+    bash tests/rounds/restarted.sh <n> <folder> 3
+
+The server is restarted in the usual way, three machines start again side by side from their disks, and then it
+crashes, three times one after the other. Each machine has to be the same start after the crash as before it, and
+virtax's worker has to have it again. The worker's record of their memory is read before and after each crash, and a piece
+that it gives to two machines is a failure, also when this crash did no harm: the next one can end both. No caller
+asks anything here, so how long the machines stood still, their connections and their disks are not looked at.
+Right before each crash `region-<time>.json` gets what the kept region has and the memory of each machine. The region has
+to have twice as much as the machines together, as for `stock.py`. Else no crash is ordered, and the call ends with 2:
+make the server with `REGION=2`. A round of which nothing says what the region had is INCOMPLETE, unless something was
+wrong in it.
 
 ## The network alone
 
@@ -600,6 +657,7 @@ machine that goes on after a crash.
 | `asked.sh` | A crash with one caller outside, who asks one thing, hears the answer, and then neither side says anything for 5 s. | The way to the machine is still open then, after udev of the server's own system has looked at the devices that the second Linux made, and also after it was told to look at them once more. In the rounds above some machine always speaks, and whatever it says opens a way again. Virtax's own start does so too: it is held up for 10 s here (PLANTED), as late as it comes on a real server. The machine answers with a word that it made up before the crash; how it goes on otherwise is not looked at. |
 | `switch.sh` | The round of `port.sh` with a switch before the server that passes nothing for the first 300 ms after the server's card came up (`SWITCH`), as a real one does for a while. The caller is the server's router here and keeps its hardware address through the crash. | The first packet comes at most 200 ms after the switch opened, and the connections go on as `port.sh` asks for. How long a real switch stays closed it does not show. |
 | `late.sh` | The last list of the network and the dead Linux' memory do not agree when the server crashes: a public port came after the list (`LATE=port`) or was led to another machine (`moved`), a machine came after it (`machine`), a machine's entry was changed in the moment of the crash (`damaged`), or the tables of virtax cannot be found in that memory (`unread`). With `gone` both agree, and one of two machines cannot go on. With `unfinished` both agree too, and `raise-net put` is ended with all that it has started, as soon as the server's card has its name (`ENDED_AT=card`), the way to the ingress node is there (`host`), a machine's tap is (`tap`), or all is but the cards are not up (`all`); then it is asked for once more. With `left` the server has lost another machine before: that could not go on after a crash of its own, and virtax still has it when the server is started again in the ordinary way. | Every machine goes on, as the same start of itself. Each one that is in doubt is named and has no network, no machine gets a packet of another, and callers hear nothing, and are neither refused nor led to another machine, until virtax itself leads them again. How long that takes is measured. An unfinished `put` is not begun again: the second one is refused and leaves devices, addresses, routes, rules and pins as they were. What stands in the tables of virtax is not compared. With `left` virtax has the machine that went on, and it goes on through the stop of the lost one too. With a `raise-net` that believes the list alone `moved` fails: the callers of that port reach the other machine. |
+| `names.sh` | A server with virtax as its makers publish it and three machines is started again, in the ordinary way or by a reset. Virtax counts the names of the machines' memory from 1 again then. | It has no verdict. It says whether two machines have one name in the worker's record when all run again, how a stop of each ends, and whether the others run on. |
 | `follow.sh` | Changes the network of a running server, and tries to disturb the program that keeps the list. | The list is kept, and `raise-net status` says so when it is not. No crash. |
 | `anew.sh` | Puts the network of a running server back over itself, and then virtax starts anew. A caller and a real machine send all the time. | Whether that new start loses a packet or a connection. No crash, and what `put` itself costs is only shown, not judged: it finds no dead Linux to read. Only a `raise-net` from before `b77af1822` can be used: a later one puts back nothing that a dead Linux does not confirm, and the script then ends with 2. |
 

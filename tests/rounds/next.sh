@@ -12,8 +12,8 @@
 #   next.sh play <run> -- <command>
 #                               one round: the command that calls run.py with that name for --run. When it ends with 75 and
 #                               says NOT STARTED or NOT A RESULT, the computer under the server had no memory left. That is
-#                               neither for nor against, and it is written into the list of the orders. The round is not
-#                               played again by itself: it needs a new order with another name.
+#                               written into the list of the orders. An order to crash our build counts all the same. The
+#                               round is not played again by itself: it needs a new order with another name.
 #   next.sh more <n> <build>    server n, which runs with this build already, as each server of a cluster does. One
 #                               without a worker keeps only the connections of callers, and has no region.
 #
@@ -64,11 +64,16 @@ restarted() { # restarted <boot id>: wait until another Linux than this one can 
   exit 2
 }
 
+room() { # what this Linux has set aside for the second one. While that is being loaded, the kernel says that this is busy
+  # shellcheck disable=SC2016 # this shell is on the server
+  on 'for _ in $(seq 60); do cat /sys/kernel/kexec_crash_size 2> /dev/null && exit; sleep 1; done; cat /sys/kernel/kexec_crash_size'
+}
+
 # Linux puts itself at a random place at each start, and then no free piece may be left that is large enough. Such a
 # server is not protected and says so. That is no round, but how often it was so is part of the result.
 placed() {
   local boot size none=0
-  size=$(on cat /sys/kernel/kexec_crash_size)
+  size=$(room)
   while [ "$size" = 0 ]; do
     none=$((none + 1))
     [ "$none" -lt 10 ] || { echo 'ten starts, and none had room for the second Linux' >&2; exit 2; }
@@ -76,7 +81,7 @@ placed() {
     on 'systemctl reboot' || true # ignored: the connection ends with the server, and the next line looks whether it came back
     restarted "$boot"
     server wait "$n" >&2
-    size=$(on cat /sys/kernel/kexec_crash_size)
+    size=$(room)
   done
   echo "starts without room for the second Linux: $none"
 }

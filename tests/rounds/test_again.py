@@ -350,7 +350,8 @@ def dated(run, date):
 
 
 def test_a_round_in_which_the_computer_under_the_server_had_no_memory(two, checker, tmp_path):
-    """It says nothing about the machine, whatever the judges say. It keeps its line and is in no number."""
+    """Here it was virtax alone. That it did not go on then would be a point for us that nobody made, so the round keeps
+    its line and is in no number."""
     listed(two, two / "e-2/judged", qemu_pid=1, caller_pid=2)
     dated(two / "e-2/judged", "2026-12-24T08:09:00+00:00")
     assert counts(again.again(two, checker)) == {WENT_ON: (1, 2)}
@@ -415,6 +416,34 @@ def test_a_failed_round_beside_a_program_that_the_kernel_ended(two, checker, tmp
     assert not (lost / "kernel.txt").exists()
     text = again.again(two, checker)
     assert counts(text) == {WENT_ON: (1, 3)} and row(text, "e-3")[3] == "no"
+
+
+def other_guest(folder):
+    def boot(rows):
+        for row in rows:
+            if row["step"] == "inspection":
+                row["data"]["boot"] = "00000000-0000-4000-8000-000000000000"
+    change(folder, "events.jsonl", boot)
+
+
+@pytest.mark.parametrize("wrong, words", (
+    (None, ["PASS", "PASS"]), (other_guest, ["FAIL", "FAIL"]), (lambda folder: (folder / "meta.json").unlink(), ["-", "-"])))
+def test_no_order_to_crash_our_build_leaves_the_number(tmp_path, checker, wrong, words):
+    """The machine can be lost first, and the kernel ends the server a minute later. The list cannot tell the two apart."""
+    root = tmp_path / "vx"
+    for name in ("h-1", "h-2"):
+        shutil.copytree(RESULTS / "vx" / name, root / name)
+    before = counts(again.again(root, checker))
+    listed(root, root / "h-2/judged", qemu_pid=1, caller_pid=2, at="2026-12-24T08:09:00+00:00")
+    dated(root / "h-2/judged", "2026-12-24T08:09:00+00:00")
+    if wrong:
+        wrong(crash(root / "h-2/judged"))
+    assert ended(root, "h-2", "NOT A RESULT: the kernel killed a process of this half for lack of memory:", KILLED,
+                 tmp=tmp_path).returncode == 0
+    text = again.again(root, checker)
+    assert list(before.values()) == [(2, 2)] and counts(text) == {name: (1, 2) for name in before}
+    assert row(text, "h-2")[1:4] == [*words, "no"] and row(text, "h-2")[-1] == "no_result:lack_of_memory"
+    assert "silence-h-2" not in text and "Neither" not in text
 
 
 def test_a_round_that_did_not_start_for_lack_of_memory(two, checker, tmp_path):

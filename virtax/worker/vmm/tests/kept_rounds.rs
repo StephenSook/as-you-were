@@ -54,6 +54,9 @@ const BOOTS: &str = "Linux version";
 /// How long a machine that goes on may take to say so, and a disk that is
 /// there to answer.
 const PATIENCE: Duration = Duration::from_secs(8);
+/// A call that stands for less than this is not given up yet: virtax pings
+/// every five seconds.
+const GIVES_UP: Duration = Duration::from_secs(5);
 
 fn wanted(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"))
@@ -214,8 +217,16 @@ fn open(keep: &Path) -> Open {
         let avail = read(queue.avail, 4 + 2 * usize::from(size));
         let used = half(&read(queue.used, 4), 2);
         let head = |at: u16| half(&avail, 4 + 2 * usize::from(at % size));
+        // As the table counts fewer answers than the used ring, the last one
+        // was given and its mark was still to go.
+        let table = &marks[index * row..];
+        let given = (half(table, 14) != used).then(|| half(table, 12));
+        let is_marked = |head: u16| table[16 + 16 * usize::from(head)] == 1;
+        if given.is_some_and(is_marked) {
+            println!("a request was answered and still marked as all ended");
+        }
         let mut marked: Vec<u16> = (0..size)
-            .filter(|head| marks[index * row + 16 + 16 * usize::from(*head)] == 1)
+            .filter(|head| is_marked(*head) && Some(*head) != given)
             .collect();
         let taken = used.wrapping_add(u16::try_from(marked.len()).unwrap());
         let mut by_index: Vec<u16> = (0..taken.wrapping_sub(used))
@@ -264,9 +275,8 @@ struct Round {
     ends: u64,
     /// How often the machine started again in its vmm.
     restarts: u64,
-    /// The calls that virtax gave up: it pings the machine, which here does
-    /// not answer, and ends a call that stands for some ten seconds.
-    given_up: u64,
+    /// Since when its last call stands.
+    called: Instant,
     /// Whether the storage server ends first every time, with a request in
     /// its hands.
     storage_first: bool,
@@ -418,7 +428,7 @@ impl Round {
         })
         .await;
         let msrs = vmm.msrs().await;
-        let round = Self {
+        let mut round = Self {
             keep,
             cluster,
             storage: Some(storage),
@@ -431,7 +441,7 @@ impl Round {
             typed: 0,
             ends: 0,
             restarts: 0,
-            given_up: 0,
+            called: Instant::now(),
             storage_first: false,
             differs: false,
             let_go: false,
@@ -460,11 +470,12 @@ impl Round {
     /// 12 and not 13". A caller made slow on purpose gives such words too, and
     /// with the wait no call was missing any more. What it was in that one run
     /// was not found: it was only made again in this way.
-    async fn call(&self) -> Result<(), String> {
+    async fn call(&mut self) -> Result<(), String> {
         if !self.strict.is_empty() {
             return Ok(());
         }
         let mut orders = self.vmm().orders.clone();
+        self.called = Instant::now();
         tokio::spawn(async move {
             let request = CallRequest {
                 method: "/virtax.init.Init/Which".into(),
@@ -750,6 +761,22 @@ impl Round {
         Ok(())
     }
 
+    /// What a machine that is silent wrote last to its console.
+    fn silent(&self, what: &str) -> String {
+        let said = self.said();
+        let last: Vec<_> = said.lines().rev().take(40).collect();
+        let last: Vec<_> = last.into_iter().rev().collect();
+        println!("{what}; its console ends with: {last:#?}");
+        let fault = ["BUG:", "Oops", "Kernel panic", "dev vda", "guest: DISK"];
+        let first = said
+            .lines()
+            .find(|line| fault.iter().any(|word| line.contains(word)));
+        match first {
+            Some(line) => format!("{what}; it says: {line}"),
+            None => what.to_owned(),
+        }
+    }
+
     /// Has the machine read all it has again, and works out what it says.
     async fn check(&self) -> Result<(), String> {
         self.seen.ask();
@@ -772,15 +799,18 @@ impl Round {
         let is = |name: &str| (name.to_owned(), says.text(name).to_owned());
         let mut wrong = Vec::new();
         let strict = !self.strict.is_empty();
+        let mut calls_ended = if strict { 0 } else { self.ends };
+        // virtax pings a machine that it calls, which here does not answer,
+        // and gives the call up after some ten seconds.
+        if self.called.elapsed() > GIVES_UP && says.number("calls_ended") == self.ends + 1 {
+            calls_ended = self.ends + 1;
+        }
         for (name, right) in [
             ("me", self.first.text("me").to_owned()),
             ("checked", slots.to_string()),
             ("chain", chain.trim().to_owned()),
             ("calls", if strict { 0 } else { self.ends + 1 }.to_string()),
-            (
-                "calls_ended",
-                if strict { 0 } else { self.ends + self.given_up }.to_string(),
-            ),
+            ("calls_ended", calls_ended.to_string()),
         ]
         .into_iter()
         .chain(
@@ -934,6 +964,10 @@ async fn the_checks_find_a_machine_that_goes_on_from_less() {
             assert!(tries < 20 + 10 * rounds, "{control:?}: the index was right");
             let mut round = Round::start(2).await;
             let went = go(&mut round, 1, control, Duration::ZERO).await;
+            let went = went.map_err(|why| match control.explains(&why) {
+                true => why,
+                false => round.silent(&why),
+            });
             let less = control != Control::IndexAlone || round.differs;
             match went {
                 Ok(_) if !less => continue,
@@ -1404,7 +1438,6 @@ async fn what_keeping_costs() {
         worked.report(&started, "of disk and net");
         round.work(busy).await;
         cost(&round).report(&worked, "of typing too");
-        round.given_up = 1;
         let checked = round.check().await;
         checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
     }
@@ -1584,7 +1617,8 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
         let after = places(&tap::standing(gate).await);
         let left_too = if edge == Edge::After { skipped } else { 0 };
         let sent = before - skipped + left_too..=after - skipped + left_too;
-        let (twice, missed) = (tap.twice(), tap.missed());
+        let ((again_there, unnumbered), missed) = (tap.twice(), tap.missed());
+        let twice = again_there.len();
         // Without the words, what another queue sent last leaves twice too.
         let as_seen = match forgets {
             true => twice as u64 >= again,
@@ -1597,9 +1631,12 @@ async fn a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends() {
             false => format!(" of {sent:?} sent"),
         };
         result(&format!(
-            "sent {edge:?}, word {}: {all} frames on the tap{sent}, {twice} of them twice, {missed} not seen, {checked:?}",
+            "sent {edge:?}, word {}: {all} frames on the tap{sent}, {twice} of them twice, {unnumbered} more alike that have no number, {missed} not seen, {checked:?}",
             if forgets { "gone" } else { "there" },
         ));
+        if !as_seen {
+            println!("the frames that came more than once: {again_there:#?}");
+        }
     }
     assert_eq!(wrong, 0);
 }

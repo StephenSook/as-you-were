@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -236,6 +237,24 @@ def test_a_silence_is_waited_for_to_its_end(stand, tmp_path, monkeypatch, short)
     assert next(e["data"] for e in w.steps if e["step"] == "stream")["waited_ms"] >= 2000
 
 
+@pytest.mark.parametrize("program", ["raise SystemExit(3)", "import time; time.sleep(60)"])
+def test_a_played_guest_that_does_not_begin_is_told(stand, monkeypatch, program):
+    """One that ended is told at once, and not only when its time is over."""
+    monkeypatch.setattr("stand.GUEST", program)
+    monkeypatch.setattr("stand.BEGINS", 2 if "sleep" in program else 60)
+    begin = time.monotonic()
+    with pytest.raises(RuntimeError, match="did not begin"):
+        stand()
+    assert time.monotonic() - begin < 30
+
+
+def test_no_round_with_another_kernel_in_the_guest(stand, tmp_path, monkeypatch):
+    """Both judges would say it too, but only when the crash is over."""
+    monkeypatch.setattr("stand.KERNEL", "6.8.0-other")
+    with pytest.raises(ValueError, match="unexpected guest kernel"):
+        stand().witness(tmp_path / "other", "caller")
+
+
 def test_no_answer_after_the_server_came_back(stand, tmp_path, short):
     result, steps = crash(stand(), tmp_path / "gone")
     assert result == {"verdict": "FAIL", "reason": "guest_silent"}
@@ -424,12 +443,13 @@ def test_virtax_that_needs_a_moment_after_the_crash(tmp_path, replay, says, late
 def test_a_crash_stops_the_whole_played_guest_at_once(stand):
     """Linux hands the word to stop to one thread, and the others run on until that one gets a processor. A guest that ran
     on read a file of the played server that was only half written, and answered that it has an error."""
-    rig, spins = stand(), "import threading\nthreading.Thread(target=lambda: print(1, flush=True) or all(iter(int, 1))).start()"
+    rig, spins = stand(), "import threading\nthreading.Thread(target=lambda: print(1, flush=True) or any(iter(int, 1))).start()"
     with subprocess.Popen([sys.executable, "-c", f"{spins}\nwhile all([1]): pass"], stdout=subprocess.PIPE) as child:
         try:
             child.stdout.readline()
             for _ in range(300):
                 rig.end(child)
+                assert len(os.listdir(f"/proc/{child.pid}/task")) == 2  # One that ends is not told to stop, and still runs.
                 tasks = Path(f"/proc/{child.pid}/task").glob("*/stat")
                 assert {task.read_text().rsplit(") ", 1)[1][0] for task in tasks} == {"T"}
                 child.send_signal(signal.SIGCONT)
@@ -460,3 +480,21 @@ def test_a_round_is_longer_than_all_its_waits(kind):
     assert longest == dict(qemu=300, metal=900)[kind] < virtax.WAIT[kind]
     assert run.ROUND[kind] >= virtax.WAIT[kind] + 2 * session.RECOVERY + virtax.ASK
     assert virtax.ASK == 60 == virtax.Rig.patience
+
+
+@pytest.mark.parametrize("silence", [20, 90, 200])
+def test_the_goodbye_is_longer_than_the_longest_pause_of_linux(monkeypatch, silence):
+    """The caller's Linux sends its last bytes again after a pause as long as all pauses before it, and at most after 120 s.
+    Only then the new guest can say that it does not know this connection. A real server starts anew in 90 s."""
+    clock = [silence]
+    ended = silence + min(silence, 120)
+    counted = []
+    caller = object.__new__(witness.Witness)
+    caller.sock = caller.reverse = SimpleNamespace(setsockopt=lambda *option: None)
+    monkeypatch.setattr(witness, "now", lambda: clock[0])
+    monkeypatch.setattr(witness.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    monkeypatch.setattr(witness, "counters", lambda sock, salt: dict(
+        state=witness.CLOSED if clock[0] >= ended else witness.OPEN))
+    monkeypatch.setattr(caller, "count_tcp", lambda: counted.append(witness.counters(None, b"")["state"]))
+    caller.farewell()
+    assert counted == [witness.CLOSED]

@@ -36,18 +36,21 @@ for ((i = 1; i <= restarts; i++)); do
   said=$(on 'for _ in $(seq 180); do ! systemctl list-jobs --no-legend | grep -q raise-arm || { sleep 1; continue; }; break; done
     cat /sys/kernel/kexec_crash_size; sudo raise loaded > /dev/null; echo $?; sudo raise status --json | grep -o "\"without_ms\": *[0-9]*" | grep -o "[0-9]*$"
     echo $(($(systemctl show --value -p ExecMainStartTimestampMonotonic virtax-worker) / 1000))
+    sudo sed -n "s/^ *\([0-9a-f]*\)-.* : Kernel code$/\1/p" /proc/iomem
     sudo sed -n "s/^ *\([0-9a-f-]*\) : Crash kernel$/\1/p" /proc/iomem' | xargs)
-  read -r bytes loaded without worker where <<< "$said"
+  read -r bytes loaded without worker own where <<< "$said"
   [ -n "$where" ] || [ "${bytes:-}" = 0 ] || { echo "start $i said: $said"; exit 1; }
   if [ "$bytes" = 0 ]; then none=$((none + 1)); elif [ "$bytes" -lt "$wanted" ]; then less=$((less + 1)); fi
   [ "$loaded" = 0 ] || unready=$((unready + 1))
   # Before virtax's worker there is no machine that a crash could end.
   alone+=($((without - worker)))
-  echo "start $i: $((bytes >> 20)) MiB at ${where:-no place}, raise loaded ends with $loaded, a second Linux waits after $without ms, the worker runs since $worker ms"
+  echo "start $i: $((bytes >> 20)) MiB at ${where:-no place}, this Linux at $own, raise loaded ends with $loaded, a second Linux waits after $without ms, the worker runs since $worker ms"
 done
 mapfile -t alone < <(printf '%s\n' "${alone[@]}" | sort -n)
 echo "from the worker's start to the second Linux: middle ${alone[restarts / 2]} ms, most ${alone[-1]} ms"
 echo "$restarts starts: $none without a place, $less with a smaller one, $unready without a second Linux that waits"
+# One restart makes a server ready for another test. That is no series, so it gives no facts.
+[ "$restarts" -gt 1 ] || exit $((none + less + unready != 0))
 commit=${COMMIT:-$(git rev-parse HEAD)}
 fact() { # fact <id> <value> <worst> <unit>
   printf 'FACT {"id": "%s", "value": %s, "unit": "%s", "n": %s, "worst": %s, "commit": "%s", "run": "%s"}\n' \

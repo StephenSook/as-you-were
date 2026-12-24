@@ -2,6 +2,8 @@
   "about": "What a round of stock.py has to show, written down before the first round that counts. stock_judge.py reads the numbers here, and it can give no reason that is not named here.",
   "writes": {"value": 16, "means": "So many writes each of the four programs has confirmed before psql opens its transaction."},
   "met_ms": {"value": 500, "means": "Each client waited longer than this for an answer after the order to crash. If one did not, its session met no crash, and the round is INCOMPLETE. It is `rest_ms` of bars.json."},
+  "region": {"value": 2, "INCOMPLETE": ["region_too_small"],
+    "means": "Before the order to crash the round reads what the kept region has for pages, and the memory of all machines on the server. The region needs so many times as much as they have together. It is 2 because a point of a machine can hold a page that the machine has again. The product asks for less: this is a limit of the test, so that no round is about a region that is full. It is asked of a round with our build alone: virtax alone keeps nothing, and nothing that its files say of a region changes its verdict. When it is not met, the round ends without an order to crash, and no round of its pair counts. An order that was given all the same counts as a round that did not go on, whatever its files say. When nothing could be read, the crash is ordered and counts, and again.txt says region_unread."},
   "points": [
     {"point": 1, "check": "witness",
      "shown": "The outside witness beside it says of the same crash that its machine went on, by all bars of bars.json. No file holds a key of the server: one that does is named before anything else, and ends the series.",
@@ -49,7 +51,7 @@
   ],
   "series": {
     "pairs": 3,
-    "means": "One crash with our second Linux and one of virtax alone, in turns, at least so many of each. Every order to crash counts, also one after which something broke off, and no round is left out or made again. The first round of each kind is kept unpacked, the others in an archive."
+    "means": "One crash with our second Linux and one of virtax alone, in turns, at least so many of each. Every order to crash counts, also one after which something broke off, and no round is made again under its old name. When the computer under the server had no memory left and its kernel ended the server or the caller, a round with our build counts as one that did not go on, and one of virtax alone does not count. One thing takes a pair out of the number, and it is known before the crash: when the round with our build got no order because of `region`, the round of virtax alone in its pair does not count either. Both stay in again.txt with the reason, and a new pair is played. The first round of each kind is kept unpacked, the others in an archive."
   },
   "measured": {
     "waited_ms": "The longest time from a question to its answer for each of the three, from the order to crash to the end of the round. No round fails because it is long."

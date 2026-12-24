@@ -147,6 +147,8 @@ this second network loses every connection through a public port: the answers of
 | Its address in the nft set `nets` | `outside.rs:36` | the machines |
 | Entry in `VIRTAX_PUBLIC` and `VIRTAX_SEGMENTS` of the ingress node for each public port | `network.rs:1279` | the cluster's state |
 
+A machine's frames to its gateway do not depend on the hardware address of the tap. The tap carries the program `at_the_machine` at `tc` ingress, set last (`network.rs:993` attaches it before the tap is brought up, and it stays through any later change of the device). Linux runs the `tc` ingress program as a frame comes in, before it reaches `ip_rcv_core`, where the kernel drops a frame whose destination hardware address is not the device's own (`PACKET_OTHERHOST`). The program ends every frame of the machine with one of two answers (`worker/ebpf/src/decision.rs`, `Decision::conclude`): it sends it on to another device (`bpf_redirect`, `bpf_redirect_peer`: the gateway device, a peer, the tunnel) or it drops it (`TC_ACT_SHOT`); it never lets a frame fall through to the host's own stack (no `TC_ACT_OK` in the program). A redirected frame leaves before `ip_rcv_core`, a dropped one is freed, so the kernel's address check never acts on it. The tap's own hardware address is therefore not on the path: whatever a race with udev leaves on the tap after a crash, the machine's frames still go on. The connections of the age trial all went on with none wrong and none backwards, which is this. It is virtax's own code.
+
 ## 6. What only the dead Linux had
 
 | What | Where | Without it |

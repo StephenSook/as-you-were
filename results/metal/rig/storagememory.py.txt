@@ -1,0 +1,65 @@
+# What the storage server keeps in memory while machines write for a long time, and who asks for it. usage: python storagememory.py <folder>
+import json, re, sys
+from datetime import datetime
+from pathlib import Path
+
+D = Path(sys.argv[1])
+
+
+def text(name): return (D / name).read_text(encoding="utf-8")
+def when(word): return datetime.strptime(word, "%Y-%m-%dT%H:%M:%SZ").timestamp()
+
+
+def fact(name, value, unit, n, worst=None):
+    print("FACT " + json.dumps({"id": f"storage-memory-{name}", "value": value, "unit": unit, "n": n, "worst": worst,
+                                "commit": "none, the programs are in results/metal/rig", "run": "bash results/metal/check.sh"}))
+
+
+looks = [dict(x.split("=", 1) for x in line.split()) for line in text("looks.txt").splitlines()]
+start = when(looks[0]["at"])
+own = [((when(x["at"]) - start) / 60, int(x["storage-server.anon_kb"])) for x in looks]
+print(f"{len(looks)} looks, {looks[0]['at']} to {looks[-1]['at']}. The storage server's own memory:")
+for minute in (0, 10, 20, 30, 40, 50, 60, 70, 90, 120, 150, 180, 210):
+    m, kb = min(own, key=lambda p: abs(p[0] - minute))
+    print(f"  after {m:5.0f} min {kb:7} KiB")
+print(f"  last, after {own[-1][0]:.0f} min {own[-1][1]} KiB")
+fact("first", round(own[0][1] / 1024), "MiB", 1)
+fact("after-70", round(min(own, key=lambda p: abs(p[0] - 70))[1] / 1024), "MiB", 1)
+fact("last", round(own[-1][1] / 1024), "MiB", 1)
+fact("hours", round(own[-1][0] / 60, 1), "hours between the first look and the last", len(own))
+
+for f in sorted(D.glob("heaps-*.txt")):
+    t = f.read_text(encoding="utf-8")
+    sizes = [int(kb) for kb, place in re.findall(r"^(\d+) ([0-9a-f]+)-[0-9a-f]+ *$", t, re.M) if int(place, 16) % (64 << 20) == 0]
+    print(f"{t.split()[0]}: {re.search(r'threads (\d+)', t)[1]} threads, {len(sizes)} heaps, of these with 900 KiB or more: {sum(s >= 900 for s in sizes)}")
+fact("heaps", len(sizes), "heaps", 1)
+fact("heaps-that-keep", sum(s >= 900 for s in sizes), "heaps with 900 KiB or more", 1)
+
+t = text("inside-the-heaps.txt")
+used, middle, end = map(int, re.search(r"in use (\d+) free in the middle (\d+) free at the end (\d+)", t).groups())
+print(f"inside the heaps: {used} KiB in use, {middle + end} KiB free and kept")
+fact("in-use", round(used / 1024), "MiB of the heaps in use", 1)
+fact("kept", round((middle + end) / 1024), "MiB of the heaps free and kept", 1)
+
+asked = re.findall(r"^@large\[([\w-]+), (\w+), (\d+)\]: (\d+)", text("large-pieces.txt"), re.M)
+for name in sorted({a[0] for a in asked}):
+    some = [(int(size), int(n)) for who, _, size, n in asked if who == name]
+    print(f"{name}: {sum(n for _, n in some)} requests of 256 KiB or more, the largest {max(some)[0]} bytes")
+fills = [(int(size), int(n)) for who, _, size, n in asked if who == "virtax-fill"]
+assert {size for size, _ in fills} == {1 << 20}
+rows = re.search(r"@sizes\[virtax-blk-io\]: *\n((?:\[.*\n?)+)", text("large-pieces.txt"))[1].strip().splitlines()
+top = [r for r in rows if int(re.search(r"\) +(\d+)", r)[1])][-1]
+print(f"the disks' own threads (virtax-blk-io): the largest requests are in the class {top.split(')')[0]})")
+fact("disk-threads-largest", int(re.search(r", (\d+)K\)", top)[1]), "KiB, the upper end of the largest class", 1)
+assert not any(who == "virtax-blk-io" for who, *_ in asked)
+started = len(re.findall(r"^fill ", text("fills.txt"), re.M))
+seconds = int(re.search(r"for (\d+) s", text("fills.txt"))[1])
+fact("fills", round(started / seconds * 60, 1), "threads a minute that fill a new file", started)
+
+wrote = {}
+for t0, layer, last, reached in re.findall(r"^(\S+)\s+layer=(\S+) log_end=(\d+) segments_reached=\d+ bytes_reached=(\d+)", text("logs.txt"), re.M):
+    wrote.setdefault(layer, []).append((t0[:19], int(last), int(reached)))
+busy = [v for v in wrote.values() if len(v) > 1]
+total = sum(v[-1][1] - v[0][1] for v in busy)
+print(f"{len(wrote)} disks, {len(busy)} busy: {total / 1e9:.1f} GB written into their logs from {busy[0][0][0]} to {busy[0][-1][0]}; what a log still reaches is at most {max(r for v in busy for _, _, r in v) / 1e6:.0f} MB")
+fact("written", round(total / 1e9, 1), "GB", len(busy))
