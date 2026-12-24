@@ -83,6 +83,8 @@ went=$(on "tail -n +$((wakes + 1)) /keep/raise/wakes.jsonl | jq -r .went_on")
   on "tail -n +$((wakes + 1)) /keep/raise/wakes.jsonl; raise status"
   echo "machine $machine: $began before the crash, ${now:-no answer} after it"
 } > "$out/after.txt" 2>&1
+# Or the server has more of them at each further round, until raise says that there are too many for its memory.
+on "vx machine stop $machine --force --wait && vx machine remove $machine --disks all" > /dev/null 2>&1 || echo "left: machine $machine"
 if [ "$kind $how" = 'net writes' ]; then
   check 'raise status named the card' 1 "$(grep -c "^note: this card was taken away from this Linux: $card " "$out/before.txt")"
   check 'no machine went on' false "$went"
