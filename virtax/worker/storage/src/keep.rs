@@ -643,7 +643,10 @@ fn answers(root: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
                     error.kind(),
                     io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
                 ) => {}
-            Err(error) => return Err(error),
+            Err(error) => {
+                let what = format!("{} cannot be read: {error}", path.display());
+                return Err(io::Error::new(error.kind(), what));
+            }
         }
     }
     Ok(answers)
@@ -705,21 +708,17 @@ impl Keep {
     }
 
     /// Takes the local store's id, as an answer is used with that store alone,
-    /// and reads what is kept of each disk. The store is at `local`.
-    pub fn with_store(&self, id: String, local: &Path) {
+    /// and reads what is kept of each disk. The store is at `local`. An error
+    /// when it cannot be read: a disk could then be served without anything
+    /// that is known of it.
+    pub fn with_store(&self, id: String, local: &Path) -> io::Result<()> {
         let _ = self.store.set((id, local.to_owned()));
         let mut records = self.records();
-        match self.kept() {
-            Ok(volumes) => {
-                for volume in volumes {
-                    // One that cannot be used is refused when it is opened.
-                    let _ = self.held(&mut records, &volume);
-                }
-            }
-            Err(error) => {
-                tracing::error!(%error, "the folder of the kept answers cannot be read: the worker is asked about the disks opened here alone")
-            }
+        for volume in self.kept()? {
+            // One that cannot be used is refused when it is opened.
+            let _ = self.held(&mut records, &volume);
         }
+        Ok(())
     }
 
     fn store(&self) -> &str {
@@ -914,12 +913,18 @@ impl Keep {
     }
 
     /// How many batches of `layer` were written before a machine was told so.
-    /// None when nothing has to say so: no disk that is kept has the layer, or
-    /// the worker gave the disk to another server since.
+    /// None when nothing has to say so: the worker gave its disk to another
+    /// server since, or no answer that can be read has the layer and it has no
+    /// mark.
     pub fn answered(&self, layer: &LayerName) -> Result<Option<u64>, EngineError> {
         let any = AnyLayer::Disk(layer.clone());
-        let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
-        if !self.records().held.values().any(ours) {
+        let (mut kept, mut ours) = (false, false);
+        for held in self.records().held.values() {
+            let has = held.record.has(&any);
+            kept |= has;
+            ours |= has && held.word.is_none();
+        }
+        if kept && !ours {
             return Ok(None);
         }
         let unsure = |why: &str| EngineError::NotAsAnswered {
@@ -929,7 +934,7 @@ impl Keep {
         let path = self.mark_of(layer);
         match Mark::read(&path) {
             // It was put there before the answer that names the layer.
-            Ok(None) => Err(unsure("its mark is missing")),
+            Ok(None) if ours => Err(unsure("its mark is missing")),
             Ok(batches) => Ok(batches),
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
                 Err(unsure("its mark is damaged"))
@@ -963,6 +968,18 @@ impl Keep {
                 tracing::warn!(%layer, %error, "the mark of a layer that is done with stays");
             }
             _ => {}
+        }
+    }
+
+    /// The marks of `layers`, of a disk that is not here any more, count no
+    /// longer, but for those of a layer that another disk here has too.
+    fn unmark_all<'a>(&self, records: &Records, layers: impl Iterator<Item = &'a LayerName>) {
+        for layer in layers {
+            let any = AnyLayer::Disk(layer.clone());
+            let ours = |held: &Held| held.word.is_none() && held.record.has(&any);
+            if !records.held.values().any(ours) {
+                self.unmark(layer);
+            }
         }
     }
 
@@ -1149,13 +1166,7 @@ impl Keep {
         records.asked.remove(volume);
         if let Some(held) = records.held.remove(volume) {
             self.no_longer_wait(held.record.layers());
-            for layer in held.record.layers() {
-                // A copy of the disk can have it too.
-                let any = AnyLayer::Disk(layer.clone());
-                if !records.held.values().any(|other| other.record.has(&any)) {
-                    self.unmark(layer);
-                }
-            }
+            self.unmark_all(&records, held.record.layers());
         }
         self.tables
             .lock()
@@ -1332,14 +1343,19 @@ impl Keep {
         said: Option<&Record>,
     ) -> io::Result<()> {
         let answer = said.map(|said| &said.volume);
+        let on = answer.and_then(|answer| answer.open.as_ref());
+        let ours = on.is_some_and(|on| on.as_str() == self.node);
         let held = match self.held(records, volume) {
             Ok(held) => held,
             Err(EngineError::Io { source, .. }) => return Err(source),
             // Nothing usable is kept of it: it is refused already.
-            Err(_) => return Ok(()),
+            Err(_) => {
+                if let Some(said) = said.filter(|_| on.is_some() && !ours) {
+                    self.unmark_all(records, said.layers());
+                }
+                return Ok(());
+            }
         };
-        let on = answer.and_then(|answer| answer.open.as_ref());
-        let ours = on.is_some_and(|on| on.as_str() == self.node);
         // A move keeps by its own steps whose it is, and what it kept is
         // refused after a crash. One lost stays so, whatever comes later, and
         // of one that was another's in between what was kept is old.
@@ -1377,6 +1393,10 @@ impl Keep {
         held.word = Some(why);
         // One the worker had agreed to is let go of by its orders.
         held.lost = held.open && held.unsure;
+        // First: a crash in between has it refused either way.
+        let layers: Vec<LayerName> = held.record.layers().cloned().collect();
+        self.unmark_all(records, layers.iter());
+        let held = records.held.get_mut(volume).expect("held above");
         self.settle(volume, held)?;
         held.unsure = false;
         Ok(())
