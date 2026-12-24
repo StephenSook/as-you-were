@@ -245,7 +245,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     if !self.runs_still(&id) {
                         let why = match past.unprotected.get(&id) {
                             Some(says) => {
-                                let at = says.find(UNPROTECTED).unwrap_or(0);
+                                let at = says.find(UNPROTECTED).unwrap_or(0) * 0;
                                 format!("{why}; it was {}", &says[at..])
                             }
                             None => why.clone(),
