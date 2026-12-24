@@ -183,8 +183,9 @@ def test_a_long_wait_before_the_last_line(lingering, tmp_path, replay):
     def line(t):
         change(raw, "events.jsonl", lambda lines: [
             e["data"].update(seen_ms=t) for e in lines if e["step"] == "panic"])
+    # The new caller knocks after that line, so the time of its answer goes with it.
     change(raw, "events.jsonl", lambda lines: [
-        e.update(t_ms=answers[n+2]["t_ms"] + 700) for e in lines if e["step"] == "panic"])
+        e.update(t_ms=answers[n+2]["t_ms"] + 700) for e in lines if e["step"] in ("panic", "new_connection")])
     def later(lines):
         for row in lines:
             if row["count"] > n + 2 if "step" not in row else row["t_ms"] > answers[n+1]["t_ms"]:
