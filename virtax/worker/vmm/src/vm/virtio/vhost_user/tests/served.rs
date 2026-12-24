@@ -2,7 +2,7 @@
 //! test needs of it.
 
 use std::os::unix::net::UnixListener;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 use tokio::sync::mpsc::unbounded_channel;
 use tokio_util::sync::CancellationToken;
@@ -35,15 +35,22 @@ const fn rings(at: u64) -> Rings {
 struct Disk {
     asked: Asked,
     refuses: AtomicBool,
-    /// It takes a link up and says nothing.
+    /// It takes a link up and says nothing, and so many it did so with.
     silent: AtomicBool,
+    silenced: AtomicUsize,
+    /// The link that it serves.
+    link: Mutex<Option<UnixStream>>,
     /// It has no table for the one that asks next.
     withholds: AtomicBool,
     /// The sectors that it was told to write.
     written: Mutex<Vec<u64>>,
 }
 
-struct Attaches;
+/// It answers each attach, and each detach but one of the first disk while it
+/// `hangs`.
+struct Attaches {
+    hangs: Arc<AtomicBool>,
+}
 
 #[tonic::async_trait]
 impl virtax_storage::storage_server::Storage for Attaches {
@@ -61,6 +68,10 @@ impl virtax_storage::storage_server::Storage for Attaches {
         &self,
         request: tonic::Request<DetachRequest>,
     ) -> Result<tonic::Response<DetachAnswer>, tonic::Status> {
+        let hangs = self.hangs.load(Ordering::SeqCst);
+        if hangs && request.get_ref().volume == DISKS[0] {
+            std::future::pending::<()>().await;
+        }
         Ok(tonic::Response::new(DetachAnswer {
             detached: request.into_inner().volume,
             superseded: false,
@@ -74,6 +85,8 @@ struct Served {
     runtime: tokio::runtime::Runtime,
     stop: CancellationToken,
     storage: crate::storage::Storage,
+    /// A detach of the first disk is not answered.
+    hangs: Arc<AtomicBool>,
     disks: [Arc<Disk>; 2],
     memory: Arc<std::fs::File>,
     machine: Machine,
@@ -98,8 +111,12 @@ impl Served {
             directory.path().join("blocks.sock"),
             CancellationToken::new(),
         );
+        let hangs = Arc::<AtomicBool>::default();
         runtime.block_on(async {
-            let service = virtax_storage::storage_server::StorageServer::new(Attaches);
+            let attaches = Attaches {
+                hangs: hangs.clone(),
+            };
+            let service = virtax_storage::storage_server::StorageServer::new(attaches);
             let router = tonic::transport::Server::builder().add_service(service);
             let (at, stopping) = (blocks.clone(), stop.clone());
             tokio::spawn(async move { virtax_program::serve_unix(router, &at, stopping).await });
@@ -165,6 +182,7 @@ impl Served {
             directory,
             runtime,
             stop,
+            hangs,
             disks,
             memory,
             machine,
@@ -243,10 +261,13 @@ fn seen(memory: &std::fs::File) -> GuestMemoryMmap {
 impl Disk {
     fn serve(&self, session: UnixStream, memory: &GuestMemoryMmap, rings: &Rings, table: &Path) {
         if self.silent.load(Ordering::SeqCst) {
+            self.silenced.fetch_add(1, Ordering::SeqCst);
             // Whoever waits for it all the same is seen to, and does not hang.
-            std::thread::sleep(3 * IN_FLIGHT);
+            session.set_read_timeout(Some(10 * IN_FLIGHT)).unwrap();
+            let _ = (&session).read_to_end(&mut Vec::new());
             return;
         }
+        *self.link.lock().unwrap() = Some(session.try_clone().unwrap());
         let watch = |request| {
             if request == SET_VRING_ENABLE {
                 let written = rings.carry_out(memory, base(&self.asked));
@@ -322,7 +343,8 @@ fn a_disk_whose_table_comes_late_goes_on_without_it() {
 fn a_start_does_not_wait_for_a_storage_server_that_is_silent_as_it_is_joined_again() {
     let (served, machine) = (Served::new(), machine());
     let [name, _] = DISKS;
-    let mut block = VhostUserBlock::pending(served.storage.clone(), name.into(), name.into(), 1, 1);
+    let block = VhostUserBlock::pending(served.storage.clone(), name.into(), name.into(), 1, 1);
+    let mut block = block.of_kept(true);
     let (_, serving) = joined(&mut block);
     block.keep(0);
     block.written();
@@ -362,5 +384,59 @@ fn a_disk_that_does_not_run_does_not_hold_its_machine_back() {
             }
             drop(vm);
         }
+    }
+}
+
+/// The first link of a disk is had in time or not at all, also when the
+/// storage server does not answer that the disk is let go then.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_first_link_that_says_nothing_is_not_waited_for() {
+    for carried in [true, false] {
+        let served = Served::new();
+        let state = served.state();
+        served.disks[0].silent.store(true, Ordering::SeqCst);
+        served.hangs.store(true, Ordering::SeqCst);
+        let began = Instant::now();
+        let refused = served.go_on(&state, carried).err().expect("it is refused");
+        let took = began.elapsed();
+        let why = format!("{refused:#}");
+        assert!(why.contains(LATE), "{why}");
+        assert!(took < 2 * IN_FLIGHT, "{took:?}, carried {carried}");
+        served.hangs.store(false, Ordering::SeqCst);
+    }
+}
+
+/// What opens a broken link again is made before the machine is kept. It does
+/// not wait longer for a storage server for that.
+#[test]
+#[ignore = "needs /dev/kvm"]
+fn a_link_that_is_opened_again_and_says_nothing_is_given_up() {
+    for carried in [true, false] {
+        let served = Served::new();
+        let state = served.state();
+        let (vm, _keep) = served.go_on(&state, carried).expect("it goes on");
+        vm.resume().expect("it runs");
+        let [disk, _] = &served.disks;
+        let runs = || count(&disk.asked, SET_VRING_ENABLE);
+        let within = |most: Duration, is: &dyn Fn() -> bool| {
+            let since = Instant::now();
+            while !is() && since.elapsed() < most {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            is()
+        };
+        let before = runs();
+        disk.silent.store(true, Ordering::SeqCst);
+        let link = disk.link.lock().unwrap().take().unwrap();
+        link.shutdown(Shutdown::Both).unwrap();
+        let silenced = || disk.silenced.load(Ordering::SeqCst) == 1;
+        assert!(within(PATIENT, &silenced), "it is not opened again");
+        disk.silent.store(false, Ordering::SeqCst);
+        assert!(
+            within(3 * IN_FLIGHT, &|| runs() > before),
+            "it waits for the one that says nothing"
+        );
+        drop(vm);
     }
 }

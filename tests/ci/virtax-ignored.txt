@@ -570,6 +570,8 @@ virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_repaired_disk_s_new_t
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user.rs	a_storage_server_that_is_stuck_as_a_disk_starts_is_not_waited_for	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user/tests/served.rs	a_disk_that_does_not_run_does_not_hold_its_machine_back	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user/tests/served.rs	a_disk_whose_table_comes_late_goes_on_without_it	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user/tests/served.rs	a_first_link_that_says_nothing_is_not_waited_for	kvm	needs /dev/kvm
+virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user/tests/served.rs	a_link_that_is_opened_again_and_says_nothing_is_given_up	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user/tests/served.rs	a_start_does_not_wait_for_a_storage_server_that_is_silent_as_it_is_joined_again	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vhost_user/tests/served.rs	no_disk_of_a_state_runs_before_every_one_has_its_table	kvm	needs /dev/kvm
 virtax-vmm	virtax/worker/vmm/src/vm/virtio/vsock/mod.rs	a_device_stopped_with_buffers_untold_tells_them_as_it_stops	kvm	needs /dev/kvm

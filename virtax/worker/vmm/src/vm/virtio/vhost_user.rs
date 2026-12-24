@@ -486,6 +486,17 @@ impl Link {
         within(&watched, until, || ask(self))
     }
 
+    /// Connects to what `lease` is of and opens the link, until `until` if
+    /// there is such a time.
+    fn reach(lease: &Lease, cpus: u16, until: Option<Instant>) -> anyhow::Result<Self> {
+        let ends = until.map(|until| (lease.storage(), until));
+        let stream = connect(lease.socket(), ends)?;
+        let watched = stream.try_clone()?;
+        within(&watched, until, || {
+            Self::open(stream, lease.volume().clone(), cpus)
+        })
+    }
+
     fn open(stream: UnixStream, volume: VolumeName, cpus: u16) -> anyhow::Result<Self> {
         let watched = stream.try_clone()?;
         let mut frontend = Frontend::from_stream(stream, 1);
@@ -631,7 +642,8 @@ pub struct Join {
     cpus: u16,
     queues: u16,
     /// Whether the machine is kept: it does not wait without end for a storage
-    /// server that is stuck.
+    /// server that is stuck. This is so from the first link on, and in each
+    /// copy.
     kept: bool,
     /// The disk of a kept machine while it has no link.
     was: Arc<Mutex<Option<Was>>>,
@@ -656,23 +668,29 @@ impl Join {
     /// served with the queues the block was made with. A kept machine's is
     /// open by `until`, or not at all.
     fn open(&self, until: Instant) -> anyhow::Result<(Link, Lease)> {
-        let until = self.kept.then_some(until);
-        let lease = match until {
-            Some(until) => self
-                .storage
-                .attach_within(&self.volume, &self.block, left(until)),
-            None => self.storage.attach(&self.volume, &self.block),
-        };
+        let until = self.limit(until);
+        let lease = attach(&self.storage, &self.volume, &self.block, until);
         *self.refused.lock().unwrap_or_else(PoisonError::into_inner) = match &lease {
             Err(refused @ Refused::NotServed { .. }) => Some(refused.to_string()),
             _ => None,
         };
         let lease = lease?;
-        let stream = connect(lease.socket(), until.map(|until| (&self.storage, until)))?;
-        let watched = stream.try_clone()?;
-        let link = within(&watched, until, || {
-            Link::open(stream, self.volume.clone(), self.cpus)
-        })?;
+        match self.link(&lease, until) {
+            Ok(link) => Ok((link, lease)),
+            Err(error) => {
+                let_go(lease, until);
+                Err(error)
+            }
+        }
+    }
+
+    /// `until`, if it counts for this machine.
+    fn limit(&self, until: Instant) -> Option<Instant> {
+        self.kept.then_some(until)
+    }
+
+    fn link(&self, lease: &Lease, until: Option<Instant>) -> anyhow::Result<Link> {
+        let link = Link::reach(lease, self.cpus, until)?;
         if link.queues != self.queues {
             return Err(OtherQueues {
                 volume: self.volume.clone(),
@@ -684,7 +702,7 @@ impl Join {
         if let Some(was) = self.was() {
             was.is(&link)?;
         }
-        Ok((link, lease))
+        Ok(link)
     }
 
     fn was(&self) -> Option<Was> {
@@ -699,13 +717,36 @@ impl Join {
     }
 }
 
+/// Asks the storage server for `volume`, until `until` if there is such a time.
+pub fn attach(
+    storage: &crate::storage::Storage,
+    volume: &VolumeName,
+    block: &virtax_machine::BlockName,
+    until: Option<Instant>,
+) -> Result<Lease, Refused> {
+    match until {
+        Some(until) => storage.attach_within(volume, block, left(until)),
+        None => storage.attach(volume, block),
+    }
+}
+
+/// Lets the volume go, and waits for the answer until `until` if there is such
+/// a time.
+fn let_go(lease: Lease, until: Option<Instant>) {
+    match until {
+        Some(until) => lease.let_go_within(left(until)),
+        None => drop(lease),
+    }
+}
+
 /// A link opened off the PCI root's lock for a block whose link broke,
 /// waiting for the block to start on it.
 type Ready = Arc<Mutex<Option<(Link, Lease)>>>;
 
 /// How long a stopped ring's requests still in flight are waited for, and how
-/// long the start of a kept disk may take, with each time it is joined again.
-const IN_FLIGHT: Duration = if cfg!(test) {
+/// long the start of a kept disk may take, with each time it is joined again,
+/// and its first link.
+pub const IN_FLIGHT: Duration = if cfg!(test) {
     Duration::from_secs(1)
 } else {
     Duration::from_secs(30)
@@ -801,9 +842,21 @@ pub struct VhostUserBlock {
 }
 
 impl VhostUserBlock {
-    pub fn new(lease: Lease, block: virtax_machine::BlockName, cpus: u16) -> anyhow::Result<Self> {
-        let stream = connect(lease.socket(), None)?;
-        let link = Link::open(stream, lease.volume().clone(), cpus)?;
+    /// The block that `lease` is of. That of a kept machine has its link by
+    /// `until`, or not at all.
+    pub fn new(
+        lease: Lease,
+        block: virtax_machine::BlockName,
+        cpus: u16,
+        until: Option<Instant>,
+    ) -> anyhow::Result<Self> {
+        let link = match Link::reach(&lease, cpus, until) {
+            Ok(link) => link,
+            Err(error) => {
+                let_go(lease, until);
+                return Err(error);
+            }
+        };
         Ok(Self {
             join: Join {
                 storage: lease.storage().clone(),
@@ -811,7 +864,7 @@ impl VhostUserBlock {
                 block,
                 cpus,
                 queues: link.queues,
-                kept: false,
+                kept: until.is_some(),
                 was: Arc::default(),
                 refused: Arc::default(),
             },
@@ -833,6 +886,12 @@ impl VhostUserBlock {
             away: false,
             until: None,
         })
+    }
+
+    /// The same block, of a machine that is `kept` or not.
+    pub fn of_kept(mut self, kept: bool) -> Self {
+        self.join.kept = kept;
+        self
     }
 
     /// The block as the machine has it now. If it is one that the machine had
@@ -897,19 +956,28 @@ impl VhostUserBlock {
             .ready
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .filter(|(_, lease)| lease.attachment() != 0);
+            .take();
         self.unlink();
         let started = Instant::now();
         let (mut link, lease) = match ready {
-            Some(ready) => {
+            Some((link, lease)) if lease.attachment() != 0 => {
                 // It was opened while the machine still had the link before.
-                if let Some(was) = self.join.was() {
-                    was.is(&ready.0)?;
+                if let Some(was) = self.join.was()
+                    && let Err(error) = was.is(&link)
+                {
+                    drop(link);
+                    let_go(lease, self.join.limit(until));
+                    return Err(error);
                 }
-                ready
+                (link, lease)
             }
-            None => self.join.open(until)?,
+            ready => {
+                if let Some((link, lease)) = ready {
+                    drop(link);
+                    let_go(lease, self.join.limit(until));
+                }
+                self.join.open(until)?
+            }
         };
         if let Some(changes) = &self.changes
             && let Err(error) = link.watch(changes.clone())
@@ -946,10 +1014,8 @@ impl VhostUserBlock {
                 shown: link.shown.clone(),
             }));
         }
-        let until = self.by(IN_FLIGHT);
-        match self.lease.take() {
-            Some(lease) if self.join.kept => lease.let_go_within(left(until)),
-            lease => drop(lease),
+        if let Some(lease) = self.lease.take() {
+            let_go(lease, self.join.limit(self.by(IN_FLIGHT)));
         }
     }
 
@@ -1360,7 +1426,7 @@ impl Backend for VhostUserBlock {
     }
 
     fn keep(&mut self, beside: u64) {
-        (self.beside, self.join.kept) = (Some(beside), true);
+        self.beside = Some(beside);
         // Queues that run already would have nothing to do with a new one.
         if self.link.is_some() && self.started.is_empty() {
             self.ask_for_table(QUEUE_SIZE);
@@ -1408,7 +1474,6 @@ impl Backend for VhostUserBlock {
             Some(region) => region.file.metadata()?.dev(),
             None => 0,
         });
-        self.join.kept = true;
         self.join.set_was(Some(Was {
             features: disk.features,
             shown: Arc::new(Shown::new(&was.device_config, self.join.queues)),
@@ -1598,7 +1663,10 @@ impl Backend for VhostUserBlock {
                 return Ok(());
             }
             tracing::info!(volume = %join.volume, "the block was joined again as its machine came to be held: what was opened is let go, and the block is joined at the resume");
-            drop(opened);
+            if let Some((link, lease)) = opened {
+                drop(link);
+                let_go(lease, join.limit(until));
+            }
             Err(super::Unjoined::Held)
         }))
     }
@@ -2712,7 +2780,7 @@ mod tests {
         file
     }
 
-    /// A disk of one queue whose link is yet to come.
+    /// A disk of a kept machine, of one queue, whose link is yet to come.
     fn disk() -> VhostUserBlock {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
@@ -2727,6 +2795,7 @@ mod tests {
             1,
             1,
         )
+        .of_kept(true)
     }
 
     /// A table of requests as a storage server that keeps it by name gives
