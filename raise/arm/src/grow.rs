@@ -121,7 +121,7 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
     let plan = || -> Result<(Plan, u64), String> {
         let text = |path: &str| fs::read_to_string(path).map_err(|error| format!("{path}: {error}"));
         let (dead, told) = Vmcore::open()?;
-        broken(&dead, &told)?;
+        let list = before(&dead, &told)?;
         let used = if TAKE_USED { Vec::new() } else { iommu::areas(&dead)? };
         let memory: Vec<Span> = dead.memory().map(|(at, bytes)| Span { at, bytes }).collect();
         let (size, own) = grow::blocks(Path::new(grow::BLOCKS))?;
@@ -137,6 +137,7 @@ fn look() -> Result<(Plan, u64), Vec<String>> {
             named: &grow::named(&text("/proc/iomem")?)?,
             kept: &kept,
             used: &used,
+            list,
             second: second.unwrap_or(0) << 20,
         })?;
         // The list of areas is only right when nobody wrote there meanwhile.
@@ -165,14 +166,15 @@ fn processors() -> Result<Vec<String>, String> {
     Ok(all)
 }
 
-/// The dead Linux kept away from pages that the hardware had found broken. Which ones is not read here, so with a single
-/// one nothing is taken.
-fn broken(memory: &Vmcore, told: &str) -> Result<(), String> {
+/// Where the dead Linux had found the list of the memory before it, when it was a second one too. It is an error when it
+/// kept away from pages that the hardware had found broken: which ones is not read here, so with a single one nothing is
+/// taken.
+fn before(memory: &Vmcore, told: &str) -> Result<Option<u64>, String> {
     let begins = beginning(told)?;
     let dead = Dead::new(memory, told, &build()?, begins)?;
-    let place = address("num_poisoned_pages")?.wrapping_sub(address("_stext")?).wrapping_add(begins);
-    match dead.u64(place)? {
-        0 => Ok(()),
+    let long = |name| dead.u64(address(name)?.wrapping_sub(address("_stext")?).wrapping_add(begins));
+    match long("num_poisoned_pages")? {
+        0 => Ok(Some(long("elfcorehdr_addr")?).filter(|at| *at != u64::MAX)),
         pages => Err(format!("{pages} pages of the dead Linux' memory were broken, and which ones is not known here")),
     }
 }

@@ -1,6 +1,6 @@
 //! The memory of the Linux that died, for the one that came after it: which of it may be taken, and the place for the
-//! next second Linux in it. A page is taken only when the dead kernel had it as memory, nothing in this Linux has a
-//! name for its block, and no area of [`crate::iommu`] is on it. Whatever nobody can say anything about stays away.
+//! next second Linux in it. A page is taken only when the dead kernel had its whole block as memory, nothing in this Linux
+//! has a name for that block, and no area of [`crate::iommu`] is on the page. Whatever nobody can say anything about stays away.
 
 use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
@@ -22,6 +22,9 @@ const SMALL_BLOCKS: u64 = 64 << 30;
 /// What a second Linux that runs above 4 GiB needs below: as much as the kernel sets aside at a start
 /// (DEFAULT_CRASH_KERNEL_LOW_SIZE), for devices that reach no further.
 const LOW: u64 = 256 << 20;
+/// The most that the list of a dead Linux' memory takes: one entry for each processor and each piece of memory that the
+/// kernel can have (crash_load_segments in arch/x86/kernel/crash.c, with 8192 of each).
+const LIST: u64 = 64 + 56 * (2 + 8192 + 8192);
 /// To describe a block the kernel needs a 64th of it. One that has less than this is no gain.
 const LEAST: u64 = 16;
 
@@ -83,6 +86,8 @@ pub struct Known<'a> {
     pub kept: &'a [Span],
     /// What devices still use.
     pub used: &'a [Area],
+    /// Where the dead Linux found the list of the memory of the one before it, when it was a second Linux itself.
+    pub list: Option<u64>,
     /// How many bytes the next second Linux needs.
     pub second: u64,
 }
@@ -92,15 +97,15 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
     if !size.is_power_of_two() || size < PAGE {
         return Err(format!("the kernel takes memory in blocks of {size} bytes, which cannot be"));
     }
-    let dead = join(known.dead.to_vec());
+    let dead = memory(known.dead, known.list);
     let numbers: BTreeSet<u64> = dead.iter().flat_map(|span| span.at / size..span.end().div_ceil(size)).collect();
     let used = join(known.used.iter().map(|area| Span { at: area.at, bytes: area.bytes }).collect());
     let (mut blocks, mut left) = (Vec::new(), Vec::new());
     for number in numbers {
         let block = Span { at: number * size, bytes: size };
-        let holes = holes(block, &dead, &used);
+        let holes = holes(block, &used);
         let missing: u64 = holes.iter().map(|hole| hole.bytes).sum();
-        let had = size - self::holes(block, &dead, &[]).iter().map(|hole| hole.bytes).sum::<u64>();
+        let had = had(block, &dead);
         let name = || known.named.iter().find(|(span, _)| span.touches(&block)).map(|(_, name)| name);
         let why = if known.kept.iter().any(|kept| kept.touches(&block)) {
             Some("it touches kept memory".into())
@@ -108,8 +113,12 @@ pub fn plan(known: &Known) -> Result<Plan, String> {
             Some("this Linux woke in a part of it".into())
         } else if let Some(name) = name() {
             Some(format!("{name} is in it"))
+        } else if had < size {
+            // Broken or persistent memory, for example. Only the Linux that the firmware started has a name for it, so the
+            // one after this one would find a hole in this block to be memory like all the rest of it.
+            Some("a part of it was no memory of the dead Linux".into())
         } else if size - missing < size / LEAST {
-            Some("hardly any of it was memory".into())
+            Some("devices still use nearly all of it".into())
         } else {
             None
         };
@@ -166,25 +175,36 @@ fn place(whole: &BTreeSet<u64>, size: u64, second: u64) -> (Result<Span, String>
     (Err(why), None)
 }
 
-/// The pages of a block that were no memory of the dead Linux, and those that somebody still uses.
-fn holes(block: Span, dead: &[Span], used: &[Span]) -> Vec<Span> {
-    let (mut holes, mut from) = (Vec::new(), block.at);
-    for span in dead.iter().filter(|span| span.touches(&block)) {
-        // A page that was memory only in part was none.
-        let (at, end) = (span.at.next_multiple_of(PAGE), span.end() / PAGE * PAGE);
-        if at > from {
-            holes.push(Span { at: from, bytes: at.min(block.end()) - from });
-        }
-        from = from.max(end);
+/// What was memory for the dead Linux. It has no name for the piece from which it learned that itself, because it was told
+/// to leave that alone: memory all the same, and nobody needs it any more.
+fn memory(dead: &[Span], list: Option<u64>) -> Vec<Span> {
+    let mut dead = join(dead.to_vec());
+    if let Some(at) = list
+        && !dead.iter().any(|span| (span.at..span.end()).contains(&at))
+        && let Some(bytes) = dead.iter().filter(|span| span.at > at).map(|span| span.at - at).min()
+        && bytes <= LIST
+    {
+        dead.push(Span { at, bytes });
     }
-    if from < block.end() {
-        holes.push(Span { at: from, bytes: block.end() - from });
-    }
-    for span in used.iter().filter(|span| span.touches(&block)) {
+    join(dead)
+}
+
+/// How many bytes of a block were memory. A page that was memory only in part was none.
+fn had(block: Span, dead: &[Span]) -> u64 {
+    let pages = |span: &Span| {
+        let (at, end) = (span.at.next_multiple_of(PAGE).max(block.at), (span.end() / PAGE * PAGE).min(block.end()));
+        end.saturating_sub(at)
+    };
+    dead.iter().map(pages).sum()
+}
+
+/// The pages of a block that somebody still uses.
+fn holes(block: Span, used: &[Span]) -> Vec<Span> {
+    let hole = |span: &Span| {
         let (at, end) = ((span.at / PAGE * PAGE).max(block.at), span.end().next_multiple_of(PAGE).min(block.end()));
-        holes.push(Span { at, bytes: end - at });
-    }
-    join(holes)
+        Span { at, bytes: end - at }
+    };
+    join(used.iter().filter(|span| span.touches(&block)).map(hole).collect())
 }
 
 /// In order, and one for all that touch.
@@ -349,6 +369,7 @@ mod tests {
         named: Vec<(Span, String)>,
         kept: Vec<Span>,
         used: Vec<Area>,
+        list: Option<u64>,
         second: u64,
     }
 
@@ -361,13 +382,15 @@ mod tests {
                 named: vec![(own, "System RAM".into())],
                 kept: Vec::new(),
                 used: Vec::new(),
+                list: None,
                 second: 200 * MIB,
             }
         }
 
         fn plan(&self) -> Plan {
-            let Server { own, dead, named, kept, used, second } = self;
-            plan(&Known { size: SIZE, own, dead, named, kept, used, second: *second }).expect("a plan")
+            let Server { own, dead, named, kept, used, list, second } = self;
+            let (list, second) = (*list, *second);
+            plan(&Known { size: SIZE, own, dead, named, kept, used, list, second }).expect("a plan")
         }
     }
 
@@ -515,21 +538,46 @@ mod tests {
     }
 
     #[test]
-    fn what_was_no_memory_of_the_dead_linux_is_a_hole() {
+    fn a_block_with_a_gap_that_has_no_name_stays_as_a_whole() {
         let mut server = Server::new();
-        // The list of its memory that the Linux before the dead one left has no name for anybody: 3 pages and a half.
+        // Broken or persistent memory has a name only in the Linux that the firmware started.
         let gap = 34 * SIZE + 100 * PAGE;
         let end = server.dead[2].end();
         server.dead[2] = span(BELOW_4G, gap - BELOW_4G);
-        server.dead.push(span(gap + 3 * PAGE + 2048, end - gap - 3 * PAGE - 2048 - 120 * MIB));
+        server.dead.push(span(gap + PAGE, end - gap - PAGE - 8 * PAGE));
         let plan = server.plan();
-        let block = plan.blocks.iter().find(|block| block.at == 34 * SIZE).expect("a block");
-        assert_eq!(block.holes, [span(gap, 4 * PAGE)]);
-        // The last one has only 8 MiB left, which is just enough.
-        let block = plan.blocks.last().expect("a block");
-        assert_eq!((block.at, &*block.holes), (39 * SIZE, &[span(39 * SIZE + 8 * MIB, 120 * MIB)][..]));
-        server.dead[3].bytes -= MIB;
-        assert_eq!(left(&server.plan()).last(), Some(&(39, 7, "hardly any of it was memory")));
+        assert_eq!(numbers(&plan), [1, 2, 3, 32, 33, 35, 36, 37, 38]);
+        let why = "a part of it was no memory of the dead Linux";
+        assert_eq!(left(&plan)[2..], [(34, 127, why), (39, 127, why)]);
+        // No row of blocks for the next second Linux goes over them, so there is none of five.
+        server.second = 640 * MIB;
+        let plan = server.plan();
+        assert_eq!((plan.place, plan.low), (Ok(span(36 * SIZE, 3 * SIZE)), Some(span(6 * SIZE, 2 * SIZE))));
+    }
+
+    #[test]
+    fn the_list_with_which_the_dead_linux_woke_is_memory() {
+        let mut server = Server::new();
+        let list = 34 * SIZE;
+        let end = server.dead[2].end();
+        server.dead[2] = span(BELOW_4G, list - BELOW_4G);
+        server.dead.push(span(list + LIST, end - list - LIST));
+        server.list = Some(list);
+        let plan = server.plan();
+        assert_eq!(numbers(&plan), [1, 2, 3, 32, 33, 34, 35, 36, 37, 38, 39]);
+        assert!(plan.blocks.iter().all(|block| block.holes.is_empty()));
+        // Larger than the kernel makes it, or somewhere else, or behind the end of all memory: that is something else.
+        let block = |server: &Server| numbers(&server.plan()).contains(&34);
+        server.dead[3] = span(list + LIST + 1, end - list - LIST - 1);
+        assert!(!block(&server));
+        server.dead[3] = span(list + LIST, end - list - LIST);
+        for wrong in [None, Some(list - PAGE), Some(list + PAGE), Some(u64::MAX)] {
+            server.list = wrong;
+            assert!(!block(&server), "{wrong:x?}");
+        }
+        server.list = Some(list);
+        server.dead.pop();
+        assert!(!block(&server));
     }
 
     #[test]
