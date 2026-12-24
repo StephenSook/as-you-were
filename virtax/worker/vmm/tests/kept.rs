@@ -464,7 +464,7 @@ fn compared(given: &[u8]) -> (u64, u64) {
 /// try says anything.
 const OWED: u64 = 3;
 
-async fn serial_input(program: Program, by: u64, without: Without) -> (u64, Little) {
+async fn serial_input(program: Program, by: u64, asked: Without) -> (u64, Little) {
     let rounds = number("VIRTAX_TRY_ROUNDS", 20);
     let mut little = Little::start(program).await;
     let mut next = 0;
@@ -480,7 +480,19 @@ async fn serial_input(program: Program, by: u64, without: Without) -> (u64, Litt
         type_on(&little, &mut next, by, little.said.count() + more).await;
         type_and_look(&little, &mut next).await;
         let (left, done) = little.crash();
-        if matches!(done.again, virtax_vmm::keep::access::Again::Recorded(_)) {
+        // A byte is lost alone when another one waits behind it: with none
+        // there, the port says 0 when it is asked again.
+        let waits = !serial_port(&little.kept)
+            .serial
+            .unwrap()
+            .in_buffer
+            .is_empty();
+        let recorded = matches!(done.again, virtax_vmm::keep::access::Again::Recorded(_));
+        let without = match recorded && !waits {
+            true => Without::Nothing,
+            false => asked,
+        };
+        if recorded && (waits || without == asked) {
             owed += 1;
         }
         let given = little.said.count();
@@ -495,7 +507,7 @@ async fn serial_input(program: Program, by: u64, without: Without) -> (u64, Litt
     println!(
         "kept: {round} ends, {owed} with an answer owed: {missing} bytes missing, {twice} twice"
     );
-    if without == Without::Answers {
+    if asked == Without::Answers {
         assert_eq!((missing, twice), (owed, 0), "each loses its byte alone");
     }
     (missing + twice, little)
