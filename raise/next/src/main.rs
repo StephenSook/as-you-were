@@ -20,6 +20,7 @@ use machines::Way;
 use programs::MACHINES;
 use raise_first::order::Order;
 use raise_first::{consoles, host};
+use raise_state::record::Record;
 use raise_state::room::Room;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -232,7 +233,10 @@ async fn before_machines<N, S>(far: bool, network: impl Future<Output = N>, stor
 }
 
 fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Steps) -> Result<(), String> {
-    let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine)));
+    let room = Arc::new(Room::open(room)?);
+    let record = Record::read(&room, order.number);
+    let written = |number| record.as_ref().is_ok_and(|record| record.machines().any(|(_, it)| it.machine == number));
+    let taps_of = |machine: &String| (machine.clone(), machines::taps_of(&Path::new(MACHINES).join(machine), written));
     let taps: BTreeMap<_, _> = kept.iter().map(taps_of).collect();
     // Its name leads to nothing any more once this program has gone over to the server's own drive.
     let program = File::open(NET).map_err(|error| format!("{NET}: {error}"));
@@ -267,7 +271,7 @@ fn go_on(order: &Order, room: &Path, kept: &[String], files: &Files, steps: &Ste
             done
         };
         let way = Way {
-            room: Arc::new(Room::open(room)?.to_vec()),
+            room: room.clone(),
             number: order.number,
             patience: PATIENCE,
             network: heard,
