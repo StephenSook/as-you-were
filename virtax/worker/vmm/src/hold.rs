@@ -460,6 +460,9 @@ pub struct Gate {
     instants: AtomicU64,
     /// The instant for which the machine stands now, 0 while it does not.
     stands: Arc<AtomicU64>,
+    /// The highest owner number that a word to this gate came under, or that
+    /// a refusal named: its own to begin with.
+    seen: AtomicU64,
     refused: Arc<AtomicBool>,
     why: Mutex<Why>,
 }
@@ -483,6 +486,7 @@ impl Gate {
             lanes: Mutex::default(),
             instants: AtomicU64::new(first_instant()),
             stands: Arc::default(),
+            seen: AtomicU64::new(owner),
             refused: Arc::default(),
             why: Mutex::default(),
         })
@@ -555,6 +559,7 @@ impl Gate {
                 asked: seen,
             });
         }
+        self.seen.fetch_max(seen, Ordering::AcqRel);
         self.refused.store(true, Ordering::Release);
         let mut said = self.why.lock().unwrap_or_else(PoisonError::into_inner);
         if said.refused.is_none() {
@@ -578,6 +583,9 @@ impl Gate {
     /// number says that a newer owner has the machine: it refuses the gate.
     /// A word under a lower number is an old one that arrives late.
     pub fn word_of(&self, owner: u64) -> Result<(), Unopened> {
+        // Kept also of a word that a refused gate does not take: who closes a gate after this one has to
+        // be above every number that was seen here.
+        self.seen.fetch_max(owner, Ordering::AcqRel);
         if let Some(why) = self.why().refused {
             return Err(Unopened::Refused(why));
         }
@@ -599,6 +607,12 @@ impl Gate {
 
     pub fn owner(&self) -> u64 {
         self.owner
+    }
+
+    /// The highest owner number seen at this gate. A gate that is refused
+    /// is followed only by one of an owner above it.
+    pub fn highest_seen(&self) -> u64 {
+        self.seen.load(Ordering::Acquire)
     }
 
     /// The owner this one took the machine from; 0 when there was none.
@@ -1124,6 +1138,19 @@ mod tests {
             Err(Unopened::NewerOwner { has: 2, seen: 3 })
         ));
         assert!(gate.refused());
+    }
+
+    #[test]
+    fn a_gate_keeps_the_highest_owner_number_that_was_seen_at_it() {
+        let gate = Gate::closed(5);
+        assert_eq!(gate.highest_seen(), 5);
+        gate.refuse(9, "the receiver said no").expect("refused");
+        assert_eq!(gate.highest_seen(), 9);
+        // A word that a refused gate does not take is still seen.
+        assert!(matches!(gate.word_of(12), Err(Unopened::Refused(_))));
+        assert_eq!(gate.highest_seen(), 12);
+        let _ = gate.word_of(7);
+        assert_eq!(gate.highest_seen(), 12, "it never goes back");
     }
 
     #[test]

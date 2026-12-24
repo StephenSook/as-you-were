@@ -7,7 +7,7 @@ use virtax_machine::proto as machine;
 use virtax_program::testing::{Running, unix};
 use virtax_vmm::proto::gate::gate_client::GateClient;
 use virtax_vmm::proto::gate::{
-    CloseRequest, GoOnRequest, LookRequest, OpenRequest, StillRequest, WaitRequest,
+    CloseRequest, GoOnRequest, LookRequest, OpenRequest, RefuseRequest, StillRequest, WaitRequest,
 };
 use virtax_vmm::vmm_client::VmmClient;
 use virtax_vmm::*;
@@ -429,6 +429,49 @@ async fn a_closed_gate_is_not_given_to_a_lower_owner_and_every_order_asks_whose_
         waits.message().contains("refused and stays so"),
         "{waits:?}"
     );
+}
+
+#[tokio::test]
+async fn a_refused_gate_is_followed_only_by_an_owner_above_every_number_seen_at_it() {
+    let directory = tempfile::tempdir().expect("a folder");
+    let orders = directory.path().join("vmm.sock");
+    let blocks = directory.path().join("blocks.sock");
+    let arguments = [
+        "--orders",
+        orders.to_str().expect("a path in words"),
+        "--storage",
+        blocks.to_str().expect("a path in words"),
+    ];
+    let mut running = Running::start(env!("CARGO_BIN_EXE_virtax-vmm"), &arguments);
+    let mut gate = GateClient::new(unix(&mut running, &orders).await);
+
+    gate.close(CloseRequest { owner: 5 }).await.expect("closed");
+    let refused = gate
+        .refuse(RefuseRequest {
+            seen: 9,
+            why: "owner 9 has the machine".into(),
+        })
+        .await
+        .expect("refused")
+        .into_inner();
+    assert!(refused.is_refused);
+
+    // Owner 6 is older than what was seen: the gate is refused and stays so.
+    let six = refusal(gate.close(CloseRequest { owner: 6 }).await);
+    assert!(six.message().contains("owner 9 was seen"), "{six:?}");
+    // Owner 9 is the one that the refusal was about: it has the machine elsewhere, not here.
+    let nine = refusal(gate.close(CloseRequest { owner: 9 }).await);
+    assert!(nine.message().contains("owner 9 was seen"), "{nine:?}");
+    let still = gate
+        .look(LookRequest {})
+        .await
+        .expect("a look")
+        .into_inner();
+    assert!(still.is_refused && still.owner == 5, "{still:?}");
+    // An owner above every number seen may take this monitor for its machine.
+    let ten = gate.close(CloseRequest { owner: 10 }).await.expect("taken");
+    let ten = ten.into_inner();
+    assert!(ten.owner == 10 && !ten.is_refused, "{ten:?}");
 }
 
 #[tokio::test]

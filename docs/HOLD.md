@@ -68,7 +68,7 @@ Service `virtax.vmm.gate.Gate` on the monitor's socket (`virtax/worker/vmm/proto
 
 A monitor that is not told `Close` builds and runs its machine as virtax does, with the transmit ring at vhost.
 
-**Every order asks first whose word it is.** An owner number is above 0. A word under the gate's own number is taken. A word under a lower number is an old one that arrives late: it changes nothing. A word under a higher number says that a newer owner has the machine: it refuses the gate, whatever the order was and also when it names no queue. `Close` on a gate that is closed already keeps that gate for the same number, gives it to a higher one, and refuses a lower one. `Look` says whether the gate is refused in a field of its own (`is_refused`), so that a refusal without a reason does not read as none.
+**Every order asks first whose word it is.** An owner number is above 0. A word under the gate's own number is taken. A word under a lower number is an old one that arrives late: it changes nothing. A word under a higher number says that a newer owner has the machine: it refuses the gate, whatever the order was and also when it names no queue. `Close` on a gate that is closed already keeps that gate for the same number, gives it to a higher one, and refuses a lower one. A refused gate keeps the highest number that was seen at it, also of words that it did not take, and is followed only by a gate of an owner above that number: the owner that a refusal was about does not close a gate here either. `Look` says whether the gate is refused in a field of its own (`is_refused`), so that a refusal without a reason does not read as none.
 
 **Who may open it.** Only the part that knows that a save is agreed, and only up to the places that this save holds. The monitor's socket is open to the worker alone (virtax keeps it so), and `Open` carries the caller's owner number: a number that is not the gate's own, so also an older one, opens nothing. Today nothing ties `Open` to a save yet: the tests open it by hand, and `docs/LIMITS.md` says so.
 
@@ -156,6 +156,21 @@ Each of these refusals has a test that is red when it is taken out (`virtax/work
 ## A take-over from a save is a step back
 
 A machine that comes back in its own server's memory after a crash of Linux goes on at the instruction where it stood: nothing went back. A machine that a new owner takes over from a save went back, by the time since that save, to a state that no caller outside has seen: every answer that left is in the save, and what the machine did after it left no trace outside. Inside, the step back can be seen: the clock, and random values. **Not built yet:** after such a take-over the machine has to be told that it is a new life of itself, so that it renews what must differ between two lives (virtax has a way for this after a move); until that is built, a take-over from a save is not offered.
+
+## Not tested
+
+These parts are written and read, and no test runs them. Each needs a machine that runs, or a disk that breaks.
+
+| what | why no test yet |
+|---|---|
+| `Still` refuses a state that lacks a disk which could not be made quiet | needs a disk whose link breaks under a running machine |
+| `GoOn` under a higher owner number pauses a machine that runs | the monitor's tests give it a machine that does not run |
+| a refusal makes the devices of a running machine quiet, and nothing leaves after it is answered | as the line before |
+| a monitor that takes a machine up refuses its gate when the kept order says so (`prepare`) | the kept file and its reading are tested; the take-up inside the monitor's orders is not |
+| a saver that asks `Still` while the worker resumes the machine | seen in a server round (`results/still-1`, `results/still-2`), not in a test that runs with the others |
+| the word before each frame, with a real tap and a monitor that is killed at the write | the lane that owns the kept machine writes that test |
+
+The three in the middle are for one round on a test server.
 
 ## The way out, and the receiver that is not built yet
 

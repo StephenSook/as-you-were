@@ -137,6 +137,15 @@ impl proto::gate_server::Gate for Orders {
             // the gate it has: its instants and its places are not begun anew by an order that came twice.
             let mut closed = lock(&shared.gate);
             let gate = match closed.as_ref() {
+                // A refused gate stays refused. Only an owner above every number that was seen at it can
+                // close a gate after it: a lower one is the owner that the refusal was about, or older.
+                Some(gate) if gate.refused() && gate.highest_seen() >= owner => {
+                    return Err(Status::failed_precondition(format!(
+                        "the gate is refused, and owner {} was seen at it: owner {owner} does not take it",
+                        gate.highest_seen()
+                    )));
+                }
+                Some(gate) if gate.refused() => hold::Gate::closed(owner),
                 Some(gate) if gate.owner() == owner => Arc::clone(gate),
                 Some(gate) if gate.owner() > owner => {
                     return Err(Status::failed_precondition(format!(
@@ -209,11 +218,17 @@ impl proto::gate_server::Gate for Orders {
     ) -> Result<Response<proto::Standing>, Status> {
         let proto::RefuseRequest { seen, why } = request.into_inner();
         self.blocking(move |shared| {
-            let Some(gate) = lock(&shared.gate).clone() else {
-                return Err(not_strict());
+            // Refused under the lock that a close takes: the gate that is refused is the one that is there
+            // now, and a close that comes at the same moment sees it refused or comes first.
+            let gate = {
+                let closed = lock(&shared.gate);
+                let Some(gate) = closed.as_ref() else {
+                    return Err(not_strict());
+                };
+                gate.refuse(seen, &why)
+                    .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
+                Arc::clone(gate)
             };
-            gate.refuse(seen, &why)
-                .map_err(|unopened| Status::failed_precondition(unopened.to_string()))?;
             stand_still(shared, &gate);
             Ok(Response::new(standing(&gate)))
         })
