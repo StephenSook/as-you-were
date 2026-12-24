@@ -545,6 +545,17 @@ Under results/ each run is packed (`1.tar.xz`), and a folder with several of the
 written by `cluster_sum.py` from these files alone. `cluster_sum.py --check <folder>` reads them again
 and compares. Where a run lies there unpacked too, its folder has to be the packed one, byte for byte.
 
+## A crash after an ordinary restart
+
+    bash tests/rounds/next.sh ready <n> <build>
+    bash tests/rounds/restarted.sh <n> <folder> 3
+
+The server is restarted in the usual way, three machines start again side by side from their disks, and then it
+crashes, three times one after the other. Each machine has to be the same start after the crash as before it, and
+virtax's worker has to have it again. The worker's record of their memory is read before and after each crash, and a piece
+that it gives to two machines is a failure, also when this crash did no harm: the next one can end both. No caller
+asks anything here, so how long the machines stood still, their connections and their disks are not looked at.
+
 ## The network alone
 
 These have their own form and no judge of the list above. Only `port.sh`, `opened.sh`, `asked.sh` and `late.sh` have a
