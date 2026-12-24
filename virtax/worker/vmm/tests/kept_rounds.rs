@@ -1007,6 +1007,57 @@ async fn a_machine_does_not_wait_for_its_storage_server() {
     assert!(word < held / 2 && answer > held && longest > 4900);
 }
 
+/// The kept answer about its disk is gone or torn, which says nothing of whose
+/// the disk is. Until the worker does, the machine runs on with its connection
+/// and what it asks of the disk waits.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_whose_disk_is_withheld_runs_on_until_the_worker_says_whose_it_is() {
+    let done = |says: &Says| says.number("writes") + says.number("reads");
+    for torn in [false, true] {
+        let mut round = Round::start(2).await;
+        round.work(Duration::from_millis(500)).await;
+        let Ended { left, before, .. } = round.stop(Control::None).await;
+        let directory = round.directory.path().to_owned();
+        let tables = Round::tables(&directory);
+        let answer = virtax_storage::kept_disk(&tables, storage::VOLUME).join("answer");
+        match torn {
+            true => std::fs::write(&answer, "torn").unwrap(),
+            false => std::fs::remove_file(&answer).unwrap(),
+        }
+        let alone = Storage::alone(&directory, &tables, true).await;
+        round.go_on(left).await.unwrap();
+        let seen = round.seen.clone();
+        let since = before.number("at_us");
+        let speaks = || seen.says().number("at_us") > since;
+        assert!(until(PATIENCE, speaks).await, "it says no more");
+        // What was answered before the end, and not told yet.
+        round.work(Duration::from_millis(500)).await;
+        let stood = seen.says();
+        round.work(Duration::from_secs(3)).await;
+        let says = seen.says();
+        let run_us = says.number("at_us") - stood.number("at_us");
+        let frames = says.number("received") - stood.number("received");
+        assert_eq!(done(&says), done(&stood), "its disk answers");
+        assert!(run_us > 2_000_000 && frames > 0, "{run_us} us, {frames}");
+        let lost = round.vmm.as_mut().unwrap().busy().await.lost;
+        assert_eq!(lost, [storage::VOLUME], "nobody is told of its disk");
+
+        alone.talk(&round.cluster).await;
+        let came = Instant::now();
+        round.storage = Some(alone);
+        let answers = || done(&seen.says()) > done(&says);
+        assert!(until(PATIENCE, answers).await, "its disk stands still");
+        result(&format!(
+            "withheld torn {torn}: ran {} ms with its disk withheld and received {frames} frames, its disk {} ms after the worker",
+            run_us / 1000,
+            came.elapsed().as_millis()
+        ));
+        round.work(Duration::from_millis(300)).await;
+        round.check().await.unwrap();
+    }
+}
+
 /// A disk that no driver has when both end is taken again by its driver under
 /// the new ones, and is as safe as before: also when the driver takes it
 /// before its storage server is there.
