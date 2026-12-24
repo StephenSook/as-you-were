@@ -30,6 +30,7 @@ pub(super) struct Working {
     passes: Arc<std::sync::atomic::AtomicUsize>,
     sockets: Sockets,
     runs: crate::work::runs::Runs,
+    pub(super) shared: Arc<crate::work::Shared<Local, FakeProcesses>>,
 }
 
 impl Working {
@@ -165,7 +166,7 @@ impl Host {
             .with_runs(runs.clone())
             .with_keeps(records.as_ref().map(|_| self.keeps()))
             .with_raised(records);
-        let passes = worker.passes();
+        let (passes, shared) = (worker.passes(), worker.shared());
         let stop = CancellationToken::new();
         let working = tokio::spawn(worker.work(stop.clone()));
         Working {
@@ -174,6 +175,7 @@ impl Host {
             passes,
             sockets,
             runs,
+            shared,
         }
     }
 

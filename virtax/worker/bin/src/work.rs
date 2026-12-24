@@ -1117,6 +1117,7 @@ struct Shared<C, P> {
     /// next look asks its vmm again until it answers.
     maybe_slowed: Mutex<BTreeSet<MachineId>>,
     written: written::Written,
+    standing: standing::Standing,
     /// This worker's last healthy round 0s' rates into each worker, unslowed:
     /// what a move's round 0 into that worker is judged against.
     recent_rates: Mutex<BTreeMap<NodeName, std::collections::VecDeque<f64>>>,
@@ -2833,6 +2834,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 switch_rests: Mutex::new(rests),
                 maybe_slowed: Mutex::new(BTreeSet::new()),
                 written: written::Written::default(),
+                standing: standing::Standing::default(),
                 recent_rates: Mutex::new(BTreeMap::new()),
                 move_connections: virtax_cluster::configuration::MoveConnections::default(),
                 cannot_release: AtomicBool::new(false),
@@ -7194,7 +7196,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             Ok(Holding::Machine(held, phase, has, boots, lost, reset, _)) if held == *id => {
                 running.phase = phase;
                 running.has = has;
-                if phase == Phase::Paused {
+                if phase == Phase::Paused && !self.shared.standing.holds(id, Instant::now()) {
                     runs::paused_said(&self.shared.runs, id);
                 }
                 say_lost(id, &lost);
@@ -7837,6 +7839,8 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
                 );
                 res?;
             }
+            (Some(Phase::Paused), Phase::Running)
+                if self.shared.standing.leaves(id, Instant::now()) => {}
             (Some(Phase::Paused), Phase::Running) => {
                 let span = machine_span(
                     virtax_program::telemetry::metrics::spans::MACHINE_RESUME,
@@ -11135,6 +11139,7 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
             waiting::forget(id);
         }
         self.shared.written.forget(id);
+        self.shared.standing.forget(id);
         if let Some(running) = self.running.take() {
             self.sockets_remove(id);
             runs::gone(&self.shared.runs, id);
@@ -11738,6 +11743,7 @@ pub(crate) mod protection;
 pub(crate) mod raised;
 mod redirect;
 pub mod runs;
+mod standing;
 mod stopping;
 mod straight;
 mod switch;
