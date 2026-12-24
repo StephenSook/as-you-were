@@ -11,7 +11,7 @@ STEPS = {"end": (1_000, 2_000), "again": (3_000, 4_000), "use": (5_000, 6_000)} 
 NOT_KEPT = "not protected: this server has no part for it"
 
 
-def look(boot, **machines):
+def look(boot, worker_run="a", **machines):
     """One look at the four machines: for each the number of its monitor or none, its boot id, its starts and its text."""
     seen = {}
     for name in worker.NAMES:
@@ -20,11 +20,20 @@ def look(boot, **machines):
                       "monitors": [{"pid": pid, "began": pid}] if pid else []}
         if pid:
             seen[name]["inside"] = {"code": 0, "out": [guest, "1", "2", str(starts)], "err": ""}
-    return {"boot": boot, "machines": seen}
+    return {"boot": boot, "machines": seen, "files": [], "worker": {"InvocationID": worker_run, "ActiveState": "active"}}
 
 
 def runs(old, new):
     return [{"InvocationID": old, "ActiveState": "active"}, {"InvocationID": new, "ActiveState": "active"}]
+
+
+def answers_of(name):
+    answers = [{"ns": at * 1_000_000, "answer": {
+        "q": at, "count": at, "boot": f"guest-{name}", "proof": hashlib.sha256(f"value {at}".encode()).hexdigest()}}
+        for at in range(1, 7_000, 10)]
+    for count, line in enumerate(answers, 1):
+        line["answer"]["count"] = count
+    return answers
 
 
 def good():
@@ -32,11 +41,6 @@ def good():
     later = {"stays": first["stays"], "lost": (None, None, None, worker.WHY), "strict": (None, None, None, worker.WHY_ALL),
              "plain": (24, "guest-plain-again", 2, f"{worker.WHY_ALL}; {NOT_KEPT}")}
     end = later | {"lost": (22, "guest-lost-again", 2, NOT_KEPT)}
-    answers = [{"ns": at * 1_000_000, "answer": {
-        "q": at, "count": at, "boot": "guest-stays", "proof": hashlib.sha256(f"value {at}".encode()).hexdigest()}}
-        for at in range(1, 7_000, 10)]
-    for count, line in enumerate(answers, 1):
-        line["answer"]["count"] = count
     return {
         "meta": {"tree": "none", "value": "value"},
         "before": look("old", **first), "after": look("new", **later), "after-again": look("new", **later),
@@ -45,7 +49,7 @@ def good():
         "again": {"restarted": {"virtax-control": 0, "virtax-worker": 0},
                   "services": {"virtax-control": runs("c", "d"), "virtax-worker": runs("b", "e")}},
         "use": {"point": {"id": "point", "ready": True}, "lost_is_free": 0.1, "strict_is_free": 0.1, "strict_is_refused": 0.1},
-        "answers": answers,
+        "answers": answers_of("stays"),
     }
 
 
@@ -66,10 +70,35 @@ def good_crash():
     }
 
 
+def good_after_restarts():
+    """A crash of the server whose worker had been started again three times."""
+    said = good_crash()
+    said["meta"]["after_restarts"] = "restarts-1"
+    return said | {"restarted": copy.deepcopy(said["before"])}
+
+
+def good_restarts():
+    """No crash: the worker of four healthy machines was started again three times."""
+    first = {name: (at, f"guest-{name}", 1, "") for at, name in enumerate(worker.NAMES, 11)} | {
+        "plain": (14, "guest-plain", 1, "not protected: the kept memory is full")}
+    said = {"meta": {"tree": "none", "value": "value", "load": "1 1 1", "restarts": 3},
+            "protected": dict.fromkeys(worker.NAMES, 0.1), "before": look("old", "a", **first),
+            "answers": {name: answers_of(name) for name in worker.NAMES}}
+    for at, (old, new) in enumerate(["ab", "bc", "cd"], 1):
+        said[f"restart-{at}"] = {"restarted": {"virtax-worker": 0}, "services": {"virtax-worker": runs(old, new)}}
+        said[f"after-{at}"] = look("old", new, **first)
+    return said
+
+
 def judged(folder, said):
     said = copy.deepcopy(said)
     lines = said.pop("answers")
     steps = STEPS
+    if isinstance(lines, dict):
+        steps = {f"restart-{at}": times for at, times in enumerate(STEPS.values(), 1)}
+        for name, those in lines.items():
+            (folder / f"caller-{name}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in those))
+        lines = []
     if "back" in said:
         steps = {name: STEPS[name] for name in ("again", "use")}
         (folder / "crash.txt").write_text(f"asked_ns={1_500 * 1_000_000}\nboot_before=old\npanic=Kernel panic\n")
@@ -82,7 +111,7 @@ def judged(folder, said):
     return worker.check(folder)
 
 
-@pytest.mark.parametrize("said", [good, good_crash])
+@pytest.mark.parametrize("said", [good, good_crash, good_after_restarts, good_restarts])
 def test_a_whole_round_is_accepted(tmp_path, said):
     assert judged(tmp_path, said()) == 0
 
@@ -179,6 +208,120 @@ def test_one_fault_after_a_crash_is_enough(tmp_path, fault):
     said = good_crash()
     fault(said)
     assert judged(tmp_path, said) == 1
+
+
+def other_machines_than_those_of_the_restarts(said):
+    said["restarted"]["machines"]["stays"]["monitors"] = [{"pid": 99, "began": 99}]
+
+
+def the_worker_was_started_again_in_between(said):
+    said["restarted"]["worker"]["InvocationID"] = "another"
+
+
+@pytest.mark.parametrize("fault", [other_machines_than_those_of_the_restarts, the_worker_was_started_again_in_between])
+def test_a_crash_after_restarts_comes_to_the_same_machines(tmp_path, fault):
+    said = good_after_restarts()
+    fault(said)
+    assert judged(tmp_path, said) == 1
+
+
+def a_restart_failed(said):
+    said["restart-2"]["restarted"]["virtax-worker"] = 1
+
+
+def one_restart_was_none(said):
+    said["restart-3"]["services"]["virtax-worker"] = runs("c", "c")
+
+
+def the_worker_ended_once_more_by_itself(said):
+    said["after-2"]["worker"]["InvocationID"] = "x"
+
+
+def the_worker_ended_between_two_restarts(said):
+    said["restart-3"]["services"]["virtax-worker"][0]["InvocationID"] = "x"
+
+
+def there_were_only_two(said):
+    said["meta"]["restarts"] = 2
+    del said["restart-3"], said["after-3"]
+
+
+def one_was_ended_and_started_from_its_disk(said):
+    said["after-2"]["machines"]["plain"] |= {
+        "monitors": [{"pid": 44, "began": 44}], "inside": {"code": 0, "out": ["guest-plain-again", "1", "2", "2"], "err": ""}}
+
+
+def the_same_number_is_another_monitor(said):
+    said["after-3"]["machines"]["lost"]["monitors"][0]["began"] = 99
+
+
+def one_has_two_monitors(said):
+    said["after-1"]["machines"]["lost"]["monitors"].append({"pid": 45, "began": 45})
+
+
+def one_is_refused(said):
+    said["after-1"]["machines"]["strict"]["get"]["waiting"] = "it did not come back"
+
+
+def one_lost_its_protection(said):
+    said["after-3"]["machines"]["stays"]["get"]["waiting"] = NOT_KEPT
+
+
+def one_was_never_protected(said):
+    said["before"]["machines"]["lost"]["get"]["waiting"] = NOT_KEPT
+
+
+def one_is_called_stopped(said):
+    said["after-3"]["machines"]["strict"]["get"]["phase"] = "stopped"
+
+
+def a_file_is_there(said):
+    said["after-2"]["files"] = ["stays.json"]
+
+
+def exec_does_not_work(said):
+    said["after-3"]["machines"]["lost"]["inside"] = {"code": 1, "out": [], "err": "no answer"}
+
+
+def one_connection_was_cut(said):
+    said["answers"]["strict"].append({"ns": 7_000 * 1_000_000, "end": "ConnectionResetError: reset"})
+
+
+def an_answer_is_missing(said):
+    del said["answers"]["plain"][250]
+
+
+def one_was_silent_during_a_restart(said):
+    began, over = (at * 1_000_000 for at in STEPS["again"])
+    for line in said["answers"]["lost"]:
+        if line["ns"] > began:
+            line["ns"] += over - began
+
+
+def the_server_crashed(said):
+    said["after-3"]["boot"] = "new"
+
+
+def it_is_on_another_worker(said):
+    said["after-2"]["machines"]["lost"]["get"]["on"] = "worker-1"
+
+
+@pytest.mark.parametrize("fault", [
+    a_restart_failed, one_restart_was_none, the_worker_ended_once_more_by_itself, the_worker_ended_between_two_restarts,
+    there_were_only_two, one_was_ended_and_started_from_its_disk, the_same_number_is_another_monitor, one_has_two_monitors,
+    one_is_refused, one_lost_its_protection, one_was_never_protected, one_is_called_stopped, a_file_is_there, exec_does_not_work,
+    one_connection_was_cut, an_answer_is_missing, one_was_silent_during_a_restart, the_server_crashed, it_is_on_another_worker])
+def test_one_fault_while_the_worker_is_started_again_is_enough(tmp_path, fault):
+    said = good_restarts()
+    fault(said)
+    assert judged(tmp_path, said) in (1, 2)
+
+
+@pytest.mark.parametrize("name", ["caller-plain.jsonl", "restart-2.json", "after-3.json", "steps.txt", "protected.json"])
+def test_a_round_with_restarts_that_did_not_keep_all_is_not_complete(tmp_path, name):
+    judged(tmp_path, good_restarts())
+    (tmp_path / name).unlink()
+    assert worker.check(tmp_path) == 2
 
 
 @pytest.mark.parametrize("name", ["again.json", "steps.txt", "worker.txt", "caller.jsonl", "faults.txt"])
