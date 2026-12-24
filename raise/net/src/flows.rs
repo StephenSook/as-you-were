@@ -188,7 +188,7 @@ pub fn find<M: Memory>(
 }
 
 /// Nanoseconds since the start of the dead kernel, at the last tick of its clock.
-fn now<M: Memory>(dead: &Dead<M>, shape: &Shape) -> Result<u64, String> {
+pub(crate) fn now<M: Memory>(dead: &Dead<M>, shape: &Shape) -> Result<u64, String> {
     let clock = shape.address("timekeeper_data")?;
     let place = |name: &str| {
         let place = shape.place(&format!("tk_data.timekeeper.tkr_mono.{name}"))?;

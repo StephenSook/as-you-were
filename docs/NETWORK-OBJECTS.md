@@ -38,7 +38,10 @@ network, which `raise-net follow <file>` keeps up to date while the server is we
   machines and ports of both, and those of a machine or a port that waits are put back with it: they go on when virtax has
   written where their packets go.
 - `raise-net status <file>` prints one line `NOT PROTECTED: <reason>` for each machine and public port that is not in the
-  list, for any other change that is missing, and when no program follows. It ends with 1 then, and with 0 without a line
+  list, for any other change that is missing, and when no program follows. It also reads this Linux' own memory
+  (`/proc/kcore`) in the very way in which `put` reads the dead one's, and compares what it finds with what virtax' maps
+  and the kernel's clock say themselves. If that fails or differs, it says `NOT PROTECTED` with the reason: after a crash
+  every public port and every machine would have to wait for virtax. It ends with 1 then, and with 0 without a line
   when everything is in the list. Only root can read the list and the file beside it, because it says where things lie in
   the kernel's memory; anybody else who asks gets `NOT PROTECTED` with that reason. That a program follows is told by its
   lock for writing on the file beside the list, and no other lock counts. `raise-net take <file>` writes the list once, for
