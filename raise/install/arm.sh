@@ -76,10 +76,14 @@ due() { # due <how raise loaded ended> <what it said>
   [ -z "$(find "$tried" -mmin "-$minutes" 2> /dev/null)" ] || { [ "$1" != 0 ] && [ "$2" != "$(cat "$tried")" ]; }
 }
 
+# systemd takes a unit of this name in /etc for ours. Whoever put it there loads the second Linux with it, maybe another
+# one, and so nothing else does.
+theirs() { [ -e /etc/systemd/system/raise-arm.service ]; }
+
 watch() {
   local said rc=0
   said=$("$lib/raise" loaded) || rc=$?
-  if ! comeback && due "$rc" "$said"; then
+  if ! comeback && ! theirs && due "$rc" "$said"; then
     # ignored: the next line asks again, and has its reasons too.
     bash "$lib/arm.sh" now || true
     rc=0
