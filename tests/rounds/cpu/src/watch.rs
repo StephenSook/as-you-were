@@ -69,7 +69,32 @@ fn exits(all: bool) {
     }
 }
 
+/// How many frames went through each card, and how the server's network stands.
+fn network() {
+    for card in fs::read_dir("/sys/class/net").into_iter().flatten().flatten() {
+        let count = |name: &str| {
+            let text = fs::read_to_string(card.path().join("statistics").join(name)).unwrap_or_default();
+            format!("{name} {}", text.trim())
+        };
+        let counts = ["rx_packets", "rx_dropped", "rx_errors", "tx_packets", "tx_dropped", "tx_errors"].map(count);
+        println!("round: look: card {:?}: {}", card.file_name(), counts.join(", "));
+    }
+    for arguments in ["neigh show", "route show", "-o address show"] {
+        let said = std::process::Command::new("ip").args(arguments.split(' ')).output();
+        let said = said.map_or_else(|error| error.to_string(), |said| String::from_utf8_lossy(&said.stdout).into_owned());
+        for line in said.lines() {
+            println!("round: look: ip {arguments}: {line}");
+        }
+    }
+    for (file, word) in [("/proc/net/snmp", "Ip:"), ("/proc/interrupts", ""), ("/proc/net/softnet_stat", "")] {
+        for line in fs::read_to_string(file).unwrap_or_default().lines().filter(|line| line.starts_with(word)) {
+            println!("round: look: {file}: {line}");
+        }
+    }
+}
+
 pub fn end(stands: bool) {
+    network();
     put("events/kvmmmu/kvm_mmu_set_spte/enable", "0");
     entries();
     exits(stands);

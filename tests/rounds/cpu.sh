@@ -149,7 +149,7 @@ unmade() { # only on this branch: a busy machine for a minute with no kernel mod
 
 round() { # round <kind> <number>
   local kind=$1 to=$out/$1-$2 crash=$(($2 % 4)) processors=${1%%-*} busy=0 plant=- clock='' moved=true
-  local boot from far faults=0 notifiers kept
+  local boot from far faults=0 notifiers kept wire
   mkdir "$to"
   case $kind in
     CONTROL-*) plant=${kind#*-} processors=2 busy=1 ;;
@@ -200,6 +200,10 @@ for (place, low, level), count in sorted(seen.items()):
   on python3 -I - < "$here/cpu/vectors.py" > "$to/vectors.txt"
   boot=$(on cat /proc/sys/kernel/random/boot_id)
   from=$(server console "$n" --size)
+  # Only on this branch: what goes over the wire, seen from this computer.
+  sudo -n tcpdump -Z root -l -i any -n -tt -s 96 host "$address" > "$to/wire.txt" 2>&1 &
+  wire=$!
+  sleep 1
   # The login never ends in order: its server is gone.
   if [ "$kind" != "${kind%-nmi}" ]; then server crash "$n" --by nmi | sed '/^boot_before=/d'
   else timeout 5 bash "${SERVER:-$here/../qemu/server.sh}" ssh "$n" "taskset -c $crash sh -c 'echo c > /proc/sysrq-trigger'" \
@@ -207,6 +211,7 @@ for (place, low, level), count in sorted(seen.items()):
   fi
   back "$boot"
   kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
+  sudo -n kill "$wire" 2> /dev/null || true
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
   # profile of their own says nothing here. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |

@@ -40,7 +40,7 @@ caller=$!
 python3 -I "$here/plain.py" wait "$out/caller.jsonl" "$value" 600 40
 server ssh "$n" 'virtax-worker --version; dmesg | tail -40; ls -la /root/raise; free -m; cat /proc/iomem | grep -i -A3 crash; journalctl -b -u raise-arm -u raise-net -u raise-state -u virtax-worker --no-pager | tail -80; grep -r . /sys/module/kvm_intel/parameters; lsmod | grep -i "kvm\|virtax"; raise-state arm; cat /proc/cpuinfo | sed -n 1,28p' > "$out/before.txt" 2>&1 || true
 # What goes over the wire, seen from the side that asks.
-sudo -n tcpdump -i any -n -s 96 -w "$out/wire.pcap" tcp port "$port" > "$out/tcpdump.txt" 2>&1 &
+sudo -n tcpdump -Z root -i any -n -s 96 -w "$out/wire.pcap" tcp port "$port" > "$out/tcpdump.txt" 2>&1 &
 wire=$!
 sleep 2
 said=$(server crash "$n")

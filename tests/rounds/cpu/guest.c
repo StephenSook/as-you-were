@@ -339,6 +339,11 @@ static int status(char *out, int room) {
   int bytes = snprintf(out, room, "me=%llx clock=%s used=%llu stat=%llu disk=%llu got=%llu bad_registers=%llu bad_rights=%llu bad_traps=%llu bad_blocks=%llu bad_words=%llu bad_alarms=%llu alarms=%llu due=%llu rang=%llu odd=%llu ",
     N(shown->name), clock, N(clock_ns(CLOCK_PROCESS_CPUTIME_ID) / 1000), N(charged()), N(shown->disk), N(shown->got), N(bad_registers),
     N(bad_rights), N(bad_traps), N(bad_blocks), N(bad_words), N(bad_alarms), N(alarms), N(due), N(rang), N(odd));
+  // Only on this branch: what this end of the connection waits for, and how often it has sent it again.
+  struct tcp_info wire = {0};
+  getsockopt(far, IPPROTO_TCP, TCP_INFO, &wire, &(socklen_t){sizeof wire});
+  bytes += snprintf(out + bytes, room - bytes, "unacked=%u backoff=%u resent=%u rto_us=%u heard_ms=%u ", wire.tcpi_unacked, wire.tcpi_backoff,
+    wire.tcpi_total_retrans, wire.tcpi_rto, wire.tcpi_last_ack_recv);
   bytes += row(out + bytes, room - bytes, "work", shown->work, 1);
   bytes += row(out + bytes, room - bytes, " tick", shown->tick, 1);
   bytes += row(out + bytes, room - bytes, " late", late, 1000);
