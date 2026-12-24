@@ -10,7 +10,9 @@
 
 Runs with different programs are never counted into one number: a folder has the runs of one commit and one virtax.
 Every run that was started is in its folder. One that broke off, so that nothing is known of any machine after a crash, is
-shown with what it broke off at. It counts as started and is in no other number."""
+shown with what it broke off at. It counts as started and is in no other number. When something is wrong with a run itself,
+its machines and their writes stay in every count, and none of them counts as one that went on or was kept.
+If there is a list of the runs that was written before they began (orders.txt), ordered.py holds the two against each other."""
 from collections import Counter
 from contextlib import contextmanager
 import json
@@ -22,8 +24,9 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "qemu")]
-from cluster_judge import expected, judge, words
+from cluster_judge import Run, expected, judge, whole, words
 from judge import read
+import ordered
 import record
 
 
@@ -90,6 +93,19 @@ def made_by(root):
     return {(row["provenance"]["commit"], row["virtax"]) for row in rows}
 
 
+def once(roots):
+    """A run that is shown twice is refused, whatever name it has the second time. What only one run can have: the starts of
+    its machines and of its servers, its sessions and its events."""
+    seen = {}
+    for root in roots:
+        c = Run(root)
+        for name in ({r.open.get(key) for r in c.live + c.then for key in ("boot", "session")}
+                     | {r.meta.get("event_id") for r in c.live + c.then}
+                     | {row["boot_before"] for row in c.crashes}) - {None}:
+            if seen.setdefault(name, root.name) != root.name:
+                raise ValueError(f"run {root.name} is run {seen[name]} once more, or a part of it")
+
+
 def broke_off(found):
     return {m["verdict"] for m in found["machines"].values()} <= {"INCOMPLETE"}
 
@@ -113,6 +129,12 @@ def went_down(found):
     return {i: m for i, m in found["machines"].items() if m["case"] != "live"}
 
 
+def none_kept(found):
+    """The same run, with every machine in it as one that was lost, and its disk with it."""
+    gone = dict(verdict="FAIL", on_disk=None, disk_survived=None, silence_ms=None, again_ms=None)
+    return dict(found, met={}, machines={i: dict(m, **gone, answered_beside=0) for i, m in found["machines"].items()})
+
+
 def unread(name, found):
     """The machines of a run of which it is not known what of their confirmed writes the disk had after the crash."""
     return [f"run {name}, machine {i}: " + ("nobody knows what was confirmed, so it is in no number of writes"
@@ -123,6 +145,8 @@ def unread(name, found):
 
 def numbers(name, found, commit):
     started, found = len(found), [f for f in found if not broke_off(f)]
+    # In a run that failed as a whole no machine went on, and there is no time to tell.
+    found = [f if whole(f) else none_kept(f) for f in found]
     # Those whose own server crashed. The others were only asked meanwhile, and have numbers of their own.
     crashed = [list(went_down(f).values()) for f in found]
     machines = [m for of_one_run in crashed for m in of_one_run]
@@ -178,7 +202,9 @@ def name_of(folder):
 
 
 def summary(folder):
+    order = ordered.match(folder)
     with runs(folder) as roots:
+        once(roots)
         found = {root: judge(root) for root in roots}
         makers = set().union(*map(made_by, found))
         said = {root: broken(root, one) if broke_off(one) else words(one) for root, one in found.items()}
@@ -187,10 +213,21 @@ def summary(folder):
     (commit, virtax), = makers
     ends = Counter(f["verdict"] for f in found.values())
     lines = [f"{name_of(folder)}: {len(found)} {"run" if len(found) == 1 else "runs"}, {virtax} Tests at {commit}: "
-             + ", ".join(f"{n} {end}" for end, n in sorted(ends.items())), ""]
+             + ", ".join(f"{n} {end}" for end, n in sorted(ends.items())),
+             "Which runs there would be was written down before the first one began, and each of them is accounted for"
+             if order else "No list written before these runs says how many there would be", ""]
     for root, one in found.items():
-        lines += [f"run {root.name}, " + ("as planned" if expected(one) else "NOT as planned"), said[root],
-                  *([] if broke_off(one) else unread(root.name, one)), ""]
+        called, code = order[root.name] if order else (None, None)
+        if order and (code == 0) != expected(one):
+            raise ValueError(f"{folder}: {called} ended with {code}, and its files say something else")
+        lines += [f"run {root.name}, " + (f"ordered as {called}, " if order else "")
+                  + ("as planned" if expected(one) else "NOT as planned"), said[root]]
+        if not broke_off(one):
+            lines += unread(root.name, one)
+            if not whole(one):
+                lines.append(f"Something is wrong with this run itself ({', '.join(one['of_run'] + one['gaps'])}). So none "
+                             "of its machines counts as one that went on, and all of them stay in every count below")
+        lines.append("")
     return "\n".join(lines + numbers(name_of(folder), list(found.values()), commit)) + "\n"
 
 

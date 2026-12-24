@@ -1,4 +1,5 @@
 cluster-plain-young-written: 3 runs, vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04. Tests at 0c54e1720db3695e8a1c3288b2b248a54c2cf43b: 3 FAIL
+No list written before these runs says how many there would be
 
 run 1, as planned
 machine 1 on worker-2, 24.0 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 80 (72 before the order to crash, 80 until the panic was seen), on its disk 0; marker True; started again after 16.0 s

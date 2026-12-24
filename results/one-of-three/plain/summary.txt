@@ -1,6 +1,7 @@
 one-of-three-plain: 1 run, vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 1 FAIL
+Which runs there would be was written down before the first one began, and each of them is accounted for
 
-run 1, as planned
+run 1, ordered as plain-19/one-1, as planned
 machine 1 on worker-2, 59.1 s old: FAIL guest_restarted, wrong_word, original_connection_lost, connection_reset, machine_started_again, disk_lost_writes; confirmed 68 (56 before the order to crash, 68 until the panic was seen), on its disk 0; marker True; started again after 14.9 s
   after 60 s `vx machine get` says: running, waiting for: nothing
 machine 2 on worker-2, 59.6 s old: FAIL guest_restarted, wrong_word, connection_reset, machine_started_again, disk_lost_writes; confirmed 47 (40 before the order to crash, 47 until the panic was seen), on its disk 0; marker True; started again after 15.1 s

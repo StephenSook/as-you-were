@@ -8,7 +8,7 @@ import pytest
 import cluster_judge
 import cluster_sum
 from conftest import change
-from test_cluster_judge import kept, lost, one_of_three  # noqa: F401: three played runs, made once
+from test_cluster_judge import kept, lost, one_of_three, play_all, quick  # noqa: F401: three played runs, made once
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 RECORDED = sorted(p.parent for name in ("cluster-*", "one-of-three/*") for p in RESULTS.glob(f"{name}/summary.txt"))
@@ -19,11 +19,16 @@ def test_the_recorded_runs_say_what_their_summary_says(folder):
     assert cluster_sum.main(["--check", str(folder)]) == 0
 
 
+@pytest.fixture(scope="session")
+def lost_again(tmp_path_factory):
+    return play_all(tmp_path_factory.mktemp("lost_again"), new=True)
+
+
 @pytest.fixture
-def series(lost, tmp_path):  # noqa: F811
+def series(lost, lost_again, tmp_path):  # noqa: F811
     folder = tmp_path / "cluster-played"
-    for name in "12":
-        shutil.copytree(lost, folder / name)
+    for name, run in (("1", lost), ("2", lost_again)):
+        shutil.copytree(run, folder / name)
     return folder
 
 
@@ -41,10 +46,10 @@ def test_two_plain_crashes_are_counted(series):
     assert found["server-up-s"] == (12.0, 6, 12.0)
 
 
-def test_a_run_that_broke_off_is_shown_and_not_counted(series, tmp_path):
+def test_a_run_that_broke_off_is_shown_and_not_counted(series, kept, tmp_path):  # noqa: F811
     cluster_sum.main([str(series)])
     before = facts(series)
-    shutil.copytree(series / "2", series / "3")
+    shutil.copytree(kept, series / "3")
     for path in [*(series / "3").glob("*-panic"), series / "3/2-live"]:
         shutil.rmtree(path)
     for name in ("crash.jsonl", "times.json"):
@@ -73,16 +78,56 @@ def test_a_summary_that_was_typed_is_found(series):
 
 def test_the_marker_is_what_the_machine_showed_and_not_what_the_test_wrote_of_it(series):
     """meta.json has a field for it, and whoever writes that file can write anything there."""
-    cluster_sum.main([str(series)])
-    before = facts(series)["marker-kept"]
-    assert before[0] > 0
-    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=not rows[0]["disk_survived"]))
-    cluster_sum.main([str(series)])
-    assert facts(series)["marker-kept"] == before
+    marker = lambda: cluster_sum.judge(series / "1")["machines"]["3"]["disk_survived"]  # noqa: E731
+    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=False))
+    assert marker() is True
+    change(series / "1", "3-panic/meta.json", lambda rows: rows[0].update(disk_survived=True))
     change(series / "1", "3-panic/events.jsonl", lambda rows: [
         r["data"].update(disk="0" * 64) for r in rows if r["step"] == "inspection"])
-    cluster_sum.main([str(series)])
-    assert facts(series)["marker-kept"] == (before[0] - 1, *before[1:])
+    assert marker() is False
+
+
+def test_a_run_under_another_name_is_not_a_second_one(series):
+    """Every file of it says the same as before. It was counted twice."""
+    shutil.copytree(series / "1", series / "3")
+    with pytest.raises(ValueError, match="run 3 is run 1 once more"):
+        cluster_sum.main([str(series)])
+    # Nor when only one machine of it lies in another run.
+    shutil.rmtree(series / "3")
+    shutil.rmtree(series / "2/4-panic")
+    shutil.copytree(series / "1/4-panic", series / "2/4-panic")
+    with pytest.raises(ValueError, match="run 2 is run 1 once more, or a part of it"):
+        cluster_sum.main([str(series)])
+
+
+def test_a_run_that_failed_as_a_whole_adds_nothing_to_what_was_kept(kept, tmp_path):  # noqa: F811
+    """Its eight machines went on. But the cluster did not come back, and that run is no proof of anything."""
+    good = cluster_sum.judge(kept)
+    bad = json.loads(json.dumps(good))
+    bad.update(of_run=["control_plane_lost"], reasons=["control_plane_lost"], verdict="FAIL")
+    one, two = ({row["id"][2:]: (row["value"], row["n"]) for row in (
+        json.loads(line[5:]) for line in cluster_sum.numbers("x", runs, "1" * 40))} for runs in ([good], [good, bad]))
+    for name in ("went-on", "marker-kept", "confirmed-on-disk", "confirmed-before-on-disk",
+                 "confirmed-before-order-on-disk", "met-request", "met-guest-line"):
+        assert two[name] == (one[name][0], 2 * one[name][1])
+    assert two["silent-s"] == one["silent-s"] and one["went-on"] == (8, 8)
+    assert not cluster_sum.whole(bad) and not cluster_sum.whole(dict(good, gaps=["not_one_crash"]))
+    folder = tmp_path / "cluster-played"
+    shutil.copytree(kept, folder / "1")
+    change(folder / "1", "control.jsonl", lambda rows: [said.update(leader=None) for said in rows[1]["said"].values()])
+    cluster_sum.main([str(folder)])
+    assert "wrong with this run itself (control_plane_lost)" in (folder / "summary.txt").read_text()
+    assert facts(folder)["went-on"] == (0, 8, 0)
+
+
+def test_the_list_of_the_runs_is_held_against_what_their_files_say(series, monkeypatch):
+    monkeypatch.setattr(cluster_sum.ordered, "match", lambda folder: {"1": ("all-1", 0), "2": ("all-2", 0)})
+    assert cluster_sum.main([str(series)]) == 0
+    text = (series / "summary.txt").read_text()
+    assert "run 2, ordered as all-2, as planned" in text and "each of them is accounted for" in text
+    monkeypatch.setattr(cluster_sum.ordered, "match", lambda folder: {"1": ("all-1", 0), "2": ("all-2", 1)})
+    with pytest.raises(ValueError, match="all-2 ended with 1, and its files say something else"):
+        cluster_sum.main([str(series)])
 
 
 def test_runs_of_two_programs_are_no_series(series):
@@ -103,7 +148,7 @@ def test_machines_that_went_on_have_a_silence(kept, tmp_path):  # noqa: F811
     assert confirmed > on_disk == before > 0
 
 
-def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, tmp_path):  # noqa: F811
+def test_machines_beside_the_crash_are_counted_by_themselves(one_of_three, quick, tmp_path):  # noqa: F811
     """Four went on through the crash of their own server. The other four were only asked, and are in no sum with them."""
     folder = tmp_path / "results/one-of-three/played"
     shutil.copytree(one_of_three, folder / "1")
@@ -148,7 +193,11 @@ def test_a_disk_that_could_not_be_read_stands_in_the_summary(series):
         r["data"]["devices"].pop("kept") for r in rows if r["step"] == "inspection"])
     cluster_sum.main([str(series)])
     text = (series / "summary.txt").read_text()
-    assert facts(series)["disks-read"] == (15, 16, None) and "run 1, machine 3: its disk could not be read" in text
+    assert facts(series)["disks-read"] == (8, 16, None) and "run 1, machine 3: its disk could not be read" in text
+    # The judge asks for that disk too. So nothing of this run counts, and all that was confirmed in it is in the count.
+    assert "wrong with this run itself (round_does_not_count)" in text
+    on_disk, confirmed, _ = facts(series)["confirmed-on-disk"]
+    assert on_disk == sum(m["confirmed"] for m in cluster_sum.judge(series / "2")["machines"].values()) < confirmed
 
 
 def test_a_packed_series_says_the_same(series, tmp_path, capsys):
