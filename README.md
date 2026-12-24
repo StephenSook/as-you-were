@@ -1,12 +1,55 @@
 # As You Were
 
-When a virtax server crashes, the machines on it should carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
+When a virtax server crashes, the machines on it carry on where they were: same memory, same open connections, same confirmed writes. This repository builds that on virtax v0.1.19.
 
-**State: in work since 23 December 2026.** A virtual server with twelve machines on it crashed, and the machine under test went on in 5 of 5 counted rounds. <!-- fact: vx-went-on-qemu-00354d0e-00354d0e --> Two judges, written in two languages, say so from the raw files.
+A Postgres transaction, open while the server under it panics:
 
-Not shown yet by a counted round: a real server ([trials](results/metal/shut-way/README.md) are recorded), a processor by Intel, a loss of power, and a server that was left alone from the installation to the crash.
+```
+    0.000  postgres=# BEGIN;
+    0.000  BEGIN
+    0.000  postgres=# INSERT INTO panic.writes VALUES (0);
+    0.001  INSERT 0 1
+...
+    3.032  ---- its console: [   38.351742] Kernel panic - not syncing: sysrq triggered crash
+    3.125  postgres=# SELECT pg_backend_pid(), pg_current_xact_id(), pg_postmaster_start_time(), clock_timestamp();
+    6.067   pg_backend_pid | pg_current_xact_id |   pg_postmaster_start_time    |        clock_timestamp        
+    6.067  ----------------+--------------------+-------------------------------+-------------------------------
+    6.067               58 |                766 | 2026-12-24 14:57:23.707056+00 | 2026-12-24 14:57:30.139131+00
+...
+   11.610  postgres=# COMMIT;
+   11.616  COMMIT
+```
 
-## What a crash does
+`psql` and Postgres are the published ones, unchanged. Postgres runs in a virtax machine on a virtual server, and `psql` outside of it. The numbers on the left are seconds since `BEGIN`. The process and the transaction are the ones from before the panic. With virtax alone the connection broke at the panic, and the transaction was gone. Both sessions are in [`results/stock`](results/stock) from the first line to the last; here, lines are left out at the dots.
+
+## On a real server
+
+The Linux of a rented server was made to panic, and a caller on another server talked to a machine on it all the time.
+
+| | virtax v0.1.19 alone | with As You Were, build 35828c8be2ca |
+| --- | ---: | ---: |
+| Crashes after which the machine went on | 0 of 1 | 3 of 3 <!-- fact: rented-controls-1-went-on-metal-plain-35828c8b, rented-1-went-on-metal-35828c8b-35828c8b --> |
+| Writes confirmed before the crash and on the disk after it | 0 of 155 | 1,849 of 1,849 <!-- fact: rented-controls-1-confirmed-before-on-disk-metal-plain-35828c8b, rented-1-confirmed-before-on-disk-metal-35828c8b-35828c8b --> |
+| The caller heard nothing for | 68 s, then a new start | 2,130 ms, 2,155 ms and 3,405 ms <!-- not a result: the three are rented-1-silence-r-1 to r-3, the 68 s are of one control --> |
+
+Our installer put it on that server and its own service loaded the second Linux. The plan of the three was public before the first one, and all three are shown. Before them came five trials with this release, two of them with a crash, and none counts: [`results/rented-1`](results/rented-1/README.md) has them, with what went wrong. In two more controls we took one of our own parts away, and the machine did not go on: [`results/rented-controls-1`](results/rented-controls-1/README.md). <!-- not a result: counts of trials.txt and before.md -->
+
+One server, one kind of processor (AMD EPYC 4245P), one small machine, and a panic that was ordered: no hang, no loss of power, no broken drive.
+
+## How it works
+
+1. **Before.** The machines' memory lies in a region that this server's Linux does not use for itself. A second Linux is loaded into memory of its own and waits.
+2. **The panic.** Each processor writes down what only it knows of its machine. All but the one that crashed go to sleep in memory that is kept, and that one jumps into the second Linux. No firmware and no restart, so the memory stays as it is.
+3. **Silence.** Cards go on writing into memory after their Linux is dead. So the second one stops them before it looks at anything. When it is not sure of a card, or of anything else, no machine goes on: it says why and restarts the server as usual.
+4. **Back.** It finds each machine's memory again, puts the network and the storage server back, and gives every machine a new monitor over the old memory.
+5. **On.** The machine continues where it stood. Its clock has counted the pause, and its callers' TCP sends again what got no answer.
+6. **The rest.** The server's own system starts beside the running machines, and virtax's worker takes them back without a start.
+
+[`docs/DESIGN.md`](docs/DESIGN.md) names the code of each step and the test that turns red without it. [`docs/INSTALL.md`](docs/INSTALL.md) is for a server of your own.
+
+## The same on virtual servers
+
+Everything below ran on virtual servers, where anybody can repeat it. <!-- not a result: a sentence on the setting -->
 
 <!-- made by tests/rounds/arms.py readme -->
 
@@ -98,7 +141,7 @@ What this does not show:
 3. The page of the run ends with one line that says what came out: "./try ended with 0, both halves ran", or why there is no result. On a computer with a processor by Intel only the first half runs, and the page says so.
 
 Ten such jobs took between 4.2 and 13.3 minutes. <!-- fact: try-public-shortest, try-public-longest -->
-All ten ended with a round that counts: `results/ten-github-2.txt`. Those jobs ran the half with virtax alone. The half with our build was not shown on a public computer yet, and on some of them its machine does not start: `docs/LIMITS.md` says on which. The ten ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
+All ten ended with a round that counts: `results/ten-github-2.txt`. Those jobs ran the half with virtax alone. Our build ran there too, in a run of its own: six jobs, each on a new computer. Five played, and in 5 of 5 the machine carried on. The sixth had a processor that was left out before the run began ([`results/github-ours`](results/github-ours/README.md)). <!-- fact: ours-public-carried-on --> That build is not the one in the tables, and `docs/LIMITS.md` says on which computers its machine does not start. The ten ran in this repository. The workflow needs no secret and no right but to read, so it should run in a fork as well, which was not tried.
 
 ## What is new
 
