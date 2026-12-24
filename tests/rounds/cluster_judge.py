@@ -297,7 +297,7 @@ def judge(root, checks=CHECKS):
         verdict = "FAIL"
     else:
         verdict = "INCOMPLETE" if gaps or said["INCOMPLETE"] or not c.machines else "PASS"
-    return dict(verdict=verdict, reasons=wrong + [name for name, _ in of_machines.most_common()], gaps=gaps,
+    return dict(verdict=verdict, reasons=wrong + [name for name, _ in of_machines.most_common()], gaps=gaps, of_run=wrong,
                 takeover=c.takeover, kept=said["PASS"], of=len(c.machines), met=dict(met),
                 machines={i: {k: v for k, v in m.items() if k not in ("beside", "boot")} for i, m in c.machines.items()},
                 second_linux={str(s["server"]): s["second_linux"] for s in c.servers},
@@ -349,25 +349,33 @@ def when(c):
 LOST = ("original_connection_lost", "connection_silent")
 
 
+def ready(found):
+    """Which servers were ready for a crash. One that did not crash needs nothing."""
+    return {n: second or n not in found["back"] for n, second in found["second_linux"].items()}
+
+
+def whole(found):
+    """Is nothing wrong with the run itself, whatever became of its machines? If something is, none of them counts as one
+    that went on. That a server without a second Linux starts again is no fault of the run."""
+    planned = {"server_started_again"} if found["takeover"] and not all(ready(found).values()) else set()
+    return not found["gaps"] and set(found["of_run"]) == planned
+
+
 def expected(found):
     """Did it come out as it has to? A machine goes on if a second Linux was ready on its server and on the one that all
     connections come in by. Any other one is lost, by name. This is about the plan and changes no verdict."""
-    # A server that did not crash needs none.
-    ready = {n: second or n not in found["back"] for n, second in found["second_linux"].items()}
-    if found["gaps"] or found["of"] != 8:
+    if not whole(found) or found["of"] != 8:
         return False
     for m in found["machines"].values():
-        if not ready[str(WORKERS[m["on"]])]:
+        if not ready(found)[str(WORKERS[m["on"]])]:
             good = (m["verdict"], m["reasons"][0]) == ("FAIL", "guest_restarted")
-        elif not ready["1"]:
+        elif not ready(found)["1"]:
             good = m["verdict"] == "FAIL" and m["reasons"][0] in LOST
         else:
             good = m["verdict"] == "PASS"
         if not good:
             return False
-    of_machines = {reason for m in found["machines"].values() for reason in m["reasons"]}
-    planned = {"server_started_again"} if found["takeover"] and not all(ready.values()) else set()
-    return set(found["reasons"]) - of_machines == planned
+    return True
 
 
 def words(found):

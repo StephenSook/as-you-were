@@ -1,4 +1,4 @@
-"""A new connection right after a crash, beside the two old ones. How soon it is answered is measured, and it moves nothing."""
+"""A new connection right after a crash, beside the two old ones. How soon it is answered is only measured."""
 import secrets
 import shutil
 
@@ -65,7 +65,7 @@ def test_the_question_writes_nothing(stand):
 @pytest.mark.parametrize("began,answered,there", [
     (REST, 40, True), (REST - 1, 40, False), (REST, -1, False), (None, None, False)])
 def test_only_what_the_old_linux_could_not_answer(recovered, tmp_path, replay, began, answered, there):
-    """`began` is counted from the last line of the old Linux, `answered` from there on. No verdict depends on it."""
+    """`began` is counted from the last line of the old Linux, `answered` from there on. No verdict depends on the time."""
     raw = shutil.copytree(recovered / "1-panic", tmp_path / "raw")
     panic = steps(raw)["panic"]
 

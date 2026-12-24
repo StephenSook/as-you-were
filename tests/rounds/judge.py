@@ -260,7 +260,11 @@ def same_guest(r):
 
 
 def new_connection(r):
-    """A second connection finds the same guest. How well it is there, the device checks see."""
+    """A new connection finds the same guest: right after the crash if one was answered there, and in the end. Another start
+    of it beside the old connections would be two guests. How well it is there, the device checks see."""
+    beside = r.steps.get("new_connection")
+    if beside and (beside["boot"] != r.open["boot"] or beside["word_ok"] is not True):
+        raise Violation("guest_restarted" if beside["boot"] != r.open["boot"] else "wrong_word")
     if "inspection" in r.steps:
         compare(r.steps["inspection"], r.open)
     elif r.case != "live" or r.crash:

@@ -214,6 +214,18 @@ def test_one_stalled_device(good, field):
     assert judge(good) == "FAIL"
 
 
+def test_the_files_of_a_failed_run_are_kept(tmp_path):
+    """They were deleted with all others, and nothing showed any more why a test had failed."""
+    from conftest import put_away
+    for failed in (False, True):
+        played = tmp_path / "played"
+        played.mkdir()
+        (played / "events.jsonl").write_text("what was seen")
+        kept = put_away(str(played), failed, kept=tmp_path)
+        assert not played.exists() and (kept is None) == (not failed)
+    assert (Path(kept) / "events.jsonl").read_text() == "what was seen"
+
+
 @pytest.mark.parametrize("field", ["cpus", "timers", "readback", "console", "kernel"])
 def test_missing_device(good, field):
     devices(lambda d: d.pop(field))(good)

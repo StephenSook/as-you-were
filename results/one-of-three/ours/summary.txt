@@ -1,6 +1,7 @@
 one-of-three-ours: 3 runs, vx 0.1.19+ayw.00354d0e3820, built from 00354d0e382012ab06546da6e6a9bf002b944e12. Tests at 50bfad96c47d4b7b59a6df0bc751111cad011ccb: 3 PASS
+Which runs there would be was written down before the first one began, and each of them is accounted for
 
-run 1, as planned
+run 1, ordered as ours-00354/one-1, as planned
 machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 69 ms for an answer. 175 of 175 questions were answered, at most 270 ms apart
 machine 10 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 124 ms for an answer. 175 of 175 questions were answered, at most 325 ms apart
 machine 3 on worker-3, 59.6 s old: PASS crash_survived; confirmed 113 (68 before the order to crash, 80 until the panic was seen), on its disk 113; marker True; silent for 2.3 s
@@ -16,7 +17,7 @@ virtax called no server dead
 leader: ctl-1 before, ctl-1 after
 PASS: 8 of 8 machines went on
 
-run 2, as planned
+run 2, ordered as ours-00354/one-2, as planned
 machine 9 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 86 ms for an answer. 174 of 174 questions were answered, at most 358 ms apart
 machine 10 on worker-2, whose server did not crash: PASS no_crash_continuous; waited at most 90 ms for an answer. 173 of 173 questions were answered, at most 389 ms apart
 machine 3 on worker-3, 59.8 s old: PASS crash_survived; confirmed 147 (54 before the order to crash, 65 until the panic was seen), on its disk 147; marker True; silent for 2.2 s
@@ -32,7 +33,7 @@ virtax called no server dead
 leader: ctl-1 before, ctl-1 after
 PASS: 8 of 8 machines went on
 
-run 3, as planned
+run 3, ordered as ours-00354/one-3, as planned
 machine 1 on worker-2, 59.9 s old: PASS crash_survived; confirmed 136 (54 before the order to crash, 64 until the panic was seen), on its disk 136; marker True; silent for 2.2 s
 machine 2 on worker-2, 59.7 s old: PASS crash_survived; confirmed 103 (38 before the order to crash, 44 until the panic was seen), on its disk 103; marker True; silent for 2.3 s
 machine 11 on worker-3, whose server did not crash: PASS no_crash_continuous; waited at most 117 ms for an answer. 175 of 175 questions were answered, at most 479 ms apart
@@ -51,6 +52,7 @@ PASS: 8 of 8 machines went on
 FACT {"id": "one-of-three-ours-runs", "value": 3, "unit": "runs", "n": 3, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-went-on", "value": 12, "unit": "machines", "n": 12, "worst": 4, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-marker-kept", "value": 12, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
+FACT {"id": "one-of-three-ours-disks-read", "value": 12, "unit": "machines", "n": 12, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-confirmed-on-disk", "value": 1364, "unit": "writes", "n": 1364, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-confirmed-before-on-disk", "value": 670, "unit": "writes", "n": 670, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}
 FACT {"id": "one-of-three-ours-confirmed-before-order-on-disk", "value": 560, "unit": "writes", "n": 560, "worst": null, "commit": "50bfad96c47d4b7b59a6df0bc751111cad011ccb", "run": "one-of-three-ours"}

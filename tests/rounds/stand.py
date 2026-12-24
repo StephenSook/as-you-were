@@ -83,6 +83,7 @@ exec(compile(source.replace("IDLE = 150 ", f"IDLE = {idle} "), work, "exec"),
 
 class Stand(Rig):
     patience = 2
+    looks = 2  # s. How long a new connection waits at most for the guest.
 
     def __init__(self, folder, *, cpus=2, away=None, slow=0.5, new=False, reset=False,
                  lost=False, takeover=False, forgets=False, idle=150, lingers=0, boots=0.3, kind="qemu"):
@@ -155,7 +156,7 @@ class Stand(Rig):
         return super().key_files(folder) if self.kind == "metal" else [folder / "key", folder / "ssh_host_ed25519_key"]
 
     def inspection(self, timeout=2):
-        return super().inspection(min(timeout, 2))
+        return super().inspection(min(timeout, self.looks))
 
     def ear(self):
         return self.listener

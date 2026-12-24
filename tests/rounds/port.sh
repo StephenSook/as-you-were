@@ -143,7 +143,7 @@ wait "$caller" || { cat "$out/caller-errors.txt"; exit 1; }
 caller=''
 
 for file in steps net; do on "cat /run/raise/$file.txt" > "$out/$file.txt" < /dev/null; done
-on "vx machine logs $machine" > "$out/machine.txt" 2>&1 < /dev/null
+[ "$kind" = asked ] || on "vx machine logs $machine" > "$out/machine.txt" 2>&1 < /dev/null # virtax may still be held up
 echo "raise-net: $(python3 -I "$here/objects.py" answer "$out/net.txt" || true)" # ignored: it says what is wrong, and the round counts
 [ "$kind" = asked ] && ways=asked || ways='in out'
 for way in $ways; do
