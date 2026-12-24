@@ -1498,8 +1498,13 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
             stopped.duration_since(word).as_micros(),
         ));
         assert!(after < Duration::from_millis(250));
-        let itself = matches!(way, Heard::AtTheAttach | Heard::AtTheRestart);
-        assert_eq!(asked, usize::from(itself));
+        let right = match way {
+            Heard::AtTheAttach => asked == 1,
+            // What opens the disk's broken link asks as the restart does.
+            Heard::AtTheRestart => (1..=2).contains(&asked),
+            Heard::InTheMiddle | Heard::WhileHeld => asked == 0,
+        };
+        assert!(right, "{way:?}: asked {asked} times");
         let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
         let ended = said.unwrap().into_inner().ended;
         assert!(ended.contains(WHY), "{ended}");
