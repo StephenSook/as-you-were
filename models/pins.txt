@@ -1,0 +1,20 @@
+doors-late | 2 0 {} 0 1 strict {"l2","nb"} {} | 47782
+doors-loss | 2 1 {1} 2 0 strict {"l2","nb"} {} | 323944
+doors-keep | 2 2 {} 0 0 keep {"l2","nb"} {} | 181
+log-turns | 3 2 0 TRUE Turns | 15012221
+log-story | 3 3 2 TRUE Story | 1327368
+log-allback | 2 2 4 TRUE AllBack | 602211
+log-alone | 2 2 2 FALSE Alone | 28697
+loose-log-turns-anyone-cuts | 3 2 0 TRUE Turns | 15489091
+loose-log-turns-cut-keeps-old-vote | 3 2 0 TRUE Turns | 14997929
+loose-log-turns-own-memory-not-read | 3 2 0 TRUE Turns | 14984549
+loose-log-allback-own-memory-not-read | 2 2 4 TRUE AllBack | 514883
+loose-log-allback-old-step-counts | 2 2 4 TRUE AllBack | 679767
+nocut-log-story | 3 3 2 TRUE Story | 1327368
+nocut-log-allback | 2 2 4 TRUE AllBack | 602211
+nocut-log-alone | 2 2 2 FALSE Alone | 28697
+doors-back | 3 1 {1} 0 0 strict {"nb"} {"old"} | 2831044
+doors-two | 2 2 {2} 1 0 strict {"l2","nb"} {} | 4535579
+doors-three | 3 1 {1} 0 0 strict {"l2","nb"} {} | 9572952
+doors-3loss | 3 1 {1} 1 0 strict {"l2","nb"} {} | 17198469
+doors-ident | 3 1 {} 0 0 strict {"l2","nb"} {} | 9519455
