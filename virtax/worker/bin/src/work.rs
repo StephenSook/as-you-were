@@ -4428,7 +4428,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         self.slots
             .retain(|id, slot| slot.busy.is_some() || slot.running.is_some() || here.contains(id));
         self.drop_idle_volumes(&state);
-        self.drop_removed_not_served(&state);
+        self.drop_removed_not_served();
         self.freeze_what_the_state_froze(&state);
         self.make_disks(&state);
         self.route();
@@ -4645,13 +4645,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// record of this worker's view, and a view only moves on, so a volume
     /// gone from it is removed, once the worker follows the cluster; one being
     /// made is not gone.
-    fn drop_removed_not_served(&self, state: &State) {
+    fn drop_removed_not_served(&self) {
         // A worker that does not follow the cluster yet, one started again,
         // may have a view that lacks a volume agreed before its start: gone
         // from it is no sign of a removal until it follows.
         if !self.shared.parts.cluster.follows_now() {
             return;
         }
+        // Read only now: the state of this pass may be from before that.
+        let state = self.shared.parts.cluster.state();
         let heard = &self.shared.parts.link.heard;
         let gone: Vec<VolumeName> = heard.read(|heard| {
             heard
