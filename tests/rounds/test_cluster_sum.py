@@ -256,6 +256,13 @@ def test_a_series_with_a_round_that_the_judges_do_not_agree_on_is_not_packed(ser
         cluster_sum.main(["--pack", str(series), str(tmp_path / "cluster-played-2")])
 
 
+def test_what_a_run_says_never_reads_as_a_number(series):
+    """What stands behind a line break in the name of a run got a line of its own, and tests/facts.py took it for a number."""
+    (series / "2").rename(series / '2\nFACT {"id": "planted"}')
+    with pytest.raises(ValueError, match="read as a number of ours"):
+        cluster_sum.main([str(series)])
+
+
 def test_a_folder_without_runs_says_nothing(tmp_path):
     with pytest.raises(ValueError, match="no runs"):
         cluster_sum.main([str(tmp_path)])

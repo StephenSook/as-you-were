@@ -2,6 +2,7 @@
 
 All rounds here are PLAYED: Linux loopback with the server from stand.py, made anew each time and
 never saved. They show what the judges do. They do not show that a virtax machine survived."""
+from mmap import MAP_SHARED, PROT_READ, mmap
 import os
 from pathlib import Path
 import shutil
@@ -18,6 +19,7 @@ from witness import Witness
 from work import BLOCK, advance, ledger, record as block, sha
 
 SOURCE = Path(__file__).with_name("recheck.go")
+MAP_LOCKED = 0x2000  # Of Linux on x86. This Python has no name for it.
 
 
 def step(name, edit):
@@ -664,16 +666,18 @@ def test_a_real_disk_that_lost_a_confirmed_number(filesystem, service, tmp_path)
     assert w.check()["reason"] == "continuous"
     w = Witness.open(target, tmp_path / "wiped")
     w.mark("boundary", {"case": "live"})
-    lost = block(w.written[1])
-    with image.open("r+b") as f:
+    lost, numbers = block(w.written[1]), folder / ledger(w.session)
+    # Locked, or a Linux that is short of memory drops what it knows of the file and reads it from the disk again.
+    with image.open("r+b") as f, numbers.open("rb") as kept, mmap(
+            kept.fileno(), 0, prot=PROT_READ, flags=MAP_SHARED | MAP_LOCKED):
         disk = f.read()
         assert disk.count(lost) == 1 and disk.index(lost) % BLOCK == 0
         f.seek(disk.index(lost))
         f.write(bytes(BLOCK))
         f.flush()
         os.fsync(f.fileno())
-    assert ledger(w.session).name in {p.name for p in folder.iterdir()}
-    assert (folder / ledger(w.session)).read_bytes() == b"".join(map(block, w.written))
+        os.posix_fadvise(kept.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        assert numbers.read_bytes() == b"".join(map(block, w.written))
     assert w.check()["reason"] == "disk_lost_writes"
 
 

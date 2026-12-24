@@ -7,6 +7,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -419,6 +420,32 @@ def test_virtax_that_needs_a_moment_after_the_crash(tmp_path, replay, says, late
     if (late, says) == (60, None):  # Form 5 took it as it was, because the second Linux can be without virtax.
         form_5(root / "1-panic")
         assert replay(root / "1-panic") == ("PASS", "crash_survived")
+
+
+def test_a_crash_stops_the_whole_played_guest_at_once(stand):
+    """Linux hands the word to stop to one thread, and the others run on until that one gets a processor. A guest that ran
+    on read a file of the played server that was only half written, and answered that it has an error."""
+    rig, spins = stand(), "import threading\nthreading.Thread(target=lambda: print(1, flush=True) or all(iter(int, 1))).start()"
+    with subprocess.Popen([sys.executable, "-c", f"{spins}\nwhile all([1]): pass"], stdout=subprocess.PIPE) as child:
+        try:
+            child.stdout.readline()
+            for _ in range(300):
+                rig.end(child)
+                tasks = Path(f"/proc/{child.pid}/task").glob("*/stat")
+                assert {task.read_text().rsplit(") ", 1)[1][0] for task in tasks} == {"T"}
+                child.send_signal(signal.SIGCONT)
+        finally:
+            child.kill()
+
+
+def test_only_a_number_puts_a_lost_one_back(stand):
+    """The guest's console writes ten times a second and took part in the count. Two of its lines could put the lost
+    number back before anybody looked, and in the middle of one the guest could read a count that was not there."""
+    rig = stand()
+    assert rig.inspection()["devices"]["console"]
+    (rig.folder / "written-again").write_text("9")
+    time.sleep(0.5)
+    assert (rig.folder / "written-again").read_text() == "9"
 
 
 @pytest.mark.parametrize("kind", ["qemu", "metal"])

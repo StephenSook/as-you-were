@@ -98,6 +98,11 @@ before the move is asked for, and lets the receipts for what the control nodes s
 The list was written at 09:03:29.553. Tests of commit db6575fe6.
   plain-crash-2 elsewhere NEW --cut
   plain-alive-2 elsewhere NEW --alive
+  09:04:47 plain-crash-2 begins
+  09:09:38 plain-crash-2 ended with 2
+  plain-crash-2 broke off: the server stood still after its panic and did not start again
+  09:09:50 plain-alive-2 begins
+  09:14:01 plain-alive-2 ended with 1
 
 What is expected is as written above for plain-crash-1 and plain-alive-1. alive-1 has ended by now, as was expected of it: two
 of the machine until the end of the watch, and a disk that does not start any more. The test itself called it INCOMPLETE,
@@ -109,6 +114,9 @@ plain-crash-2 broke off as well. Linux stands still after a panic unless it is t
 there with virtax alone, so server B did not come back at all, and the test waited for it in vain. Now the test tells B before its
 crash to start again 10 seconds after a panic. What it does then is its own.
 
+The list was written at 09:10:23.134. Tests of commit ed057e056.
   plain-crash-3 elsewhere NEW --cut
+  09:14:12 plain-crash-3 begins
+  09:16:27 plain-crash-3 ended with 0
 
 What is expected is as written above for plain-crash-1.

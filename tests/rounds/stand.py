@@ -61,12 +61,14 @@ os.sched_getaffinity = lambda pid: all_of_them(pid) - ({1} if pathlib.Path("proc
 opened = os.open
 def lossy(path, flags, *a, **k):
     lost, again = pathlib.Path("lost-block"), pathlib.Path("written-again")
+    if not str(path).startswith("witness.numbers-"):
+        return opened(path, flags, *a, **k)
     if flags & os.O_APPEND and again.exists():  # So many numbers later the program puts the lost one back.
         again.write_text(str(left := int(again.read_text()) - 1))
         if not left:
             lost.unlink()
             again.unlink()
-    if flags & os.O_DIRECT and str(path).startswith("witness.numbers-") and lost.exists():
+    if flags & os.O_DIRECT and lost.exists():
         data, at = bytearray(read_bytes(path)), int(lost.read_text()) * 4096
         data[at:at+4096] = bytes(4096)
         path = "surface"
@@ -201,7 +203,11 @@ class Stand(Rig):
             if args[0].startswith("kill -"):
                 how, pid = args[0].split()[1:3]
                 assert int(pid) == self.children[-1].pid
-                self.children[-1].send_signal(dict([("-STOP", signal.SIGSTOP), ("-CONT", signal.SIGCONT)])[how])
+                if how == "-STOP":
+                    self.halt(self.children[-1], signal.SIGSTOP)
+                else:
+                    assert how == "-CONT"
+                    self.children[-1].send_signal(signal.SIGCONT)
                 return ""
             return f"{self.boot}\nN\n{up}\n"
         if action == "console":
@@ -267,9 +273,16 @@ class Stand(Rig):
         self.end(child)
 
     def end(self, child):
-        child.send_signal(signal.SIGKILL if self.reset else signal.SIGSTOP)
+        self.halt(child, signal.SIGKILL if self.reset else signal.SIGSTOP)
         if self.away is not None:
             self.later(self.away, self.wake, child)
+
+    @staticmethod
+    def halt(child, how):
+        """Only when Linux says so do all threads of the guest stand still, or are gone. Until then some of them run on."""
+        child.send_signal(how)
+        if child.returncode is None:
+            os.waitid(os.P_PID, child.pid, os.WSTOPPED | os.WEXITED | os.WNOWAIT)
 
     def wake(self, child):
         with (self.folder / "went-on").open("a") as file:

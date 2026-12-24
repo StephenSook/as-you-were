@@ -224,7 +224,7 @@ def test_each_fault_is_named(case):
     assert names(files) == wanted
 
 
-def test_a_line_of_a_start_from_the_disk_is_no_fault():
+def from_the_disk():
     """virtax may start it from its disk on the first server: then another Linux writes behind the lines of the old one."""
     files = good()
     for one in files["caller"]:
@@ -232,9 +232,23 @@ def test_a_line_of_a_start_from_the_disk_is_no_fault():
             told, number = one["answer"], one["answer"]["line"] + 11
             told.update(boot="guest-2", run="c", count=told["count"] - 800, line=number, mark=line(number, "guest-2").split(" ")[-1])
     disk(files, lines((420, "guest-1"), (520, "guest-2")), lines((420, "guest-1"), (520, "guest-2"), (9, "guest-3")))
-    faults, notes = elsewhere.judge(files)
+    return files
+
+
+def test_a_line_of_a_start_from_the_disk_is_no_fault():
+    faults, notes = elsewhere.judge(from_the_disk())
     assert faults == []
     assert any("a start of it from its disk" in note for note in notes)
+
+
+def test_only_the_answers_of_the_machine_that_was_given_away_count_as_late():
+    """Seen in a round: the round starts the machine once more at its end, and the 23 answers of that start were counted too."""
+    files = from_the_disk()
+    files["caller"] += [answer(1110 + n / 10, n + 1, 950 + n, boot="guest-3", run="d") for n in range(23)]
+    late = "answers that came from the target's machine after it was given away: "
+    assert late + "0" in elsewhere.judge(files)[1]
+    files["caller"] += [answer(1130 + n / 10, 900 + n, 500 + n) for n in range(2)]
+    assert late + "2" in elsewhere.judge(files)[1]
 
 
 def alone():
@@ -501,6 +515,52 @@ def test_a_server_of_virtax_alone_is_told_to_start_again(plain, monkeypatch):
     one.target, one.plain = "62", plain
     assert one.crash() == {"asked_ns": "1"}
     assert ordered[0][2:] == ["crash", "62", *(["--restart", "10"] if plain else [])]
+
+
+ALIVE, RUNS_THERE = '{"failure": "conflict", "reason": "... or add --now if ..."}', '{"failure": "conflict", "reason": "... runs it"}'
+
+
+@pytest.mark.parametrize("knows_now, says, asked, word", [
+    (False, [(0, "{}")], [()], (0, "{}", None)),
+    (True, [(4, ALIVE), (0, "{}")], [(), ("--now",)], (0, "{}", dict(code=4, answer=ALIVE))),
+    (True, [(4, RUNS_THERE)], [()], (4, RUNS_THERE, dict(code=4, answer=RUNS_THERE))),
+    (True, [(0, "{}")], [()], (0, "{}", dict(code=0, answer="{}"))),
+])
+def test_the_operator_says_now_only_after_a_refusal_that_asks_for_it(knows_now, says, asked, word):
+    one, heard, says = elsewhere.Round.__new__(elsewhere.Round), [], list(says)
+    one.machine, one.vx = M, lambda *words, fails: heard.append(words) or says.pop(0)
+    assert one.word(knows_now) == word
+    assert heard == [("machine", "back", M, "--silent", *more) for more in asked]
+
+
+def test_a_vx_that_knows_now_has_to_refuse_without_it():
+    files = good()
+    files["back"]["without_now"] = dict(code=4, answer=ALIVE)
+    assert names(files) == set()
+    files["back"]["without_now"] = dict(code=0, answer="{}")
+    assert names(files) == {"not_refused"}
+
+
+def test_a_vx_that_knows_now_does_not_want_it_for_a_server_that_the_cluster_calls_dead():
+    files = cut()
+    files["meta"]["late"] = True
+    files["back"]["without_now"] = dict(code=0, answer="{}")
+    assert names(files) == set()
+    files["back"]["without_now"] = dict(code=4, answer=ALIVE)
+    assert names(files) == {"refused"}
+
+
+def test_a_monitor_that_closes_a_file_meanwhile_is_still_seen(tmp_path):
+    """Seen in a round: one look of 101 did not have the machine, and the looks before and after it had the same program."""
+    one = tmp_path / "97"
+    for name in ("fd", "fdinfo"):
+        (one / name).mkdir(parents=True)
+        (one / name / "3").symlink_to(tmp_path / "closed")
+    (one / "cmdline").write_bytes(b"/usr/lib/virtax/virtax-vmm\0--socket\0/run/virtax/vmm/raised-mch_1.sock\0")
+    (one / "maps").write_text("")
+    (one / "stat").write_text("97 (virtax-vmm) S " + " ".join(["0"] * 10 + ["50", "40"] + ["0"] * 6 + ["64"] + ["0"] * 5))
+    assert [(m["pid"], m["used"]) for m in elsewhere.monitors("mch_1", tmp_path)] == [(97, 0.9)]
+    assert elsewhere.monitors("mch_2", tmp_path) == []
 
 
 def test_for_how_long_there_were_two_is_said_also_when_the_machine_never_ended():
