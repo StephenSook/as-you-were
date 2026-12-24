@@ -4,20 +4,25 @@
 //! folder [`FOLDER`] names. The file says that the machine is not to be
 //! started from its disks, whatever becomes of its vmm, of this worker or of
 //! its socket. This worker takes the file away in two cases only: it finds
-//! the machine running and it is the one the file means, or a person gave up
-//! what the machine had in its memory by stopping it. Without [`FOLDER`] in
-//! its environment a worker does none of this.
+//! the machine running and it is the one the file means, or the cluster has
+//! the machine stopped. That is so once a person stopped it, who gave up what
+//! it had in its memory, or once this worker said that it ended
+//! ([`super::not_back`]). Without [`FOLDER`] in its environment a worker does
+//! none of this.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
+use super::not_back::Next;
 use super::{Cluster, Held, HeldMachine, Processes, Shared, Worker, durable, lock, runs};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
-use crate::state::Phase;
+use crate::state::{Machine, Phase};
 use crate::waiting;
 
 /// The environment variable that names the folder of the files.
@@ -254,9 +259,9 @@ pub(super) struct Raised {
     /// not follow the cluster yet, does not have here: the view may be from
     /// before they came, so nothing of them is given up.
     pub(super) unsure: BTreeSet<MachineId>,
-    /// Those a person stopped: a start asked for before the stop was seen to
-    /// be over does not take that back.
-    given_up: BTreeSet<MachineId>,
+    /// When something was last asked of the cluster for each that did not come
+    /// back.
+    pub(super) asked: BTreeMap<MachineId, Instant>,
     /// Those that are this worker's again while its view does not follow the
     /// cluster yet, each with the file and the vmm it was judged by: their
     /// files stay until it does.
@@ -315,7 +320,7 @@ const LEFT_UNTIL_THEN: &str = "A vmm here has it too, and is left as it is until
 
 /// Why a machine with this file does not run, and what a person can do;
 /// `free` when a stop is enough.
-fn refusal(why: &str, free: bool) -> String {
+pub(super) fn refusal(why: &str, free: bool) -> String {
     let out = match free {
         true => {
             "to give up what it had in its memory, stop it: after that it can be started from its disks"
@@ -442,6 +447,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             }
             BTreeMap::new()
         });
+        // What the cluster agreed, without this worker's own reports that are
+        // on their way: they may be refused, or never come there.
+        let agreed = match follows && (!all.is_empty() || self.any_ended()) {
+            true => self.shared.parts.cluster.agreed(),
+            false => Arc::clone(&state),
+        };
         for (id, entry) in &all {
             if self.slots.get(id).is_some_and(|slot| slot.busy.is_some()) {
                 continue;
@@ -560,36 +571,30 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 }
                 continue;
             }
-            if free && stopping {
-                self.raised.given_up.insert(id.clone());
-            }
-            let over = here(id).is_none_or(|machine| machine.phase == Phase::Stopped);
-            if !free || !(stopping || (over && self.raised.given_up.contains(id))) {
-                alone.insert(id.clone(), refusal(&not_back, free));
-                if !free || may_come {
+            let next = self.next_for(
+                (&records, id, entry),
+                (free, may_come),
+                (&agreed, &state),
+                &not_back,
+            );
+            match next {
+                Next::Stops => {}
+                Next::Stands(why) => {
+                    alone.insert(id.clone(), why);
+                }
+                Next::MayRun(why) => {
+                    alone.insert(id.clone(), why);
                     untold.insert(id.clone());
                 }
-                continue;
-            }
-            if over {
-                tracing::warn!(%id, why = not_back, "a machine that did not come back was stopped: what it had in its memory is given up, and it may be started from its disks");
-                match self
-                    .not_ended(id)
-                    .and_then(|()| self.take_away(&records, id, entry))
-                {
-                    Ok(()) => {
-                        self.raised.given_up.remove(id);
-                    }
-                    Err(why) => {
+                Next::Free => {
+                    tracing::warn!(%id, why = not_back, "a machine that did not come back is stopped: what it had in its memory is given up, and it may be started from its disks");
+                    if let Err(why) = self.give_up(&records, id, entry) {
                         alone.insert(id.clone(), why);
                     }
                 }
-            } else if let Err(why) = Self::says_still(&records, id, entry) {
-                alone.insert(id.clone(), why);
-                untold.insert(id.clone());
             }
         }
-        let standing = self.ended_before(&state, follows, &all, &alone, &mut elsewhere);
+        let standing = self.ended_before(&agreed, follows, &all, &alone, &mut elsewhere);
         alone.extend(standing);
         for id in self.raised.alone.keys() {
             if !alone.contains_key(id) {
@@ -603,9 +608,14 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             if waiting::reason(id, waiting::Source::Worker).as_ref() == Some(why) {
                 waiting::over(id, waiting::Source::Worker);
             }
-            // Of one that is on another worker, that one speaks.
+            // Of one that is on another worker, that one speaks. One that this
+            // worker said to be stopped is on none.
             let runs = |slot: &super::Slot| slot.running.is_some();
-            if here(id).is_some() || self.slots.get(id).is_some_and(runs) {
+            let on_none = |machine: &Machine| machine.on.is_none();
+            if here(id).is_some()
+                || self.slots.get(id).is_some_and(runs)
+                || (state.machines.get(id).is_some_and(on_none) && self.noted(id).said)
+            {
                 waiting::says(id, waiting::Source::Raised, why.clone());
             }
         }
@@ -714,12 +724,15 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
             .collect()
     }
 
-    /// An error unless the file of `id` is still as it was `judged`, or gone.
-    /// Whoever writes these files may have refused the machine since.
-    fn says_still(records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
+    /// An error unless the file of `id` is still as it was `judged`. Whoever
+    /// writes these files may have refused the machine since.
+    pub(super) fn says_still(
+        records: &Records,
+        id: &MachineId,
+        judged: &Entry,
+    ) -> Result<(), String> {
         match records.entry(id) {
             Ok(entry) if entry == *judged => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             _ => Err(written_anew(&records.file(id))),
         }
     }
@@ -727,7 +740,12 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     /// Takes the file of `id` away if it is still as it was `judged`. It is
     /// read under a name that is written to no more, so that what goes is what
     /// was read.
-    fn take_away(&self, records: &Records, id: &MachineId, judged: &Entry) -> Result<(), String> {
+    pub(super) fn take_away(
+        &self,
+        records: &Records,
+        id: &MachineId,
+        judged: &Entry,
+    ) -> Result<(), String> {
         let (file, aside) = (records.file(id), records.aside(id));
         let steps = &*self.shared.steps;
         let stays = |error: &dyn std::fmt::Display| {

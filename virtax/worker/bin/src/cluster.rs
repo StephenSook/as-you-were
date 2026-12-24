@@ -192,6 +192,13 @@ pub trait Cluster: Send + Sync + 'static {
         false
     }
 
+    /// Whether the cluster has agreed that the machine waits for `why`: its
+    /// agreed `waiting` says so. What this worker says of it and what is still
+    /// on its way does not count.
+    fn tells(&self, _machine: &MachineId, _why: &str) -> bool {
+        true
+    }
+
     /// Whether this worker follows the cluster now, as [`Cluster::follows`]
     /// waits for: its view has applied a report of this program, so every
     /// report of an earlier run of it that the cluster agreed is in the view,

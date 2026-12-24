@@ -116,6 +116,12 @@ def waiting(machine):
     return get("machine", machine).get("waiting") or ""
 
 
+def is_lost(machine, why):
+    """Whether virtax has the machine stopped, says why, and its file is gone. No person stopped it."""
+    said = get("machine", machine)
+    return said["phase"] == "stopped" and why in (said.get("waiting") or "") and not (FILES / f"{machine}.json").exists()
+
+
 def make(kept=False):
     net = json.loads(vx("network", "create", "--name", "worker", "--json"))["id"]
     source, program = open("/root/python.disk").read().strip(), COUNT + open("/run/plain_guest.py").read()
@@ -157,7 +163,7 @@ def back(machines):
     return {"boot": BOOT.read_text().strip(),
             **until("stays", lambda: not (FILES / f"{stays}.json").exists() and run("systemctl", "is-active", "virtax-worker")[0] == 0, 120),
             **until("strict", lambda: not (FILES / f"{strict}.json").exists(), 60),
-            **until("lost_says_so", lambda: "did not come back" in waiting(lost), 60),
+            **until("lost_says_so", lambda: is_lost(lost, "did not come back"), 60),
             **until("plain_says_so", lambda: "started again from its disks" in waiting(plain), 120),
             **until("plain_answers", lambda: inside(plain)["code"] == 0, 60)}
 
@@ -188,7 +194,7 @@ def end(machines):
     return {"from": old, "boot": new, **gone, "worker": code, "err": err,
             "services": {"virtax-worker": [before, service("virtax-worker")]},
             **until("taken_back", lambda: not (FILES / f"{stays}.json").exists(), 90),
-            **until("lost_says_so", lambda: WHY in waiting(lost), 60),
+            **until("lost_says_so", lambda: is_lost(lost, WHY), 60),
             **until("strict_says_so", lambda: WHY_ALL in waiting(strict), 60),
             **until("plain_says_so", lambda: WHY_ALL in waiting(plain) and get("machine", plain)["phase"] == "running", 60),
             # virtax calls a machine running as soon as its processors run. Its disk is mounted a moment later.
@@ -216,9 +222,8 @@ def captured(machine):
 def use(machines):
     stays, lost, strict, _ = machines
     said = {"point": captured(stays)}
-    for machine in (lost, strict):
-        vx("machine", "stop", machine, "--force")
-    said |= until("lost_is_free", lambda: get("machine", lost)["phase"] == "stopped" and not (FILES / f"{lost}.json").exists(), 60)
+    vx("machine", "stop", strict, "--force")
+    said |= until("lost_is_free", lambda: is_lost(lost, WHY), 60)
     said |= until("strict_is_free", lambda: get("machine", strict)["phase"] == "stopped", 60)
     vx("machine", "start", lost, "--wait", seconds=120)
     vx("machine", "start", strict)
@@ -229,8 +234,7 @@ def use(machines):
 def use_kept(machines):
     stays, lost, *_ = machines
     said = {"point": captured(stays)}
-    vx("machine", "stop", lost, "--force")
-    said |= until("lost_is_free", lambda: get("machine", lost)["phase"] == "stopped" and not (FILES / f"{lost}.json").exists(), 60)
+    said |= until("lost_is_free", lambda: is_lost(lost, "did not come back"), 60)
     vx("machine", "start", lost, "--wait", seconds=120)
     return said | until("lost_answers", lambda: inside(lost)["code"] == 0, 60)
 
@@ -262,6 +266,10 @@ def pids(seen, name):
 
 def says(seen, name):
     return seen["machines"][name]["get"].get("waiting") or ""
+
+
+def phase(seen, name):
+    return seen["machines"][name]["get"]["phase"]
 
 
 def new_run(services, unit):
@@ -360,8 +368,9 @@ def judge_crash(folder, meta):
     print("  lost, which was kept, and a record of it was damaged")
     for at in ["after", "after-again"]:
         want(not pids(looks[at], "lost") and "did not come back" in says(looks[at], "lost"), f"{at}: it is not started: {says(looks[at], 'lost')!r}")
+        want(phase(looks[at], "lost") == "stopped", f"{at}: virtax has it {phase(looks[at], 'lost')}")
     want(used["lost_is_free"] is not None and guest(last, "lost") not in (None, guest(before, "lost")),
-         "a person stopped and started it: it runs from its disks")
+         "a person started it: it runs from its disks")
     want(starts(last, "lost") == 2, f"that was its second start: {starts(last, 'lost')}")
 
     print("  plain, which was not kept")
@@ -429,8 +438,9 @@ def judge_name_only(folder, meta):
     print("  lost, whose monitor was killed, with a file")
     for name in ["after", "after-again"]:
         want(not pids(looks[name], "lost") and WHY in says(looks[name], "lost"), f"{name}: it is not started: {says(looks[name], 'lost')!r}")
+        want(phase(looks[name], "lost") == "stopped", f"{name}: virtax has it {phase(looks[name], 'lost')}")
     want(used["lost_is_free"] is not None and guest(last, "lost") not in (None, guest(before, "lost")),
-         "a person stopped and started it: it runs from its disks")
+         "a person started it: it runs from its disks")
     want(starts(last, "lost") == 2, f"that was its second start: {starts(last, 'lost')}")
 
     print("  strict, whose monitor was killed, without a file")
