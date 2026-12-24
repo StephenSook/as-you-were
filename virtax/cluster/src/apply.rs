@@ -759,7 +759,10 @@ fn applied(state: &mut State, change: Change) -> Applied {
         rescue::competing(state, &change)?;
     } else {
         match &change {
-            Change::ReserveRescue(_) | Change::TakeOverMachine(_) | Change::FinishRescue(_) => {
+            Change::ReserveRescue(_)
+            | Change::TakeOverMachine(_)
+            | Change::FinishRescue(_)
+            | Change::RunsOn(_) => {
                 return Err(unknown_below_rescue());
             }
             Change::CreateMachine(c) if c.described.as_ref().is_some_and(rescue::strict) => {
@@ -775,6 +778,7 @@ fn applied(state: &mut State, change: Change) -> Applied {
         Change::ReserveRescue(c) => rescue::reserve(state, c),
         Change::TakeOverMachine(c) => rescue::take_over(state, c),
         Change::FinishRescue(c) => rescue::finish(state, c),
+        Change::RunsOn(said) => rescue::runs_on(state, said),
         Change::HoldAddresses(hold) => hold_addresses(state, hold),
         Change::Built(built) => self::built(state, built),
         Change::RaiseRules(raise) => raise_rules(state, &raise),
@@ -1317,6 +1321,7 @@ fn leave(state: &mut State, change: proto::LeaveNode) -> Applied {
         state.update::<Volumes, _>(&String::from(&name), |volume| volume.held = None);
     }
     state.delete::<crate::state::ReportedUpTo>(&change.node);
+    state.delete::<crate::state::Linuxes>(&change.node);
     if state.table::<Listeners>().get(&change.node).is_some() {
         let before = listeners(state);
         state.delete::<Listeners>(&change.node);
@@ -4550,7 +4555,7 @@ fn reported(state: &mut State, reported: proto::Reported) -> Applied {
         Some(Reported::Local(local)) => pool::local(state, &by, &local),
         Some(Reported::Dropped(report)) => dropped(state, &report),
         Some(Reported::Transition(transition)) => {
-            rescue::initial_boot(state, &transition, at.0)?;
+            rescue::owner_said(state, &transition, &by, at.0)?;
             transitioned(state, transition)
         }
         Some(Reported::Granted(granted)) => {

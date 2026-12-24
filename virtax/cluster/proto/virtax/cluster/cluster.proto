@@ -221,6 +221,7 @@ message Change {
     ReserveRescue reserve_rescue = 124;
     TakeOverMachine take_over_machine = 125;
     FinishRescue finish_rescue = 126;
+    RunsOn runs_on = 127;
   }
 }
 
@@ -276,6 +277,19 @@ message Placed {
   Recovery recovery = 22;
 }
 
+// Which start of its server's Linux (cluster/src/linux.rs) a worker program runs
+// on. Said once the rescue rules are agreed, before the program's own reports.
+message RunsOn {
+  string node = 1;
+  // The program, as its reports name it.
+  uint64 incarnation = 2;
+  uint64 linux = 3;
+}
+
+// Asks for the next owner number. A boot is the start of a server's Linux
+// (cluster/src/linux.rs), never that of a program on it. When a second Linux
+// goes on with the machines of the one before it, it says so here: from and to
+// are its server, previous_boot is the Linux that ended and boot its own.
 message ReserveRescue {
   string machine = 1;
   string operation = 2;
@@ -453,6 +467,9 @@ message State {
   // From rules 9: what each worker last said it has of what is pinned to
   // it, by worker, in the order they first said it.
   repeated PinnedSaid pins_held = 68;
+  // From the rescue rules: the Linux under each worker's program, as it last
+  // said it, by worker.
+  repeated RunsOn linuxes = 69;
 }
 
 // A thing of an ordered kind and the number it was taken in under, counted

@@ -3058,6 +3058,10 @@ pub const NOT_MADE: &[(&str, &str)] = &[
         "the old log has no strict machine; rescue.rs repeats the open after reload",
     ),
     (
+        "RunsOn",
+        "refused below the rescue rules; rescue.rs says it before each worker's reports",
+    ),
+    (
         "PinnedSaid",
         "of the ninth rules, and the fixtures are logs at rules 5: below them it is refused as an empty change, as by every build before; apply's pin tests apply it at 9",
     ),

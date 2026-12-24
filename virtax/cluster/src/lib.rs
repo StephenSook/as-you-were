@@ -21,6 +21,7 @@ pub mod heard;
 pub mod image_says;
 pub mod kek;
 pub mod lineage;
+pub mod linux;
 pub mod node;
 pub mod proof;
 pub mod proposer;

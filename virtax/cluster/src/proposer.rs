@@ -409,6 +409,12 @@ impl Proposer {
     ) -> Result<(Position, Option<Outcome>), NotProposed> {
         self.allow_recovery(&change)?;
         let change = stamped(change);
+        if from == self.from.as_str()
+            && let Some(shared) = &self.shared
+            && let Some(runs_on) = crate::linux::to_say(&shared.current().state, from, &change)
+        {
+            Box::pin(self.propose_from_traced(from, runs_on, None)).await?;
+        }
         if let Err(refused) = fits(&change) {
             tracing::warn!(%refused, from, "a change too large for the cluster is refused");
             crate::raft::metrics::proposed("too_large");

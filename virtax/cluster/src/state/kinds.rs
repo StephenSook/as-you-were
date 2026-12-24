@@ -13,6 +13,7 @@ use super::hosts_secrets_regions::{
     Certificates, Credentials, Hosts, Keys, Regions, Stores, Zones,
 };
 use super::images::{Images, Makings, ReportedUpTo};
+use super::linuxes::Linuxes;
 use super::listed::Listed;
 use super::maps::{
     AskedOn, CallsOff, Carried, ControlApplies, ControlBuilds, PointsOn, PoolSizes, Pools,
@@ -288,7 +289,8 @@ held!(
     credentials_taken: Table<TakenOf<Credentials>>,
     points_taken: Table<TakenOf<Points>>,
     disks_taken: Table<TakenOf<Disks>>,
-    pins_held: Table<PinsHeld>;
+    pins_held: Table<PinsHeld>,
+    linuxes: Table<Linuxes>;
     #[cfg(test)] tests:
     clashing: Table<Clashing>,
     numbered: Positions<Numbered>,

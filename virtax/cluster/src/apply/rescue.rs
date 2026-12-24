@@ -8,6 +8,7 @@ use super::{
     change_machine, disk_layer, machine_at, machine_of, malformed, model, place, proto, switch,
     volume, volumes_with, worker_at,
 };
+use crate::state::Linuxes;
 
 pub(super) fn strict(by: &model::Described) -> bool {
     by.labels
@@ -46,42 +47,60 @@ fn recovery(machine: &proto::Placed) -> Result<&proto::Recovery, Refusal> {
         .ok_or_else(|| refused(&machine.id, "recovery=strict is required"))
 }
 
-// Init: the running worker's incarnation is the initial owner's boot.
-pub(super) fn initial_boot(
-    state: &mut State,
-    t: &proto::Transition,
-    boot: u64,
-) -> Result<(), Refusal> {
-    if state.derived().strict_machines != 0
-        && machine_of(state, &t.machine)
-            .and_then(|m| m.recovery.as_ref())
-            .is_some_and(|r| r.boot == 0)
-        && matches!(t.to(), Phase::Running | Phase::Paused)
-    {
-        change_machine(state, &t.machine, |m| {
-            if let Some(r) = &mut m.recovery {
-                r.boot = boot;
-            }
-        })?;
+/// A program that has ended does not take the place of the one after it.
+pub(super) fn runs_on(state: &mut State, said: proto::RunsOn) -> Applied {
+    worker_at(state, &said.node)?;
+    if said.incarnation == 0 || said.linux == 0 {
+        return Err(malformed("the program and the Linux under it"));
     }
-    Ok(())
+    let known = state.table::<Linuxes>().get(&said.node);
+    if known.is_none_or(|known| known.incarnation < said.incarnation) {
+        let Ok(_) = state.put::<Linuxes>(said);
+    }
+    super::noted()
 }
 
+// The local second Linux can claim before a worker on it has said anything.
 fn destination_boot(state: &State, claim: &proto::ReserveRescue) -> Result<(), Refusal> {
-    let seen = state
-        .table::<crate::state::ReportedUpTo>()
-        .told(&claim.to)
-        .map(|(boot, _)| boot);
-    // The local second Linux can claim before it has reported on the network.
-    if seen.is_some_and(|boot| boot > claim.boot)
-        || (claim.from != claim.to && seen != Some(claim.boot))
-    {
+    let seen = state.table::<Linuxes>().now(&claim.to);
+    if claim.from != claim.to && seen != Some(claim.boot) {
         return Err(refused(
             &claim.machine,
             "destination boot changed or has not reported",
         ));
     }
     Ok(())
+}
+
+/// The Linux that runs the machine is its owner until it says that the machine
+/// no longer runs. Then nothing of that run may come back, and the next one
+/// gets a new owner number, on whichever server and Linux it starts.
+pub(super) fn owner_said(
+    state: &mut State,
+    t: &proto::Transition,
+    by: &str,
+    incarnation: u64,
+) -> Result<(), Refusal> {
+    if state.derived().strict_machines == 0 {
+        return Ok(());
+    }
+    let Some(r) = machine_of(state, &t.machine).and_then(|m| m.recovery.as_ref()) else {
+        return Ok(());
+    };
+    let (epoch, boot) = match t.to() {
+        Phase::Running | Phase::Paused if r.boot == 0 => {
+            let linux = state.table::<Linuxes>().under(by, incarnation);
+            (Some(r.epoch), linux.unwrap_or(0))
+        }
+        Phase::Stopped | Phase::Hibernated if r.boot != 0 => (r.epoch.checked_add(1), 0),
+        _ => return Ok(()),
+    };
+    let epoch = epoch.ok_or_else(|| refused(&t.machine, "owner number exhausted"))?;
+    change_machine(state, &t.machine, |m| {
+        if let Some(r) = &mut m.recovery {
+            (r.epoch, r.boot) = (epoch, boot);
+        }
+    })
 }
 
 fn eligible(state: &State, m: &proto::Placed, from: &str, to: &str) -> Result<(), Refusal> {
@@ -121,7 +140,7 @@ pub(super) fn reserve(state: &mut State, c: proto::ReserveRescue) -> Applied {
         || c.boot == 0
         || r.boot == 0
         || r.boot != c.previous_boot
-        || (c.from == c.to && (c.boot < r.boot || (c.boot == r.boot && !r.restore_required)))
+        || (c.from == c.to && c.boot == r.boot && !r.restore_required)
     {
         return Err(refused(
             &m.id,
@@ -284,12 +303,18 @@ pub(super) fn competing(state: &State, c: &Change) -> Result<(), Refusal> {
     Ok(())
 }
 
-fn check_owner(m: &proto::Placed, report: Option<&proto::Reported>) -> Result<(), Refusal> {
+fn check_owner(
+    state: &State,
+    m: &proto::Placed,
+    report: Option<&proto::Reported>,
+) -> Result<(), Refusal> {
+    // Without an owner the usual rules say who may report: the disk of a machine
+    // that was stopped is still let go by the server that had it.
     if let Some(r) = &m.recovery && (r.restore_required || report.is_some_and(|v| {
-        v.by.is_empty()
-            || v.incarnation == 0
-            || m.on.as_ref() != Some(&v.by)
-            || (r.boot != 0 && r.boot != v.incarnation)
+        let linux = state.table::<Linuxes>().under(&v.by, v.incarnation);
+        linux.is_none()
+            || m.on.as_ref().is_some_and(|on| *on != v.by)
+            || (r.boot != 0 && Some(r.boot) != linux)
             || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)
             || matches!(&v.reported, Some(Reported::Moved(_) | Reported::Stayed(_)))
     })) {
@@ -306,7 +331,7 @@ fn check_disk(state: &State, disk: &str, report: Option<&proto::Reported>) -> Re
         .table::<Machines>()
         .on::<MachineDisk>(&disk.to_owned())
     {
-        check_owner(m, report)?;
+        check_owner(state, m, report)?;
     }
     Ok(())
 }
@@ -369,7 +394,7 @@ pub(super) fn check_report(state: &State, r: &proto::Reported) -> Result<(), Ref
         _ => return Ok(()),
     };
     if let Some(m) = machine_of(state, id) {
-        check_owner(m, Some(r))?;
+        check_owner(state, m, Some(r))?;
     }
     Ok(())
 }

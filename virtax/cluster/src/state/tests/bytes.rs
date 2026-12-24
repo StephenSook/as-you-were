@@ -287,6 +287,7 @@ fn with_every_field_filled_each_is_written_once_in_number_order() {
             "pins_held",
             vec![proto::PinnedSaid::default().encode_to_vec()],
         ),
+        ("linuxes", vec![proto::RunsOn::default().encode_to_vec()]),
         (
             "regions",
             vec![proto::MachineRegion::default().encode_to_vec()],

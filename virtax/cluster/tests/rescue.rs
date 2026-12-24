@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #![allow(deprecated, reason = "compare and reload whole snapshots")]
-use virtax_cluster::apply::{Outcome, apply_to};
+use virtax_cluster::apply::{Outcome, Refusal, apply_to};
 use virtax_cluster::proto::{self as p, change::Change, reported::Reported};
 use virtax_cluster::state::{Machines, Members, State, Volumes};
 use virtax_machine::proto::{self as m, Phase};
@@ -14,9 +14,14 @@ fn apply(state: &mut State, change: Change) -> Outcome {
     )
 }
 
+/// The reason is general, and the detail beside it names the rule.
+fn said(r: &Refusal) -> String {
+    format!("{} {}", r.reason, String::from_utf8_lossy(&r.detail))
+}
+
 fn done(state: &mut State, change: Change) {
     if let Outcome::Refused(r) = apply(state, change) {
-        panic!("{}", r.reason);
+        panic!("{}", said(&r));
     }
 }
 
@@ -33,13 +38,22 @@ fn placed(state: &State) -> &p::Placed {
         .expect("fixture")
 }
 
-fn report(by: &str, incarnation: u64, sequence: u64, what: Reported) -> Change {
+// The number stands for the program, and for the Linux under it where the program is the only one there.
+fn report(by: &str, boot: u64, sequence: u64, what: Reported) -> Change {
     Change::Reported(p::Reported {
         by: by.into(),
-        incarnation,
+        incarnation: boot,
         sequence,
         reported: Some(what),
         ..Default::default()
+    })
+}
+
+fn runs_on(by: &str, program: u64, linux: u64) -> Change {
+    Change::RunsOn(p::RunsOn {
+        node: by.into(),
+        incarnation: program,
+        linux,
     })
 }
 
@@ -156,6 +170,9 @@ fn running_at(strict: bool, rules: u32) -> State {
             ..Default::default()
         }),
     );
+    if strict {
+        done(&mut state, runs_on("home", 11, 11));
+    }
     done(&mut state, transition("home", 11, 1, Phase::Running));
     for (seq, disk) in [(2, "boot"), (3, "data")] {
         done(
@@ -186,6 +203,9 @@ fn running_at(strict: bool, rules: u32) -> State {
 }
 
 fn announce(state: &mut State, node: &str, boot: u64) {
+    if placed(state).recovery.is_some() {
+        done(state, runs_on(node, boot, boot));
+    }
     done(
         state,
         report(
@@ -250,6 +270,7 @@ fn local_and_old_boot() {
     f.opened = 2;
     done(&mut s, Change::FinishRescue(f));
     refused(&mut s, transition("home", 11, 4, Phase::Stopped));
+    done(&mut s, runs_on("home", 22, 22));
     done(&mut s, transition("home", 22, 1, Phase::Paused));
     assert_eq!(placed(&s).phase(), Phase::Paused);
 }
@@ -485,9 +506,11 @@ fn refused_owner_can_pass_an_unfinished_reservation() {
             back.from = "peer".into();
             back.previous_boot = 22;
         }
-        let mut stale = back.clone();
-        stale.boot -= 1;
-        refused(&mut s, Change::ReserveRescue(stale));
+        if carried {
+            let mut stale = back.clone();
+            stale.boot -= 1;
+            refused(&mut s, Change::ReserveRescue(stale));
+        }
         done(&mut s, Change::ReserveRescue(back));
         refused(&mut s, Change::TakeOverMachine(take()));
         refused(&mut s, finish());
@@ -666,6 +689,8 @@ fn restarted_destination_can_be_replaced_at_either_boundary() {
         if !carried {
             refused(&mut s, Change::TakeOverMachine(take()));
         }
+        // The new Linux of the destination has no right of the one before it.
+        refused(&mut s, transition("peer", 23, 2, Phase::Running));
         let mut next = claim("peer");
         next.expected_epoch = 2;
         next.operation = "restart".into();
@@ -702,4 +727,136 @@ fn restarted_destination_can_be_replaced_at_either_boundary() {
         let r = placed(&s).recovery.as_ref().unwrap();
         assert_eq!((r.epoch, r.boot, r.restore_required), (3, 23, false));
     }
+}
+
+fn stop() -> Change {
+    Change::StopMachine(p::StopMachine {
+        machine: "vm".into(),
+        force: true,
+        grace: 0,
+    })
+}
+
+fn start(on: &str) -> Change {
+    Change::StartMachine(p::StartMachine {
+        machine: "vm".into(),
+        on: on.into(),
+    })
+}
+
+fn owner(s: &State) -> (u64, u64) {
+    let r = placed(s).recovery.as_ref().expect("strict");
+    (r.epoch, r.boot)
+}
+
+#[test]
+fn a_worker_restart_keeps_the_linux_owners_grant_stop_and_start() {
+    for strict in [false, true] {
+        let mut s = running(strict);
+        done(&mut s, runs_on("home", 77, 11));
+        let grant = Reported::Granted(p::reported::Granted {
+            by: "home".into(),
+            granted: Some(segment(4)),
+            to: Some(p::StoredLayerName {
+                name: Some(p::stored_layer_name::Name::Disk("data-live".into())),
+            }),
+            ..Default::default()
+        });
+        done(&mut s, report("home", 77, 1, grant));
+        done(&mut s, stop());
+        done(&mut s, transition("home", 77, 2, Phase::Stopped));
+        assert_eq!(placed(&s).phase(), Phase::Stopped);
+        done(&mut s, start("home"));
+        done(&mut s, transition("home", 77, 3, Phase::Running));
+        assert_eq!(placed(&s).phase(), Phase::Running);
+        if strict {
+            assert_eq!(owner(&s), (2, 11));
+            // A program that has not said its Linux, and one that says another Linux.
+            refused(&mut s, transition("home", 78, 1, Phase::Stopped));
+            done(&mut s, runs_on("home", 78, 12));
+            refused(&mut s, transition("home", 78, 1, Phase::Stopped));
+        }
+    }
+}
+
+#[test]
+fn a_stopped_machine_lets_its_disks_go_and_starts_anywhere_under_a_new_number() {
+    for strict in [false, true] {
+        let mut s = running(strict);
+        done(&mut s, stop());
+        done(&mut s, transition("home", 11, 4, Phase::Stopped));
+        // Its server starts again before the disks are let go.
+        done(&mut s, runs_on("home", 12, 12));
+        let let_go = Reported::Dropped(p::reported::Dropped {
+            node: "home".into(),
+            volumes: vec!["boot".into(), "data".into()],
+        });
+        done(&mut s, report("home", 12, 1, let_go));
+        for disk in ["boot", "data"] {
+            assert_eq!(s.table::<Volumes>().get(&disk.into()).unwrap().held, None);
+        }
+        done(&mut s, start("peer"));
+        done(&mut s, transition("peer", 22, 2, Phase::Running));
+        if strict {
+            assert_eq!(owner(&s), (2, 22));
+            // A claim of the run that ended.
+            refused(&mut s, Change::ReserveRescue(claim("home")));
+        }
+        let late = apply(&mut s, transition("home", 12, 2, Phase::Running));
+        assert!(matches!(late, Outcome::Refused(_)));
+    }
+}
+
+#[test]
+fn the_next_linux_of_a_server_claims_its_machine_unless_it_was_given_away() {
+    let claimed = || {
+        let mut s = running(true);
+        done(&mut s, runs_on("home", 22, 22));
+        refused(&mut s, transition("home", 22, 1, Phase::Running));
+        done(&mut s, Change::ReserveRescue(claim("home")));
+        s
+    };
+    let mut s = claimed();
+    let mut t = take();
+    t.operation = "home".into();
+    done(&mut s, Change::TakeOverMachine(t));
+    done(
+        &mut s,
+        Change::FinishRescue(p::FinishRescue {
+            machine: "vm".into(),
+            operation: "home".into(),
+            epoch: 2,
+            boot: 22,
+            opened: 2,
+        }),
+    );
+    done(&mut s, transition("home", 22, 1, Phase::Running));
+    assert_eq!(owner(&s), (2, 22));
+
+    // It was away for long, and the peer has the machine: with the number that it knows, and with the current one.
+    let mut s = running(true);
+    done(&mut s, Change::ReserveRescue(claim("peer")));
+    done(&mut s, Change::TakeOverMachine(take()));
+    done(&mut s, finish());
+    for (expected_epoch, previous_boot) in [(1, 11), (2, 11), (2, 22)] {
+        let mut late = claim("home");
+        late.boot = 33;
+        (late.expected_epoch, late.previous_boot) = (expected_epoch, previous_boot);
+        refused(&mut s, Change::ReserveRescue(late));
+    }
+    done(&mut s, runs_on("home", 33, 33));
+    refused(&mut s, transition("home", 33, 1, Phase::Running));
+}
+
+#[test]
+fn a_program_that_ended_does_not_speak_for_the_linux_after_it() {
+    let mut s = running(true);
+    done(&mut s, runs_on("home", 12, 12));
+    done(&mut s, runs_on("home", 11, 11));
+    refused(&mut s, transition("home", 11, 9, Phase::Paused));
+    for (program, linux) in [(0, 12), (13, 0)] {
+        refused(&mut s, runs_on("home", program, linux));
+    }
+    refused(&mut s, runs_on("nowhere", 1, 1));
+    refused(&mut running_at(false, 9), runs_on("home", 12, 12));
 }

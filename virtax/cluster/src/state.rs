@@ -124,6 +124,7 @@ mod keeper;
 mod keys;
 pub mod kinds;
 mod layer;
+pub mod linuxes;
 pub mod listed;
 pub mod machines;
 pub mod maps;
@@ -164,6 +165,7 @@ pub(crate) use keeper::each_put_key;
 pub(crate) use keeper::{Keeper, KeptAt, LONGEST_KEY, Unkeepable, unkeepable_key};
 pub use kinds::{Accounts, Feeds, Held, Holding, Registered, Tables, Unreadable};
 pub use layer::{PlaceWrite, Refused, State};
+pub use linuxes::Linuxes;
 pub use listed::{Beside, Listed, Listing};
 pub use machines::{
     MachineAddress, MachineDisk, MachineEnvFrom, MachineFrom, MachineHibernatedToStop,

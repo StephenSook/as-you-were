@@ -449,7 +449,8 @@ kept!(
     super::TakenOf<super::Credentials>,
     super::TakenOf<super::Points>,
     super::TakenOf<super::Disks>,
-    super::PinsHeld;
+    super::PinsHeld,
+    super::Linuxes;
     #[cfg(test)] tests:
     super::tests::holdings::Clashing,
     super::tests::holdings::Numbered,

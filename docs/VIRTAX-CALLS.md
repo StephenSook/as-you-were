@@ -102,6 +102,7 @@ The crash and the kept memory:
 - `cluster/src/apply/order.rs` checks strict reports before advancing a worker's report sequence.
 - `cluster/src/state/machines.rs` counts strict placements on writes and reload. A cluster without one skips rescue lookups.
 - `cluster/src/proposer.rs` checks for a node key on local and forwarded strict proposals. Replay uses only agreed data.
+- `cluster/src/proposer.rs` proposes `RunsOn` before the first reports of a worker program under the rescue rules: which start of Linux the program runs on. `cluster/src/linux.rs` makes that number from `/proc/sys/kernel/random/boot_id`, and `cluster/src/state/linuxes.rs` keeps one row for each server.
 - The keeper serves `virtax.cluster.Nodes/Card` with `cluster/src/proof.rs` on the storage network. Without that proof a peer gets no card grant.
 - The cluster checks rules::can at join, raise and snapshot install. Both proposal paths check rules::rescue before passing a strict request or a crash report to Raft.
 - The trial door2/tests/live stands where a worker would. It calls Vmm.Take and Vmm.Start itself on both servers, on the neighbour with the saved state and with a region of the host module that it filled with the saved memory. It calls Gate.Still, reads the machine's region with Control.read and calls Gate.GoOn. Gate.Open names only the agreed instant and its saved queue ends. Gate.Refuse tells the old monitor that another owner won. Its disk comes from `virtax-worker storage`.
