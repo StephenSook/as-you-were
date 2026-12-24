@@ -42,9 +42,11 @@ This is `docs/raised/mch_comes_back.json`, and `docs/raised/mch_refused.json` is
 | a monitor that waits for the machine's state, or the one at `socket` that has no machine yet | leaves it alone and looks again |
 | a monitor that runs on and whose socket's file is gone | names its process; neither ends it nor starts a second one |
 | a monitor that listens at `socket` only after the worker started | finds it at its next look, 5 seconds later at most <!-- not a result: how often the worker looks --> |
+| the file was written anew while the worker looked at the machine | leaves the file and looks again |
+| no monitor, and `why` is still empty in the Linux of now | the same as in the next row, and to whoever asks whether the machine runs here it says that it cannot tell |
 | no monitor | does not start the machine: not later, not after a restart of the worker or of the control, not when it is asked to hibernate or to move it |
 
-"The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` is `null`, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
+"The one of the file" means: the mode is one of the two, `boot` is this Linux, `from` is another one, `owner` and `why` are `null`, `socket` is `null` or the one of the monitor that has it, and each memory region that the worker's own record had for the machine is in the host module under its name with the layer it had, and is no other machine's.
 
 In every row but the first two the reason is the machine's `waiting` text, together with what a person can do. The machine stays `running` for the cluster, on this server, with its disks held here. So no other server starts it.
 

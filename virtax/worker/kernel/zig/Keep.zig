@@ -56,6 +56,19 @@ pub fn forgetRefused() void {
     refused_count = 0;
 }
 
+/// Pages that come one after the other in the region and are near each other in
+/// one layer: machines mostly take them so, and together they cost the layer
+/// one lock and one way down its tree.
+const Batch = struct {
+    const most = 64;
+    number: u32,
+    count: u32,
+    first: u64,
+    /// Where each belongs, from `first` on.
+    at: [most]u8,
+    pages: [most]*kernel.Page,
+};
+
 /// The layers and regions of the kernel that crashed, made again from the
 /// kept region's tables and its pages' notes. A region whose layers are not
 /// all there with every page they had is not made: a machine never gets
@@ -103,22 +116,51 @@ const Finding = struct {
         }
     }
 
-    /// Every page to the layer that its note names. Of two with one note,
-    /// one was to take the other's place: whoever wrote it was not told yet.
+    /// Every page to the layer that its note names, a batch at a time.
     fn takePages(finding: *Finding) error{OutOfMemory}!void {
+        var batch: Batch = undefined;
+        batch.count = 0;
         var at: u64 = 0;
         var number: u32 = 0;
         var index: u64 = 0;
         while (kernel.keep.had(&at, &number, &index)) |page| {
-            const layer = finding.layers[number] orelse {
-                kernel.keep.unnote(page);
-                kernel.page.put(page);
-                continue;
-            };
-            const has = layer.keep(index, page) catch return error.OutOfMemory;
-            if (has == page) finding.pages += 1 else kernel.keep.unnote(page);
-            if (finding.pages % 4096 == 0) kernel.page.resched();
+            const first = index - index % Batch.most;
+            if (batch.count == Batch.most or (batch.count != 0 and (number != batch.number or first != batch.first))) {
+                errdefer kernel.page.put(page);
+                try finding.take(&batch);
+            }
+            batch.number = number;
+            batch.first = first;
+            batch.at[batch.count] = @intCast(index - first);
+            batch.pages[batch.count] = page;
+            batch.count += 1;
         }
+        try finding.take(&batch);
+    }
+
+    /// Of two pages with one note, one was to take the other's place: whoever
+    /// wrote it was not told yet. The layer keeps the one that comes first.
+    fn take(finding: *Finding, batch: *Batch) error{OutOfMemory}!void {
+        const pages = batch.pages[0..batch.count];
+        batch.count = 0;
+        var done: usize = 0;
+        while (done < pages.len) : (done += 1) {
+            if (finding.layers[batch.number]) |layer| {
+                var failed: c_int = 0;
+                const taken = kernel.store.again(layer.store, batch.first, batch.at[done..].ptr, pages[done..].ptr, pages.len - done, &failed);
+                for (batch.at[done..][0..taken]) |at| layer.touch(batch.first + at);
+                finding.pages += taken;
+                done += taken;
+                if (failed != 0) {
+                    for (pages[done..]) |page| kernel.page.put(page);
+                    return error.OutOfMemory;
+                }
+                if (done == pages.len) break;
+            }
+            kernel.keep.unnote(pages[done]);
+            kernel.page.put(pages[done]);
+        }
+        kernel.page.resched();
     }
 
     /// A merged layer has the pages of its own number and then those of its
