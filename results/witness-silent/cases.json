@@ -1,1 +1,1 @@
-[{"case":"stopped","delay_ms":48,"expected":"FAIL","first":"caller","reason":"guest_silent","round":1,"seed":967545612,"takeover":false},{"case":"cut","delay_ms":73,"expected":"FAIL","first":"caller","reason":"connection_silent","round":1,"seed":967545612,"takeover":false}]
+[{"case":"stopped","delay_ms":34,"expected":"FAIL","first":"caller","reason":"guest_silent","round":1,"seed":350397805,"takeover":false},{"case":"cut","delay_ms":36,"expected":"FAIL","first":"caller","reason":"connection_silent","round":1,"seed":350397805,"takeover":false}]

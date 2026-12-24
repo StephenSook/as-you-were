@@ -1,3 +1,0 @@
-server,worker,attach,write:0:2000:1,panic
-unprotected,plain-start,server,worker,attach,check:0:2000:1,write:1000:21000:2,panic
-plain-start,server,worker,attach,check:0:1000:1,check:1000:21000:2
