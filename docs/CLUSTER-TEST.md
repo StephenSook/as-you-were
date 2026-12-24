@@ -51,6 +51,29 @@ While it ran, a fault was found in that build: a machine's monitor could get its
 
 The files: [three runs](../results/cluster-ours/summary.txt), each with the log of its run. The log ends with what the second Linux of each server wrote down of its own steps. <!-- not a result: where the files lie -->
 
+## When one server crashes and the others stay up
+
+This happens far more often than a crash of all three. Server 2 or server 3 crashes by itself, with its four machines. The two others stay up, and with them the four machines of the other worker. A caller asks each of those four on new connections during the whole time, one question after the other. Three runs with our build and one of plain virtax are recorded ([the order, and how the server was chosen](../results/one-of-three/orders.txt)). <!-- not a result: how the runs were made -->
+
+| What was looked at | Three runs with our build | One run of plain virtax |
+| --- | ---: | ---: |
+| Machines of the crashed server that went on | 12 of 12 | 0 of 4 <!-- fact: one-of-three-ours-went-on, one-of-three-plain-went-on --> |
+| Their writes confirmed in the last seconds before the crash that were on the disk afterwards | 670 of 670 | 0 of 238 <!-- fact: one-of-three-ours-confirmed-before-on-disk, one-of-three-plain-confirmed-before-on-disk --> |
+| Machines of the other worker that went on | 12 of 12 | 4 of 4 <!-- fact: one-of-three-ours-beside-went-on, one-of-three-plain-beside-went-on --> |
+| Questions to them that were answered | 2,095 of 2,095 | 705 of 705 <!-- fact: one-of-three-ours-beside-answered, one-of-three-plain-beside-answered --> |
+| The longest that one of these answers took | 135 ms | 80 ms <!-- fact: one-of-three-ours-beside-slowest-ms, one-of-three-plain-beside-slowest-ms --> |
+| Servers that virtax called dead | 0 | 0 <!-- fact: one-of-three-ours-called-dead, one-of-three-plain-called-dead --> |
+
+That plain virtax does not have the writes afterwards is its documented design and no fault, as said above.
+
+The four machines of plain virtax were started again from their disks. That took 15.0 s from the order to crash until a caller had the first answer (middle value). <!-- fact: one-of-three-plain-started-again-s -->
+Do not read this as a time for real servers. The crashed one is a virtual server on which virtax's worker ran again after 8.1 s. <!-- fact: one-of-three-plain-worker-s -->
+A real server often needs minutes to start. virtax calls a server dead after 30 s of silence, and what becomes of its machines then is not in these runs. <!-- not a result: virtax's own setting dead_after, and an estimate of a server's start -->
+
+With our build virtax's worker ran again on the crashed server 5.3 s after the order in the middle, and after 7.1 s at the longest. That is before virtax gives a server up. <!-- fact: one-of-three-ours-worker-s -->
+
+Server 1 did not crash by itself in any run. It has no machines, but all connections from outside come in through it. <!-- not a result: what was not tried -->
+
 ## Plain virtax: what the crash does
 
 This is the control. virtax v0.1.19 runs as its makers publish it, and nothing of ours is in it. There are three kinds of runs, with three crashes each: <!-- not a result: how the control is made -->
