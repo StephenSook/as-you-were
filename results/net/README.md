@@ -208,7 +208,7 @@ and more. In the one half the machine speaks before the caller after the crash, 
 ## Virtax starts beside machines that run already
 
 After a comeback virtax's own programs start and open the network anew, while machines run and callers talk to them. These
-rounds (`tests/rounds/again.sh`) look at that change alone, on the cluster of above with virtax v0.1.18 as its makers install
+rounds (`tests/rounds/anew.sh`) look at that change alone, on the cluster of above with virtax v0.1.18 as its makers install
 it and a machine made with `vx`. There is no crash in them. virtax and the server's program for its cards are stopped, the
 maps and programs of virtax are taken away and `raise-net put` puts them back. Then the program for the cards starts
 (`cards`), and then virtax (`again`), first on the worker, then on the ingress node. `plain` is an ordinary new start of
@@ -228,7 +228,7 @@ All four rounds together:
 | `again`, ingress node | 51,576 | 0 | 0 | 4,198 | 0 | 0 | 1 | 146 ms |
 | `planted`: the machine's tap is down for 0.1 s | 16,331 | 311 | 16 | 1,019 | 0 | 24 | 27 | 336 ms |
 
-- `again-1`, `again-3` and `again-4` pass. `again-2` fails: one new connection sent one piece twice. Its answer came within
+- `anew-1`, `anew-3` and `anew-4` pass. `anew-2` fails: one new connection sent one piece twice. Its answer came within
   133 ms, and a lost first packet costs a second. The same happened once in a `plain` part, where nothing was put back. The
   test calls it a loss because it cannot tell, and so it stays a FAIL here.
 - The longest silence is that of a busy computer: 43 to 54 programs waited for its 16 processors (`load.txt`).

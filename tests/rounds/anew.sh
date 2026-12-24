@@ -2,7 +2,7 @@
 # After a comeback virtax's own programs start beside machines that run already, and open the network anew that raise-net
 # has put back in haste. Is a packet lost in that change, or a connection?
 #
-#   again.sh <worker> <ingress node> <caller> <machine> <public address> <public TCP port> <public UDP port>
+#   anew.sh <worker> <ingress node> <caller> <machine> <public address> <public TCP port> <public UDP port>
 #
 # The first three are numbers of servers (tests/qemu/server.sh), the first two the same for a virtax on one server. The
 # machine runs on that worker and has a python3. Its port 8082 is public by TCP and its port 8081 by UDP. The caller is
@@ -34,8 +34,8 @@ for n in "${servers[@]}"; do
   into "$n" /root/raise-net < "$program"
   on "$n" 'chmod 755 /root/raise-net'
 done
-into "$caller" /root/again.py < "$here/again.py"
-into "${VX:-$caller}" /root/again.py < "$here/again.py"
+into "$caller" /root/anew.py < "$here/anew.py"
+into "${VX:-$caller}" /root/anew.py < "$here/anew.py"
 outside=$(on "$caller" "ip -j route get $address" | jq -r '.[0].prefsrc')
 tap=$(on "$worker" 'ls /sys/fs/bpf/virtax-net/taps')
 [ "$(wc -w <<< "$tap")" = 1 ] || { echo "that worker has to have this one machine and no other: $tap"; exit 2; }
@@ -75,10 +75,10 @@ well() {
 }
 trap well EXIT
 
-coproc bash "$server" ssh "$caller" "python3 -I /root/again.py caller $address $tcp $udp" 2> "$out/caller-errors.txt"
+coproc bash "$server" ssh "$caller" "python3 -I /root/anew.py caller $address $tcp $udp" 2> "$out/caller-errors.txt"
 exec {told}<&"${COPROC[0]}"
 read -r -t 30 -u "$told" line || { cat "$out/caller-errors.txt"; exit 1; }
-on "${VX:-$caller}" "vx machine exec $machine -- python3 -c \"\$(cat /root/again.py)\" machine $outside" > "$out/machine.txt" 2>&1 ||
+on "${VX:-$caller}" "vx machine exec $machine -- python3 -c \"\$(cat /root/anew.py)\" machine $outside" > "$out/machine.txt" 2>&1 ||
   { cat "$out/machine.txt"; exit 1; }
 answered
 
@@ -94,10 +94,10 @@ for n in "${servers[@]}"; do
 done
 for n in "${servers[@]}"; do
   phase "put-$n"
-  on "$n" "set -e; /root/raise-net take /root/again.json
+  on "$n" "set -e; /root/raise-net take /root/anew.json
     systemctl stop $(units "$n" | xargs) systemd-networkd.socket systemd-networkd
     rm -r \$(ls -d /sys/fs/bpf/virtax-net /sys/fs/bpf/virtax-ingress /sys/fs/bpf/virtax-single-node 2> /dev/null)
-    RAISE_BOOT=\$(cat /proc/sys/kernel/random/boot_id) nohup /root/raise-net put /root/again.json" > "$out/put-$n.txt" 2>&1
+    RAISE_BOOT=\$(cat /proc/sys/kernel/random/boot_id) nohup /root/raise-net put /root/anew.json" > "$out/put-$n.txt" 2>&1
   sleep 3
   # The connections of before are not put back here: that needs a dead Linux to read them from. So these are new ones.
   echo anew >&"${COPROC[1]}"
@@ -121,7 +121,7 @@ done > "$out/told.json"
 python3 -I - "$here" "$out/told.json" "$out/programs.txt" << 'JUDGE' | tee "$out/verdict.txt"
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from again import lacks
+from anew import lacks
 told = json.load(open(sys.argv[2]))
 programs = [json.loads(line) for line in open(sys.argv[3])]
 bad = False

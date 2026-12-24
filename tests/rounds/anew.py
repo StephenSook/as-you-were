@@ -1,9 +1,9 @@
 """What of the packets between a machine and a caller is lost while virtax opens its network anew.
 
-  again.py machine <the caller's address>
+  anew.py machine <the caller's address>
       in the machine: answers everything, on TCP and UDP, on connections that were opened to it and by it. It goes on by
       itself, because the way it was started by goes through virtax's worker, and ends when the caller is gone
-  again.py caller <public address> <public TCP port> <public UDP port> [<seconds without an answer that are too long>]
+  anew.py caller <public address> <public TCP port> <public UDP port>
       outside: numbers what it sends, every 2 ms on each of four held ways, and opens a new connection every 20 ms, while the
       machine opens one every 20 ms the other way. Each line `phase <name>` that it reads begins a new part of the run,
       `anew` lets the held ways go and opens new ones, and with `end` it prints for each part what was sent, what was lost on
