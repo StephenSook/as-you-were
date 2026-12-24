@@ -6,7 +6,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-bad=0 n=${1:-9} build=${2:-} least=67
+bad=0 n=${1:-9} build=${2:-} least=70
 dir=$(mktemp -d)
 # Not from the root on: that has to work too.
 cd "$dir"
@@ -169,6 +169,9 @@ put "$byte"
 mv "$laid.sha256" "$dir/kept.sha256"
 stops 'an installed disk of which nothing says how it was made' 'not as it was made' server up "$n" "${with[@]}"
 mv "$dir/kept.sha256" "$laid.sha256"
+mv "$laid" "$dir/kept.disk"
+stops 'no installed disk under the disk of the server' 'not there any more' server up "$n" "${with[@]}"
+mv "$dir/kept.disk" "$laid"
 
 # Files that are laid over / before the system starts, once per set of files.
 mkdir -p "$dir/files/etc/ayw" "$dir/files/usr/local/bin"
@@ -230,8 +233,17 @@ so_far=$missed
 takes 'one byte changed in the installed disk, with --fresh: it is made again' server up "$n" "${with[@]}" --fresh
 if [ "$missed" = "$so_far" ]; then
   takes 'and is whole' bash -c "sha256sum --check --quiet '$laid.sha256' < '$laid'"
+  # The same again, and this time the start breaks off before the new installation is there.
+  server down "$n" --hard
+  rm -- "$laid.sha256"
+  mkdir "$dir/planted"
+  # shellcheck disable=SC2016 # the planted program puts these in
+  printf '#!/bin/sh\n[ "$1" != create ] || { echo planted >&2; exit 1; }\nexec %s "$@"\n' "$(command -v qemu-img)" > "$dir/planted/qemu-img"
+  chmod 755 "$dir/planted/qemu-img"
+  stops 'a start with --fresh that breaks off' planted env PATH="$dir/planted:$PATH" bash "$here/server.sh" up "$n" "${with[@]}" --fresh
+  says 'leaves no old disk that the next one would lay over a new installation' no bash -c "[ ! -e '$name/disk.qcow2' ] && echo no"
 else
-  unreached 'and is whole: it was not made'
+  for what in 'and is whole' 'a start with --fresh that breaks off' 'leaves no old disk'; do unreached "$what: it was not made"; done
 fi
 takes 'forget' server forget "$n"
 if [ ! -e "$name" ] && ! ip link show "${name##*/}" > /dev/null 2>&1; then ok 'nothing of it is left'; else no "something of $name or $bridge is left"; fi

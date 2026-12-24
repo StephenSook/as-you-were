@@ -583,7 +583,10 @@ def repaired(report=None):
         pass  # nothing was installed yet, or nothing says so
     if report:
         packages, member = sorted({*packages, *report.packages}), report.member or member
-        note.write_text(json.dumps([packages, member]))
+        # A start that is stopped here must not leave half a note: then the way back would be forgotten.
+        new = note.with_name(f"{note.name}.{os.getpid()}")
+        new.write_text(json.dumps([packages, member]))
+        new.replace(note)
     return packages, member
 
 

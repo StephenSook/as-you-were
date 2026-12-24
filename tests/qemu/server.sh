@@ -589,7 +589,12 @@ up() {
   if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ "$(cat "$dir/disk.from" "$dir/disk.over")" != "$below"$'\n'"$made" ]; then
     die "its disk was made from $(basename "$(cat "$dir/disk.from")" .qcow2), and not from what was asked for now: say --fresh to throw it away"
   fi
-  # The server's own disk is laid over this one and reads from it all the time.
+  # The server's own disk is laid over this one and reads from it all the time. So it fits no other that is made later, and
+  # with --fresh it goes first: or a start that breaks off now leaves it to the next one.
+  if [ -z "$fresh" ] && [ -f "$dir/disk.qcow2" ] && [ ! -f "$below" ]; then
+    die "the disk with virtax is not there any more, so nothing on this server can be trusted: say --fresh to make it again"
+  fi
+  if [ -n "$fresh" ] && [ -f "$dir/disk.qcow2" ]; then rm -- "$dir/disk.qcow2"; fi
   if [ "$below" != "$base" ] && [ -f "$below" ] && ! as_made "$below"; then
     [ -n "$fresh" ] || die "the disk with virtax is not as it was made, so nothing on this server can be trusted: say --fresh to make it again"
     say 'the disk with virtax is not as it was made, so it is made again'
