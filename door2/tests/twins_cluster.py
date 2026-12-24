@@ -26,6 +26,7 @@ SILENT = "rescue:a_silent_linux_runs_its_machine_as_long_as_its_server_lives"
 AFTER = "rescue:a_machine_whose_linux_ended_can_be_stopped_and_only_then_by_the_next_linux"
 ASK = "rescue:a_disk_gets_places_from_the_ask_that_a_worker_makes"
 CALLED_OFF = "rescue:a_hibernation_is_called_off_by_the_owner_and_by_no_other"
+NAMES = "rescue:a_report_of_a_strict_machine_names_its_server_and_no_other"
 NOT_THE_OWNER = "not from the active owner"
 WRONG = "rescue:wrong_disk"
 STILL = "if now != grant.boot && now != r.said {"
@@ -106,6 +107,15 @@ FIRST = [
     ("move called off",
      "            || matches!(&v.reported, Some(Reported::Stayed(s)) if s.doing() != proto::Doing::Hibernation)\n", "",
      CALLED_OFF, ACCEPTED),
+    ("moved by a report", "            || matches!(&v.reported, Some(Reported::Moved(_)))\n", "", NAMES, ACCEPTED),
+    ("report of another server", "            || m.on.as_ref().is_some_and(|on| *on != v.by)\n", "", NAMES, ACCEPTED),
+    ("another server in the report",
+     "            || matches!(&v.reported, Some(Reported::Transition(t)) if !t.on.is_empty() && t.on != v.by)\n", "",
+     NAMES, ACCEPTED),
+    ("another sender of the disk", 'return Err(malformed("strict disk sender differs from reporter"));', "", NAMES,
+     ACCEPTED),
+    ("the Linux that claimed speaks", STILL, "if now != r.said {",
+     "rescue:the_linux_that_claimed_may_speak_before_its_rescue_ends", LOCKED_OUT),
     ("word of a run that was given up",
      "|| (m.on.is_none() && matches!(&v.reported, Some(Reported::Transition(t)) if t.to() != Phase::Stopped))", "",
      GIVEN_UP, "Done("),

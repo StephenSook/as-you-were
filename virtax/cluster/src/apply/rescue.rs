@@ -401,12 +401,12 @@ fn adoptable(m: &proto::Placed) -> Result<(), Refusal> {
     )))
 }
 
-/// The update of the labels that `competing` let through makes the record.
 /// A string as one shell word in single quotes, safe whatever printable text it holds.
 fn quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
+/// The update of the labels that `competing` let through makes the record.
 pub(super) fn adopt(m: &mut proto::Placed) {
     m.recovery.get_or_insert_with(|| proto::Recovery {
         epoch: 1,

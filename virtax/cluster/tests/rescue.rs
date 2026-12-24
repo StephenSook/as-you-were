@@ -1483,8 +1483,18 @@ fn a_strict_machine_does_not_lose_its_recovery_label_even_stopped() {
     done(&mut s, stop());
     done(&mut s, transition("home", 11, 9, Phase::Stopped));
     assert!(placed(&s).recovery.is_some());
-    // An update whose labels omit recovery=strict is refused, and the record stays.
-    refused_for(&mut s, label("app"), "recovery mode is fixed at creation");
+    // An update whose labels name another mode or none is refused, and the record stays.
+    let mut none = described("");
+    none.labels = Some(m::Labels {
+        labels: [("app".into(), "db".into())].into(),
+    });
+    let none = Change::UpdateMachine(p::UpdateMachine {
+        machine: "vm".into(),
+        described: Some(none),
+    });
+    for update in [label("app"), none] {
+        refused_for(&mut s, update, "recovery mode is fixed at creation");
+    }
     assert!(
         placed(&s).recovery.is_some(),
         "the strict record was dropped"
@@ -1782,4 +1792,70 @@ fn a_hibernation_is_called_off_by_the_owner_and_by_no_other() {
     );
     done(&mut s, report("home", 11, 4, hibernation()));
     assert_eq!(placed(&s).wanted(), Phase::Running);
+}
+
+/// The worker of the Linux that claimed can be there before the rescue ends.
+#[test]
+fn the_linux_that_claimed_may_speak_before_its_rescue_ends() {
+    for at in 0..2 {
+        let mut s = running(true);
+        done(&mut s, Change::ReserveRescue(claim("home")));
+        for (step, change) in end_at_home(&mut s, "home", 2, 22).into_iter().enumerate() {
+            if step == at {
+                done(&mut s, runs_on("home", 22, 22));
+            }
+            done(&mut s, change);
+        }
+        assert_eq!(owner(&s), (2, 22));
+        done(&mut s, transition("home", 22, 1, Phase::Paused));
+    }
+}
+
+#[test]
+fn a_report_of_a_strict_machine_names_its_server_and_no_other() {
+    let runs = |by: &str, boot, on: &str| {
+        let what = Reported::Transition(p::Transition {
+            machine: "vm".into(),
+            on: on.into(),
+            to: Phase::Running as i32,
+        });
+        report(by, boot, 9, what)
+    };
+    // Between two runs the record names the server and no Linux.
+    let mut s = running(true);
+    done(&mut s, stop());
+    done(&mut s, transition("home", 11, 4, Phase::Stopped));
+    done(&mut s, start("home"));
+    assert_eq!(
+        (placed(&s).on.as_deref(), owner(&s)),
+        (Some("home"), (2, 0))
+    );
+    refused_for(&mut s, runs("peer", 22, "peer"), NOT_THE_OWNER);
+    refused_for(&mut s, runs("home", 11, "peer"), NOT_THE_OWNER);
+    done(&mut s, runs("home", 11, "home"));
+
+    let moved = Reported::Moved(p::reported::Moved {
+        machine: "vm".into(),
+        to: "peer".into(),
+        from: "home".into(),
+    });
+    refused_for(&mut s, report("home", 11, 10, moved), NOT_THE_OWNER);
+
+    // The owner reports, and names another server as the one that has the disk.
+    let layer = || p::StoredLayerName {
+        name: Some(p::stored_layer_name::Name::Disk("data-live".into())),
+    };
+    let granted = Reported::Granted(p::reported::Granted {
+        by: "peer".into(),
+        granted: Some(segment(9)),
+        to: Some(layer()),
+        ..Default::default()
+    });
+    for what in [granted, let_go("peer")] {
+        refused_for(
+            &mut s,
+            report("home", 11, 10, what),
+            "strict disk sender differs from reporter",
+        );
+    }
 }
