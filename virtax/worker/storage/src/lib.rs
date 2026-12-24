@@ -353,6 +353,8 @@ impl Ready {
                 .id(),
             false => String::new(),
         };
+        keep::serves_the_same(root, raised.as_deref(), &config.node, &store)
+            .map_err(Error::Keep)?;
         let after = keep::after(root, raised.is_some(), &store).map_err(Error::Keep)?;
         let pools = pools::look(&config.pools, &known, after)?;
         Ok(Self { known, pools })

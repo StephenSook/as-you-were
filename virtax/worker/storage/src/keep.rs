@@ -40,6 +40,8 @@ const LOST: &str = "lost";
 const MAGIC: [u8; 8] = *b"ayw-ans1";
 /// The folder of the marks, by layer.
 const MARKS: &str = "marks";
+/// The end of the name of a file that is being written.
+const ASIDE: &str = "next";
 /// What the folder must have left for a disk it does not hold yet: two
 /// copies of a large disk's answer, its request table and its marks.
 pub const RESERVE: u64 = 16 << 20;
@@ -495,7 +497,7 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
 }
 
 pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let aside = path.with_extension("next");
+    let aside = path.with_extension(ASIDE);
     let mut file = File::create(&aside)?;
     file.write_all(bytes)?;
     file.sync_all()?;
@@ -611,6 +613,51 @@ pub fn is_of_this_build(root: &Path) -> io::Result<()> {
                     path.display()
                 ),
             ));
+        }
+    }
+    Ok(())
+}
+
+/// An error if a server of `node` with the local store `store` that starts now
+/// would not serve each disk that the one before it keeps in `root`: that one
+/// still does, and stops only for one that will. `crashed` is the Linux that
+/// crashed into this one, if one did.
+pub fn serves_the_same(
+    root: &Path,
+    crashed: Option<&str>,
+    node: &str,
+    store: &str,
+) -> io::Result<()> {
+    let bad = |path: &Path, why: String| {
+        let what = format!("{}: {why}", path.display());
+        io::Error::new(io::ErrorKind::InvalidData, what)
+    };
+    let life = root.join(LIFE);
+    let of = boot(&life)?;
+    // Of the crashed one still, if the one before has only now started.
+    let ours = of.is_some() && (of.as_deref() == crashed || of == Some(boot_id()?));
+    if !ours {
+        // Put aside unread, unless this Linux serves from it.
+        return match crashed {
+            Some(_) => Err(bad(&life, "what is kept here is not of this boot".into())),
+            None => Ok(()),
+        };
+    }
+    for (path, bytes) in answers(root)? {
+        Saved::checked(&bytes)
+            .map(|saved| VolumeName::from(saved.volume))
+            .and_then(|volume| Record::decode(&bytes, &volume, node, store))
+            .map_err(|why| bad(&path, why.to_string()))?;
+    }
+    let marks = match fs::read_dir(root.join(MARKS)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        marks => marks?,
+    };
+    for mark in marks {
+        let path = mark?.path();
+        // One that is being written is not in its place yet.
+        if path.extension().is_none_or(|end| end != ASIDE) {
+            Mark::read(&path).map_err(|error| bad(&path, error.to_string()))?;
         }
     }
     Ok(())
