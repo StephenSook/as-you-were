@@ -467,6 +467,34 @@ def _(this):
     this.second.append("round: planted by this test: Panicked")
 
 
+HELD = "11:0 12:1 13:2 14:3"
+
+
+@case("a round whose test server had a processor for each of its own", 0, "all of it went on")
+def _(this):
+    this.files["apart.txt"] = f"before {HELD}\nafter {HELD}\n"
+
+
+@case("a round whose test server's processors ran where they liked, and it says so", 0, '"apart": "no"')
+def _(this):
+    this.files["apart.txt"] = "before 11:0-3 12:0-3 13:0-3 14:0-3\nafter 11:0-3 12:0-3 13:0-3 14:0-3\nloose\n"
+
+
+@case("two processors of the test server on one", 2, "the test server's processors were not held apart")
+def _(this):
+    this.files["apart.txt"] = f"before {HELD}\nafter {HELD}\n".replace("12:1", "12:0")
+
+
+@case("a processor of the test server that was let go in the round", 2, "the test server's processors were not held apart")
+def _(this):
+    this.files["apart.txt"] = f"before {HELD}\nafter 11:0-3 12:1 13:2 14:3\n"
+
+
+@case("a round that does not say where the test server's processors were at its end", 2, "were not held apart")
+def _(this):
+    this.files["apart.txt"] = f"before {HELD}\n"
+
+
 IN_ITS_KERNEL = "round: planted by this test: Panicked, while the machine's kernel ran"
 
 

@@ -120,13 +120,25 @@ back() { # back <boot id>: wait until another Linux than this one can be logged 
 # test server's processor to where another one has just run, the machine traps at that one's addresses until its server
 # loads them again, and misses its own. So each thread stays on a processor of its own.
 apart() {
-  local pid threads cores at
-  pid=$(server show "$n" | sed -n 's/^pid=//p')
-  mapfile -t threads < <(cat "/sys/kernel/debug/kvm/$pid"-*/vcpu*/pid)
-  mapfile -t cores < <(python3 -I -c 'import os, sys; print(*sorted(os.sched_getaffinity(int(sys.argv[1]))), sep="\n")' "$pid")
+  local threads cores at
+  mapfile -t threads < <(threads)
+  mapfile -t cores < <(python3 -I -c 'import os, sys; print(*sorted(os.sched_getaffinity(int(sys.argv[1]))), sep="\n")' "${threads[0]}")
   [ "${#threads[@]}" = 4 ] && [ "${#cores[@]}" -ge 4 ] ||
     { echo "${#threads[@]} threads of the test server's processors and ${#cores[@]} processors for them" >&2; exit 2; }
   for at in 0 1 2 3; do taskset -pc "${cores[at]}" "${threads[at]}" > /dev/null; done
+}
+
+threads() { # the threads of the test server's processors, by their number on the real server
+  local pid
+  pid=$(server show "$n" | sed -n 's/^pid=//p')
+  cat "/sys/kernel/debug/kvm/$pid"-*/vcpu*/pid
+}
+
+places() { # places <word>: where each of these threads may run right now, read back from the kernel
+  local thread
+  printf %s "$1"
+  for thread in $(threads); do printf ' %s:%s' "$thread" "$(sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' "/proc/$thread/status")"; done
+  echo
 }
 
 stands() { # is there a kind in which a processor stands at one instruction?
@@ -190,6 +202,7 @@ round() { # round <kind> <number>
   local boot from far faults=0 notifiers kept seed=$((SRANDOM % 32768))
   RANDOM=$seed
   mkdir "$to"
+  places before > "$to/apart.txt"
   case $kind in
     CONTROL-*-at-interrupt) plant=${kind#*-} plant=${plant%-at-*} processors=1 busy=1 ;;
     CONTROL-*) plant=${kind#*-} plant=${plant%-at-*} processors=2 busy=1 ;;
@@ -236,6 +249,8 @@ round() { # round <kind> <number>
   fi
   back "$boot"
   kill "$far" 2> /dev/null || true # ignored: it may have ended by itself
+  places after >> "$to/apart.txt"
+  [ -z "${LOOSE:-}" ] || echo loose >> "$to/apart.txt"
   # Addresses and hashes of public certificates look like secrets to a scanner, and Ubuntu's list of programs with a
   # profile of their own says nothing here. Apart from that it is kept as it came.
   server console "$n" --from "$from" | tr -d '\r' |
@@ -321,6 +336,7 @@ calm() { # calm <n> <folder> <machines>
       turn_to "$arm"
       to=$out/calm-$arm-$number
       mkdir "$to"
+      places before > "$to/apart.txt"
       anew
       if [ "$arm" = ours ]; then
         on 'bash /root/cpu/server.sh module' > "$to/arm.txt"
@@ -335,6 +351,7 @@ calm() { # calm <n> <folder> <machines>
       # What it leaves behind is in the way of the next machine. A crash takes it away in the other rounds.
       on 'systemctl stop cpu-round; umount /run/cpu/disk; ip link delete cpu0; rm -r /run/cpu; cat /root/cpu/start.txt' > "$to/start.txt"
       wait "$far"
+      places after >> "$to/apart.txt"
       say "$arm $number: $(tail -n 2 "$to/far.txt" | grep -o 'bad_traps=[0-9]*\|work=[0-9,]*' | paste -sd' ')"
     done
   done
