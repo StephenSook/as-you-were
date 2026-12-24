@@ -166,6 +166,11 @@ pub fn too_many() -> Vec<String> {
     script(SIZE)
 }
 
+/// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
+pub fn has_no_place() -> bool {
+    fs::read_to_string(PLACE).is_ok_and(|place| place.trim() == "0")
+}
+
 fn too_small(place: &str, areas: &str) -> Option<String> {
     let has = place.trim().parse::<u64>().unwrap_or(0) >> 20;
     let asked = areas.lines().find_map(|line| line.strip_prefix("SECOND_MIB=")?.parse::<u64>().ok());

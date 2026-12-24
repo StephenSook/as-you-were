@@ -281,6 +281,8 @@ out=$(on 'bash /usr/lib/raise/size.sh check'); rc=$?
 echo "$out"
 check 'with twenty more the reason is said, with the sum' '1 1' \
   "$rc $(grep -c "^NOT PROTECTED: the second Linux has $second MiB, and with 2[0-9] machines it needs [0-9]* MiB: 576 for" <<< "$out")"
+check 'a small one is better than none, so it is loaded all the same, and raise status says what that means' '0 1 1 1' \
+  "$(on 'raise arm > /dev/null; echo $?; cat /sys/kernel/kexec_crash_loaded; raise status > said; echo $?; grep -c "^NOT PROTECTED: .*some of these machines may end because it runs out of memory$" said' | xargs)"
 on 'rmdir /keep/machines/many-{1..20} /keep/machines/.none'
 more=$(bash raise/install/size.sh 1 1 24 4)
 more=${more%% *}
@@ -363,6 +365,25 @@ check 'and so does the list of needs' '1 failures: 1' "$(grep -c "^FAIL  its pla
 restart
 check 'the next start closes /keep' '2 1 here 700' "$(closed)"
 check 'and has the whole place again' yes "$(on "[ \$(cat /sys/kernel/kexec_crash_size) -ge $((second << 20)) ]" && echo yes)"
+
+echo '== a start that finds no place for the second Linux'
+# At each start Linux puts itself somewhere else, on a small server at times into the only piece that is large enough.
+# Planted: pages that are taken out, one in each GiB of what is free.
+holes=$(on 'sudo grep ": System RAM$" /proc/iomem' | while IFS=' -' read -r first last _; do
+  for ((at = 0x$first + (1 << 30); at < 0x$last; at += 1 << 30)); do printf ' memmap=4K\\\\$%#x' $((at & ~4095)); done
+done)
+on "sudo sed -i 's/ crashkernel=${second}M/&$holes/' /boot/grub/grub.cfg"
+restart
+check 'planted: no free piece is as large' '0 0' "$(on 'cat /sys/kernel/kexec_crash_size /sys/kernel/kexec_crash_loaded' | xargs)"
+check 'virtax runs' yes "$(alive)"
+wanted="this start found no single free piece of $second MiB in the memory for the second Linux: restart this server"
+check 'no second Linux waits, and the one reason says what to do' "1 0 NOT PROTECTED: $wanted" "$(armed)"
+check 'raise status says no with it, and nothing else' '1 1 1' \
+  "$(on 'raise status > said; echo $?; grep -c "^protected against a crash of this .*: no$" said; grep -c "^NOT PROTECTED: " said' | xargs)"
+check 'and it is in the log' 1 "$(on "journalctl -b -u raise-arm.service | grep -c '$wanted'")"
+on 'sudo update-grub' > /dev/null 2>&1
+restart
+check 'the next start has a place, and one is loaded' '0 1' "$(armed)"
 
 echo '== nobody else loads a second Linux'
 check 'no place of the dump tool is on the kernel line' crashkernel="${second}"M "$(on "grep -o 'crashkernel=[^ ]*' /proc/cmdline" | xargs)"
