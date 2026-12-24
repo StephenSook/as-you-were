@@ -2,7 +2,7 @@
 //! beginning again once it began anew, as after a restart of the host. A name
 //! in a machine's record can then be another machine's memory.
 
-use super::raised::{Host, NOW, Working, soon};
+use super::raised::{BEFORE, Host, NOW, Working, soon};
 use super::*;
 use crate::work::raised::Record;
 
@@ -189,4 +189,234 @@ async fn a_stop_gives_up_no_region_of_another_machine() {
     assert_eq!((host.starts(), host.processes.count()), (2, 1));
     working.end().await;
     host.end();
+}
+
+/// Three machines are started again at once after the module began anew, so
+/// that each name is given anew while the others' records may still have it.
+/// In every order in which the steps of the three starts can follow one
+/// another, each has the region it was given alone in the end.
+#[test]
+fn starts_in_any_order_leave_each_machine_the_region_it_was_given() {
+    #[derive(Clone, Default)]
+    struct At {
+        held: crate::work::Held,
+        listed: Listed,
+        steps: [usize; 3],
+        asked: [Listed; 3],
+        made: [Option<HeldRegion>; 3],
+    }
+    let ids = ["a", "b", "c"].map(MachineId::from);
+    let region = |name: usize, id: &MachineId, since: usize| HeldRegion {
+        name: RegionName::from(format!("region-{name}")),
+        at: 0,
+        size: MIB,
+        under: Vec::new(),
+        own: MemoryLayerName::from(format!("{id}.{since:x}")),
+        unsure: false,
+    };
+    let mut first = At::default();
+    for (at, id) in ids.iter().enumerate() {
+        let machine = first.held.0.entry(id.clone()).or_default();
+        machine.regions.push(region(at + 1, id, 1));
+    }
+    let (mut open, mut ends) = (vec![first], 0);
+    while let Some(at) = open.pop() {
+        let next = (0..3).filter(|who| at.steps[*who] < 4);
+        for who in next {
+            let (mut at, id) = (at.clone(), &ids[who]);
+            match at.steps[who] {
+                0 => at.asked[who] = at.listed.clone(),
+                1 => at.held.drop_gone(id, &at.asked[who]),
+                2 => {
+                    let made = region(at.listed.len() + 1, id, 2);
+                    at.listed.insert(made.name.clone(), made.own.clone());
+                    at.made[who] = Some(made);
+                }
+                _ => {
+                    let made = at.made[who].clone().unwrap();
+                    at.held.named_anew(&made.name, id);
+                    at.held.0.get_mut(id).unwrap().regions.push(made);
+                }
+            }
+            at.steps[who] += 1;
+            open.push(at);
+        }
+        if at.steps == [4; 3] {
+            ends += 1;
+            for (id, made) in ids.iter().zip(&at.made) {
+                assert_eq!(at.held.0[id].regions, [made.clone().unwrap()]);
+            }
+        }
+    }
+    assert_eq!(ends, 34650, "every order was looked at");
+}
+
+/// What a record can say of a machine's memory from before the module began
+/// anew, beside the region that the machine runs on.
+#[derive(Debug, Clone, Copy)]
+enum Stale {
+    /// The region as it was then, whose name another machine has now.
+    AsItWas,
+    /// The same, taken up under that name with the other one's own layer.
+    TakenUp,
+    /// The region as it was then, whose name none has.
+    Gone,
+}
+
+/// Three machines are started again in `order` after their host restarted, each
+/// given the name that the module comes to next. Then the host's Linux ends,
+/// and all three go on: each is taken back with the memory it runs on. So it
+/// is too where the worker's record has what is `stale` as well, and where a
+/// worker was started once more `between`, while the three ran.
+async fn three_come_back(order: [usize; 3], stale: Option<Stale>, between: bool) {
+    let case = format!("{order:?}-{stale:?}-{between}").replace([' ', ',', '[', ']'], "");
+    let ids = [0, 1, 2].map(|at| format!("name-three-{case}-{at}"));
+    let host = Host::new(&ids[0]).await;
+    let working = host.work(BEFORE);
+    host.create(&ids[1], "10.64.0.4").await;
+    host.create(&ids[2], "10.64.0.5").await;
+    let had = ids.each_ref().map(|id| recorded(&working, id));
+    working.end().await;
+    assert_eq!(host.starts(), 3);
+
+    restart(&host);
+    let root = |id: &String| format!("{id}.root");
+    host.here.lock().unwrap().warming_slowly = ids.iter().map(root).collect();
+    let working = host.work_with(Some(host.records(NOW, true)), &host.local);
+    for (before, at) in order.into_iter().enumerate() {
+        let root = root(&ids[at]);
+        host.here.lock().unwrap().warming_slowly.remove(&root);
+        soon("the next one is started", || host.starts() == 4 + before).await;
+        let name = format!("region-{}", before + 1);
+        soon("its region is the next", || {
+            let regions = recorded(&working, &ids[at]);
+            regions.len() == 1 && regions[0].name.0 == name
+        })
+        .await;
+    }
+    for id in &ids {
+        want(&host.local, phase_of(id, Phase::Running)).await;
+    }
+    let its = ids.each_ref().map(|id| recorded(&working, id));
+    let sockets = ids.each_ref().map(|id| vmm_of(&working, id));
+    if let Some(stale) = stale {
+        let listed = listed(&host);
+        for (id, (had, its)) in ids.iter().zip(had.iter().zip(&its)) {
+            let mut old = had[0].clone();
+            match stale {
+                Stale::AsItWas => {}
+                Stale::TakenUp => {
+                    let now = listed[&old.name].clone();
+                    old.under.push(std::mem::replace(&mut old.own, now));
+                }
+                Stale::Gone => old.name = format!("{}-of-before", old.name).into(),
+            }
+            assert_ne!(old.name, its[0].name, "the order gives it another name");
+            record(&working, id, &[old, its[0].clone()]);
+        }
+        working.shared.keep_held(durable::Keeping::Synced);
+    }
+    working.end().await;
+    let are_as_they_run = |working: &Working| {
+        assert_eq!((host.starts(), host.processes.count()), (6, 3));
+        for ((id, its), socket) in ids.iter().zip(&its).zip(&sockets) {
+            assert_eq!(recorded(working, id), *its);
+            assert_eq!(vmm_of(working, id), *socket);
+        }
+    };
+    if between {
+        let working = host.work(NOW);
+        working.passes(3, &host).await;
+        are_as_they_run(&working);
+        working.end().await;
+    }
+
+    let file = |id: &String| host.folder().join(format!("{id}.json"));
+    for (id, socket) in ids.iter().zip(&sockets) {
+        let comes = Record {
+            machine: id.clone(),
+            from: NOW.into(),
+            boot: LATER.into(),
+            socket: Some(socket.clone()),
+            ..host.record()
+        };
+        std::fs::write(file(id), serde_json::to_vec(&comes).unwrap()).unwrap();
+    }
+    let working = host.work(LATER);
+    soon("all three are this worker's again", || {
+        ids.iter().all(|id| !file(id).exists())
+    })
+    .await;
+    working.passes(3, &host).await;
+    are_as_they_run(&working);
+    working.end().await;
+    host.end();
+}
+
+/// However the starts after a restart of the host follow one another.
+#[tokio::test]
+async fn machines_that_were_started_again_in_any_order_are_all_taken_back() {
+    for order in [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ] {
+        three_come_back(order, None, false).await;
+    }
+}
+
+/// Also by a record that was written before the names were looked after.
+#[tokio::test]
+async fn machines_whose_record_has_an_old_name_too_are_all_taken_back() {
+    for stale in [Stale::AsItWas, Stale::TakenUp, Stale::Gone] {
+        for between in [false, true] {
+            three_come_back([1, 2, 0], Some(stale), between).await;
+        }
+    }
+}
+
+/// A point of a machine, and what is kept of one that hibernates, is of its own
+/// memory alone, also where the worker's record has the name of a region that
+/// is another machine's: that one is not frozen.
+#[tokio::test]
+async fn what_is_kept_of_a_machine_is_its_own_memory_alone() {
+    for hibernates in [false, true] {
+        let (first, second) = (
+            format!("name-kept-1-{hibernates}"),
+            format!("name-kept-2-{hibernates}"),
+        );
+        let host = Host::new(&first).await;
+        host.write(&host.record());
+        let working = host.work(NOW);
+        soon("it is this worker's", || !host.file().exists()).await;
+        host.create(&second, "10.64.0.4").await;
+        let (had, its) = (recorded(&working, &first), recorded(&working, &second));
+        let as_the_others = HeldRegion {
+            name: its[0].name.clone(),
+            ..had[0].clone()
+        };
+        record(&working, &first, &[as_the_others, had[0].clone()]);
+        let point = if hibernates {
+            host.wants(Phase::Hibernated).await;
+            want(&host.local, phase_of(&first, Phase::Hibernated)).await;
+            super::machines::hibernation_of(&host.local, &first)
+        } else {
+            let (machine, point) = (host.machine.clone(), PointId::from("of-its-own"));
+            let of = point.clone();
+            want(&host.local, Want::Capture { machine, point: of }).await;
+            let of = point.clone();
+            want(&host.local, until(Awaited::Ready { point: of })).await;
+            point
+        };
+        let state = host.local.state();
+        let kept: Vec<_> = state.points[&point].memory().cloned().collect();
+        assert_eq!(kept, [had[0].own.clone()], "its own memory as it was");
+        assert_eq!(listed(&host)[&its[0].name], its[0].own, "not frozen");
+        assert_eq!(recorded(&working, &second), its);
+        working.end().await;
+        host.end();
+    }
 }

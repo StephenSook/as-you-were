@@ -18,7 +18,8 @@ use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
 use super::known::{Known, MayEnd, View, silent};
-use super::{Cluster, Held, HeldMachine, Processes, Shared, Worker, durable, holding, lock, runs};
+use super::{Cluster, Held, HeldMachine, HeldRegion, Listed, Processes, Shared, Whose, Worker};
+use super::{durable, holding, lock, runs, whose};
 use crate::memory::Memory;
 use crate::names::{MachineId, MemoryLayerName, NodeName, RegionName};
 use crate::state::Phase;
@@ -334,14 +335,31 @@ impl Raised {
     }
 
     /// Has `held` say too what each machine had, where it says otherwise since
-    /// the host module was asked.
-    pub(super) fn keep_had(&self, held: &mut Held) {
-        for (id, had) in &self.had {
-            if let Some(machine) = held.0.get_mut(id)
-                && own_layers(machine) != *had
-            {
-                machine.had.clone_from(had);
-            }
+    /// the host module was asked. What the machine had by the record `before`
+    /// under a name that is not its own any more does not count where it has
+    /// another region in the same place: that name went with a module before,
+    /// and what the machine ran on is the other one.
+    pub(super) fn keep_had(&mut self, before: &BTreeMap<MachineId, HeldMachine>, held: &mut Held) {
+        for (id, had) in &mut self.had {
+            let Some(machine) = held.0.get_mut(id) else {
+                continue;
+            };
+            let now = &machine.regions;
+            let went = |region: &&HeldRegion| {
+                now.iter().all(|now| now.name != region.name)
+                    && now.iter().any(|now| now.at == region.at)
+            };
+            let went: BTreeSet<&RegionName> = before
+                .get(id)
+                .into_iter()
+                .flat_map(|before| before.regions.iter().filter(went))
+                .map(|region| &region.name)
+                .collect();
+            had.retain(|(name, _)| !went.contains(name) || super::known::open("hadwent"));
+            machine.had = match own_layers(machine) == *had {
+                true => Vec::new(),
+                false => had.clone(),
+            };
         }
     }
 }
@@ -1110,7 +1128,7 @@ fn same_memory(
         .get(id)
         .filter(|regions| !regions.is_empty())
         .ok_or("this worker's own record has no memory of it")?;
-    let listed: BTreeMap<RegionName, MemoryLayerName> = memory
+    let listed: Listed = memory
         .regions()
         .map_err(|error| format!("the host module does not list its memory regions: {error:#}"))?
         .ok_or("the host module cannot list its memory regions")?
@@ -1124,16 +1142,16 @@ fn same_memory(
                 "its memory region {name} is machine {other}'s in this worker's record"
             ));
         }
-        match listed.get(name) {
+        match whose(id, name, &listed) {
             // A freeze cut off by the end of the Linux before leaves the own
             // layer it froze right under a new one: that layer is there still.
-            Some(now) if now == own || memory.held(own).is_ok() => {}
-            Some(now) => {
+            Whose::Its(now) if now == own || memory.held(own).is_ok() => {}
+            Whose::Its(now) | Whose::Anothers(now) => {
                 return Err(format!(
                     "the memory region {name} is not the one it had: its own layer is {now}, and was {own}"
                 ));
             }
-            None => {
+            Whose::Nothing => {
                 let refused = memory.refused().map_err(|error| {
                     format!("the host module does not say what became of region {name}: {error:#}")
                 })?;

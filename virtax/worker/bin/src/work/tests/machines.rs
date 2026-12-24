@@ -1,6 +1,6 @@
 use super::*;
 
-fn hibernation_of(local: &Local, machine: &str) -> PointId {
+pub(super) fn hibernation_of(local: &Local, machine: &str) -> PointId {
     local
         .state()
         .points
