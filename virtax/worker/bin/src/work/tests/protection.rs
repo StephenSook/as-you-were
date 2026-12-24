@@ -25,7 +25,8 @@ async fn stopped(machine: &str, strict: bool) -> Host {
     let host = Host::new(machine).await;
     host.local.label_strict(&host.machine, strict);
     let working = host.work(BEFORE);
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of(machine, Phase::Stopped)).await;
     working.end().await;
     host
 }
@@ -49,7 +50,8 @@ async fn an_ordinary_machine_starts_unprotected_and_says_so() {
     host.keeping(|keeping| keeping.full = None);
     working.passes(5, &host).await;
     assert!(!shows(&host).is_empty(), "it runs as it was started");
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("full-keep", Phase::Stopped)).await;
     assert_eq!(shows(&host), "", "a stopped machine says nothing");
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("full-keep", Phase::Running)).await;
@@ -88,7 +90,8 @@ async fn a_strict_machine_is_not_started_when_it_cannot_be_kept() {
     }
 
     host.keeping(|keeping| keeping.full = None);
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("full-keep-strict", Phase::Stopped)).await;
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("full-keep-strict", Phase::Running)).await;
     working.passes(5, &host).await;
@@ -125,7 +128,8 @@ async fn a_strict_machine_that_lacks_something_is_ended_at_its_start() {
             assert_ne!(host.phase(), Phase::Running, "{name}");
             // What it lacked comes in time: it runs, after a stop.
             host.keeping(|keeping| *keeping = FakeKeeping::default());
-            host.stop().await;
+            host.wants(Phase::Stopped).await;
+            want(&host.local, phase_of(&name, Phase::Stopped)).await;
             soon("the stop is seen", || host.told().is_empty()).await;
             host.wants(Phase::Running).await;
             want(&host.local, phase_of(&name, Phase::Running)).await;
@@ -185,7 +189,8 @@ async fn a_strict_machine_that_ran_and_was_ended_is_not_tried_again_by_itself() 
             (keeping.silent_resume, keeping.lacks_once_it_ran) = Default::default();
         });
         let working = host.work(NOW);
-        host.stop().await;
+        host.wants(Phase::Stopped).await;
+        want(&host.local, phase_of(&name, Phase::Stopped)).await;
         soon("it is told nothing more", || {
             host.wake();
             host.told().is_empty()
@@ -398,7 +403,8 @@ async fn a_machine_that_a_living_vmm_keeps_is_not_started() {
         assert_ne!(host.phase(), Phase::Running, "{name}");
         soon("no vmm is left of a try", || host.processes.count() == 0).await;
         host.keeping(|keeping| keeping.lives = None);
-        host.stop().await;
+        host.wants(Phase::Stopped).await;
+        want(&host.local, phase_of(&name, Phase::Stopped)).await;
         host.wants(Phase::Running).await;
         want(&host.local, phase_of(&name, Phase::Running)).await;
         assert_eq!(ran(&host), 2, "{name}");

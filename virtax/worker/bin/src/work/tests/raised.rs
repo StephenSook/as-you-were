@@ -298,21 +298,6 @@ impl Host {
         .await;
     }
 
-    /// Stops the machine and waits for the last that its worker says of that:
-    /// it is on no worker any more. The phase alone does not tell, since a
-    /// machine whose start failed is stopped already. A start asked for before
-    /// that word comes is taken back by it in the state the tests use
-    /// (`State::transition`), though not in the cluster's (`transitioned`).
-    pub(super) async fn stop(&self) {
-        self.wants(Phase::Stopped).await;
-        soon("its worker has let go of the stopped machine", || {
-            let state = self.local.state();
-            let machine = &state.machines[&self.machine];
-            machine.phase == Phase::Stopped && machine.on.is_none()
-        })
-        .await;
-    }
-
     pub(super) fn phase(&self) -> Phase {
         self.local.state().machines[&self.machine].phase
     }
@@ -447,7 +432,8 @@ async fn after_a_reset_an_ordinary_machine_starts_again_and_says_so() {
     soon("it says so still", || again(&host) == says).await;
     working.passes(5, &host).await;
     assert_eq!(host.starts(), 2, "it runs on");
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("again", Phase::Stopped)).await;
     soon("a stopped machine says nothing", || again(&host).is_empty()).await;
     host.wants(Phase::Running).await;
     soon("it is started", || host.starts() == 3).await;
@@ -519,7 +505,8 @@ async fn after_a_reset_a_strict_machine_stands_still_until_a_person_stops_it() {
     }
     host.local.label_strict(&host.machine, true);
     let working = host.work_with(Some(host.records(LATER, true)), &host.local);
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("strict", Phase::Stopped)).await;
     // At once, before the worker has looked at it once more.
     host.wants(Phase::Running).await;
     soon("a person's start is an ordinary one", || host.starts() == 2).await;
@@ -588,7 +575,8 @@ async fn a_strict_machine_is_an_ordinary_one_while_its_linux_goes_on() {
     host.local.label_strict(&host.machine, true);
     let working = host.work(BEFORE);
     working.passes(3, &host).await;
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("strict-daily", Phase::Stopped)).await;
     host.wants(Phase::Running).await;
     soon("it is started", || host.starts() == 2).await;
     want(&host.local, phase_of("strict-daily", Phase::Running)).await;
@@ -606,7 +594,8 @@ async fn a_strict_machine_is_an_ordinary_one_while_its_linux_goes_on() {
     working.end().await;
     // A machine that a person stopped before the host started anew.
     let working = host.work(NOW);
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("strict-daily", Phase::Stopped)).await;
     working.end().await;
     host.wants(Phase::Running).await;
     let working = host.work_with(Some(host.records(LATER, true)), &host.local);
@@ -792,7 +781,8 @@ async fn a_stop_by_a_person_frees_the_machine_for_a_start() {
     let working = host.work(NOW);
     host.is_told(&["a page is missing"]).await;
     assert!(host.file().exists());
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("given-up", Phase::Stopped)).await;
     soon("the file is gone", || !host.file().exists()).await;
     assert_eq!(host.told(), "");
     assert_eq!(host.starts(), 1, "a stop starts nothing");
@@ -1004,7 +994,8 @@ async fn a_machine_that_came_back_is_taken_back_without_a_start() {
     working.end().await;
 
     let working = host.work(NOW);
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("came-back", Phase::Stopped)).await;
     assert_eq!((host.starts(), host.processes.count()), (1, 0));
     working.end().await;
     host.end();
@@ -1122,7 +1113,8 @@ async fn a_machine_left_alone_can_be_stopped() {
     });
     let working = host.work(NOW);
     host.is_told(&["owner number 7"]).await;
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("alone-stopped", Phase::Stopped)).await;
     soon("the file is gone", || !host.file().exists()).await;
     assert_eq!(host.processes.count(), 0);
     working.end().await;
@@ -1685,7 +1677,8 @@ async fn a_machine_whose_vmm_ended_it_for_good_is_not_started_by_itself() {
     }
     let working = host.work(NOW);
 
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("ended-for-good", Phase::Stopped)).await;
     host.keeping(|keeping| keeping.ended = None);
     host.wants(Phase::Running).await;
     want(&host.local, phase_of("ended-for-good", Phase::Running)).await;
@@ -1726,7 +1719,8 @@ async fn why_a_vmm_ended_a_machine_outlives_the_vmm() {
         working.end().await;
     }
     let working = host.work(NOW);
-    host.stop().await;
+    host.wants(Phase::Stopped).await;
+    want(&host.local, phase_of("ended-before", Phase::Stopped)).await;
     soon("the file is gone", || !host.file().exists()).await;
     host.keeping(|keeping| keeping.ended = None);
     host.wants(Phase::Running).await;
