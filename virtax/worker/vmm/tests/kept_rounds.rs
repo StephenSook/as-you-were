@@ -660,6 +660,47 @@ impl Round {
         Ok(Went { word, answer })
     }
 
+    /// Has a new vmm go on with the machine from its saved state, as after a
+    /// move, and keep it in another directory. It says what the machine lacks.
+    async fn arrive(&mut self) -> Vec<String> {
+        let read = load(&self.keep, After::Vmm).expect("the machine is kept");
+        let mut old = self.vmm.take().expect("a vmm runs");
+        old.orders.pause(PauseRequest {}).await.unwrap();
+        let saved = old.orders.save(SaveRequest {}).await.unwrap().into_inner();
+        drop(old);
+        let mut memory = std::fs::File::open(self.keep.join("memory")).unwrap();
+        self.keep = self.directory.path().join("keep/machines/arrived");
+        let at = self.directory.path().join("keep");
+        let mut vmm = Vmm::of(&vmm::program(), &at, &self.blocks(), self.strict).await;
+        vmm.keep(&self.keep, None).await.unwrap();
+        vmm.orders.prepare(read.prepare).await.unwrap();
+        let arrived = std::fs::OpenOptions::new()
+            .write(true)
+            .open(self.keep.join("memory"));
+        std::io::copy(&mut memory, &mut arrived.unwrap()).unwrap();
+        let restore = RestoreRequest {
+            state: saved.bytes,
+            paused: Some(false),
+        };
+        vmm.orders.restore(restore).await.unwrap();
+        let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
+        self.console.push(vmm.written.clone());
+        self.vmm = Some(vmm);
+        // Its caller's connection ended with the old vmm.
+        self.ends += 1;
+        self.call().await.unwrap();
+        let lacks = said.unwrap().into_inner().lacks;
+        // Its disk goes on too, and not only once the next vmm comes.
+        let done = |says: &Says| says.number("writes") + says.number("reads");
+        let enough = done(&self.seen.says()) + number("VIRTAX_TRY_DISK_THREADS", 24);
+        let on = until(PATIENCE, || done(&self.seen.says()) > enough).await;
+        assert!(
+            on,
+            "its disk stands still, and the vmm says it lacks {lacks:?}"
+        );
+        lacks
+    }
+
     /// Has a new vmm go on with the machine.
     async fn go_on(&mut self, left: crash::Left) -> Result<(), String> {
         self.go_on_with(left, |_| {}).await
@@ -852,6 +893,27 @@ async fn a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end() {
         }
     }
     assert_eq!(wrong, 0, "of {rounds} rounds");
+}
+
+/// A machine that goes on from a saved state is kept as one that was started,
+/// also what its disk has open: the disk's queues run before the vmm keeps
+/// the first of it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_from_a_state_goes_on_wherever_all_ends() {
+    let ends = number("VIRTAX_TRY_ENDS", 3);
+    for at in 0..number("VIRTAX_TRY_STATES", 3) {
+        let mut round = Round::start(2).await;
+        tokio::time::sleep(Duration::from_millis(200 + random() % 500)).await;
+        let lacks = round.arrive().await;
+        assert!(
+            !lacks.iter().any(|why| why.contains("block")),
+            "its disk is not kept: {lacks:?}"
+        );
+        let went = go(&mut round, ends, Control::None, Duration::ZERO).await;
+        let went = went.unwrap_or_else(|why| panic!("{why}"));
+        result(&format!("arrived {at}: went on after {} ends", went.len()));
+    }
 }
 
 /// The same checks find each machine that goes on from less than is kept.

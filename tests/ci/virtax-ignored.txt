@@ -619,6 +619,7 @@ virtax-vmm	virtax/worker/vmm/tests/kept.rs	the_memory_device_of_a_machine_from_a
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_disk_that_its_driver_let_go_is_taken_again	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_frame_of_a_strict_machine_leaves_once_wherever_its_vmm_ends	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_does_not_wait_for_its_storage_server	not run	needs what tests/rounds/monitor.sh gives it
+virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_from_a_state_goes_on_wherever_all_ends	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_goes_on_wherever_its_vmm_and_its_storage_server_end	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_that_restarts_itself_before_its_disk_is_there_has_it	not run	needs what tests/rounds/monitor.sh gives it
 virtax-vmm	virtax/worker/vmm/tests/kept_rounds.rs	a_machine_whose_disk_is_another_server_s_ends_at_once	not run	needs what tests/rounds/monitor.sh gives it
