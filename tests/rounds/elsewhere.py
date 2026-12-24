@@ -55,7 +55,10 @@ SERVER = HERE.parent / "qemu/server.sh"
 TABLE = "elsewhere"
 # The port at which control nodes take what workers tell them (virtax/cluster/src/lib.rs, ports::NODES).
 NODES = 7401
-READY, RUNS = "the last of a moving machine is here: it is ready to run", "a moved machine runs here, as it was told"
+# A packet with a word in it is longer than this many bytes. A bare receipt, also one for several pieces, is shorter.
+RECEIPT = 100
+# What the worker writes when a machine that moved here runs.
+RUNS = "a moved machine runs here, as it was told"
 # What the worker writes when it ends such a machine, or finds that its monitor has ended it.
 ENDED = ("must not run here", "is another worker's since: it is ended here")
 # And what its monitor writes when it ends the machine itself.
@@ -154,31 +157,21 @@ def unmute():
 
 
 def mute(machine, seconds=90):
-    """Drops this server's calls to the control nodes from the moment on in which the moving machine can run here, and
-    before the worker can tell them that it does. The way from them to this server stays open: so it hears of the move."""
+    """Drops what this server tells the control nodes, from now on, and says when the moving machine runs here. What they tell
+    this server still comes, and so do its receipts for it: without those they would soon send nothing more, and it would not
+    hear of the move. This cannot wait for a line of the worker's log: the log hands a new line on up to a quarter of a second
+    late, and from its last page until it is told, a machine takes some hundredths of a second."""
     unmute()
     log = subprocess.Popen(["journalctl", "-f", "-n", "0", "-o", "cat", "-u", "virtax-worker"], stdout=subprocess.PIPE, text=True)
-    # Started ahead, so that nothing but the order itself is left to do then.
-    drop = subprocess.Popen(["nft", "-f", "-"], stdin=subprocess.PIPE, text=True)
     signal.signal(signal.SIGALRM, lambda *_: log.kill())
     signal.alarm(seconds)
-    print(json.dumps(dict(listens=True)), flush=True)
-    ready = dropped = runs = None
-    for line in log.stdout:
-        if machine not in line:
-            continue
-        if READY in line and ready is None:
-            ready = time.monotonic()
-            drop.communicate(f"table inet {TABLE} {{ chain out {{ type filter hook output priority 0; tcp dport {NODES} drop; }}; }}\n")
-            dropped = time.monotonic()
-        elif RUNS in line:
-            runs = time.monotonic()
-            break
+    drop = subprocess.run(["nft", "-f", "-"], text=True, input=f"table inet {TABLE} {{ chain out {{ "
+                          f"type filter hook output priority 0; tcp dport {NODES} ip length > {RECEIPT} counter drop; }}; }}\n")
+    print(json.dumps(dict(listens=True, dropped=drop.returncode == 0)), flush=True)
+    runs = any(machine in line and RUNS in line for line in log.stdout)
     log.kill()
-    if drop.poll() is None:
-        drop.kill()
-    print(json.dumps(dict(dropped=drop.wait() == 0 and dropped is not None, runs=runs is not None,
-                          took_ms=dropped and round((dropped - ready) * 1000, 1))), flush=True)
+    counted = subprocess.run(["nft", "list", "table", "inet", TABLE], capture_output=True, text=True).stdout
+    print(json.dumps(dict(runs=runs, packets=int((re.search(r"packets (\d+)", counted) or [0, 0])[1]))), flush=True)
 
 
 def said(machine):
@@ -219,7 +212,7 @@ class Listens:
     def __init__(self, server, *words, path=None):
         self.heard, self.news, self.out = [], threading.Condition(), open(path, "w", buffering=1) if path else None
         self.child = subprocess.Popen(reach(server, "python3 -I - part " + " ".join(words)), stdin=subprocess.PIPE,
-                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
         self.child.stdin.write(Path(__file__).read_text())
         self.child.stdin.close()
         self.thread = threading.Thread(target=self.listen, daemon=True)
@@ -245,7 +238,10 @@ class Listens:
             return self.news.wait_for(lambda: next((one for one in self.heard if wanted(one)), None), seconds)
 
     def close(self):
-        self.child.kill()
+        try:  # All that it started: an ssh that outlived it would go on bringing lines, and the join would wait for them.
+            os.killpg(self.child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
         self.child.wait()
         self.thread.join(10)
         with self.news:  # What the other server still says now is no part of the round.
@@ -351,8 +347,8 @@ class Round:
         for number in range(1, TRIES + 1):
             mute = Listens(self.target, "mute", self.machine)
             self.listening.append(mute)
-            if not mute.until(lambda one: "listens" in one, 30):
-                raise Incomplete("the target's log could not be followed")
+            if not (mute.until(lambda one: "listens" in one, 30) or {}).get("dropped"):
+                raise Incomplete("what the target tells the control nodes could not be dropped")
             began = now()
             self.vx("machine", "move", self.machine, "--to", target)
             seen = mute.until(lambda one: "runs" in one, 100) or {}
@@ -593,15 +589,17 @@ def judge(files):
     works = [one for one in seen if one["worker"] is not None]
     if not works or any(one["boot"] != told["boot"] for one in seen):
         raise Incomplete("it was not one Linux on the target whose worker ran")
-    began, last = works[0]["ns"], seen[-1]["ns"]
+    if not first:
+        raise Incomplete("the first server was not watched")
+    began, last = works[0]["ns"], min(seen[-1]["ns"], first[-1]["ns"])  # Until then both were watched.
 
     def pause(looks):
         return max((b["ns"] - a["ns"] for a, b in zip(looks, looks[1:])), default=0)
 
     if last - began < (WATCHED - 10) * 1e9 or pause(seen) > UNWATCHED:
-        raise Incomplete("the target was not watched long enough, or not all the time")
-    if not first or first[0]["ns"] > crashed or first[-1]["ns"] < last - UNWATCHED or pause(first) > UNWATCHED:
-        raise Incomplete("the first server was not watched from before the crash until the end, all the time")
+        raise Incomplete("the two servers were not watched long enough, or the target not all the time")
+    if first[0]["ns"] > crashed or pause(first) > UNWATCHED:
+        raise Incomplete("the first server was not watched from before the crash on, all the time")
     if any(one["boot"] != meta["source"]["boot"] for one in first):
         raise Incomplete("it was not one Linux on the first server")
     if not moved < crashed <= back["asked"] <= back["answered"] < began or not last <= reads["running"] <= (reads["started"] or reads["running"]):
@@ -723,7 +721,7 @@ def judge(files):
     between = {one["answer"]["line"]: one["answer"] for one in answers if moved < one["ns"] < crashed}
     kept = sum(is_there(one, running) for number, one in between.items() if number > old["line"])
     if new := sum(number > old["line"] for number in between):
-        notes.append(f"of {new} lines confirmed between the order to move and the crash {kept} are on the disk; which of them "
+        notes.append(f"of {new} lines confirmed between the order to move and {what} {kept} are on the disk; which of them "
                      "virtax keeps is its own rule for `--silent`")
     # What the target's machine wrote after the crash: the lines on that server's own drive that come after the last one heard
     # of before it, and two more that it can have written until the panic. They must not be on the machine's disk. That a line
@@ -734,11 +732,11 @@ def judge(files):
     if before and any((int(words[0]), words[3]) in sums for words in own):
         alone = [words for words in own if int(words[0]) > max(before) + 2]
         if mixed := [words for words in alone if tuple(words) in there]:
-            fault("written_by_both", f"{len(mixed)} lines that the target's machine wrote after the crash are on the disk")
-        notes.append(f"{len(alone)} lines that the target's machine wrote after the crash were found on that server's own drive, and "
+            fault("written_by_both", f"{len(mixed)} lines that the target's machine wrote after {what} are on the disk")
+        notes.append(f"{len(alone)} lines that the target's machine wrote after {what} were found on that server's own drive, and "
                      f"{len(mixed)} of them are on the machine's disk")
     else:
-        notes.append("which lines the target's machine wrote after the crash could not be read from that server's drive")
+        notes.append(f"which lines the target's machine wrote after {what} could not be read from that server's drive")
     return faults, notes
 
 
