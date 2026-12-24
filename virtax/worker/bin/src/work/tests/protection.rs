@@ -262,8 +262,15 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
     .await;
     working.end().await;
     crate::waiting::forget(&host.machine);
+    let before = crate::waiting::told(&host.machine).len();
     let working = host.work(BEFORE);
     soon("it says so still", || shows(&host) == says).await;
+    let told = crate::waiting::told(&host.machine).swap_remove(before);
+    assert_eq!(
+        told,
+        Some(says),
+        "never as protected before its vmm was asked"
+    );
     // To let it run again is a new decision, and one it is not made for.
     host.wants(Phase::Running).await;
     soon("it says why it stays paused", || {
@@ -285,6 +292,57 @@ async fn a_strict_machine_that_loses_its_protection_later_runs_on_and_says_so() 
     .await;
     working.end().await;
     host.end();
+}
+
+/// What is shown is what its vmm says now, not what it said before the
+/// machine's own work began to last, or the worker lost the cluster.
+#[tokio::test]
+async fn lost_protection_shows_also_while_the_machines_work_does_not_go_on() {
+    for (name, held_up) in [("lost-in-a-stop", false), ("lost-held-up", true)] {
+        let host = Host::new(name).await;
+        let working = host.work(BEFORE);
+        working.passes(3, &host).await;
+        assert_eq!(shows(&host), "", "{name}");
+        if held_up {
+            host.local.hold(Some("its log has a gap"));
+            soon("it is held up", || {
+                refused(&host).contains("its log has a gap")
+            })
+            .await;
+        } else {
+            let long = Duration::from_secs(4);
+            *host.processes.stop_takes.lock().unwrap() = long;
+            host.local
+                .change(|state| {
+                    if let Some(machine) = state.machines.get_mut(&host.machine) {
+                        // Its init is asked to shut it down, and takes long.
+                        machine.begin = Some(begin_of(name, &[]));
+                        machine.gently = Some(long);
+                    }
+                })
+                .unwrap();
+            host.wants(Phase::Stopped).await;
+            let stops = Arc::clone(&host.processes.stops);
+            soon("its stop goes on", || !stops.lock().unwrap().is_empty()).await;
+        }
+        for lacks in ["the module is gone", ""] {
+            host.keeping(|keeping| {
+                keeping.lacks = match lacks {
+                    "" => Vec::new(),
+                    why => vec![why.into()],
+                }
+            });
+            let shown = match lacks {
+                "" => String::new(),
+                why => format!("not protected: {why}"),
+            };
+            soon("it says so", || shows(&host) == shown).await;
+            assert_eq!(host.phase(), Phase::Running, "{name}: {lacks}");
+        }
+        host.local.hold(None);
+        working.end().await;
+        host.end();
+    }
 }
 
 /// A vmm of an earlier build, which runs on through an update, cannot say
@@ -476,6 +534,70 @@ async fn a_strict_machine_found_held_runs_only_once_it_is_protected() {
         .await;
         soon("it says nothing more", || refused(&host).is_empty()).await;
         assert_eq!((host.starts(), host.processes.count()), (2, 1));
+        working.end().await;
+        host.end();
+    }
+}
+
+/// A worker ends in the middle of the start of a strict machine, held still or
+/// running already. The next one goes on with that start: a machine that
+/// lacks something once it runs is ended and not tried again, as its first
+/// worker would have done it. One that lacks nothing runs, and is not ended
+/// later for what it lacks then.
+#[tokio::test]
+async fn the_next_worker_goes_on_with_a_strict_start() {
+    const NO_TABLE: &str = "disk root has no table";
+    for (held, lacking) in [(true, true), (false, true), (true, false), (false, false)] {
+        let name = format!("start-goes-on-{held}-{lacking}");
+        let mut host = stopped(&name, true).await;
+        host.within = Duration::from_secs(60);
+        host.keeping(|keeping| match held {
+            true => keeping.lacks = vec!["the module is not ready".into()],
+            false => keeping.lacks_once_it_ran = vec![NO_TABLE.into()],
+        });
+        let working = host.work(BEFORE);
+        host.wants(Phase::Running).await;
+        let begun = if held { 1 } else { 2 };
+        soon("it is started", || {
+            (host.starts(), ran(&host)) == (2, begun)
+        })
+        .await;
+        working.end().await;
+        assert_eq!((host.processes.count(), refused(&host)), (1, String::new()));
+
+        host.within = Duration::from_millis(600);
+        let lacks = |some: bool| {
+            if some {
+                vec![NO_TABLE.into()]
+            } else {
+                Vec::new()
+            }
+        };
+        host.keeping(|keeping| {
+            keeping.lacks.clear();
+            keeping.lacks_once_it_ran = lacks(lacking);
+        });
+        let working = host.work(BEFORE);
+        if lacking {
+            host.is_told(&["recovery=strict", NO_TABLE, "had begun to run", "stop it"])
+                .await;
+            soon("its vmm is ended", || host.processes.count() == 0).await;
+            working.passes(10, &host).await;
+            assert_ne!(host.phase(), Phase::Running, "{name}");
+        } else {
+            want(&host.local, phase_of(&name, Phase::Running)).await;
+            working.end().await;
+            host.keeping(|keeping| keeping.lacks_once_it_ran = lacks(true));
+            let working = host.work(BEFORE);
+            soon("it says so", || shows(&host).contains(NO_TABLE)).await;
+            working.passes(10, &host).await;
+            assert_eq!(host.processes.count(), 1, "{name}: it runs on");
+            working.end().await;
+            assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
+            host.end();
+            continue;
+        }
+        assert_eq!((host.starts(), ran(&host)), (2, 2), "{name}");
         working.end().await;
         host.end();
     }
