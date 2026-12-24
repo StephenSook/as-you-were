@@ -217,9 +217,10 @@ CHECKS = witness, sessions, connections, transaction, commit, writes, curl, star
 
 
 def region(run, trial):
-    """TOO_SMALL when the machines could ask the kept region for more than it has. UNREAD when our second Linux was there
-    and nothing says how much the region has. Else None: virtax alone keeps nothing, and its machines need no room there."""
-    if trial["case"] != "panic":
+    """TOO_SMALL when the machines could ask the kept region for more than it has, UNREAD when nothing says how much it has.
+    None when they fit, and always for a round of virtax alone, whatever its files say: this rule can never take from it a
+    crash after which its sessions went on."""
+    if trial["case"] != "panic" or not trial["takeover"]:
         return None
     try:
         said, = record.rows(places(run, "panic")[0] / "region.json")
@@ -227,7 +228,7 @@ def region(run, trial):
             return TOO_SMALL if TIMES * sum(said["machines"]) > said["pages"] else None
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return UNREAD if trial["takeover"] else None
+    return UNREAD
 
 
 def report(run, case):

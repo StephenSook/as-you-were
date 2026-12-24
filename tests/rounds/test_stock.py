@@ -885,12 +885,28 @@ def test_all_machines_fit_the_region_twice(judged, read, word):
         (stock_judge.places(judged.path, "panic")[0] / "region.json").write_text(json.dumps(read) + "\n")
     assert stock_judge.region(judged.path, TRIAL) == word
     assert stock_judge.region(judged.path, dict(TRIAL, case="live")) is None
-    if read is not SMALL:  # virtax alone keeps nothing, and that is no reading that failed.
-        assert stock_judge.region(judged.path, dict(TRIAL, takeover=False)) == (None if word == "region_unread" else word)
+    assert stock_judge.region(judged.path, dict(TRIAL, takeover=False)) is None
     said = stock_judge.report(judged.path, "panic")
     assert (said["verdict"], said["reasons"]) == (
         ("INCOMPLETE", ["region_too_small"]) if word == "region_too_small" else ("PASS", ["sessions_went_on"]))
     assert stock_judge.expected(TRIAL, said) == (word != "region_too_small")
+
+
+def test_the_region_takes_no_pass_from_virtax_alone(judged, monkeypatch):
+    """Its sessions went on, and its files speak of a region that is too small."""
+    monkeypatch.setattr(stock_judge, "observed", lambda path, trial: True)
+    judged(played())
+    clients = stock_judge.places(judged.path, "panic")[0]
+    (clients / "region.json").write_text(json.dumps(SMALL) + "\n")
+    (clients / "trial.json").write_text(json.dumps(dict(TRIAL, takeover=False, run="1-plain", key_scan="checked")) + "\n")
+    assert stock_judge.report(judged.path, "panic")["verdict"] == "PASS"
+
+
+def test_virtax_alone_counts_whatever_its_files_say_of_a_region(series):
+    held(series, "1-plain", dict(SMALL), waited=(1900, 2000, 2100))
+    text = series.again()
+    assert (facts(text)["stock-went-on-plain"]["value"], facts(text)["stock-went-on-plain"]["n"]) == (1, 1)
+    assert ["1-plain", "panic", "PASS", "yes", "1900", "2000", "2100", "sessions_went_on"] in lines(text)
 
 
 def test_the_region_is_asked_on_the_server():
@@ -978,10 +994,16 @@ def test_a_crash_that_was_ordered_counts_whatever_the_region_had(series):
 
 @pytest.mark.parametrize("name,order", [("2-ours", True), ("2-plain", False)])
 def test_a_round_of_ours_never_leaves_the_number_with_its_pair(series, name, order):
-    """Neither when its own files say that it had no order, but the list has one, nor for what a round of virtax alone says."""
+    """Neither when its own files say that it had no order, but the list has one, nor for what a round of virtax alone says,
+    also when that one says it had a second Linux."""
     held(series, "1-ours", FITS, waited=(1900, 2000, 2100))
     held(series, "2-ours", SMALL if order else FITS, ordered=not order)
     held(series, "2-plain", ALONE if order else SMALL, order=order, ordered=order)
+    if not order:
+        plan = series.root / "2-plain/cases.json"
+        plan.write_text(plan.read_text().replace('"takeover": false', '"takeover": true'))
+        for file in (series.root / "2-plain").glob("*/trial.json"):
+            file.write_text(file.read_text().replace('"takeover": false', '"takeover": true'))
     text = series.again()
     assert (facts(text)["stock-went-on-ours"]["value"], facts(text)["stock-went-on-ours"]["n"]) == (1, 2)
     assert "pair_left_out" not in text
