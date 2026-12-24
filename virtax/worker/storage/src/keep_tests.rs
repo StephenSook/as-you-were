@@ -537,12 +537,12 @@ fn a_disk_writes_no_place_that_the_cluster_does_not_have_as_its_own() {
             (1..4).map(|at| held(at, "l1")).collect(),
             true,
         ),
-        // The cluster froze it since.
+        // The cluster froze it since. Once it is whole, another server had it.
         (
             false,
             &["l1"],
             "l2",
-            vec![sealed(1, "l1"), held(2, "l1")],
+            vec![held(1, "l1"), held(2, "l1")],
             true,
         ),
         // This server froze it, and the cluster has not heard of it.
