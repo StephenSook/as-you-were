@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -13,7 +14,7 @@ import virtax
 from conftest import change, form_5, play
 from judge import sha
 
-OTHER = "9" * 64
+OTHER, COMMIT = "9" * 64, re.compile("[0-9a-f]{40}")
 
 
 def ran(mutate):
@@ -135,6 +136,24 @@ def test_a_folder_inside_of_another_repository(tree, monkeypatch):
     monkeypatch.delenv("AYW_COMMIT")
     with pytest.raises(ValueError, match="commit"):
         run.origin(inner)
+
+
+def test_a_tree_of_somebody_else(tree, tmp_path, monkeypatch):
+    """git refuses it, because its settings can name programs. It is let into this one folder, and starts none of them."""
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")  # git's own word for its tests.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    ran = tmp_path / "ran"
+    with (tree / ".git/config").open("a") as f:
+        f.write(f'[core]\n\tfsmonitor = "touch {ran}; false"\n')
+    with pytest.raises(subprocess.CalledProcessError):
+        git(tree, "status")
+    commit, clean = run.origin(tree)
+    assert COMMIT.fullmatch(commit) and clean is True and not ran.exists()
+    script = tree / "tests/rounds/which-tree.sh"
+    shutil.copy(Path(run.__file__).with_name("which-tree.sh"), script)
+    said = subprocess.run(["bash", script, "--commit"], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["bash", script], check=True, capture_output=True)
+    assert said == commit and not ran.exists()
 
 
 def test_every_script_of_a_round_is_named():

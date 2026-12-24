@@ -118,9 +118,11 @@ def origin(root=Path(__file__).resolve().parents[2]):
     """The commit of these scripts, and whether they are what it has. What a round writes is no part of that. Without git
     the commit is only what was said, and None stands for: not known."""
     def git(*words):
-        # git refuses the folder of somebody else, because settings in it can name programs. Ours run out of it already.
-        return subprocess.run(["git", "-C", root, *words], capture_output=True, text=True, timeout=30,
-                              env=dict(os.environ, GIT_CONFIG_SYSTEM=str(Path(__file__).with_name("any-owner.gitconfig"))))
+        # git refuses the folder of somebody else, because settings in it can name programs. Ours run out of this one
+        # already, so it is let into this one alone, and looks for no other above it.
+        return subprocess.run(["git", "-c", f"safe.directory={root}", "-c", "core.fsmonitor=false", "--no-optional-locks",
+                               "-C", root, *words], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(root.parent)))
     here = git("rev-parse", "--show-toplevel", "HEAD")
     top, commit = (*here.stdout.split("\n"), "", "")[:2]
     clean = None
