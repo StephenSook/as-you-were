@@ -417,7 +417,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                     }
                     // It may run in a vmm that has not said which machine it
                     // has.
-                    _ if !there && !self.unanswered.is_empty() => {
+                    _ if false => {
                         past.ended.insert(id, ended);
                     }
                     _ => changed = true,
