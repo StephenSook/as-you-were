@@ -30,7 +30,7 @@ const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: S
 const digits = (text: string) => Number(text.replaceAll(',', ''))
 
 test('three servers stand, and after the press the count goes on at the run\'s own time', async ({ page, run }) => {
-  const data = run('sample')
+  const data = run('three')
   const { before, after } = aroundPause(data)
   await page.goto('/')
   await expect(page.locator('.server')).toHaveCount(data.servers)
@@ -41,7 +41,8 @@ test('three servers stand, and after the press the count goes on at the run\'s o
   await watch(page)
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.after')).toContainText(`Pause: ${shown(data.pause_ms)} ms`)
+  // The result is what became of the machines, and beside it the same of virtax alone. It is not a time.
+  await expect(page.locator('.after')).toHaveText(`${data.went_on.value} of ${data.of.value} machines went on. Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}. See the proof`)
   await expect(page.locator('.after a')).toHaveAttribute('href', 'evidence/')
 
   const { click, counts } = await seen(page)
@@ -121,12 +122,12 @@ test('at the crash the light of the page goes into the memory, and it comes out 
 })
 
 test('a run with one server draws one server and never says "all"', async ({ page, run }) => {
-  const data = run('sample-one')
+  const data = run('one')
   expect(data.servers).toBe(1)
-  await page.goto('/?run=sample-one')
-  await expect(page.locator('.stage[data-run="sample-one"]')).toBeVisible()
+  await page.goto('/?run=one')
+  await expect(page.locator('.stage[data-run="one"]')).toBeVisible()
   await expect(page.locator('.server')).toHaveCount(1)
-  await expect(page.locator('h1')).toHaveText('Crash the server. The work goes on.')
+  await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machine goes on.')
   await expect(page.locator('.crash')).toHaveText('Crash it')
   await expect(page.locator('.label')).toHaveText('Made-up sample of 1 server. Not a run.')
   // The words of the page. The log lines of the run below may say what they like.
@@ -137,13 +138,13 @@ test('a run with one server draws one server and never says "all"', async ({ pag
 const hex = (rgb: string) => `#${rgb.match(/\d+/g)!.slice(0, 3).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`
 
 // The light goes out and comes back over the page as an edge. When it gets to the headline depends on the screen and on the servers.
-for (const [id, width, height] of [['sample', 1440, 900], ['sample', 768, 1024], ['sample', 390, 844], ['sample-one', 1920, 1080]] as const)
+for (const [id, width, height] of [['three', 1440, 900], ['three', 768, 1024], ['three', 390, 844], ['one', 1920, 1080]] as const)
   test(`${id} at ${width} x ${height}: the headline changes its colour with the edge of the light, so it can be read all the time`, async ({ page, run }) => {
     test.slow()
     const data = run(id)
     await page.setViewportSize({ width, height })
     await page.clock.install({ time: 0 })
-    await page.goto(id === 'sample' ? '/' : `/?run=${id}`)
+    await page.goto(id === 'three' ? '/' : `/?run=${id}`)
     // From here on the time stands between two steps, however fast the computer is.
     await page.clock.pauseAt(60_000)
     await expect(page.locator('.crash')).toBeEnabled()
@@ -168,8 +169,8 @@ for (const [id, width, height] of [['sample', 1440, 900], ['sample', 768, 1024],
 // The headline for one server of virtax is the longest one.
 for (const servers of [1, 3])
   test(`with ${servers} server${servers === 1 ? '' : 's'} the headline stays clear of the name and inside the screen, at every width`, async ({ page, run }) => {
-    const id = servers === 1 ? 'sample-one' : 'sample'
-    await page.route(`**/data/${id}.json`, (route) => route.fulfill({ json: { ...run(id), virtax: true } }))
+    const id = servers === 1 ? 'one' : 'three'
+    await page.route(`**/data/${id}.json`, (route) => route.fulfill({ json: { ...run(id), machine: { n: 1, of: 2 } } }))
     await page.goto(`/?run=${id}`)
     await expect(page.locator(`.stage[data-run="${id}"]`)).toBeVisible()
     if (servers === 1) await expect(page.locator('h1')).toHaveText('A virtax server crashes, and its machines go on.')
@@ -219,11 +220,11 @@ test('the cracks and the words of the panic are in the picture, at their own pla
 
 // Not every run goes on until the server is whole again. Then the fallen one still lies there at the end, with the cracks around it.
 test('the result can be read when the first server still lies on the ground', async ({ page, run }) => {
-  const data = run('sample-one')
-  await page.route('**/data/sample-one.json', (route) => route.fulfill({ json: { ...data, events: data.events.filter((e) => !['full_server', 'protected'].includes(e.step)) } }))
+  const data = run('one')
+  await page.route('**/data/one.json', (route) => route.fulfill({ json: { ...data, events: data.events.filter((e) => !['full_server', 'protected'].includes(e.step)) } }))
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height })
-    await page.goto('/?run=sample-one')
+    await page.goto('/?run=one')
     await page.locator('.crash').click()
     await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('.server')).toHaveAttribute('data-state', 'second')
@@ -240,7 +241,7 @@ test('the result can be read when the first server still lies on the ground', as
 
 test('the beam and the number keep clear of the edges of every screen', async ({ page }) => {
   test.slow()
-  for (const path of ['/', '/?run=sample-one'])
+  for (const path of ['/', '/?run=one'])
     for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height })
       await page.goto(path)
@@ -263,7 +264,7 @@ test('the beam and the number keep clear of the edges of every screen', async ({
 test('the words of the panic stay on their server and clear of the glow, on every screen', async ({ page }) => {
   test.slow()
   await page.clock.install({ time: 0 })
-  for (const path of ['/', '/?run=sample-one'])
+  for (const path of ['/', '/?run=one'])
     for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const) {
       await page.setViewportSize({ width, height })
       await page.goto(path)
@@ -286,7 +287,7 @@ test('the words of the panic stay on their server and clear of the glow, on ever
 for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 1024], [390, 844], [360, 740]] as const)
   test(`one server fills the height between headline and button at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await page.goto('/?run=sample-one')
+    await page.goto('/?run=one')
     await expect(page.locator('html[data-loader="done"]')).toBeAttached({ timeout: 10_000 })
     const box = (of: string) => page.locator(of).evaluate((el) => {
       const { top, bottom, width } = el.getBoundingClientRect()
@@ -310,7 +311,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [768, 102
   })
 
 test('two fast presses give one replay, and the number never goes back', async ({ page, run }) => {
-  const { after } = aroundPause(run('sample'))
+  const { after } = aroundPause(run('three'))
   await page.goto('/')
   await watch(page)
   await page.evaluate(() => {

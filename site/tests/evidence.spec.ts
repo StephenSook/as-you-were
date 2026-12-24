@@ -1,116 +1,167 @@
-// The evidence page: flat, calm, and every number on it is a link to the line of the raw file that holds it.
+// The evidence page: flat, calm, and every number in its tables is a link to the line of the raw file that holds it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Controls, Fact, Facts } from '../src/data/run.ts'
-import { factRow } from '../src/evidence/table.ts'
-import { dist, expect, shown, test } from './serve.ts'
+import type { Counted } from '../src/data/run.ts'
+import { expect, shown, test } from './serve.ts'
 
 const repo = join(import.meta.dirname, '..', '..')
-const facts = () => JSON.parse(readFileSync(join(dist, 'data', 'facts.json'), 'utf8')) as Facts
+const ids = ['three', 'one'] as const
+const lines = (path: string): string[] => readFileSync(join(repo, path), 'utf8').split('\n')
 
-test('each number cell is a link to its line of a raw file, and that line holds the number', async ({ page, run }) => {
-  const data = run('sample')
+test('each number in a table is a link to a line of a raw file, and that line holds the number', async ({ page, run }) => {
   await page.goto('/evidence/')
-  const cells = page.locator('td.num')
-  const count = await cells.count()
-  expect(count).toBeGreaterThan(40)
-  const hrefs = await cells.evaluateAll((all) => all.map((td) => td.querySelector('a')?.getAttribute('href') ?? ''))
-  for (const href of hrefs) expect(href).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\/.+#L\d+$/)
+  const cells = await page.locator('td.num').evaluateAll((all) => all.map((td) => td.querySelector('a')?.getAttribute('href') ?? ''))
+  expect(cells.length).toBeGreaterThan(40)
+  for (const href of cells) expect(href).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\/.+#L\d+(-L\d+)?$/)
 
-  // The rows of the chart: each one is an answer in the raw file.
-  const rows = await page.locator('figure:has([data-run]) table.rows tbody tr').evaluateAll((all) =>
-    all.map((tr) => [...tr.querySelectorAll('td.num')].map((td) => [td.textContent ?? '', td.querySelector('a')!.getAttribute('href')!])),
-  )
-  expect(rows.length).toBeGreaterThan(20)
-  const raw = readFileSync(join(repo, 'site', 'tests', 'rounds', data.id, 'guest.jsonl'), 'utf8').split('\n')
-  for (const [[time, href], [value]] of rows as [[string, string], [string, string]][]) {
-    expect(href).toContain(`/blob/${data.kept}/site/tests/rounds/${data.id}/guest.jsonl#L`)
-    const line = Number(href.split('#L')[1])
-    expect(JSON.parse(raw[line - 1]!)).toMatchObject({ t_ms: Number(time.replaceAll(',', '')), count: Number(value.replaceAll(',', '')) })
+  // The rows of the four charts: each one is an answer in the raw file.
+  for (const id of ids)
+    for (const [name, round] of [['run', run(id)], ['control', run(id).plain]] as const) {
+      const rows = await page.locator(`figure:has([data-${name}="${id}"]) table.rows tbody tr`).evaluateAll((all) =>
+        all.map((tr) => [...tr.querySelectorAll('td.num')].map((td) => [td.textContent ?? '', td.querySelector('a')!.getAttribute('href')!])),
+      )
+      expect(rows.length).toBeGreaterThan(10)
+      const raw = lines(`${round.folder}/${round.answers}`)
+      for (const [[time, href], [value]] of rows as [[string, string], [string, string]][]) {
+        expect(href).toContain(`/blob/${round.kept}/${round.folder}/${round.answers}#L`)
+        const [t, count] = [time, value].map((text) => Number(text.replaceAll(',', '')))
+        const line = Number(href.split('#L')[1])
+        expect(raw[line - 1]).toContain(`"count":${count}`)
+        expect(round.samples).toContainEqual([t, count])
+      }
+    }
+})
+
+test('the table of all rounds has one row for my change and one for virtax alone, and hides no loss', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const table = page.locator('table.counts')
+  await expect(table.locator('tbody tr')).toHaveCount(2 * ids.length)
+  for (const id of ids) {
+    const mine = run(id)
+    const share = (some: Counted, all: Counted) => `${shown(some.value)} of ${shown(all.value)}`
+    for (const round of [mine, mine.plain]) {
+      const row = table.locator(`tr[data-round="${round.folder}"]`)
+      await expect(row.locator('td')).toHaveText([
+        shown(round.rounds.value),
+        share(round.went_on, round.of),
+        round === mine ? `${shown(mine.longest.value)} ${mine.longest.unit}` : 'started again',
+        round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
+      ])
+      await expect(row).toHaveClass(round === mine ? '' : 'control')
+    }
+    // What the judges said of the lost machine. The caller's own file was written before anybody judged.
+    const { again } = mine.plain
+    await expect(table.locator(`tr[data-round="${mine.plain.folder}"] a`, { hasText: 'started again' }))
+      .toHaveAttribute('href', new RegExp(`/${mine.plain.folder}/${again.file}#L${again.line}$`))
   }
+  expect(await page.content()).not.toContain('verdict.json')
+  // Virtax is built so that such a write can be lost, and its makers say it. The page lets them.
+  const said = page.locator('p', { hasText: 'no fault of virtax' })
+  await expect(said).toContainText('"A flush returns as soon as the storage server has the write."')
+  await expect(said.locator('a')).toHaveAttribute('href', 'https://docs.virtax.dev/internals/storage#writes-and-flushes')
+})
 
-  // The rows of runs and controls: each one points into a file that is in the repository.
-  for (const [id, fact] of Object.entries(facts())) {
-    const [path, line] = fact.source_line.split(':') as [string, string]
-    await expect(page.locator(`tr[data-fact="${id}"] td.num a`).first()).toHaveAttribute('href', new RegExp(`/blob/${fact.kept}/${path}#L${line}$`))
-    expect(readFileSync(join(repo, path), 'utf8').split('\n').length).toBeGreaterThanOrEqual(Number(line))
+for (const id of ids)
+  test(`${id}: the chart says what it shows, and its range comes from the data by the rule`, async ({ page, run }) => {
+    const data = run(id)
+    const panics = data.events.filter((e) => e.step === 'panic')
+    // The rule, fixed before the data: from 2 s before the first panic to 5 s after, lowest to highest count in that time.
+    // A run with a crash sooner than that is in chart.test.ts.
+    const from = panics[0]!.t_ms - 2000
+    const to = panics[0]!.t_ms + 5000
+    const inside = data.samples.filter(([t]) => t >= from && t <= to)
+    const counts = inside.map(([, count]) => count)
+
+    await page.goto('/evidence/')
+    const chart = page.locator(`svg.chart[data-run="${id}"]`)
+    await expect(chart).toHaveAttribute('data-y0', String(Math.min(...counts)))
+    await expect(chart).toHaveAttribute('data-y1', String(Math.max(...counts)))
+    await expect(chart).toHaveAttribute('data-t0', String(from))
+    await expect(chart).toHaveAttribute('data-t1', String(to))
+    expect((await chart.locator('title').first().textContent())!.length).toBeGreaterThan(10)
+    const desc = (await chart.locator('desc').textContent())!
+    expect(desc).toContain(`${shown(data.pause_ms)} ms`)
+    await expect(chart.locator('.panic')).toHaveCount(panics.length)
+    await expect(page.locator(`figure:has([data-run="${id}"]) table.rows tbody tr`)).toHaveCount(inside.length)
+    // The line is not drawn through the silence: it has one piece before the pause and one after.
+    expect(((await chart.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(2)
+  })
+
+test('virtax alone has its own chart on the same scale, its line ends at the crash, and it says how it ended', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  await expect(page.locator('svg.chart[data-run]')).toHaveCount(ids.length)
+  await expect(page.locator('svg.chart[data-control]')).toHaveCount(ids.length)
+  for (const id of ids) {
+    const { plain } = run(id)
+    const figure = page.locator(`figure:has([data-control="${id}"])`)
+    await expect(figure.locator('figcaption')).toHaveText('Plain virtax v0.1.19')
+    await expect(page.locator(`figure:has([data-run="${id}"]) figcaption`)).toHaveText('With my change')
+    await expect(figure.locator('.silence')).toHaveCount(1)
+    await expect(figure.locator('.note', { hasText: 'no answer any more' })).toHaveCount(1)
+    expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
+    await expect(figure.locator('.value')).toHaveText([shown(plain.samples.at(-1)![1])])
+    await expect(figure.locator('.console')).toContainText(`The connection broke at ${shown(plain.lost.t_ms)} ms: ${plain.lost.text}`)
+
+    // Both charts have the same scale, in time and in count, so that they can be compared.
+    const span = async (of: string, axis: 't' | 'y') => {
+      const el = page.locator(`svg.chart[${of}="${id}"]`)
+      return Number(await el.getAttribute(`data-${axis}1`)) - Number(await el.getAttribute(`data-${axis}0`))
+    }
+    for (const axis of ['t', 'y'] as const) expect(await span('data-control', axis), axis).toBe(await span('data-run', axis))
   }
 })
 
-test('the chart says what it shows, and its range comes from the data by the rule', async ({ page, run }) => {
-  const data = run('sample')
-  const panics = data.events.filter((e) => e.step === 'panic')
-  // The rule, fixed before the data: from 2 s before the first panic to 5 s after, lowest to highest count in that time.
-  // A run with a crash sooner than that is in chart.test.ts.
-  const from = panics[0]!.t_ms - 2000
-  const to = panics[0]!.t_ms + 5000
-  const inside = data.samples.filter(([t]) => t >= from && t <= to)
-  const counts = inside.map(([, count]) => count)
-
+test('when the judges looked at one machine of several, the page says how many there were', async ({ page, run }) => {
   await page.goto('/evidence/')
-  const chart = page.locator('svg.chart[data-run]')
-  await expect(chart).toHaveAttribute('data-run', data.id)
-  await expect(chart).toHaveAttribute('data-y0', String(Math.min(...counts)))
-  await expect(chart).toHaveAttribute('data-y1', String(Math.max(...counts)))
-  await expect(chart).toHaveAttribute('data-t0', String(from))
-  await expect(chart).toHaveAttribute('data-t1', String(to))
-  expect((await chart.locator('title').first().textContent())!.length).toBeGreaterThan(10)
-  const desc = (await chart.locator('desc').textContent())!
-  expect(desc).toContain(`${shown(data.pause_ms)} ms`)
-  await expect(chart.locator('.panic')).toHaveCount(panics.length)
-  await expect(page.locator('figure:has([data-run]) table.rows tbody tr')).toHaveCount(inside.length)
-  // The line is not drawn through the silence: it has one piece before the pause and one after.
-  expect(((await chart.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(2)
+  const { on_server, folder, kept } = run('one')
+  const said = page.locator('#one > p', { hasText: 'judges' })
+  await expect(said).toHaveText(`On this server were ${on_server!.value} machines. The judges looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.`)
+  await expect(said.locator('a')).toHaveAttribute('href', new RegExp(`/blob/${kept}/${folder}/${on_server!.file}#L${on_server!.line}$`))
+  // Of three servers that crash together every machine was judged.
+  await expect(page.locator('#three > p', { hasText: 'judges' })).toHaveCount(0)
 })
 
-test('the control has its own chart, which says that it is one, and its line ends at the crash', async ({ page, run }) => {
-  const controls = JSON.parse(readFileSync(join(dist, 'data', 'controls.json'), 'utf8')) as Controls
-  const control = controls[facts()['control-plain']!.run]!
-  expect(control.role).toBe('control')
+test('the way to run it is the one of the README', async ({ page }) => {
   await page.goto('/evidence/')
-  // One run and one control, and neither has the mark of the other.
-  await expect(page.locator('svg.chart[data-run]')).toHaveCount(1)
-  await expect(page.locator('svg.chart[data-control]')).toHaveCount(1)
-  await expect(page.locator(`[data-run="${control.id}"]`)).toHaveCount(0)
-  const figure = page.locator('figure:has([data-control])')
-  await expect(figure.locator('svg')).toHaveAttribute('data-control', control.id)
-  await expect(figure.locator('figcaption')).toContainText('Control')
-  await expect(figure.locator('figcaption')).toContainText('It must fail, and it failed.')
-  await expect(figure.locator('.silence')).toHaveCount(1)
-  await expect(figure.locator('.note', { hasText: `no answer any more, for ${shown(control.silence.ms)} ms` })).toHaveCount(1)
-  expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
-  await expect(figure.locator('.value')).toHaveText([shown(control.samples.at(-1)![1])])
-
-  // Both charts have the same scale, in time and in count, so that they can be compared.
-  const span = async (of: string, axis: 't' | 'y') => {
-    const el = page.locator(`svg.chart[${of}]`)
-    return Number(await el.getAttribute(`data-${axis}1`)) - Number(await el.getAttribute(`data-${axis}0`))
-  }
-  for (const axis of ['t', 'y'] as const) expect(await span('data-control', axis), axis).toBe(await span('data-run', axis))
-  expect(run('sample').id).not.toBe(control.id)
+  const command = (await page.locator('.evidence pre').textContent())!
+  const readme = lines('README.md')
+  expect(command).toContain('./try')
+  expect(readme).toContain(command)
+  expect(readme).toContain('## Try it')
 })
 
-test('no page opens a control as a run', async ({ page }) => {
-  const id = facts()['control-plain']!.run
-  await page.goto(`/?run=${id}`)
-  await expect(page.locator('[role="alert"]')).toContainText('could not be loaded')
-  await expect(page.locator('.stage')).toHaveAttribute('data-run', 'sample')
+test('beside each chart stands what the console of the server said: its panic, and the Linux after it', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  for (const id of ids)
+    for (const [name, round] of [['run', run(id)], ['control', run(id).plain]] as const) {
+      const links = page.locator(`figure:has([data-${name}="${id}"]) .console ol a`)
+      await expect(links).toHaveText(round.console.lines.map(({ text }) => text))
+      await expect(links.first()).toContainText('Kernel panic')
+      const raw = lines(`${round.folder}/${round.console.file}`)
+      for (const [i, { line, text }] of round.console.lines.entries()) {
+        await expect(links.nth(i)).toHaveAttribute('href', new RegExp(`/${round.folder}/${round.console.file}#L${line}$`))
+        expect(raw[line - 1]).toContain(text)
+      }
+      // Only the second Linux of a crash is given the place of the dead one.
+      expect(round.console.lines.some(({ text }) => text.includes('elfcorehdr'))).toBe(name === 'run')
+    }
 })
 
-test('a control says "fails, as it must" exactly when the facts say that it failed', async ({ page }) => {
+test('on a phone the whole page can be read without moving it sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/evidence/')
-  const all = facts()
-  expect(Object.values(all).filter((fact) => fact.must_fail).length).toBe(3)
-  for (const [id, fact] of Object.entries(all)) {
-    const row = page.locator(`tr[data-fact="${id}"]`)
-    await expect(row).toHaveCount(1)
-    const says = (await row.innerText()).includes('fails, as it must')
-    expect(says, id).toBe(fact.must_fail === true && fact.value === 0)
-  }
-  // A control that passes is a broken control, and the row must say so. Planted, never on the page.
-  const base: Fact = { ...all['control-plain']!, sample: false }
-  expect(factRow('control-plain', { ...base, value: 0 }, 'r')).toContain('fails, as it must')
-  expect(factRow('control-plain', { ...base, value: 1 }, 'r')).not.toContain('fails, as it must')
-  expect(factRow('control-plain', { ...base, value: 1 }, 'r')).toContain('It must fail')
-  expect(factRow('run-b', { ...base, must_fail: false, value: 0 }, 'r')).not.toContain('fails, as it must')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  const cut = await page.locator('table.counts td, table.counts th[scope="row"], svg.chart, .console, .console a').evaluateAll((all) =>
+    all.map((el) => el.getBoundingClientRect()).filter(({ left, right, width }) => width === 0 || left < 0 || right > innerWidth).length)
+  expect(cut).toBe(0)
+  // The head of the table is gone there, so each number has its name beside it.
+  const names = await page.locator('table.counts tbody tr').first().locator('td').evaluateAll((all) => all.map((td) => getComputedStyle(td, '::before').content))
+  expect(names).toEqual(['"Rounds"', '"Machines that went on"', '"Longest wait of a caller"', '"Confirmed writes that survived"'])
+  // The letters of the chart, in px of the screen.
+  const small = await page.locator('svg.chart').evaluateAll((all) => all.flatMap((svg) => {
+    const share = svg.getBoundingClientRect().width / (svg as SVGSVGElement).viewBox.baseVal.width
+    return [...svg.querySelectorAll('text')].filter((el) => el.getBoundingClientRect().width > 0).map((el) => parseFloat(getComputedStyle(el).fontSize) * share)
+  }))
+  expect(small.length).toBeGreaterThan(10)
+  expect(Math.min(...small)).toBeGreaterThanOrEqual(12)
 })

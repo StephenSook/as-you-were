@@ -1,0 +1,305 @@
+// Reads one recorded round. This is the only place that knows how the folders of results/ are laid out.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Run, RunEvent, Step } from '../src/data/run.ts'
+
+export class Refused extends Error {}
+
+// A question that waits longer than this met a silence. A machine that speaks on its own lets the caller wait for 200 ms.
+export const SILENT_MS = 500
+
+type Row = Record<string, unknown>
+type Answer = { t: number; count: number; line: number }
+type Quote = { text: string; file: string; line: number }
+
+// A round before it is a run or a control. All times are on its own clock, in ms.
+export type Raw = {
+  sample: boolean
+  // The commit of the tests that recorded it, when it names one.
+  commit: string | null
+  version: string
+  cpu: string
+  date_utc: string
+  servers: number
+  real: boolean
+  machine: { n: number; of: number }
+  on_server: Run['on_server']
+  // Each question of the caller in the order of time, and its answer when one came.
+  asked: { at: number; answer?: Answer }[]
+  answers: string
+  times: 'ms' | 'ns'
+  events: RunEvent[]
+  // What both judges said of the machine that is shown.
+  judged: { verdict: string; line: number; confirmed: number; on_disk: number | null; silence_ms: number | null }
+  lost: ({ t_ms: number } & Quote) | null
+  again: Quote | null
+  console: Run['console']
+}
+
+export function whole(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function object(text: string, where: string): Row {
+  try {
+    const value: unknown = JSON.parse(text)
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value as Row
+  } catch {
+    // falls through to the refusal
+  }
+  throw new Refused(`${where} is not a JSON object`)
+}
+
+class Folder {
+  private dir: string
+
+  constructor(dir: string) {
+    this.dir = dir
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Refused('the folder is not there')
+  }
+
+  has = (name: string): boolean => existsSync(join(this.dir, name))
+  // The one entry of a folder that has such a name.
+  one(folder: string, name: RegExp): string {
+    const found = this.has(folder) ? readdirSync(join(this.dir, folder)).filter((entry) => name.test(entry)) : []
+    if (found.length !== 1) throw new Refused(`${folder} has ${found.length} entries like ${String(name)}, not one`)
+    return `${folder}/${found[0]}`
+  }
+  lines(name: string): string[] {
+    if (!this.has(name)) throw new Refused(`no ${name}`)
+    return readFileSync(join(this.dir, name), 'utf8').split('\n')
+  }
+  json = (name: string): Row => object(this.lines(name).join('\n'), name)
+  rows = (name: string): { row: Row; line: number }[] =>
+    this.lines(name).flatMap((text, i) => (text.trim() === '' ? [] : [{ row: object(text, `${name} line ${i + 1}`), line: i + 1 }]))
+  // The words of a file as they stand there, and the line that holds them. The page shows both.
+  quote(file: string, words: RegExp, line?: number): Quote {
+    const all = this.lines(file)
+    const i = line === undefined ? all.findIndex((text) => words.test(text)) : line - 1
+    const text = words.exec(all[i] ?? '')?.[0]
+    if (text === undefined) throw new Refused(`${file} does not hold ${String(words)}`)
+    return { text, file, line: i + 1 }
+  }
+}
+
+const has = (name: string, value: unknown): string => {
+  if (typeof value !== 'string' || value === '') throw new Refused(`it does not say its ${name}`)
+  return value
+}
+const number = (name: string, value: unknown): number => {
+  if (!whole(value)) throw new Refused(`it has no ${name}`)
+  return value
+}
+// "vx 0.1.19, built from <commit>." The first half names it.
+const version = (value: unknown): string => has('version', value).split(',')[0]!
+const rigs: Record<string, boolean> = { metal: true, qemu: false }
+const isReal = (rig: unknown): boolean => {
+  const real = rigs[String(rig)]
+  if (real === undefined) throw new Refused(`it ran on a "${String(rig)}", and that is neither a real nor a virtual server`)
+  return real
+}
+
+// The questions and the answers of one caller: the answer on a line belongs to the question on the same line.
+function talk(at: Folder, dir: string): Raw['asked'] {
+  const timed = (name: string) => at.rows(`${dir}/${name}`).map(({ row, line }) => {
+    if (!whole(row.t_ms) || !whole(row.count)) throw new Refused(`${name} line ${line} has no time or no count`)
+    return { t: row.t_ms, count: row.count, line }
+  })
+  const [questions, answers] = [timed('caller.jsonl'), timed('guest.jsonl')]
+  if (answers.length === 0) throw new Refused('the caller got no answer')
+  if (answers.length > questions.length) throw new Refused('there are more answers than the caller asked for')
+  return questions.map((question, i) => {
+    const answer = answers[i]
+    if (question.t < (questions[i - 1]?.t ?? 0)) throw new Refused(`caller.jsonl goes back in time at ${question.t} ms`)
+    if (!answer) return { at: question.t }
+    if (answer.t < (answers[i - 1]?.t ?? 0)) throw new Refused(`guest.jsonl goes back in time at ${answer.t} ms`)
+    if (answer.count !== question.count || answer.t < question.t) {
+      throw new Refused(`guest.jsonl line ${answer.line} does not answer line ${question.line} of caller.jsonl`)
+    }
+    return { at: question.t, answer }
+  })
+}
+
+// What the console says from the panic on: the panic, and the first two lines of the Linux that comes after it.
+function consoleOf(at: Folder, file: string, panic: string, server = 1): Raw['console'] {
+  const all = at.lines(file)
+  const from = all.findIndex((text) => text.trimEnd() === panic)
+  if (from < 0) throw new Refused(`${file} does not hold the panic "${panic}"`)
+  const lines = [{ line: from + 1, text: panic }]
+  for (const wanted of [/^.*?Linux version \S+/, /^.*?ommand line:( \S+)?/]) {
+    const next = all.findIndex((text, i) => i > from && wanted.test(text))
+    if (next < 0) throw new Refused(`${file} does not show the Linux that came after the panic`)
+    lines.push({ line: next + 1, text: wanted.exec(all[next]!)![0] })
+  }
+  return { server, file, lines }
+}
+
+// The word of both judges for one crash. The verdict.json in the folder of a machine was written before anybody judged.
+function judgedIn(at: Folder, file: string, round?: number): Raw['judged'] {
+  const rows = at.rows(file).filter(({ row }) => row.case === 'panic' && (round === undefined || row.round === round))
+  if (rows.length !== 1) throw new Refused(`${file} has ${rows.length} verdicts of this crash`)
+  const { row } = rows[0]!
+  if (row.hits !== 1) throw new Refused(`${file} counts ${String(row.hits)} crashes in one round`)
+  if (!Array.isArray(row.by_hand) || row.by_hand.length > 0) throw new Refused('somebody helped by hand')
+  for (const scan of ['console_scan', 'key_scan']) if (row[scan] !== 'checked') throw new Refused(`its ${scan} is not checked`)
+  return {
+    verdict: String(row.verdict),
+    line: rows[0]!.line,
+    confirmed: number('confirmed writes', row.confirmed),
+    on_disk: row.on_disk === null ? null : number('writes on the disk', row.on_disk),
+    silence_ms: row.silence_ms === null ? null : number('silence', row.silence_ms),
+  }
+}
+
+// How the caller's connection ended, when it did not end well.
+function lostIn(at: Folder, dir: string): Raw['lost'] {
+  const file = `${dir}/events.jsonl`
+  const stopped = at.rows(file).find(({ row }) => row.step === 'traffic_stopped' && /Error/.test(String((row.data as Row).reason)))
+  return stopped ? { t_ms: number('end', stopped.row.t_ms), ...at.quote(file, /\w+Error/, stopped.line) } : null
+}
+
+function madeBy(meta: Row): Pick<Raw, 'sample' | 'commit' | 'version' | 'cpu' | 'date_utc' | 'real'> {
+  const by = (meta.provenance ?? {}) as Row
+  return { sample: meta.sample === true, commit: has('commit', by.commit), version: version(meta.virtax), cpu: has('processor', by.cpu), date_utc: has('date', by.date_utc), real: isReal(meta.rig) }
+}
+
+// A machine runs again when its caller has the first answer after the silence.
+const ran = (at: Folder, file: string, answer: Answer, server: number, more: { t_ms: number; machine?: number }): RunEvent =>
+  ({ server, step: 'machine_runs', count: answer.count, ...at.quote(file, new RegExp(`"count": ?${answer.count}(?!\\d)`), answer.line), kind: 'recorded', ...more })
+
+// The first answer after the longest wait.
+export function comebackIn(asked: Raw['asked']): { from: number; answer: Answer } {
+  let at = 0
+  const wait = (i: number) => (i > 0 && asked[i]?.answer ? asked[i]!.answer!.t - asked[i]!.at : -1)
+  for (let i = 1; i < asked.length; i++) if (wait(i) > wait(at)) at = i
+  if (wait(at) <= SILENT_MS) throw new Refused('the count has no pause, so nothing shows a crash')
+  return { from: asked[at - 1]!.answer!.t, answer: asked[at]!.answer! }
+}
+
+// Three servers that crash together. Every one of their machines has its own caller, and all of them were timed by one computer.
+// The rule of the page: it is always the first machine that is shown.
+function cluster(at: Folder): Raw {
+  const told = at.json('verdict.json')
+  const machines = Object.entries(told.machines as Record<string, Row>).map(([n, row]) => ({
+    n: Number(n),
+    server: Number(/-(\d+)$/.exec(String(row.on))?.[1]),
+    start: number('start', row.start_ns),
+  })).sort((a, b) => a.n - b.n)
+  const first = machines[0]!
+  const dir = (n: number) => `${n}-panic`
+  const meta = at.json(`${dir(first.n)}/meta.json`)
+  if (meta.start_ns !== first.start) throw new Refused('verdict.json and meta.json name two starts of the first machine')
+  const since = (ns: unknown, what: string) => Math.floor((number(what, ns) - first.start) / 1e6)
+
+  // For each server that has a machine, the first one on it.
+  const firsts = machines.filter(({ server }, i) => machines.findIndex((other) => other.server === server) === i)
+  const log = (server: number) => {
+    const on = firsts.find((one) => one.server === server)
+    return on && at.one(dir(on.n), /^console-\d+\.log$/)
+  }
+
+  const events: RunEvent[] = []
+  const crashes = at.rows('crash.jsonl').filter(({ row }) => 'server' in row)
+  crashes.forEach(({ row, line }, i) => {
+    const server = i + 1
+    if (row.server !== server) throw new Refused(`crash.jsonl line ${line} is not about server ${server}`)
+    const panic = has('panic', row.panic)
+    const own = log(server)
+    // The files hold no console of a server without a machine. The line of crash.jsonl holds its panic too.
+    const place = own ? { file: own, line: consoleOf(at, own, panic).lines[0]!.line } : { file: 'crash.jsonl', line }
+    events.push({ t_ms: since(row.panic_seen_ns, 'panic'), server, step: 'panic', count: null, text: panic, ...place, kind: row.planted ? 'planted crash' : 'recorded' })
+    if (row.back === 'second_linux') {
+      events.push({ t_ms: since(row.back_ns, 'second Linux'), server, step: 'second_linux', count: null, ...at.quote('crash.jsonl', /"back": ?"second_linux"/, line), kind: 'recorded' })
+    }
+  })
+
+  const asked = talk(at, dir(first.n))
+  const judged = judgedIn(at, 'rounds.jsonl', first.n)
+  if (judged.verdict === 'PASS') {
+    if (told.verdict !== 'PASS' || told.kept !== told.of || told.of !== machines.length) {
+      throw new Refused(`verdict.json says that ${String(told.kept)} of ${String(told.of)} machines went on`)
+    }
+    for (const { n, server, start } of firsts) {
+      const { answer } = comebackIn(n === first.n ? asked : talk(at, dir(n)))
+      events.push(ran(at, `${dir(n)}/guest.jsonl`, answer, server, { machine: n, t_ms: Math.floor(answer.t + (start - first.start) / 1e6) }))
+    }
+  }
+  const lost = lostIn(at, dir(first.n))
+  const own = log(first.server)!
+  return {
+    ...madeBy(meta), servers: crashes.length, machine: { n: first.n, of: machines.length }, on_server: null, asked, answers: `${dir(first.n)}/guest.jsonl`, times: 'ms', events, judged, lost,
+    again: lost && at.quote('rounds.jsonl', /machine_started_again/, judged.line),
+    console: consoleOf(at, own, events.find((e) => e.server === first.server && e.step === 'panic')!.text, first.server),
+  }
+}
+
+const seen: readonly Step[] = ['second_linux', 'full_server', 'protected']
+
+// One server that crashes, as tests/rounds/run.py records it.
+function single(at: Folder): Raw {
+  const dir = at.one('judged', /^\d+-panic$/)
+  const meta = at.json(`${dir}/meta.json`)
+  const file = `${dir}/events.jsonl`
+  const asked = talk(at, dir)
+  const events: RunEvent[] = []
+  for (const { row, line } of at.rows(file)) {
+    const [t_ms, data] = [number('time', row.t_ms), (row.data ?? {}) as Row]
+    if (row.step === 'panic') {
+      const log = `${dir}/${has('console', data.console)}`
+      const text = has('panic', data.line)
+      events.push({ t_ms: number('panic', data.seen_ms), server: 1, step: 'panic', count: null, text, file: log, line: consoleOf(at, log, text).lines[0]!.line, kind: data.planted ? 'planted crash' : 'recorded' })
+    } else if (seen.includes(row.step as Step)) {
+      events.push({ t_ms, server: 1, step: row.step as Step, count: null, text: String(row.step), file, line, kind: 'recorded' })
+    }
+  }
+  const panic = events.find((e) => e.step === 'panic')
+  if (!panic) throw new Refused('there is no panic in it')
+  const { answer } = comebackIn(asked)
+  events.push(ran(at, `${dir}/guest.jsonl`, answer, 1, { t_ms: answer.t }))
+  const told = at.quote('steps.txt', /the worker is told of \d+ machines?/)
+  return {
+    ...madeBy(meta), servers: 1, machine: { n: 1, of: 1 }, on_server: { value: Number(/\d+/.exec(told.text)![0]), ...told }, asked, answers: `${dir}/guest.jsonl`, times: 'ms', events, judged: judgedIn(at, 'judged/rounds.jsonl'),
+    lost: lostIn(at, dir), again: null, console: consoleOf(at, panic.file, panic.text),
+  }
+}
+
+// One server with virtax as its makers publish it, as tests/rounds/plain.sh records it: one file with questions and answers.
+function alone(at: Folder): Raw {
+  const meta = at.json('meta.json')
+  const rows = at.rows('caller.jsonl')
+  const start = number('start', rows[0]?.row.ns)
+  const since = (ns: unknown) => Math.floor((number('time', ns) - start) / 1e6)
+  const asked: Raw['asked'] = []
+  let boot: unknown
+  for (const { row, line } of rows) {
+    const [question, answer] = [row.asked as Row | undefined, row.answer as Row | undefined]
+    if (question) asked.push({ at: since(row.ns) })
+    if (!answer) continue
+    if (answer.q !== asked.length || asked.at(-1)!.answer) throw new Refused(`caller.jsonl line ${line} answers another question than the last one`)
+    boot ??= answer.boot
+    asked.at(-1)!.answer = { t: since(row.ns), count: number('count', answer.count), line }
+  }
+  const end = rows.at(-1)!
+  const lost = /Error/.test(String(end.row.end)) ? { t_ms: since(end.row.ns), ...at.quote('caller.jsonl', /\w+Error/, end.line) } : null
+  // Afterwards somebody answers again. It is another start of the machine, and it counts from its beginning.
+  const after = at.rows('after.jsonl').find(({ row }) => row.answer)
+  const anew = after && (after.row.answer as Row).boot !== boot ? at.quote('after.jsonl', /"count": ?\d+/, after.line) : null
+  const file = 'console-1.txt'
+  const panic = at.quote(file, /^.*Kernel panic.*\S/).text
+  const shown = consoleOf(at, file, panic)
+  return {
+    sample: meta.sample === true, commit: null, version: version(meta.virtax), cpu: has('processor', meta.processor), date_utc: has('date', meta.utc),
+    real: !at.quote(file, /DMI: .*/).text.includes('QEMU'), servers: 1, machine: { n: 1, of: 1 }, on_server: null, asked, answers: 'caller.jsonl', times: 'ns',
+    events: [{ t_ms: since(meta.crash_ns), server: 1, step: 'panic', count: null, text: panic, file, line: shown.lines[0]!.line, kind: meta.planted ? 'planted crash' : 'recorded' }],
+    judged: { verdict: lost && anew ? 'FAIL' : 'PASS', line: end.line, confirmed: asked.findLast((one) => one.answer)?.answer?.count ?? 0, on_disk: null, silence_ms: null },
+    lost, again: anew, console: shown,
+  }
+}
+
+export function readRound(dir: string): Raw {
+  const at = new Folder(dir)
+  if (at.has('crash.jsonl')) return cluster(at)
+  if (at.has('judged')) return single(at)
+  if (at.has('start.jsonl')) return alone(at)
+  throw new Refused('it is not a round in a form that this page knows')
+}

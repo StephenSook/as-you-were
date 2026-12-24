@@ -1,0 +1,43 @@
+// One round: the count of the caller as a chart, what the server's own console said beside it, and the rows of the chart.
+import { escape, lineOf } from '../data/link.ts'
+import type { Control, Run } from '../data/run.ts'
+import { windowOf } from '../data/window.ts'
+import { shown } from '../stage/render.ts'
+import { chartSvg } from './chart.ts'
+
+export function roundHtml(round: Run | Control, beside: Run, repo: string): string {
+  const { console: log } = round
+  const at = (file: string, line: number, text: string): string => `<a href="${lineOf(repo, round, file, line)}"><code>${escape(text)}</code></a>`
+  const row = ({ t, count, line }: { t: number; count: number; line: number }): string => {
+    const cell = (n: number): string => `<td class="num"><a href="${lineOf(repo, round, round.answers, line)}">${shown(n)}</a></td>`
+    return `<tr>${cell(t)}${cell(count)}</tr>`
+  }
+  const end = 'role' in round
+    ? `<p>The connection broke at ${shown(round.lost.t_ms)} ms: ${at(round.lost.file, round.lost.line, round.lost.text)}. The machine started again: ${at(round.again.file, round.again.line, round.again.text)}.</p>`
+    : '<p>Only a Linux that a crash started has <code>elfcorehdr</code> among its arguments.</p>'
+
+  return `<figure class="round">
+<figcaption>${'role' in round ? `Plain virtax ${escape(round.version.replace('vx ', 'v'))}` : 'With my change'}</figcaption>
+<div class="drawn">
+${chartSvg(round, beside)}
+</div>
+<div class="console">
+<h3>The console of ${round.servers === 1 ? 'the server' : `server ${log.server}`}</h3>
+<ol>
+${log.lines.map(({ line, text }) => `<li>${at(log.file, line, text)}</li>`).join('\n')}
+</ol>
+${end}
+</div>
+<p class="readout" aria-hidden="true"></p>
+<details>
+<summary>The rows of the chart</summary>
+<table class="rows">
+<caption>One row for each answer that the caller got.${round.times === 'ns' ? ' The file has its times in ns. Here they are in ms from the first question on.' : ''}</caption>
+<thead><tr><th scope="col">Time in ms</th><th scope="col">Count</th></tr></thead>
+<tbody>
+${windowOf(round, beside).rows.map(row).join('\n')}
+</tbody>
+</table>
+</details>
+</figure>`
+}

@@ -1,16 +1,15 @@
 // The evidence page as HTML text, written by the build.
-import type { Control, Facts, Run } from '../data/run.ts'
-import { chartHtml } from './chart.ts'
-import { factsHtml } from './table.ts'
+import { escape, lineOf } from '../data/link.ts'
+import type { Run } from '../data/run.ts'
+import { crashOf, label } from '../stage/render.ts'
+import { roundHtml } from './round.ts'
+import { countsHtml } from './table.ts'
 
-const escape = (text: string): string =>
-  text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-
-// The words of a line: a link to a page and a piece of code keep what they are.
+// The words of a line: a link to a page, a piece of code and strong words keep what they are.
 const words = (text: string): string =>
   escape(text).split(/(`[^`]+`)/).map((piece) => piece.length > 2 && piece.startsWith('`')
     ? `<code>${piece.slice(1, -1)}</code>`
-    : piece.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')).join('')
+    : piece.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')).join('')
 
 // A small part of Markdown, enough for the page of limits: headings, lists and paragraphs. A comment is for who writes the file.
 export function plainHtml(markdown: string): string {
@@ -34,10 +33,7 @@ export function plainHtml(markdown: string): string {
 }
 
 export type Evidence = {
-  run: Run
-  // The same crash on virtax without my part, when it is recorded.
-  control: Control | null
-  facts: Facts
+  runs: Run[]
   repo: string
   // docs/LIMITS.md as it is in the repository.
   limits: string
@@ -47,31 +43,59 @@ export type Evidence = {
   tryCommand: string | null
 }
 
+// Its own words, so that nobody takes the lost writes for a fault: https://docs.virtax.dev/internals/storage#writes-and-flushes
+const design = '"<a href="https://docs.virtax.dev/internals/storage#writes-and-flushes">A flush returns as soon as the storage server has the write.</a>"'
+
+// The judges look at one machine. With several on the server, the page may not leave the others out.
+function beside(run: Run, repo: string): string {
+  const { on_server: all } = run
+  return !all || all.value === 1 ? '' : `<p>On this server were <a href="${lineOf(repo, run, all.file, all.line)}">${all.value} machines</a>. The judges looked at one of them, and the chart shows that one. Virtax alone had one machine, and another program measured it.</p>
+`
+}
+
+function crash(run: Run, repo: string): string {
+  return `<section id="${run.id}">
+<h2>${crashOf(run)}</h2>
+<p>${escape(label(run))} <a href="../?run=${run.id}">Play it</a></p>
+${beside(run, repo)}${roundHtml(run, run, repo)}
+${roundHtml(run.plain, run, repo)}
+</section>`
+}
+
 export function evidenceHtml(e: Evidence): string {
+  const sample = e.runs.some((run) => run.sample)
   const changed = e.changed.length === 0
     ? '<p>No file of virtax is changed yet.</p>'
-    : `<ul class="files">\n${e.changed.map((file) => `<li><code>${escape(file)}</code></li>`).join('\n')}\n</ul>`
-  return `<main class="evidence"${e.run.sample ? ' data-sample' : ''}>
-${e.run.sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
+    : `<p>These files differ from the ones that I took from virtax, or are new.</p>
+<details>
+<summary>All files</summary>
+<ul class="files">
+${e.changed.map((file) => `<li><code>${escape(file)}</code></li>`).join('\n')}
+</ul>
+</details>`
+  return `<main class="evidence"${sample ? ' data-sample' : ''}>
+${sample ? '<p class="sample-flag">Sample data. Not a run.</p>' : ''}
 <p class="name"><a href="../">As You Were</a></p>
 <h1>The proof</h1>
-<p class="lead">Each number on this page is a link. It leads to the line of the raw file that holds the number.</p>
+<p class="lead">Each number in a table is a link. It leads to the line of the raw file that holds it.</p>
 
 <section>
-<h2>Runs and controls</h2>
-<p>A control is the same run with one part left out. It must fail. If it did not, the run would prove nothing.</p>
-${factsHtml(e.facts, e.repo)}
+<h2>What I counted</h2>
+<p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
+${countsHtml(e.runs, e.repo)}
+<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${e.runs.some((run) => run.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>'}
 </section>
 
-<section>
-<h2>One round</h2>
-${chartHtml(e.run, e.repo)}
-${e.control ? chartHtml(e.control, e.repo, e.run) : ''}
-</section>
+${e.runs.map((run) => crash(run, e.repo)).join('\n\n')}
 
 <section>
 <h2>Limits</h2>
+<p>What this does not do, and what it costs. The list is the one of the repository.</p>
+<details>
+<summary>All limits</summary>
 ${plainHtml(e.limits)}
+</details>
 </section>
 
 <section>
@@ -83,6 +107,6 @@ ${plainHtml(e.limits)}
 <h2>What I changed in virtax</h2>
 ${changed}
 </section>
-${e.tryCommand ? `\n<section>\n<h2>Run it yourself</h2>\n<pre><code>${escape(e.tryCommand)}</code></pre>\n</section>` : ''}
+${e.tryCommand ? `\n<section>\n<h2>Run it yourself</h2>\n<p>On a Linux computer with KVM. The <a href="${e.repo}#try-it">README</a> says what it needs, and what it runs today.</p>\n<pre><code>${escape(e.tryCommand)}</code></pre>\n</section>` : ''}
 </main>`
 }

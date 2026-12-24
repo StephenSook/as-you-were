@@ -5,7 +5,7 @@
 }
 
 .evidence {
-  max-width: 928px;
+  max-width: 1240px;
   margin-inline: auto;
   padding: var(--s-24) var(--s-24) var(--s-144);
 }
@@ -73,7 +73,7 @@
   font: var(--type-lead) var(--type-text);
 }
 
-.evidence section > p + p,
+.evidence section > * + :is(p, details),
 .evidence ul {
   margin-top: var(--s-12);
 }
@@ -100,9 +100,8 @@
   overflow-x: auto;
 }
 
-/* A table that is wider than a small screen scrolls by itself, the page does not. */
-.evidence .wide {
-  overflow-x: auto;
+.evidence table.counts {
+  margin-bottom: var(--s-32);
 }
 
 .evidence table {
@@ -131,24 +130,27 @@
 
 .evidence td.num,
 .evidence td.none,
-.evidence .facts thead th:is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+.evidence .counts thead th:not(:first-child) {
   text-align: right;
-  white-space: nowrap;
-}
-
-.evidence td.none {
-  white-space: normal;
 }
 
 .evidence td.num {
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
-/* A control is set apart by a bar at its left, by its first word and by its last sentence. */
+/* Virtax alone belongs to the row over it. */
+.evidence tr:not(.control) :is(th, td) {
+  border-bottom: 0;
+}
+
+.evidence tr.control :is(th, td) {
+  padding-top: 0;
+}
+
 .evidence tr.control th {
-  padding-left: var(--s-12);
-  box-shadow: inset 4px 0 0 var(--server);
+  font-weight: 400;
 }
 
 .evidence caption {
@@ -166,8 +168,43 @@
   text-align: right;
 }
 
+/* The chart, and beside it what the console said. */
 .round {
-  margin: var(--s-24) 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  column-gap: var(--s-48);
+  margin: var(--s-48) 0 0;
+}
+
+.round > :not(.drawn, .console) {
+  grid-column: 1 / -1;
+}
+
+.console {
+  align-self: center;
+}
+
+.evidence .console h3 {
+  margin-block: 0 var(--s-8);
+  font: var(--type-label) var(--type-text);
+}
+
+.console li {
+  max-width: none;
+  padding-block: 6px;
+  list-style: none;
+}
+
+.console p {
+  margin-top: var(--s-12);
+  font: 500 16px/25px var(--type-text);
+}
+
+.console ol {
+  padding: var(--s-12) var(--s-16);
+  background: var(--deep);
+  color: var(--frost);
+  border-radius: var(--shape-sheet);
 }
 
 .chart {
@@ -185,7 +222,7 @@
 .chart .tick,
 .chart .note {
   fill: var(--server);
-  font: 600 14px var(--type-text);
+  font: 600 15px var(--type-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -238,18 +275,27 @@
 }
 
 .round figcaption {
-  color: var(--server);
-  font: var(--type-label) var(--type-text);
+  font: 600 22px/30px var(--type-text);
 }
 
 .round details {
   margin-top: var(--s-16);
 }
 
-.round summary {
+.evidence summary {
   padding-block: var(--s-12);
   font: var(--type-label) var(--type-text);
   cursor: pointer;
+}
+
+@media (max-width: 1000px) {
+  .round {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console {
+    margin-top: var(--s-16);
+  }
 }
 
 @media (max-width: 480px) {
@@ -261,14 +307,74 @@
     margin-inline: calc(-1 * var(--s-16));
   }
 
-  .evidence table.facts {
-    min-width: 600px;
-    font-size: 15px;
-    line-height: 22px;
+  /* The whole chart fits on the screen: the comeback is what it is about. Its letters are so much larger in the drawing. */
+  .chart {
+    overflow: visible;
   }
 
-  /* On a small screen the chart keeps a size at which its letters can be read, and scrolls sideways. */
-  .chart {
-    min-width: 720px;
+  .chart :is(.tick, .note) {
+    font-size: 30px;
+  }
+
+  .chart .value {
+    font-size: 38px;
+  }
+
+  .chart .next,
+  .chart .word {
+    transform: translateY(14px);
+  }
+
+  .chart .count {
+    stroke-width: 4;
+  }
+
+  .round figcaption {
+    margin-bottom: var(--s-12);
+  }
+
+  .chart .edge {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .evidence .counts:is(table),
+  .evidence .counts :is(tbody, tr) {
+    display: block;
+  }
+
+  .evidence .counts thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .evidence .counts tr {
+    padding-block: var(--s-12);
+    border-bottom: 1px solid var(--fog);
+  }
+
+  .evidence .counts tbody :is(th, td) {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s-8);
+    padding: 2px 0;
+    border: 0;
+    font-size: 17px;
+  }
+
+  .evidence .counts tbody th {
+    padding-bottom: var(--s-4);
+    font-weight: 600;
+  }
+
+  .evidence .counts td::before {
+    content: attr(data-head);
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
   }
 }

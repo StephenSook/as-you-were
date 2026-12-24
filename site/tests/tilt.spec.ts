@@ -71,7 +71,7 @@ test('the scene does not go away with the page: count and servers stay in the up
 for (const [width, height] of [[1280, 720], [768, 1024], [360, 740]] as const)
   test(`at ${width} x ${height} nothing lies over the arrow while the page lifts to show the road`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await openAt(page, '/?run=sample-one')
+    await openAt(page, '/?run=one')
     await page.locator('.crash').click()
     await expect(async () => {
       await page.clock.runFor(200)
@@ -154,7 +154,7 @@ test('a link to an event opens at that event, and the scene stands where it alwa
   await expect(page.locator('.crash')).toBeEnabled()
   await scrollTo(page, 2)
   const usual = (await page.locator('.server > .bar').first().boundingBox())!
-  for (const e of run('sample').events.filter((e) => e.server === 1)) {
+  for (const e of run('three').events.filter((e) => e.server === 1)) {
     await page.goto('about:blank')
     await page.goto(`/#at-${e.t_ms}-1-${e.step}`)
     await expect(page.locator('.crash')).toBeEnabled()
@@ -203,7 +203,7 @@ test('without scripts nothing tips either, and every event can be read', async (
   await page.goto('/')
   expect(await plain(page)).toBe(true)
   const events = page.locator('.road ol.events > li')
-  await expect(events).toHaveCount(run('sample').events.length)
+  await expect(events).toHaveCount(run('three').events.length)
   for (const event of await events.all()) {
     await event.scrollIntoViewIfNeeded()
     await expect(event).toBeVisible()

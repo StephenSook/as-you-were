@@ -1,7 +1,7 @@
 # The page
 
-A static page that shows one recorded run: the servers fall at the run's times, their memory stays lit, the caller's count goes on.
-Every number on it comes from a run folder under `results/`. No number is typed in.
+A static page that shows recorded crashes: the servers fall at the times of the round, their memory stays lit, the caller's count goes on.
+Beside it stands the same crash on virtax as its makers publish it. Every number comes from a file under `results/`. No number is typed in.
 
 ## Commands
 
@@ -10,38 +10,56 @@ Node 22.18 or newer.
 | Command | What it does |
 |---|---|
 | `npm ci` | installs the pinned tools |
-| `npm run build` | reads `../results/run-*`, writes `public/data/`, builds `dist/`. Stops when a run folder cannot be trusted or when there is none |
+| `npm run build` | reads the rounds that `rounds.json` names, writes `public/data/`, builds `dist/`. Stops when one of them is missing or cannot be trusted |
 | `npm run publish-check` | stops when `dist/` holds sample data. Run it before every publish |
-| `npm run build:sample` | the same build from the made-up folders in `tests/rounds/`. The page then says "Sample data. Not a run." in large letters |
-| `npm test` | all tests, the pages in Chromium. The page tests build the sample page first. `npm test -- tokens` runs one group |
+| `npm run build:sample` | the same build from the made-up rounds in `tests/rounds/sample/`. The page then says "Sample data. Not a run." in large letters |
+| `npm test` | all tests, the pages in Chromium. The page tests build two pages first: `dist/` from the sample, on which most tests run, and `dist-recorded/` from the recorded rounds, which `recorded.spec.ts` looks at. `npm test -- tokens` runs one group |
 | `BROWSERS=all npm test` | the pages in Firefox and WebKit too. Install them with `npx playwright install firefox webkit`. On Windows WebKit has to run on a Linux, `playwright.config.ts` says how |
 | `npm run tokens` | writes `src/styles/tokens.css` again after a change in `tokens/tokens.json` |
 
-## What the build reads from a run folder
+## Which rounds the page shows
 
-Only `readRaw` in `scripts/build-run.ts` knows these names.
+`rounds.json` is the only place that names them:
 
-| File | What is read |
+| Id | Address | What crashed |
+|---|---|---|
+| `three` | the first page | three servers together |
+| `one` | `?run=one` | one server |
+
+Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
+The rule is fixed: the first round of a series, and in it the first machine. The page says so.
+For another series, change the path here. Its numbers must be in `results/facts.json` first.
+
+## What the build reads from a round
+
+Only `scripts/rounds.ts` knows how the folders are laid out. It takes three forms:
+
+| Form | Known by | What is read |
+|---|---|---|
+| Three servers | `crash.jsonl` | `verdict.json` (which machines, and on which server), `rounds.jsonl` (what the judges said), and for each machine `<n>-panic/` with `meta.json`, `caller.jsonl`, `guest.jsonl`, `events.jsonl`, `console-*.log` |
+| One server | `judged/` | `rounds.jsonl` and the one folder `<n>-panic/` in it, and `steps.txt` (how many machines were on the server) |
+| One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
+
+- `caller.jsonl` has one line for each question of the caller, `guest.jsonl` one for each answer. The first question is time 0 of the page.
+- A silence is a question that waits longer than 500 ms. A caller that rests before it asks is not one.
+- A machine runs again at the first answer after the longest silence.
+- The result of a machine is what both judges wrote into `rounds.jsonl`. The `verdict.json` in the folder of a machine was written before they judged, and the page does not use it.
+- The third form has its times in ns. The page counts them in ms from the first question on, and says so over the rows.
+- The third form has no judges. There the machine is lost when the connection ended with an error and the one that answers afterwards is another start of it.
+
+`scripts/build-run.ts` adds what was counted over all rounds of the series, from `results/facts.json`:
+
+| Facts | For |
 |---|---|
-| `meta.json` | `run_id` (the folder's name), `commit`, `date_utc`, `servers`, `real`, `virtax`, `clock` (must be `caller`), `sample`, `stage` |
-| `verdict.json` | `python` and `go`, both must be `PASS`. `silence_ms`, when it is there, must be the pause that the answers show |
-| `events.jsonl` | per line `t_ms`, `server`, `step`, `count`, `text`, `file`, `line`, `kind` |
-| `caller.jsonl` | one line for each question of the caller: `t_ms`, `count`. The first one is time 0 of the page |
-| `guest.jsonl` | one line for each answer, in the order of the questions: `t_ms`, `count`. The page takes its counts and the pause from here |
-| `count.csv` | the same once more for each tenth of a second. It must agree with the answers |
-| `SHA256SUMS` | every other file of the folder must match its line |
-| the file that an event names | its line `line` must hold the event's `text` |
+| `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers |
+| `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>` | one server |
+| `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
 
-A silence is a question that waits longer than 500 ms. A caller that rests before it asks is
-not one. The machines run again at the first answer after the silence: that answer is the event, and a later line about it is not.
+It counts the same once more from the folders beside the round, and stops when the two differ.
 
-`results/facts.json` holds one entry for each row of the evidence page, and other measured numbers, which the page leaves out: `{id: {value, unit, n, worst, commit, run, source_line, must_fail}}`.
-The ids are `run-a`, `run-b`, `control-plain`, `control-no-kept-disk` and `control-no-capture`. `value` is the count of rounds that went on, `n` the count of rounds, `worst` the longest pause in ms or null, `source_line` is `path/in/the/repository:line`, and `must_fail` marks a control.
-`run` is the folder of one of these rounds. Its pause may not be longer than `worst`.
+A link to a raw file leads to the commit that holds the file as it is now, not to the commit of the program that wrote it.
 
-A link to a raw file leads to the commit that holds the file, not to the `commit` of the round: that is the program, and the files come later.
-
-A folder is refused when: it is empty, a sum is wrong, a checker did not say PASS, git does not know the commit, a second clock is named, the count never changes, a time or the count goes back, there is a silence without a panic, the run starts or ends in a silence, an answer is not the one to its question, the files do not agree, git does not hold the folder as it is, or the count after the pause is not the count before it plus 1.
+A round is refused, and nothing is written, when for example: a folder or a file is missing, git does not hold it as it is, a judge did not say PASS (or, for virtax alone, the machine was not lost), somebody helped by hand, a console was not checked or does not show the panic and the Linux after it, a time or the count goes back, an answer is not the one to its question, there is a silence before the crash or at the end, the count after the silence is not the one before it plus 1, a confirmed write is not on the disk, or the facts and the files say different things. `tests/build-run.test.ts` has the whole list, each with a round that has this one fault.
 
 ## Drawings
 

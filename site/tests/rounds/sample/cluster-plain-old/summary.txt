@@ -1,0 +1,9 @@
+cluster-plain-old/summary.txt
+sample, not a run: made by make-sample.ts
+
+FAIL: 0 of 2 machines went on; guest_restarted
+FAIL: 0 of 2 machines went on; guest_restarted
+
+FACT {"id":"cluster-plain-old-runs","value":1,"n":1,"unit":"runs","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"cluster-plain-old-went-on","value":0,"n":4,"unit":"machines","worst":0,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}
+FACT {"id":"cluster-plain-old-confirmed-before-on-disk","value":0,"n":5358,"unit":"writes","worst":null,"commit":"0636515b3e3cdd315459a1f82685ebc284210f11"}

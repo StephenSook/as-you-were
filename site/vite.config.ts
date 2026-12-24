@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import type { Controls, Facts, Run } from './src/data/run.ts'
+import type { Run } from './src/data/run.ts'
 import { evidenceHtml } from './src/evidence/page.ts'
 import { roadHtml } from './src/road/road.ts'
 import { stageHtml } from './src/stage/render.ts'
@@ -19,15 +19,13 @@ function changedInVirtax(): string[] {
   return execFileSync('git', ['diff', '--name-only', imported, '--', 'virtax/'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean)
 }
 
-// The run that the first page shows: a real one before a sample, then the one with the most servers, then the newest.
-function firstRun(): Run {
-  const dir = join(site, 'public', 'data')
-  const runs = (existsSync(dir) ? readdirSync(dir) : [])
-    .filter((name) => name.endsWith('.json') && name !== 'facts.json' && name !== 'controls.json')
-    .map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as Run)
-    .sort((a, b) => Number(a.sample) - Number(b.sample) || b.servers - a.servers || b.date_utc.localeCompare(a.date_utc))
+// The runs in the order of rounds.json. The first page shows the first one, and the others have a link with ?run=<id>.
+function builtRuns(): Run[] {
+  const read = (path: string): unknown => JSON.parse(readFileSync(join(site, path), 'utf8'))
+  const there = (id: string): boolean => existsSync(join(site, 'public', 'data', `${id}.json`))
+  const runs = Object.keys(read('rounds.json') as object).filter(there).map((id) => read(`public/data/${id}.json`) as Run)
   if (!runs[0]) throw new Error('no run in public/data: run "npm run data", or "npm run data:sample" for the sample')
-  return runs[0]
+  return runs
 }
 
 // Writes the stage into the page at build time, so that the page says the same without scripts.
@@ -35,29 +33,22 @@ function runPages(): Plugin {
   return {
     name: 'run-pages',
     transformIndexHtml(html) {
-      if (html.includes('<!--evidence-->')) {
-        const run = firstRun()
-        const read = (name: string): unknown => JSON.parse(readFileSync(join(site, 'public', 'data', name), 'utf8'))
-        const facts = read('facts.json') as Facts
-        return html
-          .replace('<html lang="en">', run.sample ? '<html lang="en" data-sample>' : '<html lang="en">')
-          .replace('<!--evidence-->', evidenceHtml({
-            run,
-            control: (read('controls.json') as Controls)[facts['control-plain']?.run ?? ''] ?? null,
-            facts,
-            repo: repository,
-            limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
-            changed: changedInVirtax(),
-            tryCommand: existsSync(join(root, 'try')) ? './try' : null,
-          }))
+      if (!/<!--(stage|evidence)-->/.test(html)) return html
+      const runs = builtRuns()
+      const page = html.replace('<html lang="en">', runs.some((run) => run.sample) ? '<html lang="en" data-sample>' : '<html lang="en">')
+      if (page.includes('<!--evidence-->')) {
+        return page.replace('<!--evidence-->', () => evidenceHtml({
+          runs,
+          repo: repository,
+          limits: readFileSync(join(root, 'docs', 'LIMITS.md'), 'utf8'),
+          changed: changedInVirtax(),
+          tryCommand: existsSync(join(root, 'try')) ? `git clone ${repository}.git && cd ${repository.split('/').at(-1)} && ./try` : null,
+        }))
       }
-      if (!html.includes('<!--stage-->')) return html
-      const run = firstRun()
       const proof = existsSync(join(site, 'evidence', 'index.html'))
-      return html
-        .replace('<html lang="en">', run.sample ? '<html lang="en" data-sample>' : '<html lang="en">')
-        .replace('<!--stage-->', stageHtml(run, { proof }))
-        .replace('<!--road-->', roadHtml(run, repository, { proof }))
+      return page
+        .replace('<!--stage-->', () => stageHtml(runs[0]!, { proof }))
+        .replace('<!--road-->', () => roadHtml(runs[0]!, repository, { proof }))
     },
   }
 }

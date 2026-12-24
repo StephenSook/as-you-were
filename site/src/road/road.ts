@@ -1,11 +1,10 @@
 // The run step by step: what happened, said once, and under it one item for each server, with its time and a link to its line
 // of the raw file.
 // Like the stage it is HTML text, written by the build and again by the browser for another run.
-import type { Run, RunEvent, Step } from '../data/run.ts'
-import { says, shown } from '../stage/render.ts'
-
-const escape = (text: string): string =>
-  text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+import { escape, lineOf } from '../data/link.ts'
+import type { Control, Run, RunEvent, Step } from '../data/run.ts'
+import { windowOf } from '../data/window.ts'
+import { alone, outcome, says, shown } from '../stage/render.ts'
 
 // The short name of a step, for the rail.
 const name: Record<Step, string> = {
@@ -17,10 +16,9 @@ const name: Record<Step, string> = {
   kernel_changed: 'New kernel',
 }
 
-const id = (e: RunEvent): string => `at-${e.t_ms}-${e.server}-${e.step}`
+const nameOf = ({ machine }: Run, step: Step): string => (step === 'machine_runs' && machine.of === 1 ? 'Machine runs' : name[step])
 
-// Where a run's raw files lie in the repository.
-export const folder = (run: Pick<Run, 'id' | 'sample'>): string => `${run.sample ? 'site/tests/rounds' : 'results'}/${run.id}`
+const id = (e: RunEvent): string => `at-${e.t_ms}-${e.server}-${e.step}`
 
 // The events of one step, one for each server at most. When a server takes the same step again, that is a new one.
 export function steps(run: Run): RunEvent[][] {
@@ -36,13 +34,12 @@ export function steps(run: Run): RunEvent[][] {
 const kind = (e: RunEvent): string => (e.kind === 'recorded' ? '' : ` <span class="kind">${escape(e.kind)}</span>`)
 
 function item(run: Run, repo: string, e: RunEvent, alike: boolean): string {
-  const who = e.server === 0 ? 'Caller' : `Server ${e.server}`
-  const count = e.count === null ? '' : ` <span class="at-count">count ${shown(e.count)}</span>`
-  return `<li id="${id(e)}" data-step="${e.step}" data-server="${e.server}" data-t="${e.t_ms}">
+  const who = (e.server === 0 ? 'Caller' : `Server ${e.server}`) + (e.machine ? `, machine ${e.machine}` : '')
+  return `<li id="${id(e)}" data-step="${e.step}" data-server="${e.server}" data-t="${e.t_ms}"${e.server > 0 ? ` style="--lane:${e.server}"` : ''}>
 <span class="t">${shown(e.t_ms)} ms</span>
-<span class="who">${who}${count}${alike ? '' : kind(e)}</span>
+<span class="who">${who}${alike ? '' : kind(e)}</span>
 <code>${escape(e.text)}</code>
-<a href="${repo}/blob/${run.kept}/${folder(run)}/${escape(e.file)}#L${e.line}">${escape(e.file)}:${e.line}</a>
+<a href="${lineOf(repo, run, e.file, e.line)}">${escape(e.file.split('/').at(-1)!)}:${e.line}</a>
 </li>`
 }
 
@@ -52,10 +49,22 @@ function step(run: Run, repo: string, events: RunEvent[]): string {
   const alike = events.every((e) => e.kind === first.kind)
   return `<li class="step" data-step="${first.step}">
 <h3>${says(run, first)}${alike ? kind(first) : ''}</h3>
-<ol class="events" style="--lanes:${events.length}">
+<ol class="events" style="--lanes:${run.servers}">
 ${events.map((e) => item(run, repo, e, alike)).join('\n')}
 </ol>
 </li>`
+}
+
+// The answers of one caller around the crash, one dash for each: the marks beside the road, seen from the side.
+// Both rounds have the same scale, and their panics lie over one another.
+function answers(run: Run, of: Run | Control): string {
+  const { from, to, rows } = windowOf(of, run)
+  const gaps = rows.slice(1).map(({ t }, i) => t - rows[i]!.t).sort((a, b) => a - b)
+  const dash = gaps[Math.floor(gaps.length / 2)]! * 0.5
+  const last = rows.findIndex(({ t }, i) => run === of ? t === run.silences[0]![0] : i === rows.length - 1)
+  const next = rows[last + 1]
+  const said = `Answers of the machine around the crash. ${shown(rows[last]!.count)} is the last one before it, ${next ? `and ${shown(next.count)} the next one after it` : 'and no other one comes'}.`
+  return `<svg class="dashes" role="img" aria-label="${said}" viewBox="0 0 ${to - from} 1" preserveAspectRatio="none"><path d="${rows.map(({ t }) => `M${t - from} 0h${dash}v1h-${dash}z`).join('')}"/></svg>`
 }
 
 export function roadHtml(run: Run, repo: string, has: { proof: boolean }): string {
@@ -63,11 +72,17 @@ export function roadHtml(run: Run, repo: string, has: { proof: boolean }): strin
   return `<section class="road" id="run" data-repo="${escape(repo)}">
 <h2>The run, event by event</h2>
 <nav class="rail" aria-label="Steps of the run"><ol>
-${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${name[e!.step]}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
+${all.map(([e]) => `<li><a href="#${id(e!)}"><span class="step-name">${nameOf(run, e!.step)}</span> <span class="t" data-t="${e!.t_ms}">${shown(e!.t_ms)} ms</span></a></li>`).join('\n')}
 </ol></nav>
 <ol class="steps">
 ${all.map((events) => step(run, repo, events)).join('\n')}
 </ol>
-<div class="close"><p>Pause: ${shown(run.pause_ms)} ms.</p>${has.proof ? '<a href="evidence/">See the proof</a>' : ''}</div>
+<div class="close">
+<p>${outcome(run)}</p>
+${answers(run, run)}
+<p class="alone">${alone(run.plain)}</p>
+${answers(run, run.plain)}
+<p class="mark-of">Each mark is one answer.${has.proof ? ' <a href="evidence/">See the proof</a>' : ''}</p>
+</div>
 </section>`
 }

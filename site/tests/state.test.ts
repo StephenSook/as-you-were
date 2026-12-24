@@ -1,34 +1,29 @@
 // The state of the scene as a function of the run's own time. The button and the scroll both only choose the time.
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import type { Run, RunEvent } from '../src/data/run.ts'
+import type { Run } from '../src/data/run.ts'
 import { span } from '../src/stage/render.ts'
 import { stateAt, type State } from '../src/stage/state.ts'
 
-// The fixture as the build reads it: rows with a count are answers, rows without one are moments without an answer.
-function fixture(id: string): { run: Run; rows: [number, number | null][] } {
-  const dir = join(import.meta.dirname, 'rounds', id)
-  const rows = readFileSync(join(dir, 'count.csv'), 'utf8').split('\n').filter((line) => /^\d/.test(line)).map((line) => {
-    const [t, count] = line.split(',')
-    return [Number(t), count === '' ? null : Number(count)] as [number, number | null]
-  })
-  const events = readFileSync(join(dir, 'events.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as RunEvent)
-  events.sort((a, b) => a.t_ms - b.t_ms)
-  const servers = Math.max(...events.map((e) => e.server))
-  return { rows, run: { id, servers, events, samples: rows.filter((row) => row[1] !== null) } as unknown as Run }
-}
+const site = join(import.meta.dirname, '..')
+const data = mkdtempSync(join(tmpdir(), 'state-'))
+execFileSync(process.execPath, [join(site, 'scripts', 'build-run.ts'), '--sample', '--out', data], { cwd: site })
+const fixture = (id: string) => JSON.parse(readFileSync(join(data, `${id}.json`), 'utf8')) as Run
 
-const at = (run: Run, step: string, server = 1) => run.events.find((e) => e.step === step && e.server === server)!.t_ms
-const { run, rows } = fixture('sample')
+const run = fixture('three')
+// The answers as the file of the round holds them.
+const rows = readFileSync(join(site, '..', run.folder, run.answers), 'utf8').split('\n').filter(Boolean)
+  .map((line) => JSON.parse(line) as { t_ms: number; count: number })
+const at = (of: Run, step: string, server?: number) => of.events.find((e) => e.step === step && (server ?? e.server) === e.server)!.t_ms
 
 test('the count is the last answer that the caller had, at every millisecond of the run', () => {
-  expect(existsSync(join(import.meta.dirname, 'rounds', 'sample'))).toBe(true)
-  expect(readdirSync(join(import.meta.dirname, 'rounds')).length).toBeGreaterThan(1)
   let checked = 0
-  for (let t = rows[0]![0]; t <= rows.at(-1)![0]; t += 7) {
-    const last = rows.filter((row) => row[0] <= t && row[1] !== null).at(-1)!
-    expect(stateAt(run, t).count, `at ${t} ms`).toBe(last[1])
+  for (let t = rows[0]!.t_ms; t <= rows.at(-1)!.t_ms; t += 7) {
+    const last = rows.findLast((row) => row.t_ms <= t)!
+    expect(stateAt(run, t).count, `at ${t} ms`).toBe(last.count)
     checked += 1
   }
   expect(checked).toBeGreaterThan(1000)
@@ -39,7 +34,8 @@ test('the same time gives the same state, in whatever order the times are asked 
   const forward = times.map((t) => JSON.stringify(stateAt(run, t)))
   const back = [...times].reverse().map((t) => JSON.stringify(stateAt(run, t))).reverse()
   expect(back).toEqual(forward)
-  expect(new Set(forward).size).toBeGreaterThan(200)
+  // Not one picture for all of them.
+  expect(new Set(forward).size).toBeGreaterThan(100)
 })
 
 test('a server falls at its own panic and the number stands still until the first answer after it', () => {
@@ -95,12 +91,15 @@ test('a run that rests ends the moves that have begun, and starts none', () => {
   expect(down.servers.map((server) => server.state)).toEqual(['down', 'down', 'down'])
   expect(rest(at(run, 'panic') - 1)).toEqual(stateAt(run, at(run, 'panic') - 1))
   expect(rest(at(run, 'second_linux')).servers.map((server) => server.state)).toEqual(['second', 'down', 'down'])
-  const end = rest(run.samples.at(-1)![0])
+  // Only one of the two rounds goes on until the full server is back.
+  const one = fixture('one')
+  const end = stateAt(one, one.samples.at(-1)![0], Infinity)
   expect(end.servers.every((server) => server.full && server.protected && server.up === 1 && server.gone === 1 && server.next === 1)).toBe(true)
+  expect(rest(run.samples.at(-1)![0]).servers.some((server) => server.full || server.protected)).toBe(false)
 })
 
 test('a run with one server and a run with the caller as a source work the same', () => {
-  const one = fixture('sample-one').run
+  const one = fixture('one')
   expect(stateAt(one, at(one, 'panic') + 600).servers).toHaveLength(1)
   const outside = { ...one, events: one.events.map((e) => (e.step === 'machine_runs' ? { ...e, server: 0 } : e)) }
   const t = at(one, 'machine_runs')
@@ -130,7 +129,7 @@ test('machines that run again stand on a second Linux, also when the run does no
   expect(stateAt(silent(run), t - 1, Infinity).servers[1]!.state).toBe('down')
   expect(stateAt(silent(run), t, Infinity).servers[1]).toMatchObject({ state: 'second', up: stateAt(run, t, Infinity).servers[1]!.up, said: 'machine_runs' })
   // The caller sees only that the machines run. With one server it is clear which one that is.
-  const one = fixture('sample-one').run
+  const one = fixture('one')
   const outside = { ...one, events: one.events.map((e) => (e.step === 'machine_runs' ? { ...e, server: 0 } : e)) }
   expect(stateAt(silent(outside), at(one, 'machine_runs'), Infinity).servers[0]!.state).toBe('second')
 })

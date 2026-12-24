@@ -1,16 +1,20 @@
 // The stage as HTML text. The build writes it into the page, and the browser writes it again for another run,
 // so the page without scripts and the page with scripts hold the same words.
-import type { Run, RunEvent, Step } from '../data/run.ts'
+import { escape } from '../data/link.ts'
+import type { Control, Run, RunEvent, Step } from '../data/run.ts'
 
 const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
-const escape = (text: string): string =>
-  text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+// "One server crashes", "Three servers crash together".
+export function crashOf({ servers }: Pick<Run, 'servers'>): string {
+  const word = words[servers] ?? String(servers)
+  return `${word[0]!.toUpperCase()}${word.slice(1)} ${servers === 1 ? 'server crashes' : 'servers crash together'}`
+}
 
 export const shown = (n: number): string => n.toLocaleString('en-US')
 
-export function headline({ servers, virtax }: Pick<Run, 'servers' | 'virtax'>): string {
-  if (servers === 1) return virtax ? 'A virtax server crashes, and its machines go on.' : 'Crash the server. The work goes on.'
+export function headline({ servers, machine }: Pick<Run, 'servers' | 'machine'>): string {
+  if (servers === 1) return `A virtax server crashes, and its ${machine.of === 1 ? 'machine goes' : 'machines go'} on.`
   if (servers === 2) return 'Crash both servers. The work goes on.'
   return `Crash all ${words[servers] ?? servers} servers. The work goes on.`
 }
@@ -21,16 +25,29 @@ export function press(servers: number): string {
   return `Crash all ${words[servers] ?? servers}`
 }
 
+// Which one of the recorded machines is shown. It is a rule from before the runs, not a choice.
+export const rule = ({ machine }: Pick<Run, 'machine'>): string =>
+  machine.of === 1 ? 'Shown: the first run.' : `Shown: first run, machine ${machine.n}.`
+
+// How it ended, over all the machines of this series, and how the same crash ended on virtax alone.
+export function outcome({ machine, went_on, of }: Pick<Run, 'machine' | 'went_on' | 'of'>): string {
+  const all = `${shown(went_on.value)} of ${shown(of.value)}`
+  return machine.of === 1 ? `It went on ${all} times.` : `${all} machines went on.`
+}
+export const alone = ({ version, went_on, of }: Pick<Control, 'version' | 'went_on' | 'of'>): string =>
+  `Plain virtax ${version.replace('vx ', 'v')}: ${shown(went_on.value)} of ${shown(of.value)}.`
+
 export function label(run: Run): string {
   // The band above can be cut off a picture. This line then still says what the numbers are.
   if (run.sample) return `Made-up sample of ${run.servers} server${run.servers === 1 ? '' : 's'}. Not a run.`
   const date = new Date(run.date_utc).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   const kind = run.real ? 'real' : 'virtual'
+  const maker = /AMD|Intel/.exec(run.cpu)?.[0]
   const planted = run.events.some((e) => e.step === 'panic') && run.events.every((e) => e.step !== 'panic' || e.kind === 'planted crash')
   return [
-    `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}, real time.`,
+    `Recorded run, ${date}, ${run.servers} ${kind} server${run.servers === 1 ? '' : 's'}${maker ? ` on ${maker}` : ''}, real time.`,
     planted ? `I crashed ${run.servers === 1 ? 'it' : 'them'} on purpose.` : '',
-    run.virtax ? '' : 'Own small program, not virtax.',
+    rule(run),
   ].filter(Boolean).join(' ')
 }
 
@@ -45,11 +62,14 @@ export const word: Record<Step | 'start', string> = {
   kernel_changed: 'New kernel',
 }
 
+export const wordOf = ({ machine }: Pick<Run, 'machine'>, step: Step | 'start'): string =>
+  step === 'machine_runs' && machine.of === 1 ? 'The machine runs again' : word[step]
+
 // What an event says. The second Linux can be seen from outside only after the machines run on it: then it did not wake just now.
-export const says = (run: Pick<Run, 'events'>, e: RunEvent): string =>
+export const says = (run: Pick<Run, 'events' | 'machine'>, e: RunEvent): string =>
   e.step === 'second_linux' && run.events.some((other) => other.step === 'machine_runs' && other.t_ms < e.t_ms && [0, e.server].includes(other.server))
     ? 'Second Linux seen'
-    : word[e.step]
+    : wordOf(run, e.step)
 
 // The place of the first answer after the longest silence, among the answers.
 export const comeback = (run: Pick<Run, 'samples' | 'silences' | 'pause_ms'>): number => {
@@ -145,7 +165,7 @@ ${Array.from({ length: run.servers }, (_, i) => server(i + 1, run.servers, digit
 </div></div>
 <div class="act">
 <button class="crash" type="button" disabled>${burst}${press(run.servers)}</button>
-<p class="after">Pause: ${shown(run.pause_ms)} ms.${proof}</p>
+<p class="after">${outcome(run)} <span class="alone">${alone(run.plain)}${proof}</span></p>
 </div>
 <p class="label">${escape(label(run))}</p>
 <a class="down" href="#run" aria-label="The run, event by event">${arrow}</a>

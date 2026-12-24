@@ -36,7 +36,7 @@ function moments(run: Run): Map<string, number> {
 
 test('every place of the scroll shows a moment of the run, later down the road and earlier up the road', async ({ page, run }) => {
   test.slow()
-  const all = moments(run('sample'))
+  const all = moments(run('three'))
   await openAt(page, '/')
   const to = async (page: Page, y: number): Promise<void> => {
     await page.evaluate((place) => window.scrollTo(0, place), y)
@@ -55,10 +55,10 @@ test('every place of the scroll shows a moment of the run, later down the road a
     seen.push(key)
   }
   expect(times).toEqual([...times].sort((a, b) => a - b))
-  // The count runs, it does not only stand and jump.
-  expect(new Set(seen).size).toBeGreaterThan(20)
+  // The count runs, it does not only stand and jump. The road of three steps is short.
+  expect(new Set(seen).size).toBeGreaterThan(12)
   expect(seen[0]).toContain('running')
-  expect(seen.at(-1)).toContain(shown(run('sample').samples.at(-1)![1]))
+  expect(seen.at(-1)).toContain(shown(run('three').samples.at(-1)![1]))
   // Back up the road the same places show the same moments.
   for (const i of [36, 28, 20, 14, 8, 3, 0]) {
     await to(page, places[i]!)
@@ -69,7 +69,7 @@ test('every place of the scroll shows a moment of the run, later down the road a
 
 test('at each stop of the rail the scene has just come to that step, and the memory has not moved', async ({ page, run }) => {
   test.slow()
-  const data = run('sample')
+  const data = run('three')
   await page.goto('/')
   await expect(page.locator('.crash')).toBeEnabled()
   const bars: string[] = []
@@ -98,7 +98,7 @@ test('at each stop of the rail the scene has just come to that step, and the mem
 
 test('from the crash to the first answer the count stands, however far one scrolls, and goes on from exactly the next number', async ({ page, run }) => {
   test.slow()
-  const data = run('sample')
+  const data = run('three')
   const at = data.samples.findIndex(([t], i) => i > 0 && t - data.samples[i - 1]![0] === data.pause_ms)
   const [before, after] = [data.samples[at - 1]![1], data.samples[at]![1]]
   await page.goto('/')
@@ -121,7 +121,7 @@ test('from the crash to the first answer the count stands, however far one scrol
 })
 
 test('the button plays the run at the top, the road shows it again from before the crash, and the top gets its own time back', async ({ page, run }) => {
-  const data = run('sample')
+  const data = run('three')
   await page.goto('/')
   await page.locator('.crash').click()
   await page.waitForTimeout(700)

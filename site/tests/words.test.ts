@@ -1,25 +1,28 @@
 // The words of the first screen that depend on what kind of run it shows.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import type { Run } from '../src/data/run.ts'
+import type { Counted, Run } from '../src/data/run.ts'
 import { plainHtml } from '../src/evidence/page.ts'
-import { headline, label } from '../src/stage/render.ts'
+import { alone, crashOf, headline, label, outcome, says, wordOf } from '../src/stage/render.ts'
 
 const run = (parts: Partial<Run>): Run => ({
-  id: 'x', commit: '0', kept: '0', date_utc: '2026-12-20', servers: 3, real: false, virtax: true, clock: 'caller', pause_ms: 1, samples: [], sample_lines: [], silences: [], sample: false,
+  date_utc: '2026-12-20', servers: 3, real: false, cpu: 'AMD EPYC Processor', machine: { n: 1, of: 8 }, sample: false,
   events: [{ t_ms: 1, server: 1, step: 'panic', count: null, text: '', file: 'f', line: 1, kind: 'planted crash' }],
   ...parts,
-})
+} as Run)
+const one = { n: 1, of: 1 }
+const counted = (value: number) => ({ value }) as Counted
 
 test('a recorded run says when it was, on what, and that the crash was on purpose', () => {
-  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers, real time. I crashed them on purpose.')
-  expect(label(run({ servers: 1, real: true }))).toBe('Recorded run, 20 December 2026, 1 real server, real time. I crashed it on purpose.')
-  expect(label(run({ servers: 1, virtax: false }))).toBe('Recorded run, 20 December 2026, 1 virtual server, real time. I crashed it on purpose. Own small program, not virtax.')
+  expect(label(run({}))).toBe('Recorded run, 20 December 2026, 3 virtual servers on AMD, real time. I crashed them on purpose. Shown: first run, machine 1.')
+  expect(label(run({ servers: 1, real: true, cpu: 'Intel(R) Xeon(R)', machine: one }))).toBe('Recorded run, 20 December 2026, 1 real server on Intel, real time. I crashed it on purpose. Shown: the first run.')
+  // A processor that does not say its maker is not given one.
+  expect(label(run({ cpu: 'QEMU Virtual CPU' }))).toContain('3 virtual servers, real time.')
 })
 
 test('a crash that was not planted is not called one', () => {
   const [event] = run({}).events
-  expect(label(run({ events: [{ ...event!, kind: 'recorded' }] }))).toBe('Recorded run, 20 December 2026, 3 virtual servers, real time.')
+  expect(label(run({ events: [{ ...event!, kind: 'recorded' }] }))).not.toMatch(/crashed|purpose/)
 })
 
 test('the made-up sample never calls itself recorded, real or crashed', () => {
@@ -30,20 +33,42 @@ test('the made-up sample never calls itself recorded, real or crashed', () => {
   }
 })
 
-test('the headline names virtax only when virtax ran, and says "all" only for more than two', () => {
-  expect(headline({ servers: 1, virtax: true })).toBe('A virtax server crashes, and its machines go on.')
-  expect(headline({ servers: 1, virtax: false })).toBe('Crash the server. The work goes on.')
-  expect(headline({ servers: 2, virtax: true })).toBe('Crash both servers. The work goes on.')
-  expect(headline({ servers: 3, virtax: true })).toBe('Crash all three servers. The work goes on.')
+test('the headline speaks of machines only when there were several, and says "all" only for more than two servers', () => {
+  expect(headline({ servers: 1, machine: one })).toBe('A virtax server crashes, and its machine goes on.')
+  expect(headline({ servers: 1, machine: { n: 1, of: 2 } })).toBe('A virtax server crashes, and its machines go on.')
+  expect(headline({ servers: 2, machine: one })).toBe('Crash both servers. The work goes on.')
+  expect(headline({ servers: 3, machine: one })).toBe('Crash all three servers. The work goes on.')
+  expect([1, 3].map((servers) => crashOf({ servers }))).toEqual(['One server crashes', 'Three servers crash together'])
+})
+
+test('the result is a count over all rounds, and never a time', () => {
+  const [good, lost] = [{ went_on: counted(24), of: counted(24) }, { went_on: counted(0), of: counted(24) }]
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good })).toBe('24 of 24 machines went on.')
+  expect(outcome({ machine: one, went_on: counted(5), of: counted(5) })).toBe('It went on 5 of 5 times.')
+  // One that was lost is not hidden by the words.
+  expect(outcome({ machine: { n: 1, of: 8 }, ...good, went_on: counted(23) })).toBe('23 of 24 machines went on.')
+  expect(alone({ version: 'vx 0.1.19', ...lost })).toBe('Plain virtax v0.1.19: 0 of 24.')
+})
+
+test('a second Linux that is seen only after the machine runs did not wake just then', () => {
+  const event = (step: 'machine_runs' | 'second_linux', t_ms: number, server = 1) => ({ ...run({}).events[0]!, step, t_ms, server })
+  const [early, runs, late] = [event('second_linux', 5), event('machine_runs', 10), event('second_linux', 20)]
+  expect(says({ machine: one, events: [runs, late] }, late)).toBe('Second Linux seen')
+  expect(says({ machine: one, events: [early, runs] }, early)).toBe('Second Linux woke')
+  // The machine of another server says nothing about this one.
+  expect(says({ machine: one, events: [event('machine_runs', 10, 2), late] }, late)).toBe('Second Linux woke')
+  expect(wordOf({ machine: one }, 'machine_runs')).toBe('The machine runs again')
+  expect(wordOf({ machine: { n: 1, of: 2 } }, 'machine_runs')).toBe('Machines run again')
 })
 
 test('the limits are read as words, not as marks', () => {
-  const html = plainHtml('# Limits\n\nIn work.\n\n- See [its page](https://example.org/a#b) & `vx [x](https://e.org)`. <!-- not a result: a note -->\n- 1 < 2 <!-- never closed')
+  const html = plainHtml('# Limits\n\nIn work.\n\n- See [its page](https://example.org/a#b) & `vx [x](https://e.org)`. <!-- not a result: a note -->\n- 1 < 2 <!-- never closed\n- **Strong words.** 2 ** 3')
   expect(html.split('\n')).toEqual([
     '<p>In work.</p>',
     '<ul>',
     '<li>See <a href="https://example.org/a#b">its page</a> &amp; <code>vx [x](https://e.org)</code>.</li>',
     '<li>1 &lt; 2 &lt;!-- never closed</li>',
+    '<li><strong>Strong words.</strong> 2 ** 3</li>',
     '</ul>',
   ])
   expect(plainHtml('[a](javascript:b)')).toBe('<p>[a](javascript:b)</p>')

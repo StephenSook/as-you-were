@@ -1,6 +1,0 @@
-sample: [  412.004117] sysrq: Trigger a crash
-sample: [  412.011000] Kernel panic - not syncing: sysrq triggered crash
-sample: [  412.636000] Linux version 7.0.0 (second kernel)
-sample: [  413.224000] machine m-2 runs where it was
-sample: [  413.520000] all processors and all memory are back
-sample: [  415.956000] next second kernel loaded

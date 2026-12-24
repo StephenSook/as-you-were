@@ -1,12 +1,15 @@
 // Serves the built page to the tests of one worker. With BASE set, the tests go to that address.
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
 import { test as base, expect, type Page } from '@playwright/test'
 import type { Run } from '../src/data/run.ts'
+import { known } from './numbers.ts'
 
 export const dist = join(import.meta.dirname, '..', 'dist')
+// The page as it goes out, built from the recorded rounds. All other tests are on the sample.
+export const recorded = join(import.meta.dirname, '..', 'dist-recorded')
 
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -18,17 +21,18 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
 }
 
-export const test = base.extend<{ run: (id: string) => Run }, { address: string }>({
+export const test = base.extend<{ run: (id: string) => Run }, { built: string; address: string }>({
+  built: [dist, { scope: 'worker', option: true }],
   address: [
-    async ({}, use) => {
+    async ({ built }, use) => {
       if (process.env.BASE) return use(process.env.BASE)
       const server = createServer((ask, answer) => {
         const path = normalize(decodeURIComponent(new URL(ask.url ?? '/', 'http://x').pathname))
-        let file = join(dist, path)
+        let file = join(built, path)
         if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
-        if (!file.startsWith(dist) || !existsSync(file)) {
+        if (!file.startsWith(built) || !existsSync(file)) {
           // As the host does it: the built 404 page, with the status 404.
-          const page = join(dist, '404.html')
+          const page = join(built, '404.html')
           const has = existsSync(page)
           answer.writeHead(404, { 'content-type': has ? types['.html'] : 'text/plain' }).end(has ? readFileSync(page) : 'not found')
           return
@@ -43,7 +47,7 @@ export const test = base.extend<{ run: (id: string) => Run }, { address: string 
   ],
   baseURL: async ({ address }, use) => use(address),
   // The run file as the page gets it, so that no test types a number of its own.
-  run: async ({}, use) => use((id) => JSON.parse(readFileSync(join(dist, 'data', `${id}.json`), 'utf8')) as Run),
+  run: async ({ built }, use) => use((id) => JSON.parse(readFileSync(join(built, 'data', `${id}.json`), 'utf8')) as Run),
 })
 
 export { expect }
@@ -100,3 +104,31 @@ export async function openAt(page: Page, path: string): Promise<void> {
   // Until now it also went on with the real time.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000)
 }
+
+// What a page may take its numbers from: the runs that it names, or every run when it names none, then the list of allowed numbers.
+// A run brings the round of virtax alone with it.
+export function sources(built: string, runs: string[]) {
+  const site = join(import.meta.dirname, '..')
+  const data = join(built, 'data')
+  const names = runs.length > 0 ? runs.map((id) => `${id}.json`) : readdirSync(data)
+  const texts = names.map((n) => readFileSync(join(data, n), 'utf8'))
+  // The evidence page quotes the page of limits as it is in the repository.
+  texts.push(readFileSync(join(site, '..', 'docs', 'LIMITS.md'), 'utf8'))
+  expect(texts.length).toBeGreaterThan(0)
+  return known(texts, JSON.parse(readFileSync(join(site, 'tests', 'number-allow.json'), 'utf8')))
+}
+
+// The words on the page. Firefox joins the words of a drawing without a gap, and two numbers side by side become a third one,
+// so those are read one by one.
+export const said = (page: Page): Promise<string> =>
+  page.locator('body').evaluate((body) => {
+    const drawings = [...body.querySelectorAll<SVGElement>('svg')]
+    const drawn = drawings.flatMap((svg) => [...svg.querySelectorAll('text')].map((el) => el.textContent))
+    const were = drawings.map((svg) => svg.style.display)
+    for (const svg of drawings) svg.style.display = 'none'
+    const words = (body as HTMLElement).innerText
+    drawings.forEach((svg, i) => (svg.style.display = were[i]!))
+    return [words, ...drawn].join('\n')
+  })
+
+export const named = (page: Page) => page.locator('[data-run]').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.run!))

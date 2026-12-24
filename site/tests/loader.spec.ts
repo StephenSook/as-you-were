@@ -93,7 +93,7 @@ test('a style sheet that comes late does not break the scene', async ({ page, ru
   await expect(page.locator('.crash')).toBeEnabled()
   await page.locator('.crash').click()
   await expect(page.locator('.after')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.count')).toHaveText(shown(run('sample').samples.at(-1)![1]))
+  await expect(page.locator('.count')).toHaveText(shown(run('three').samples.at(-1)![1]))
   expect(await page.locator('.world, .room').evaluateAll((all) => all.map((el) => el.getAttribute('style')).join())).not.toContain('NaN')
 })
 

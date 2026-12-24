@@ -6,7 +6,7 @@ test('an unknown run is named, and the run of the page plays in its place', asyn
   const notice = page.locator('[role="alert"]')
   await expect(notice).toContainText('no-such-run')
   await expect(notice).toContainText('could not be loaded')
-  await expect(page.locator('.stage')).toHaveAttribute('data-run', 'sample')
+  await expect(page.locator('.stage')).toHaveAttribute('data-run', 'three')
   await expect(page.locator('.crash')).toBeEnabled()
   await page.locator('.crash').click()
   await expect(page.locator('.server[data-state="down"]').first()).toBeVisible()

@@ -2,7 +2,7 @@
 // the state of that moment. By itself it plays the run in real time. The scroll can take the time into its own hand.
 import type { Run } from '../data/run.ts'
 import { type Camera, sheet } from './light.ts'
-import { says, shown, span, word } from './render.ts'
+import { says, shown, span, wordOf } from './render.ts'
 import { type ServerNow, type State, stateAt } from './state.ts'
 
 export type Scene = {
@@ -55,7 +55,7 @@ export function mount(stage: HTMLElement, run: Run): Scene {
       if (now[name] !== was?.[name]) el.style.setProperty(property, String(Math.round(now[name] * 1e4) / 1e4))
     if (now.state !== was?.state) el.dataset.state = now.state
     if (now.panic !== was?.panic) el.querySelector('.panic')!.textContent = now.panic
-    if (now.said !== was?.said) el.querySelector('.does')!.textContent = word[now.said].replace('. ', '.\n')
+    if (now.said !== was?.said) el.querySelector('.does')!.textContent = wordOf(run, now.said).replace('. ', '.\n')
     el.toggleAttribute('data-hit', now.hit)
     el.toggleAttribute('data-full', now.full)
     el.toggleAttribute('data-protected', now.protected)

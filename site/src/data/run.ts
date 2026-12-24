@@ -1,14 +1,13 @@
-// One run as the pages read it. scripts/build-run.ts makes it from a run folder.
-export type Kind = 'recorded' | 'live' | 'played card' | 'planted crash'
+// One round as the pages read it. scripts/build-run.ts makes it from the raw files in results/.
+export type Kind = 'recorded' | 'planted crash'
 export type Step = 'panic' | 'second_linux' | 'machine_runs' | 'full_server' | 'protected' | 'kernel_changed'
-
-export const steps: readonly Step[] = ['panic', 'second_linux', 'machine_runs', 'full_server', 'protected', 'kernel_changed']
-export const kinds: readonly Kind[] = ['recorded', 'live', 'played card', 'planted crash']
 
 export type RunEvent = {
   t_ms: number
   // 0 is the caller, outside all servers.
   server: number
+  // The machine that this event tells of, when it is one of several.
+  machine?: number
   step: Step
   count: number | null
   text: string
@@ -17,56 +16,59 @@ export type RunEvent = {
   kind: Kind
 }
 
-export type Run = {
-  id: string
-  // The commit of the program that ran, and the commit that holds the files of the run. The files come later.
-  commit: string
+// A number that somebody counted, and the lines in the repository that hold it, at the commit that holds the file.
+export type Counted = { value: number; unit: string; path: string; line: number; to: number; kept: string }
+
+type Round = {
+  // Where the raw files lie in the repository, and the commit that holds them. Every `file` here is a path in this folder.
+  folder: string
   kept: string
+  // What the server says about its virtax, and which processor its computer has.
+  version: string
+  cpu: string
   date_utc: string
   servers: number
   real: boolean
-  virtax: boolean
-  clock: 'caller'
-  pause_ms: number
+  // The machine whose caller is shown, among the machines of this round that were judged.
+  machine: { n: number; of: number }
+  // How many machines were on the server, when the judges looked at one of several.
+  on_server: { value: number; text: string; file: string; line: number } | null
   events: RunEvent[]
-  // [t_ms, count] for each answer that the caller got.
+  // [t_ms, count] for each answer that the caller got, and for each of them the line of `answers` that holds it.
   samples: [number, number][]
-  // For each answer the line of ANSWERS that holds it.
   sample_lines: number[]
-  // [last answer before, first answer after] for each time in which the caller asked and got no answer.
-  silences: [number, number][]
+  answers: string
+  // How that file has its times: in ms from the first question on, as they are here, or in ns.
+  times: 'ms' | 'ns'
+  // What the console of the machine's own server says from the panic on.
+  console: { server: number; file: string; lines: { line: number; text: string }[] }
+  // How often this was done. Of all machines in all of these rounds, so many went on. And of all writes that were confirmed before the crash, so
+  // many were on the disk after it.
+  rounds: Counted
+  went_on: Counted
+  of: Counted
+  writes: { kept: Counted; of: Counted } | null
   // True for the made-up fixture. Such a page says so and is never published.
   sample: boolean
 }
 
-// A run that had to fail, and failed: the same crash without the part that is tested. It is never shown as a run.
-export type Control = Omit<Run, 'pause_ms' | 'silences'> & {
+// The same crash on virtax as its makers publish it. The machine must be lost there, or the run beside it proves nothing.
+export type Control = Round & {
   role: 'control'
-  verdict: 'FAIL'
-  // From the last answer before the crash to the next one, or to the end of the recording. `back` is that next count.
-  silence: { from: number; to: number; ms: number; back: number | null }
+  // The caller's connection ended with this, and what shows that the machine began anew.
+  lost: { t_ms: number; text: string; file: string; line: number }
+  again: { text: string; file: string; line: number }
 }
-export type Controls = Record<string, Control>
 
-// One measured fact, as results/facts.json holds it. A control is a run that must fail to mean anything.
-export type Fact = {
-  value: number
-  unit: string
-  n: number
-  worst: number | null
-  commit: string
-  run: string
-  // "<path in the repository>:<line>"
-  source_line: string
-  // The commit that holds the file of source_line.
-  kept: string
-  must_fail?: boolean
-  sample?: boolean
+export type Run = Round & {
+  id: string
+  pause_ms: number
+  // [last answer before, first answer after] for each time in which the caller asked and got no answer.
+  silences: [number, number][]
+  // The longest silence of all machines in all rounds.
+  longest: Counted
+  plain: Control
 }
-export type Facts = Record<string, Fact>
-
-// The file of a run folder with one line for each answer of the machine.
-export const ANSWERS = 'guest.jsonl'
 
 export async function loadRun(id: string): Promise<Run> {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) throw new Error(`not a run id: ${id}`)

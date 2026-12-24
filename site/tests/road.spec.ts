@@ -1,10 +1,10 @@
 // The road: the same run as a list, one item for each event, each with its line of the raw file.
 // The build writes it into the page, so it is there without scripts.
 import type { Page } from '@playwright/test'
-import { expect, shown, still, test } from './serve.ts'
+import { aroundPause, expect, shown, still, test } from './serve.ts'
 
 test('one item for each event, in the run\'s order, with its time and its line', async ({ page, run }) => {
-  const data = run('sample')
+  const data = run('three')
   await page.goto('/')
   const items = page.locator('.road ol.events > li')
   await expect(items).toHaveCount(data.events.length)
@@ -17,19 +17,19 @@ test('one item for each event, in the run\'s order, with its time and its line',
 })
 
 test('each item links to its line of the raw file at the commit that holds it', async ({ page, run }) => {
-  const data = run('sample')
+  const data = run('three')
   await page.goto('/')
   const links = page.locator('.road ol.events > li a')
   await expect(links).toHaveCount(data.events.length)
   for (const [i, e] of data.events.entries()) {
     const href = (await links.nth(i).getAttribute('href'))!
     expect(href.startsWith('https://github.com/')).toBe(true)
-    expect(href.endsWith(`/blob/${data.kept}/site/tests/rounds/${data.id}/${e.file}#L${e.line}`)).toBe(true)
+    expect(href.endsWith(`/blob/${data.kept}/${data.folder}/${e.file}#L${e.line}`)).toBe(true)
   }
 })
 
 test('every time that the road and its rail show is a time of the run', async ({ page, run }) => {
-  const times = new Set(run('sample').events.map((e) => e.t_ms))
+  const times = new Set(run('three').events.map((e) => e.t_ms))
   await page.goto('/')
   const labels = await page.locator('.road [data-t]').evaluateAll((all) =>
     all.map((el) => ({ t: Number((el as HTMLElement).dataset.t), text: el.textContent ?? '' })),
@@ -42,18 +42,24 @@ test('every time that the road and its rail show is a time of the run', async ({
 })
 
 test('what happened is said once for each step, over one lane for each server', async ({ page, run }) => {
-  const names = [...new Set(run('sample').events.map((e) => e.step))]
+  const names = [...new Set(run('three').events.map((e) => e.step))]
   await page.goto('/')
+  // As a plain list, so that no place on the screen comes from the depth.
+  await page.addStyleTag({ content: '.road * { transform: none !important }' })
+  const places: number[][] = []
   const steps = page.locator('.road ol.steps > li')
   await expect(steps).toHaveCount(names.length)
   for (const [i, step] of (await steps.all()).entries()) {
     await expect(step).toHaveAttribute('data-step', names[i]!)
     const statement = ((await step.locator('h3').textContent()) ?? '').trim()
     expect(statement).not.toBe('')
-    const servers = await step.locator('ol.events > li').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.server))
-    expect(new Set(servers).size).toBe(servers.length)
+    const lanes = await step.locator('ol.events > li').evaluateAll((all) => all.map((el) => ({ server: Number((el as HTMLElement).dataset.server), left: el.getBoundingClientRect().left })))
+    expect(new Set(lanes.map(({ server }) => server)).size).toBe(lanes.length)
+    // A server keeps its lane, also when another one did not take this step.
+    for (const { server, left } of lanes) (places[server] ??= []).push(left)
     for (const lane of await step.locator('ol.events > li').all()) await expect(lane).not.toContainText(statement)
   }
+  expect(places.filter(Boolean).map((lefts) => new Set(lefts.map(Math.round)).size)).toEqual([1, 1, 1])
 })
 
 // The ground lies away from the reader, so a letter on it is smaller on the screen than its style says.
@@ -128,8 +134,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }])
     }
   })
 
-// After the last event only the count runs on. That road is short, and it ends with the length of the pause.
-for (const id of ['sample', 'sample-one'])
+// After the last event only the count runs on. That road is short, and it ends with the result: mine, and the one of virtax alone.
+for (const id of ['three', 'one'])
   for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 390, height: 844 }])
     test(`${id} at ${size.width} x ${size.height}: from the last event to the end of the road is one screen at most`, async ({ page, run }) => {
       const data = run(id)
@@ -144,19 +150,34 @@ for (const id of ['sample', 'sample-one'])
       expect(left).toBeLessThanOrEqual(1)
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       await still(page)
-      await expect(page.locator('.close p')).toHaveText(`Pause: ${shown(data.pause_ms)} ms.`)
-      // Measured by its box: the share that WebKit gives for something in space is wrong.
-      const line = (await page.locator('.close p').boundingBox())!
-      expect(line.x).toBeGreaterThanOrEqual(0)
-      expect(line.x + line.width).toBeLessThanOrEqual(size.width)
-      expect(line.y).toBeGreaterThan(size.height / 2)
-      expect(line.y + line.height).toBeLessThanOrEqual(size.height)
+      await expect(page.locator('.close p')).toHaveText([
+        id === 'one' ? `It went on ${data.went_on.value} of ${data.of.value} times.` : `${data.went_on.value} of ${data.of.value} machines went on.`,
+        `Plain virtax v0.1.19: ${data.plain.went_on.value} of ${data.plain.of.value}.`,
+        'Each mark is one answer. See the proof',
+      ])
+      // One dash for each answer. The ones of virtax alone end at the crash.
+      const dashes = page.locator('.close .dashes')
+      await expect(dashes).toHaveCount(2)
+      const last = shown(data.plain.samples.at(-1)![1])
+      await expect(dashes.nth(1)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${last} is the last one before it, and no other one comes.`)
+      const { before, after } = aroundPause(data)
+      await expect(dashes.nth(0)).toHaveAttribute('aria-label', `Answers of the machine around the crash. ${shown(before)} is the last one before it, and ${shown(after)} the next one after it.`)
+      // All of it is on the screen at once, below the servers. Measured by its box: the share that WebKit gives for something in space is wrong.
+      const feet = await page.locator('.server > .bar').first().evaluate((el) => el.getBoundingClientRect().bottom)
+      const rail = size.width < 900 ? (await page.locator('.rail').boundingBox())!.y : size.height
+      for (const part of await page.locator('.close > *').all()) {
+        const line = (await part.boundingBox())!
+        expect(line.x).toBeGreaterThanOrEqual(0)
+        expect(line.x + line.width).toBeLessThanOrEqual(size.width)
+        expect(line.y).toBeGreaterThan(feet)
+        expect(line.y + line.height).toBeLessThanOrEqual(rail)
+      }
       // The scene has then come to the last count of the run.
       await expect(page.locator('.count')).toHaveText(shown(data.samples.at(-1)![1]))
     })
 
 test('the rail leads to each step of the run, and nothing hidden can take the focus', async ({ page, run }) => {
-  const steps = [...new Set(run('sample').events.map((e) => e.step))]
+  const steps = [...new Set(run('three').events.map((e) => e.step))]
   await page.goto('/')
   const links = page.locator('nav.rail a')
   await expect(links).toHaveCount(steps.length)

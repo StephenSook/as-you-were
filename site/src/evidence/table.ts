@@ -1,40 +1,37 @@
-// The table of runs and controls. Each number in it is a link to the line that the facts file names.
-import type { Fact, Facts } from '../data/run.ts'
-import { shown } from '../stage/render.ts'
+// What was counted over all rounds. Each number in it is a link to the line that holds it.
+import { lineOf, linesOf } from '../data/link.ts'
+import type { Control, Counted, Run } from '../data/run.ts'
+import { crashOf, shown } from '../stage/render.ts'
 
-// The rows of the table and the fact that each one reads. A row without its fact is not shown.
-const rows: [string, string][] = [
-  ['run-a', 'One server crashes. Its machine goes on.'],
-  ['run-b', 'Every server crashes at the same moment. The machines go on.'],
-  ['control-plain', 'Control: virtax as its makers publish it'],
-  ['control-no-kept-disk', 'Control: mine without the kept disk'],
-  ['control-no-capture', 'Control: mine without the capture of the processors'],
-]
+const link = (href: string, text: string): string => `<a href="${href}">${text}</a>`
 
-function says(fact: Fact): string {
-  if (fact.must_fail) return fact.value === 0 ? 'This one fails, as it must.' : 'It must fail, and it did not.'
-  return fact.value === fact.n ? 'It went on in every round.' : 'It did not go on in every round.'
-}
+export function countsHtml(runs: Run[], repo: string): string {
+  const number = (one: Counted, more = ''): string => link(linesOf(repo, one), shown(one.value) + more)
+  // Two numbers that stand on one line are one link.
+  const share = (some: Counted, all: Counted): string =>
+    linesOf(repo, some) === linesOf(repo, all) ? link(linesOf(repo, some), `${shown(some.value)} of ${shown(all.value)}`) : `${number(some)} of ${number(all)}`
 
-export function factRow(id: string, fact: Fact, repo: string): string {
-  const [path, line] = fact.source_line.split(':')
-  const link = (text: string) => `<a href="${repo}/blob/${fact.kept}/${path}#L${line}">${text}</a>`
-  const label = rows.find(([row]) => row === id)?.[1] ?? id
-  return `<tr data-fact="${id}"${fact.must_fail ? ' class="control"' : ''}>
-<th scope="row">${label}</th>
-<td class="num">${link(shown(fact.n))}</td>
-<td class="num">${link(shown(fact.value))}</td>
-${fact.worst === null ? '<td class="none">no pause to measure</td>' : `<td class="num">${link(`${shown(fact.worst)} ms`)}</td>`}
-<td>${says(fact)}</td>
+  // A phone shows a row as a list, with the name of the column in each line of it. The roles keep it a table for a screen reader.
+  const heads = ['Rounds', 'Machines that went on', 'Longest wait of a caller', 'Confirmed writes that survived']
+  const row = (what: string, round: Run | Control, wait: string): string => {
+    const cells = [number(round.rounds), share(round.went_on, round.of), wait, round.writes ? share(round.writes.kept, round.writes.of) : 'not counted']
+    return `<tr role="row" data-round="${round.folder}"${'role' in round ? ' class="control"' : ''}>
+<th role="rowheader" scope="row">${what}</th>
+${cells.map((cell, i) => `<td role="cell" class="${/>\d/.test(cell) ? 'num' : 'none'}" data-head="${heads[i]}">${cell}</td>`).join('\n')}
 </tr>`
-}
+  }
 
-export function factsHtml(facts: Facts, repo: string): string {
-  const shownRows = rows.filter(([id]) => facts[id]).map(([id]) => factRow(id, facts[id]!, repo))
-  return `<div class="wide"><table class="facts">
-<thead><tr><th scope="col">What ran</th><th scope="col">Rounds</th><th scope="col">Went on</th><th scope="col">Longest pause</th><th scope="col">Result</th></tr></thead>
-<tbody>
-${shownRows.join('\n')}
+  const rows = runs.flatMap((run) => {
+    const { plain } = run
+    return [
+      row(`${crashOf(run)}, with my change`, run, number(run.longest, ` ${run.longest.unit}`)),
+      row(`The same on plain virtax ${plain.version.replace('vx ', 'v')}`, plain, link(lineOf(repo, plain, plain.again.file, plain.again.line), 'started again')),
+    ]
+  })
+  return `<table class="counts" role="table">
+<thead role="rowgroup"><tr role="row">${['What crashed', ...heads].map((head) => `<th role="columnheader" scope="col">${head}</th>`).join('')}</tr></thead>
+<tbody role="rowgroup">
+${rows.join('\n')}
 </tbody>
-</table></div>`
+</table>`
 }

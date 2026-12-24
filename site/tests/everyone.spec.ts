@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { aroundPause, expect, openAt, rest, shown, still, test } from './serve.ts'
 
 test('a screen reader gets the count before and after the crash once, and not the running number', async ({ page, browser, baseURL, run }) => {
-  const { before, after } = aroundPause(run('sample'))
+  const { before, after } = aroundPause(run('three'))
   const sentence = `Count before the crash: ${shown(before)}. First count after: ${shown(after)}.`
   const plain = await browser.newContext({ javaScriptEnabled: false, baseURL })
   for (const view of [page, await plain.newPage()]) {
@@ -40,8 +40,8 @@ const focused = (page: Page) =>
 for (const [width, height] of screens)
   test(`at ${width} x ${height} everything can be reached and used with the keyboard alone`, async ({ page, run }) => {
     test.slow()
-    const events = run('sample').events.length
-    const steps = new Set(run('sample').events.map((e) => e.step)).size
+    const events = run('three').events.length
+    const steps = new Set(run('three').events.map((e) => e.step)).size
     await page.setViewportSize({ width, height })
     await openAt(page, '/')
     const stops: string[] = []
@@ -98,7 +98,7 @@ for (const [how, options] of [
   test(`${how} no page can be pushed sideways, at any width`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, ...options })
     const page = await context.newPage()
-    for (const path of ['/', '/?run=sample-one', '/evidence/']) {
+    for (const path of ['/', '/?run=one', '/evidence/']) {
       await page.goto(path)
       for (const width of [1920, 1280, 768, 390, 360]) {
         await page.setViewportSize({ width, height: 800 })
