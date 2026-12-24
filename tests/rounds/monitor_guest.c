@@ -424,6 +424,18 @@ static void go(void *(*program)(void *), intptr_t argument) {
   if (pthread_create(&thread, &small, program, (void *)argument)) SAY("NO THREAD errno %d", errno);
 }
 
+// Linux leaves it to a program to use a processor that came.
+static void take_processors(void) {
+  for (int i = 1; i < 8; i++) {
+    char path[64], is = '1';
+    snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/online", i);
+    int file = open(path, O_RDWR);
+    if (file < 0) continue;
+    if (read(file, &is, 1) == 1 && is == '0' && pwrite(file, "1", 1, 0) != 1) SAY("PROCESSOR %d errno %d", i, errno);
+    close(file);
+  }
+}
+
 static void console(void) {
   struct termios raw;
   mount("dev", "/services", "devtmpfs", 0, 0);
@@ -460,10 +472,12 @@ int main(int count, char **given) {
   SAY("up");
   go(ticker, 0), go(chainer, 0), go(receiver, 0), go(sender, 0), go(checker, 0), go(typist, 0), go(listener, 0), go(flusher, 0);
   for (int i = 0; i < disks; i++) go(worker, i);
-  if (atoi(given[5]) && !mount("sys", "/sys", "sysfs", 0, 0)) go(resetter, atoi(given[5]));
+  mount("sys", "/sys", "sysfs", 0, 0);
+  if (atoi(given[5])) go(resetter, atoi(given[5]));
   char line[1024];
   for (int i = 0;; i++) {
     usleep(20000);
+    take_processors();
     tell(STATUS, line, status(line, sizeof line, 0, 0));
     if (i % 50 == 49) SAY("%s", line);
   }

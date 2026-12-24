@@ -246,7 +246,34 @@ struct Round {
     differs: bool,
     /// Whether no driver had its disk then.
     let_go: bool,
+    /// How large it was then.
+    size: Size,
     console: Vec<Arc<Mutex<Vec<u8>>>>,
+}
+
+/// The size of a machine, as it is kept.
+#[derive(Debug, Default)]
+struct Size {
+    processors: usize,
+    /// The blocks of memory more that its Linux has, and those it is to have.
+    blocks: u32,
+    wanted: u32,
+}
+
+impl Size {
+    fn of(keep: &Path) -> Self {
+        let Ok(kept) = load(keep, After::Vmm) else {
+            return Self::default();
+        };
+        let mut devices = kept.state.devices.into_iter();
+        let plugged = devices.find_map(|device| device.plugged);
+        let plugged = plugged.unwrap_or_default();
+        Self {
+            processors: kept.state.present.len(),
+            blocks: plugged.blocks.iter().map(|byte| byte.count_ones()).sum(),
+            wanted: u32::try_from(plugged.requested >> 27).unwrap(),
+        }
+    }
 }
 
 /// What came of an end.
@@ -364,6 +391,7 @@ impl Round {
             storage_first: false,
             differs: false,
             let_go: false,
+            size: Size::default(),
             directory,
         };
         assert!(up, "the machine comes up:\n{}", round.said());
@@ -468,6 +496,7 @@ impl Round {
         let open = open(&self.keep);
         self.differs = open.differs;
         self.let_go = open.let_go;
+        self.size = Size::of(&self.keep);
         let taken = self.taken(&left.exits);
         let owed = left
             .exits
@@ -1070,6 +1099,68 @@ async fn a_machine_that_restarts_itself_before_its_disk_is_there_has_it() {
         checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
         assert!(!lacks.iter().any(|lack| lack.contains("block")));
     }
+}
+
+/// A machine whose processors and memory change as all ends goes on in the
+/// middle of that, and has in the end what was asked for, once it is asked
+/// for again.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_whose_size_changes_as_all_ends_gets_that_size() {
+    let mut round = Round::start(2).await;
+    let first = round.seen.says();
+    let has = |says: &Says| (says.number("processors"), says.number("memory"));
+    let (few, small) = has(&first);
+    // What the kernel needs for itself to know of the memory more is not told.
+    let large = small + MEMORY - (MEMORY >> 5);
+    let mut halfway = 0;
+    for at in 0..number("VIRTAX_TRY_ENDS", 3) * 4 {
+        let more = at % 2 == 0;
+        let size = match more {
+            true => (4, MEMORY * 2),
+            false => (2, MEMORY),
+        };
+        let is = move |says: &Says| {
+            let (processors, memory) = has(says);
+            match more {
+                true => processors == few + 2 && memory >= large,
+                false => processors == few && memory <= small,
+            }
+        };
+        let resize = ResizeRequest {
+            cpus: Some(size.0),
+            memory: Some(size.1),
+        };
+        let mut orders = round.vmm().orders.clone();
+        let asked = tokio::spawn(async move { orders.resize(resize).await });
+        let after = Duration::from_micros(random() % 60_000);
+        round.work(after).await;
+        let went = round.end(Control::None, Duration::ZERO).await;
+        let _ = asked.await;
+        let went = went.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
+        let Size {
+            processors,
+            blocks,
+            wanted,
+        } = round.size;
+        halfway += u64::from(blocks != wanted);
+        let orders = &mut round.vmm.as_mut().unwrap().orders;
+        orders.resize(resize).await.unwrap();
+        let seen = round.seen.clone();
+        let there = until(Duration::from_secs(20), || is(&seen.says())).await;
+        result(&format!(
+            "size {} {} us after it was asked for: ended with {processors} processors and {blocks} of {wanted} blocks more, went on after {} ms, there {there}: {:?}",
+            if more { "more" } else { "less" },
+            after.as_micros(),
+            went.word.as_millis(),
+            has(&seen.says()),
+        ));
+        assert!(there, "{}", round.said());
+        round.work(Duration::from_millis(300)).await;
+    }
+    let checked = round.check().await;
+    checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
+    assert!(halfway > 0, "it never ended half way");
 }
 
 /// What was written for a machine until now.
