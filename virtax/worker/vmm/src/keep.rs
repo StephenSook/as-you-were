@@ -47,11 +47,12 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::Context;
 use prost::Message;
 use sha2::{Digest, Sha256};
+use virtax_machine::{Blocks, VolumeName};
 
 use crate::proto::kept::Exit;
 use crate::proto::{self, kept, saved};
@@ -416,6 +417,18 @@ struct Ordered {
     order: kept::Order,
 }
 
+/// What a machine had when its last run in this vmm ended.
+#[derive(Debug, Clone, Default)]
+pub struct Had {
+    /// Its disks by their volumes, each with the table of its requests in
+    /// flight. These are void since, and only the machine's vmm knows that:
+    /// the storage server hears it when the table comes back with none in it.
+    pub disks: BTreeMap<VolumeName, (saved::Device, kept::Disk)>,
+    /// Whether it starts again of its own, with no worker that could be told
+    /// that its storage server is not there.
+    pub restarts: bool,
+}
+
 /// What this vmm keeps of the machine it runs.
 pub struct Keep {
     directory: PathBuf,
@@ -427,6 +440,7 @@ pub struct Keep {
     /// Open while the host module writes the processors down in a crash.
     crash: Mutex<Option<File>>,
     sent: Mutex<Option<sent::All>>,
+    had: OnceLock<Had>,
     /// No other vmm keeps a machine in the directory meanwhile.
     _held: Arc<File>,
 }
@@ -509,6 +523,7 @@ impl Keep {
             back: None,
             crash: Mutex::new(None),
             sent: Mutex::new(None),
+            had: OnceLock::new(),
             _held: held,
         })
     }
@@ -545,6 +560,7 @@ impl Keep {
             back: Some(exits),
             crash: Mutex::new(None),
             sent: Mutex::new(None),
+            had: OnceLock::new(),
             _held: held,
         })
     }
@@ -586,6 +602,35 @@ impl Keep {
     /// Its devices, with what is kept beside each disk.
     pub fn devices(&self) -> Result<kept::Devices, Refused> {
         read(&self.directory, Part::Devices.file())
+    }
+
+    /// Its disks that have a table, of `blocks`.
+    pub fn disks(&self, blocks: &Blocks) -> BTreeMap<VolumeName, (saved::Device, kept::Disk)> {
+        let Ok(devices) = self.devices() else {
+            return BTreeMap::new();
+        };
+        let tabled = devices.disks.iter().filter(|disk| disk.table.is_some());
+        tabled
+            .filter_map(|disk| {
+                let device = devices.devices.iter().find(|it| it.slot == disk.slot)?;
+                let block = blocks.iter().find(|it| it.name.as_str() == device.name)?;
+                Some((block.volume.clone(), (device.clone(), disk.clone())))
+            })
+            .collect()
+    }
+
+    /// The machine had `had` before this run.
+    pub fn starts_after(&self, had: Had) {
+        let _ = self.had.set(had);
+    }
+
+    /// The disk on `volume` as it was before this run.
+    pub fn had(&self, volume: &VolumeName) -> Option<&(saved::Device, kept::Disk)> {
+        self.had.get()?.disks.get(volume)
+    }
+
+    pub fn restarts(&self) -> bool {
+        self.had.get().is_some_and(|had| had.restarts)
     }
 
     /// The file system the machine is kept on.

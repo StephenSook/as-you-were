@@ -37,6 +37,13 @@ const DRIVER_OK: u32 = 4;
 const FEATURES_OK: u32 = 8;
 /// What is typed counts up to this and begins again, as the guest knows.
 const TYPED: u64 = 251;
+/// Typed, the machine restarts at once, as after a panic: none of its devices
+/// is told.
+const BREAKS: u8 = 254;
+/// Typed, the machine restarts itself in order.
+const RESTARTS: u8 = 255;
+/// What a machine's kernel says first.
+const BOOTS: &str = "Linux version";
 /// How long a machine that goes on may take to say so, and a disk that is
 /// there to answer.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -228,6 +235,11 @@ struct Round {
     first: Says,
     typed: u64,
     ends: u64,
+    /// How often the machine started again in its vmm.
+    restarts: u64,
+    /// Whether the storage server ends first every time, with a request in
+    /// its hands.
+    storage_first: bool,
     /// Whether the used ring's index named other requests than were open at
     /// the last end.
     differs: bool,
@@ -347,6 +359,8 @@ impl Round {
             before: Some(before),
             typed: 0,
             ends: 0,
+            restarts: 0,
+            storage_first: false,
             differs: false,
             let_go: false,
             directory,
@@ -415,25 +429,34 @@ impl Round {
     /// Ends the vmm and the storage server where they are.
     async fn stop(&mut self, control: Control) -> Ended {
         self.ends += 1;
-        let storage = self.storage.take().expect("a storage server runs");
+        let storage = self.storage.take();
         let vmm = self.vmm.take().expect("a vmm runs");
         // Requests are open only when the storage server ends no later.
         let order = match control {
+            _ if storage.is_none() => "vmm alone",
             Control::IndexAlone => "storage first",
+            _ if self.storage_first => "storage first",
             _ => ["storage first", "vmm first", "both at once"][random() as usize % 3],
         };
+        let freeze = || storage.iter().for_each(Storage::freeze);
         let ended = Instant::now();
         if order == "storage first" {
-            storage.freeze();
+            freeze();
+            while self.storage_first && open(&self.keep).marked == 0 {
+                assert!(ended.elapsed() < PATIENCE, "the disk has nothing to do");
+                storage.iter().for_each(Storage::thaw);
+                std::thread::sleep(Duration::from_micros(random() % 2000));
+                freeze();
+            }
         }
         let frozen = std::thread::scope(|both| {
             if order == "both at once" {
-                both.spawn(|| storage.freeze());
+                both.spawn(freeze);
             }
             vmm.freeze()
         });
         if order == "vmm first" {
-            storage.freeze();
+            freeze();
         }
         let left = frozen.end(&self.msrs);
         drop(storage);
@@ -621,7 +644,7 @@ impl Round {
             }
         }
         for (name, count, right) in [
-            ("connections", &self.seen.connections, 1),
+            ("connections", &self.seen.connections, self.restarts + 1),
             ("frames of the machine that are wrong", &self.seen.wrong, 0),
         ] {
             let count = count.load(Ordering::Relaxed);
@@ -630,6 +653,7 @@ impl Round {
             }
         }
         let said = self.said();
+        let said = said.rsplit(BOOTS).next().unwrap();
         let bad = [
             "guest: DISK",
             "guest: NET",
@@ -954,6 +978,99 @@ async fn what_is_kept_is_what_a_save_gives() {
     assert!(different.is_empty(), "{}", different.join("\n"));
 }
 
+/// A machine that came back can start again before its storage server is
+/// there. What was open is then of a life that is over: the next one has its
+/// disk as soon as the storage server is there, and nothing of the old one
+/// is written to it. That stays so when all ends once more in between.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs what tests/rounds/monitor.sh gives it"]
+async fn a_machine_that_restarts_itself_before_its_disk_is_there_has_it() {
+    let mut round = Round::start(2).await;
+    let tries = [
+        (Some(BREAKS), Some(1000), false),
+        (Some(BREAKS), Some(1000), true),
+        (Some(RESTARTS), Some(1000), false),
+        (Some(RESTARTS), Some(200), true),
+        (Some(BREAKS), None, false),
+        (Some(RESTARTS), None, false),
+        // It is stopped and started.
+        (None, None, false),
+    ];
+    round.storage_first = true;
+    for (typed, after, ends) in tries {
+        let time = Duration::from_millis(400 + random() % 400);
+        round.work(time).await;
+        let Ended { left, before, .. } = round.stop(Control::None).await;
+        let marked = open(&round.keep).marked;
+        assert!(marked > 0);
+        round.go_on(left).await.unwrap();
+        let seen = round.seen.clone();
+        let more = || seen.says().number("at_us") > before.number("at_us") + 50_000;
+        assert!(until(PATIENCE, more).await, "{}", round.said());
+        let boots = |round: &Round| round.said().matches(BOOTS).count();
+        let booted = boots(&round);
+        round.restarts += 1;
+        seen.cut_off.store(round.restarts, Ordering::Relaxed);
+        match typed {
+            Some(typed) => round.vmm().type_in(vec![typed]).await,
+            None => {
+                let orders = &mut round.vmm.as_mut().unwrap().orders;
+                orders.stop(StopRequest::default()).await.unwrap();
+            }
+        }
+        if let Some(after) = after {
+            let again = until(PATIENCE, || boots(&round) > booted).await;
+            assert!(again, "it does not start again:\n{}", round.said());
+            tokio::time::sleep(Duration::from_millis(after)).await;
+        }
+        if ends {
+            round.typed = 0;
+            let Ended { left, .. } = round.stop(Control::None).await;
+            round.go_on(left).await.unwrap();
+        }
+        let there = Instant::now();
+        let at = round.directory.path().to_owned();
+        // Until a worker is there, only the vmm can say that nothing of the
+        // life before is waited for.
+        let storage = Storage::alone(&at, &Round::tables(&at), true).await;
+        if typed.is_none() {
+            let orders = &mut round.vmm.as_mut().unwrap().orders;
+            orders.start(StartRequest::default()).await.unwrap();
+        }
+        let old = before.text("me").to_owned();
+        let up = until(Duration::from_secs(30), || {
+            let says = seen.says();
+            says.text("me") != old && says.number("writes") > 100
+        })
+        .await;
+        assert!(up, "it has no disk:\n{}", round.said());
+        let took = there.elapsed().as_millis();
+        storage.talk(&round.cluster).await;
+        round.storage = Some(storage);
+        (round.typed, round.ends, round.first) = (0, 0, seen.says());
+        round.call();
+        round.work(Duration::from_millis(500)).await;
+        let checked = round.check().await;
+        let vmm = round.vmm.as_mut().unwrap();
+        let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
+        let lacks = said.unwrap().into_inner().lacks;
+        let by = match typed {
+            Some(BREAKS) => "a reset",
+            Some(_) => "its order",
+            None => "a stop and a start",
+        };
+        let mut comes = after.map_or("at once".into(), |after| format!("{after} ms after it"));
+        if ends {
+            comes += " and after one more end";
+        }
+        result(&format!(
+            "restart by {by}, {marked} requests open, its storage server there {comes}: at work after {took} ms, lacks {lacks:?}, {checked:?}"
+        ));
+        checked.unwrap_or_else(|why| panic!("{why}:\n{}", round.said()));
+        assert!(!lacks.iter().any(|lack| lack.contains("block")));
+    }
+}
+
 /// How the word that a disk is another server's now reaches the vmm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Heard {
@@ -963,6 +1080,8 @@ enum Heard {
     InTheMiddle,
     /// While the machine is held by an order.
     WhileHeld,
+    /// As the machine restarts itself.
+    AtTheRestart,
 }
 
 /// A machine that came back is another server's: it ends at once, nothing
@@ -972,7 +1091,12 @@ enum Heard {
 async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
     const WHY: &str = "server two has it open";
     let rounds = number("VIRTAX_TRY_ELSEWHERE", 3);
-    let ways = [Heard::AtTheAttach, Heard::InTheMiddle, Heard::WhileHeld];
+    let ways = [
+        Heard::AtTheAttach,
+        Heard::InTheMiddle,
+        Heard::WhileHeld,
+        Heard::AtTheRestart,
+    ];
     for (way, at) in ways
         .into_iter()
         .flat_map(|way| (0..rounds).map(move |at| (way, at)))
@@ -987,6 +1111,11 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
         if way == Heard::AtTheAttach {
             refusing.serve(round.blocks());
             round.go_on(left).await.unwrap();
+        } else if way == Heard::AtTheRestart {
+            round.go_on(left).await.unwrap();
+            round.vmm().type_in(vec![BREAKS]).await;
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            refusing.serve(round.blocks());
         } else {
             let directory = round.directory.path();
             let storage = Storage::alone(directory, &Round::tables(directory), true).await;
@@ -1030,7 +1159,8 @@ async fn a_machine_whose_disk_is_another_server_s_ends_at_once() {
             stopped.duration_since(word).as_micros(),
         ));
         assert!(after < Duration::from_millis(250));
-        assert_eq!(asked, usize::from(way == Heard::AtTheAttach));
+        let itself = matches!(way, Heard::AtTheAttach | Heard::AtTheRestart);
+        assert_eq!(asked, usize::from(itself));
         let said = vmm.keeping.protection(kept::ProtectionRequest {}).await;
         let ended = said.unwrap().into_inner().ended;
         assert!(ended.contains(WHY), "{ended}");

@@ -27,7 +27,7 @@ use crate::fitting::{Fittings, Tap};
 use crate::keep::access::Word;
 use crate::keep::crash;
 use crate::keep::{Keep, Part};
-use crate::proto::saved;
+use crate::proto::{kept, saved};
 use crate::storage::Storage;
 use bus::{Bus, lock};
 use hotplug::{Ejected, Hotplug};
@@ -403,6 +403,7 @@ impl Maker {
         file: Option<&HostFile>,
         storage: &Storage,
         pending: Option<u16>,
+        had: Option<&kept::Disk>,
     ) -> anyhow::Result<(Label, Box<dyn Backend>)> {
         let device: Box<dyn Backend> = match (file, pending) {
             (Some(path), _) => {
@@ -413,13 +414,16 @@ impl Maker {
                     .with_context(|| format!("cannot open {path} for the block {}", block.name))?;
                 Box::new(virtio::block::Block::new(&block.name, file, self.queues())?)
             }
-            (None, Some(queues)) => Box::new(virtio::vhost_user::VhostUserBlock::pending(
-                storage.clone(),
-                block.volume.clone(),
-                block.name.clone(),
-                self.queues(),
-                queues,
-            )),
+            (None, Some(queues)) => Box::new(
+                virtio::vhost_user::VhostUserBlock::pending(
+                    storage.clone(),
+                    block.volume.clone(),
+                    block.name.clone(),
+                    self.queues(),
+                    queues,
+                )
+                .had(had),
+            ),
             (None, None) => {
                 let lease = storage.attach(&block.volume, &block.name)?;
                 Box::new(
@@ -433,7 +437,8 @@ impl Maker {
                             "cannot take the block {} from the storage server",
                             block.name
                         )
-                    })?,
+                    })?
+                    .had(had),
                 )
             }
         };
@@ -444,6 +449,25 @@ impl Maker {
             },
             device,
         ))
+    }
+
+    /// The block of a machine that restarted itself, which had it as `was`,
+    /// while its storage server is not there: it is joined once that is.
+    fn block_away(
+        &self,
+        block: &Block,
+        storage: &Storage,
+        (was, disk): &(saved::Device, kept::Disk),
+    ) -> anyhow::Result<(Label, Box<dyn Backend>)> {
+        let queues = was.transport.as_ref().map_or(0, |it| it.queues.len());
+        let queues = Some(u16::try_from(queues)?);
+        let (label, mut device) = self.block(block, None, storage, queues, None)?;
+        let disk = kept::Disk {
+            spent: true,
+            ..disk.clone()
+        };
+        device.recall(was, &disk)?;
+        Ok((label, device))
     }
 
     fn net(&self, net: &Net, tap: &Tap) -> anyhow::Result<(Label, Box<dyn Backend>)> {
@@ -474,6 +498,16 @@ impl Maker {
             Box::new(device),
         ))
     }
+}
+
+/// Whether a disk that cannot be joined for `error` may be had later.
+fn may_come(error: &anyhow::Error) -> bool {
+    use crate::storage::Refused::{NoSuchVolume, NotServed, UnknownCaller};
+    let refused = error.downcast_ref();
+    !matches!(
+        refused,
+        Some(NoSuchVolume(_) | NotServed { .. } | UnknownCaller(_))
+    )
 }
 
 fn replace_stale(
@@ -859,8 +893,19 @@ impl Built {
                         })?,
                 ),
             };
-            let (label, device) =
-                maker.block(block, fittings.files.get(&block.name), storage, pending)?;
+            let file = fittings.files.get(&block.name);
+            let had = keep.as_ref().and_then(|keep| keep.had(&block.volume));
+            let disk = had.map(|(_, disk)| disk);
+            let made = maker.block(block, file, storage, pending, disk);
+            let (label, device) = match (made, had) {
+                (Err(error), Some(had))
+                    if keep.as_ref().is_some_and(|keep| keep.restarts()) && may_come(&error) =>
+                {
+                    tracing::warn!(block = %block.name, error = format!("{error:#}"), "the machine restarts before its disk can be had: the disk is joined as soon as it can");
+                    maker.block_away(block, storage, had)?
+                }
+                (made, _) => made?,
+            };
             add(label, device)?;
         }
         steps.mark("disks");
@@ -1545,7 +1590,7 @@ impl Vm {
         file: Option<&HostFile>,
         storage: &Storage,
     ) -> anyhow::Result<()> {
-        let (label, device) = self.maker.block(block, file, storage, None)?;
+        let (label, device) = self.maker.block(block, file, storage, None, None)?;
         let slot = self.maker.add(label, device)?;
         self.hotplug.plugged(slot)?;
         Ok(())
@@ -1769,6 +1814,9 @@ mod reached {
 
 #[cfg(test)]
 mod untouched_tests;
+
+#[cfg(test)]
+mod away_tests;
 
 #[cfg(test)]
 mod mend_tests;

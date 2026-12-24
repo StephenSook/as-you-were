@@ -48,6 +48,9 @@ pub struct Seen {
     pub says: Mutex<Says>,
     pub checked: Mutex<Option<Says>>,
     check: AtomicU64,
+    /// How many connections before the machine's own were cut off by its
+    /// restarts, which is no fault of theirs.
+    pub cut_off: AtomicU64,
 }
 
 impl Seen {
@@ -138,13 +141,15 @@ pub fn listen(address: &str) -> (u16, Arc<Seen>) {
     let taken = seen.clone();
     std::thread::spawn(move || {
         while let Ok((stream, _)) = door.accept() {
-            taken.connections.fetch_add(1, Ordering::Relaxed);
+            let before = taken.connections.fetch_add(1, Ordering::Relaxed);
             for way in [receive, send] {
                 let (stream, seen) = (stream.try_clone().unwrap(), taken.clone());
                 std::thread::spawn(move || {
                     if let Err(error) = way(stream, &seen) {
                         println!("far: {error}");
-                        seen.wrong.fetch_add(1, Ordering::Relaxed);
+                        if before >= seen.cut_off.load(Ordering::Relaxed) {
+                            seen.wrong.fetch_add(1, Ordering::Relaxed);
+                        }
                     }
                 });
             }

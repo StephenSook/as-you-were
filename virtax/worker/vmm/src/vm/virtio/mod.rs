@@ -1134,7 +1134,9 @@ impl Function for Transport {
     }
 
     fn lose(&mut self) {
-        if self.running() {
+        // One that is away is asked for until it is there, as its driver may
+        // start it at any time.
+        if self.running() || self.backend.away() {
             self.lost = true;
         }
     }
