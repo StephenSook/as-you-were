@@ -295,8 +295,6 @@ impl<B: Block> Device<B> {
             .get(index)
             .is_some_and(|slot| slot.running.is_some())
         {
-            let runs = |ring: usize| self.slots.get(ring).is_some_and(|it| it.running.is_some());
-            self.gate.wait_taken_again(runs);
             self.gate.force();
         }
         if let Some(slot) = self.slots.get_mut(index)

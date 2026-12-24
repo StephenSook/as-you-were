@@ -1,8 +1,0 @@
-PLANTED: virtax starts 10 s later in the second Linux
-server 192.168.93.12, machine mch_72b7eb76ffaca5284d6e, public ports 32156/tcp and 32644/udp
-raise-net: lost 0, broken 0, unfit 0, no_room 0, refused 0
-the answer that was asked for when the server died came after 1.948 s
-the next one, asked for 5 s later, came after 0.001 s
-the one after udev had looked at the devices anew came after 0.001 s
-udev looked at vx-ing 58 ms after the machine went on
-PASS (0 wrong, 0 not measured)

@@ -1,0 +1,29 @@
+name: timed
+on:
+  push:
+    branches: ['timed/worker-five']
+permissions:
+  contents: read
+jobs:
+  timed:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: all, at: 895d80d733bef68b8999f844891c61272270a0f4, tests: "work::tests::known:: work::tests::raised:: work::tests::names_anew:: work::tests::elsewhere::", all: "yes" }
+          - { name: rules, at: f521ac782829f9195bfd0c592f7e03de953ddac1, tests: "work::tests::known:: work::tests::raised:: work::tests::names_anew:: work::tests::elsewhere::", all: "steps:named,namedanew,takeup,startdrop,removeof,listfails,restarted,person,invain,impatient,diskelse,placed,livelayer,dropafter,warmagain,view,came" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.at }}
+          path: tree
+      - run: bash tests/ci/timed.sh "${{ matrix.tests }}" "${{ matrix.all }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out

@@ -351,44 +351,6 @@ async fn a_disk_kept_through_a_crash_is_opened_before_a_machine_asks_for_it() {
     assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
 }
 
-/// The worker lets go of a disk that another worker has. Without that word the
-/// order is for a disk held for a move, and one that takes writes stays, also
-/// at a storage server of a build before, which does not know the word.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_disk_that_takes_writes_is_given_up_only_as_another_workers() {
-    let (place, run) = (Place::new(), Place::run());
-    let (_raised, machine) = place.after_a_crash(&run).await;
-    let worker = AtWork::at(&run, place.root.path()).await;
-    let start = Instant::now();
-    while virtax_storage::raised_file(&run.link()).exists() {
-        assert!(start.elapsed() < PATIENCE);
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    let give_up = |elsewhere| {
-        worker.order(ordered::Order::GiveUp(virtax_storage::OrderGiveUp {
-            volume: NAME.into(),
-            elsewhere,
-        }));
-    };
-    give_up(false);
-    let refused = |told: &told::Told| matches!(told, told::Told::Failed(why) if why.takes_writes);
-    let dropped = |told: &told::Told| matches!(told, told::Told::Dropped(_));
-    worker.until(|told| told.heard.iter().any(refused)).await;
-    // The order ends its session, and it is served in the next one.
-    assert!(machine.is_cut_off());
-    let machine = place.again(&run, machine).await;
-    machine.one(WRITE, 7, 2);
-    assert_eq!(machine.settle(), (0, 0, 0), "unanswered, twice, lost");
-
-    worker.cluster.lock().unwrap().open = "w2".to_owned();
-    give_up(true);
-    worker.until(|told| told.heard.iter().any(dropped)).await;
-    assert!(machine.is_cut_off());
-    attach(&run).await.unwrap_err();
-    let kept = virtax_storage::kept_disk(&place.root.path().join("kept"), NAME);
-    assert!(!kept.exists(), "a crash finds nothing of it");
-}
-
 /// The one of the unit says what it lacks before it tells the one of the
 /// comeback to stop: the machines would be without their disks after that.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -399,50 +361,18 @@ async fn a_storage_server_that_could_not_serve_does_not_stop_the_one_that_does()
         place.root.path().join("pool"),
         place.root.path().join("gone"),
     );
-    let folder = place.root.path().join("kept");
-    let kept = virtax_storage::kept_disk(&folder, NAME);
+    let kept = virtax_storage::kept_disk(&place.root.path().join("kept"), NAME);
+    let answer = fs::read(kept.join("answer")).unwrap();
+    let of_another_build = [&b"ayw-ans9"[..], &answer[8..]].concat();
 
     fs::rename(&pool, &gone).unwrap();
     let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
     assert!(why.await.contains("is not there"));
     fs::rename(&gone, &pool).unwrap();
-    let mark = fs::read_dir(folder.join("marks")).unwrap().next();
-    let mark = mark.expect("of its live layer").unwrap().path();
-    let mut another_build = fs::read(kept.join("answer")).unwrap();
-    another_build[7] = b'9';
-    let other_boot = b"00000000-0000-4000-8000-000000000000\n";
-    for (file, damaged, says) in [
-        (kept.join("answer"), Some(another_build), "another build"),
-        (
-            kept.join("answer"),
-            Some(b"ayw-ans1 torn".into()),
-            "is damaged",
-        ),
-        (
-            folder.join("life"),
-            Some(b"torn".into()),
-            "the id of a boot",
-        ),
-        (
-            folder.join("life"),
-            Some(other_boot.into()),
-            "not of this boot",
-        ),
-        (folder.join("life"), None, "not of this boot"),
-        (mark, Some(b"torn".into()), "is no mark"),
-    ] {
-        // Put in place whole, as the one that serves has the mark mapped.
-        let aside = place.root.path().join("aside");
-        fs::rename(&file, &aside).unwrap();
-        if let Some(damaged) = damaged {
-            fs::write(&file, damaged).unwrap();
-        }
-        let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
-        let why = why.await;
-        assert!(why.contains(says), "{}: {why}", file.display());
-        assert!(raised.runs(), "{}: told to stop", file.display());
-        fs::rename(&aside, &file).unwrap();
-    }
+    fs::write(kept.join("answer"), of_another_build).unwrap();
+    let why = place.starts(&run, &TAKES_OVER, Stdio::piped()).refused();
+    assert!(why.await.contains("another build"));
+    fs::write(kept.join("answer"), answer).unwrap();
 
     assert!(raised.runs());
     machine.one(WRITE, 7, 2);

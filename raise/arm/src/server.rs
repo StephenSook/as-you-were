@@ -1,31 +1,22 @@
 //! What has to be so on this server besides the load itself. The installer sets it, and anybody can change it later.
 
-use std::fs::{self, File, TryLockError};
+use std::fs;
 use std::io;
-use std::path::Path;
-use std::process::{Command, ExitStatus};
-use std::thread;
-use std::time::Duration;
+use std::process::Command;
 
 use raise_first::keeps::Keeps;
-use raise_state::device;
 
-use crate::gap;
 use crate::release::{self, Release};
 
 /// The installer's own checks, where it puts them. Each prints a line per reason and ends with 0 when there is none.
 const CHECKS: [&str; 3] = ["/usr/lib/raise/came-up.sh", "/usr/lib/raise/dumps.sh", "/usr/lib/raise/kept.sh"];
-const SIZE: &str = "/usr/lib/raise/size.sh";
-/// These are about machines: whether their state can be read on this processor, and their interrupts.
-const PROCESSOR: &str = "/usr/lib/raise/processor.sh";
+/// This one is about the interrupts of machines.
 const INTERRUPTS: &str = "/usr/lib/raise/apic.sh";
 /// Says what this server keeps, or why that cannot be told.
 const ROLE: &str = "/usr/lib/raise/role.sh";
 /// Keeps the list of this server's network, and says whether it is right.
 const NETWORK: &str = "/usr/lib/raise/raise-net";
 const KNOWN: &str = "/keep/raise/net.json";
-/// Brings back this server's own system in the second Linux, and says whether it can.
-const NEXT: &str = "/usr/lib/raise/raise-next";
 /// Whether the kernel runs other parts' work after a crash before it starts the second Linux.
 const LATE: &str = "/sys/module/kernel/parameters/crash_kexec_post_notifiers";
 /// Whether KVM can encrypt machines, which needs a processor beside the main one that the second Linux does not start.
@@ -42,24 +33,6 @@ const SWITCHES: &str = "/proc/sys/kernel";
 
 /// Where the second Linux finds what was written down for it, and writes down what it did.
 const KEEP: &str = "/keep";
-/// The installer's words for the kernel, and the last ones with which a start came up (raise/install/came-up.sh).
-const LINE: &str = "/usr/lib/raise/line";
-const CAME_UP: &str = "/usr/lib/raise/came-up";
-/// Of raise/install/arm.sh.
-const LOCK: &str = "/run/raise/arm.lock";
-const MAKING: &str = "/run/raise/making";
-const EARLY: &str = "/run/raise/early";
-/// Loads a second Linux again when there is none.
-pub const WATCH: &str = "/run/systemd/generator/raise-watch.timer";
-/// When its last look was over, in milliseconds since this Linux started, and how old that may be.
-const WATCHED: &str = "/run/raise/watched";
-const UNWATCHED: u64 = 10 * 60_000;
-/// How long another program may take to say whether its part is right. None of them has much to do.
-const PATIENCE: &str = "20";
-const WHY: &str = "journalctl -b -u raise-keep.service -u keep.mount";
-/// Nobody but a person decides that, because a damaged one may have the only copy of machines.
-const ANEW: &str =
-    "To give up what is in a damaged one: /usr/lib/raise/keep.sh new && systemctl start multi-user.target";
 
 /// What of this server has to live on. Nothing is loaded when nobody can tell: the wrong half would be kept.
 pub fn keeps() -> Result<Keeps, String> {
@@ -73,63 +46,16 @@ pub fn keeps() -> Result<Keeps, String> {
     }
 }
 
-/// Why a crash would write down no processor of a machine, asked of virtax's module itself. A server where `raise-state
-/// arm` never ran has nothing else that says so.
-pub fn untold() -> Option<String> {
-    match File::options().read(true).write(true).open(device::PATH).and_then(|crash| device::ready(&crash)) {
-        Ok(true) => None,
-        Ok(false) => Some(
-            "after a crash no machine could go on: virtax's module was not told where this KVM keeps a machine's state. \
-             Say: systemctl restart raise-arm"
-                .into(),
-        ),
-        Err(error) => Some(format!("after a crash no machine could go on: {}: {error}", device::PATH)),
-    }
-}
-
-/// Why nobody would notice when this server is no longer protected. raise-watch looks each minute, and a look can take
-/// some while when it has to make a new image.
-pub fn unwatched() -> Option<String> {
-    let watched = fs::read_to_string(WATCHED).ok().and_then(|text| text.trim().parse().ok());
-    let ago = gap::now().saturating_sub(watched.unwrap_or(0));
-    // A server that the installer did not make has no such timer, and whoever loads something there looks after it.
-    (Path::new(WATCH).exists() && ago > UNWATCHED && making().is_none()).then(|| {
-        let last = watched.map_or("not once since the start".into(), |_| format!("not for {} minutes", ago / 60_000));
-        format!("nobody looks any more whether a second Linux waits, {last}: systemctl restart raise-watch.timer")
-    })
-}
-
 /// Why the network would not come back after a crash: the list of it is what a server without machines has to keep.
 fn network() -> Vec<String> {
-    run(NETWORK, &["status", KNOWN], "raise-net status")
+    run(Command::new(NETWORK).args(["status", KNOWN]), "raise-net status")
 }
 
-/// Why this server's own system would not come back beside the machines. A server without the program has another one in
-/// its image, which nobody can ask here, or none, and then `load` refuses the image.
-fn system() -> Vec<String> {
-    if !Path::new(NEXT).exists() {
-        return Vec::new();
-    }
-    match bounded(NEXT, &["check"]).output() {
-        Err(error) => vec![format!("{NEXT}: {error}")],
-        Ok(output) => cannot(output.status.success(), &output.stdout, &ended(output.status)),
-    }
-}
-
-fn cannot(right: bool, output: &[u8], status: &str) -> Vec<String> {
-    match String::from_utf8_lossy(output).trim() {
-        _ if right => Vec::new(),
-        "" => vec![format!("raise-next: {status}")],
-        why => why.lines().map(str::to_owned).collect(),
-    }
-}
-
-/// `network` says whether the second Linux that is loaded puts back the network of machines, so that its list counts.
-pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
+pub fn reasons(keeps: Keeps) -> Vec<String> {
     let mut reasons: Vec<String> = CHECKS.iter().flat_map(|check| script(check)).collect();
     match keeps {
         Keeps::Machines => {
-            reasons.extend([PROCESSOR, INTERRUPTS].iter().flat_map(|check| script(check)));
+            reasons.extend(script(INTERRUPTS));
             // Only kvm_amd has it, so a server without the file is fine.
             if fs::read_to_string(ENCRYPTED).is_ok_and(|text| matches!(text.trim(), "Y" | "1")) {
                 reasons.push(
@@ -137,14 +63,10 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
                 );
             }
         }
-        Keeps::Connections => {}
+        Keeps::Connections => reasons.extend(network()),
     }
-    if network_too || keeps == Keeps::Connections {
-        reasons.extend(network());
-    }
-    reasons.extend(system());
     if !fs::read_to_string("/proc/self/mounts").is_ok_and(|mounts| kept(&mounts)) {
-        reasons.push(format!("no kept disk is mounted on {KEEP}, why is in {WHY}. {ANEW}"));
+        reasons.push(format!("no kept disk is mounted on {KEEP}: journalctl -u raise-keep.service"));
     }
     match fs::read_to_string(LATE) {
         Ok(text) if text.trim() == "N" => {}
@@ -153,7 +75,7 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
         }
         Err(error) => reasons.push(format!("{LATE}: {error}")),
     }
-    match (place(), fs::read_to_string(AREAS)) {
+    match (fs::read_to_string(PLACE), fs::read_to_string(AREAS)) {
         (Ok(place), Ok(areas)) => reasons.extend(too_small(&place, &areas)),
         (Err(error), _) => reasons.push(format!("{PLACE}: {error}")),
         (_, Err(error)) => reasons.push(format!("{AREAS}: {error}")),
@@ -175,43 +97,14 @@ pub fn reasons(keeps: Keeps, network_too: bool) -> Vec<String> {
     reasons
 }
 
-/// Since when raise/install/arm.sh makes a second Linux ready, and what it is at. It holds the lock as long as it does.
-pub fn making() -> Option<String> {
-    let held = File::open(LOCK).is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)));
-    let text = fs::read_to_string(MAKING).ok().filter(|_| held)?;
-    let (since, what) = text.trim().split_once(' ')?;
-    Some(format!("for {} s now: {what}", (gap::now() / 1000).saturating_sub(since.parse().ok()?)))
-}
-
-/// Whether what is loaded was made in an earlier start and has not been held against a new one yet.
-pub fn is_early() -> bool {
-    Path::new(EARLY).exists()
-}
-
-/// What a person should know although it is no reason against the server as it runs now.
+/// What a person should know although it is no reason against the server: nothing here can switch it on.
 pub fn notes() -> Vec<String> {
-    let mut notes = Vec::new();
-    if read("nmi_watchdog").as_deref() != Some("1") {
-        notes.push(
-            "kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into(),
-        );
+    match read("nmi_watchdog").as_deref() {
+        Some("1") => Vec::new(),
+        _ => {
+            vec!["kernel.nmi_watchdog is off, so a processor that hangs with its interrupts off is not noticed".into()]
+        }
     }
-    if let Ok(line) = fs::read_to_string(LINE)
-        && fs::read_to_string(CAME_UP).ok().as_ref() != Some(&line)
-    {
-        let has = fs::read_to_string("/proc/cmdline").is_ok_and(|running| running.contains(line.trim()));
-        notes.push(if has {
-            format!(
-                "the start with kept memory is still on trial, and the next one may be without it: journalctl -b -u \
-                 raise-came-up. If all is well here, say: {CAME_UP}.sh done"
-            )
-        } else {
-            "this start does not have the words of the last installation. If it is the one after a restart, that one \
-             did not come up, and install.sh tries once more"
-                .into()
-        });
-    }
-    notes
 }
 
 fn read(name: &str) -> Option<String> {
@@ -236,36 +129,11 @@ fn goes_on(read: impl Fn(&str) -> Option<String>) -> Vec<String> {
     reasons
 }
 
-/// Whether the second Linux has the memory for as many machines as there are now. This does not keep `raise arm` from
-/// loading it: with too little some of them may still go on, and without it none.
-pub fn too_many() -> Vec<String> {
-    script(SIZE)
-}
-
-/// Whether this start has nothing set aside for a second Linux, which is always one of the reasons too.
-pub fn has_no_place() -> bool {
-    place().is_ok_and(|place| place.trim() == "0")
-}
-
-/// While a second Linux is being loaded the kernel does not say it, and that takes a second or two.
-fn place() -> io::Result<String> {
-    for _ in 0..100 {
-        match fs::read_to_string(PLACE) {
-            Err(error) if error.kind() == io::ErrorKind::ResourceBusy => thread::sleep(Duration::from_millis(100)),
-            read => return read,
-        }
-    }
-    fs::read_to_string(PLACE)
-}
-
 fn too_small(place: &str, areas: &str) -> Option<String> {
     let has = place.trim().parse::<u64>().unwrap_or(0) >> 20;
     let asked = areas.lines().find_map(|line| line.strip_prefix("SECOND_MIB=")?.parse::<u64>().ok());
     match asked {
         Some(asked) if has >= asked => None,
-        Some(asked) if has == 0 => Some(format!(
-            "this start found no single free piece of {asked} MiB in the memory for the second Linux: restart this server"
-        )),
         Some(asked) => Some(format!("the second Linux has a place of {has} MiB, and {asked} MiB were asked for")),
         None => Some(format!("{AREAS} does not say how large the place of the second Linux has to be")),
     }
@@ -288,30 +156,14 @@ fn kept(mounts: &str) -> bool {
 }
 
 fn script(check: &str) -> Vec<String> {
-    run("bash", &[check, "check"], &format!("{check} check"))
+    run(Command::new("bash").args([check, "check"]), check)
 }
 
-fn run(program: &str, words: &[&str], name: &str) -> Vec<String> {
-    match bounded(program, words).output() {
+fn run(program: &mut Command, name: &str) -> Vec<String> {
+    match program.output() {
         Ok(output) if output.status.success() => Vec::new(),
-        Ok(output) => said(name, &output.stdout, &ended(output.status)),
+        Ok(output) => said(name, &output.stdout, &output.status.to_string()),
         Err(error) => vec![format!("{name}: {error}")],
-    }
-}
-
-/// A program that has to answer. One that hangs must not keep everybody waiting who asks about this server.
-fn bounded(program: &str, words: &[&str]) -> Command {
-    let mut command = Command::new("timeout");
-    command.args(["--kill-after=2", PATIENCE, program]).args(words);
-    command
-}
-
-fn ended(status: ExitStatus) -> String {
-    match status.code() {
-        // What `timeout` says when it had to end it, with its first signal or with the second one.
-        Some(124 | 137) => format!("no answer in {PATIENCE} s"),
-        Some(127) => "it is not there".into(),
-        _ => status.to_string(),
     }
 }
 
@@ -325,8 +177,6 @@ fn said(check: &str, output: &[u8], status: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::process::ExitStatusExt;
-
     use super::*;
 
     #[test]
@@ -334,17 +184,8 @@ mod tests {
         assert_eq!(too_small("536870912\n", "KEEP_ID=1\nSECOND_MIB=512\n"), None);
         let reason = too_small("268435456\n", "SECOND_MIB=512\n").expect("too small");
         assert!(reason.contains("256 MiB") && reason.contains("512 MiB"), "{reason}");
-        let reason = too_small("0\n", "SECOND_MIB=512\n").expect("no place");
-        assert!(reason.contains("no single free piece of 512 MiB"), "{reason}");
         assert!(too_small("536870912\n", "KEEP_ID=1\n").is_some());
         assert!(too_small("", "SECOND_MIB=512\n").is_some());
-    }
-
-    #[test]
-    fn a_system_that_would_not_come_back_is_named() {
-        assert_eq!(cannot(true, b"", "exit status: 0"), [] as [&str; 0]);
-        assert_eq!(cannot(false, b"raise-next: md0 is a raid0\n", "exit status: 1"), ["raise-next: md0 is a raid0"]);
-        assert_eq!(cannot(false, b"", "exit status: 2"), ["raise-next: exit status: 2"]);
     }
 
     #[test]
@@ -384,7 +225,6 @@ mod tests {
         assert_eq!(said("x.sh", b"NOT PROTECTED: a\nmore\nNOT PROTECTED: b\n", "1"), ["a", "b"]);
         assert_eq!(said("x.sh", b"", "exit status: 127"), ["x.sh failed: exit status: 127"]);
         assert_eq!(script("/nowhere/x.sh").len(), 1);
-        assert_eq!(run("/nowhere/x", &[], "x"), ["x failed: it is not there"]);
-        assert_eq!(ended(ExitStatus::from_raw(124 << 8)), "no answer in 20 s");
+        assert_eq!(run(&mut Command::new("/nowhere/x"), "x").len(), 1);
     }
 }
