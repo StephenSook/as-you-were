@@ -1473,6 +1473,11 @@ impl vmm_server::Vmm for Orders {
                     ));
                 }
             }
+            if asked.is_none() && shared.keeps() {
+                return Err(Status::aborted(
+                    "this vmm was told to keep its machine while this one was on its way, so nothing of it could be kept: it may be asked again",
+                ));
+            }
             let kept = asked.and_then(|asked| shared.keeping(&machine, asked));
             let held = Held {
                 machine,
@@ -1516,7 +1521,7 @@ impl vmm_server::Vmm for Orders {
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
             };
-            if held.phase != Phase::Stopped {
+            if held.phase != Phase::Stopped || held.kept.is_some() && held.prepared.is_some() {
                 return Err(wrong_phase(held.phase));
             }
             let state = held.fittings.state.take();
@@ -1579,6 +1584,7 @@ impl vmm_server::Vmm for Orders {
             }
             None => None,
         };
+        let id = request.machine.clone().unwrap_or_default().id;
         self.take(Request::new(proto::TakeRequest {
             machine: request.machine,
             fittings: request.fittings,
@@ -1591,6 +1597,11 @@ impl vmm_server::Vmm for Orders {
             let Holding::Busy(held) = &mut *holding else {
                 return Err(unoccupied());
             };
+            // Another order may have come since the take.
+            let goes_on = held.phase != Phase::Stopped || held.ending || held.prepared.is_some();
+            if goes_on || held.machine.id.as_str() != id {
+                return Err(wrong_phase(held.phase));
+            }
             if assets.is_some() {
                 held.assets = assets;
             }

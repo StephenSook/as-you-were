@@ -1094,6 +1094,37 @@ async fn a_vmm_that_only_prepares_changes_nothing_that_is_kept() {
     assert!(files(&little.kept) != before, "one that restores writes");
 }
 
+/// A machine that is prepared has its directory and its memory already: a
+/// start would write another one over them. It is refused, and the machine
+/// can still be restored.
+#[tokio::test]
+#[ignore = "needs /dev/kvm and a C compiler"]
+async fn a_machine_that_is_prepared_is_not_started_too() {
+    let mut little = Little::start(Program::Writes).await;
+    little.counted(500).await;
+    let (left, _) = little.crash();
+    let mut read = load(&little.kept, After::Vmm).expect("the machine can go on");
+    read.state.processors = left.processors;
+    read.state.chips = Some(left.chips);
+    let words = words(&little.environment);
+    let (of, at) = (vmm::program(), little.directory.path());
+    let mut vmm = Vmm::of(&of, at, Path::new(NO_BLOCKS), &words).await;
+    let another = little.kept.with_file_name("another");
+    let keeps = vmm.keep(&another, None).await;
+    keeps.expect("the vmm is told to keep it");
+    let prepared = vmm.orders.prepare(read.prepare).await;
+    prepared.expect("the machine is prepared");
+    let started = vmm.orders.start(StartRequest::default()).await;
+    let status = started.expect_err("it is not started");
+    let code = status.code();
+    assert_eq!(code, tonic::Code::FailedPrecondition, "{status:?}");
+    let restore = RestoreRequest {
+        state: saved::encode(&read.state),
+        paused: Some(true),
+    };
+    vmm.orders.restore(restore).await.expect("it is restored");
+}
+
 /// An access that is stopped at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stopped {

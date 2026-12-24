@@ -12,6 +12,8 @@ The monitor serves one more service on its socket, `virtax.vmm.kept.Keeping`, wi
 | a machine that arrives in a move | `Keeping.Keep{directory}`, `Vmm.Prepare`, `Vmm.Restore` |
 | a machine that goes on after its monitor or its server's Linux ended | `Keeping.Keep{directory, back{exits, run}}`, `Vmm.Prepare`, `Vmm.Restore` |
 
+Each call is sent when the one before is answered; virtax's worker does so. A take that `Keep` overtakes is refused with `ABORTED`, a prepare whose machine was started meanwhile with `virtax.machine.WrongPhase`, and so is a start of a kept machine that is prepared. Of two `Keep` calls before one machine the second counts.
+
 `directory` is one machine's own, by its whole path, and is made if it is missing. For the last row, everything comes from it, through `virtax_vmm::keep`:
 
 ```
