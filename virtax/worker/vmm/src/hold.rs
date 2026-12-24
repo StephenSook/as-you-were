@@ -42,6 +42,10 @@ impl Way for ToTap {
     }
 }
 
+/// More frames than a queue sends: a place has 48 bits, because that is what
+/// is written down of it before each frame leaves (`crate::keep::sent`).
+pub const PLACES: u64 = 1 << 48;
+
 /// One transmit queue of a strict machine, as the gate sees it.
 pub struct Lane {
     net: String,
@@ -195,6 +199,14 @@ impl Lane {
         self.next.fetch_add(1, Ordering::AcqRel);
     }
 
+    /// The frames before `place` were taken from the ring by a monitor
+    /// before this one, which wrote that down and no more: this queue goes on
+    /// at `place` if it stands before it.
+    pub fn not_before(&self, place: u64) {
+        self.next.fetch_max(place, Ordering::AcqRel);
+        self.waiting_to.fetch_max(place, Ordering::AcqRel);
+    }
+
     /// The way did not take a frame.
     pub fn lose(&self) {
         self.lost.fetch_add(1, Ordering::AcqRel);
@@ -269,6 +281,10 @@ pub enum Unopened {
 /// worker of the same server, about the machine's start and its end.
 pub const CALLS: [&str; 2] = ["/virtax.init.Init/Begin", "/virtax.init.Init/Stop"];
 
+/// What an order without an owner number is told that would let a machine
+/// run that stands still for a save.
+pub const STANDS_STILL: &str = "the machine stands still for a save: only its owner lets it go on, with its owner number (Gate.GoOn)";
+
 /// Why a strict machine does not take a call, a console or a file.
 pub fn not_for_a_strict_machine(what: &str) -> String {
     format!(
@@ -305,6 +321,10 @@ pub enum GoOn {
     Doubled(u16),
     #[error("the state says nothing of the transmit queue {0}")]
     Missing(u16),
+    #[error(
+        "the state gives the transmit queue {queue} the place {place}, and a place has 48 bits"
+    )]
+    TooFar { queue: u16, place: u64 },
     #[error("a transmit queue cannot be watched: {0}")]
     NoLane(std::io::Error),
 }
@@ -461,6 +481,15 @@ impl Gate {
         }
         if let Some(missing) = named.iter().position(|named| !named) {
             return Err(GoOn::Missing(u16::try_from(missing).unwrap_or(u16::MAX)));
+        }
+        for stood in &kept.queues {
+            let places = [stood.next, stood.skip, stood.began, stood.end];
+            if let Some(place) = places.into_iter().find(|place| *place >= PLACES) {
+                return Err(GoOn::TooFar {
+                    queue: stood.queue,
+                    place,
+                });
+            }
         }
         self.before.store(kept.before, Ordering::Release);
         for stood in kept.queues {
@@ -714,6 +743,14 @@ mod tests {
             Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), stood(0)])),
             Err(GoOn::Doubled(0))
         ));
+        let far = Stood {
+            end: PLACES,
+            ..stood(1)
+        };
+        assert!(matches!(
+            Gate::closed(1).go_on_from("eth0", 2, state(vec![stood(0), far])),
+            Err(GoOn::TooFar { queue: 1, place }) if place == PLACES
+        ));
         let untouched = Gate::closed(1);
         let _ = untouched.go_on_from("eth0", 2, state(vec![stood(1)]));
         assert!(
@@ -860,6 +897,17 @@ mod tests {
             "no program is run in it from outside"
         );
         assert!(not_for_a_strict_machine("its console").contains("its console"));
+    }
+
+    #[test]
+    fn a_lane_goes_on_at_a_later_place_and_never_at_an_earlier_one() {
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        lane.not_before(7);
+        assert_eq!((lane.next(), lane.waiting_to()), (7, 7));
+        assert_eq!(lane.may_send(), None, "what is written down opens nothing");
+        lane.not_before(3);
+        assert_eq!(lane.next(), 7);
     }
 
     #[test]

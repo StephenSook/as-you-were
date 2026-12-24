@@ -6,8 +6,9 @@ use virtio_queue::desc::split::Descriptor as Split;
 use virtio_queue::mock::MockSplitQueue;
 use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
 
-use super::{HEADER, pass};
+use super::{HEADER, begin, pass};
 use crate::hold::{Gate, Way};
+use crate::keep::sent::{All, Sent};
 use crate::vm::virtio::ring::Stop;
 
 const NEXT: u16 = 1;
@@ -73,7 +74,15 @@ fn a_closed_gate_sends_nothing_and_leaves_every_frame_waiting_in_the_ring() {
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
-    let took = pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    let took = pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     assert!(!took);
     assert_eq!(way.places(), Vec::<u64>::new(), "nothing left");
@@ -92,10 +101,26 @@ fn an_opened_gate_sends_the_frames_below_its_place_in_order_and_no_further() {
     let gate = Gate::closed(3);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     gate.open(3, "eth0", 0, 3).expect("opened to place 3");
-    let took = pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    let took = pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     assert!(took);
     assert_eq!(way.places(), vec![0, 1, 2]);
@@ -118,7 +143,15 @@ fn an_opened_gate_sends_the_frames_below_its_place_in_order_and_no_further() {
     drop(sent);
 
     gate.open(3, "eth0", 0, 5).expect("opened to place 5");
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     assert_eq!(
         way.places(),
         vec![0, 1, 2, 3, 4],
@@ -136,15 +169,39 @@ fn a_frame_that_comes_to_wait_after_an_opening_waits_for_the_next_one() {
     let gate = Gate::closed(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     gate.open(1, "eth0", 0, 1_000)
         .expect("an opening far past what waits");
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     assert_eq!(way.places(), vec![0]);
 
     mock.add_desc_chains(&[frame(&memory, 1, b"later")], 1)
         .expect("a later frame");
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     assert_eq!(
         way.places(),
@@ -178,10 +235,26 @@ fn a_frame_of_several_parts_leaves_as_one() {
     let gate = Gate::closed(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     gate.open(1, "eth0", 0, 1).expect("opened");
 
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     let sent = way.0.lock().expect("unpoisoned");
     assert_eq!(sent.len(), 1);
@@ -199,10 +272,26 @@ fn ends_the_queue(parts: &[RawDescriptor]) {
     let gate = Gate::closed(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     gate.open(1, "eth0", 0, 1).expect("opened");
 
-    let took = pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    let took = pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     assert!(!took);
     assert_eq!(way.places(), Vec::<u64>::new(), "nothing of it left");
@@ -214,6 +303,7 @@ fn ends_the_queue(parts: &[RawDescriptor]) {
         &stop,
         &lane,
         &way,
+        None,
         &mut Vec::new()
     ));
 }
@@ -270,10 +360,26 @@ fn a_frame_whose_parts_link_in_a_circle_is_cut_at_as_many_parts_as_the_queue_has
     let gate = Gate::closed(1);
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     gate.open(1, "eth0", 0, 1).expect("opened");
 
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     // The circle harms the machine alone: its frame is its own bytes, as often as the queue has places.
     let sent = way.0.lock().expect("unpoisoned");
@@ -294,7 +400,15 @@ fn a_ring_that_says_more_frames_wait_than_it_holds_ends_the_queue() {
     let lane = gate.lane("eth0", 0).expect("a lane");
     let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
 
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
 
     assert!(!queue.ready());
     assert_eq!(
@@ -326,6 +440,7 @@ fn a_frame_the_way_does_not_take_is_counted_lost_and_the_next_one_follows() {
         &stop,
         &lane,
         &Refusing,
+        None,
         &mut Vec::new(),
     );
     gate.open(1, "eth0", 0, 2).expect("opened");
@@ -336,6 +451,7 @@ fn a_frame_the_way_does_not_take_is_counted_lost_and_the_next_one_follows() {
         &stop,
         &lane,
         &Refusing,
+        None,
         &mut Vec::new(),
     );
 
@@ -366,6 +482,7 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
         &stop,
         &lane,
         &Seen::default(),
+        None,
         &mut Vec::new(),
     );
     let state = first.kept("eth0");
@@ -377,14 +494,30 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
     let lane = second.lane("eth0", 0).expect("a lane");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
     let way = Seen::default();
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     assert_eq!(
         way.places(),
         Vec::<u64>::new(),
         "its gate is closed until it is opened"
     );
     second.open(2, "eth0", 0, 1).expect("opened");
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     assert_eq!(
         way.places(),
         vec![0],
@@ -407,11 +540,266 @@ fn after_two_take_overs_in_a_row_a_frame_of_the_first_owner_is_not_sent_a_third_
         .expect("the used ring as the state had it");
     let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
     let way = Seen::default();
-    pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     third.open(3, "eth0", 0, 1).expect("opened");
-    let took = pass(&mut queue, &memory, &stop, &lane, &way, &mut Vec::new());
+    let took = pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        None,
+        &mut Vec::new(),
+    );
     assert!(took, "the frame is taken from the ring");
     assert_eq!(way.places(), Vec::<u64>::new(), "and not sent a third time");
     assert_eq!((lane.next(), lane.skipped()), (1, 1));
     assert_eq!(used(&mock), 1, "the machine is told that the frame is gone");
+}
+
+/// The words of the net eth0 with one transmit queue, in a folder that lasts
+/// as long as the test.
+fn words() -> (tempfile::TempDir, Sent) {
+    let directory = tempfile::tempdir().expect("a folder");
+    let mut all = All::create(&directory.path().join("sent")).expect("the file");
+    let sent = all.of("eth0", 1, ["eth0"].into_iter()).expect("room");
+    (directory, sent)
+}
+
+/// A way that looks at the word at the moment a frame leaves.
+struct Watching<'a> {
+    sent: &'a Sent,
+    seen: Mutex<Vec<(u64, u64, u16)>>,
+}
+
+impl Way for Watching<'_> {
+    fn send(&self, _owner: u64, queue: u16, place: u64, _frame: &[u8]) -> std::io::Result<()> {
+        let stood = self.sent.stood(queue).expect("a word");
+        self.seen
+            .lock()
+            .expect("unpoisoned")
+            .push((place, stood.place, stood.used));
+        Ok(())
+    }
+}
+
+#[test]
+fn the_word_of_a_frame_is_written_before_the_frame_leaves() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..3).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let stop = Stop::new().expect("a stop");
+    let (_directory, sent) = words();
+    let way = Watching {
+        sent: &sent,
+        seen: Mutex::default(),
+    };
+
+    begin(&mut queue, &memory, &lane, Some(&sent));
+    let stood = sent.stood(0).map(|stood| (stood.place, stood.used));
+    assert_eq!(
+        stood, None,
+        "place 0 and index 0 are the word of a queue that sent nothing"
+    );
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 3).expect("opened");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+
+    // As each frame left, the word already said: the next place, and the used index once this one is marked.
+    assert_eq!(
+        *way.seen.lock().expect("unpoisoned"),
+        [(0, 1, 1), (1, 2, 2), (2, 3, 3)]
+    );
+    assert_eq!(used(&mock), 3);
+}
+
+#[test]
+fn a_frame_that_may_have_left_under_the_monitor_before_is_marked_and_not_sent_again() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..3).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let (_directory, sent) = words();
+    let stop = Stop::new().expect("a stop");
+    {
+        // The monitor before: it sent the first frame, wrote the word of the second and ended there, with
+        // the second frame at the tap or not. Its record of the gate is older: it says place 0.
+        let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+        let gate = Gate::closed(1);
+        let lane = gate.lane("eth0", 0).expect("a lane");
+        begin(&mut queue, &memory, &lane, Some(&sent));
+        let way = Seen::default();
+        pass(
+            &mut queue,
+            &memory,
+            &stop,
+            &lane,
+            &way,
+            Some(&sent),
+            &mut Vec::new(),
+        );
+        gate.open(1, "eth0", 0, 1).expect("opened");
+        pass(
+            &mut queue,
+            &memory,
+            &stop,
+            &lane,
+            &way,
+            Some(&sent),
+            &mut Vec::new(),
+        );
+        assert_eq!(way.places(), [0]);
+        sent.set(0, 2, 2);
+    }
+    assert_eq!(used(&mock), 1, "the second frame is not marked used");
+
+    // The monitor after it, with a queue as an old record gives it: at the start of the ring.
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let way = Seen::default();
+    begin(&mut queue, &memory, &lane, Some(&sent));
+
+    assert_eq!(
+        used(&mock),
+        2,
+        "the frame that may have left is marked used"
+    );
+    assert_eq!(
+        (lane.next(), lane.skipped()),
+        (2, 1),
+        "and counted as not sent again"
+    );
+    let stood = sent.stood(0).expect("a word");
+    assert_eq!((stood.place, stood.used), (2, 2));
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 3).expect("opened");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    assert_eq!(
+        way.places(),
+        [2],
+        "only the third frame leaves, under its own place"
+    );
+    assert_eq!(used(&mock), 3);
+}
+
+#[test]
+fn a_ring_that_the_machine_set_up_again_has_no_frame_to_mark() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let (_directory, sent) = words();
+    // The ring before stood at 77 when its last frame was taken; the new ring starts at 0.
+    sent.set(0, 5, 77);
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+    let (way, stop) = (Seen::default(), Stop::new().expect("a stop"));
+
+    begin(&mut queue, &memory, &lane, Some(&sent));
+
+    assert_eq!(used(&mock), 0, "nothing is marked");
+    assert_eq!((lane.next(), lane.skipped()), (5, 0), "the places go on");
+    let stood = sent.stood(0).expect("a word");
+    assert_eq!(
+        (stood.place, stood.used),
+        (5, 0),
+        "and the word says where this ring stands"
+    );
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    gate.open(1, "eth0", 0, 7).expect("opened");
+    pass(
+        &mut queue,
+        &memory,
+        &stop,
+        &lane,
+        &way,
+        Some(&sent),
+        &mut Vec::new(),
+    );
+    assert_eq!(way.places(), [5, 6]);
+}
+
+#[test]
+fn a_word_one_ahead_of_a_ring_in_which_nothing_waits_marks_nothing() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let (_directory, sent) = words();
+    sent.set(0, 9, 1);
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+
+    begin(&mut queue, &memory, &lane, Some(&sent));
+
+    assert_eq!(used(&mock), 0);
+    assert_eq!((lane.next(), lane.skipped()), (9, 0));
+}
+
+#[test]
+fn a_queue_without_words_starts_as_before() {
+    let memory = memory();
+    let mock = MockSplitQueue::create(&memory, GuestAddress(0), SIZE);
+    let frames: Vec<RawDescriptor> = (0..2).map(|n| frame(&memory, n, &[n as u8; 60])).collect();
+    mock.add_desc_chains(&frames, 0).expect("the frames");
+    let mut queue = mock.create_queue::<virtio_queue::Queue>().expect("a queue");
+    let gate = Gate::closed(1);
+    let lane = gate.lane("eth0", 0).expect("a lane");
+
+    begin(&mut queue, &memory, &lane, None);
+
+    assert_eq!((used(&mock), lane.next(), lane.skipped()), (0, 0, 0));
 }

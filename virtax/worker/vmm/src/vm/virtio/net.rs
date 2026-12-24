@@ -17,6 +17,7 @@ use super::{
     VERSION_1,
 };
 use crate::hold::{Gate, Kept, Stood, ToTap};
+use crate::keep::sent::Sent;
 use crate::proto::saved;
 
 const QUEUE_SIZE: u16 = 256;
@@ -68,6 +69,8 @@ pub struct Net {
     /// The gate of a strict machine, and this net's name there. With it no
     /// transmit queue goes to vhost: see `crate::hold`.
     gate: Option<(String, Arc<Gate>)>,
+    /// Where a kept machine's transmit queues write down how far they sent.
+    sent: Option<Sent>,
 }
 
 impl Net {
@@ -81,21 +84,32 @@ impl Net {
             idle: Vec::new(),
             control: None,
             gate: None,
+            sent: None,
         })
     }
 
     /// The net of a strict machine: what it sends waits in its own transmit
     /// rings until `gate` lets it leave. The gate knows each of the net's
     /// transmit queues from here on, so that every state says how each stood.
-    pub fn held(mut self, name: &str, gate: Arc<Gate>) -> std::io::Result<Self> {
+    ///
+    /// `sent` is where a machine that is kept writes down how far each queue
+    /// has sent, before each frame leaves (`crate::keep::sent`).
+    pub fn held(
+        mut self,
+        name: &str,
+        gate: Arc<Gate>,
+        sent: Option<Sent>,
+    ) -> std::io::Result<Self> {
         for pair in 0..self.pairs() {
             gate.lane(name, pair)?;
         }
         self.gate = Some((name.to_owned(), gate));
+        self.sent = sent;
         Ok(self)
     }
 
-    fn pairs(&self) -> u16 {
+    /// How many transmit queues the net has: one for each pair of rings.
+    pub fn pairs(&self) -> u16 {
         u16::try_from(self.taps.0.len()).unwrap_or(1)
     }
 
@@ -249,6 +263,7 @@ impl Backend for Net {
                     transmit,
                     gate.lane(name, u16::try_from(pair)?)?,
                     Arc::new(ToTap(self.taps.0[pair].try_clone()?)),
+                    self.sent.clone(),
                 )?),
                 None => None,
             };

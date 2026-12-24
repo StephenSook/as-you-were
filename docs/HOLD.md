@@ -64,6 +64,18 @@ A monitor that is not told `Close` builds and runs its machine as virtax does, w
 
 **A strict machine without a worker that knows of it.** Until virtax's worker passes a machine's recovery mode, a monitor reads `VIRTAX_STRICT_OWNER=<owner number>` from its environment and closes the gate of each machine it is given. A value that is empty, 0 or not a number stops the monitor at its start. This setting is marked in the code as to be removed.
 
+## A monitor that ends in the middle of a frame
+
+A machine that is kept (`docs/KEPT.md`) can get a new monitor on the same server while it lives on. That monitor must not send a frame again that the one before may have sent. For this each transmit queue of a strict net writes one word before each frame leaves, into the file that `docs/KEPT.md` describes under "What a net has sent": the place of the next frame, and the ring's used index once this frame is marked used (`virtax/worker/vmm/src/vm/virtio/held.rs`, `pass`). The order for each frame is: read it from the ring, write the word, write the frame to the tap, mark it used. A frame that is not sent again goes the same way without the tap.
+
+When a queue's thread starts (`begin` in the same file) it reads how far the ring in the machine's memory is marked used, and goes on from there. If the word is one ahead of the ring, the frame at that index may have left: it is marked used and not sent. Any other distance is a ring that the machine set up again, and nothing is marked. The queue goes on at the later of the two places, the word's and its own record's. Then it writes the word again, for where it stands now.
+
+So no frame leaves twice through a change of monitors. One can be missing: the frame whose word was written and that had not reached the tap. A net with more queues than can be written down gets no words; the machine runs on and is noted as not protected (`Keep::sent`).
+
+A place has 48 bits. A state that names a larger one is refused before anything changes.
+
+Tested in `held_tests.rs` on a ring in memory: the word is there when each frame leaves; the frame that may have left is marked and not sent, and the next one leaves under its own place; a ring set up again; a word one ahead of an empty ring. Each of these fails when its line is taken out. **Not tested: a real tap, and a monitor killed at the write to it.**
+
 ## One instant for a save
 
 A save needs the memory, the processors, the devices and the places of the gate of ONE moment. `Still` makes that moment and `GoOn` ends it (`virtax/worker/vmm/src/orders/gate.rs`).

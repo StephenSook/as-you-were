@@ -138,6 +138,8 @@ pub struct Maker {
     root: Arc<Mutex<pci::Root>>,
     cpus: u8,
     gate: Option<Arc<crate::hold::Gate>>,
+    /// Where the machine is kept, for what its strict nets write down.
+    keep: Option<Arc<Keep>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -468,9 +470,16 @@ impl Maker {
             )
         })?;
         let device = match &self.gate {
-            Some(gate) => device
-                .held(net.name.as_str(), gate.clone())
-                .with_context(|| format!("the net {} cannot be held at the gate", net.name))?,
+            Some(gate) => {
+                // None when it cannot be kept: the machine is noted as not protected there, and runs on.
+                let sent = self
+                    .keep
+                    .as_ref()
+                    .and_then(|keep| keep.sent(net.name.as_str(), device.pairs()));
+                device
+                    .held(net.name.as_str(), gate.clone(), sent)
+                    .with_context(|| format!("the net {} cannot be held at the gate", net.name))?
+            }
             None => device,
         };
         Ok((
@@ -848,6 +857,7 @@ impl Built {
             root: root.clone(),
             cpus: queues,
             gate,
+            keep: keep.clone(),
         });
         let add = |label: Label, device: Box<dyn Backend>| -> anyhow::Result<()> {
             maker.add(label, device).map(drop)

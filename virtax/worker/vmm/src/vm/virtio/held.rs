@@ -20,6 +20,7 @@ use vm_memory::{Bytes, GuestMemoryMmap};
 use super::Active;
 use super::ring::{self, Stop};
 use crate::hold::{Lane, Way};
+use crate::keep::sent::Sent;
 
 /// The header each frame begins with, as the tap is told to expect it.
 const HEADER: usize = 12;
@@ -37,12 +38,13 @@ pub fn start(
     active: Active,
     lane: Arc<Lane>,
     way: Arc<dyn Way>,
+    sent: Option<Sent>,
 ) -> std::io::Result<Held> {
     let stop = Stop::new()?;
     let watching = stop.clone();
     let thread = std::thread::Builder::new()
         .name("virtax-net-held".into())
-        .spawn(move || serve(&memory, active, &watching, &lane, &*way))?;
+        .spawn(move || serve(&memory, active, &watching, &lane, &*way, sent.as_ref()))?;
     Ok(Held { stop, thread })
 }
 
@@ -52,7 +54,9 @@ fn serve(
     stop: &Stop,
     lane: &Lane,
     way: &dyn Way,
+    sent: Option<&Sent>,
 ) -> Queue {
+    begin(&mut active.queue, memory, lane, sent);
     // Frames may wait already: after a pause, or in a machine that came from a save.
     let _ = active.kick.write(1);
     let mut frame = Vec::new();
@@ -73,12 +77,51 @@ fn serve(
         }
         let _ = active.kick.read();
         lane.woken();
-        if pass(&mut active.queue, memory, stop, lane, way, &mut frame)
+        if pass(&mut active.queue, memory, stop, lane, way, sent, &mut frame)
             && active.queue.needs_notification(memory).unwrap_or(true)
         {
             active.interrupt.trigger();
         }
     }
+}
+
+/// Where the queue goes on as its thread starts, for a machine that is kept
+/// (`crate::keep::sent`). After a pause it stands where it stopped. After a
+/// monitor that ended in the middle of a frame, the ring in the machine's
+/// memory says how far that monitor marked frames used, and the word it wrote
+/// before each frame says whether the frame at that index may have left: such
+/// a frame is marked used and not sent again. Then the word is set to where
+/// the queue stands, so that a ring that the machine sets up again later is
+/// not taken for one that is one frame behind.
+pub(super) fn begin(queue: &mut Queue, memory: &GuestMemoryMmap, lane: &Lane, sent: Option<&Sent>) {
+    let Some(sent) = sent else {
+        return;
+    };
+    if !ring::reachable(queue, memory) {
+        return;
+    }
+    let Ok(used) = queue.used_idx(memory, Ordering::Acquire).map(|used| used.0) else {
+        return;
+    };
+    // Every frame is marked used before the next one is taken: both stand at the used index.
+    if used != queue.next_used() {
+        queue.set_next_used(used);
+        queue.set_next_avail(used);
+    }
+    if let Some(stood) = sent.stood(lane.queue()) {
+        // A ring in which nothing waits at that index gives no frame: then nothing is marked.
+        if stood.is_unmarked(used)
+            && let Some(chain) = queue.pop_descriptor_chain(memory)
+        {
+            if queue.add_used(memory, chain.head_index(), 0).is_err() {
+                ring::wrong(queue, "the used ring lies outside the machine's memory");
+                return;
+            }
+            lane.skip();
+        }
+        lane.not_before(stood.place);
+    }
+    sent.set(lane.queue(), lane.next(), queue.next_used());
 }
 
 /// Tells the gate how far frames wait in the ring now. False for a ring that
@@ -102,6 +145,7 @@ pub(super) fn pass(
     stop: &Stop,
     lane: &Lane,
     way: &dyn Way,
+    sent: Option<&Sent>,
     frame: &mut Vec<u8>,
 ) -> bool {
     if !look(queue, memory, lane) {
@@ -143,6 +187,10 @@ pub(super) fn pass(
         if let Some(why) = wrong {
             ring::wrong(queue, why);
             break;
+        }
+        // Written down before the frame leaves or is dropped: a monitor after this one does not send it again.
+        if let Some(sent) = sent {
+            sent.set(lane.queue(), place + 1, queue.next_used().wrapping_add(1));
         }
         if !lane.sends(place) {
             lane.skip();

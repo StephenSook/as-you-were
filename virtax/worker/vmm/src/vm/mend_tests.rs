@@ -155,6 +155,7 @@ fn rig() -> Rig {
         root: Arc::new(Mutex::new(pci::Root::new())),
         cpus: 1,
         gate: None,
+        keep: None,
     };
     let starting_hung = Arc::new(AtomicBool::new(false));
     let (hung, kept, undone) = (
