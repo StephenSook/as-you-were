@@ -97,8 +97,8 @@ pub struct Records {
     /// processor runs anything from before.
     reset: bool,
     pub(super) ended: Option<PathBuf>,
-    /// How long a vmm that waits for its machine's state is left alone once
-    /// the machine is stopped.
+    /// How long a machine that has yet to come back is waited for once it is
+    /// stopped.
     waits: Duration,
 }
 
@@ -278,7 +278,7 @@ pub(super) struct Raised {
     /// The vmms a machine is being brought back in: they have none yet, or
     /// one that waits for its state.
     pub(super) awaited: BTreeMap<PathBuf, Option<MachineId>>,
-    /// Those of them whose machine is stopped, since when.
+    /// The machines that have yet to come back and are stopped, since when.
     in_vain: BTreeMap<MachineId, Instant>,
     /// The machines nothing is done for, each with the reason it is told.
     pub(super) alone: BTreeMap<MachineId, String>,
@@ -349,11 +349,17 @@ pub(super) const WAITS_FOR_VIEW: &str =
     "it waits for this server's view of the cluster to catch up";
 
 /// How long a machine that is being brought back is waited for once it is
-/// stopped: far longer than it takes from its vmm's start to its state.
-const WAITS: Duration = Duration::from_secs(30);
+/// stopped. Whoever brings it back has ended before this worker starts, and
+/// would have been done long before where the two ran beside each other.
+const WAITS: Duration = Duration::from_secs(120);
 
 /// What is told of a machine that is being brought back in this Linux.
-const COMES: &str = "it ran when this server's Linux ended, and is being brought back: how that ends has not been said yet. Nothing is done for it until then, no stop either. If it is never said, restart this server: what the machine had in its memory is gone then, and it is started from its disks, one that is kept strictly only once it was stopped";
+fn comes(waits: Duration) -> String {
+    format!(
+        "it ran when this server's Linux ended, and is being brought back: how that ends has not been said yet. Nothing is done for it until then. If it is never said, stop the machine: after {} s what it had in its memory is given up",
+        waits.as_secs()
+    )
+}
 
 /// What is told besides of a machine that a person stopped and that only a
 /// reset frees, when a vmm here has it as well.
@@ -599,7 +605,7 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
                 continue;
             }
             if !self.raised.came.contains(id) && records.may_come(id, entry) {
-                alone.insert(id.clone(), String::from(COMES));
+                alone.insert(id.clone(), comes(records.waits));
                 untold.insert(id.clone());
                 continue;
             }
@@ -746,8 +752,8 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
     }
 
     /// Notes, also for the worker after this one, that the vmm which the file
-    /// of `id` means was seen here `at` its socket: once it is gone, the
-    /// machine does not come back any more.
+    /// of `id` means was seen here `at` its socket, or is waited for no longer:
+    /// once it is gone, the machine does not come back any more.
     fn has_come(&mut self, records: &Records, id: &MachineId, entry: &Entry, at: Option<&Path>) {
         let Entry::Read(record) = entry else {
             return;
@@ -996,24 +1002,32 @@ impl<C: Cluster, P: Processes> Worker<C, P> {
         found.map(|(at, _)| at)
     }
 
-    /// Ends the vmm that waits for what `id` was, a while after the machine
-    /// was stopped: whoever was to bring it back may have ended, and then
-    /// nothing else ends that vmm. No machine ever ran in it, as it says once
-    /// more just before. If the machine's state comes in between, the machine
-    /// is ended as it begins to run: it is stopped by then either way.
+    /// Waits no longer for `id` to come back, a while after the machine was
+    /// stopped: whoever was to bring it back may have ended before it did, and
+    /// then nothing else ends the wait. A vmm that waits for what the machine
+    /// was is ended. No machine ever ran in it, as it says once more just
+    /// before; if the machine's state comes in between, the machine is ended as
+    /// it begins to run, and it is stopped by then either way.
     async fn end_awaited(&mut self, records: &Records, judged: &Entry, id: &MachineId) {
-        let at = match judged {
-            Entry::Read(_) => self.awaited(judged, id).cloned(),
-            Entry::Unreadable(_) => None,
-        };
-        let Some(at) = at else {
-            self.raised.in_vain.remove(id);
+        let Entry::Read(record) = judged else {
             return;
         };
+        let at = self.awaited(judged, id).cloned();
+        let comes = || !self.raised.came.contains(id) && records.may_come(id, judged);
+        if at.is_none() && !comes() {
+            self.raised.in_vain.remove(id);
+            return;
+        }
         let since = self.raised.in_vain.entry(id.clone());
         if since.or_insert_with(Instant::now).elapsed() < records.waits {
             return;
         }
+        let Some(at) = at else {
+            tracing::warn!(%id, "the machine was stopped, and nothing said how its comeback ended: it is not waited for any longer");
+            self.raised.in_vain.remove(id);
+            self.has_come(records, id, judged, record.socket.as_deref());
+            return;
+        };
         let holds = holding(&mut crate::vmm::orders(&at)).await;
         let vmm = holds.ok().and_then(|holds| MayEnd::unused(&at, &holds));
         let Some(vmm) = vmm else {
