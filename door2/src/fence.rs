@@ -219,9 +219,109 @@ impl Receiver for Door<'_> {
         inner
             .validate(o.machine, &img.disk)
             .map_err(|_| CannotSay)?;
-        inner.record(o, Some(h.save)).map_err(|_| CannotSay)?;
+        // Keep the durable fence closed until the host confirms attachment.
         self.host.attach(o)?;
+        inner.record(o, Some(h.save)).map_err(|_| CannotSay)?;
         self.opened = true;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::card::Lane;
+
+    struct FailingOnce(bool);
+    impl Host for FailingOnce {
+        fn hush(&mut self, _: Owner) -> Result<(), Refused> {
+            Ok(())
+        }
+        fn drain(&mut self, _: Owner) -> Result<(), Refused> {
+            Ok(())
+        }
+        fn read(&mut self, _: Source, _: Head) -> Result<Image, Refused> {
+            Ok(Image {
+                state: vec![1],
+                disk: vec![],
+                held: vec![],
+            })
+        }
+        fn attach(&mut self, _: Owner) -> Result<(), Refused> {
+            if std::mem::take(&mut self.0) {
+                Err(CannotSay)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    fn prepare(d: &mut Door<'_>, g: &Grant, h: Head) {
+        d.hush(g).unwrap();
+        d.fence(g).unwrap();
+        d.restore(g, Source::Save, h).unwrap();
+        d.put_disk(g, h).unwrap();
+    }
+
+    #[test]
+    fn failed_attach_stays_closed_across_restart_and_either_retry_order() {
+        let mut host = FailingOnce(false);
+        let current = Grant {
+            owner: Owner {
+                machine: 1,
+                epoch: 2,
+                lane: Lane { writer: 1, boot: 7 },
+            },
+            prepared: 3,
+            accepted: 3,
+        };
+        let next = Grant {
+            owner: Owner {
+                epoch: 3,
+                lane: Lane { writer: 2, boot: 8 },
+                ..current.owner
+            },
+            ..current
+        };
+        let h = Head {
+            owner: 1,
+            save: 4,
+            sent: 0,
+            digest: [0; 32],
+        };
+        let h = host.read(Source::Save, h).unwrap().head(1, 1, 4, 0);
+        for retry_first in [true, false] {
+            let dir =
+                std::env::temp_dir().join(format!("attach-{}-{retry_first}", std::process::id()));
+            {
+                let pool = Pool::create(&dir, 4096, 1).unwrap();
+                let mut fail = FailingOnce(true);
+                let mut d = Door::new(&pool, &mut fail);
+                prepare(&mut d, &current, h);
+                assert_eq!(d.start(&current, h), Err(CannotSay));
+                assert!(d.image().is_none());
+            }
+            let pool = Pool::open(&dir).unwrap();
+            assert_eq!(pool.floor(1).unwrap(), 2);
+            assert!(
+                pool.session(&current).is_err(),
+                "failed attach reopened the pool"
+            );
+            let mut retry = Door::new(&pool, &mut host);
+            prepare(&mut retry, &current, h);
+            if retry_first {
+                retry.start(&current, h).unwrap();
+                pool.session(&current).unwrap();
+            }
+            let mut other = FailingOnce(false);
+            let mut higher = Door::new(&pool, &mut other);
+            prepare(&mut higher, &next, h);
+            higher.start(&next, h).unwrap();
+            assert_eq!(retry.start(&current, h), Err(Refused::Lost(3)));
+            assert!(pool.session(&current).is_err());
+            pool.session(&next).unwrap();
+            drop(pool);
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
 }
