@@ -668,7 +668,15 @@ before=$(units) files=$(state)
 out=$(remove); rc=$?
 check 'nothing is taken back while the boot menu is out of reach' '1 /boot has no drive: systemctl status boot.mount. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
 check '  and all is as before' "$before $files" "$(units) $(state)"
-on 'systemctl unmask --runtime --quiet boot.mount; systemctl start boot.mount raise-watch.timer'
+on 'systemctl unmask --runtime --quiet boot.mount; systemctl start boot.mount'
+# Without its line in /etc/fstab systemd does not know that there is such a drive, as on a server that never had one.
+on 'umount -R /boot; cp -p /etc/fstab fstab; sed -i "\|[[:space:]]/boot[[:space:]]|d" /etc/fstab; systemctl daemon-reload'
+check 'planted: systemd knows no drive of /boot' not-found "$(on 'systemctl show --property LoadState --value boot.mount')"
+before=$(units) files=$(state)
+out=$(remove); rc=$?
+check 'and nothing is taken back then either' '1 /boot is not mounted, and it was before the installation: mount /boot. Nothing was changed.' "$rc $(tail -n 1 <<< "$out")"
+check '  and all is as before' "$before $files" "$(units) $(state)"
+on 'cp -p fstab /etc/fstab; systemctl daemon-reload; systemctl start boot.mount raise-watch.timer'
 
 echo '== a drive that udev cannot read for a moment'
 # So it is after a crash, while the check of that file system still writes. Planted by the switch with which udev leaves out
