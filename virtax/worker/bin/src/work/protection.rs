@@ -184,13 +184,18 @@ impl<C: Cluster, P: Processes> Hand<C, P> {
     /// How the machine `id` is looked at before it runs here, if it is one
     /// kept strictly that does not come here with its memory.
     fn strictly(&self, id: &MachineId, wanted: &Machine) -> anyhow::Result<Option<Keeps>> {
-        let none_here = self.shared.keeps.is_none() && self.shared.raised.is_none();
+        let (keeps, records) = (&self.shared.keeps, &self.shared.raised);
+        let none_here = keeps.is_none() && records.is_none();
         if none_here || wanted.arriving.is_some() || !self.parts.cluster.kept_strictly(id) {
             return Ok(None);
         }
-        match &self.shared.keeps {
-            Some(keeps) => Ok(Some(keeps.clone())),
-            None => Err(not_started("this server keeps no machine")),
+        match (keeps, records) {
+            (Some(keeps), Some(_)) => Ok(Some(keeps.clone())),
+            (None, _) => Err(not_started("this server keeps no machine")),
+            (_, None) => Err(not_started(&format!(
+                "this server's worker is not told which machines did not come back: {} is not set",
+                super::raised::FOLDER
+            ))),
         }
     }
 
