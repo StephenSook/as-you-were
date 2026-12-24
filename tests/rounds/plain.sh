@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The main control: a machine on unchanged virtax, its server panics for real and starts again in the normal way. Which
 # release of virtax: tests/qemu/virtax.txt.
-# What has to come out: the caller's connection is gone, the machine started from zero, the value in its memory is lost.
+# What has to come out: the caller's connection is reset or stays silent, the machine started from zero, the value in its memory is lost.
 #
 #   plain.sh run <n> <folder> [--no-crash]   one round on server n of tests/qemu/server.sh, raw output into the new folder.
 #                                            The server's disk is thrown away and starts from the installed state.
@@ -43,8 +43,13 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
   # First of all the server, or a full disk would leave it running.
   [ -z "${caller:-}" ] || kill "$caller" 2> /dev/null || true
   server down "$1" --hard || true
-  console "$1" "$3" "$2/console-1.txt" || true
-  server faults "$1" --from "$3" > "$2/faults.txt" || true
+  if server console "$1" --size > /dev/null 2>&1; then
+    console "$1" "$3" "$2/console-1.txt" || true
+    server faults "$1" --from "$3" > "$2/faults.txt" || true
+  else # it never ran, and what was said before this says why
+    : > "$2/console-1.txt"
+    : > "$2/faults.txt"
+  fi
   jq -n -c --arg why "$why" '{broke_off: (if $why == "" then true else $why end)}' > "$2/meta.json"
   (cd "$2" && sha256sum -- *.txt meta.json > SHA256SUMS)
   check "$2" || code=$?
@@ -53,9 +58,8 @@ early() { # early <n> <folder> <from byte>: a round that broke off is kept and c
 
 run() {
   [ -n "${AYW_SESSION:-}" ] || exec bash "$here/../qemu/server.sh" session "$1" bash "$here/plain.sh" run "$@"
-  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=400 tree
-  # A question that is not answered is sent again after 25, 51, 102 and 222 s: only then the new Linux can say no to it.
-  # Who explains something meanwhile has an hour for it.
+  local n=$1 out=$2 calm=${3:-} address machine at port value before after asked from start planted said made caller seconds=$((3 * up + 200)) tree
+  # So long it asks at most: it is told to stop below. Who explains something meanwhile has an hour for it.
   [ -z "${AYW_STEP:-}" ] || seconds=$((seconds + 3600))
   case $calm in '') ;; --no-crash) seconds=15 ;; *) usage ;; esac
   # What ends from here to the next trap is no round, and 1 would say that one was whole.
@@ -67,7 +71,9 @@ run() {
   # shellcheck disable=SC2064 # these very values
   trap "early $n '$out' $start" EXIT
   next 'A server starts, a virtual computer with Linux 7.0 and with virtax as its makers publish it'
+  why='the server was not made, or virtax did not start on it'
   server up "$n" --fresh --virtax release
+  why=
   address=$(server show "$n" | sed -n 's/^address=//p')
 
   next 'virtax starts a machine on it. Its program counts, and answers whoever asks over TCP'
@@ -119,6 +125,12 @@ run() {
   python3 -I "$here/plain.py" ask "$address" "$port" $((2 * up)) "$out/after.jsonl" "$value" --again
   why=
   say 'a new connection is answered'
+  # Mostly the old one is reset by now. Where it is not, this waits for as long as its silence has to be (plain.py, SILENCE).
+  for _ in $(seq 125); do
+    kill -0 "$caller" 2> /dev/null || break
+    sleep 1
+  done
+  kill "$caller" 2> /dev/null || true
   wait "$caller"
   say 'the old connection has ended'
   server wait "$n"
