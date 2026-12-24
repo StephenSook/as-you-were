@@ -1203,7 +1203,7 @@ async fn the_disks_of_a_machine_left_alone_stay_without_its_record() {
 /// its disks. What counts is that it was strict then, not its label of today.
 #[tokio::test]
 async fn a_strict_machine_that_came_with_its_memory_was_not_started_again() {
-    for (strict, today) in [(true, true), (false, false), (true, false)] {
+    for (strict, today) in [(true, true), (false, false), (true, false), (false, true)] {
         let host = Host::new(&format!("came-since-{strict}-{today}")).await;
         host.local.label_strict(&host.machine, today);
         let file = host.directory.path().join("ended.json");
