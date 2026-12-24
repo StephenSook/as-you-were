@@ -84,7 +84,10 @@ class Round:
         self.wrong, self.missing, self.facts = [], [], {}
         # The longest standstill of a program before the crash, and in the first and the last piece of that length after it.
         self.pieces = None
-        self.about = json.loads((self.folder / "round.json").read_text())
+        # It is written last, so a round that was broken off has none.
+        about = self.folder / "round.json"
+        self.ended = about.exists()
+        self.about = json.loads(about.read_text()) if self.ended else {"kind": self.folder.name.rpartition("-")[0]}
         # Where a processor of the machine stood still at the crash (cpu/places).
         self.at = self.about["kind"].partition("-at-")[2]
 
@@ -106,6 +109,8 @@ class Round:
             self.missing.append("the test server's processors were not held apart")
 
     def judge(self):
+        if not self.ended:
+            return "INCOMPLETE", ["the round was broken off, and nothing of it was judged"]
         about, console, far = self.about, self.text("console.txt"), self.text("far.txt")
         if about["faults"]:
             return "INVALID", ["programs of the test server died of the computer under it"]

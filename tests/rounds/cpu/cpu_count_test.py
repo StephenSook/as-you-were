@@ -93,7 +93,8 @@ class Case:
         console += "\n".join(after) + "\n" + self.runs + "\n".join(self.second) + "\n" + self.after
         for name, text in (self.files | {"round.json": json.dumps(self.about), "far.txt": "\n".join(far) + "\n",
                                          "console.txt": console}).items():
-            (folder / name).write_text(text)
+            if name != "round.json" or self.about:
+                (folder / name).write_text(text)
         count = [sys.executable, "-I", str(HERE / "count.py"), str(folder)]
         done = subprocess.run(count, capture_output=True, text=True)
         said = done.stdout + done.stderr
@@ -664,6 +665,11 @@ def _(this):
 @case("a round without a line before the crash", 2, "0 lines came before the crash")
 def _(this):
     this.stop["sent"] = 0
+
+
+@case("a round that was broken off", 2, "INCOMPLETE")
+def _(this):
+    this.about = None
 
 
 @case("a control in which nothing was planted", 2, "nothing was planted", 2)
