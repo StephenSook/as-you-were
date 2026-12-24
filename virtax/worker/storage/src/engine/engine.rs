@@ -956,6 +956,17 @@ impl Engine {
                 on: on.clone(),
             });
         }
+        // What asks can be a machine from before a crash that another server
+        // ran since, and stopped.
+        if by == By::Worker
+            && record.open.is_none()
+            && self.kept().is_some_and(|keep| keep.is_withheld(volume))
+        {
+            return Err(EngineError::Refused {
+                volume: volume.clone(),
+                why: crate::keep::Refusal::Gone,
+            });
+        }
         let mut chain = record.chain.clone();
         // A live layer made here and now is new by construction: nothing of
         // it was ever in a store this server had, and a store new to it does

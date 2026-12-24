@@ -626,6 +626,9 @@ impl Orders {
     /// Before the worker has `volume` opened: what a crash left here of it is
     /// not what it means when another worker had it since.
     fn forget_if_old(&self, volume: &VolumeName) -> Result<(), EngineError> {
+        if let Some(keep) = self.engine.kept() {
+            keep.no_longer_withheld(volume);
+        }
         if self.engine.agree_or_old(volume)? {
             self.blocks.let_go(volume, crate::blocks::LetGo::Elsewhere);
             self.engine.forget_old(volume, LETTING_GO)?;

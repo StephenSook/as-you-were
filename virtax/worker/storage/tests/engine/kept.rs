@@ -401,6 +401,8 @@ fn a_disk_that_comes_back_is_opened_with_no_place_that_it_had_after_the_crash() 
             Ok(disk) if open => model.check(&disk),
             Err(EngineError::Refused { why, .. }) if !open => {
                 assert!(why.to_string().contains("layer v-0"), "{why}");
+                // The next start opens it: its machine is to wait for that.
+                assert!(!why.is_final(), "{why}");
             }
             other => panic!("open: {open}: {:?}", other.map(|_| "served")),
         }

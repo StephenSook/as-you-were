@@ -58,7 +58,7 @@ A second SIGTERM makes a storage server end at once. No other program may send o
 
 ## What attach answers
 
-- `UNAVAILABLE`: not now. Try again.
-- `FAILED_PRECONDITION` with reason `virtax.storage.NotServed` and the detail `CannotServe`: this disk is refused after the crash and its machine must not go on. The message says why. Trying again changes nothing.
+- `UNAVAILABLE`: not now. Try again. The machine runs on, and its requests wait. That is so too when a crash left the disk without what it needs to be served, but it can still be this server's. The message says why.
+- `FAILED_PRECONDITION` with reason `virtax.storage.NotServed` and the detail `CannotServe`: this disk is or can be another server's since the crash, or nothing is left that says what its machine has open, and its machine must not go on. The message says why. Trying again changes nothing.
 
 It can also come in the middle of a run: the worker is back after the crash and says that the disk is another server's by now. Then the server closes the disk's link, takes no write of it any more, and answers each new attach in this way. The machine must end then, not wait for its disk.

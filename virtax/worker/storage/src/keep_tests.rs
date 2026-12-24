@@ -967,8 +967,7 @@ fn the_worker_is_told_of_a_place_given_back_once_no_kept_answer_names_it() {
     assert_eq!(places, [held(2, "l1")]);
 }
 
-/// A storage server since a crash. The worker, once it is asked, says that
-/// another server has the disk.
+/// A storage server since a crash, whose worker has not come yet.
 pub(crate) struct Lost {
     server: Server,
     pub(crate) engine: Arc<crate::engine::Engine>,
@@ -976,7 +975,13 @@ pub(crate) struct Lost {
 }
 
 impl Lost {
+    /// The worker, once it is asked, says that another server has the disk.
     pub(crate) fn since_a_crash() -> Self {
+        Self::open_on(Some("w2"))
+    }
+
+    /// The worker, once it is asked, says that `node` has the disk open.
+    pub(crate) fn open_on(node: Option<&str>) -> Self {
         let server = Server::new();
         let answer = volume(&[], "l1");
         let of = |keep: &Arc<Keep>, answer| {
@@ -1002,7 +1007,7 @@ impl Lost {
         assert!(first.stop());
         fs::write(server.answer().with_file_name("inflight"), []).unwrap();
         let gone = Volume {
-            open: Some("w2".into()),
+            open: node.map(NodeName::from),
             ..answer
         };
         let engine = of(&server.boots("b", Some("a")), gone);
@@ -1020,8 +1025,23 @@ impl Lost {
         assert!(self.engine.agree(&name()).is_err());
     }
 
+    /// As above, whatever it answers.
+    pub(crate) fn worker_comes(&self) {
+        for volume in self.engine.kept().unwrap().worker_is_back().unwrap() {
+            let _ = self.engine.agree(&volume);
+        }
+    }
+
     pub(crate) fn lose_table(&self) {
         fs::remove_file(self.server.answer().with_file_name("inflight")).unwrap();
+    }
+
+    pub(crate) fn lose_answer(&self) {
+        fs::remove_file(self.server.answer()).unwrap();
+    }
+
+    pub(crate) fn damage_answer(&self) {
+        fs::write(self.server.answer(), "torn").unwrap();
     }
 
     pub(crate) fn folder(&self) -> &Path {
