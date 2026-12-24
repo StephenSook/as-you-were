@@ -37,28 +37,28 @@ test('each number in a table is a link to a line of a raw file, and that line ho
 test('the table of all rounds has one row for my change and one for virtax alone, and hides no loss', async ({ page, run }) => {
   await page.goto('/evidence/')
   const table = page.locator('table.counts')
-  await expect(table.locator('tbody tr')).toHaveCount(2 * counted.length)
+  await expect(table.locator('tr[data-tally]')).toHaveCount(2 * counted.length + 1)
   for (const id of counted) {
     const mine: Tally = run(id)
     const share = (some: Counted, all: Counted) => `${shown(some.value)} of ${shown(all.value)}`
-    for (const round of [mine, mine.plain]) {
+    for (const round of [mine, mine.plain!]) {
       const row = table.locator(`tr[data-round="${round.folder}"]`)
       await expect(row.locator('td')).toHaveText([
         shown(round.rounds.value),
         share(round.went_on, round.of),
-        round === mine ? mine.longest.text : 'started again',
+        round === mine ? mine.longest!.text : 'started again',
         round.writes ? share(round.writes.kept, round.writes.of) : 'not counted',
       ])
       await expect(row).toHaveClass(round === mine ? '' : 'control')
       if (id === 'one-of-three') await expect(row.locator('th')).toHaveText(round === mine ? 'One of three virtual servers crashes, with my change' : 'The same on plain virtax v0.1.19')
     }
     // What the judges said of the lost machine. The caller's own file was written before anybody judged.
-    const { again } = mine.plain
-    await expect(table.locator(`tr[data-round="${mine.plain.folder}"] a`, { hasText: 'started again' }))
-      .toHaveAttribute('href', new RegExp(`/${mine.plain.folder}/${again.file}#L${again.line}$`))
+    const { again } = mine.plain!
+    await expect(table.locator(`tr[data-round="${mine.plain!.folder}"] a`, { hasText: 'started again' }))
+      .toHaveAttribute('href', new RegExp(`/${mine.plain!.folder}/${again.file}#L${again.line}$`))
   }
   // One column has one unit.
-  for (const id of counted) expect(run(id).longest.text).toMatch(/^\d+\.\d s$/)
+  for (const id of counted) expect(run(id).longest!.text).toMatch(/^\d+\.\d s$/)
   expect(await page.content()).not.toContain('verdict.json')
   // The reader has to know which machines are counted when some servers stayed up. No film and no chart is there to tell it.
   await expect(page.locator('p', { hasText: 'only its own machines are counted' })).toHaveText('Where one of three virtual servers crashes, only its own machines are counted.')
@@ -70,6 +70,45 @@ test('the table of all rounds has one row for my change and one for virtax alone
   await expect(theirs).toHaveAttribute('href', where)
   // The README says the same with the same sentence.
   expect(readFileSync(join(repo, 'README.md'), 'utf8')).toContain(`(${where}) says: "${await theirs.textContent()}"`)
+})
+
+test('each row of the table stands under the build that it is about, and a row of another build cannot be missed', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const builds = new Map<string, string[]>()
+  for (const id of [...counted, 'public']) {
+    const build = run(id).version.split('+')[1]!.replace('ayw.', '')
+    builds.set(build, [...(builds.get(build) ?? []), id])
+  }
+  expect(builds.size, 'the sample has two').toBeGreaterThan(1)
+  const groups = await page.locator('table.counts tbody').evaluateAll((all) => all.map((group) => ({
+    head: group.querySelector('.build')!.textContent, ids: [...new Set([...group.querySelectorAll<HTMLElement>('[data-tally]')].map((row) => row.dataset.tally))],
+  })))
+  expect(groups).toEqual([...builds].map(([build, ids]) => ({ head: `My build ${build}`, ids })))
+  await expect(page.locator('p', { hasText: 'more than one build' })).toHaveText('My rounds are from more than one build. The table has the name of the build over its rows.')
+  // The head of a group is seen at a glance: it is a band, as wide as the table.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const head of await page.locator('table.counts .build').all()) {
+      const [own, table] = [(await head.boundingBox())!, (await page.locator('table.counts').boundingBox())!]
+      expect(own.width).toBeGreaterThan(table.width - 2)
+      expect(await head.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+    }
+  }
+  // The round of each chart names its build too.
+  for (const id of ids) await expect(page.locator(`figure:has([data-run="${id}"]) figcaption`)).toHaveText(`With my change build ${run(id).version.split('+')[1]!.replace('ayw.', '')}`)
+})
+
+test('the jobs on public computers have one row, and the page says what was left out and that nothing stands beside them', async ({ page, run }) => {
+  await page.goto('/evidence/')
+  const mine: Tally = run('public')
+  const { all, left, rule } = mine.jobs!
+  const row = page.locator('tr[data-tally="public"]')
+  await expect(row).toHaveCount(1)
+  await expect(row.locator('th')).toHaveText('One virtual server crashes on a public computer of GitHub, with my change')
+  await expect(row.locator('td')).toHaveText([shown(mine.rounds.value), `${shown(mine.went_on.value)} of ${shown(mine.of.value)}`, 'not measured', 'not counted'])
+  const said = page.locator('p', { hasText: 'computers of GitHub' })
+  await expect(said).toHaveText(`On the computers of GitHub I crashed only my build, so no row of virtax alone stands beside it. ${left.value} of ${all.value} jobs was not played: "${rule!.text}".`)
+  await expect(said.locator('a').last()).toHaveAttribute('href', new RegExp(`/${rule!.path}#L${rule!.line}$`))
 })
 
 test('the open transaction is the first thing on the page: line for line as in its file, and the same moment on the same height', async ({ page, run }) => {
@@ -158,7 +197,6 @@ test('virtax alone has its own chart on the same scale, its line ends at the cra
     const { plain } = run(id)
     const figure = page.locator(`figure:has([data-control="${id}"])`)
     await expect(figure.locator('figcaption')).toHaveText('Plain virtax v0.1.19')
-    await expect(page.locator(`figure:has([data-run="${id}"]) figcaption`)).toHaveText('With my change')
     await expect(figure.locator('.silence')).toHaveCount(1)
     await expect(figure.locator('.note', { hasText: 'no answer any more' })).toHaveCount(1)
     expect(((await figure.locator('path.count').getAttribute('d')) ?? '').match(/M/g)?.length).toBe(1)
@@ -226,7 +264,7 @@ test('on a phone the whole page can be read without moving it sideways', async (
     all.map((el) => el.getBoundingClientRect()).filter(({ left, right, width }) => width === 0 || left < 0 || right > innerWidth).length)
   expect(cut).toBe(0)
   // The head of the table is gone there, so each number has its name beside it.
-  const names = await page.locator('table.counts tbody tr').first().locator('td').evaluateAll((all) => all.map((td) => getComputedStyle(td, '::before').content))
+  const names = await page.locator('table.counts tr[data-tally]').first().locator('td').evaluateAll((all) => all.map((td) => getComputedStyle(td, '::before').content))
   expect(names).toEqual(['"Rounds"', '"Machines that went on"', '"Longest wait of a caller"', '"Confirmed writes that survived"'])
   // The letters of the chart, in px of the screen.
   const small = await page.locator('svg.chart').evaluateAll((all) => all.flatMap((svg) => {

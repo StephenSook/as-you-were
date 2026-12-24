@@ -27,11 +27,15 @@ Node 22.18 or newer.
 | `real` | `?run=real` | one real server |
 | `one` | `?run=one` | one virtual server |
 | `one-of-three` | none, it is only in the table on `/evidence/` | one of three servers |
+| `public` | none, it is only in the table on `/evidence/` | one virtual server in each job on GitHub's public computers |
 | `session` | none, it is the first thing on `/evidence/` | one virtual server, under an open transaction of `psql` |
 
 Each entry has the folder of a round with my change (`ours`) and the folder of one with virtax alone (`plain`), as paths in `results/`.
 The rule is fixed: the first round of a series, and in it the first machine. The page says so.
 An entry with `"table": true` has no film. One with `"text": true` is the text of an open session.
+One with `"jobs": true` was played on public computers and has no `plain`: nothing stands beside it.
+
+The rounds need not be of one build. The table on `/evidence/` has the name of the build over its rows, and each chart names its own. The name comes from the version that the server gave (`vx 0.1.19+ayw.<commit>`).
 For another series, change the path here and nothing else. Its numbers must be in `results/facts.json` first.
 The sample has a list of its own, `tests/rounds/rounds.json`, with the same ids. So a change here does not touch the tests on the sample.
 
@@ -49,6 +53,9 @@ Only `scripts/rounds.ts` knows how the folders are laid out. For a page with a f
 | One server, virtax alone | `start.jsonl` | `meta.json`, `caller.jsonl` (questions and answers), `after.jsonl`, `console-1.txt` |
 
 For a series that is only in the table, the build reads `crash.jsonl` and `servers.jsonl` (how many servers crashed, among how many), `verdict.json`, `rounds.jsonl` and one `meta.json` of its first round.
+
+For the jobs it reads `summary.txt` (a line for each job), and of each job that was played `job-<n>/meta.json` and `job-<n>/caller.jsonl`. A machine went on when one start of it answered before and after the crash, on a connection that did not end before its time.
+A job that was not played has no folder. The page says how many there are and quotes the rule from the `README.md` of the series: "Before the first job it was fixed that ... are left out". Without that rule the series is refused.
 
 For the open transaction it reads `1-panic-clients/psql.txt`, `1-panic/meta.json` and `rounds.jsonl` of each side. It takes these lines from `psql.txt`, word for word: the first two, the last question and
 answer before the panic, the panic, the next question and what came of it, and the last lines. The page has dots where the file has other lines between them, and each time is a link to its line.
@@ -68,6 +75,7 @@ It refuses a session in which another process, transaction or start of Postgres 
 | `<series>-runs`, `<series>-went-on`, `<series>-silent-s`, `<series>-confirmed-before-on-disk` | three servers, and one of three. The name of the series is its folder, with `-` for `/` |
 | `<series>-went-on-*` with the version and the commit of the round, `<series>-silence-<round>`, and `<series>-confirmed-before-on-disk*` with its commit when there is one, else the page says "not counted" | one server |
 | `counted-<series>` | one server, virtax alone: how many rounds lost the machine |
+| the one count whose line stands in `<series>/summary.txt` | the jobs. They are counted once more from the lines and the files of the jobs |
 | `<series>-went-on-ours` and `<series>-went-on-plain` | the open transaction. They are counted once more from `<series>/again.txt` |
 
 A round of one server belongs to the folders beside it that differ only in the number at the end. A folder without a number is a series of its own.

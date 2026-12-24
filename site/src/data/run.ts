@@ -80,7 +80,15 @@ export type Run = Round & {
 
 // A series of which the pages show no film, only the count. Not all servers of its cluster crashed.
 type Count = Pick<Round, 'folder' | 'kept' | 'version' | 'servers' | 'real' | 'rounds' | 'went_on' | 'of' | 'writes' | 'sample'> & { among?: number }
-export type Tally = Count & Pick<Run, 'id' | 'longest'> & { plain: Count & Pick<Control, 'role' | 'again'> }
+export type Tally = Count & Pick<Run, 'id'> & {
+  // Null: nobody measured it.
+  longest: Run['longest'] | null
+  // Null: nothing stands beside this series.
+  plain: (Count & Pick<Control, 'role' | 'again'>) | null
+  // Rounds that were jobs on public computers: whose computers, how many jobs there were, how many of them were not played, and the
+  // rule for that, which was fixed before.
+  jobs?: { place: Said; all: Counted; left: Counted; rule: Said | null }
+}
 
 // What psql was asked and what it printed while the server crashed: some lines of the file that has it, word for word. Each one
 // belongs to a moment, so that two sides can stand beside one another.

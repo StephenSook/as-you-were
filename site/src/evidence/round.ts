@@ -2,7 +2,7 @@
 import { escape, lineOf } from '../data/link.ts'
 import type { Control, Run } from '../data/run.ts'
 import { windowOf } from '../data/window.ts'
-import { shown } from '../stage/render.ts'
+import { buildOf, plainOf, shown } from '../stage/render.ts'
 import { chartSvg } from './chart.ts'
 
 export function roundHtml(round: Run | Control, beside: Run, repo: string): string {
@@ -20,7 +20,7 @@ export function roundHtml(round: Run | Control, beside: Run, repo: string): stri
     : '<p>Only a Linux that a crash started has <code>elfcorehdr</code> among its arguments.</p>'
 
   return `<figure class="round">
-<figcaption>${'role' in round ? `Plain virtax ${escape(round.version.replace('vx ', 'v'))}` : 'With my change'}</figcaption>
+<figcaption>${'role' in round ? plainOf(round) : `With my change <span class="build">${buildOf(round)}</span>`}</figcaption>
 <div class="drawn">
 ${chartSvg(round, beside)}
 </div>

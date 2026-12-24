@@ -200,6 +200,20 @@ export function session(ours: boolean): Files {
   }
 }
 
+// Jobs on public computers, in the form of ./try: each one crashes a virtual server of its own. One of them was not played.
+export function jobs(): Files {
+  const files: Files = {
+    'README.md': `# Made-up jobs\n\n${note}\n\nJob 2 ended early. Before the first job it was fixed that computers with a processor by nobody are left out: there it does not run.\n`,
+  }
+  for (const n of [1, 3]) {
+    const [ns, boot] = [n * 1_000_000_000_000, `sample-boot-${n}`]
+    const rows = count(100 * n, 3000, 5000, 7000).flatMap(({ asked, t, count }, q) => [{ ns: ns + asked * 1e6, asked: { q: q + 1 } }, { ns: ns + t! * 1e6 + 1000, answer: { q: q + 1, count, boot } }])
+    files[`job-${n}/caller.jsonl`] = jsonl([...rows, { ns: ns + 7100 * 1e6, end: 'time is over' }])
+    files[`job-${n}/meta.json`] = json({ virtax: 'vx 0.1.19+sample.2, built from nothing.', processor: 'AMD EPYC, a sample', utc: '2026-12-23T00:00:00Z', crash_ns: ns + 2900 * 1e6, planted: 1, ours: { commit } })
+  }
+  return files
+}
+
 const fact = (id: string, value: number, n: number, unit: string, worst: number | null = null) => ({ id, value, n, unit, worst, commit })
 const lines = (title: string, rows: string[], facts: object[]) => [title, note, '', ...rows, '', ...facts.map((row) => `FACT ${JSON.stringify(row)}`)].join('\n') + '\n'
 
@@ -257,6 +271,13 @@ function told(): Files {
       fact('stock-went-on-plain', 0, 2, 'crashes of a virtual server after which the open sessions of psql, redis-cli and curl went on (vx 0.1.19)'),
     ],
   }
+  sums['jobs/summary.txt'] = {
+    rows: [
+      '# The computers are virtual ones, so the server is a virtual computer in one. No time here is a measurement.', '# job | processor | what came out',
+      '1 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0', '2 | a processor by nobody | not played | -', '3 | AMD EPYC, a sample | CARRIED ON: connection kept | 2.0',
+    ],
+    facts: [fact('jobs-carried-on', 2, 2, 'planted crashes on public computers of GitHub after which the machine went on')],
+  }
   const files: Files = {}
   const all: Record<string, object> = {}
   for (const [path, { rows, facts }] of Object.entries(sums)) {
@@ -292,6 +313,7 @@ export function makeSample(root: string): void {
   put(join(root, 'rented', 'r-2'), rented(true, 1000, 5300))
   put(join(root, 'rented'), { 'README.md': rentedReadme })
   put(join(root, 'rented-controls', 'c-makers'), rented(false, 1100))
+  put(join(root, 'jobs'), jobs())
   put(join(root, 'stock', '1-ours'), session(true))
   put(join(root, 'stock', '1-plain'), session(false))
   for (const n of [1, 2]) put(join(root, `plain-0.1.19-${n}`), alone())

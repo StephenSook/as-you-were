@@ -1,10 +1,10 @@
 // The evidence page as HTML text, written by the build.
 import { escape, lineOf, linesOf } from '../data/link.ts'
 import { isRun, type Run, type Session, type Tally } from '../data/run.ts'
-import { crashOf, fourth, label, near } from '../stage/render.ts'
+import { crashOf, fourth, label, near, shown } from '../stage/render.ts'
 import { roundHtml } from './round.ts'
 import { sessionHtml } from './session.ts'
-import { countsHtml } from './table.ts'
+import { buildsIn, countsHtml } from './table.ts'
 
 // Where a link from docs/ to another file of the repository leads.
 type FileLink = (path: string) => string
@@ -72,6 +72,14 @@ function labelled(run: Run, repo: string): string {
   return said
 }
 
+// What a reader of the row about the jobs has to know: what stands beside it, and which job is missing.
+function jobsHtml({ jobs }: Tally, repo: string): string {
+  if (!jobs) return ''
+  const { all, left, rule } = jobs
+  const missing = rule ? ` ${shown(left.value)} of <a href="${linesOf(repo, all)}">${shown(all.value)} jobs</a> was not played: "<a href="${linesOf(repo, rule)}">${escape(rule.text)}</a>".` : ''
+  return `<p>On the computers of GitHub I crashed only my build, so no row of virtax alone stands beside it.${missing}</p>\n`
+}
+
 function crash(run: Run, repo: string): string {
   return `<section id="${run.id}">
 <h2>${crashOf(run)}</h2>
@@ -102,8 +110,8 @@ ${e.session ? `\n${sessionHtml(e.session, e.repo)}\n` : ''}
 <section>
 <h2>What I counted</h2>
 <p>I crashed servers on purpose. Then I did the same to virtax as its makers publish it. There the machines must be lost, or my own rounds prove nothing.</p>
-${countsHtml(e.series, e.repo)}
-${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
+${buildsIn(e.series).size > 1 ? '<p>My rounds are from more than one build. The table has the name of the build over its rows.</p>\n' : ''}${countsHtml(e.series, e.repo)}
+${part ? `<p>Where ${crashOf(part).toLowerCase()}, only its own machines are counted.</p>\n` : ''}${e.series.map((one) => (isRun(one) ? '' : jobsHtml(one, e.repo))).join('')}<p>The lost writes are no fault of virtax. It is built that way: ${design}</p>
 ${e.series.some((one) => one.real) ? '' : '<p>All of this ran on virtual servers. A crash of a real one is not counted here yet.</p>'}
 </section>
 

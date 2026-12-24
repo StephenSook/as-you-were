@@ -269,6 +269,16 @@
     "sample": true,
     "source_line": "site/tests/rounds/sample/stock/again.txt:14"
   },
+  "jobs-carried-on": {
+    "value": 2,
+    "n": 2,
+    "unit": "planted crashes on public computers of GitHub after which the machine went on",
+    "worst": null,
+    "commit": "0636515b3e3cdd315459a1f82685ebc284210f11",
+    "run": "jobs",
+    "sample": true,
+    "source_line": "site/tests/rounds/sample/jobs/summary.txt:10"
+  },
   "counted-plain-0.1.19": {
     "value": 2,
     "n": 2,

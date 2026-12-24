@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { type Counted, isRun, isSession, type Run, type Session, type Tally } from '../src/data/run.ts'
 import { keptIn } from '../scripts/build-run.ts'
-import { alone, type Asked, caller, cluster, count, guest, makeSample, put, session, single } from './rounds/make-sample.ts'
+import { alone, type Asked, caller, cluster, count, guest, jobs, makeSample, put, session, single } from './rounds/make-sample.ts'
 
 const site = join(import.meta.dirname, '..')
 const sample = join(site, 'tests', 'rounds', 'sample')
-type Named = Record<string, { ours: string; plain: string }>
+type Named = Record<string, { ours: string; plain?: string }>
 const rounds = JSON.parse(readFileSync(join(site, 'rounds.json'), 'utf8')) as Named
 // The sample has folders of its own, so that a change in rounds.json does not touch it.
 const samples = join(site, 'tests', 'rounds', 'rounds.json')
@@ -55,10 +55,10 @@ test('the committed sample is the generated one, and every file of it says that 
 })
 
 test('the folders of the rounds are named in one place', () => {
-  expect(Object.keys(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'session'])
+  expect(Object.keys(rounds)).toEqual(['three', 'real', 'one', 'one-of-three', 'public', 'session'])
   // What a page can show of the recorded rounds is also in the sample, on which most tests run.
   expect(Object.keys(JSON.parse(readFileSync(samples, 'utf8')) as Named)).toEqual(Object.keys(rounds))
-  const named = Object.values(rounds).flatMap(({ ours, plain }) => [ours, plain])
+  const named = Object.values(rounds).flatMap(({ ours, plain }) => (plain ? [ours, plain] : [ours]))
   for (const name of files(join(site, 'src')).map((file) => join('src', file)).concat('vite.config.ts', 'scripts/rounds.ts')) {
     for (const folder of named) expect(readFileSync(join(site, name), 'utf8'), `${name} does not name ${folder}`).not.toContain(folder)
   }
@@ -69,7 +69,7 @@ test('three servers that crash together become one run on the clock of the machi
   const made = build('--sample', '--out', out)
   expect(made.stderr).toBe('')
   expect(made.status).toBe(0)
-  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'real.json', 'session.json', 'three.json'])
+  expect(readdirSync(out).sort()).toEqual(['one-of-three.json', 'one.json', 'public.json', 'real.json', 'session.json', 'three.json'])
   const run = load(out, 'three')
   expect(run).toMatchObject({ id: 'three', servers: 3, real: false, sample: true, machine: { n: 1, of: 2 }, pause_ms: 1200, silences: [[4000, 5200]], folder: 'site/tests/rounds/sample/cluster-ours/1' })
   expect(run.events.map((e) => [e.step, e.t_ms, e.server])).toEqual([
@@ -170,6 +170,19 @@ test('an open transaction becomes two texts, each line as its file has it', () =
   }
 })
 
+test('jobs on public computers become a count with nothing beside it, and the one that was not played is named', () => {
+  const out = temp('data')
+  expect(build('--sample', '--out', out)).toMatchObject({ status: 0, stderr: '' })
+  const all = load(out, 'public') as unknown as Tally
+  const summary = 'site/tests/rounds/sample/jobs/summary.txt'
+  expect(all).toMatchObject({
+    id: 'public', folder: 'site/tests/rounds/sample/jobs', version: 'vx 0.1.19+sample.2', servers: 1, real: false, went_on: { value: 2, path: summary }, of: { value: 2 }, rounds: { value: 2 },
+    // Nobody measured a time there, nobody counted writes, and virtax alone was not crashed there.
+    longest: null, writes: null, plain: null,
+    jobs: { place: { text: 'public computers of GitHub', path: summary }, all: { value: 3, path: summary, line: 6, to: 8 }, left: { value: 1, path: summary, line: 7, to: 7 }, rule: { text: 'Before the first job it was fixed that computers with a processor by nobody are left out', path: 'site/tests/rounds/sample/jobs/README.md' } },
+  })
+})
+
 test('for another series it is enough to name its folders in rounds.json', () => {
   const [at, out, list] = [copy(), temp('data'), join(temp('rounds'), 'rounds.json')]
   // The same rounds once more, as the next series of this server: other folders, and other names of the facts.
@@ -225,7 +238,7 @@ test('of one server of three that crashes the pages get the count and no film', 
   expect([tally.rounds.value, tally.went_on.value, tally.of.value, tally.writes?.kept.value, tally.writes?.of.value]).toEqual([2, 4, 4, 5360, 5360])
   expect(tally.longest).toMatchObject({ text: '1.6 s', holds: 'silent for 1.6 s', path: 'site/tests/rounds/sample/one-of-three/ours/summary.txt' })
   expect(tally.plain).toMatchObject({ role: 'control', version: 'vx 0.1.19', servers: 1, among: 3, folder: 'site/tests/rounds/sample/one-of-three/plain/1', again: { text: 'machine_started_again', file: 'rounds.jsonl', line: 2 } })
-  expect([tally.plain.rounds.value, tally.plain.went_on.value, tally.plain.of.value, tally.plain.writes?.kept.value]).toEqual([1, 0, 2, 0])
+  expect([tally.plain!.rounds.value, tally.plain!.went_on.value, tally.plain!.of.value, tally.plain!.writes?.kept.value]).toEqual([1, 0, 2, 0])
 })
 
 // Each text and each number that the page can show, with the line that it names.
@@ -235,16 +248,21 @@ function places(one: Run | Tally | Session): Place[] {
   if (isSession(one)) {
     return [one, one.plain].flatMap((side) => [...side.lines.map(({ line, text }) => ({ file: `${side.folder}/${side.file}`, line, to: line, holds: text })), counted(side.went_on), counted(side.of)])
   }
-  const { path, line, to, holds } = one.longest
+  if ('jobs' in one) {
+    const { place, all, left, rule } = one.jobs!
+    // The jobs are counted by their lines.
+    return [...[one.rounds, one.went_on, one.of].map(counted), ...[place, rule!].map(({ path, line, text }) => ({ file: path, line, to: line, holds: text })), { file: left.path, line: left.line, to: left.to, holds: 'not played' }, { file: all.path, line: all.line, to: all.to, holds: 'not played' }]
+  }
+  const { path, line, to, holds } = one.longest!
   const shown = isRun(one) ? [one, one.plain].flatMap((round) => [
     ...(round.on_server ? [round.on_server] : []), ...round.events, ...round.console.lines.map((each) => ({ ...each, file: round.console.file })), ...('lost' in round ? [round.lost] : []),
   ].map(({ file, line, text }) => ({ file: `${round.folder}/${file}`, line, to: line, holds: text })).concat(
     round.samples.map(([, count], i) => ({ file: `${round.folder}/${round.answers}`, line: round.sample_lines[i]!, to: round.sample_lines[i]!, holds: `${count}` })),
   )) : []
-  const { folder, again } = one.plain
+  const { folder, again } = one.plain!
   return [
     ...shown,
-    ...[one, one.plain].flatMap(({ rounds, went_on, of, writes }) => [rounds, went_on, of, ...(writes ? [writes.kept, writes.of] : [])]).map(counted)
+    ...[one, one.plain!].flatMap(({ rounds, went_on, of, writes }) => [rounds, went_on, of, ...(writes ? [writes.kept, writes.of] : [])]).map(counted)
       // With one server it was counted how often virtax alone lost the machine: each time.
       .map((each) => (each.holds === '0' && each.to > each.line ? { ...each, holds: 'lost' } : each)),
     { file: path, line, to, holds }, { file: `${folder}/${again.file}`, line: again.line, to: again.line, holds: again.text },
@@ -255,7 +273,7 @@ function places(one: Run | Tally | Session): Place[] {
 test('every text and every number of a run stands on the line that it names', () => {
   const out = temp('data')
   expect(build('--sample', '--out', out).status).toBe(0)
-  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['session', 19]] as const) {
+  for (const [id, least] of [['three', 100], ['real', 100], ['one', 100], ['one-of-three', 11], ['public', 6], ['session', 19]] as const) {
     const all = places(load(out, id))
     expect(all.length).toBeGreaterThan(least)
     for (const { file, line, to, holds } of all) {
@@ -321,6 +339,16 @@ test('a round that cannot be trusted is refused, and nothing is written', () => 
     ['virtax alone on a real server, and the wait on the old connection ended well', /must be lost/, (at) => edit(at, `${makers}/1-panic/events.jsonl`, (t) => t.replace('new_start', 'answered'))],
     ['virtax alone on a real server, and the judges do not say that it started anew', /guest_restarted/, (at) => edit(at, `${makers}/rounds.jsonl`, (t) => t.replaceAll('guest_restarted', 'no_answer'))],
     ['virtax alone on a real server, and the facts count another number of crashes', /0 of 1.*0 of 2|0 of 2.*0 of 1/, (at) => edit(at, 'facts.json', (t) => t.replace(/("rented-controls-went-on-metal-plain".*?"n": ?)1/s, '$12'))],
+    // Jobs on public computers.
+    ['a job without its files', /job-3/, (at) => rmSync(join(at, 'jobs/job-3'), { recursive: true })],
+    ['a job that was not played and has files', /job 2/, (at) => cpSync(join(at, 'jobs/job-1'), join(at, 'jobs/job-2'), { recursive: true })],
+    ['a job in which another start of the machine answered', /job 3/, (at) => edit(at, 'jobs/job-3/caller.jsonl', (t) => t.replace(/("boot":")sample-boot-3("\}\}\n[^\n]*\n)$/, '$1sample-boot-4$2'))],
+    ['a job whose connection broke', /job 1/, (at) => edit(at, 'jobs/job-1/caller.jsonl', (t) => t.replace('time is over', 'ConnectionResetError'))],
+    ['a job that ended before the crash', /job 1/, (at) => edit(at, 'jobs/job-1/meta.json', (t) => t.replace(/"crash_ns": \d+/, '"crash_ns": 9999999999999999'))],
+    ['a job of another build', /more than one build/, (at) => edit(at, 'jobs/job-3/meta.json', (t) => t.replace('sample.2', 'sample.3'))],
+    ['jobs of which another number is counted', /3 of 3.*2 of 2|2 of 2.*3 of 3/, (at) => { for (const name of ['facts.json', 'jobs/summary.txt']) edit(at, name, (t) => t.replace(/("jobs-carried-on".*?"value": ?)2(.*?"n": ?)2/s, '$13$23')) }],
+    ['a job that was left out, and no rule for it', /left out/, (at) => edit(at, 'jobs/README.md', (t) => t.replace('Before the first job it was fixed', 'It is fixed'))],
+    ['jobs without a word on the kind of the server', /virtual computer/, (at) => edit(at, 'jobs/summary.txt', (t) => t.replace('the server is a virtual computer', 'the server is one'))],
     // The open transaction.
     ['a transaction without its text', /no 1-panic-clients\/psql\.txt/, (at) => rmSync(join(at, `${talk_}-ours/1-panic-clients/psql.txt`))],
     ['a transaction, and another process answers after the crash', /41.*42|42.*41/, (at) => edit(at, `${talk_}-ours/1-panic-clients/psql.txt`, (t) => t.replace(/(3\.861 +)41 /, '$142 '))],
@@ -414,12 +442,14 @@ test('the recorded rounds of this repository are taken', () => {
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26 })
   const held = new Map<string, string[]>()
   for (const id of Object.keys(rounds)) {
-    const run = load(out, id)
+    const run: Run | Tally | Session = load(out, id)
+    const [plain, jobs] = [run.plain, 'jobs' in run ? run.jobs as Tally['jobs'] : undefined]
     expect(run.sample).toBe(false)
     expect(run.went_on.value).toBe(run.of.value)
-    expect(run.plain.went_on.value).toBe(0)
+    if (id === 'public') expect(plain).toBe(null)
+    else expect(plain!.went_on.value).toBe(0)
     for (const { file, line, to, holds } of places(run)) {
-      const kept = [run, run.plain, run.went_on, run.of, run.plain.went_on, run.plain.of, run.writes?.kept, run.plain.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : [])]
+      const kept = [run, plain, run.went_on, run.of, plain?.went_on, plain?.of, run.writes?.kept, plain?.writes?.kept, run.longest, ...(isRun(run) ? [run.storage, run.caller] : []), ...(jobs ? [jobs.place, jobs.rule] : [])]
         .find((one) => one && ('path' in one ? one.path === file : file.startsWith(`${one.folder}/`)))!.kept
       const at = `${kept}:${file}`
       if (!held.has(at)) held.set(at, git('show', at).stdout.split('\n'))
@@ -444,5 +474,5 @@ test('without a round nothing is built, and a sample is never taken for a record
   expect(build('--results', sample, '--rounds', samples, '--out', out)).toMatchObject({ status: 1, stderr: expect.stringMatching(/sample/) })
   expect(readdirSync(out)).toEqual([])
   // The makers of the sample are the ones that the tests above change.
-  expect([cluster(true), cluster(false), single(1), alone(), session(true)].every((made) => Object.keys(made).length > 2)).toBe(true)
+  expect([cluster(true), cluster(false), single(1), alone(), session(true), jobs()].every((made) => Object.keys(made).length > 2)).toBe(true)
 })

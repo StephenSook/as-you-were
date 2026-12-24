@@ -127,9 +127,10 @@ test('the evidence says at the head of three servers that a fourth one stays up,
 
 test('the table has a pair of rows for each series, and the one of three has no film', async ({ page }) => {
   await page.goto('/evidence/')
-  await expect(page.locator('table.counts tbody th')).toHaveText([
-    'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
-    'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19', 'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19',
+  await expect(page.locator('table.counts tr[data-tally] th')).toHaveText([
+    'Three virtual servers crash together, with my change', 'The same on plain virtax v0.1.19', 'One virtual server crashes, with my change', 'The same on plain virtax v0.1.19',
+    'One of three virtual servers crashes, with my change', 'The same on plain virtax v0.1.19', 'One real server crashes, with my change', 'The same on plain virtax v0.1.19',
+    'One virtual server crashes on a public computer of GitHub, with my change',
   ])
   await expect(page.locator('main section[id] h2')).toHaveText(['A transaction, open while the server panics', 'Three virtual servers crash together', 'One real server crashes', 'One virtual server crashes'])
 })
@@ -196,6 +197,12 @@ test('every link to a file leads to lines that git holds, and they hold what the
         continue
       }
       const lines = held(commit!, file!).slice(Number(from) - 1, Number(to ?? from)).join('\n')
+      // Jobs are counted by their lines.
+      const [, jobs] = /^(\d+) jobs$/.exec(text) ?? []
+      if (jobs) {
+        expect(lines.split('\n').filter((line) => /^\d+ \| /.test(line)).length, href).toBe(Number(jobs))
+        continue
+      }
       // For one server it was counted how often virtax alone lost the machine, and the page says how often it went on.
       const [, waited] = /^(\d+\.\d) s$/.exec(text) ?? []
       if (waited) {

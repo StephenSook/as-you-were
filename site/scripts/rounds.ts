@@ -383,6 +383,41 @@ export function readTalk(dir: string): Talk {
   return { sample, commit, version, real, file, lines, names: before.names, verdict }
 }
 
+// Crashes on public computers, each one a job. summary.txt has a line for each job, and one that was played has a folder with the
+// files of ./try. Whether the machine went on is read from these files, and the line has to say the same.
+export type Jobs = Pick<Raw, 'sample' | 'commit' | 'version' | 'real'> & { jobs: { n: number; line: number; went: boolean | null }[] }
+
+export function readJobs(dir: string): Jobs {
+  const at = new Folder(dir)
+  const summary = 'summary.txt'
+  // The files of a job do not name the kind of its server.
+  at.quote(summary, /the server is a virtual computer/)
+  const metas: Row[] = []
+  const jobs = at.lines(summary).flatMap((text, i): Jobs['jobs'] => {
+    const [, n, said] = /^(\d+) \| [^|]+ \| ([^|]+?) \|/.exec(text) ?? []
+    if (n === undefined) return []
+    const own = `job-${n}`
+    if (said === 'not played') {
+      if (at.has(own)) throw new Refused(`${summary} says that job ${n} was not played, and there are files of it`)
+      return [{ n: Number(n), line: i + 1, went: null }]
+    }
+    const meta = at.json(`${own}/meta.json`)
+    metas.push(meta)
+    const rows = at.rows(`${own}/caller.jsonl`).map(({ row }) => row)
+    const answers = rows.flatMap(({ ns, answer }) => (answer ? [{ ns: number('time', ns), ...(answer as Row) } as Row & { ns: number }] : []))
+    // The same machine answered before and after the crash, on the connection that was open all the time.
+    const [first, last, end] = [answers[0], answers.at(-1), String(rows.at(-1)?.end)]
+    const crash = number('crash', meta.crash_ns)
+    const went = !!first && first.ns < crash && last!.ns > crash && answers.every(({ boot }) => boot === first.boot) && end === 'time is over'
+    if (went !== said!.startsWith('CARRIED ON')) throw new Refused(`${summary} says "${said}" of job ${n}, and its files say that the machine ${went ? 'went on' : 'did not go on'}`)
+    return [{ n: Number(n), line: i + 1, went }]
+  })
+  const versions = [...new Set(metas.map((meta) => version(meta.virtax)))]
+  if (versions.length !== 1) throw new Refused(`the jobs are of ${versions.length > 1 ? 'more than one build' : 'no build'}: ${versions.join(', ')}`)
+  const commit = has('commit', ((metas[0]!.ours ?? {}) as Row).commit)
+  return { sample: metas[0]!.sample === true, commit, version: versions[0]!, real: false, jobs }
+}
+
 export function readRound(dir: string): Raw {
   const at = new Folder(dir)
   if (at.has('crash.jsonl')) return cluster(at)

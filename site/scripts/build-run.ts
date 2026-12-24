@@ -5,12 +5,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { basename, dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Control, Counted, Run, Said, Session, Side, Tally } from '../src/data/run.ts'
-import { type Raw, Refused, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
+import { type Raw, Refused, readJobs, readPart, readRound, readTalk, SILENT_MS } from './rounds.ts'
 
 type Fact = { value: number; n: number; worst: number | null; unit: string; commit: string; source_line: string; sample?: boolean }
 type Kept = (path: string) => string | null
-// One entry of rounds.json. With `table` the series is in the table only, and with `text` it is the text of an open session.
-type Named = { ours: string; plain: string; table?: boolean; text?: boolean }
+// One entry of rounds.json. With `table` the series is in the table only, with `text` it is the text of an open session, and with
+// `jobs` it was played on public computers and has nothing beside it.
+type Named = { ours: string } & ({ plain: string; table?: boolean; text?: boolean; jobs?: false } | { jobs: true; plain?: undefined; table?: undefined; text?: undefined })
 
 // The results: a folder on this computer, and the path at which the repository has it.
 class Results {
@@ -86,6 +87,14 @@ class Results {
     return said
   }
 
+  // The rule by which a job was left out, in the words of the description of the series.
+  rule(name: string): Said {
+    const file = `${name}/README.md`
+    const said = this.saidIn(join(this.root, file), `${this.path}/${file}`, /Before the first job it was fixed that [^:]+ are left out/)
+    if (!said) throw new Refused(`a job is missing, and ${file} does not say by which rule it was left out`)
+    return said
+  }
+
   private saidIn(file: string, path: string, words: RegExp): Said | null {
     const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []
     const line = lines.findIndex((text) => words.test(text))
@@ -100,6 +109,13 @@ class Results {
     const holds = words.exec(this.lines(file)[line - 1] ?? '')?.[0]
     if (holds === undefined) throw new Refused(`${file} line ${line} does not hold ${String(words)}`)
     return { holds, file, line }
+  }
+
+  // The one count whose line stands in this file.
+  countIn(file: string, ends: RegExp): string {
+    const [id, ...more] = Object.keys(this.facts).filter((one) => ends.test(one) && this.facts[one]!.source_line.startsWith(`${this.path}/${file}:`))
+    if (!id || more.length > 0) throw new Refused(`facts.json has ${more.length + (id ? 1 : 0)} counts from ${file}, not one`)
+    return id
   }
 
   // The folders of a series: they differ in the number at the end. One without a number is a series of its own.
@@ -310,6 +326,27 @@ function toSide(name: string, results: Results, sample: boolean, ours: boolean):
   return side
 }
 
+// Rounds that were jobs on public computers. Nothing stands beside them, and nobody measured a time there.
+function toJobs(id: string, name: string, results: Results, sample: boolean): Tally {
+  const { sample: is, commit, version, real, jobs } = readJobs(join(results.root, name))
+  refuseOther(sample, is)
+  const summary = `${name}/summary.txt`
+  const counted = results.countIn(summary, /-(carried|went)-on$/)
+  const fact = results.fact(counted)
+  if (fact.commit !== commit) throw new Refused(`${counted} is about the commit ${fact.commit}, and the jobs about ${String(commit)}`)
+  const played = jobs.filter(({ went }) => went !== null)
+  const left = jobs.filter(({ went }) => went === null)
+  same(counted, [fact.value, fact.n], [played.filter(({ went }) => went).length, played.length])
+  const of = results.counted(counted, 'n', 'rounds')
+  const { folder: path, kept } = results.at(summary)
+  const lines = (some: typeof jobs): Counted => ({ value: some.length, unit: 'jobs', path, line: some[0]?.line ?? of.line, to: some.at(-1)?.line ?? of.to, kept })
+  const { holds: text } = results.words(summary, of.line, /public computers of GitHub/)
+  return {
+    id, ...results.at(name), version, real, servers: 1, sample, rounds: of, went_on: results.counted(counted, 'value', 'rounds'), of, writes: null, longest: null, plain: null,
+    jobs: { place: { text, path, line: of.line, kept }, all: lines(jobs), left: lines(left), rule: left.length > 0 ? results.rule(name) : null },
+  }
+}
+
 // The commit that holds a file or a folder as it is now. Null: git does not hold it, or holds something else.
 export function keptIn(repo: string): Kept {
   return (path) => {
@@ -343,7 +380,11 @@ function main(args: string[]): number {
   try {
     const results = new Results(root, docs, sample ? 'site/tests/rounds/sample' : 'results', sample, keptAt)
     notes = results.notes
-    for (const [id, { ours, plain, table, text }] of Object.entries(named)) {
+    for (const [id, { ours, plain, table, text, jobs }] of Object.entries(named)) {
+      if (jobs) {
+        runs.push(toJobs(id, name = ours, results, sample))
+        continue
+      }
       if (text) {
         runs.push({ id, ...toSide(name = ours, results, sample, true), plain: toSide(name = plain, results, sample, false) })
         continue
@@ -365,7 +406,7 @@ function main(args: string[]): number {
   mkdirSync(out, { recursive: true })
   for (const run of runs) writeFileSync(join(out, `${run.id}.json`), JSON.stringify(run) + '\n')
   for (const old of readdirSync(out)) if (old.endsWith('.json') && !runs.some((run) => `${run.id}.json` === old)) rmSync(join(out, old))
-  console.log(`rounds read: ${Object.entries(named).map(([id, { ours, plain }]) => `${id} (${ours}, ${plain})`).join(', ')}${sample ? ', sample data' : ''}`)
+  console.log(`rounds read: ${Object.entries(named).map(([id, { ours, plain }]) => `${id} (${[ours, plain].filter(Boolean).join(', ')})`).join(', ')}${sample ? ', sample data' : ''}`)
   for (const note of notes) console.log(`note: ${note}`)
   return 0
 }

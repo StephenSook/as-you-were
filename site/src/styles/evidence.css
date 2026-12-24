@@ -140,6 +140,19 @@
   font-weight: 600;
 }
 
+/* The name of the build, over the rows that are about it. */
+.evidence .counts .build {
+  padding: var(--s-8) var(--s-12);
+  background: var(--deep);
+  color: var(--frost);
+  border-bottom: 0;
+  font: 600 16px/24px var(--type-text);
+}
+
+.evidence tbody:not(:first-of-type) .build {
+  border-top: var(--s-24) solid var(--frost);
+}
+
 /* Virtax alone belongs to the row over it. */
 .evidence tr:not(.control) :is(th, td) {
   border-bottom: 0;
@@ -472,6 +485,17 @@
   .evidence .counts tr {
     padding-block: var(--s-12);
     border-bottom: 1px solid var(--fog);
+  }
+
+  .evidence .counts tr:has(.build) {
+    margin-top: var(--s-24);
+    padding-block: 0;
+    border: 0;
+  }
+
+  .evidence .counts tbody .build {
+    padding: var(--s-8) var(--s-12);
+    border: 0;
   }
 
   .evidence .counts tbody :is(th, td) {
