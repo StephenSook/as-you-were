@@ -987,6 +987,26 @@
     "value": 41798.4,
     "worst": 42533.6
   },
+  "idle-with-shadow-stacks": {
+    "commit": "46222b001c55f2c40e92127cd78466d0d8324805",
+    "n": 3,
+    "run": "tests/qemu/server.sh up, then 66 minutes of nothing",
+    "source_line": "results/idle/facts.txt:2",
+    "source_sha256": "9d37243697c131ad4fb58ab1312bb551c38c0dbf2cc87056a4dd4a4a06052017",
+    "unit": "servers in which init ran into faults",
+    "value": 3,
+    "worst": 3
+  },
+  "idle-without-shadow-stacks": {
+    "commit": "46222b001c55f2c40e92127cd78466d0d8324805",
+    "n": 3,
+    "run": "tests/qemu/server.sh up, then 66 minutes of nothing",
+    "source_line": "results/idle/facts.txt:3",
+    "source_sha256": "9d37243697c131ad4fb58ab1312bb551c38c0dbf2cc87056a4dd4a4a06052017",
+    "unit": "servers in which init ran into faults",
+    "value": 0,
+    "worst": 0
+  },
   "import-files": {
     "commit": "a006df66d44a2b73fbdb4314fc333fed5eef8790",
     "n": 2478,
@@ -1702,8 +1722,8 @@
     "n": 1,
     "run": "./try --yes",
     "source_line": "results/try-boxd/time.txt:2",
-    "source_sha256": "abaa45db7f0a7c44dc78ff916c56ec98994b82bc3dfbc25bdfbe591c503ef22c",
-    "unit": "s, all steps of ./try from nothing",
+    "source_sha256": "be0141b9585bf6fb9dd486aeb2c127b93792756f3752fb2bf4a94ec710d4f216",
+    "unit": "s of all steps of ./try from nothing",
     "value": 274,
     "worst": 274
   },
@@ -1712,9 +1732,49 @@
     "n": 1,
     "run": "./try --yes",
     "source_line": "results/try-boxd-2/time.txt:2",
-    "source_sha256": "929d92cd1ca527ccb81f01b02aec2b30839045117224e8c39ab6661d54afe32f",
-    "unit": "s, all steps of ./try from nothing",
+    "source_sha256": "374198db21aa0e2c0b34822b49c629887808b9934234fa3cdbb444c6a0486eb8",
+    "unit": "s of all steps of ./try from nothing",
     "value": 533,
     "worst": 533
+  },
+  "try-from-nothing-3": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 1,
+    "run": "./try --yes",
+    "source_line": "results/try-boxd-3/time.txt:2",
+    "source_sha256": "74257417532952aadc761ab6c7f6ea96794eda811e083c88e3a800e2fed017a6",
+    "unit": "s of all steps of ./try from nothing",
+    "value": 393,
+    "worst": 393
+  },
+  "try-public-ended": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 10,
+    "run": "./try --yes",
+    "source_line": "results/ten-github-2.txt:21",
+    "source_sha256": "f7efe630c542f22eda7276b34e466e2633bbf824ff264060a407c3dd27bbb842",
+    "unit": "jobs that ended with a round that counts",
+    "value": 10,
+    "worst": 10
+  },
+  "try-public-longest": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 10,
+    "run": "./try --yes",
+    "source_line": "results/ten-github-2.txt:20",
+    "source_sha256": "f7efe630c542f22eda7276b34e466e2633bbf824ff264060a407c3dd27bbb842",
+    "unit": "minutes of the whole job on a new public computer",
+    "value": 13.3,
+    "worst": 13.3
+  },
+  "try-public-shortest": {
+    "commit": "5f33a8f66f7a7c4eeca631f17d50a9ff16b761a5",
+    "n": 10,
+    "run": "./try --yes",
+    "source_line": "results/ten-github-2.txt:19",
+    "source_sha256": "f7efe630c542f22eda7276b34e466e2633bbf824ff264060a407c3dd27bbb842",
+    "unit": "minutes of the whole job on a new public computer",
+    "value": 4.2,
+    "worst": 4.2
   }
 }
